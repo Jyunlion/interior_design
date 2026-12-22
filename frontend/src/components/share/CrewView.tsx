@@ -28,6 +28,7 @@ import CrewPayAck from './CrewPayAck.tsx'
 import CrewPhotoList from './CrewPhotoList.tsx'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import CrewOutlets from './CrewOutlets.tsx'
+import CrewStandards from './CrewStandards.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewSignerBar from './CrewSignerBar.tsx'
@@ -256,6 +257,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     photos: <CrewPhotoList token={token} photos={photos} done={done} started={started} open={focus === 'photos'} />,
     handoffs: <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />,
     rules: <WorkRules crew={crew} folded={done && focus !== 'rework'} />,
+    standards: <CrewStandards standards={crew.standards ?? []} folded={done && focus !== 'rework'} />,
     drawings: (
       <>
         <OwnDrawings token={token} crew={crew} />

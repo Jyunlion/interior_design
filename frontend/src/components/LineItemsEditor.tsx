@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
-import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
 import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { revealField } from '../lib/reveal.ts'
@@ -14,6 +14,7 @@ import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import MoneyReading from './MoneyReading.tsx'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
@@ -36,8 +37,8 @@ function usedTrades(items: DraftItem[]): string[] {
 }
 
 function itemDetail(item: DraftItem): string {
-  const price = Number(item.unitPrice.replace(/[,\s]/g, ''))
-  const priceText = item.unitPrice.trim() && !Number.isNaN(price) ? formatMoney(price) : '未填單價'
+  const price = parseMoney(item.unitPrice)
+  const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
@@ -68,9 +69,9 @@ function extrasSummary(item: DraftItem): string {
   if (item.note.trim()) {
     parts.push(`備註：${item.note.trim()}`)
   }
-  const cost = Number((item.unitCost ?? '').replace(/[,\s]/g, ''))
+  const cost = parseMoney(item.unitCost ?? '')
   if ((item.unitCost ?? '').trim()) {
-    parts.push(`成本 ${Number.isNaN(cost) ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
+    parts.push(`成本 ${cost === null ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
   }
   return parts.join('・')
 }
@@ -423,6 +424,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       )}
                     </div>
                     {fieldErrorText(item, 'unitPrice')}
+                    <MoneyReading text={item.unitPrice} explained={fieldError(item, 'unitPrice') !== ''} />
                     <button
                       type="button"
                       className="item-row__more"
@@ -456,6 +458,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                           />
                         </label>
                         {fieldErrorText(item, 'unitCost')}
+                        <MoneyReading text={item.unitCost ?? ''} explained={fieldError(item, 'unitCost') !== ''} />
                       </div>
                     )}
                     <div className="item-row__finish">

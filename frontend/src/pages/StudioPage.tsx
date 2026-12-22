@@ -208,6 +208,13 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">各工種的施工要求</h2>
+          <p className="hint">磁磚留縫、插座高度等每次都要講的，存一次，排工班時自動帶入。</p>
+          <Link className="button button--secondary button--block" to="/studio/work-standards">
+            編輯施工要求
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">封起來前要拍的照片</h2>
           <p className="hint">排水電、防水等工班時，依工種帶入要師傅拍的項目。</p>
           <Link className="button button--secondary button--block" to="/studio/photo-lists">

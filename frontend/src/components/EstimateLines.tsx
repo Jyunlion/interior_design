@@ -6,8 +6,8 @@ import {
   maxEstimateNameLength,
   newEstimateLine,
   newLineProblem,
+  settleAmount,
   suggestedLine,
-  tidyAmount,
   unusedExclusions,
   withSuggestedAmounts,
   type DraftEstimateLine,
@@ -48,9 +48,9 @@ function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, on
   }
 
   function tidy(line: DraftEstimateLine, side: 'low' | 'high') {
-    const tidied = tidyAmount(line[side])
-    if (tidied !== line[side]) {
-      onChange(lines.map((other) => (other.key === line.key ? { ...line, [side]: tidied } : other)))
+    const settled = settleAmount(line, side)
+    if (settled[side] !== line[side] || settled.kept[side] !== line.kept[side]) {
+      onChange(lines.map((other) => (other.key === line.key ? settled : other)))
     }
   }
 

@@ -6,6 +6,8 @@ import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
 import { formatMoney } from './format.ts'
 import { addDays } from './schedule.ts'
+import { datedDecisions, firstDecideDay } from './selectionDecisions.ts'
+import { selectionTitle } from './selections.ts'
 import { caseTodosAnchor } from './todos.ts'
 
 const todoWindowDays = 7
@@ -61,10 +63,21 @@ function clientTodoShort(todo: CaseClientTodo): string {
 }
 
 function clientTodoTiming(todo: CaseClientTodo): string | undefined {
+  if (firstDecideDay(todo.decisions)) {
+    return undefined
+  }
   if (todo.dueOn) {
     return todo.overdue && (todo.kind === 'quote' || todo.kind === 'design_agreement') ? '已過期' : undefined
   }
   return todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : undefined
+}
+
+function alertDetail(todo: CaseClientTodo): string {
+  const dated = datedDecisions(todo.decisions)
+  if (dated.length === 0) {
+    return clientTodoDetail(todo)
+  }
+  return `${clientTodoDetail(todo)}，${dated.length === 1 ? selectionTitle(dated[0]) : `${selectionTitle(dated[0])}等 ${dated.length} 項`}要先決定`
 }
 
 export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
@@ -75,14 +88,14 @@ export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
     ...others.map((todo) => ({
       key: `client-${todo.kind}-${todo.targetId}`,
       title: clientTodoTitle(todo),
-      note: todo.kind === 'task' ? undefined : clientTodoDetail(todo),
+      note: todo.kind === 'task' ? undefined : alertDetail(todo),
       opens: { section: waitingClientAnchor } as const,
       like: 'remind' as const,
-      dueOn: todo.dueOn || undefined,
+      dueOn: todo.dueOn || firstDecideDay(todo.decisions),
       overdue: todo.overdue,
       timing: clientTodoTiming(todo),
       waitingDays: todo.waitingDays,
-      line: { kind: 'client', all: '等業主處理', name: clientTodoTitle(todo), short: clientTodoShort(todo), detail: todo.kind === 'task' ? '' : clientTodoDetail(todo) },
+      line: { kind: 'client', all: '等業主處理', name: clientTodoTitle(todo), short: clientTodoShort(todo), detail: todo.kind === 'task' ? '' : alertDetail(todo) },
     })),
   ]
 }

@@ -35,21 +35,25 @@ var DefaultPhotoLists = []PhotoList{
 }
 
 func normalizePhotoNames(names []string) ([]string, error) {
-	normalized := make([]string, 0, len(names))
-	for _, name := range names {
-		name = strings.Join(strings.Fields(name), " ")
-		if name == "" || slices.Contains(normalized, name) {
+	return distinctLines(names, "photo item", maxPhotoListNames, maxPhotoListNameRune)
+}
+
+func distinctLines(lines []string, what string, maxLines, maxRunes int) ([]string, error) {
+	distinct := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.Join(strings.Fields(line), " ")
+		if line == "" || slices.Contains(distinct, line) {
 			continue
 		}
-		if utf8.RuneCountInString(name) > maxPhotoListNameRune {
-			return nil, fmt.Errorf("%w: photo item name is too long", ErrInvalid)
+		if utf8.RuneCountInString(line) > maxRunes {
+			return nil, fmt.Errorf("%w: %s is too long", ErrInvalid, what)
 		}
-		normalized = append(normalized, name)
+		distinct = append(distinct, line)
 	}
-	if len(normalized) > maxPhotoListNames {
-		return nil, fmt.Errorf("%w: too many photo items", ErrInvalid)
+	if len(distinct) > maxLines {
+		return nil, fmt.Errorf("%w: too many %ss", ErrInvalid, what)
 	}
-	return normalized, nil
+	return distinct, nil
 }
 
 func (input PhotoListInput) normalized() (PhotoList, error) {

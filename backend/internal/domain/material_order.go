@@ -25,6 +25,7 @@ func MaterialOrderWarnings(expectedOn, arrivedOn, crewStartsOn, today string) []
 
 const (
 	OrderSoonDays            = 3
+	DecideSoonDays           = 3
 	OrderWithoutLeadTimeDays = 7
 )
 
@@ -43,6 +44,17 @@ func OrderDue(crewStartsOn, latestOrderOn, today string) bool {
 		return crewStartsOn <= dayAfter(today, OrderWithoutLeadTimeDays)
 	}
 	return latestOrderOn <= dayAfter(today, OrderSoonDays)
+}
+
+func ClientDecideDay(latestOrderOn string) string {
+	if latestOrderOn == "" {
+		return ""
+	}
+	return dayAfter(latestOrderOn, -OrderSoonDays)
+}
+
+func DecisionDue(decideBy, today string) bool {
+	return decideBy != "" && decideBy <= dayAfter(today, DecideSoonDays)
 }
 
 func dayAfter(day string, days int) string {

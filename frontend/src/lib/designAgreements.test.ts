@@ -7,6 +7,7 @@ import {
   percentLeft,
   previewAgreement,
   revisionText,
+  settleAgreementMoney,
   toAgreementDraft,
   toAgreementInput,
   unusedDeliverables,
@@ -42,8 +43,12 @@ describe('design agreements', () => {
     expect(input.installments).toEqual([{ name: '設計簽約', percent: 30 }, { name: '施工圖交付', percent: 70 }])
   })
 
-  it('saves unreadable numbers as zero instead of failing the autosave', () => {
-    expect(toAgreementInput({ ...draft, area: '28.5坪', unitPrice: '9999999', includedRevisions: '二' })).toMatchObject({ areaMilli: 0, unitPrice: 0, includedRevisions: 0 })
+  it('keeps the earlier price when the new one is unreadable, so the autosave never writes 0 over it', () => {
+    expect(toAgreementInput({ ...draft, area: '28.5坪', unitPrice: '9999999', includedRevisions: '二' })).toMatchObject({ areaMilli: 0, unitPrice: 3500, includedRevisions: 0 })
+    const settled = settleAgreementMoney({ ...draft, feeMode: 'lump', lumpSum: '12萬' }, 'lumpSum')
+    expect(toAgreementInput(settled).lumpSum).toBe(120000)
+    expect(toAgreementInput({ ...settled, lumpSum: '12k' }).lumpSum).toBe(120000)
+    expect(toAgreementInput({ ...settled, lumpSum: '' }).lumpSum).toBe(0)
   })
 
   it('asks for what is missing in reading order', () => {

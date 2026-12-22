@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -120,7 +121,17 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 		cases[i].Summary.DrawingRemindsDueIDs = reminds.drawings
 		cases[i].Summary.SelectionRemindsDue = reminds.selections
 		cases[i].Summary.OutletRemindsDue = reminds.outlets
+		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
+	}
+	return nil
+}
+
+func sentDecisions(todos []clientTodo) []store.OpenDecision {
+	for _, todo := range todos {
+		if todo.Kind == todoSelections && !todo.unsent {
+			return slices.DeleteFunc(slices.Clone(todo.Decisions), func(decision store.OpenDecision) bool { return decision.By == "" })
+		}
 	}
 	return nil
 }

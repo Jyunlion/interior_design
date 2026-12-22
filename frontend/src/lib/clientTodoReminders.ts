@@ -19,6 +19,7 @@ import { handoverReminderMessage } from './handover.ts'
 import { needsReminderMessage } from './needs.ts'
 import { outletsReminderMessage } from './outlets.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
+import { dueDecisions } from './selectionDecisions.ts'
 import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
@@ -44,6 +45,9 @@ export function canRemindTodo(todo: CaseClientTodo, today: string): boolean {
   if (canExtendTodo(todo, today)) {
     return true
   }
+  if (todo.kind === 'selections' && todo.since && dueDecisions(todo.decisions, today).length > 0) {
+    return true
+  }
   if (waitReminderKinds.includes(todo.kind)) {
     return Boolean(todo.since) && waitedTooLong(todo.waitingDays)
   }
@@ -64,7 +68,7 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
     case 'meeting':
       return meetingReminderMessage(caseData, meetingTodoMeeting(todo.title), link)
     case 'selections':
-      return selectionsReminderMessage(caseData, todo.count ?? 0, link)
+      return selectionsReminderMessage(caseData, todo.count ?? 0, link, todo.decisions)
     case 'acceptance':
       return acceptanceReminderMessage(caseData, todo.fixedCount ?? 0, link)
     case 'handover':

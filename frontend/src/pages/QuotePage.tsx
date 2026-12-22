@@ -6,6 +6,7 @@ import type { Case, CatalogItem, Estimate, Measurement, Payments, Quote } from '
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import MoneyReading from '../components/MoneyReading.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -36,7 +37,7 @@ import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '.
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
 import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
-import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
@@ -212,7 +213,7 @@ function QuotePage() {
     }
     const discountAmount = discount.trim() ? parseMoney(discount) : 0
     if (discountAmount === null || discountAmount < 0) {
-      setError('優惠折讓要是整數金額')
+      setError(`優惠折讓${moneyExample}`)
       return false
     }
     setSaveState({ phase: 'saving' })
@@ -546,6 +547,7 @@ function QuotePage() {
           <span className="hint">合約金額以折讓後的總計為準。</span>
         </label>
       )}
+      {quote.status === 'draft' && <MoneyReading text={discount} />}
       {quote.status === 'draft' && (
         <QuoteDesignCredit
           quote={quote}

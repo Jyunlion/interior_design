@@ -22,7 +22,7 @@ var (
 				(SELECT json_agg(ph.id ORDER BY ph.id) FROM photos ph WHERE ph.case_id = p.case_id AND ph.punch_item_id = p.id)) ORDER BY p.id)
 			FROM punch_items p WHERE p.case_id = l.case_id)
 		WHEN '` + string(ShareHandover) + `' THEN (SELECT json_agg(json_build_array(h.name, h.quantity, h.note, h.photo_id) ORDER BY h.position, h.id) FROM handover_items h WHERE h.case_id = l.case_id)
-		WHEN '` + string(ShareCrew) + `' THEN (SELECT json_build_array(` + crewVisitTerms + `, a.note, a.agreed_pay, a.day_rate, c.site_rules)
+		WHEN '` + string(ShareCrew) + `' THEN (SELECT json_build_array(` + crewVisitTerms + `, a.note || CASE WHEN a.work_standards = '[]' THEN '' ELSE a.work_standards END, a.agreed_pay, a.day_rate, c.site_rules)
 			FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = l.target_id)
 	END`)
 	crewVisitFingerprint = fingerprintOf(`json_build_array(` + crewVisitTerms + `)`)

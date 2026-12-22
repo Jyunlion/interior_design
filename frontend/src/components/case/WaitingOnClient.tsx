@@ -16,6 +16,7 @@ import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
+import { datedDecisions, decisionLine, dueDecisions } from '../../lib/selectionDecisions.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -201,6 +202,11 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
               <span className="group__main">
                 <span className="group__title">{clientTodoActions[todo.kind]}</span>
                 <span>{clientTodoDetail(todo)}</span>
+                {datedDecisions(todo.decisions).map((decision) => (
+                  <span key={`${decision.location}-${decision.item}`} className={dueDecisions([decision], today).length > 0 ? 'text-warning' : 'muted'}>
+                    {decisionLine(decision, today)}
+                  </span>
+                ))}
                 {todo.dueOn && (
                   <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}

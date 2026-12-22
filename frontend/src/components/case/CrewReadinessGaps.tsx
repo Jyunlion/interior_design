@@ -36,7 +36,7 @@ async function selectionsShare(caseData: Case, sent: boolean): Promise<Share> {
   if (!sent) {
     return { token, title: '選材確認連結', message: selectionsMessage(caseData), onShared: () => api.recordShareLinkSent(token) }
   }
-  const message = selectionsReminderMessage(caseData, caseData.summary.pendingSelections, shareUrl(token))
+  const message = selectionsReminderMessage(caseData, caseData.summary.pendingSelections, shareUrl(token), caseData.summary.selectionDecisions)
   return { token, title: '提醒業主確認選材', message, onShared: () => api.recordSelectionsReminder(caseData.id) }
 }
 

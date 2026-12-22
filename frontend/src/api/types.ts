@@ -124,6 +124,7 @@ export type CaseSummary = {
   selectionsToRedo?: number
   selectionsToPrice?: number
   selectionsToOrder?: DueSelectionOrder[]
+  selectionDecisions?: OpenDecision[]
   unsentShares?: number
   payablesDue?: number
   payablesDueAmount?: number
@@ -773,6 +774,7 @@ export type ClientTodo = {
   transferReported?: boolean
   reportedAmount?: number
   dismissedReport?: DismissedTransferReport
+  decisions?: OpenDecision[]
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -910,6 +912,7 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  standards?: ShareCrewStandard[]
   coverHolds?: CoverHold[]
 }
 
@@ -918,6 +921,8 @@ export type CrewDates = { startsOn: string; endsOn: string }
 export type CoverHold = { trade: string; names: string[] }
 
 export type MissingPhotoItem = { id: number; name: string }
+
+export type ShareCrewStandard = { text: string; new: boolean }
 
 export type ShareCrewPhotoItem = {
   id: number
@@ -1118,7 +1123,15 @@ export type CrewAssignmentInput = {
   dayRate?: number | null
   sundayWork: boolean
   photoList?: string[]
+  standards?: string[]
 }
+
+export type WorkStandardListInput = {
+  trade: string
+  lines: string[]
+}
+
+export type WorkStandardList = WorkStandardListInput
 
 export type PhotoListInput = {
   trade: string
@@ -1425,8 +1438,23 @@ export type Selection = SelectionInput & {
   priceSettled?: boolean
   fingerprint?: string
   takeBackUntil?: string
-  takeBackBlocked?: 'change_order' | 'arranged'
+  takeBackBlocked?: 'change_order' | 'arranged' | 'expired'
+  decision?: SelectionDecision
 }
+
+export type SelectionDecision = {
+  by: string
+  changedFrom?: string
+  source?: 'rule' | 'designer' | 'cleared'
+  ruleDay?: string
+  trade?: string
+  crewStartsOn?: string
+  crewSupplied?: boolean
+}
+
+export type OpenDecision = Pick<Selection, 'location' | 'item'> & Pick<SelectionDecision, 'by' | 'changedFrom'>
+
+export type SelectionDecideByInput = { decideBy: string | null }
 
 export type ExpenseInput = {
   spentOn: string

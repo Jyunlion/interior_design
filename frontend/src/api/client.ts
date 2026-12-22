@@ -132,6 +132,8 @@ import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
+import { workStandardListInput } from './inputs.ts'
+import type { WorkStandardList, WorkStandardListInput } from './types.ts'
 import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
@@ -172,7 +174,7 @@ import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { materialOrderInput } from './inputs.ts'
-import { selectionCrewSuppliedInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
+import { selectionCrewSuppliedInput, selectionDecideByInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
 import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
@@ -418,6 +420,9 @@ export const api = {
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
+  listWorkStandards: () => request<WorkStandardList[]>('GET', '/work-standards'),
+  replaceWorkStandards: (lists: WorkStandardListInput[]) => request<WorkStandardList[]>('PUT', '/work-standards', { lists: lists.map(workStandardListInput) }),
+  resetWorkStandards: () => request<WorkStandardList[]>('DELETE', '/work-standards'),
   listPhotoLists: () => request<PhotoList[]>('GET', '/photo-lists'),
   replacePhotoLists: (lists: PhotoListInput[]) => request<PhotoList[]>('PUT', '/photo-lists', { lists: lists.map(photoListInput) }),
   resetPhotoLists: () => request<PhotoList[]>('DELETE', '/photo-lists'),
@@ -607,6 +612,7 @@ export const api = {
   setSelectionsCrewSupplied: (caseId: number, selectionIds: number[], supplied: boolean) =>
     request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
   setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
+  setSelectionDecideBy: (id: number, decideBy: string | null) => request<void>('PUT', `/selections/${id}/decide-by`, selectionDecideByInput({ decideBy })),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>

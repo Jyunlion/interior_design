@@ -181,7 +181,7 @@ var messages = map[string]string{
 	"selections changed since the client opened them":         "設計師剛改過您選的項目，這次沒有送出。請重新整理頁面，看過新的內容再送出",
 	"the selections page is out of date":                      "這一頁是舊的，設計師可能改過選項，所以沒有送出。請重新整理頁面，看過再送出",
 	"this selection has no answer to take back":               "這一項已經收回，或還沒有回覆，請重新整理頁面",
-	"the time to take back this answer is over":               "回覆超過 24 小時，不能在這裡收回，請直接跟設計師說",
+	"the time to take back this answer is over":               "回覆超過 24 小時，不能在這裡收回，要更改請用 LINE 傳訊息給設計師",
 	"the designer already works with this answer":             "設計師已經照這個回覆往下安排，不能在這裡收回，請直接跟設計師說",
 	"the change order for this answer was already sent":       "這一項的變更單已經傳給您，不能在這裡收回，要更改請直接跟設計師說",
 	"a selection line no longer matches the client's answer":  "草稿裡有選材價差被業主收回，或已經開在別張變更單，所以沒有儲存。請重新整理，看過再改",

@@ -1487,3 +1487,15 @@ CREATE TABLE IF NOT EXISTS crew_outlet_views (
     seen_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS crew_outlet_views_case ON crew_outlet_views (case_id);
+CREATE TABLE IF NOT EXISTS studio_work_standards (
+    id         BIGINT PRIMARY KEY CHECK (id = 1),
+    lists      TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS work_standards TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS confirmed_standards TEXT NOT NULL DEFAULT '';
+UPDATE crew_assignments SET confirmed_standards = '[]' WHERE confirmed_at IS NOT NULL AND confirmed_standards = '';
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_by_set TEXT;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_from TEXT NOT NULL DEFAULT '';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;

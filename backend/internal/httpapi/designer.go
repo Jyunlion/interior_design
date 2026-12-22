@@ -164,6 +164,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewIssues(mux)
 	a.registerDesignSteps(mux)
 	a.registerCrewPhotoItems(mux)
+	a.registerWorkStandards(mux)
 	a.registerCrewClaims(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)

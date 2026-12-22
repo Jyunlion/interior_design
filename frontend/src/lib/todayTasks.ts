@@ -17,6 +17,7 @@ import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIs
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
+import { dueDecisionText } from './selectionDecisions.ts'
 import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './selectionOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
@@ -114,6 +115,10 @@ export function remindCount(summary: CaseSummary): number {
   const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
   const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
   return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets)
+}
+
+function decisionsToRemind(summary: CaseSummary, today: string): string {
+  return summary.selectionRemindsDue && !readinessCovers(summary, 'selections') ? dueDecisionText(summary.selectionDecisions, today) : ''
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
@@ -310,7 +315,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
     case 'warrantyCheckin':
       return warrantyLeftText(c.warranty?.daysLeft ?? 0)
     case 'remind':
-      return `${focusLabels.remind} ${remindCount(summary)} 份${summary.clientRemindsExpired ? `，${summary.clientRemindsExpired} 份已過期` : ''}`
+      return [`${focusLabels.remind} ${remindCount(summary)} 份${summary.clientRemindsExpired ? `，${summary.clientRemindsExpired} 份已過期` : ''}`, decisionsToRemind(summary, today)].filter(Boolean).join('，')
     case 'clientReplies':
       return joinCounts([
         [summary.pendingTransferReports, '業主已回報匯款', '筆'],
@@ -490,7 +495,8 @@ export function todayTasks(
   }
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {
-    tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`))
+    const decisions = remind.length === 1 ? decisionsToRemind(remind[0].c.summary, today) : ''
+    tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`, decisions && `・${decisions}`))
   }
   const drawings = countsBy(cases, drawingRemindCount)
   if (drawings.length > 0) {

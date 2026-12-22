@@ -55,7 +55,7 @@ describe('crewLayout', () => {
     const layout = crewLayout(focus, options)
     expect(layout.slice(0, 2)).toEqual(['holds', 'rescheduleNotice'])
     expect(new Set(layout).size).toBe(layout.length)
-    expect(layout).toEqual(expect.arrayContaining(['signer', 'handoffs', 'rules', 'photos', 'pay', 'claims', 'issues', 'requests', 'neighbors', 'calendar', 'reschedule', 'finish']))
+    expect(layout).toEqual(expect.arrayContaining(['signer', 'handoffs', 'rules', 'standards', 'photos', 'pay', 'claims', 'issues', 'requests', 'neighbors', 'calendar', 'reschedule', 'finish']))
   })
 
   it('brings a changed outlet list up after the main action, and leaves it with the drawings otherwise', () => {

@@ -143,14 +143,19 @@ func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[in
 }
 
 func (s *Store) batchSelections(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
-	return eachRow(ctx, s.db, "selections", `SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
+	decisions := newSelectionDecisions()
+	err := eachRow(ctx, s.db, "selections", `SELECT `+selectionColumns+selectionDecisionColumns+` FROM material_selections WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
 		func(row rowScanner) error {
-			selection, err := scanSelection(row)
+			selection, err := decisions.scan(row)
 			if err == nil {
 				sources[selection.CaseID].Selections = append(sources[selection.CaseID].Selections, selection)
 			}
 			return err
 		})
+	for _, source := range sources {
+		decisions.addTo(source.Selections)
+	}
+	return err
 }
 
 func (s *Store) batchMeetings(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {

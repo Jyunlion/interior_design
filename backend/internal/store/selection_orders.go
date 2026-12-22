@@ -105,6 +105,9 @@ const selectionCrewSupplied = `EXISTS (SELECT 1 FROM material_selections other W
 const awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSupplied + `
 	AND EXISTS (SELECT 1 FROM crew_assignments ka WHERE ka.case_id = s.case_id AND ka.done_at IS NULL)`
 
+const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
+			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m)`
+
 const orderingWorkQuery = `WITH open_orders AS (
 	SELECT mo.id, mo.case_id, mo.item, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
@@ -125,8 +128,7 @@ const orderingWorkQuery = `WITH open_orders AS (
 			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item) ORDER BY u.id) FROM unordered u),
 		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ka.starts_on))
 			FROM crew_assignments ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
-		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN (SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
-			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m) END) AS TEXT)`
+		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN ` + libraryLeadTimes + ` END) AS TEXT)`
 
 func (s *Store) loadOrderingWork(ctx context.Context, scope caseScope, extra string) (orderingWork, error) {
 	ordersWhere, orderArgs := scope.filter("mo.case_id")

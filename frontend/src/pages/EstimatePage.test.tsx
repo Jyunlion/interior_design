@@ -117,6 +117,19 @@ describe('EstimatePage', () => {
     expect(screen.getByText(/自己填的金額不會跟著/)).toBeInTheDocument()
   })
 
+  it('understands 萬 and never saves an unreadable amount as 0', async () => {
+    const calls = stubServer([estimateOf({})])
+    renderPage()
+    const low = await screen.findByLabelText('水電最低金額')
+    fireEvent.change(low, { target: { value: '32萬' } })
+    fireEvent.blur(low)
+    expect(low).toHaveValue('320,000')
+    fireEvent.change(low, { target: { value: '33k' } })
+    fireEvent.blur(low)
+    expect(screen.getByText('「水電」的金額看不懂，請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body?.lines[0].low).toBe(320000), { timeout: 3000 })
+  })
+
   it('shows the budget next to the range as it changes', async () => {
     stubServer([estimateOf({})])
     renderPage()

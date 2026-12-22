@@ -47,6 +47,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listCrewContacts()
     api.listCrewNameDismissals()
     api.listPhotoLists()
+    api.listWorkStandards()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
     api.listClientItems(caseId)

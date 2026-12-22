@@ -181,6 +181,17 @@ describe('todayTasks', () => {
     expect(todayTasks([], [{ ...claim, trade: '', note: '尾款' }], '2026-12-13')[0]).toMatchObject({ label: '該付 王師傅 NT$ 12,000（今天到期）', detail: '林宅・尾款' })
   })
 
+  it('says which selection the client should decide by when, unless the crew row already lists it', () => {
+    const decisions = [{ location: '客浴', item: '地磚', by: '2026-12-13' }, { location: '', item: '門檻', by: '2026-12-15' }, { location: '主臥', item: '地板', by: '2027-01-10' }]
+    const summary = (count: number, extra: Partial<CaseSummary> = {}) => ({ clientRemindsDue: 1, selectionRemindsDue: 1, selectionDecisions: decisions.slice(0, count), ...extra }) as CaseSummary
+    const reason = (count: number, extra?: Partial<CaseSummary>, today = '2026-12-12') => focusReason({ id: 7, summary: summary(count, extra) } as Case, 'remind', today)
+    expect(reason(1)).toBe('該提醒業主 1 份，客浴・地磚 12/13（日）前要決定')
+    expect(reason(1, {}, '2026-12-14')).toBe('該提醒業主 1 份，客浴・地磚 12/13（日）就該決定了')
+    expect(reason(3)).toBe('該提醒業主 1 份，2 項選材要決定，最早 12/13（日）')
+    expect(reason(1, {}, '2026-12-01')).toBe('該提醒業主 1 份')
+    expect(reason(1, { selectionRemindsDue: 0 })).toBe('該提醒業主 1 份')
+  })
+
   it('lists drawings waiting on the client apart from other reminders, linking to the documents tab', () => {
     const one = [makeCase(7, '林宅', { clientRemindsDue: 2, drawingRemindsDue: 1 }), makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })]
     expect(todayTasks(one, [])).toEqual([

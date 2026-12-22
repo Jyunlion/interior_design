@@ -10,6 +10,7 @@ import { dismissedReportBrief, remainingAfterReports, transferPendingText } from
 import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import ClientTaskItem from './ClientTaskItem.tsx'
+import { OpenDecisions } from './DecideBy.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
@@ -78,6 +79,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
       <span className="group__main">
         <span className="group__title">{clientTodoActions[todo.kind]}</span>
         <span>{detail(todo)}</span>
+        {todo.decisions && <OpenDecisions decisions={todo.decisions} />}
         {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
         {todo.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(todo.dismissedReport))}{todo.token && '，可打開重新回報'}</span>}
         {due && (

@@ -22,6 +22,7 @@ type TakeBackBlocked string
 const (
 	TakeBackBlockedBySentOrder TakeBackBlocked = "change_order"
 	TakeBackBlockedByWork      TakeBackBlocked = "arranged"
+	TakeBackBlockedByTime      TakeBackBlocked = "expired"
 )
 
 type SelectionTakeBackInput struct {
@@ -68,9 +69,13 @@ func (s Selection) answeredAt() *time.Time {
 	return s.ConfirmedAt
 }
 
-func (s *Store) takeBackOpen(selection Selection) bool {
+func (s *Store) takeBackExpired(selection Selection) bool {
 	answeredAt := selection.answeredAt()
-	return answeredAt != nil && selection.AnswerID != 0 && s.Now().Before(answeredAt.Add(selectionTakeBackWindow))
+	return answeredAt != nil && !s.Now().Before(answeredAt.Add(selectionTakeBackWindow))
+}
+
+func (s *Store) takeBackOpen(selection Selection) bool {
+	return selection.answeredAt() != nil && selection.AnswerID != 0 && !s.takeBackExpired(selection)
 }
 
 func standingAnswer(selection Selection, places map[selectionPlace]selectionProgress) bool {
@@ -138,17 +143,22 @@ func (s *Store) builtOnSelections(ctx context.Context, q queryer, caseID int64) 
 
 func (s *Store) WithTakeBackDeadlines(ctx context.Context, caseID int64, selections []Selection) ([]Selection, error) {
 	places := selectionProgressByPlace(selections)
+	marked := slices.Clone(selections)
+	for i, selection := range selections {
+		if s.takeBackExpired(selection) && standingAnswer(selection, places) {
+			marked[i].TakeBackBlocked = TakeBackBlockedByTime
+		}
+	}
 	candidate := func(selection Selection) bool {
 		return s.takeBackOpen(selection) && standingAnswer(selection, places)
 	}
 	if !slices.ContainsFunc(selections, candidate) {
-		return selections, nil
+		return marked, nil
 	}
 	built, err := s.builtOnSelections(ctx, s.db, caseID)
 	if err != nil {
 		return nil, err
 	}
-	marked := slices.Clone(selections)
 	for i, selection := range selections {
 		if !candidate(selection) {
 			continue

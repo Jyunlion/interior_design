@@ -26,12 +26,44 @@ export function parseQuantity(text: string): number | null {
   return Math.round(Number(trimmed) * 1000)
 }
 
+export function halfWidth(text: string): string {
+  return text.replace(/[\uFF01-\uFF5E\u3000]/g, (char) =>
+    char === '\u3000' ? ' ' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+  )
+}
+
+function withoutSeparators(text: string): string {
+  return halfWidth(text).replace(/[,\s]/g, '')
+}
+
+export function parseWholeNumber(text: string): number | null {
+  const cleaned = withoutSeparators(text)
+  return /^-?\d+$/.test(cleaned) ? Number(cleaned) : null
+}
+
+const wanAmount = /^(-?)(\d+)(?:\.(\d{1,4}))?萬元?$/
+
 export function parseMoney(text: string): number | null {
-  const cleaned = text.replace(/[,\s]/g, '')
-  if (!/^-?\d+$/.test(cleaned)) {
-    return null
+  const cleaned = withoutSeparators(text)
+  const match = wanAmount.exec(cleaned)
+  if (!match) {
+    return parseWholeNumber(cleaned.replace(/元$/, ''))
   }
-  return Number(cleaned)
+  const [, minus, wan, fraction = ''] = match
+  const amount = Number(wan + fraction.padEnd(4, '0'))
+  return minus ? 0 - amount : amount
+}
+
+export const moneyExample = '請填整數金額，例如 300,000 或 30 萬'
+
+export type MoneyReading = { understood: string; problem: string }
+
+export function readMoney(text: string): MoneyReading {
+  if (text.trim() === '' || /^-?[\d,\s]+$/.test(text)) {
+    return { understood: '', problem: '' }
+  }
+  const amount = parseMoney(text)
+  return amount === null ? { understood: '', problem: `看不懂「${text.trim()}」，${moneyExample}` } : { understood: `＝ ${unbrokenMoney(amount)}`, problem: '' }
 }
 
 export function lineAmount(quantityMilli: number, unitPrice: number): number {
