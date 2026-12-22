@@ -3,7 +3,7 @@
 - 日期：2026-12-22
 - 狀態：完成
 - 需求：#466（磁磚師傅試用）；接 [crew-link-priority](2026-12-22-crew-link-priority.md)、[crew-schedule-confirm](2026-12-13-crew-schedule-confirm.md)
-- PR：
+- PR：[#535](https://github.com/Jyunlion/interior_design/pull/535)
 
 ## 目標
 師傅確認過的日期被改掉時，兩邊都要知道：師傅看得到原本哪天、改成哪天；設計師知道師傅還沒看過新日期，並且儲存完就能傳 LINE。順便修掉請款明細擋人、完工後找不到請款、字放大鈕蓋住案名。
