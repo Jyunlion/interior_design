@@ -34,6 +34,8 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoDrawing:     store.ShareDrawingApproval,
 	todoHandover:    store.ShareHandover,
 	todoProposal:    store.ShareProposal,
+
+	todoDesignAgreement: store.ShareDesignAgreement,
 }
 
 type linkOpenKey struct {
