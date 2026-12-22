@@ -38,9 +38,9 @@ test('designer refunds an overpayment in two steps, both share views follow, and
 
   await test.step('case page flags the overpayment and links to the refund card', async () => {
     await page.goto(`/cases/${caseId}`)
-    const owed = page.getByRole('status').filter({ hasText: '溢收 NT$ 10,000 待退' })
+    const owed = page.getByRole('link', { name: /^溢收 NT\$ 10,000 待退/ })
     await expect(owed).toBeVisible()
-    await owed.getByRole('link', { name: '記錄退款', exact: true }).click()
+    await owed.click()
     await expect(page).toHaveURL(new RegExp(`/cases/${caseId}/settlement#client-refunds$`))
     await expect(card.getByText('溢收還有 NT$ 10,000 沒退')).toBeVisible()
   })
@@ -81,7 +81,7 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await page.goto(`/cases/${caseId}`)
     await expect(page.locator('.case-head .tape__legend')).toContainText('已收工程款 NT$ 90,000')
     await expect(page.getByText('已收已扣掉退給業主的 NT$ 10,000', { exact: true })).toBeVisible()
-    await expect(page.getByRole('status').filter({ hasText: '待退' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '這個案件要處理的事' }).filter({ hasText: '待退' })).toHaveCount(0)
     await page.goto(`/cases/${caseId}/settlement`)
   })
 

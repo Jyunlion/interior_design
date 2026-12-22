@@ -3,9 +3,12 @@ import { Link } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
 import { recordTodoReminder } from '../../lib/clientTodoReminders.ts'
+import { daysAwaitingDesigner } from '../../lib/clientIntakes.ts'
+import { todayInTaipei } from '../../lib/format.ts'
 import { leadAction, leadDetails, leadIdleText, leadStepLabels, leadTitle } from '../../lib/leads.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import FirstMeetingLink from './FirstMeetingLink.tsx'
 import IntakeDetails from './IntakeDetails.tsx'
 
 type Props = { lead: Lead; intake?: ClientIntake; open: boolean; onChanged: () => void }
@@ -68,6 +71,8 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
   const [error, setError] = useState('')
   const title = leadTitle(lead)
   const details = leadDetails(lead)
+  const answered = lead.step === 'intake_submitted' ? intake : undefined
+  const waitedDays = answered ? daysAwaitingDesigner(answered, todayInTaipei()) : 0
 
   async function recordReminder() {
     try {
@@ -92,7 +97,7 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         <span className={`badge${lead.waitingFor === 'designer' ? ' badge--attention' : ''}`}>{lead.waitingFor === 'designer' ? '換你處理' : '等對方'}</span>
       </div>
       <span>
-        {leadStepLabels[lead.step]}・<span className={lead.stale ? 'text-warning lead-row__stale' : undefined}>{leadIdleText(lead)}</span>
+        {leadStepLabels[lead.step]}・<span className={lead.stale || waitedDays > 0 ? 'text-warning lead-row__stale' : undefined}>{waitedDays > 0 ? `已等你 ${waitedDays} 天` : leadIdleText(lead)}</span>
       </span>
       {details.length > 0 && <span className="muted">{details.join('・')}</span>}
       <ErrorText message={error} />
@@ -101,6 +106,7 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
       ) : (
         <div className="lead-row__actions">
           <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
+          {answered && <FirstMeetingLink intake={answered} />}
           <button type="button" className="button button--quiet button--small" aria-label={`暫不進行：${title}`} onClick={() => setPausing(true)}>
             暫不進行
           </button>

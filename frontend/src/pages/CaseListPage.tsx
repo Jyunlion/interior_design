@@ -18,36 +18,42 @@ import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
-import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
-import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
+import { cardFlags, caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
+import { focusCounts, focusLabels, focusPath, focusReason, type TodayFocus } from '../lib/todayTasks.ts'
 import { netReceived } from '../lib/settlement.ts'
 
-function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => void }) {
-  const flags = caseFlags(c)
+type CardProps = { c: Case; focus: TodayFocus | null; onReminded: (caseId: number) => void }
+
+function CaseCard({ c, focus, onReminded }: CardProps) {
+  const { shown, more } = cardFlags(c, focus)
+  const stage = caseStage(c)
   return (
     <li>
-      <Link className="case-card" to={caseCardPath(c)}>
+      <Link className="case-card" to={focus ? focusPath(c, focus) : caseCardPath(c)}>
         <span className="case-card__top">
           <span className="group__main">
             <span className="group__title">{c.name}</span>
             <span className="muted">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
           </span>
+          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageLabel(stage)}</span>
           <span className="chevron" aria-hidden="true">
             ›
           </span>
         </span>
+        {focus && <span className="case-card__reason">{focusReason(c, focus)}</span>}
         {c.summary.contractTotal > 0 ? (
           <TapeMeasure total={c.summary.contractTotal} filled={netReceived(c.summary)} />
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
-        {flags.length > 0 && (
+        {shown.length > 0 && (
           <span className="case-card__flags">
-            {flags.map((flag) => (
+            {shown.map((flag) => (
               <span key={flag.label} className={`badge${flag.tone === 'info' ? '' : ` badge--${flag.tone === 'danger' ? 'overdue' : 'attention'}`}`}>
                 {flag.label}
               </span>
             ))}
+            {more > 0 && <span className="case-card__more">還有 {more} 項</span>}
           </span>
         )}
       </Link>
@@ -126,7 +132,7 @@ function CaseListPage() {
   const visible = (cases ?? []).filter(
     (c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage) && matchesFocus(c, focus),
   )
-  const urgent = archived ? [] : visible.filter(needsAttention)
+  const urgent = archived ? [] : focus ? visible : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
   const firstDay = useFirstDay(cases, showHomeWidgets)
 
@@ -184,11 +190,11 @@ function CaseListPage() {
       {urgent.length > 0 && (
         <>
           <h2 className="section-title">
-            需要處理 <span className="muted">{urgent.length} 案</span>
+            {focus ? focusLabels[focus] : '需要處理'} <span className="muted">{urgent.length} 案</span>
           </h2>
           <ul className="group">
             {urgent.map((c) => (
-              <CaseCard key={c.id} c={c} onReminded={markReminded} />
+              <CaseCard key={c.id} c={c} focus={focus} onReminded={markReminded} />
             ))}
           </ul>
         </>
@@ -199,7 +205,7 @@ function CaseListPage() {
           {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
           <ul className="group">
             {others.map((c) => (
-              <CaseCard key={c.id} c={c} onReminded={markReminded} />
+              <CaseCard key={c.id} c={c} focus={focus} onReminded={markReminded} />
             ))}
           </ul>
         </>

@@ -40,6 +40,7 @@ test('client signs the design agreement, installments become design fees once, a
 
   await test.step('unsigned agreement waits on the case page and the progress link', async () => {
     await page.goto(`/cases/${caseId}`)
+    await page.getByRole('button', { name: /^等業主簽設計委託單/ }).click()
     await expect(page.getByRole('region', { name: /等業主處理/ }).getByRole('link', { name: /簽設計委託單/ })).toBeVisible()
     await clientPage.goto(`/s/${progressToken}`)
     await clientPage.getByRole('link', { name: /簽設計委託單/ }).click()

@@ -4,8 +4,12 @@ import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
 import { askedDocumentTab } from '../lib/clientRequests.ts'
+import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
+import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatDateTime } from '../lib/format.ts'
+import { groupActivities, type ActivityGroup } from '../lib/recentActivity.ts'
+import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
 
@@ -73,6 +77,12 @@ const tabs: Record<ActivityKind, string> = {
   design_agreement_signed: 'design-agreement',
 }
 
+const caseSectionOf: Partial<Record<ActivityKind, string>> = {
+  crew_request: crewRequestsAnchor,
+  crew_claim: crewClaimsAnchor,
+  client_todo_done: caseTodosAnchor,
+}
+
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply' || activity.kind === 'crew_insurance') {
     return `/crews/${activity.crewContactId}`
@@ -83,8 +93,9 @@ function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)
   }
-  if (activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'client_todo_done') {
-    return `/cases/${activity.caseId}`
+  const section = caseSectionOf[activity.kind]
+  if (section) {
+    return `/cases/${activity.caseId}#${section}`
   }
   const tab = (activity.kind === 'client_request' && askedDocumentTab(activity.title)) || tabs[activity.kind]
   return `/cases/${activity.caseId}?tab=${tab}`
@@ -129,7 +140,71 @@ function activityDetail(activity: Activity): string {
   return activity.kind === 'crew_issue' || activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
-const shownCount = 5
+const shownGroups = 5
+const shownPerCase = 2
+
+function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boolean }) {
+  return (
+    <>
+      <Link className="group__link" to={activityPath(activity)}>
+        <span className="group__main">
+          <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
+            {[activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
+          </span>
+          {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
+          {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
+          <span className="muted">{[grouped ? '' : activity.caseName, formatDateTime(activity.at)].filter(Boolean).join('・')}</span>
+        </span>
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
+      {activity.kind === 'appointment_reschedule' && activity.appointment && (
+        <div className="activity-next">
+          <AppointmentReplyActions appointment={activity.appointment} onResolved={() => undefined} />
+        </div>
+      )}
+      {activity.nextTrade && (
+        <div className="activity-next">
+          <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />
+        </div>
+      )}
+    </>
+  )
+}
+
+function ActivityGroupItem({ group }: { group: ActivityGroup }) {
+  const [all, setAll] = useState(false)
+  const { activities } = group
+  if (activities.length === 1) {
+    return (
+      <li>
+        <ActivityRow activity={activities[0]} grouped={false} />
+      </li>
+    )
+  }
+  const foldable = activities.length > shownPerCase + 1
+  const rows = foldable && !all ? activities.slice(0, shownPerCase) : activities
+  return (
+    <li>
+      <h3 className="activity-case">
+        {group.caseName} <span className="muted">{activities.length} 則</span>
+      </h3>
+      <ul className="activity-case__rows">
+        {rows.map((activity, index) => (
+          <li key={`${activity.kind}-${activity.at}-${index}`}>
+            <ActivityRow activity={activity} grouped />
+          </li>
+        ))}
+      </ul>
+      {foldable && (
+        <button type="button" className="button button--quiet button--small" aria-expanded={all} aria-label={`${all ? '收起' : `還有 ${activities.length - shownPerCase} 則`}：${group.caseName}`} onClick={() => setAll(!all)}>
+          {all ? '收起' : `還有 ${activities.length - shownPerCase} 則`}
+        </button>
+      )}
+    </li>
+  )
+}
 
 function RecentActivity() {
   const [activities, setActivities] = useState<Activity[]>([])
@@ -150,35 +225,11 @@ function RecentActivity() {
         業主與師傅最近的回覆 <span className="muted">14 天內</span>
       </h2>
       <ul className="group">
-        {activities.slice(0, shownCount).map((activity) => (
-          <li key={`${activity.kind}-${activity.caseId}-${activity.at}`}>
-            <Link className="group__link" to={activityPath(activity)}>
-              <span className="group__main">
-                <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
-                  {[activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
-                </span>
-                {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
-                {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
-                <span className="muted">
-                  {activity.caseName}・{formatDateTime(activity.at)}
-                </span>
-              </span>
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-            {activity.kind === 'appointment_reschedule' && activity.appointment && (
-              <div className="activity-next">
-                <AppointmentReplyActions appointment={activity.appointment} onResolved={() => undefined} />
-              </div>
-            )}
-            {activity.nextTrade && (
-              <div className="activity-next">
-                <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />
-              </div>
-            )}
-          </li>
-        ))}
+        {groupActivities(activities)
+          .slice(0, shownGroups)
+          .map((group) => (
+            <ActivityGroupItem key={group.key} group={group} />
+          ))}
       </ul>
     </section>
   )

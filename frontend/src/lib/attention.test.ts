@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case } from '../api/types.ts'
-import { caseCardPath, caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
+import { cardFlags, caseCardPath, caseFlags, caseStage, matchesQuery, needsAttention, type CaseFlag } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -45,6 +45,8 @@ const base: Case = {
   },
 }
 
+const tagsOf = (flags: CaseFlag[]) => flags.map(({ label, tone }) => ({ label, tone }))
+
 describe('caseCardPath', () => {
   const card = (summary: Partial<Case['summary']>) => caseCardPath({ ...base, summary: { ...base.summary, ...summary } })
 
@@ -68,7 +70,6 @@ describe('caseCardPath', () => {
     ['a price difference without a change order', { selectionsToPrice: 1 }, 'selections'],
     ['a draft made from a request', { changeDrafts: [21] }, 'changes'],
     ['an open site issue', { openCrewIssues: 1 }, 'schedule'],
-    ['an open crew request', { openCrewRequests: 2 }, 'logs'],
     ['an open client request', { openClientRequests: 1 }, 'changes'],
     ['an unanswered question about a quote', { openClientRequests: 1, openQuoteQuestions: 1 }, 'quotes'],
     ['an unanswered question about a design agreement', { openClientRequests: 1, openAgreementQuestions: 1 }, 'design-agreement'],
@@ -85,6 +86,11 @@ describe('caseCardPath', () => {
     ['a material order arriving after the crew', { materialOrdersLate: 1 }, 'selections'],
   ] as [string, Partial<Case['summary']>, string][])('opens the matching tab for %s', (_, summary, tab) => {
     expect(card(summary)).toBe(`/cases/1?tab=${tab}`)
+  })
+
+  it('opens the folded part of the case page for what the crew asked for or billed', () => {
+    expect(card({ openCrewRequests: 2 })).toBe('/cases/1#crew-requests')
+    expect(card({ pendingCrewClaims: 2 })).toBe('/cases/1#crew-claims')
   })
 
   it('follows the precedence list when several flags show at once', () => {
@@ -112,7 +118,7 @@ describe('caseCardPath', () => {
       ['changeReplyOverdue', 'changes'],
       ['pendingTransferReports', 'payments'],
       ['appointmentRequests', 'schedule'],
-      ['openCrewRequests', 'logs'],
+      ['openCrewRequests', '#crew-requests'],
       ['openClientRequests', 'changes'],
       ['openRepairs', 'punch'],
       ['overdueDeposits', 'deposits'],
@@ -124,7 +130,7 @@ describe('caseCardPath', () => {
     ]
     let remaining = { ...everything }
     for (const [flag, tab] of order) {
-      expect(card(remaining)).toBe(`/cases/1?tab=${tab}`)
+      expect(card(remaining)).toBe(tab.startsWith('#') ? `/cases/1${tab}` : `/cases/1?tab=${tab}`)
       remaining = { ...remaining, [flag]: flag === 'paymentOverdueDays' ? undefined : 0 }
     }
     expect(card(remaining)).toBe('/cases/1')
@@ -136,7 +142,7 @@ describe('caseFlags', () => {
     const waiting: Case = { ...base, summary: { ...base.summary, clientTodos: 3, overduePaymentsCount: 1 } }
     expect(caseFlags(waiting)[0]).toEqual({ label: '等業主 3 項', tone: 'info' })
     const late: Case = { ...base, summary: { ...base.summary, clientTodos: 3, overdueClientTodos: 2 } }
-    expect(caseFlags(late)).toEqual([{ label: '等業主 3 項，2 項逾期', tone: 'danger' }])
+    expect(tagsOf(caseFlags(late))).toEqual([{ label: '等業主 3 項，2 項逾期', tone: 'danger' }])
     expect(needsAttention(late)).toBe(true)
     expect(needsAttention({ ...base, summary: { ...base.summary, clientTodos: 1 } })).toBe(false)
     expect(caseFlags(base)).toEqual([])
@@ -144,14 +150,14 @@ describe('caseFlags', () => {
 
   it('flags an overpayment still owed to the client as needing attention', () => {
     const owed: Case = { ...base, archivedAt: '2026-12-10T00:00:00Z', summary: { ...base.summary, paidTotal: 110000, refundedTotal: 6000, overpaymentDue: 4000 } }
-    expect(caseFlags(owed)).toEqual([{ label: '溢收 NT$ 4,000 待退', tone: 'attention' }])
+    expect(tagsOf(caseFlags(owed))).toEqual([{ label: '溢收 NT$ 4,000 待退', tone: 'attention' }])
     expect(needsAttention(owed)).toBe(true)
     expect(caseFlags({ ...base, summary: { ...base.summary, refundedTotal: 10000, overpaymentDue: 0 } })).toEqual([])
   })
 
   it('flags overdue and late material orders separately', () => {
     const c: Case = { ...base, summary: { ...base.summary, materialOrdersOverdue: 2, materialOrdersLate: 1 } }
-    expect(caseFlags(c)).toEqual([
+    expect(tagsOf(caseFlags(c))).toEqual([
       { label: '材料逾期未到 2 項', tone: 'attention' },
       { label: '材料到貨晚於進場 1 項', tone: 'attention' },
     ])
@@ -169,15 +175,15 @@ describe('caseFlags', () => {
 
   it('shows days overdue for a single late payment and does not nag when the client reported a transfer', () => {
     const one: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 } }
-    expect(caseFlags(one)).toEqual([{ label: '請款逾期 3 天', tone: 'danger' }])
+    expect(tagsOf(caseFlags(one))).toEqual([{ label: '請款逾期 3 天', tone: 'danger' }])
     const reported: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, overdueTransferReported: 1 } }
-    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
+    expect(tagsOf(caseFlags(reported))).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
     expect(needsAttention(reported)).toBe(true)
   })
 
   it('flags a pending transfer report even before the payment is overdue', () => {
     const reported: Case = { ...base, summary: { ...base.summary, pendingTransferReports: 1 } }
-    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
+    expect(tagsOf(caseFlags(reported))).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
   })
 
   it('flags retention that can be requested on an accepted case', () => {
@@ -248,7 +254,7 @@ describe('caseFlags', () => {
 
   it('notes linked crews who passed their end date without a done report, without making the case urgent', () => {
     const c: Case = { ...base, summary: { ...base.summary, overdueCrewReports: 2 } }
-    expect(caseFlags(c)).toEqual([{ label: '師傅沒回報完工 2 組', tone: 'info' }])
+    expect(tagsOf(caseFlags(c))).toEqual([{ label: '師傅沒回報完工 2 組', tone: 'info' }])
     expect(needsAttention(c)).toBe(false)
     expect(caseCardPath(c)).toBe('/cases/1?tab=schedule')
   })
@@ -268,7 +274,7 @@ describe('caseFlags', () => {
 
   it('tells whether the client has read a waiting quote', () => {
     const read = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days, quoteOpened: true } })
-    expect(caseFlags(read(1))).toEqual([{ label: '報價已讀未確認', tone: 'info' }])
+    expect(tagsOf(caseFlags(read(1)))).toEqual([{ label: '報價已讀未確認', tone: 'info' }])
     expect(caseFlags(read(4)).map((flag) => flag.label)).toEqual(['報價送出 4 天未確認，業主已讀'])
   })
 
@@ -281,13 +287,13 @@ describe('caseFlags', () => {
 
   it('flags change orders past their reply deadline', () => {
     const c: Case = { ...base, summary: { ...base.summary, changeReplyOverdue: 2 } }
-    expect(caseFlags(c)).toEqual([{ label: '變更單超過回覆期限 2 張', tone: 'danger' }])
+    expect(tagsOf(caseFlags(c))).toEqual([{ label: '變更單超過回覆期限 2 張', tone: 'danger' }])
     expect(needsAttention(c)).toBe(true)
   })
 
   it('warns that a sent quote is about to expire, after red items and before the rest', () => {
     const soon = (days: number, extra: Partial<Case['summary']> = {}): Case => ({ ...base, summary: { ...base.summary, quoteExpiresInDays: days, ...extra } })
-    expect(caseFlags(soon(2))).toEqual([{ label: '報價 2 天後到期', tone: 'attention' }])
+    expect(tagsOf(caseFlags(soon(2)))).toEqual([{ label: '報價 2 天後到期', tone: 'attention' }])
     expect(caseFlags(soon(0)).map((flag) => flag.label)).toEqual(['報價今天到期'])
     expect(needsAttention(soon(3))).toBe(true)
     expect(caseFlags(soon(1, { paymentOverdueDays: 5, changeReplyOverdue: 1, billingReady: 1 })).map((flag) => flag.label)).toEqual([
@@ -303,15 +309,15 @@ describe('caseFlags', () => {
 
   it('asks the designer to nudge the client after red items and quote expiry, opening the waiting list', () => {
     const due = (count: number, extra: Partial<Case['summary']> = {}): Case => ({ ...base, summary: { ...base.summary, clientRemindsDue: count, ...extra } })
-    expect(caseFlags(due(2))).toEqual([{ label: '該提醒業主（2 份）', tone: 'attention' }])
+    expect(tagsOf(caseFlags(due(2)))).toEqual([{ label: '該提醒業主（2 份）', tone: 'attention' }])
     expect(needsAttention(due(1))).toBe(true)
     expect(caseFlags(due(0))).toEqual([])
     expect(caseFlags(due(1, { paymentOverdueDays: 5, quoteExpiresInDays: 2, pendingTransferReports: 1 })).map((flag) => flag.label)).toEqual([
       '請款逾期 5 天',
       '報價 2 天後到期',
-      '該提醒業主（1 份）',
       '業主已回報匯款，待確認',
     ])
+    expect(caseFlags(due(2, { quoteExpiresInDays: 2 })).map((flag) => flag.label)).toEqual(['報價 2 天後到期', '該提醒業主（2 份）'])
     expect(caseCardPath(due(1, { pendingTransferReports: 1, billingReady: 1 }))).toBe('/cases/1#waiting-client')
     expect(caseCardPath(due(1, { quoteExpiresInDays: 2 }))).toBe('/cases/1?tab=quotes')
     expect(caseCardPath(due(1, { changeReplyOverdue: 1 }))).toBe('/cases/1?tab=changes')
@@ -349,6 +355,42 @@ describe('caseFlags', () => {
     expect(permit('approved', true, true)).toEqual(['待申請竣工查驗'])
     expect(permit('certified', true, true)).toEqual([])
     expect(needsAttention({ ...base, needsPermit: true, permitStage: '', summary: { ...base.summary, confirmedQuoteTotal: 1 } })).toBe(true)
+  })
+})
+
+describe('merged card tags', () => {
+  const withSummary = (summary: Partial<Case['summary']>): Case => ({ ...base, summary: { ...base.summary, ...summary } })
+  const labels = (summary: Partial<Case['summary']>) => caseFlags(withSummary(summary)).map((flag) => flag.label)
+
+  it('names each waiting document once and keeps the most actionable wording', () => {
+    expect(labels({ clientTodos: 6, overdueClientTodos: 1, clientRemindsDue: 4, clientRemindsExpired: 1, pendingChangeTotal: 30000, changeWaitingDays: 0 })).toEqual([
+      '該提醒業主（4 份），1 份已過期',
+      '變更單待簽 NT$ 30,000',
+    ])
+    expect(labels({ clientTodos: 1, quoteExpiresInDays: 2, quoteWaitingDays: 28 })).toEqual(['報價 2 天後到期，業主還沒開'])
+    expect(labels({ clientTodos: 1, overdueClientTodos: 1, changeReplyOverdue: 1, clientRemindsDue: 1, pendingChangeTotal: 7200, changeWaitingDays: 9 })).toEqual([
+      '變更單超過回覆期限 1 張，待簽 NT$ 7,200',
+    ])
+    expect(labels({ clientTodos: 1, overdueClientTodos: 1, paymentOverdueDays: 5, paymentOverdueCount: 1 })).toEqual(['請款逾期 5 天'])
+    expect(labels({ clientTodos: 3, clientRemindsDue: 1, selectionRemindsDue: 1, pendingSelections: 4 })).toEqual(['該提醒業主（1 份）'])
+  })
+
+  it('still says something is overdue when no other tag explains it', () => {
+    expect(labels({ clientTodos: 3, overdueClientTodos: 2, paymentOverdueDays: 5, paymentOverdueCount: 1 })).toEqual(['請款逾期 5 天', '等業主 3 項，1 項逾期'])
+    expect(labels({ clientTodos: 2, overdueClientTodos: 1, clientRemindsDue: 1 })).toEqual(['等業主 2 項，1 項逾期', '該提醒業主（1 份）'])
+  })
+
+  it('shows at most a handful of tags but never hides money or a waiting crew, and counts the rest', () => {
+    const busy = withSummary({ waitingCrewIssues: 1, pendingTransferReports: 1, billingReady: 1, pendingCrewClaims: 2, overpaymentDue: 500, openClientRequests: 1, openCrewRequests: 1, openPunchItems: 3 })
+    const { shown, more } = cardFlags(busy)
+    expect(shown.map((flag) => flag.label)).toEqual(['師傅停下來等你回覆 1 件', '業主已回報匯款，待確認', '可以請款', '師傅請款待核對 2 筆', '溢收 NT$ 500 待退'])
+    expect(more).toBe(3)
+    expect(cardFlags(withSummary({ openClientRequests: 1, openCrewRequests: 1, openPunchItems: 3 })).more).toBe(0)
+  })
+
+  it('leaves out the tag that only repeats why the case is listed', () => {
+    const c = withSummary({ pendingCrewClaims: 2, openPunchItems: 3 })
+    expect(cardFlags(c, 'crewClaims').shown.map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
   })
 })
 

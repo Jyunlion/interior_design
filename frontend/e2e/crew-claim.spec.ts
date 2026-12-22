@@ -60,6 +60,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     const card = page.locator('.case-card').filter({ hasText: caseName })
     await expect(card.getByText('師傅請款待核對 1 筆')).toBeVisible()
     await page.goto(`/cases/${caseId}`)
+    await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })
     await expect(section.getByText('（1 筆待核對）')).toBeVisible()
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })

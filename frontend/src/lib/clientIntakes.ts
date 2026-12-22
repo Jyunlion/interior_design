@@ -1,4 +1,5 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
+import { daysWaitingSince } from './clientReminders.ts'
 import { formatShortDateTime } from './format.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
@@ -85,6 +86,19 @@ export function intakeTime(intake: ClientIntake): string {
 
 export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
   return intakes.filter((intake) => intake.status === 'submitted' && !intake.pausedAt)
+}
+
+export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, today: string): number {
+  return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
+}
+
+export function longestWaiting(intakes: ClientIntake[], today: string): number {
+  return Math.max(0, ...intakes.map((intake) => daysAwaitingDesigner(intake, today)))
+}
+
+export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contactName'>): string {
+  const name = intake.contactName || intake.label
+  return `${name ? `${name}您好` : '您好'}，謝謝您填了需求調查，內容我都看過了！想跟您約時間見面，聊聊您的想法，也看看房子的現況。請問最近哪幾天、什麼時段您比較方便呢？`
 }
 
 export const openedNoticeDays = 7

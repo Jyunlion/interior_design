@@ -1,0 +1,58 @@
+.case-alerts > .group {
+  border-left: 4px solid var(--tape);
+}
+
+.case-alert,
+.case-alerts__more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.case-alert:active,
+.case-alerts__more:active {
+  background: var(--paper);
+}
+
+.case-alert[aria-expanded='true'] {
+  background: var(--tape-soft);
+}
+
+.case-alert__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.case-alert__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.case-alert__note {
+  display: block;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.case-alert__timing {
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.case-alerts__more {
+  justify-content: center;
+  color: var(--primary);
+  font-weight: 700;
+}

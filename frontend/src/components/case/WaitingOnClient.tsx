@@ -4,9 +4,12 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { expiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
-import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
+import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
+import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
+import { billedKinds, clientTodoActions, clientTodoDetail } from '../../lib/clientTodoText.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -15,25 +18,6 @@ import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
-
-const actions: Record<ClientTodoKind, string> = {
-  quote: '確認報價',
-  change_order: '簽變更單',
-  payment: '付工程款',
-  design_fee: '付設計費',
-  advance: '付代墊款',
-  selections: '確認選材',
-  meeting: '確認會議紀錄',
-  acceptance: '完工驗收簽名',
-  settlement: '確認結算單',
-  drawing: '簽名確認圖面',
-  task: '設計師交辦',
-  client_item: '自備品送到工地',
-  feedback: '留下完工回饋',
-  handover: '交屋點交簽收',
-  proposal: '看設計提案、選方案',
-  design_agreement: '簽設計委託單',
-}
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   switch (todo.kind) {
@@ -69,22 +53,6 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   }
 }
 
-function detail(todo: CaseClientTodo): string {
-  if (todo.kind === 'selections') {
-    return `${todo.count ?? 0} 項待選`
-  }
-  if (todo.kind === 'acceptance') {
-    return '缺失都已改善'
-  }
-  if (todo.kind === 'handover') {
-    return todo.count ? `業主還有 ${todo.count} 項沒勾收到` : '業主都勾了，等簽名'
-  }
-  if (todo.kind === 'client_item') {
-    return `${todo.title}${quantityText(todo.count ?? 1)}`
-  }
-  return todo.title
-}
-
 const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 
 const expiringNames: Partial<Record<ClientTodoKind, string>> = { quote: '報價', design_agreement: '委託單' }
@@ -102,8 +70,6 @@ function dueText(todo: CaseClientTodo, today: string): string {
   const label = dueLabels[todo.kind] ?? '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }
-
-const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']
 
 function waitingText(todo: CaseClientTodo): string {
   if (todo.unsent) {
@@ -159,7 +125,9 @@ function TodoActions({ todo, extendable, extending, reminderHref, onExtend, onRe
   )
 }
 
-function WaitingOnClient({ caseData }: { caseData: Case }) {
+type Props = { caseData: Case; open?: boolean; onAlerts?: ReportCaseAlerts }
+
+function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
   const [error, setError] = useState('')
   const [extending, setExtending] = useState<number | null>(null)
@@ -219,10 +187,12 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
     }
   }, [targeted, hasTodos])
 
-  if (error && todos.length === 0) {
+  useEffect(() => onAlerts?.(waitingClientAnchor, clientTodoAlerts(todos)), [todos, onAlerts])
+
+  if (error && (todos.length === 0 || !open)) {
     return <ErrorText message={error} />
   }
-  if (todos.length === 0) {
+  if (todos.length === 0 || !open) {
     return null
   }
   const sorted = [...todos].sort((a, b) => Number(b.overdue) - Number(a.overdue))
@@ -236,8 +206,8 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
           <li key={todoKey(todo)} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
             <TodoRow path={clientTodoPath(caseData.id, todo)}>
               <span className="group__main">
-                <span className="group__title">{actions[todo.kind]}</span>
-                <span>{detail(todo)}</span>
+                <span className="group__title">{clientTodoActions[todo.kind]}</span>
+                <span>{clientTodoDetail(todo)}</span>
                 {todo.dueOn && (
                   <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}

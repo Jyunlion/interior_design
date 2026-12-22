@@ -166,7 +166,9 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
     await item.getByRole('button', { name: '完成' }).click()
     await item.getByRole('button', { name: '轉成待辦' }).click()
     await expect(item.getByText('已加入待辦')).toBeVisible()
+    await item.getByRole('link', { name: '看待辦' }).click()
     await expect(page.locator('#case-todos')).toContainText(mismatch)
+    await expect(page.locator('#case-todos')).toBeInViewport()
   })
 
   await test.step('crew reads the reply', async () => {
