@@ -116,6 +116,24 @@ export function clearLocalQuote(quoteId: number): void {
   clear(quoteKey(quoteId))
 }
 
+export type LocalQuoteNote = { suggested: string; text: string }
+
+function quoteNoteKey(quoteId: number): string {
+  return `quoteNote:${quoteId}`
+}
+
+export function loadLocalQuoteNote(quoteId: number): LocalQuoteNote | null {
+  return load<LocalQuoteNote>(quoteNoteKey(quoteId), (v) => typeof v.suggested === 'string' && typeof v.text === 'string')
+}
+
+export function saveLocalQuoteNote(quoteId: number, note: LocalQuoteNote): void {
+  if (note.text === note.suggested) {
+    clear(quoteNoteKey(quoteId))
+    return
+  }
+  store(quoteNoteKey(quoteId), note)
+}
+
 export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; extraDays?: string; replyDays?: number; savedAt: string }
 
 function changeOrderKey(caseId: number): string {

@@ -223,7 +223,8 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   WHERE da.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name,
-		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END,
+		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END
+		            || COALESCE((SELECT '，變更單 #' || o.number || ' 草稿已拿掉這一行' FROM change_orders o WHERE o.id = tb.change_order_id), ''),
 		          tb.taken_back_by, tb.taken_back_at, tb.client_comment, tb.id
 		   FROM selection_take_backs tb JOIN cases c ON c.id = tb.case_id
 		   WHERE tb.taken_back_at > ? AND c.archived_at IS NULL

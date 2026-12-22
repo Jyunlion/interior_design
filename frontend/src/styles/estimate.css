@@ -171,3 +171,8 @@
   color: var(--danger);
   font-weight: 700;
 }
+
+.estimate-note__text {
+  field-sizing: content;
+  min-height: 7.5em;
+}

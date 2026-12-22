@@ -73,14 +73,19 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	view.Quote = &quote
 	view.Case.AcceptedAt = c.AcceptedAt
 	view.Questions = shareQuestionsFor(c, questions, quote.Status == store.QuoteSent)
+	planned := payments
+	if err := a.store.Together(ctx,
+		readInto(&view.PriorEstimate, func(ctx context.Context) (*sharePriorEstimate, error) { return a.priorEstimate(ctx, quote) }),
+		readInto(&planned, func(ctx context.Context) ([]store.PaymentMilestone, error) {
+			return a.store.PaymentsUnderQuote(ctx, quote, payments)
+		}),
+	); err != nil {
+		return err
+	}
 	if quote.Status == store.QuoteDraft {
 		return nil
 	}
-	payments, err := a.store.PaymentsUnderQuote(ctx, quote, payments)
-	if err != nil {
-		return err
-	}
-	view.Installments = a.quoteInstallments(c, quote, payments, money)
+	view.Installments = a.quoteInstallments(c, quote, planned, money)
 	return nil
 }
 

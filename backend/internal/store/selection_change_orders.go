@@ -74,8 +74,8 @@ func (s *Store) CreateSelectionChangeOrder(ctx context.Context, caseID int64, in
 		if orderID, err = insertChangeOrder(ctx, tx, caseID, order, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET change_order_id = ? WHERE id = ANY(?)`, orderID, selectionIDs(chosen)); err != nil {
-			return fmt.Errorf("link change order to selections: %w", err)
+		if err := billSelectionLines(ctx, tx, orderID, selections, order.Items); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -146,12 +146,93 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 		if price < 0 {
 			quantity, price = -quantity, -price
 		}
-		items[i] = domain.LineItem{Trade: selection.Trade, Name: label + " 選材價差", Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec}
-		lines[i] = label + "：" + selection.Spec
+		items[i] = domain.LineItem{Trade: selection.Trade, Name: label + " 選材價差", Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
+		lines[i] = selectionReasonLine(selection)
 	}
 	title := fmt.Sprintf("選材價差 %d 項", len(selections))
 	if len(selections) == 1 {
 		title = truncateRunes(items[0].Name, selectionChangeTitleRunes)
 	}
 	return ChangeOrderInput{Title: title, Reason: fmt.Sprintf(selectionChangeReason, strings.Join(lines, "\n")), Items: items, PhotoIDs: []int64{}}
+}
+
+func selectionReasonLine(selection Selection) string {
+	return strings.TrimSpace(selection.Location+" "+selection.Item) + "：" + selection.Spec
+}
+
+func lockSelectionsOfOrder(ctx context.Context, tx *Tx, orderID int64) ([]Selection, error) {
+	var caseID int64
+	if err := tx.QueryRowContext(ctx, `SELECT case_id FROM change_orders WHERE id = ?`, orderID).Scan(&caseID); err != nil {
+		return nil, notFoundIfNoRows(err)
+	}
+	return lockSelections(ctx, tx, caseID)
+}
+
+func billedIn(selections []Selection, orderID int64) []Selection {
+	billed := []Selection{}
+	for _, selection := range selections {
+		if selection.ChangeOrderID != nil && *selection.ChangeOrderID == orderID {
+			billed = append(billed, selection)
+		}
+	}
+	return billed
+}
+
+func billSelectionLines(ctx context.Context, tx *Tx, orderID int64, selections []Selection, items []domain.LineItem) error {
+	kept, added := []int64{}, []int64{}
+	billed := selectionIDs(billedIn(selections, orderID))
+	for _, item := range items {
+		switch id := item.SelectionID; {
+		case id == 0:
+		case slices.Contains(billed, id):
+			kept = append(kept, id)
+		default:
+			added = append(added, id)
+		}
+	}
+	if len(added) > 0 {
+		_, otherOrder, err := pricedSelections(selections, added)
+		if err != nil || otherOrder != 0 {
+			return fmt.Errorf("%w: a selection line no longer matches the client's answer", ErrWrongState)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET change_order_id = NULL WHERE change_order_id = ? AND NOT id = ANY(?)`, orderID, kept); err != nil {
+		return fmt.Errorf("release selections from change order: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET change_order_id = ?, price_settled_at = NULL WHERE id = ANY(?)`, orderID, added); err != nil {
+		return fmt.Errorf("link change order to selections: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) dropSelectionFromDraft(ctx context.Context, tx *Tx, orderID int64, dropped Selection, selections []Selection) error {
+	order, err := scanChangeOrder(tx.QueryRowContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE id = ?`, orderID))
+	if err != nil {
+		return fmt.Errorf("load draft of taken back selection: %w", err)
+	}
+	items, err := loadItems(ctx, tx, ownerChangeOrder, orderID)
+	if err != nil {
+		return err
+	}
+	items = slices.DeleteFunc(items, func(item domain.LineItem) bool { return item.SelectionID == dropped.ID })
+	if err := replaceItems(ctx, tx, ownerChangeOrder, orderID, items); err != nil {
+		return err
+	}
+	if err := applyChangeOrderAmounts(ctx, tx, dropped.CaseID, orderID, items); err != nil {
+		return err
+	}
+	billed := billedIn(selections, orderID)
+	left := slices.DeleteFunc(slices.Clone(billed), func(selection Selection) bool { return selection.ID == dropped.ID })
+	title := order.Title
+	if len(left) > 0 && title == selectionChangeOrderInput(billed).Title {
+		title = selectionChangeOrderInput(left).Title
+	}
+	reason := strings.Join(slices.DeleteFunc(strings.Split(order.Reason, "\n"), func(line string) bool { return line == selectionReasonLine(dropped) }), "\n")
+	if reason == strings.TrimSpace(fmt.Sprintf(selectionChangeReason, "")) {
+		reason = ""
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ? WHERE id = ?`, title, reason, orderID); err != nil {
+		return fmt.Errorf("rewrite draft of taken back selection: %w", err)
+	}
+	return billSelectionLines(ctx, tx, orderID, selections, items)
 }

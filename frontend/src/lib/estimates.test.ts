@@ -8,6 +8,8 @@ import {
   clientEstimate,
   estimateMessage,
   estimateProblem,
+  leftOutText,
+  lineWarning,
   newEstimateLine,
   newLineProblem,
   rangeText,
@@ -65,6 +67,25 @@ describe('estimate problems', () => {
     expect(estimateProblem(withElectric('', '400,000'))?.message).toBe('「水電」要填最低和最高金額')
     expect(estimateProblem(withElectric('500,000', '400,000'))?.message).toBe('「水電」的最高金額不能比最低少')
     expect(estimateProblem(withElectric('30萬', '400,000'))?.message).toBe('「水電」的金額請填整數')
+  })
+
+  it('leaves a range that is upside down or half filled out of the total', () => {
+    const upsideDown = withElectric('500,000', '400,000')
+    expect(clientEstimate(toEstimateInput(upsideDown)).total).toEqual({ low: 420000, high: 577500 })
+    expect(clientEstimate(toEstimateInput(withElectric('500,000', ''))).total).toEqual({ low: 420000, high: 577500 })
+    expect(leftOutText(upsideDown.lines, null)).toBe('「水電」金額還沒填對，沒有算進去')
+    expect(leftOutText(draft.lines, null)).toBe('')
+  })
+
+  it('warns at the line once the designer pauses, not while typing', () => {
+    const [upsideDown] = withElectric('500,000', '400,000').lines
+    const [halfFilled] = withElectric('500,000', '').lines
+    expect(lineWarning(upsideDown, null)).toBe('「水電」的最高金額不能比最低少')
+    expect(lineWarning(upsideDown, { key: upsideDown.key, typing: true })).toBe('')
+    expect(lineWarning(upsideDown, { key: upsideDown.key, typing: false })).toBe('「水電」的最高金額不能比最低少')
+    expect(lineWarning(halfFilled, { key: halfFilled.key, typing: false })).toBe('')
+    expect(lineWarning(halfFilled, null)).toBe('「水電」要填最低和最高金額')
+    expect(lineWarning(newEstimateLine('油漆', true), null)).toBe('')
   })
 
   it('finds blank groups without touching half filled or excluded ones', () => {

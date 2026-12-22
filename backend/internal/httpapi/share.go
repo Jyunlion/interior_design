@@ -131,6 +131,7 @@ type shareView struct {
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
 	Estimate        *shareEstimate        `json:"estimate,omitempty"`
+	PriorEstimate   *sharePriorEstimate   `json:"priorEstimate,omitempty"`
 	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
@@ -168,6 +169,7 @@ type shareCrew struct {
 	Updates      []shareDrawingUpdate         `json:"drawingUpdates"`
 	DrawingViews []shareDrawingView           `json:"drawingViews"`
 	Reschedule   *store.CrewRescheduleRequest `json:"reschedule"`
+	DateChange   *store.CrewDates             `json:"dateChange,omitempty"`
 	Neighbors    []shareCrewNeighbor          `json:"neighbors"`
 	Work         store.CrewWork               `json:"work"`
 	PunchItems   []sharePunchItem             `json:"punchItems"`
@@ -529,7 +531,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
-		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
+		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 	}, nil

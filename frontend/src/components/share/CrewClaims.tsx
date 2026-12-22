@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimable, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
@@ -66,6 +66,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const defaultDescription = defaultClaimDescription(crew)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
   const overAgreed = wholeAmounts(claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount)))
 
@@ -76,7 +77,8 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       setError('請輸入要請的金額（整數元）')
       return
     }
-    if (!description.trim()) {
+    const details = description.trim() || defaultDescription
+    if (!details) {
       setError('請寫這次請款的明細')
       return
     }
@@ -86,7 +88,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
     }
     setBusy(true)
     try {
-      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds, resubmittedFrom: from?.id ?? null }))
+      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }))
       signer.remember(name)
       onClose()
     } catch (failure) {
@@ -110,7 +112,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
         </p>
       )}
       <label className="field">
-        <span>明細</span>
+        <span>明細（{defaultDescription ? '選填' : '必填'}）</span>
         <textarea
           className="input"
           rows={3}
@@ -118,8 +120,10 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
           maxLength={maxClaimDescription}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="例：全室配管配線第一期、追加插座 3 組"
+          aria-required={!defaultDescription}
         />
       </label>
+      {defaultDescription && <p className="hint">沒寫就記成「{defaultDescription}」。</p>}
       {keptOldPhoto && <p className="notice notice--warning">金額改了的話，記得換成新的單據照片</p>}
       <PhotoUploader
         onPendingChange={setPhotosPending}
@@ -173,7 +177,7 @@ export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & 
   )
 }
 
-export function ClaimNow({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+export function ClaimNow({ token, crew, onUpdated, main = true }: UpdateProps & { crew: ShareCrew; main?: boolean }) {
   const [filling, setFilling] = useState(false)
   const claimable = crewClaimable(crew)
   if (filling) {
@@ -184,7 +188,7 @@ export function ClaimNow({ token, crew, onUpdated }: UpdateProps & { crew: Share
     )
   }
   return (
-    <button type="button" className="button button--primary button--large button--block no-print" onClick={() => setFilling(true)}>
+    <button type="button" className={`button ${main ? 'button--primary' : 'button--secondary'} button--large button--block no-print`} onClick={() => setFilling(true)}>
       請款，還可請 {unbrokenMoney(claimable)}
     </button>
   )

@@ -212,6 +212,10 @@ type EstimateRange struct {
 	High int64 `json:"high"`
 }
 
+func (amounts EstimateRange) Priced() bool {
+	return amounts.Low > 0 && amounts.High >= amounts.Low
+}
+
 type EstimateAmounts struct {
 	Subtotal EstimateRange
 	Tax      EstimateRange
@@ -221,6 +225,9 @@ type EstimateAmounts struct {
 func EstimateAmountsOf(lines []EstimateRange, taxPercent int) EstimateAmounts {
 	var amounts EstimateAmounts
 	for _, line := range lines {
+		if !line.Priced() {
+			continue
+		}
 		amounts.Subtotal.Low += line.Low
 		amounts.Subtotal.High += line.High
 	}

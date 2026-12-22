@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement, Selection } from '../api/types.ts'
+import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
 import CrewResultNotice from '../components/CrewResultNotice.tsx'
@@ -12,6 +12,7 @@ import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -41,6 +42,15 @@ import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
+function deleteConsequence(selections: Selection[], fromRequest: boolean, stopsCrew: boolean): string {
+  const returned = [
+    selections.length > 0 ? `「${selections.map(selectionTitle).join('、')}」的價差會放回選材頁` : '',
+    fromRequest ? '業主提的需求會變回還沒處理' : '',
+    stopsCrew ? '師傅回報的問題會變回待處理' : '',
+  ].filter(Boolean)
+  return returned.length > 0 ? `${returned.join('，')}。` : ''
+}
+
 function ChangeOrderPage() {
   const params = useParams()
   const navigate = useNavigate()
@@ -55,6 +65,7 @@ function ChangeOrderPage() {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
   const [selections, setSelections] = useState<Selection[]>([])
+  const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
@@ -71,6 +82,8 @@ function ChangeOrderPage() {
   const editor = useRef<LineItemsEditorHandle>(null)
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
+  const backTo = `/cases/${caseId}?tab=changes`
+  const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
@@ -119,13 +132,21 @@ function ChangeOrderPage() {
     void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
+  function refreshSelections(id: number) {
+    api
+      .listSelections(id)
+      .then((listed) => setSelections(Array.isArray(listed) ? listed : []))
+      .catch(() => undefined)
+  }
+
   useEffect(() => {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
       api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
+      refreshSelections(caseId)
       api
-        .listSelections(caseId)
-        .then((listed) => setSelections(Array.isArray(listed) ? listed : []))
+        .listSelectionTakeBacks(caseId)
+        .then((listed) => setTakeBacks(Array.isArray(listed) ? listed : []))
         .catch(() => undefined)
       api
         .listMeasurements(caseId)
@@ -181,7 +202,12 @@ function ChangeOrderPage() {
       const saved = orderId === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(orderId, input)
       setOrder(saved)
       setError('')
-      setNotice('已儲存')
+      const billed = new Set(input.items.map((item) => item.selectionId))
+      const released = pickedSelections.some((selection) => !billed.has(selection.id))
+      setNotice(released ? '已儲存，拿掉的價差已放回選材頁' : '已儲存')
+      if (released || input.items.some((item) => item.selectionId)) {
+        refreshSelections(caseId)
+      }
       if (order?.parked) {
         refreshCase()
       }
@@ -238,6 +264,13 @@ function ChangeOrderPage() {
     }
   }
 
+  async function remove() {
+    if (order) {
+      await api.deleteChangeOrder(order.id)
+      navigate(backTo, { replace: true })
+    }
+  }
+
   async function withdraw() {
     if (!order) {
       return
@@ -262,9 +295,8 @@ function ChangeOrderPage() {
 
   const billingText = order ? changeOrderBillingText(order.total, order.status, order.billing) : ''
   const total = editable ? draftTotal : (order?.total ?? 0)
-  const backTo = `/cases/${caseId}?tab=changes`
   const origin = order ? originRequest(clientRequests, order.id) : undefined
-  const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
+  const takenBack = order?.status === 'draft' ? takeBacks.filter((entry) => entry.changeOrderId === order.id) : []
   const message = !order
     ? ''
     : origin
@@ -301,6 +333,12 @@ function ChangeOrderPage() {
             這張先不傳了
           </button>
         </div>
+      )}
+      {order && takenBack.length > 0 && (
+        <p className="notice notice--warning">
+          業主收回了「{[...new Set(takenBack.map(selectionTitle))].join('、')}」的確認，草稿已拿掉這一行。
+          {order.items.length === 0 && '草稿沒有項目了，不需要的話可以在最下面刪除。'}
+        </p>
       )}
       {pickedSelections.length > 0 && (
         <p>
@@ -404,6 +442,14 @@ function ChangeOrderPage() {
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
       {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
+      {order?.status === 'draft' && (
+        <ProposalDelete
+          label={`變更單 #${order.number}`}
+          action="刪除這張草稿"
+          consequence={deleteConsequence(pickedSelections, origin !== undefined, stopsCrew)}
+          onDelete={remove}
+        />
+      )}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
       <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
         <span className="action-bar__total">

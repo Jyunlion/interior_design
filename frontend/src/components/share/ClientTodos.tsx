@@ -47,7 +47,7 @@ function detail(todo: ClientTodo): string {
   if (todo.kind === 'handover') {
     return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
   }
-  return todo.title
+  return todo.label ?? todo.title
 }
 
 function stillDue(todo: ClientTodo): number {

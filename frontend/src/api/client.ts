@@ -400,6 +400,7 @@ export const api = {
     ),
   updateChangeOrder: (id: number, input: ChangeOrderInput) => request<ChangeOrder>('PUT', `/change-orders/${id}`, input),
   sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
+  deleteChangeOrder: (id: number) => request<void>('DELETE', `/change-orders/${id}`),
   parkChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/park`),
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
   recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),

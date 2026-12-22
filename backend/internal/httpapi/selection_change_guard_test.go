@@ -11,10 +11,15 @@ import (
 
 func (tc *testClient) refusal(path string, body any) string {
 	tc.t.Helper()
+	return tc.refusalOf(http.MethodPost, path, body)
+}
+
+func (tc *testClient) refusalOf(method, path string, body any) string {
+	tc.t.Helper()
 	var refused struct {
 		Message string `json:"message"`
 	}
-	tc.do(http.MethodPost, path, body, http.StatusConflict, &refused)
+	tc.do(method, path, body, http.StatusConflict, &refused)
 	return refused.Message
 }
 

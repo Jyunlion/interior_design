@@ -9,7 +9,7 @@ export function changeOrderBillingText(total: number, status: ChangeOrderStatus,
   if (!billing || total === 0 || status === 'rejected') {
     return ''
   }
-  const periods = billing.periods.map(periodText).join('、')
+  const periods = billing.periods.length > 0 ? `工程款${billing.periods.map(periodText).join('、')}` : ''
   if (total > 0) {
     if (billing.merged) {
       return `這筆追加已併入${periods}請款`

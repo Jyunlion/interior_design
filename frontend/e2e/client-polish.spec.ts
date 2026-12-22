@@ -64,7 +64,7 @@ test('after confirming the quote the client sees 接下來 with the start date a
     const next = clientPage.getByRole('region', { name: '接下來' })
     await expect(next).toBeVisible()
     await expect(next).toContainText(`預計 ${year}/${month}/${day} 開工`)
-    await expect(next).toContainText('簽約 NT$ 18,000')
+    await expect(next).toContainText('工程款（簽約） NT$ 18,000')
     await expect(next).toContainText('設計師都會用 LINE 傳連結給您')
   })
 

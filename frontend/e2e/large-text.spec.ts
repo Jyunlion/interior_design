@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { brokenNumbers, collidingText } from './unbroken.ts'
+import { brokenNumbers, collidingText, textUnderToggle } from './unbroken.ts'
 import { apiCall, designAgreementInput, estimateInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段一百二十三巷四十五弄六號十二樓之三'
@@ -77,7 +77,9 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   const settlement = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/settlement`)
   const peer = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/peer-link`)
 
-  const links = { 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  const intake = await apiCall<{ token: string }>(page, 'POST', '/client-intakes', { label: `陳小姐與陳先生信義區老屋全室翻新${suffix}`, note: '' })
+
+  const links = { 需求調查: intake.token, 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
   const { client, clientPage } = await openClient(browser)
   await clientPage.route('**/api/share/*', async (route) => {
     const response = await route.fetch()
@@ -91,6 +93,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
       await clientPage.goto(`/s/${token}`)
       await expect(clientPage.locator('.studio-footer')).toBeVisible()
       expect.soft(await brokenNumbers(clientPage), `${name} at ${width}, normal text`).toEqual([])
+      expect.soft(await textUnderToggle(clientPage), `${name} at ${width}, normal text, header under the button`).toEqual([])
       const toggle = clientPage.getByRole('button', { name: '字放大' })
       await expect(toggle).toBeVisible()
       if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
@@ -101,6 +104,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
       const box = await toggle.boundingBox()
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect.soft(await textUnderToggle(clientPage), `${name} at ${width}, header under the button`).toEqual([])
       const overflow = await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect.soft(overflow, `${name} at ${width}`).toBeLessThanOrEqual(0)
       await clientPage.locator('details').evaluateAll((folds) => folds.forEach((fold) => fold.setAttribute('open', '')))

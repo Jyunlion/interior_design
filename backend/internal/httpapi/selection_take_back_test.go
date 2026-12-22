@@ -155,21 +155,23 @@ func TestAnAnswerSomeoneReliesOnCannotBeTakenBack(t *testing.T) {
 		before  func(selectionCase)
 		after   func(selectionCase, store.Selection)
 		message string
+
+		explained bool
 	}{
 		"nothing built":       {before: nothing, after: func(selectionCase, store.Selection) {}},
 		"another trade works": {before: func(sc selectionCase) { confirmCrew(sc, sc.assign(sc.caseID, crew("木作", "2026-12-20"))) }, after: func(selectionCase, store.Selection) {}},
 		"crew not confirmed":  {before: func(sc selectionCase) { sc.assign(sc.caseID, crew("泥作", "2026-12-24")) }, after: func(selectionCase, store.Selection) {}},
 		"crew confirmed before the answer": {before: func(sc selectionCase) { confirmCrew(sc, sc.assign(sc.caseID, crew("泥作", "2026-12-24"))) },
 			after: func(selectionCase, store.Selection) {}},
-		"crew confirmed": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, _ store.Selection) {
+		"crew confirmed": {before: nothing, explained: true, message: "直接跟設計師說", after: func(sc selectionCase, _ store.Selection) {
 			confirmCrew(sc, sc.assign(sc.caseID, crew(" 泥作 ", "2026-12-24")))
 		}},
-		"crew started": {before: func(sc selectionCase) { sc.assign(sc.caseID, crew("泥作", "2026-12-21")) }, message: "直接跟設計師說", after: func(selectionCase, store.Selection) {}},
-		"material ordered": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
+		"crew started": {before: func(sc selectionCase) { sc.assign(sc.caseID, crew("泥作", "2026-12-21")) }, message: "直接跟設計師說", explained: true, after: func(selectionCase, store.Selection) {}},
+		"material ordered": {before: nothing, explained: true, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
 			sc.order(http.StatusCreated, orderOf(tile.ID))
 		}},
-		"change order drafted": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) { sc.toChangeOrder(http.StatusOK, tile.ID) }},
-		"price settled": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
+		"change order drafted": {before: nothing, after: func(sc selectionCase, tile store.Selection) { sc.toChangeOrder(http.StatusOK, tile.ID) }},
+		"price settled": {before: nothing, explained: true, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
 			sc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/selection-price-settled", sc.caseID), store.SelectionPriceSettledInput{SelectionIDs: []int64{tile.ID}, Settled: true}, http.StatusOK, nil)
 		}},
 		"new option offered": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
@@ -196,6 +198,9 @@ func TestAnAnswerSomeoneReliesOnCannotBeTakenBack(t *testing.T) {
 			}
 			if offered := len(takeBackIDs(view)) == 1; offered != (tt.message == "") {
 				t.Fatalf("offered = %v", offered)
+			}
+			if index := slices.IndexFunc(view.Selections, func(s store.Selection) bool { return s.ID == tile.ID }); index >= 0 && (view.Selections[index].TakeBackBlocked == store.TakeBackBlockedByWork) != tt.explained {
+				t.Fatalf("reason = %q", view.Selections[index].TakeBackBlocked)
 			}
 			if tt.message == "" {
 				sc.takeBack(tile.ID)

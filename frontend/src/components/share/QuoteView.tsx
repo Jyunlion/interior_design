@@ -12,6 +12,7 @@ import ClientRequestSection from './ClientRequestSection.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
+import PriorEstimateNote from './PriorEstimateNote.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -23,9 +24,10 @@ type QuoteViewProps = UpdateProps & {
   startOn?: string
   designFee?: ShareView['separateDesignFee']
   questions?: ShareView['questions']
+  priorEstimate?: ShareView['priorEstimate']
 }
 
-function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions }: QuoteViewProps) {
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions, priorEstimate }: QuoteViewProps) {
   const confirm = useShareConfirm(token)
   const credited = quote.designCreditApplied ?? false
   return (
@@ -48,6 +50,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
       )}
       {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+      {priorEstimate && <PriorEstimateNote estimate={priorEstimate} quoteTaxRate={quote.taxRate ?? 0} />}
       {designFee && (
         <p className="notice">
           設計費已另外簽設計委託單（<Money amount={designFee.total} />），不包含在這份報價裡。

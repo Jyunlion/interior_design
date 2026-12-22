@@ -128,6 +128,25 @@ describe('EstimatePage', () => {
     expect(budget).toHaveTextContent('最高會超出預算 NT$ 100,000')
   })
 
+  it('points at an upside down range right away, keeps what was typed and does not count it', async () => {
+    const calls = stubServer([estimateOf({})])
+    renderPage()
+    const low = await screen.findByLabelText('水電最低金額')
+    fireEvent.focus(low)
+    fireEvent.change(low, { target: { value: '500000' } })
+    fireEvent.blur(low)
+    expect(screen.getByRole('alert')).toHaveTextContent('「水電」的最高金額不能比最低少')
+    expect(low).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('「水電」金額還沒填對，沒有算進去')).toBeInTheDocument()
+    expect(document.querySelector('.estimate-bar')).toHaveTextContent('概算（未稅）0～0')
+    fireEvent.click(screen.getByRole('button', { name: '預覽' }))
+    expect(low).toBeVisible()
+    await waitFor(() => expect(calls.findLast((call) => call.method === 'PUT')?.body?.lines[0]).toMatchObject({ low: 500000, high: 400000 }), { timeout: 4000 })
+    fireEvent.change(screen.getByLabelText('水電最高金額'), { target: { value: '600000' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.querySelector('.estimate-bar')).toHaveTextContent('500,000～600,000')
+  })
+
   it('asks about groups without a number, then sends and shows the link', async () => {
     const calls = stubServer([estimateOf({})])
     renderPage()

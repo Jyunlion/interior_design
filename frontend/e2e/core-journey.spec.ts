@@ -83,7 +83,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   const paymentLink = await test.step('request the first payment from the milestones set on the quote page', async () => {
     await page.getByRole('link', { name: '返回' }).click()
     await page.getByRole('tab', { name: '帳務' }).click()
-    await page.getByRole('button', { name: '請款：簽約 NT$ 6,390' }).click()
+    await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 6,390' }).click()
     const milestone = page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: '已請款' })
     await skipStudioGateIfShown(page, milestone)
     const href = await milestone.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')

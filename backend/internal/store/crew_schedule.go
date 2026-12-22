@@ -42,6 +42,8 @@ type CrewAssignment struct {
 	Unfinished     []CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs       []int64                `json:"photoIds"`
 	Reschedule     *CrewRescheduleRequest `json:"reschedule"`
+	DateChange     *CrewDates             `json:"dateChange,omitempty"`
+	DatesSeenAt    *time.Time             `json:"datesSeenAt"`
 	ClaimedPay     int64                  `json:"claimedPay"`
 	PayAck         *CrewPayAck            `json:"payAck"`
 	LaborDays      []CrewLaborDay         `json:"laborDays"`
@@ -79,7 +81,7 @@ var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
 
 const maxScheduleRangeDays = 62
 
@@ -138,11 +140,14 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var calendar crewCalendarScan
 	var handoffHiddenAt, doneConfirmedAt sql.NullString
 	var openPunchTrades, photoItems, photosWaiting string
-	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
+	var dates crewDateChangeScan
+	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
-		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &openPunchTrades, &photoItems, &photosWaiting)
+		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason}
+	targets = append(targets, dates.targets()...)
+	err := row.Scan(append(targets, &openPunchTrades, &photoItems, &photosWaiting)...)
 	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)
 	a.DayRate = nullableID(dayRate)
@@ -161,6 +166,8 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
+	a.DateChange = dates.pendingFrom(CrewDates{StartsOn: a.StartsOn, EndsOn: a.EndsOn}, a.ConfirmedAt != nil || a.DoneAt != nil)
+	a.DatesSeenAt = dates.seen()
 	if requestedAt := parseTime(rescheduleAt); requestedAt != nil {
 		reschedule.RequestedAt = *requestedAt
 		a.Reschedule = &reschedule
@@ -315,6 +322,13 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		return CrewAssignment{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
+		dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
+		if err := forgetDatesOfReplacedCrew(ctx, tx, id, input.CrewName, dates); err != nil {
+			return err
+		}
+		if err := moveCrewDates(ctx, tx, id, dates, s.timestamp()); err != nil {
+			return err
+		}
 		var caseID int64
 		err := tx.QueryRowContext(ctx,
 			`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?,
@@ -410,8 +424,9 @@ func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requeste
 		if err := ensureLinkSeen(ctx, tx, ShareCrew, id, by.Seen); err != nil {
 			return err
 		}
+		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), name, id); err != nil {
+			`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL, `+confirmCurrentDates+` WHERE id = ?`, now, name, now, id); err != nil {
 			return fmt.Errorf("confirm crew assignment: %w", err)
 		}
 		return nil
