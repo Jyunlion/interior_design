@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UX rules (flows, navigation, screen states, interaction, forms) and visual system; `docs/architecture.md` folder structure, module dependencies, database/schema and API conventions, and where the code departs from the `wf-architecture` baseline; `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UX rules (flows, navigation, screen states, interaction, forms) and visual system; `docs/architecture.md` folder structure, module dependencies, database/schema and API conventions, and where the code departs from the `wf-architecture` baseline; `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`); `.agents/` workflow skills and `doctor.sh`; `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
 
 ### Commands
 
@@ -105,6 +105,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
 - Tests: add or update tests for every behavior change. Bug fix = failing test first, then the fix.
 - Keep diffs minimal and reviewable. One logical change per commit.
 - Never commit secrets, `.env` files, credentials, or large generated artifacts.
+- Subagents: use one only for sizeable, independent work (parallel features, a wide multi-file investigation, a simulated user), never for what you can finish in a handful of tool calls or to double-check your own work. Run them on the session's model and set effort to match the work.
 - When unsure about intent: in Involved mode ask one concise question; otherwise follow your recommendation and record it. When unsure about code, read it.
 - Report results honestly: failed checks, skipped steps and known gaps go in the summary.
 

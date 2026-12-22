@@ -1,6 +1,6 @@
 ---
 name: wf-design
-description: Define the UX and visual design direction for any task with a user interface (web, desktop, mobile, TUI or CLI output) before planning or building it. Researches widely in external UX and visual sources, starts from the baseline UX rules below, then writes project-specific UX rules (flows, navigation, screen states, interaction, forms, accessibility) and a visual system to docs/design.md and the plan. Use during wf-plan whenever the task adds or reshapes UI.
+description: Define the UX and visual direction of any user interface (web, desktop, mobile, TUI, CLI output) from external research and baseline UX rules, and record it in docs/design.md. Use during wf-plan whenever a task adds or reshapes UI, or when the owner asks for a design direction or design review.
 ---
 
 # Design
@@ -9,15 +9,15 @@ Goal: every interface starts from a deliberate, project-specific direction for h
 
 ## Steps
 
-1. **Check existing direction.** If `docs/design.md` exists, read it. Follow it for this task and only extend it (new flows, screens, components). Rework it only when the owner asks or the task changes the product's audience or purpose.
+1. **Check existing direction.** If `docs/design.md` exists, read it. Follow it for this task (baseline UX rules it does not address still apply) and only extend it (new flows, screens, components): research just the new part, then go to step 7. Steps 2–6 in full, with the sources and template in `references/new-direction.md`, are for a project with no direction yet or no UX section. Rework it only when the owner asks or the task changes the product's audience or purpose.
 2. **Understand the content and needs.** From the request, code and docs, write down in a few lines:
    - Product type and subject matter, target users, their main jobs, how often and under what pressure (time, stress, distraction), and context (desk, on the go, at a terminal).
    - The key tasks users come to do, as journeys from start to success.
    - Platform: web, desktop (Tauri/Wails), mobile (Tauri), TUI or CLI.
    - Nature of the content: data-dense, content/reading, form/workflow, marketing, creative.
    - Constraints: brand assets, domain conventions and regulations, legal accessibility requirements (e.g. Taiwan government sites must pass the MODA accessibility check), dark mode, locales (zh-TW text needs CJK-capable fonts).
-3. **Research UX widely before deciding.** Consult at least one source from every row of the UX table below that applies, domain-specific research for this product's domain, and the real flows of 3–5 comparable products, typically 10 or more sources in total. For each, note what applies to this project. If you cannot browse or a site needs login, say so, use another source or your knowledge of well-known products, and mark those notes 「未查證」.
-4. **Study visual references.** Pick 3–5 concrete references (specific products, screens or pages) from the visual table below, and note what to borrow and what to avoid. Never copy a design or brand; extract principles (hierarchy, density, type pairing, color logic).
+3. **Research UX widely before deciding.** Consult at least one source from every row of the UX table that applies, domain-specific research for this product's domain, and the real flows of 3–5 comparable products, typically 10 or more sources in total. Open only the page or section that answers a design question, and stop when new sources no longer change a decision. For each, note what applies to this project. If you cannot browse or a site needs login, say so, use another source or your knowledge of well-known products, and mark those notes 「未查證」.
+4. **Study visual references.** Pick 3–5 concrete references (specific products, screens or pages) from the visual table, and note what to borrow and what to avoid. Never copy a design or brand; extract principles (hierarchy, density, type pairing, color logic).
 5. **Define the UX.** Start from the baseline UX rules below, then adapt and extend them with what steps 2–3 found:
    - core journeys as numbered flows: steps, screens, success and exit points;
    - information architecture and navigation, in the users' words and mental model;
@@ -25,16 +25,16 @@ Goal: every interface starts from a deliberate, project-specific direction for h
    - interaction and feedback: response times, undo and confirmation, validation timing;
    - forms and input, content and microcopy, responsive behavior, accessibility.
    Write project-specific rules where the domain needs them (e.g. checkout, booking, data entry under time pressure). Where the project deliberately departs from a baseline rule, write why.
-6. **Think before writing.** Draft two contrasting directions in one or two lines each, covering both UX (e.g. guided steps vs. one dense screen) and visuals, compare them against the users and content from step 2, and pick one. Then check the visuals against the generic traits listed in the `frontend-design` skill; revise anything that would look the same for any similar product, and say what changed.
-7. **Write the direction** (zh-TW, Taiwan usage) to `docs/design.md` using the template below, and put a 3–6 line summary plus a link in the plan's 「設計方向」 section, naming the flows and screen states this task touches.
-8. **Build with it.** While implementing, follow `docs/design.md` and the `frontend-design` skill; `wf-verify` and `wf-review` check the result against it.
+6. **Compare directions.** Draft two contrasting directions in one or two lines each, covering both UX (e.g. guided steps vs. one dense screen) and visuals, compare them against the users and content from step 2, and pick one. Then check the visuals against the generic traits listed in the `frontend-design` skill; revise anything that would look the same for any similar product, and say what changed.
+7. **Write the direction** (zh-TW, Taiwan usage) to `docs/design.md`, using the template for a new file, and put a 3–6 line summary plus a link in the plan's 「設計方向」 section, naming the flows and screen states this task touches.
+8. **Build with it.** While implementing, follow `docs/design.md` and the `frontend-design` skill. Take new screens to a polished, finished look, not the simplest version that works. `wf-verify` and `wf-review` check the result against it.
 
 ## Baseline UX rules
 
 Every project starts here and refines them in `docs/design.md`.
 
 - **System status:** responses under 0.1 s feel instant; after about 1 s show a spinner or skeleton; beyond about 10 s show progress and a way to cancel (NN/g response-time limits).
-- **No blank screens:** every data view designs loading, empty (say why and offer the next action), error (what happened, how to fix, retry) and success states.
+- **No blank screens:** every data view designs loading, empty (say why and offer the next action), error (what happened, how to fix, retry) and success states, each in a sentence or two.
 - **User control:** prefer undo for destructive actions; confirm only when undo is impossible, naming the object and the consequence, with no default "yes"; require typing the name for severe, irreversible actions.
 - **Error prevention and recovery:** constrain inputs and use sensible defaults; error messages say what went wrong and how to fix it, in plain language, next to the field, with a linked summary on long forms; never "invalid", "error occurred" or bare codes; keep what the user entered.
 - **Forms:** one column, labels above fields, mark optional fields instead of required ones, validate when a field is left or on submit (not while first typing), and use the right input types and autocomplete.
@@ -46,89 +46,19 @@ Every project starts here and refines them in `docs/design.md`.
 - **Accessibility:** WCAG 2.2 AA: keyboard operable, visible focus never hidden, sufficient contrast, labeled controls, no puzzle-style authentication, reduced-motion support.
 - **Responsive:** works from 360 px wide up to desktop without horizontal scrolling; layouts and tables adapt instead of shrinking.
 - **Content:** plain zh-TW in the users' words, no internal jargon; buttons start with a verb and say what happens.
+- **On-screen text:** no explanatory text by default; headings, labels and buttons carry the meaning.
+  - When something is unclear, fix the name, layout or flow first. Add help only when users would otherwise enter something wrong, spend money, lose something, or miss a result the screen does not show: one sentence, next to where it matters, longer help behind 「了解更多」.
+  - Never repeat: no subtitle that restates the heading, no hint or placeholder that restates the label.
+  - Requirements, design rationale, feature descriptions (「此功能會…」) and developer notes belong in the docs, not on the screen.
+  - Error messages, accessible names and legally required text are not subject to trimming.
+- **Hover reveal** (web and desktop): show at rest only what users scan for, and reveal secondary details and actions in place on hover: a card's description, a table row's edit and delete buttons, an image's caption, a chart point's exact value. Use a tooltip only for a short label, such as an icon-only button.
+  - Reveal on keyboard focus too (`:focus-within`), and keep the content open while the pointer moves onto it.
+  - Reserve the space or overlay it, so nothing jumps; keep the transition short.
+  - Touch has no hover: hide only under `@media (hover: hover)`; elsewhere show the content or open it with a tap.
+  - Leave a visual cue where users would not expect more.
+- **Never hidden** behind hover or 「了解更多」: the primary action, costs, consequences, required formats, errors.
 - **Onboarding:** show value before asking for effort; ask for permissions in context; no forced tours.
 - **Honesty:** no dark patterns (hidden costs, confirmshaming, forced continuity, preselected upsells).
-
-## UX sources
-
-| Need | Sources |
-|------|---------|
-| Principles and heuristics | NN/g 10 usability heuristics and articles (nngroup.com), Laws of UX (lawsofux.com) |
-| Forms, validation, errors, question flows | GOV.UK Design System patterns and components (design-system.service.gov.uk), GOV.UK Service Manual |
-| Screen states, feedback, UX writing | Carbon patterns (carbondesignsystem.com), Atlassian Design content guidelines (atlassian.design), Shopify Polaris content (polaris.shopify.com), Material Design 3 |
-| Real product flows | Mobbin flows (mobbin.com), Refero (refero.design) |
-| Domain research | Baymard Institute (baymard.com) for e-commerce, checkout and forms; NN/g reports for the product's domain |
-| Interaction patterns | UI-Patterns.com, Smashing Magazine UX articles (smashingmagazine.com) |
-| Psychology and onboarding case studies | Growth.design |
-| Accessibility | WCAG 2.2 (w3.org/WAI), WebAIM (webaim.org); Taiwan government sites: MODA accessibility service and FreeGo checker |
-| Mobile platform conventions | Apple Human Interface Guidelines, Material Design 3 |
-| CLI and TUI | Command Line Interface Guidelines (clig.dev), Charm (charm.sh) for Go, Ratatui (ratatui.rs) for Rust |
-
-## Visual sources
-
-| Need | Sources |
-|------|---------|
-| Real product screens | Mobbin (mobbin.com), Refero (refero.design) |
-| Dashboards, admin panels, SaaS | Muzli dashboard roundups (muz.li), SaaSUI (saasui.design), Dribbble dashboard collections |
-| Marketing sites, landing pages, visual polish | Awwwards (awwwards.com), Siteinspire (siteinspire.com), Land-book (land-book.com), Lapa Ninja (lapa.ninja) |
-| Broad visual exploration | Dribbble (dribbble.com), Behance (behance.net), Figma Community |
-| Typography | Typewolf (typewolf.com); for zh-TW text, pair with Noto Sans TC / Noto Serif TC or another CJK family |
-| Color | Coolors (coolors.co); verify contrast (WCAG AA) for every text/background pair |
-| Component patterns (React) | shadcn/ui docs and examples (ui.shadcn.com) |
-
-## `docs/design.md` template
-
-```markdown
-# 設計方向
-
-## 產品與使用者
-<產品是什麼、給誰用、在什麼情境下使用、最重要的任務>
-
-## 參考資料
-| 類型 | 參考 | 連結 | 借鏡 | 避免 |
-|------|------|------|------|------|
-| 使用體驗／視覺 | <來源、產品或頁面> | <URL> | <適用本專案的原則> | <不適合的地方> |
-
-## 考慮過的方向
-- A：<一句話，含使用體驗與視覺>
-- B：<一句話>
-- 選擇：<A 或 B，以及理由>
-
-## 使用體驗
-### 主要使用流程
-1. <流程名稱>：<步驟 → 畫面 → 成功點／離開點>
-
-### 資訊架構與導覽
-<主要區塊、導覽方式、使用者用語>
-
-### 畫面狀態
-<載入、空資料、錯誤、部分資料、成功的處理方式>
-
-### 互動與回饋
-<回應時間、復原與確認、驗證時機、操作回饋>
-
-### 表單與輸入
-<欄位、預設值、錯誤訊息寫法>
-
-### 文案語氣
-<語氣、用詞原則、錯誤與空狀態的寫法>
-
-### 響應式與無障礙
-<斷點與版面變化、鍵盤操作、焦點樣式、對比、減少動態>
-
-### 本專案的使用體驗規則
-- <依專案內容與研究訂出的規則；偏離基本規則時寫明理由>
-
-## 視覺設計
-- 配色：<4–6 個具名色碼與用途，例如 `--primary #1F6FEB` 主要操作>；深色模式對應色
-- 字體：<字體家族與角色（標題、內文、數字）、字級比例>；中文字體
-- 版面：<版面概念、對齊方式、間距節奏、資訊密度>；必要時附 ASCII 線框
-- 元件：<採用的 shadcn/ui 元件與客製方向；TUI／CLI 則為對應元件與輸出格式>
-- 動態：<唯一的重點動態，以及回應使用者操作的動態>
-
-## 原則
-- <讓這個產品與眾不同的 2–4 條原則>
-```
 
 ## Rules
 

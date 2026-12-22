@@ -1,6 +1,6 @@
 ---
 name: wf-usertest
-description: Run a simulated user-testing round - an independent user persona uses the running app like a real person, without reading the code, reports friction, bugs and wishes, then discusses them with the product owner (you or the Autopilot coordinator), who decides what becomes a requirement. Results go to docs/user-feedback.md. Use when the owner asks for user testing (「使用者測試」「試用看看」「從使用者角度看」), and regularly during Autopilot.
+description: Run a simulated user-testing round - an independent persona uses the running app without reading the code, then discusses findings with the product owner; results go to docs/user-feedback.md. Use when the owner asks for user testing (「使用者測試」「試用看看」「從使用者角度看」) and during Autopilot.
 ---
 
 # User testing
@@ -30,7 +30,7 @@ Two roles:
    The User thinks aloud in first person, notes where they hesitated, got lost, waited, made an error or gave up, and also what worked well. It re-checks findings it reported earlier that are marked as fixed.
 4. **Feedback.** The User returns findings, each with: type (錯誤／卡住／困惑／想要／喜歡), where, what happened in first person, severity (阻擋／嚴重／輕微), and steps to reproduce.
 5. **Discussion.** The product owner answers every finding, checking it against the UX rules in `docs/design.md` (a finding that contradicts a rule means the build or the rule must change; record which):
-   - 採納 — becomes a requirement (Autopilot: add it to the requirement list with a category; otherwise list it for the owner or plan it). Anything that blocks a core goal is always accepted.
+   - 採納 — becomes a requirement (Autopilot: add it to the requirement list with a category; otherwise list it for the owner or plan it). Anything that blocks a core goal is always accepted. For 困惑 findings, the requirement changes the naming, layout or flow first; added explanatory text is the last resort.
    - 不採納 — with the reason (outside the vision, conflicts with another persona, cost too high).
    - 需要釐清 — ask the User a follow-up question.
    If `develop` has moved since the tested commit, re-check a finding on the latest `develop` before deciding; drop it if it is already fixed.

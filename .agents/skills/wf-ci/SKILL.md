@@ -1,6 +1,6 @@
 ---
 name: wf-ci
-description: Create or change the project's GitHub Actions CI/CD - tests, lint, typecheck and build on every PR, plus vulnerability scans and Docker build only on release PRs into main, nothing for docs-only changes, superseded runs cancelled, staging deploys from develop and production deploys from main. Use when setting up a project (wf-init), adding or editing a workflow, or when CI or deploys need changing.
+description: Create or change GitHub Actions CI/CD - full checks on every PR, scans and Docker build only on release PRs, nothing for docs-only changes, staging and production deploys. Use in wf-init and for any workflow, CI or deploy change.
 ---
 
 # CI/CD

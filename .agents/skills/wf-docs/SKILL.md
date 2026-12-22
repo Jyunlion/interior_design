@@ -1,6 +1,6 @@
 ---
 name: wf-docs
-description: Keep project documentation (AGENTS.md, README, docs/, plans) accurate, non-duplicated and short. Use before writing a plan (mode A - tidy the docs the task relies on), after every finished item before shipping (mode B - assess whether related docs need updating, tidying or condensing, and do what is needed), and when the owner asks to clean up docs.
+description: Keep project docs (AGENTS.md, README, docs/, plans) accurate, non-duplicated and short. Use before planning (mode A), after every finished item before shipping (mode B), and when the owner asks to clean up docs.
 ---
 
 # Docs
@@ -20,7 +20,7 @@ Goal: documentation that is correct, has one source of truth per fact, and is as
 Run after exploring, before the `wf-plan` step.
 
 1. Read the docs relevant to the task, plus the `AGENTS.md` Project section.
-2. Check each statement against the code: commands, paths, versions, env vars, API shapes, architecture descriptions. Run or open things instead of assuming.
+2. Check the statements the task relies on against the code: commands, paths, versions, env vars, API shapes, architecture descriptions. Run or open things instead of assuming.
 3. Fix what is wrong or stale, remove duplication, condense (see Rules). Docs only; do not touch code in this step.
 4. Fill any `TODO` placeholders in the `AGENTS.md` Project section that the repo already answers.
 5. Report in zh-TW in one short list, and copy it into the plan's 「文件整理」 section:
@@ -42,7 +42,7 @@ Run after `wf-review`, before `wf-ship`, for every finished item, however small.
 2. Find the related docs: go through `docs/README.md` and the docs it lists, plus `README.md`, the `AGENTS.md` Project section (commands, layout, rules), `docs/design.md` (new screens or components), `docs/architecture.md` (new directories, modules, tables or conventions) and API docs.
 3. Assess each related doc: is it now wrong or missing something (update), duplicated or stale (tidy), or longer than it needs to be (condense)? If none applies, leave it alone. Leave unrelated docs alone.
 4. Make the changes the assessment found (see Rules). Add docs only where a reader would otherwise be stuck; prefer editing existing sections over new files. Keep `docs/README.md` in sync with any doc added, renamed or removed.
-5. Update the plan in `docs/plans/`, if any: set 狀態 to 完成, add the PR link, tick finished steps, and record deviations from the original plan in one or two lines. Remove exploratory notes that no longer matter; keep decisions and their reasons.
+5. Update the plan in `docs/plans/`, if any: set 狀態 to 完成, tick finished steps (`wf-ship` adds the PR link), and record deviations from the original plan in one or two lines. Remove exploratory notes that no longer matter; keep decisions and their reasons.
 6. Include the doc changes in the same commit as the code they describe. In the briefing, list them, or say in one line that no doc needed changes.
 
 ## Rules
