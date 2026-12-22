@@ -25,6 +25,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"POST /api/cases/{id}/selection-orders":       a.createSelectionOrders,
 		"PUT /api/cases/{id}/selection-crew-supplied": a.setSelectionsCrewSupplied,
 		"PUT /api/selections/{id}/lead-days":          a.setSelectionLeadDays,
+		"PUT /api/selections/{id}/decide-by":          a.setSelectionDecideBy,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -171,4 +172,20 @@ func (a *api) takeBackShareSelection(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) setSelectionDecideBy(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionDecideByInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetSelectionDecideBy(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

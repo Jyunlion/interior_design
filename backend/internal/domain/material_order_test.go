@@ -52,3 +52,33 @@ func TestLatestOrderDayAndWhenItIsDue(t *testing.T) {
 		}
 	}
 }
+
+func TestClientDecideDayCountsCalendarDaysBackFromTheLatestOrderDay(t *testing.T) {
+	cases := []struct {
+		name         string
+		crewStartsOn string
+		leadDays     int
+		want         string
+	}{
+		{"three days before the latest order day", "2027-01-27", 14, "2027-01-10"},
+		{"across the new year holiday", "2027-01-11", 7, "2027-01-01"},
+		{"across the lunar new year holidays", "2027-02-17", 7, "2027-02-07"},
+		{"lands on a sunday", "2027-01-20", 7, "2027-01-10"},
+		{"across a leap day", "2028-03-05", 3, "2028-02-28"},
+		{"no lead time", "2027-01-27", 0, ""},
+		{"no crew scheduled", "", 14, ""},
+	}
+	for _, tc := range cases {
+		if got := ClientDecideDay(LatestOrderDay(tc.crewStartsOn, tc.leadDays)); got != tc.want {
+			t.Errorf("%s: decide by %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestDecisionIsDueThreeDaysBeforeAndAfterTheDay(t *testing.T) {
+	for day, want := range map[string]bool{"": false, "2026-12-15": true, "2026-12-19": true, "2026-12-22": true, "2026-12-23": false} {
+		if got := DecisionDue(day, "2026-12-19"); got != want {
+			t.Errorf("decide by %q due = %v, want %v", day, got, want)
+		}
+	}
+}

@@ -122,6 +122,7 @@ export type CaseSummary = {
   selectionsToRedo?: number
   selectionsToPrice?: number
   selectionsToOrder?: DueSelectionOrder[]
+  selectionDecisions?: OpenDecision[]
   unsentShares?: number
   payablesDue?: number
   payablesDueAmount?: number
@@ -771,6 +772,7 @@ export type ClientTodo = {
   transferReported?: boolean
   reportedAmount?: number
   dismissedReport?: DismissedTransferReport
+  decisions?: OpenDecision[]
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -1421,7 +1423,22 @@ export type Selection = SelectionInput & {
   fingerprint?: string
   takeBackUntil?: string
   takeBackBlocked?: 'change_order' | 'arranged'
+  decision?: SelectionDecision
 }
+
+export type SelectionDecision = {
+  by: string
+  changedFrom?: string
+  source?: 'rule' | 'designer' | 'cleared'
+  ruleDay?: string
+  trade?: string
+  crewStartsOn?: string
+  crewSupplied?: boolean
+}
+
+export type OpenDecision = Pick<Selection, 'location' | 'item'> & Pick<SelectionDecision, 'by' | 'changedFrom'>
+
+export type SelectionDecideByInput = { decideBy: string | null }
 
 export type ExpenseInput = {
   spentOn: string

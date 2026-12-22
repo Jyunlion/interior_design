@@ -6,9 +6,11 @@ import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPr
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
 import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
+import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
+import DecideBy from './DecideBy.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -91,6 +93,7 @@ function WaitingItem({ token, group, answer, previous, change, priceMissing, onC
         <legend className="group__title">
           {group.title} <span className="muted">{single ? '請確認' : '請選一個'}</span>
         </legend>
+        {group.options[0].decision && <DecideBy item={group.options[0].item} decision={group.options[0].decision} />}
         {change && (
           <div className="notice notice--warning selection-sent">
             <strong>設計師剛改過這一項</strong>
@@ -204,7 +207,7 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
 
 function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
-  const groups = draftGroups(selections)
+  const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
   const picks = items.flatMap(({ picked }) => (picked ? [picked] : []))
   const rejected = items.filter(({ answer }) => answer.none).length
