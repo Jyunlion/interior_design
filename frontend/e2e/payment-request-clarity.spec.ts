@@ -32,7 +32,7 @@ test('early request asks first, a changed due date and the other requested payme
   })
 
   await test.step('designer moves the due date after requesting', async () => {
-    await page.getByRole('button', { name: '改付款期限：油漆完成' }).click()
+    await page.getByRole('button', { name: '改期限：油漆完成' }).click()
     await page.getByRole('group', { name: '油漆完成付款期限' }).getByRole('button', { name: '14 天後' }).click()
     await page.getByRole('button', { name: '改成這天' }).click()
     await expect(painting.getByText(/^原訂 .+業主的連結會寫出新舊期限/)).toBeVisible()

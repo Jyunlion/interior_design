@@ -702,7 +702,7 @@ describe('PaymentsTab payment requests', () => {
       render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
       expect(await screen.findByText('付款期限 12/29（二），請款後 7 天')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: '改付款期限：開工款' }))
+      fireEvent.click(screen.getByRole('button', { name: '改期限：開工款' }))
       const editor = screen.getByRole('group', { name: '開工款付款期限' })
       fireEvent.click(within(editor).getByRole('button', { name: '14 天後' }))
       expect(within(editor).getByLabelText('付款期限')).toHaveValue('2027-01-05')
@@ -712,7 +712,7 @@ describe('PaymentsTab payment requests', () => {
       await vi.waitFor(() => expect(bodies).toEqual(['POST /api/payments/21/request {"dueOn":"2027-01-05"}']))
 
       expect(await screen.findByRole('link', { name: '傳到 LINE：開工款請款' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: '改付款期限：開工款' }))
+      fireEvent.click(screen.getByRole('button', { name: '改期限：開工款' }))
       fireEvent.click(screen.getByRole('button', { name: '30 天後' }))
       fireEvent.click(screen.getByRole('button', { name: '改成這天' }))
       expect(await screen.findByText(/^原訂 1\/5（二）。業主的連結會寫出新舊期限/)).toBeInTheDocument()
