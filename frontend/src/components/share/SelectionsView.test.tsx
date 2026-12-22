@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Selection } from '../../api/types.ts'
+import { formatShortDateTime } from '../../lib/format.ts'
 import SelectionsView from './SelectionsView.tsx'
 
 function selection(id: number, location: string, item: string, spec: string): Selection {
@@ -236,5 +237,32 @@ describe('SelectionsView', () => {
     expect(await screen.findByText('已收回「客廳・地板」的回覆，設計師會看到。請在下面重新選。')).toBeTruthy()
     expect(calls).toEqual([{ method: 'POST', url: '/api/share/tok/selections/1/take-back', body: { name: '林先生' } }])
     expect(screen.getByRole('radio', { name: /就用這個/ })).not.toBeChecked()
+  })
+
+  it('says until when the reply can be taken back and leads to it, newest confirmations first', async () => {
+    const until = new Date(Date.now() + 86_400_000).toISOString()
+    const older: Selection = { ...selection(1, '客廳', '地板', '超耐磨'), ...answered, confirmedAt: '2026-11-01T00:00:00Z' }
+    const tile = selection(5, '客浴', '壁磚', '亮面白')
+    stubReplies({ status: 200, body: { kind: 'selections', selections: [older, { ...tile, ...answered, takeBackUntil: until }] } })
+    render(<LiveView initial={[tile, older]} />)
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
+    fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    const sent = (await screen.findByText('已送出，設計師會收到通知')).closest<HTMLElement>('[role=status]')!
+    expect(sent).toHaveTextContent(`按錯了？${formatShortDateTime(until)} 前可以收回。`)
+    const list = screen.getByRole('list', { name: '已確認的選材' })
+    expect(within(list).getAllByText(/・/, { selector: '.group__title' }).map((title) => title.textContent)).toEqual(['客浴・壁磚', '客廳・地板'])
+    fireEvent.click(within(sent).getByRole('button', { name: '看可以收回的項目' }))
+    expect(list.parentElement).toHaveFocus()
+  })
+
+  it('explains why an answer can no longer be taken back', () => {
+    const billed: Selection = { ...selection(1, '廚房', '檯面', '石英石'), ...answered, takeBackBlocked: 'change_order' }
+    const ordered: Selection = { ...selection(2, '客廳', '地板', '超耐磨'), ...answered, takeBackBlocked: 'arranged' }
+    render(<SelectionsView token="tok" selections={[billed, ordered]} onUpdated={vi.fn()} />)
+    const [first, second] = within(screen.getByRole('list', { name: '已確認的選材' })).getAllByRole('listitem')
+    expect(first).toHaveTextContent('這一項的變更單已經傳給您，所以不能在這裡收回。要更改請直接跟設計師說。')
+    expect(second).toHaveTextContent('設計師已經照這個選擇往下安排，所以不能在這裡收回。')
+    expect(screen.queryByText(/沒有「收回」按鈕/)).toBeNull()
   })
 })

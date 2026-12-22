@@ -61,6 +61,8 @@ type Selection struct {
 	TakeBackUntil *time.Time `json:"takeBackUntil,omitempty"`
 	AnswerID      int64      `json:"-"`
 	TakenBackAt   *time.Time `json:"-"`
+
+	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
 }
 
 func (s Selection) priceUnsigned() bool {

@@ -7,6 +7,7 @@ export type LineItem = {
   brandModel: string
   note: string
   unitCost?: number
+  selectionId?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -887,6 +888,7 @@ export type ShareCrew = {
   drawingUpdates?: ShareDrawingUpdate[]
   drawingViews?: ShareDrawingView[]
   reschedule: CrewRescheduleRequest | null
+  dateChange?: CrewDates
   neighbors: CrewNeighbor[]
   work: CrewWork
   punchItems?: SharePunchItem[]
@@ -905,6 +907,8 @@ export type ShareCrew = {
   photoItems?: ShareCrewPhotoItem[]
   coverHolds?: CoverHold[]
 }
+
+export type CrewDates = { startsOn: string; endsOn: string }
 
 export type CoverHold = { trade: string; names: string[] }
 
@@ -1224,6 +1228,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   reschedule: CrewRescheduleRequest | null
+  dateChange?: CrewDates
+  datesSeenAt?: string | null
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
@@ -1390,6 +1396,8 @@ export type SelectionTakeBack = {
   answeredBy: string
   takenBackAt: string
   takenBackBy: string
+  changeOrderId?: number | null
+  changeOrderNumber?: number
 }
 
 export type SelectionChangeOrderInput = { selectionIds: number[] }
@@ -1412,6 +1420,7 @@ export type Selection = SelectionInput & {
   priceSettled?: boolean
   fingerprint?: string
   takeBackUntil?: string
+  takeBackBlocked?: 'change_order' | 'arranged'
 }
 
 export type ExpenseInput = {
@@ -1928,6 +1937,7 @@ export type CrewScheduleVisit = {
   endsOn: string
   confirmed: boolean
   rescheduling: boolean
+  dateChange?: CrewDates
   crewToken: string
   labor?: CrewScheduleLabor
   workHours?: string
@@ -2016,6 +2026,7 @@ export type AppointmentInput = {
   title: string
   place: string
   note: string
+  agreed: boolean
 }
 
 export type AppointmentReplyStatus = 'ok' | 'reschedule'
@@ -2049,6 +2060,7 @@ export type Appointment = AppointmentInput & {
   caseId: number
   caseName: string
   intakeId?: number
+  prospect?: boolean
   reply: AppointmentReply | null
   createdAt: string
 }

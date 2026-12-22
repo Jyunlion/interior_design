@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { intakeApi } from '../api/client.ts'
-import type { ClientIntake } from '../api/types.ts'
+import { api, intakeApi } from '../api/client.ts'
+import type { Appointment, ClientIntake } from '../api/types.ts'
 import { awaitingCase, intakeTitle, longestWaiting, meetingStage, recentlyOpenedUnfilled } from '../lib/clientIntakes.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
+import { addDays } from '../lib/schedule.ts'
 import FirstMeetingLink from './leads/FirstMeetingLink.tsx'
 import MeetingForm from './leads/MeetingForm.tsx'
 import MeetingNotices from './leads/MeetingNotices.tsx'
+
+const meetingHorizonDays = 365
 
 function openedText(opened: ClientIntake[]): string {
   if (opened.length === 1) {
@@ -17,8 +20,11 @@ function openedText(opened: ClientIntake[]): string {
 
 function IntakeNotice() {
   const [intakes, setIntakes] = useState<ClientIntake[]>([])
+  const [visits, setVisits] = useState<Appointment[]>([])
   const [arranging, setArranging] = useState(false)
   const [now] = useState(() => new Date())
+
+  const today = todayInTaipei()
 
   const load = useCallback(() => {
     intakeApi
@@ -29,14 +35,20 @@ function IntakeNotice() {
 
   useEffect(load, [load])
 
-  const today = todayInTaipei()
+  useEffect(() => {
+    api
+      .listAppointments(addDays(today, 2), addDays(today, meetingHorizonDays))
+      .then(setVisits)
+      .catch(() => setVisits([]))
+  }, [today])
+
   const answered = awaitingCase(intakes)
   const waiting = answered.filter((intake) => meetingStage(intake, today) === 'none')
   const waitedDays = longestWaiting(waiting, today)
   const opened = recentlyOpenedUnfilled(intakes, now)
   return (
     <>
-      <MeetingNotices intakes={answered} today={today} onDecided={load} />
+      <MeetingNotices intakes={answered} visits={visits} today={today} onDecided={load} />
       {waiting.length === 1 && (
         <div className="notice stack">
           <p>

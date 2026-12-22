@@ -339,6 +339,42 @@ describe('ScheduleTab', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('offers the LINE text with the old and new date after moving a confirmed visit and says who has not seen it', async () => {
+    const confirmed = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '磁磚', crewName: '阿強', crewPhone: '', startsOn: '2099-12-28', endsOn: '2099-12-28', note: '', confirmedAt: '2026-12-01T02:00:00Z', confirmedBy: '阿強', datesSeenAt: '2026-12-01T02:00:00Z', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: null }
+    const moved = { ...confirmed, startsOn: '2099-12-22', endsOn: '2099-12-22', confirmedAt: null, confirmedBy: '', datesSeenAt: null, dateChange: { startsOn: '2099-12-28', endsOn: '2099-12-28' } }
+    let saved: object = confirmed
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          saved = moved
+          return Promise.resolve(jsonResponse({ ...moved, shareToken: 'tok' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([{ kind: 'crew', targetId: 4, firstOpenedAt: '2026-12-01T02:00:00Z', lastOpenedAt: '2026-12-01T02:00:00Z', openCount: 1 }]))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [saved] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    const form = screen.getByRole('button', { name: '儲存' }).closest('form')!
+    fireEvent.change(within(form).getByLabelText('進場日'), { target: { value: '2099-12-22' } })
+    fireEvent.change(within(form).getByLabelText('完成日（選填）'), { target: { value: '2099-12-22' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('日期改了，告訴師傅')).toBeInTheDocument()
+    const message = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(message).toContain('進場日期改了：原本 12/28（一），改成 12/22（二）。')
+    expect(message).toContain('/s/tok')
+    expect(await screen.findByText('日期改成 12/22，師傅還沒看過新日期')).toBeInTheDocument()
+    expect(screen.queryByText(/已讀/)).toBeNull()
+  })
+
   it('offers to notify the next trade on a row the crew reported done', async () => {
     const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
     const plumbing = {

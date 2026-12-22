@@ -62,7 +62,7 @@ func (s *Store) RecordChangeOrderReminder(ctx context.Context, id int64) (Change
 }
 
 func (order ChangeOrder) ForClient() ChangeOrder {
-	order.Items = WithoutCosts(order.Items)
+	order.Items = ItemsForClient(order.Items)
 	order.LastRemindedAt = nil
 	order.RemindCount = 0
 	return order

@@ -5,7 +5,7 @@ import { draftGroups, optionLetter, type SelectionGroup } from './selections.ts'
 
 export type ItemChange = { key: string; title: string; lines: string[]; answered?: { choice: string; comment: string } }
 
-export type ReplyReview = { confirmed: Selection[]; rejected: string[]; changed: ItemChange[]; gone: string[] }
+export type ReplyReview = { confirmed: Selection[]; rejected: string[]; changed: ItemChange[]; gone: string[]; answeredIds: number[] }
 
 function fieldChanges(before: Selection, after: Selection): string[] {
   const lines: string[] = []
@@ -44,17 +44,19 @@ function groupNow(shown: SelectionGroup, latest: SelectionGroup[]): SelectionGro
 }
 
 export function reviewReply(shown: SelectionGroup[], items: AnsweredItem[], latest: Selection[]): ReplyReview {
-  const review: ReplyReview = { confirmed: [], rejected: [], changed: [], gone: [] }
+  const review: ReplyReview = { confirmed: [], rejected: [], changed: [], gone: [], answeredIds: [] }
   const waiting = draftGroups(latest)
   const statusOf = (selection: Selection) => latest.find(({ id }) => id === selection.id)?.status
   for (const group of shown) {
     const item = items.find((answered) => answered.group === group)
     if (item?.picked && statusOf(item.picked) === 'confirmed') {
       review.confirmed.push(item.picked)
+      review.answeredIds.push(item.picked.id)
       continue
     }
     if (item?.answer.none && statusOf(group.options[0]) === 'rejected') {
       review.rejected.push(group.title)
+      review.answeredIds.push(...group.options.map(({ id }) => id))
       continue
     }
     const now = groupNow(group, waiting)

@@ -20,6 +20,7 @@ type CrewScheduleVisit struct {
 	EndsOn          string             `json:"endsOn"`
 	Confirmed       bool               `json:"confirmed"`
 	Rescheduling    bool               `json:"rescheduling"`
+	DateChange      *CrewDates         `json:"dateChange,omitempty"`
 	Done            bool               `json:"-"`
 	CrewToken       string             `json:"crewToken"`
 	PaidByDay       bool               `json:"-"`
@@ -116,7 +117,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
-		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, `+crewVisitFingerprint+`
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
@@ -132,12 +133,14 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		var labor CrewScheduleLabor
 		var calendar crewCalendarScan
 		var sundayWork bool
-		if err := rows.Scan(&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
+		var dates crewDateChangeScan
+		if err := rows.Scan(append([]any{&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
 			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CrewToken,
 			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
-			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint); err != nil {
+			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
+		visit.DateChange = dates.pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done)
 		visit.OffDays = calendar.offDays(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
 		visit.ScheduleOffDays = calendar.offDays(visit.StartsOn, visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
@@ -162,18 +165,24 @@ func (s *Store) CrewScheduleLastOpened(ctx context.Context, contactID int64) (*t
 
 func (s *Store) recordCrewScheduleOpen(ctx context.Context, token string) (bool, error) {
 	now := s.Now()
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_contacts SET schedule_last_opened_at = ?
-		 WHERE schedule_token = ? AND (schedule_last_opened_at IS NULL OR schedule_last_opened_at <= ?)`,
-		formatTime(now), token, formatTime(now.Add(-LinkVisitWindow)))
+	stamp, today := formatTime(now), s.taipeiToday()
+	var opened int
+	err := s.db.QueryRowContext(ctx,
+		`WITH opened AS (
+		   UPDATE crew_contacts k SET schedule_last_opened_at = ?
+		   WHERE k.schedule_token = ? AND (k.schedule_last_opened_at IS NULL OR k.schedule_last_opened_at <= ?
+		     OR EXISTS (SELECT 1 FROM crew_assignments a WHERE `+unseenCrewVisit+`))
+		   RETURNING k.id
+		 ), seen AS (
+		   UPDATE crew_assignments a SET dates_seen_at = ?
+		   FROM crew_contacts k WHERE k.id IN (SELECT id FROM opened) AND `+unseenCrewVisit+`
+		 )
+		 SELECT COUNT(*) FROM opened`,
+		stamp, token, formatTime(now.Add(-LinkVisitWindow)), today, stamp, today).Scan(&opened)
 	if err != nil {
 		return false, fmt.Errorf("record crew schedule open: %w", err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("record crew schedule open: %w", err)
-	}
-	return affected > 0, nil
+	return opened > 0, nil
 }
 
 func (s *Store) CrewScheduleExists(ctx context.Context, token string) (bool, error) {

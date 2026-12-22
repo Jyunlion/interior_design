@@ -115,7 +115,7 @@ describe('RecentActivity', () => {
 
   it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
     const appointment = {
-      id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',
+      id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '', agreed: false,
       reply: { status: 'reschedule' as const, by: '王太太', at: '2026-12-10T03:00:00Z', startsOn: '2026-12-22', startsAt: '', message: '那天要上班' },
     }
     const activities: Activity[] = [

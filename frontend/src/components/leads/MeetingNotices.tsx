@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, leadApi } from '../../api/client.ts'
-import type { ClientIntake } from '../../api/types.ts'
+import type { Appointment, ClientIntake } from '../../api/types.ts'
+import { appointmentWhen } from '../../lib/appointments.ts'
 import { intakeTitle, meetingStage, meetingText } from '../../lib/clientIntakes.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -43,13 +44,40 @@ function NextStepAsk({ intake, onDecided }: NextStepProps) {
   )
 }
 
-type Props = { intakes: ClientIntake[]; today: string; onDecided: () => void }
+type UpcomingMeeting = { key: string; startsOn: string; startsAt: string; text: string; to: string }
 
-function MeetingNotices({ intakes, today, onDecided }: Props) {
+function intakeMeeting(intake: ClientIntake): UpcomingMeeting {
+  return {
+    key: `intake-${intake.id}`,
+    startsOn: intake.meetingOn ?? '',
+    startsAt: intake.meetingAt ?? '',
+    text: `${intakeTitle(intake)} ${meetingText(intake)}`,
+    to: `/intakes?open=${intake.id}`,
+  }
+}
+
+function caseMeeting(visit: Appointment): UpcomingMeeting {
+  return {
+    key: `case-${visit.caseId}`,
+    startsOn: visit.startsOn,
+    startsAt: visit.startsAt,
+    text: `${visit.caseName} ${appointmentWhen(visit)} ${visit.title}`,
+    to: `/cases/${visit.caseId}?tab=schedule`,
+  }
+}
+
+function nextMeetings(intakes: ClientIntake[], visits: Appointment[], today: string): UpcomingMeeting[] {
+  const ahead = intakes.filter((intake) => meetingStage(intake, today) === 'ahead' && intake.meetingOn !== today).map(intakeMeeting)
+  const ofCases = visits.filter((visit) => visit.prospect && !visit.intakeId).map(caseMeeting)
+  const sorted = [...ahead, ...ofCases].sort((a, b) => `${a.startsOn} ${a.startsAt}`.localeCompare(`${b.startsOn} ${b.startsAt}`))
+  return sorted.filter((meeting, index) => sorted.findIndex((other) => other.key === meeting.key) === index)
+}
+
+type Props = { intakes: ClientIntake[]; visits: Appointment[]; today: string; onDecided: () => void }
+
+function MeetingNotices({ intakes, visits, today, onDecided }: Props) {
   const passed = intakes.filter((intake) => meetingStage(intake, today) === 'passed')
-  const later = intakes
-    .filter((intake) => meetingStage(intake, today) === 'ahead' && intake.meetingOn !== today)
-    .sort((a, b) => `${a.meetingOn} ${a.meetingAt ?? ''}`.localeCompare(`${b.meetingOn} ${b.meetingAt ?? ''}`))
+  const later = nextMeetings(intakes, visits, today)
   return (
     <>
       {passed.map((intake) => (
@@ -58,10 +86,10 @@ function MeetingNotices({ intakes, today, onDecided }: Props) {
       {later.length > 0 && (
         <p className="notice notice--action">
           <span>
-            {intakeTitle(later[0])} {meetingText(later[0])}
-            {later.length > 1 && `，另有 ${later.length - 1} 位約好了`}
+            {later[0].text}
+            {later.length > 1 && `，另有 ${later.length - 1} 位也有約`}
           </span>
-          <Link className="button button--secondary button--small" to={later.length === 1 ? `/intakes?open=${later[0].id}` : '/intakes'}>
+          <Link className="button button--secondary button--small" to={later.length === 1 ? later[0].to : '/intakes'}>
             查看
           </Link>
         </p>
