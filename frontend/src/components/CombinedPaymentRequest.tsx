@@ -93,15 +93,17 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
     )
   }
 
+  const openLabel = `一起請款（${items.length} 期）${formatMoney(combinedPaymentTotal(items))}`
+
   return (
     <div className="stack">
       <button
         type="button"
         className="button button--primary button--block"
-        aria-label={`${caseName}一起請款（${items.length} 期）`}
+        aria-label={`${caseName}${openLabel}`}
         onClick={() => gate.guard(() => setConfirming(true))}
       >
-        一起請款（{items.length} 期）{formatMoney(combinedPaymentTotal(items))}
+        {openLabel}
       </button>
       <ErrorText message={error} />
     </div>

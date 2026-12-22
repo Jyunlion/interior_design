@@ -20,6 +20,8 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded 
   const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
   const total = formatMoney(combinedPaymentTotal(owed))
 
+  const openLabel = `一起提醒（${milestones.length} 期）${total}`
+
   async function recordAll() {
     if (recorded) {
       return
@@ -38,8 +40,8 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded 
 
   if (!open) {
     return (
-      <button type="button" className="button button--secondary button--block" aria-label={`${caseName}一起提醒（${milestones.length} 期）`} onClick={() => setOpen(true)}>
-        一起提醒（{milestones.length} 期）{total}
+      <button type="button" className="button button--secondary button--block" aria-label={`${caseName}${openLabel}`} onClick={() => setOpen(true)}>
+        {openLabel}
       </button>
     )
   }

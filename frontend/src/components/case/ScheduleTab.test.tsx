@@ -625,12 +625,12 @@ describe('ScheduleTab', () => {
         <ScheduleTab caseData={caseData} />
       </MemoryRouter>,
     )
-    const mark = await screen.findByRole('button', { name: '阿明：還沒講好工錢，填上' })
+    const mark = await screen.findByRole('button', { name: '阿明：還沒講好工錢 填上' })
     expect(screen.getAllByText('還沒講好工錢')).toHaveLength(1)
     fireEvent.click(mark)
     fireEvent.change(within(screen.getByRole('form', { name: '阿明的議定工錢' })).getByRole('textbox'), { target: { value: '12,000' } })
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
-    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe('阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說')
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(await screen.findByText('議定工錢 NT$ 12,000・師傅已請 NT$ 0・還可請 NT$ 12,000')).toBeInTheDocument()
@@ -671,20 +671,20 @@ describe('ScheduleTab', () => {
     fireEvent.change(screen.getByLabelText(/^議定工錢/), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
 
-    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe('阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說')
     expect(calls).toEqual(['create'])
 
-    fireEvent.click(screen.getByRole('button', { name: '產生阿明的連結並附上' }))
+    fireEvent.click(screen.getByRole('button', { name: '產生連結並附上：阿明' }))
     await vi.waitFor(() => expect(calls).toEqual(['create', 'link']))
     await vi.waitFor(() =>
-      expect(new URL(screen.getByRole('link', { name: 'LINE 給阿明確認工錢' }).getAttribute('href') ?? '').searchParams.get('text')).toBe(
+      expect(new URL(screen.getByRole('link', { name: 'LINE 給師傅確認工錢：阿明' }).getAttribute('href') ?? '').searchParams.get('text')).toBe(
         `阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說\n${window.location.origin}/s/tok9`,
       ),
     )
-    expect(screen.queryByRole('button', { name: '產生阿明的連結並附上' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '產生連結並附上：阿明' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
-    expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })).toBeNull()
   })
 
   it('does not offer a pay confirmation after adding without agreed pay', async () => {
@@ -738,11 +738,11 @@ describe('ScheduleTab', () => {
     const forms = screen.getAllByLabelText(/^議定工錢/)
     fireEvent.change(forms[forms.length - 1], { target: { value: '55000' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(
       `阿明師傅您好，陳宅 水電 12/16–12/18 工錢講好 NT$ 55,000，有問題再跟我說\n${window.location.origin}/s/tok4`,
     )
-    expect(screen.queryByRole('button', { name: '產生阿明的連結並附上' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '產生連結並附上：阿明' })).toBeNull()
     expect(await screen.findByText('議定工錢 NT$ 55,000・師傅已請 NT$ 0・還可請 NT$ 55,000')).toBeInTheDocument()
   })
   it('keeps a LINE pay confirmation on every row with agreed pay and shows the crew acknowledgment', async () => {
@@ -773,11 +773,11 @@ describe('ScheduleTab', () => {
     expect(screen.queryByRole('button', { name: '阿志：LINE 確認工錢' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '阿華：LINE 確認工錢' }))
-    const line = await screen.findByRole('link', { name: 'LINE 給阿華確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿華' })
     const text = () => new URL(line.getAttribute('href') ?? '').searchParams.get('text')
     expect(text()).toBe('阿華師傅您好，陳宅 木作 12/19 工錢講好 NT$ 90,000，有問題再跟我說')
     expect(screen.queryByRole('button', { name: '阿華：LINE 確認工錢' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '產生阿華的連結並附上' }))
+    fireEvent.click(screen.getByRole('button', { name: '產生連結並附上：阿華' }))
     await vi.waitFor(() => expect(text()).toBe(`阿華師傅您好，陳宅 木作 12/19 工錢講好 NT$ 90,000，有問題再跟我說\n${window.location.origin}/s/tok5`))
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(await screen.findByRole('button', { name: '阿華：LINE 確認工錢' })).toBeInTheDocument()
@@ -842,7 +842,7 @@ describe('ScheduleTab', () => {
     expect(screen.queryByText(/還沒講好工錢/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '阿土：LINE 確認工錢' }))
-    const line = await screen.findByRole('link', { name: 'LINE 給阿土確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿土' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(`阿土師傅您好，陳宅 泥作 ${start.slice(5).split('-').map(Number).join('/')} 工錢講好 點工每工 NT$ 2,800，有問題再跟我說`)
     expect(screen.getByText('✓ 工錢講好 點工每工 NT$ 2,800')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '完成' }))

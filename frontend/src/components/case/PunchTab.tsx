@@ -212,7 +212,7 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
         <span>缺失說明</span>
         <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
       </label>
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => setInput((current) => ({ ...current, photoIds }))} onPendingChange={setPhotosPending} />
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>

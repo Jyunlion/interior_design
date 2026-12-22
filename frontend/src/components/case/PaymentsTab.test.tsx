@@ -625,7 +625,7 @@ describe('PaymentsTab payment requests', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
     expect(await screen.findByText('已請款 2 期，共 NT$ 70,000，傳一則給業主')).toBeInTheDocument()
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/request', 'POST /api/payments/22/request'])
@@ -646,7 +646,7 @@ describe('PaymentsTab payment requests', () => {
     const calls = stubMilestones([first, second, paid], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '王宅一起提醒（2 期）' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^王宅一起提醒（2 期）NT\$ [\d,]+$/ }))
     expect(screen.getByText('一起提醒 2 期，共 NT$ 70,000，傳一則給業主')).toBeInTheDocument()
     const line = screen.getByRole('link', { name: '傳到 LINE：2 期提醒' })
     const text = new URL(line.getAttribute('href') ?? '').searchParams.get('text') ?? ''
@@ -935,7 +935,7 @@ describe('PaymentsTab payment requests', () => {
     const invoiced = { ...caseData, invoiceInfo: { buyerType: 'personal', buyerName: '', taxId: '', carrier: '/ABC1234', source: 'designer', updatedAt: null } } as Case
     render(<PaymentsTab caseData={invoiced} onChanged={() => undefined} />)
 
-    const copies = await screen.findAllByRole('button', { name: /開票資料$/ })
+    const copies = await screen.findAllByRole('button', { name: /^複製開票資料：/ })
     expect(copies).toHaveLength(1)
     fireEvent.click(copies[0])
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('買受人：王小姐\n載具：/ABC1234\n品名：室內裝修工程款（開工款）\n金額（含稅）：NT$ 21,000\n銷售額：20,000\n稅額：1,000'))

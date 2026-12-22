@@ -62,7 +62,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
       <PhotoUploader
         caseId={assignment.caseId}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxReworkPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxReworkPhotos))}
         onPendingChange={setPending}
         disabled={photoIds.length >= maxReworkPhotos}
         addLabel={`拍要補做的地方（最多 ${maxReworkPhotos} 張）`}

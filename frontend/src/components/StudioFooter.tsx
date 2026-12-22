@@ -8,6 +8,7 @@ function telHref(phone: string): string {
 
 function StudioLineId({ lineId }: { lineId: string }) {
   const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const action = result === 'copied' ? '已複製' : '複製'
   return (
     <span className="studio-footer__line">
       <span>
@@ -16,10 +17,10 @@ function StudioLineId({ lineId }: { lineId: string }) {
       <button
         type="button"
         className="button button--secondary button--small no-print"
-        aria-label={`複製 LINE ID ${lineId}`}
+        aria-label={`${action} LINE ID ${lineId}`}
         onClick={async () => setResult((await copyText(lineId)) ? 'copied' : 'failed')}
       >
-        {result === 'copied' ? '已複製' : '複製'}
+        {action}
       </button>
       {result === 'copied' && <span role="status">到 LINE「加入好友」搜尋 ID 貼上即可</span>}
       {result === 'failed' && <span role="status">無法自動複製，請長按 ID 複製</span>}

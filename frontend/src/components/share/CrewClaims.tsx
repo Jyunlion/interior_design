@@ -123,7 +123,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
         upload={(file) => api.uploadCrewClaimPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(-maxClaimPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(-maxClaimPhotos))}
         disabled={photoIds.length >= maxClaimPhotos}
         addLabel="拍請款單或收據（選填）"
         alt="請款單據"

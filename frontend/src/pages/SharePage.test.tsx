@@ -1014,7 +1014,7 @@ describe('SharePage', () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     fireEvent.click(screen.getByRole('button', { name: '複製 LINE ID wood.light' }))
-    expect(await screen.findByRole('button', { name: '複製 LINE ID wood.light' })).toHaveTextContent('已複製')
+    expect(await screen.findByRole('button', { name: '已複製 LINE ID wood.light' })).toHaveTextContent('已複製')
     expect(writeText).toHaveBeenCalledWith('wood.light')
   })
 
