@@ -121,7 +121,7 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         <div className="lead-row__actions">
           <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
           {answered && meeting === 'none' && <FirstMeetingLink intake={answered} />}
-          {answered && meeting !== 'none' && (
+          {answered && (
             <Link className="button button--secondary button--small" to={`/cases/new?intake=${lead.id}&then=estimate`} aria-label={`建案抓概算：${title}`}>
               建案抓概算
             </Link>
