@@ -124,7 +124,7 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
   }
   const working = stage === 'confirmed' && crew.startsOn <= todayInTaipei()
   const finish = <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={working} onFinished={onFinished} missingPhotos={missingPhotoItems(photos.items)} photosUploading={photos.uploading} />
-  const photoList = <CrewPhotoList key={working ? 'photos-now' : 'photos-later'} token={token} photos={photos} done={false} open={working} />
+  const photoList = <CrewPhotoList key="photos" token={token} photos={photos} done={false} open={working} />
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />

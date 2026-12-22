@@ -42,6 +42,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(crewPath)
     await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await expect(clientPage.getByText(/確認可以進場/)).toBeVisible()
     await expect(clientPage.getByText('還差 3 項')).toBeVisible()
     await clientPage.getByLabel('拍照：防水層與轉角').setInputFiles(photo)
     await expect(clientPage.getByText('還差 2 項')).toBeVisible()

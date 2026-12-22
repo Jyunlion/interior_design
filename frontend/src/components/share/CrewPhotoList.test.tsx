@@ -58,6 +58,19 @@ describe('CrewPhotoList', () => {
     expect(calls.at(-1)?.body).not.toHaveProperty('photosMissingReason')
   })
 
+  it('keeps a photo that is still uploading when the crew confirms the entry', async () => {
+    let finishUpload: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (finishUpload = resolve))))
+    const view = (crew: typeof base) => <CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />
+    const { rerender } = render(view({ ...base, confirmedAt: null, confirmedBy: '' }))
+    takePhoto('給水管走向')
+    rerender(view(base))
+    expect(screen.getByText('還差 2 項').closest('details')).toHaveAttribute('open')
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    finishUpload(new Response(JSON.stringify({ id: 90 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    expect(await screen.findByText('還差 1 項')).toBeInTheDocument()
+  })
+
   it('asks once about missing items and reports done with the chosen reason', async () => {
     const calls = stubServer()
     render(<Harness />)
