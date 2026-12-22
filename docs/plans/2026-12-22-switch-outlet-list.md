@@ -1,7 +1,7 @@
 # 開關插座表：依空間列出、業主確認、水電照著做
 
 - 日期：2026-12-22
-- 狀態：完成（帶入報價另做，見「後續」）
+- 狀態：完成（帶入報價見[開關插座數量帶進報價](2026-12-22-outlets-to-quote.md)）
 - 需求：#469
 - PR：[#541](https://github.com/Jyunlion/interior_design/pull/541)
 
@@ -51,8 +51,3 @@
 | POST | `/api/cases/{id}/outlets/share`、`/reviewed`、`/reminded` | 產生連結、都看過了、記錄提醒 |
 | PUT、DELETE | `/api/outlets/{id}` | 修改、刪除 |
 | POST | `/api/share/{token}/outlets-confirm` | `{name, seen, notes[], added[{space, purpose}]}` |
-
-## 後續
-
-- 把數量加到報價草稿（例：雙插 12 處、專用迴路 3 迴），單價取自項目庫，先預覽再加入。
-- 全站搜尋不含這張表。

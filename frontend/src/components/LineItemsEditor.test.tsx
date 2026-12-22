@@ -666,4 +666,61 @@ describe('LineItemsEditor measurements', () => {
     fireEvent.change(cost, { target: { value: '2000' } })
     expect(cost).not.toHaveAttribute('aria-invalid')
   })
+
+  describe('空間', () => {
+    const rooms = [
+      { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' },
+      { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 280, note: '' },
+    ]
+
+    function RoomHarness({ initial, needSpaces = [] }: { initial: DraftItem[]; needSpaces?: string[] }) {
+      const [items, setItems] = useState<DraftItem[]>(initial)
+      return (
+        <>
+          <LineItemsEditor items={items} onChange={setItems} spaces={rooms} needSpaces={needSpaces} />
+          <output>{items.map((item) => item.space ?? '').join('|')}</output>
+        </>
+      )
+    }
+
+    const picks = () => within(screen.getByRole('group', { name: '選空間' }))
+    const saved = () => document.querySelector('output')?.textContent
+
+    it('offers rooms used in the quote, measured and in the needs list, and keeps the last one for the next item', () => {
+      render(<RoomHarness initial={[{ ...blankItem('木作'), name: '書櫃', space: '書房' }]} needSpaces={['全室', '主臥', '廚房']} />)
+      expect(screen.getByRole('button', { name: /書櫃/ })).toHaveTextContent('書房・1 式')
+      fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+      expect(picks().getAllByRole('button').map((chip) => chip.textContent)).toEqual(['全室／未分', '書房', '客廳', '主臥', '廚房', '其他'])
+      expect(picks().getByRole('button', { name: '書房' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByLabelText('空間名稱')).toBeNull()
+      fireEvent.click(picks().getByRole('button', { name: '主臥' }))
+      expect(saved()).toBe('書房|主臥')
+      fireEvent.click(picks().getByRole('button', { name: '全室／未分' }))
+      expect(saved()).toBe('書房|')
+    })
+
+    it('takes a typed room and gives library items the last room', async () => {
+      const catalog = [{ id: 1, trade: '燈具', name: '崁燈', unit: '盞', unitPrice: 800, brandModel: '', unitCost: 0, useCount: 5 }]
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))))
+      render(<RoomHarness initial={[blankItem('木作')]} />)
+      fireEvent.click(picks().getByRole('button', { name: '其他' }))
+      const typed = screen.getByLabelText('空間名稱')
+      expect(typed).toHaveFocus()
+      fireEvent.change(typed, { target: { value: '更衣室' } })
+      expect(saved()).toBe('更衣室')
+      fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
+      fireEvent.click(await screen.findByRole('button', { name: /崁燈/ }))
+      expect(saved()).toBe('更衣室')
+      expect(screen.getByLabelText('空間名稱')).toHaveValue('更衣室')
+    })
+
+    it('moves the item to the room its quantity was measured in', () => {
+      render(<RoomHarness initial={[{ ...blankItem('木作'), space: '客廳', unit: '坪' }]} />)
+      fireEvent.click(screen.getByRole('button', { name: '帶入丈量' }))
+      const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
+      fireEvent.click(picker.getByRole('button', { name: /^主臥/ }))
+      fireEvent.click(picker.getByRole('button', { name: /^地坪/ }))
+      expect(saved()).toBe('主臥')
+    })
+  })
 })

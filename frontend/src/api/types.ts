@@ -8,6 +8,9 @@ export type LineItem = {
   note: string
   unitCost?: number
   selectionId?: number
+  space?: string
+  outletKind?: string
+  outletCount?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -241,6 +244,7 @@ export type SignedDesignFee = { agreementId: number; version: number; total: num
 
 export type QuoteDiffItem = {
   trade: string
+  space?: string
   name: string
   unit: string
   quantityMilli: number
@@ -983,6 +987,7 @@ export type CrewWork = {
 export type CrewWorkItem = {
   key: string
   name: string
+  space?: string
   brandModel: string
   unit: string
   quantityMilli: number
@@ -1027,6 +1032,7 @@ export type CrewUnfinishedResolveInput = {
 export type CrewUnfinishedItem = {
   key: string
   name: string
+  space?: string
   changeOrderNumber: number
 }
 
@@ -1789,7 +1795,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet'
 
 export type SearchHit = {
   id: number

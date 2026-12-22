@@ -34,6 +34,7 @@ import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
+import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
@@ -82,6 +83,7 @@ function ChangeOrderPage() {
   const editor = useRef<LineItemsEditorHandle>(null)
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
+  const needSpaces = useNeedSpaces(caseId, editable)
   const backTo = `/cases/${caseId}?tab=changes`
   const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
@@ -381,7 +383,7 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} needSpaces={needSpaces} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>

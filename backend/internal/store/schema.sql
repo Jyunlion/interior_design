@@ -1500,3 +1500,6 @@ CREATE TABLE IF NOT EXISTS crew_content_views (
     changes_seen_at TEXT
 );
 CREATE INDEX IF NOT EXISTS crew_content_views_case ON crew_content_views (case_id);
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS space TEXT NOT NULL DEFAULT '';
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_count BIGINT NOT NULL DEFAULT 0;

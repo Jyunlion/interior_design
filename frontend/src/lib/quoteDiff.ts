@@ -1,5 +1,6 @@
 import type { QuoteDiffItem, QuoteVersionDiff } from '../api/types.ts'
 import { formatMoney, formatQuantity } from './format.ts'
+import { spaceLabel } from './itemSpaces.ts'
 
 const maxAdjustments = 3
 
@@ -19,6 +20,9 @@ function changedText(before: QuoteDiffItem, after: QuoteDiffItem): string {
   }
   if (before.unitPrice !== after.unitPrice) {
     parts.push(`單價 ${formatMoney(before.unitPrice)}→${formatMoney(after.unitPrice)}`)
+  }
+  if (before.space !== after.space) {
+    parts.push(`空間 ${spaceLabel(before.space)}→${spaceLabel(after.space)}`)
   }
   return parts.length > 0 ? `${after.name}${parts.join(' ')}` : `調整 ${after.name}`
 }

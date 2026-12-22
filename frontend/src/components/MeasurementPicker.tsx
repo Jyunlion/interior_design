@@ -7,7 +7,7 @@ import SpaceChips from './SpaceChips.tsx'
 type Props = {
   spaces: Measurement[]
   unit: string
-  onPick: (patch: { quantity: string; unit: string }) => void
+  onPick: (patch: { quantity: string; unit: string }, rooms: string[]) => void
 }
 
 function MeasurementPicker({ spaces, unit, onPick }: Props) {
@@ -43,7 +43,7 @@ function MeasurementPicker({ spaces, unit, onPick }: Props) {
     const from = chosenSpaces.length > 2 ? `${chosenSpaces.length} 個空間` : names
     setPicked(`已帶入${from}${option.label} ${quantity} ${option.unit}`)
     close()
-    onPick({ quantity, unit: pickedUnit(unit, option) })
+    onPick({ quantity, unit: pickedUnit(unit, option) }, chosenSpaces.map((space) => space.name))
   }
 
   return (
