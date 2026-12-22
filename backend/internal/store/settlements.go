@@ -399,6 +399,9 @@ func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) e
 		if !same {
 			return fmt.Errorf("%w: settlement has changed since it was sent", ErrWrongState)
 		}
+		if err := ensureLinkSeen(ctx, tx, ShareSettlement, id, by.Seen); err != nil {
+			return err
+		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE settlements SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`,

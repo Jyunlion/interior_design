@@ -111,7 +111,7 @@ func TestSettlementTotalsAndConfirmation(t *testing.T) {
 	}
 	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": " "}, http.StatusBadRequest, nil)
 	image, _ := signaturePNG(t)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": "王小明", "signature": image}, http.StatusOK, &view)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", confirmRequest{Name: "王小明", Signature: image, Seen: []string{tc.shownPage(record.ShareToken)}}, http.StatusOK, &view)
 	if view.Settlement.ConfirmedBy != "王小明" || view.Settlement.ConfirmedAt == nil || !view.Settlement.Signed {
 		t.Fatalf("confirmed view: %+v", view.Settlement)
 	}

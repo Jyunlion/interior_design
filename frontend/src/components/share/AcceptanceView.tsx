@@ -1,8 +1,9 @@
-import { api, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -29,6 +30,7 @@ function AcceptanceNextSteps({ warrantyEndsOn, progressToken }: { warrantyEndsOn
 type AcceptanceViewProps = UpdateProps & { acceptance: Acceptance; progressToken?: string }
 
 function AcceptanceView({ token, acceptance, progressToken, onUpdated }: AcceptanceViewProps) {
+  const confirm = useShareConfirm(token)
   const open = acceptance.items.filter((item) => item.status === 'open')
   return (
     <section className="stack">
@@ -75,7 +77,7 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
           label="我確認驗收完成"
           hint="確認後代表您已檢查完工狀況並同意點交，保固期從今天開始計算。"
           requireSignature
-          onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
+          onConfirm={confirm}
           onUpdated={onUpdated}
         />
       )}

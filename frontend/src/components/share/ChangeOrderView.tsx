@@ -14,6 +14,7 @@ import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.t
 import { formatDate, formatDateTime, wholeAmounts } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -108,6 +109,7 @@ function DecisionSent({ order, finishOn }: { order: ChangeOrder; finishOn?: stri
 }
 
 function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
+  const confirm = useShareConfirm(token)
   const [mode, setMode] = useState<'approve' | 'reject'>('approve')
   const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
@@ -172,7 +174,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
                 requireSignature
                 initialName={name}
                 onNameChange={setName}
-                onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
+                onConfirm={confirm}
                 onUpdated={handleDecided}
               />
               <button type="button" className="button button--danger-text no-print" onClick={startReject}>

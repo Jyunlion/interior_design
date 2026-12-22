@@ -251,6 +251,9 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		if accepted {
 			return fmt.Errorf("%w: case is already accepted", ErrWrongState)
 		}
+		if err := ensureLinkSeen(ctx, tx, ShareAcceptance, caseID, by.Seen); err != nil {
+			return err
+		}
 		var open int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM punch_items WHERE case_id = ? AND status = ?`, caseID, PunchOpen).Scan(&open); err != nil {

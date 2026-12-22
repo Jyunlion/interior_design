@@ -19,6 +19,8 @@ type shareAppointment struct {
 	Place    string                  `json:"place"`
 	Note     string                  `json:"note"`
 	Reply    *store.AppointmentReply `json:"reply"`
+
+	Fingerprint string `json:"fingerprint"`
 }
 
 func (a *api) registerAppointments(mux *http.ServeMux) {
@@ -132,7 +134,7 @@ func shareAppointments(appointments []store.Appointment) []shareAppointment {
 	shared := make([]shareAppointment, len(appointments))
 	for i, appointment := range appointments {
 		shared[i] = shareAppointment{ID: appointment.ID, StartsOn: appointment.StartsOn, StartsAt: appointment.StartsAt, Title: appointment.Title,
-			Place: appointment.Place, Note: appointment.Note, Reply: appointment.Reply}
+			Place: appointment.Place, Note: appointment.Note, Reply: appointment.Reply, Fingerprint: appointment.Fingerprint()}
 	}
 	return shared
 }

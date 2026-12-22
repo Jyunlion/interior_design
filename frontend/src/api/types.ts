@@ -785,6 +785,7 @@ export type CaseClientTodo = ClientTodo & {
 
 export type ShareView = {
   kind: ShareKind
+  fingerprint?: string
   progressToken?: string
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
@@ -1907,6 +1908,7 @@ export type CrewStatementShare = {
     paidTotal: number
     unpaidTotal: number
     claims: CrewStatementClaim[]
+    fingerprint?: string
   }
   latestReply: CrewStatementReply | null
 }
@@ -1924,6 +1926,7 @@ export type CrewScheduleVisit = {
   labor?: CrewScheduleLabor
   workHours?: string
   offDays?: OffDay[]
+  fingerprint?: string
 }
 
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
@@ -1945,6 +1948,7 @@ export type CrewStatementReplyInput = {
   status: CrewStatementReplyStatus
   note: string
   name: string
+  seen: string[]
 }
 
 export type CrewStatementReply = {
@@ -2016,6 +2020,7 @@ export type AppointmentReplyInput = {
   startsOn: string
   startsAt: string
   message: string
+  seen: string[]
 }
 
 export type AppointmentReply = {
@@ -2029,6 +2034,7 @@ export type AppointmentReply = {
 
 export type ShareAppointment = AppointmentInput & {
   id: number
+  fingerprint?: string
   reply: AppointmentReply | null
 }
 

@@ -55,7 +55,7 @@ func TestPunchListAndClientAcceptance(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/punch-items/%d", door.ID), nil, http.StatusNoContent, nil)
 
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": " "}, http.StatusBadRequest, nil)
-	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "王先生"}, http.StatusOK, &view)
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王先生", Seen: []string{tc.shownPage(link.Token)}}, http.StatusOK, &view)
 	if view.Acceptance.AcceptedAt == nil || view.Acceptance.AcceptedBy != "王先生" {
 		t.Fatalf("accepted view: %+v", view.Acceptance)
 	}

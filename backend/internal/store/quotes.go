@@ -420,6 +420,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 		if err := ensureDesignCreditCurrent(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := ensureLinkSeen(ctx, tx, ShareQuote, id, by.Seen); err != nil {
+			return err
+		}
 		if err := applyQuoteRevisionToPayments(ctx, tx, caseID, id); err != nil {
 			return err
 		}

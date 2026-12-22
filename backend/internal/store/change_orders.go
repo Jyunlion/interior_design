@@ -427,6 +427,11 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 		if status != ChangeOrderSent {
 			return fmt.Errorf("%w: change order is not awaiting a decision", ErrWrongState)
 		}
+		if approve {
+			if err := ensureLinkSeen(ctx, tx, ShareChangeOrder, id, by.Seen); err != nil {
+				return err
+			}
+		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?

@@ -77,7 +77,7 @@ describe('SharePage', () => {
     }
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/confirm')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln', seen: [] })
         return Promise.resolve(jsonResponse(confirmed))
       }
       return Promise.resolve(jsonResponse(sentView))
@@ -458,7 +458,7 @@ describe('SharePage', () => {
     fireEvent.click(within(card).getByRole('button', { name: '確認會到' }))
     expect(await within(card).findByText('已確認進場')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: '確認會到' })).toBeNull()
-    expect(posted).toEqual([{ url: '/api/share/abc/visits/7/confirm', body: { name: '阿明' } }])
+    expect(posted).toEqual([{ url: '/api/share/abc/visits/7/confirm', body: { name: '阿明', seen: [] } }])
   })
 
   it('tells the crew when nothing is scheduled', async () => {
@@ -512,7 +512,7 @@ describe('SharePage', () => {
     expect(reply).toHaveTextContent('明哥 12/10 14:10 回覆：有疑問')
     expect(reply).toHaveTextContent('尾款少算 500')
     expect(reply).toHaveTextContent('回覆時已付 NT$ 30,000・未付 NT$ 12,000')
-    expect(posted).toEqual([{ status: 'question', note: '尾款少算 500', name: '明哥' }])
+    expect(posted).toEqual([{ status: 'question', note: '尾款少算 500', name: '明哥', seen: [] }])
   })
 
   it('lets the crew confirm the statement is correct', async () => {
@@ -537,7 +537,7 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '對帳無誤' }))
     fireEvent.click(screen.getByRole('button', { name: '送出對帳無誤' }))
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('阿明 12/10 14:10 回覆：對帳無誤'))
-    expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明' }])
+    expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明', seen: [] }])
     expect(screen.queryByRole('button', { name: '對帳無誤' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '修改回覆' }))
     expect(screen.getByRole('button', { name: '有疑問' })).toBeInTheDocument()

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import { maxSignerNameLength, missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
+import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
@@ -24,6 +25,7 @@ type ConfirmProps = {
 
 
 function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck }: ConfirmProps) {
+  const reloadWhenChanged = useReloadWhenChanged()
   const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
   const field = useSignerField()
   const name = compactName ? field.name : ownName
@@ -62,7 +64,11 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       rememberName(name)
       onUpdated(view)
     } catch (failure) {
-      setError(errorMessage(failure))
+      const reloaded = await reloadWhenChanged(failure)
+      if (reloaded) {
+        rememberName(name)
+      }
+      setError(reloaded ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }

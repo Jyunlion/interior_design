@@ -403,13 +403,21 @@ func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requeste
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), name, id)
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM crew_assignments WHERE id = ? FOR UPDATE`, id).Scan(&id); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if err := ensureLinkSeen(ctx, tx, ShareCrew, id, by.Seen); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), name, id); err != nil {
+			return fmt.Errorf("confirm crew assignment: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return CrewAssignment{}, fmt.Errorf("confirm crew assignment: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return CrewAssignment{}, ErrNotFound
+		return CrewAssignment{}, err
 	}
 	return s.GetCrewAssignment(ctx, id)
 }

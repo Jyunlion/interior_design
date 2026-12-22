@@ -14,6 +14,7 @@ const reissuedPaymentMessage = "這是舊的請款連結，設計師已重新傳
 var closedDocumentNames = map[store.ShareKind]string{
 	store.ShareQuote:       "報價",
 	store.ShareChangeOrder: "變更單",
+	store.ShareMeeting:     "會議紀錄",
 }
 
 func closedLinkMessage(link store.ClosedShareLink) string {
