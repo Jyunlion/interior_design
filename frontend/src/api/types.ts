@@ -75,6 +75,8 @@ export type CaseSummary = {
   overdueClientTodos?: number
   clientRemindsDue?: number
   openClientRequests?: number
+  openQuoteQuestions?: number
+  openAgreementQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number

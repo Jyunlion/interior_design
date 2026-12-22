@@ -269,7 +269,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
         <ErrorText message={field.message('installments')} id={field.errorId('installments')} />
         {agreement.billedBefore > 0 && (
           <p className="notice">
-            前一版已請款 {formatMoney(agreement.billedBefore)}，業主簽名後從第一期開始扣掉，不會重複請款。
+            前一版已請款 {formatMoney(agreement.billedBefore)}，業主簽名後從第一期開始扣掉，不會重複請款。{agreement.billedBefore > shown.total && '新版總額比已請款的少，還沒收的請款會改小或撤回。'}
           </p>
         )}
         {(agreement.manualFees ?? []).length > 0 && (

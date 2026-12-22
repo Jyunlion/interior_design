@@ -1,4 +1,4 @@
-import type { ChangeOrder, ClientRequest } from '../api/types.ts'
+import type { CaseSummary, ChangeOrder, ClientRequest } from '../api/types.ts'
 import { changeAmountText } from './clientMessages.ts'
 import { formatDay } from './schedule.ts'
 
@@ -15,6 +15,28 @@ export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind
 export function clientRequestTitle(request: Pick<ClientRequest, 'location' | 'sourceKind'>): string {
   const source = clientRequestSourceName(request)
   return source ? `${source}的問題` : request.location
+}
+
+export type DocumentKind = keyof typeof sourceNames
+
+export function questionTitle(request: Pick<ClientRequest, 'location' | 'sourceKind' | 'sourceId'>, versions: { id: number; version: number }[]): string {
+  const asked = versions.find((document) => document.id === request.sourceId)
+  return asked ? `第 ${asked.version} 版${clientRequestTitle(request)}` : clientRequestTitle(request)
+}
+
+const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement' }
+
+export function askedDocumentTab(title: string): string | undefined {
+  const kinds = Object.keys(questionTabs) as DocumentKind[]
+  const kind = kinds.find((candidate) => clientRequestTitle({ location: '', sourceKind: candidate }) === title)
+  return kind && questionTabs[kind]
+}
+
+export function openRequestTab(summary: Pick<CaseSummary, 'openQuoteQuestions' | 'openAgreementQuestions'>): 'quotes' | 'design-agreement' | 'changes' {
+  if (summary.openQuoteQuestions) {
+    return 'quotes'
+  }
+  return summary.openAgreementQuestions ? 'design-agreement' : 'changes'
 }
 
 export function clientRequestLabel(request: Pick<ClientRequest, 'location' | 'description'>): string {

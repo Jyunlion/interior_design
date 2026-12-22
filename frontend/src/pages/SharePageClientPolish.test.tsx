@@ -107,7 +107,7 @@ describe('SharePage client polish', () => {
   })
 
   it('speaks to the client and marks a resent quote as updated', async () => {
-    show({ kind: 'quote', case: { name: '林宅', address: '', clientName: '林小姐' }, quote: { ...quote, status: 'sent', confirmedAt: null, confirmedBy: '', sentAt: '2026-12-22T02:00:00Z', resentAt: '2026-12-22T02:00:00Z' } })
+    show({ kind: 'quote', case: { name: '林宅', address: '', clientName: '林小姐' }, quote: { ...quote, status: 'sent', confirmedAt: null, confirmedBy: '', sentAt: '2026-12-24T02:00:00Z', resentAt: '2026-12-22T02:00:00Z' } })
     expect(await screen.findByText('等您確認')).toBeInTheDocument()
     expect(screen.getByText('第 1 版・更新日期 2026/12/22')).toBeInTheDocument()
     expect(screen.getByText(/設計師已在 2026\/12\/22 更新這份報價/)).toBeInTheDocument()

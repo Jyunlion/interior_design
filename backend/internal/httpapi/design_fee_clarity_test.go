@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -199,6 +200,10 @@ func TestClientAsksBeforeSigningAndReadsTheReplyOnTheSameLink(t *testing.T) {
 		if index < 0 || requests[index].SourceID != link.id || requests[index].SourceToken != link.token {
 			t.Fatalf("designer requests = %+v", requests)
 		}
+		open := tc.caseDetailSummary(caseID)
+		if open.OpenClientRequests != 1 || (open.OpenQuoteQuestions == 1) != (link.kind == store.ShareQuote) || (open.OpenAgreementQuestions == 1) != (link.kind == store.ShareDesignAgreement) {
+			t.Fatalf("%s open questions = %+v", link.kind, open)
+		}
 		path := fmt.Sprintf("/api/client-requests/%d", requests[index].ID)
 		tc.do(http.MethodPost, path+"/convert", nil, http.StatusConflict, nil)
 		tc.do(http.MethodPost, path+"/decline", store.ClientRequestReplyInput{Reply: "可以，我改一版給您"}, http.StatusOK, nil)
@@ -222,5 +227,32 @@ func TestSampleDesignTermsLeaveStoppingMidwayToTheDesigner(t *testing.T) {
 	draft := tc.startAgreement(tc.newCase("周宅"))
 	if !strings.Contains(draft.Terms, "如果中途停止委託") || !strings.HasSuffix(draft.Terms, domain.DesignTermsBlank) {
 		t.Fatalf("sample terms = %q", draft.Terms)
+	}
+}
+
+func TestAnUnansweredQuestionPausesTheReminderForThatDocument(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("周宅")
+	agreement := tc.sentAgreement(caseID, agreementInput())
+	*tc.clock = tc.clock.Add(3 * 24 * time.Hour)
+	tc.login()
+	counts := func() [2]int {
+		summary := tc.caseDetailSummary(caseID)
+		return [2]int{summary.ClientRemindsDue, summary.OpenClientRequests}
+	}
+	if got := counts(); got != [2]int{1, 0} {
+		t.Fatalf("before asking = %v", got)
+	}
+	tc.anonymous().ask(agreement.ShareToken, "可以分四期付嗎？", http.StatusCreated)
+	if got := counts(); got != [2]int{0, 1} {
+		t.Fatalf("a question must count once, not also as a reminder: %v", got)
+	}
+	var requests []store.ClientRequest
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/client-requests", caseID), nil, http.StatusOK, &requests)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-requests/%d/decline", requests[0].ID), store.ClientRequestReplyInput{Reply: "可以"}, http.StatusOK, nil)
+	if got := counts(); got != [2]int{1, 0} {
+		t.Fatalf("after answering = %v", got)
 	}
 }

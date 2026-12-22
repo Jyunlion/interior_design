@@ -47,26 +47,22 @@ type Quote struct {
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax, ` + quoteResent
-
-const quoteResent = `(status <> '` + string(QuoteDraft) + `' AND EXISTS (SELECT 1 FROM share_links l
-	WHERE l.kind = '` + string(ShareQuote) + `' AND l.target_id = quotes.id AND l.created_at < quotes.sent_at))`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax, content_changed_at`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
-	var confirmedAt, sentAt, remindedAt sql.NullString
+	var confirmedAt, sentAt, remindedAt, changedAt sql.NullString
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	var resent bool
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount, &quote.TaxRate, &quote.Tax, &resent)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount, &quote.TaxRate, &quote.Tax, &changedAt)
 	if err != nil {
 		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.SentAt = parseTime(sentAt)
-	if resent {
-		quote.ResentAt = quote.SentAt
+	if quote.Status != QuoteDraft {
+		quote.ResentAt = parseTime(changedAt)
 	}
 	quote.LastRemindedAt = parseTime(remindedAt)
 	quote.CreatedAt = mustParseTime(createdAt)
@@ -297,7 +293,11 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 }
 
 func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
-	err := s.inTx(ctx, func(tx *Tx) error {
+	content, err := s.quoteClientContent(ctx, id)
+	if err != nil {
+		return Quote{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -321,7 +321,9 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ? WHERE id = ?`, now, s.daysFromToday(days), id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ?,
+				   content_changed_at = CASE WHEN withdrawn_content NOT IN ('', ?) THEN ? ELSE content_changed_at END WHERE id = ?`,
+				now, s.daysFromToday(days), content, now, id); err != nil {
 				return fmt.Errorf("record quote sent time: %w", err)
 			}
 		}
@@ -340,7 +342,11 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 }
 
 func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
-	err := s.inTx(ctx, func(tx *Tx) error {
+	content, err := s.quoteClientContent(ctx, id)
+	if err != nil {
+		return Quote{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -349,7 +355,7 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, QuoteDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL, remind_count = 0, withdrawn_content = ? WHERE id = ?`, QuoteDraft, content, id); err != nil {
 			return fmt.Errorf("withdraw quote: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {

@@ -433,6 +433,9 @@ func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone,
 
 func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMilestone, error) {
 	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := lockDesignFeesBeside(ctx, tx, id); err != nil {
+			return err
+		}
 		var caseID int64
 		var requested, paid bool
 		var paidAmount int64
@@ -463,17 +466,28 @@ func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMi
 			`UPDATE payment_milestones SET requested_at = NULL, request_withdrawn_at = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, now, id); err != nil {
 			return fmt.Errorf("withdraw payment request: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE share_links SET revoked_at = ?, revoked_reason = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`,
-			now, revokedWithdrawn, SharePayment, id); err != nil {
-			return fmt.Errorf("revoke payment links: %w", err)
+		if err := withdrawPaymentLinks(ctx, tx, id, now); err != nil {
+			return err
+		}
+		if err := trimToSignedAgreement(ctx, tx, id, caseID, now, 0); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	return s.GetPayment(ctx, id)
+	return s.paymentAfterTrim(ctx, id)
+}
+
+func withdrawPaymentLinks(ctx context.Context, tx *Tx, id int64, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE share_links SET revoked_at = ?, revoked_reason = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`,
+		now, revokedWithdrawn, SharePayment, id)
+	if err != nil {
+		return fmt.Errorf("revoke payment links: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) ReceiptLink(ctx context.Context, id int64) (PaymentMilestone, error) {
@@ -770,7 +784,7 @@ func paymentState(ctx context.Context, tx *Tx, id int64) (int64, bool, bool, err
 	var caseID int64
 	var requestedAt, paidAt sql.NullString
 	err := tx.QueryRowContext(ctx,
-		`SELECT case_id, requested_at, paid_at FROM payment_milestones WHERE id = ?`, id).Scan(&caseID, &requestedAt, &paidAt)
+		`SELECT case_id, requested_at, paid_at FROM payment_milestones WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &requestedAt, &paidAt)
 	if err != nil {
 		return 0, false, false, notFoundIfNoRows(err)
 	}

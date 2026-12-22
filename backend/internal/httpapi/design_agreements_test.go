@@ -278,7 +278,12 @@ func TestAnUnsignedOlderDesignAgreementCannotBeSigned(t *testing.T) {
 
 	tc.do(http.MethodDelete, secondPath, nil, http.StatusNoContent, nil)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+second.ShareToken, nil, http.StatusNotFound, nil)
-	tc.signAgreement(first.ShareToken, http.StatusOK)
+	tc.signAgreement(first.ShareToken, http.StatusNotFound)
+	reopened := tc.agreementAction(first.ID, "send", http.StatusOK)
+	if reopened.ShareToken == "" || reopened.ShareToken == first.ShareToken || reopened.Status != store.DesignAgreementSent {
+		t.Fatalf("resent first version = %+v", reopened)
+	}
+	tc.signAgreement(reopened.ShareToken, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", caseID), nil, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 }

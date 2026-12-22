@@ -112,6 +112,43 @@ func TestWithdrawnQuoteLinkSaysANewerOneWasSentWithoutItsToken(t *testing.T) {
 	}
 }
 
+func TestQuoteIsMarkedUpdatedOnlyWhenTheClientSeesAChange(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	_, first := tc.sentQuote("陳宅")
+	line := item("木作", "系統櫃", "式", 1000, 60000)
+	path := fmt.Sprintf("/api/quotes/%d", first.ID)
+	resend := func(edit map[string]any) store.Quote {
+		*tc.clock = tc.clock.Add(24 * time.Hour)
+		tc.login()
+		tc.do(http.MethodPost, path+"/withdraw", nil, http.StatusOK, nil)
+		if edit != nil {
+			tc.do(http.MethodPut, path, edit, http.StatusOK, nil)
+		}
+		var quote store.Quote
+		tc.do(http.MethodPost, path+"/send", nil, http.StatusOK, &quote)
+		return quote
+	}
+	if same := resend(nil); same.ResentAt != nil {
+		t.Fatalf("unchanged quote is marked as updated: %v", same.ResentAt)
+	}
+	if _, closed, _ := tc.closedLink(first.ShareToken); !strings.Contains(closed.Message, "已重新傳送") || strings.Contains(closed.Message, "已更新") {
+		t.Fatalf("old link of an unchanged quote = %q", closed.Message)
+	}
+	changed := resend(map[string]any{"items": []map[string]any{line}})
+	if changed.ResentAt == nil || !changed.ResentAt.Equal(*tc.clock) {
+		t.Fatalf("changed quote = %v", changed.ResentAt)
+	}
+	line["unitCost"] = 40000
+	if costed := resend(map[string]any{"items": []map[string]any{line}}); costed.ResentAt == nil || !costed.ResentAt.Equal(*changed.ResentAt) {
+		t.Fatalf("a cost only the designer sees moved the mark: %v", costed.ResentAt)
+	}
+	if terms := resend(map[string]any{"items": []map[string]any{line}, "terms": "新條款"}); terms.ResentAt == nil || !terms.ResentAt.Equal(*tc.clock) {
+		t.Fatalf("new terms = %v", terms.ResentAt)
+	}
+}
+
 func TestOnlyKnownClosedLinksShowTheStudio(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

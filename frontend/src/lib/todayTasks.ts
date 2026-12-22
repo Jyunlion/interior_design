@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StopNotice } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
+import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
@@ -129,7 +130,7 @@ function clientReplyTab(summary: CaseSummary): string {
   if (summary.pendingTransferReports) {
     return 'payments'
   }
-  return summary.appointmentRequests ? 'schedule' : 'changes'
+  return summary.appointmentRequests ? 'schedule' : openRequestTab(summary)
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {

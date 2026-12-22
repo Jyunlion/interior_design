@@ -4,6 +4,7 @@ import { api, errorMessage, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
@@ -360,6 +361,7 @@ function QuotePage() {
         />
       )}
       <ErrorText message={error} reveal />
+      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} />
       {restoredAt && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>

@@ -7,9 +7,11 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listLinkOpens(caseId)
   } else if (tab === 'quotes' && quoteView === 'design-agreement') {
     api.listDesignAgreements(caseId)
+    api.listClientRequests(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'quotes') {
     api.listQuotes(caseId)
+    api.listClientRequests(caseId)
     api.listMeasurements(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'changes' && changeView === 'meetings') {
@@ -75,6 +77,7 @@ export function prefetchCasePage(caseId: number, view: CaseTabState): void {
 export function prefetchQuoteCase(caseId: number): void {
   prefetch(() => {
     api.getCase(caseId)
+    api.listClientRequests(caseId)
     api.listMeasurements(caseId)
     api.listLinkOpens(caseId)
   })

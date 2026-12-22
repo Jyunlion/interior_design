@@ -6,6 +6,7 @@ import ActionBar from '../components/ActionBar.tsx'
 import DesignAgreementEditor from '../components/DesignAgreementEditor.tsx'
 import DesignAgreementSheet from '../components/DesignAgreementSheet.tsx'
 import DocumentValidity from '../components/DocumentValidity.tsx'
+import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import OpenAgreementNotice from '../components/OpenAgreementNotice.tsx'
@@ -14,7 +15,7 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
-import { agreementMessage, isOpenAgreement, sentAgreementLabel } from '../lib/designAgreements.ts'
+import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
@@ -41,10 +42,10 @@ function DesignAgreementPage() {
         }
         setLoaded(found)
         setError('')
-        if (found.status === 'draft' && found.version > 1) {
+        if (found.status !== 'confirmed' && found.version > 1) {
           api
             .listDesignAgreements(found.caseId)
-            .then((versions) => active && setOlder(versions.filter((version) => version.id !== found.id)))
+            .then((versions) => active && setOlder(versions.filter((version) => version.version < found.version)))
             .catch(() => undefined)
         }
         const foundCase = await api.getCase(found.caseId)
@@ -92,6 +93,7 @@ function DesignAgreementPage() {
         </p>
         {open && <OpenAgreementNotice key={open.id} agreement={open} />}
         {!open && older.some((other) => other.status === 'confirmed') && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+        <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
         <DesignAgreementEditor key={agreement.id} agreement={agreement} onSent={setLoaded} onDeleted={backToList} />
       </main>
     )
@@ -99,6 +101,7 @@ function DesignAgreementPage() {
 
   const newerId = agreement.latestId && agreement.latestId !== agreement.id ? agreement.latestId : 0
   const awaiting = status === 'sent' && !agreement.superseded && Boolean(agreement.shareToken)
+  const closed = status === 'sent' && !newerId && !agreement.shareToken
   const messageCase = caseData ?? { name: '', clientName: '' }
   const message = agreementMessage(messageCase, agreement)
   const overBilled = agreement.billedBefore - agreement.total
@@ -123,6 +126,17 @@ function DesignAgreementPage() {
     }
   }
 
+  async function resend() {
+    setBusy(true)
+    try {
+      show(await api.sendDesignAgreement(agreementId))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove() {
     await api.deleteDesignAgreement(agreementId)
     backToList()
@@ -139,6 +153,14 @@ function DesignAgreementPage() {
           <span className="muted">{agreement.confirmedAt ? `${agreement.confirmedBy} 於 ${formatDateTime(agreement.confirmedAt)} 簽名` : '業主沒有簽這一版'}</span>
         </p>
       )}
+      {closed && (
+        <div className="notice notice--action">
+          <span>這一版的連結已停用，業主現在不能簽。</span>
+          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void resend()}>
+            重新傳給業主
+          </button>
+        </div>
+      )}
       {awaiting && (
         <DocumentValidity
           name="委託單"
@@ -151,6 +173,7 @@ function DesignAgreementPage() {
         />
       )}
       <ErrorText message={error} />
+      <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
       {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} />}
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/design-agreements/${newerId}`}>
@@ -160,7 +183,7 @@ function DesignAgreementPage() {
       {agreement.billedBefore > 0 && (
         <p className={overBilled > 0 ? 'notice notice--warning' : 'notice'}>
           前一版已請款 {formatMoney(agreement.billedBefore)}，
-          {overBilled > 0 ? `比這一版多 ${formatMoney(overBilled)}，要不要退請和業主談好。` : '各期會先扣掉這筆，不會重複請款。'}
+          {overBilled > 0 ? `比這一版多 ${formatMoney(overBilled)}，還沒收的請款已照這一版改小或撤回；已收的超過這一版時，要不要退請和業主談好。` : '各期會先扣掉這筆，不會重複請款。'}
         </p>
       )}
       <DesignAgreementSheet agreement={agreement} />
@@ -168,7 +191,7 @@ function DesignAgreementPage() {
       {status === 'sent' && !newerId && (
         <>
           <WithdrawSent document="委託單" resendLabel="傳給業主" onWithdraw={() => void withdraw()} />
-          <ProposalDelete label="設計委託單" linkSent onDelete={remove} />
+          <ProposalDelete label="設計委託單" linkSent={awaiting} consequence={olderAfterDelete(older)} onDelete={remove} />
         </>
       )}
       {!newerId && (

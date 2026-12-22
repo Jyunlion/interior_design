@@ -65,6 +65,8 @@ describe('caseCardPath', () => {
     ['an open site issue', { openCrewIssues: 1 }, 'schedule'],
     ['an open crew request', { openCrewRequests: 2 }, 'logs'],
     ['an open client request', { openClientRequests: 1 }, 'changes'],
+    ['an unanswered question about a quote', { openClientRequests: 1, openQuoteQuestions: 1 }, 'quotes'],
+    ['an unanswered question about a design agreement', { openClientRequests: 1, openAgreementQuestions: 1 }, 'design-agreement'],
     ['an open repair', { openRepairs: 1 }, 'punch'],
     ['an overdue deposit', { overdueDeposits: 1 }, 'deposits'],
     ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],

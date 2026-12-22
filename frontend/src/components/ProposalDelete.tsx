@@ -1,17 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../api/client.ts'
+import { revealMessage } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
 
 type Props = {
   label: string
   linkSent?: boolean
+  consequence?: string
   onDelete: () => Promise<void>
 }
 
-function ProposalDelete({ label, linkSent = false, onDelete }: Props) {
+function ProposalDelete({ label, linkSent = false, consequence = '', onDelete }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const confirmBox = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (confirming) {
+      revealMessage(confirmBox.current)
+    }
+  }, [confirming])
 
   async function handleDelete() {
     setBusy(true)
@@ -31,8 +40,9 @@ function ProposalDelete({ label, linkSent = false, onDelete }: Props) {
     )
   }
   return (
-    <div className="notice notice--warning stack" role="alertdialog" aria-label={`刪除${label}`}>
+    <div ref={confirmBox} className="notice notice--warning stack" role="alertdialog" aria-label={`刪除${label}`}>
       <p>刪除後無法復原{linkSent ? '，業主手上的連結會失效' : ''}。</p>
+      {consequence && <p>{consequence}</p>}
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(false)}>

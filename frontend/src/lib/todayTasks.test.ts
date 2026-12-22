@@ -98,6 +98,13 @@ describe('todayTasks', () => {
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
   })
 
+  it('counts an unanswered question once and opens the document it is about', () => {
+    const about = (summary: Partial<Case['summary']>) => todayTasks([makeCase(7, '林宅', { openClientRequests: 1, ...summary })], [])
+    expect(about({ openQuoteQuestions: 1 })).toEqual([{ key: 'clientReplies', label: '業主回覆待看 1 件', detail: '林宅', to: '/cases/7?tab=quotes' }])
+    expect(about({ openAgreementQuestions: 1 })).toEqual([{ key: 'clientReplies', label: '業主回覆待看 1 件', detail: '林宅', to: '/cases/7?tab=design-agreement' }])
+    expect(about({})[0].to).toBe('/cases/7?tab=changes')
+  })
+
   it('flags client supplied items due soon, filtering by case or linking to the list', () => {
     const one = [makeCase(7, '林宅', { clientItemsDue: 2 }), makeCase(8, '陳宅', {})]
     expect(todayTasks(one, [])).toEqual([{ key: 'clientItems', label: '業主自備品快到期 2 項', detail: '林宅', to: '/cases/7?tab=selections#client-items' }])
