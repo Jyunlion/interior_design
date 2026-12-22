@@ -20,6 +20,7 @@ import { contactLastPayLine } from '../lib/crewPay.ts'
 import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/crewClaims.ts'
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { schedulePath } from '../lib/schedule.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -150,7 +151,7 @@ function CrewContactPage() {
                 const state = stateLabels[assignmentState(assignment, today)]
                 return (
                   <li key={assignment.id}>
-                    <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+                    <Link className="group__link" to={schedulePath(assignment.caseId, assignment.id)}>
                       <span className="group__main">
                         <span className="group__title">{assignment.caseName}</span>
                         <span className="muted">

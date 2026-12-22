@@ -80,7 +80,7 @@ describe('ChangeOrderPage new order draft', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('link', { name: '客廳・地板' })).toHaveAttribute('href', '/cases/7?tab=selections')
+    expect(await screen.findByRole('link', { name: '客廳・地板' })).toHaveAttribute('href', '/cases/7?tab=selections#selection-1')
   })
 
   it('keeps the link when the price line is renamed, and releases it when the line is removed', async () => {

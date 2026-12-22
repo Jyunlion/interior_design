@@ -40,7 +40,10 @@ export function revealTabs(anchor: HTMLElement | null | undefined, headerHeight 
 
 const userScrollEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
+let stopFollowing: () => void = () => undefined
+
 export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => void {
+  stopFollowing()
   element.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
   if (typeof ResizeObserver !== 'function') {
     return () => undefined
@@ -55,6 +58,7 @@ export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => 
   observer.observe(document.body)
   const timer = window.setTimeout(stop, settleMs)
   userScrollEvents.forEach((name) => window.addEventListener(name, stop, { passive: true }))
+  stopFollowing = stop
   function stop() {
     observer.disconnect()
     window.clearTimeout(timer)

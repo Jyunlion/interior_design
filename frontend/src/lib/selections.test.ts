@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../api/types.ts'
-import { draftGroups, earlierChangeOrder, openItemsAt, optionLabels, rejectedPlaces, unbilledDifferences } from './selections.ts'
+import { draftGroups, earlierChangeOrder, openItemsAt, optionLabels, rejectedPlaces, selectionEntries, unbilledDifferences } from './selections.ts'
 
 function selection(id: number, location: string, item: string, status: Selection['status'] = 'draft'): Selection {
   return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', trade: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
@@ -53,5 +53,35 @@ describe('answered selections', () => {
     expect(openItemsAt(list, ' 客廳 ')).toEqual(['地板'])
     expect(openItemsAt([rejected(1, first)], '客廳')).toEqual(['地板'])
     expect(openItemsAt([selection(1, '', '地板')], '')).toEqual([])
+  })
+})
+
+describe('selectionEntries', () => {
+  const confirmed = (id: number, item: string): Selection => ({ ...selection(id, '客廳', item, 'confirmed'), confirmedAt: '2026-12-10T00:00:00Z' })
+  const list = [
+    selection(1, '客廳', '窗簾'),
+    confirmed(2, '磁磚'),
+    selection(3, '客廳', '磁磚', 'declined'),
+    confirmed(4, '窗簾'),
+    { ...selection(5, '客廳', '燈具', 'rejected'), rejectedAt: '2026-12-11T00:00:00Z' },
+    confirmed(6, '地板'),
+  ]
+  const shape = (needsTrade: (s: Selection) => boolean) => selectionEntries(list, needsTrade).map(({ confirmed: settled, rows }) => [settled?.id ?? null, rows.map(({ id }) => id)])
+
+  it('puts a settled place and the options the client did not pick in one entry, and keeps every open one apart', () => {
+    expect(shape(() => false)).toEqual([[null, [1]], [2, [2, 3]], [null, [4]], [null, [5]], [6, [6]]])
+  })
+
+  it('keeps a confirmed one open until its price difference is signed or settled', () => {
+    const settled = (patch: Partial<Selection>) => selectionEntries([{ ...confirmed(1, '地板'), priceDelta: 9000, ...patch }], () => false)[0].confirmed !== undefined
+    expect(settled({})).toBe(false)
+    expect(settled({ changeOrderId: 3, changeOrderStatus: 'draft' })).toBe(false)
+    expect(settled({ changeOrderId: 3, changeOrderStatus: 'sent' })).toBe(false)
+    expect(settled({ changeOrderId: 3, changeOrderStatus: 'approved' })).toBe(true)
+    expect(settled({ priceSettled: true })).toBe(true)
+  })
+
+  it('keeps a confirmed one open while its trade is missing', () => {
+    expect(shape(({ id }) => id === 6)).toEqual([[null, [1]], [2, [2, 3]], [null, [4]], [null, [5]], [null, [6]]])
   })
 })

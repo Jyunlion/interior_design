@@ -6,7 +6,7 @@ export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>):
   return [selection.location, selection.item].filter(Boolean).join('・')
 }
 
-function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
+export function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
   return `${selection.location}\u0000${selection.item}`
 }
 
@@ -64,6 +64,39 @@ function progressByPlace(selections: Selection[]): Map<string, PlaceProgress> {
 
 function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boolean {
   return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
+}
+
+function priceOpen({ priceDelta, priceSettled, changeOrderId, changeOrderStatus }: Selection): boolean {
+  return changeOrderId ? changeOrderStatus !== 'approved' : Boolean(priceDelta) && !priceSettled
+}
+
+export type SelectionEntry = { key: string; confirmed?: Selection; rows: Selection[] }
+
+export function selectionEntries(selections: Selection[], needsTrade: (selection: Selection) => boolean): SelectionEntry[] {
+  const places = progressByPlace(selections)
+  const folded = new Set<string>()
+  return selections.flatMap((selection): SelectionEntry[] => {
+    const key = placeKey(selection)
+    const rows = selections.filter((other) => placeKey(other) === key)
+    const progress = places.get(key)
+    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !priceOpen(progress.confirmed) && !rows.some(needsTrade)
+    if (!settled) {
+      return [{ key: String(selection.id), rows: [selection] }]
+    }
+    if (folded.has(key)) {
+      return []
+    }
+    folded.add(key)
+    return [{ key, confirmed: progress.confirmed, rows }]
+  })
+}
+
+export function selectionAnchor(selectionId: number): string {
+  return `selection-${selectionId}`
+}
+
+export function selectionPath(caseId: number, selectionId: number): string {
+  return `/cases/${caseId}?tab=selections#${selectionAnchor(selectionId)}`
 }
 
 export function rejectedPlaces(selections: Selection[]): Selection[] {

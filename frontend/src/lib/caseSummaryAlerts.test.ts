@@ -213,9 +213,9 @@ describe('the case page lists everything home counts', () => {
 })
 
 describe('what can be billed now', () => {
-  it('counts retention in the same row and never folds it', () => {
+  it('counts retention in the same row', () => {
     const [row] = caseSummaryAlerts(sampleCase('billing'), today)
-    expect(row).toMatchObject({ title: '可以請款 3 期', note: '含保留款 1 筆', money: true, opens: { tab: 'payments' } })
+    expect(row).toMatchObject({ title: '可以請款 3 期', note: '含保留款 1 筆', opens: { tab: 'payments' } })
     expect(titles(caseSummaryAlerts(caseWith({ retentionDue: 1 }), today))).toEqual(['保留款可以請款了 1 筆'])
   })
 })
@@ -224,7 +224,7 @@ describe('crews entering soon', () => {
   it('names the first crew and leaves the ones after seven days to the schedule', () => {
     const later = crew(addDays(today, 8), [{ kind: 'crew', sent: true }])
     const [row] = caseSummaryAlerts(caseWith({ crewReadiness: [...missingSelection, later] }), today)
-    expect(row).toMatchObject({ title: '進場前還缺東西', onSite: true, dueOn: tomorrow })
+    expect(row).toMatchObject({ title: '進場前還缺東西', onSite: false, dueOn: tomorrow })
     expect(row.note).toContain('還缺 1 項選材')
     expect(alertTiming(row, today)).toBe('明天進場')
     expect(row.note).not.toContain('另有')
@@ -236,16 +236,36 @@ describe('crews entering soon', () => {
     expect(focusCounts.crewReadiness(c.summary)).toBe(0)
     expect(likes(caseSummaryAlerts(c, today))).toEqual(['crewReadiness'])
   })
+})
 
-  it('ranks a crew on site today or tomorrow above a payment due next week, and keeps one in sight when money fills the list', () => {
-    const money = (key: string, dueOn?: string): CaseAlert => ({ key, title: key, opens: { tab: 'payments' }, money: true, dueOn })
-    const late: CaseAlert = { key: 'late', title: 'late', opens: { to: '/' }, dueOn: addDays(today, -1) }
-    const [entering] = caseSummaryAlerts(caseWith({ crewReadiness: missingSelection }), today)
-    const others = [1, 2].map((n): CaseAlert => ({ key: `d${n}`, title: '', opens: { to: '/' }, dueOn: addDays(today, n + 2) }))
-    const alerts = [money('next-week', addDays(today, 7)), money('now'), late, ...others, entering]
-    expect(sortCaseAlerts(alerts, today).map(({ key }) => key)).toEqual(['late', 'crewReadiness', 'now', 'd1', 'd2', 'next-week'])
-    const { shown, folded } = splitCaseAlerts(alerts, today)
-    expect(shown.map(({ key }) => key)).toEqual(['late', 'crewReadiness', 'now', 'next-week'])
+describe('one ranking for home and the case page', () => {
+  const working = { unseenCrewChanges: [{ assignmentId: 3, trade: '木作', startsOn: addDays(today, -1), sections: ['standards'] }] } as unknown as Sample
+  const enteredWithoutOrder: Sample = { selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: addDays(today, -4), orderBy: '' }] }
+  const merged = (alerts: CaseAlert[]) => alerts.filter(({ key }) => key !== 'waitingClient')
+
+  it('leads with people on site doing the wrong thing, then today and tomorrow, then money', () => {
+    const c = caseWith({ ...working, ...enteredWithoutOrder, ...homeSamples.billing, ...homeSamples.payables, ...homeSamples.designSteps, ...homeSamples.crewClaims, crewReadiness: missingSelection })
+    const { all, shown, folded, foldedUrgent } = splitCaseAlerts(caseSummaryAlerts(c, today), today)
+    expect(likes(all)).toEqual(['drawingUpdates', 'selectionsToOrder', 'designSteps', 'crewReadiness', 'payables', 'billing', 'crewClaims'])
+    expect(shown).toHaveLength(5)
+    expect(likes(folded)).toEqual(['billing', 'crewClaims'])
+    expect(foldedUrgent).toBe(2)
+  })
+
+  it('puts the same things in the same order on both pages when everything happens at once', () => {
+    const everything = Object.assign({}, ...Object.values(homeSamples), working, enteredWithoutOrder) as Sample
+    const c = caseWith(everything, { warranty: expiringWarranty })
+    const onCasePage = likes(sortCaseAlerts(merged(caseSummaryAlerts(c, today)), today))
+    const atHome = homeTasks({ cases: [c] }, today).map(({ group }) => group).filter((group) => onCasePage.includes(group))
+    const alsoHome = onCasePage.filter((group) => group && atHome.includes(group))
+    expect(atHome.length).toBeGreaterThan(20)
+    expect(alsoHome).toEqual(atHome)
+  })
+
+  it('never folds what stands still or goes wrong on site, however much there is', () => {
+    const site = (n: number): CaseAlert => ({ key: `site-${n}`, title: '', opens: { to: '/' }, onSite: true })
+    const { shown, folded } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
+    expect(shown).toHaveLength(6)
     expect(folded).toHaveLength(2)
   })
 })
@@ -277,9 +297,9 @@ describe('combineLines', () => {
     expect(combineLines(dueTodoAlerts([...few, todo(4, '付停車費', 2)], today), today)).toMatchObject([{ title: '待辦 4 件', note: '約管委會、問花色等', dueOn: today }])
   })
 
-  it('keeps kinds apart, says who asked, and stays a crew matter when one of them is', () => {
-    const rows = combineLines([...dueTodoAlerts([todo(1, '矽利康', 1)], today), ...crewRequestAlerts([request(1, '矽利康', 1), request(2, '矽利康', 6)], today)], today)
-    expect(rows).toMatchObject([{ title: '待辦：矽利康' }, { title: '師傅要的：矽利康 2 件', note: '泥作 阿土', onSite: true, dueOn: tomorrow }])
+  it('keeps kinds apart, and says who asked', () => {
+    const rows = combineLines([...dueTodoAlerts([todo(1, '矽利康', 1)], today), ...crewRequestAlerts([request(1, '矽利康', 1), request(2, '矽利康', 6)])], today)
+    expect(rows).toMatchObject([{ title: '待辦：矽利康' }, { title: '師傅要的：矽利康 2 件', note: '泥作 阿土', dueOn: tomorrow }])
   })
 
   it('combines documents waiting for the same answer and shows the longest wait', () => {

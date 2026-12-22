@@ -42,14 +42,14 @@ const oneCase: Expected[] = [
   ['crewReadiness', 'prepare', '林宅・進場前還缺東西', lin({ crewReadiness: [{ assignmentId: 3, trade: '泥作', startsOn: '2026-12-26', gaps: [{ kind: 'selections', names: ['地磚'], sent: true }] }] })],
   ['drawingUpdates', 'prepare', '施工內容改了，師傅還沒看過 1 組', lin({ unseenCrewChanges: [{ assignmentId: 3, trade: '木作', startsOn: '2026-12-26', sections: ['standards'] }] as unknown as CaseSummary['unseenCrewChanges'] })],
   ['selectionsToOrder', 'prepare', '選材該下訂：地磚', lin({ selectionsToOrder: [{ name: '地磚', trade: '泥作', crewStartsOn: '2027-01-08', orderBy: '2026-12-25' }] })],
-  ['selectionsToRedo', 'prepare', '業主都不喜歡，要補新選項 1 項', lin({ selectionsToRedo: 1 })],
-  ['selectionsToPrice', 'prepare', '業主選的有價差，還沒開變更單 1 項', lin({ selectionsToPrice: 1 })],
-  ['changeDrafts', 'prepare', '變更單草稿還沒傳給業主 1 張', lin({ changeDrafts: [5] })],
-  ['changeTotal', 'prepare', '追加減已超過原報價 20%', lin({ changeOrderWarning: true })],
-  ['quoteCredit', 'prepare', '設計費折抵變了，報價要更新才能簽 1 份', lin({ outdatedCreditQuotes: [6], clientTodos: 1 })],
-  ['unsentShares', 'prepare', '連結做好了，還沒傳給業主 1 份', lin({ unsentShares: 1 })],
+  ['selectionsToRedo', 'send', '業主都不喜歡，要補新選項 1 項', lin({ selectionsToRedo: 1 })],
+  ['selectionsToPrice', 'send', '業主選的有價差，還沒開變更單 1 項', lin({ selectionsToPrice: 1 })],
+  ['changeDrafts', 'send', '變更單草稿還沒傳給業主 1 張', lin({ changeDrafts: [5] })],
+  ['changeTotal', 'send', '追加減已超過原報價 20%', lin({ changeOrderWarning: true })],
+  ['quoteCredit', 'send', '設計費折抵變了，報價要更新才能簽 1 份', lin({ outdatedCreditQuotes: [6], clientTodos: 1 })],
+  ['unsentShares', 'send', '連結做好了，還沒傳給業主 1 份', lin({ unsentShares: 1 })],
   ['materialOrders', 'prepare', '材料到貨要追 1 項', lin({ materialOrdersLate: 1 })],
-  ['designSteps', 'prepare', '設計步驟到期：施工圖', lin({ designStepsDue: [{ name: '施工圖', dueOn: '2026-12-25' }] })],
+  ['designSteps', 'send', '設計步驟到期：施工圖', lin({ designStepsDue: [{ name: '施工圖', dueOn: '2026-12-25' }] })],
   ['crewReports', 'prepare', '師傅沒回報完工 2 組', lin({ overdueCrewReports: 2 })],
   ['unpaidLabor', 'other', '點工還沒記工資 1 位', lin({ unpaidLabor: 1, unpaidLaborAmount: 2500 })],
   ['punch', 'other', '驗收缺失 3 項', lin({ openPunchItems: 3 })],
@@ -128,7 +128,7 @@ describe('what is due by tomorrow comes first', () => {
 
   it('leaves what is due the day after in its group', () => {
     expect(place({ openCrewRequests: 1, nextCrewRequest: { item: '矽利康', neededOn: '2026-12-24' } })).toBe('reply')
-    expect(place({ designStepsDue: [{ name: '提案', dueOn: '2026-12-24' }] })).toBe('prepare')
+    expect(place({ designStepsDue: [{ name: '提案', dueOn: '2026-12-24' }] })).toBe('send')
     expect(place({ clientRemindsDue: 1, quoteExpiresInDays: 2 })).toBe('client')
     expect(homeTasks({ cases: [], notices: [notice(2, '2026-12-23')] }, today)[0].place).toBe('now')
   })
@@ -152,7 +152,7 @@ describe('several cases with the same thing', () => {
   })
 
   it('names each payee and each to-do, the earliest first', () => {
-    const [due, todos] = homeTasks({ cases: [], payables: [payable(1, '阿明', today), payable(2, '阿土', '2026-12-10')], todos: [todo(1, '訂燈具', today), todo(2, '約管委會', '2026-12-20')] }, today)
+    const [todos, due] = homeTasks({ cases: [], payables: [payable(1, '阿明', today), payable(2, '阿土', '2026-12-10')], todos: [todo(1, '訂燈具', today), todo(2, '約管委會', '2026-12-20')] }, today)
     expect([due.unit, ...due.items.map(({ title }) => title)]).toEqual(['筆', '該付 阿土 NT$ 9,000（已過 12 天）', '該付 阿明 NT$ 9,000（今天到期）'])
     expect(todos.items.map(({ title, to }) => [title, to])).toEqual([
       ['待辦：約管委會（逾期 2 天）', '/cases/7#case-todos'],
@@ -179,7 +179,7 @@ describe('counts agree', () => {
     expect(laterGroups(tasks, cases).map(({ title, count }) => [title, count])).toEqual([
       ['等業主回覆', 17],
       ['等你回覆', 3],
-      ['選材、變更單與進場', 3],
+      ['要傳給業主', 3],
       ['其他提醒', 5],
     ])
     expect(urgentTasks(tasks).map(({ group }) => group)).toEqual(['billing'])

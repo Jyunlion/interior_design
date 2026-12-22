@@ -38,7 +38,7 @@ test('the case page lists what home counts, with what can be billed and repeated
 
   const alerts = page.getByRole('region', { name: '這個案件要處理的事' })
   await page.goto(`/cases/${caseId}`)
-  await expect(alerts.locator('.case-alert__title')).toHaveText(['進場前還缺東西', '可以請款 2 期', '該付款 1 筆', '待辦：矽利康 10 件'])
+  await expect(alerts.locator('.case-alert__title')).toHaveText(['進場前還缺東西', '該付款 1 筆', '可以請款 2 期', '待辦：矽利康 10 件'])
   await page.waitForLoadState('networkidle')
   const top = await page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)
   expect(top).toBeLessThan(640)

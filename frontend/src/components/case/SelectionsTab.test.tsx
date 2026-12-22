@@ -25,8 +25,25 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+async function openSettled(name: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name, expanded: false }))
+}
+
 describe('SelectionsTab', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the folded place a link names, and leaves the others folded', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [confirmed, { ...confirmed, id: 31, item: '地板' }] : []))))
+    render(
+      <MemoryRouter initialEntries={['/cases/1?tab=selections#selection-31']}>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: /^主臥・地板/, expanded: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^主臥・地板/ }))
+    expect(screen.getByRole('button', { name: /^主臥・地板/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /^主臥・牆面漆/ })).toHaveAttribute('aria-expanded', 'false')
+  })
 
   it('adds a selection and keeps confirmed ones locked', async () => {
     let list: Selection[] = [confirmed]
@@ -41,10 +58,16 @@ describe('SelectionsTab', () => {
       return Promise.resolve(jsonResponse(list))
     })
     vi.stubGlobal('fetch', fetchMock)
+    const scrolled: string[] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id)
+    }
     const onChanged = vi.fn()
-    render(<SelectionsTab caseData={caseData} onChanged={onChanged} />)
+    render(<SelectionsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
     const locked = (await screen.findByText('主臥・牆面漆')).closest('li') as HTMLElement
+    expect(within(locked).queryByText(/陳小姐 於/)).toBeNull()
+    await openSettled(/主臥・牆面漆/)
     expect(within(locked).getByText(/陳小姐 於/)).toBeTruthy()
     expect(within(locked).queryByRole('button', { name: '編輯' })).toBeNull()
 
@@ -58,6 +81,8 @@ describe('SelectionsTab', () => {
 
     const added = (await screen.findByText('客浴・地磚')).closest('li') as HTMLElement
     expect(within(added).getByText('待確認')).toBeTruthy()
+    expect(within(added).getByRole('status')).toHaveTextContent('已加入')
+    expect(scrolled).toContain('selection-2')
     expect(screen.getByText(/目前有 1 項待業主確認/)).toBeTruthy()
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
@@ -66,7 +91,7 @@ describe('SelectionsTab', () => {
     const draft = (id: number, spec: string): Selection => ({ ...confirmed, id, item: '地板', spec, status: 'draft', confirmedAt: null, confirmedBy: '' })
     const declined: Selection = { ...confirmed, id: 9, item: '窗簾', spec: '米色', status: 'declined', confirmedAt: null, confirmedBy: '' }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([draft(2, '白橡木'), draft(3, '胡桃木'), declined]))))
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('（選項 B）')).toBeTruthy()
     expect(screen.getByText('目前有 1 項待業主確認。', { exact: false })).toBeTruthy()
@@ -94,7 +119,7 @@ describe('SelectionsTab', () => {
         return Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [draft(2, '地磚', tile), draft(3, '地磚', tile), draft(4, '地板', { by: '', source: 'rule', trade: '木作' })] : []))
       }),
     )
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     expect(await screen.findAllByText('請業主 1/10（六）前決定')).toHaveLength(1)
     expect(screen.getByText('沒有決定期限（還沒排木作進場）')).toBeInTheDocument()
 
@@ -135,7 +160,7 @@ describe('SelectionsTab', () => {
       }),
     )
     const onChanged = vi.fn()
-    render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} onChanged={onChanged} />)
+    render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
     const reminder = await screen.findByRole('region', { name: '選材確認提醒' })
     expect(reminder).toHaveTextContent('已等業主 4 天，還有 1 項選材沒確認')
@@ -163,7 +188,7 @@ describe('SelectionsTab', () => {
         ),
       ),
     )
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await screen.findByText('主臥・牆面漆')
     expect(screen.queryByRole('region', { name: '選材確認提醒' })).toBeNull()
   })
@@ -195,6 +220,8 @@ describe('SelectionsTab', () => {
         <SelectionsTab caseData={caseData} />
       </MemoryRouter>,
     )
+    await openSettled(/主臥・牆面漆/)
+    await openSettled(/客廳・地板/)
     fireEvent.click(await screen.findByRole('button', { name: '存到材料庫：主臥・牆面漆' }))
     expect((await screen.findByRole('link', { name: '補廠商和價格' })).getAttribute('href')).toBe('/catalog/materials/5')
     fireEvent.click(screen.getByRole('button', { name: '存到材料庫：客廳・地板' }))
@@ -236,7 +263,7 @@ describe('SelectionsTab', () => {
 
   it('points out selections a scheduled crew cannot see and sets the trade on a confirmed one', async () => {
     const puts = stubCase([confirmed], [{ trade: '油漆工程', doneAt: null }])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('1 項還沒設工種，油漆工程師傅的連結看不到。')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '設為油漆工程' }))
@@ -253,7 +280,7 @@ describe('SelectionsTab', () => {
 
   it('stays quiet when no scheduled crew would need the selection', async () => {
     stubCase([confirmed], [{ trade: '泥作', doneAt: null }, { trade: '油漆', doneAt: '2026-12-01T00:00:00Z' }])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await screen.findByText('主臥・牆面漆')
     expect(screen.queryByText(/還沒設工種/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^設為/ })).toBeNull()
@@ -261,14 +288,15 @@ describe('SelectionsTab', () => {
 
   it('highlights the chip of the same trade written differently', async () => {
     stubCase([{ ...confirmed, trade: '油漆' }], [{ trade: '油漆工程', doneAt: null }])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await openSettled(/主臥・牆面漆/)
     fireEvent.click(await screen.findByRole('button', { name: '改工種：主臥・牆面漆' }))
     expect(await screen.findByRole('button', { name: '油漆工程' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('follows the item name until the designer picks a trade', async () => {
     stubCase([], [{ trade: '水電工程', doneAt: null }])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await screen.findByText('還沒有選材紀錄。')
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
     const field = screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement
@@ -290,7 +318,7 @@ describe('SelectionsTab', () => {
   it('asks for the amount before saving an extra price', async () => {
     const draft: Selection = { ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '', priceDelta: 0 }
     const puts = stubCase([draft], [])
-    render(<SelectionsTab caseData={{ ...caseData, summary: { taxRate: 5 } } as Case} />)
+    render(<SelectionsTab caseData={{ ...caseData, summary: { taxRate: 5 } } as Case} />, { wrapper: MemoryRouter })
     expect(await screen.findByText('已含在報價')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '編輯' }))
     expect(screen.getByRole('button', { name: '已含在報價' })).toHaveAttribute('aria-pressed', 'true')
@@ -320,7 +348,7 @@ describe('SelectionsTab', () => {
         return Promise.resolve(jsonResponse(/client-todos|schedule/.test(url) ? [] : [tile]))
       }),
     )
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await screen.findByText('客廳・地板')
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
     fireEvent.click(screen.getByRole('button', { name: '從材料庫帶入' }))
@@ -337,7 +365,7 @@ describe('SelectionsTab', () => {
 
   it('brings back items the client disliked and starts a new option for them', async () => {
     stubCase([{ ...confirmed, status: 'rejected', confirmedAt: null, confirmedBy: '', rejectedAt: '2026-12-20T00:00:00Z', rejectedBy: '陳小姐', clientComment: '想要暖一點' }], [])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     const redo = await screen.findByRole('region', { name: '業主都不喜歡的選材' })
     expect(redo).toHaveTextContent('業主留言：想要暖一點')
     fireEvent.click(within(redo).getByRole('button', { name: '補新選項：主臥・牆面漆' }))
@@ -365,6 +393,7 @@ describe('SelectionsTab', () => {
       </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '不用另開變更單' }))
+    await openSettled(/主臥・牆面漆.*價差不另開變更單/)
     expect(await screen.findByText('價差不另開變更單')).toBeTruthy()
     expect(screen.queryByRole('region', { name: '選材價差' })).toBeNull()
     expect(onChanged).toHaveBeenCalledTimes(1)
@@ -400,6 +429,7 @@ describe('SelectionsTab', () => {
     )
     const card = await screen.findByRole('region', { name: '選材價差' })
     expect(card).toHaveTextContent('業主選的有 2 項和報價有價差，合計加 NT$ 9,000')
+    await openSettled(/主臥・窗簾/)
     expect(screen.getByRole('link', { name: '變更單 #1：業主已同意' })).toHaveAttribute('href', '/change-orders/8')
     fireEvent.click(within(card).getByRole('button', { name: '做成變更單草稿' }))
     expect(await screen.findByText('變更單草稿頁')).toBeTruthy()
@@ -419,7 +449,7 @@ describe('SelectionsTab', () => {
         return Promise.resolve(jsonResponse(url.endsWith('/selection-take-backs') ? takeBacks : url.endsWith('/selections') ? [tile] : []))
       }),
     )
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     const [beside, removed] = await screen.findAllByRole('list', { name: '業主收回過的回覆' })
     expect(beside.closest('.group__item')).toHaveTextContent('霧面灰')
     expect(beside).toHaveTextContent('確認「亮面白」（加 NT$ 500），陳先生 於')
@@ -451,7 +481,7 @@ describe('SelectionsTab', () => {
   }
 
   async function openNewTile() {
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
@@ -497,7 +527,7 @@ describe('SelectionsTab', () => {
   it('offers the lead time on a saved item too', async () => {
     const waiting: Selection = { ...confirmed, id: 5, item: '地磚', status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by: '', source: 'rule', trade: '泥作', crewStartsOn: '2099-01-05' } }
     const writes = stubPlanning([waiting])
-    render(<SelectionsTab caseData={caseData} />)
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
     fireEvent.click(await screen.findByRole('button', { name: '訂期限：主臥・地磚' }))
     fireEvent.click(screen.getByRole('button', { name: '4 週' }))
     await waitFor(() => expect(writes).toEqual([{ url: '/api/selections/5/decide-by', body: { decideBy: null, leadDays: 28 } }]))
@@ -506,7 +536,7 @@ describe('SelectionsTab', () => {
   it('says which items have no day before the link goes out, and sets them together in one tap', async () => {
     const draft = (id: number, item: string, by: string, source: 'rule' | 'cleared' = 'rule'): Selection => ({ ...confirmed, id, item, status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by, source } })
     const writes = stubPlanning([draft(2, '地磚', ''), draft(3, '地磚', ''), draft(4, '門檻', ''), draft(5, '窗簾', '2099-01-01'), draft(6, '壁紙', '', 'cleared')])
-    render(<SelectionsTab caseData={{ ...caseData, clientName: '' }} />)
+    render(<SelectionsTab caseData={{ ...caseData, clientName: '' }} />, { wrapper: MemoryRouter })
     fireEvent.click(await screen.findByRole('button', { name: '選材確認連結給業主' }))
     const hint = within(await screen.findByRole('group', { name: '還沒訂決定期限' }))
     expect(hint.getByText('主臥・地磚、主臥・門檻')).toBeInTheDocument()

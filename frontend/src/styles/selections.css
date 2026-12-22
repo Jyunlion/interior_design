@@ -98,3 +98,52 @@
 .selection-answered:focus {
   outline: none;
 }
+
+.selection-saved {
+  margin: 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.settled-selection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 16px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settled-selection:active {
+  background: var(--paper);
+}
+
+.settled-selection__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settled-selection__status {
+  flex: none;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+
+.settled-selection__rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  border-left: 4px solid var(--rule);
+  list-style: none;
+}
+
+.settled-selection__rows > li + li {
+  border-top: 1px solid var(--rule);
+}

@@ -56,7 +56,6 @@ function billingReadyAlert({ summary }: Case): CaseAlert[] {
     note: count > retention && retention > 0 ? `含保留款 ${retention} 筆` : undefined,
     opens: { tab: 'payments' },
     like: 'billing',
-    money: true,
   }))
 }
 
@@ -68,7 +67,6 @@ function overduePaymentsAlert({ summary }: Case): CaseAlert[] {
     like: 'overduePayments',
     overdue: true,
     timing: '已逾期',
-    money: true,
   }))
 }
 
@@ -80,7 +78,6 @@ function payablesAlert({ summary }: Case): CaseAlert[] {
     opens: { tab: 'expenses' },
     like: 'payables',
     dueOn: summary.payablesDueOn,
-    money: true,
   }))
 }
 
@@ -91,7 +88,6 @@ function overpaymentAlert({ id, summary }: Case): CaseAlert[] {
     opens: { to: clientRefundsPath(id) },
     like: 'overpayments',
     timing: '記錄退款',
-    money: true,
   }))
 }
 
@@ -115,7 +111,6 @@ function transferReportsAlert({ summary }: Case): CaseAlert[] {
     title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
     opens: { tab: 'payments' },
     like: 'transferReports',
-    money: true,
   }))
 }
 
@@ -162,7 +157,7 @@ function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
       like: 'drawingUpdates',
       dueOn: working ? today : soonest,
       timing: working ? '施工中' : `${formatDay(soonest)}進場`,
-      onSite: crewSoon(soonest, today),
+      onSite: working,
     },
   ]
 }
@@ -184,7 +179,7 @@ function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
     like: 'crewReadiness',
     dueOn: crews[0].startsOn,
     timing: enteringText(crews[0].startsOn, today),
-    onSite: crewSoon(crews[0].startsOn, today),
+    onSite: crews[0].startsOn <= today,
   }))
 }
 
@@ -197,7 +192,6 @@ function delayRiskAlert(caseData: Case): CaseAlert[] {
     opens: { to: focusPath(caseData, 'delayRisk') },
     like: 'delayRisk',
     dueOn: delayRiskDay(risks),
-    onSite: risks.some((risk) => risk.kind === 'unreported'),
   }))
 }
 
@@ -214,9 +208,9 @@ function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
       note: orderBy ? '最晚下訂日' : '還沒填交期',
       opens: { to: focusPath(caseData, 'selectionsToOrder') },
       like: 'selectionsToOrder',
-      dueOn: orderBy || undefined,
+      dueOn: orderBy || crewStartsOn,
       timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
-      onSite: crewSoon(crewStartsOn, today),
+      onSite: due.some((selection) => selection.crewStartsOn <= today),
     },
   ]
 }
@@ -234,7 +228,6 @@ function unpaidLaborAlert(caseData: Case): CaseAlert[] {
     amount: summary.unpaidLaborAmount,
     opens: pathTarget(caseData.id, focusPath(caseData, 'unpaidLabor')),
     like: 'unpaidLabor',
-    money: true,
   }))
 }
 
@@ -245,7 +238,6 @@ function crewClaimsAlert({ summary }: Case): CaseAlert[] {
     opens: { section: crewClaimsAnchor },
     like: 'crewClaims',
     timing: '待核對',
-    money: true,
     until: crewClaimsAnchor,
   }))
 }
@@ -306,14 +298,14 @@ function waitingClientRow(summary: CaseSummary): CaseAlert {
 }
 
 export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
-  crewIssuesWaiting: countedAlert('crewIssuesWaiting', { standstill: true }),
-  crewChangeDrafts: countedAlert('crewChangeDrafts', { standstill: true }),
-  crewResults: countedAlert('crewResults', { standstill: true }),
+  crewIssuesWaiting: countedAlert('crewIssuesWaiting'),
+  crewChangeDrafts: countedAlert('crewChangeDrafts'),
+  crewResults: countedAlert('crewResults'),
   delayRisk: delayRiskAlert,
   payables: payablesAlert,
   billing: billingReadyAlert,
   overpayments: overpaymentAlert,
-  crewIssues: countedAlert('crewIssues', { onSite: true }),
+  crewIssues: countedAlert('crewIssues'),
   drawingUpdates: drawingUpdateAlert,
   crewReadiness: readinessAlert,
   selectionsToOrder: selectionOrderAlert,
@@ -399,7 +391,6 @@ function crewReportsAlert({ summary }: Case): CaseAlert[] {
     title: `師傅沒回報完工 ${summary.overdueCrewReports} 組`,
     opens: { tab: 'schedule' },
     like: 'crewReports',
-    onSite: true,
   }))
 }
 
@@ -411,7 +402,6 @@ function overdueDepositsAlert({ summary }: Case): CaseAlert[] {
     like: 'overdueDeposits',
     overdue: true,
     timing: '已逾期',
-    money: true,
   }))
 }
 

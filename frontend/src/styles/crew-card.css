@@ -5,3 +5,55 @@
 .group:has(.crew-card__actions .item-menu__list) {
   overflow: visible;
 }
+
+.crew-card--foldable {
+  padding-top: 0;
+}
+
+.crew-card--foldable:has(> .crew-fold:only-child) {
+  padding-bottom: 0;
+}
+
+.crew-fold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  min-height: 52px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crew-fold:active {
+  background: var(--paper);
+}
+
+.crew-fold__main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.crew-fold__note {
+  flex: 1 0 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.crew-fold__note--done,
+.crew-card__saved {
+  color: var(--ok);
+}
+
+.crew-card__saved {
+  margin: 0;
+  font-weight: 700;
+}

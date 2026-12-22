@@ -410,7 +410,7 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {(siteView === 'schedule' || siteView === 'documents') && <OutletsLink caseId={caseData.id} from={siteView} />}
+            <OutletsLink caseId={caseData.id} from={siteView} />
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
             <Suspense fallback={tabLoading}>
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}

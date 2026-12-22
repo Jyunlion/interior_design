@@ -87,9 +87,10 @@ describe('caseCardPath', () => {
     expect(card(summary)).toBe(`/cases/1?tab=${tab}`)
   })
 
-  it('opens the folded part of the case page for what the crew asked for or billed', () => {
-    expect(card({ openCrewRequests: 2 })).toBe('/cases/1#crew-requests')
-    expect(card({ pendingCrewClaims: 2 })).toBe('/cases/1#crew-claims')
+  it('opens the top of the case, where the short list is, instead of jumping into a long list', () => {
+    expect(card({ clientRemindsDue: 2 })).toBe('/cases/1')
+    expect(card({ openCrewRequests: 2 })).toBe('/cases/1')
+    expect(card({ pendingCrewClaims: 2 })).toBe('/cases/1')
   })
 
   it('follows the precedence list when several flags show at once', () => {
@@ -117,7 +118,7 @@ describe('caseCardPath', () => {
       ['changeReplyOverdue', 'changes'],
       ['pendingTransferReports', 'payments'],
       ['appointmentRequests', 'schedule'],
-      ['openCrewRequests', '#crew-requests'],
+      ['openCrewRequests', ''],
       ['openClientRequests', 'changes'],
       ['openRepairs', 'punch'],
       ['overdueDeposits', 'deposits'],
@@ -129,7 +130,7 @@ describe('caseCardPath', () => {
     ]
     let remaining = { ...everything }
     for (const [flag, tab] of order) {
-      expect(card(remaining)).toBe(tab.startsWith('#') ? `/cases/1${tab}` : `/cases/1?tab=${tab}`)
+      expect(card(remaining)).toBe(tab ? `/cases/1?tab=${tab}` : '/cases/1')
       remaining = { ...remaining, [flag]: flag === 'paymentOverdueDays' ? undefined : 0 }
     }
     expect(card(remaining)).toBe('/cases/1')

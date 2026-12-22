@@ -12,7 +12,7 @@ import {
   saveReminded,
 } from '../lib/dayReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays } from '../lib/schedule.ts'
+import { addDays, schedulePath } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
@@ -126,7 +126,7 @@ function TomorrowReminders() {
     return (
       <ReminderRow
         key={key}
-        to={`/cases/${crew.caseId}?tab=schedule`}
+        to={schedulePath(crew.caseId, crew.id)}
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}

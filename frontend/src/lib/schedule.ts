@@ -219,3 +219,7 @@ export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link
 export function scheduleAnchor(scheduleId: number): string {
   return `schedule-${scheduleId}`
 }
+
+export function schedulePath(caseId: number, scheduleId: number): string {
+  return `/cases/${caseId}?tab=schedule#${scheduleAnchor(scheduleId)}`
+}

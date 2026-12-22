@@ -80,5 +80,22 @@ describe('SchedulePage', () => {
     expect(sunday).not.toHaveTextContent('組')
     expect(screen.getByRole('region', { name: '12/28（一）' })).not.toHaveTextContent('水電')
   })
-})
 
+  it('starts at today even when no crew comes today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(new Response(JSON.stringify(String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
+      ),
+    )
+    render(
+      <MemoryRouter>
+        <SchedulePage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: /水電/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-1')
+    expect(screen.getAllByRole('region').map((day) => day.textContent)).toEqual(['今天 12/21（一） 沒有排工班', expect.stringContaining('12/23（三）')])
+  })
+})

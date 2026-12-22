@@ -17,7 +17,7 @@ function clientTodo(kind: CaseClientTodo['kind'], targetId: number, extra: Parti
 }
 
 describe('sortCaseAlerts', () => {
-  it('puts a waiting crew first, then the longest overdue, today, the nearest deadline and undated ones last', () => {
+  it('puts a standstill and people on site first, then what is late or due by tomorrow, then money, then the rest by date', () => {
     const alerts = [
       alert('undated'),
       alert('next-week', { dueOn: '2026-12-22' }),
@@ -25,38 +25,34 @@ describe('sortCaseAlerts', () => {
       alert('tomorrow', { dueOn: '2026-12-16' }),
       alert('late', { dueOn: '2026-12-14' }),
       alert('later-late', { dueOn: '2026-12-01' }),
-      alert('money-now', { money: true }),
-      alert('standstill', { standstill: true }),
+      alert('overdue-money', { like: 'overduePayments', overdue: true, dueOn: '2026-11-01' }),
+      alert('money', { like: 'billing' }),
+      alert('on-site', { onSite: true }),
+      alert('standstill', { like: 'crewIssuesWaiting' }),
     ]
-    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'later-late', 'late', 'money-now', 'today', 'tomorrow', 'next-week', 'undated'])
+    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['standstill', 'on-site', 'later-late', 'late', 'today', 'tomorrow', 'overdue-money', 'money', 'next-week', 'undated'])
   })
 
   it('breaks ties the way the home page orders the same kinds', () => {
     const same = { dueOn: '2026-12-20' }
-    const alerts = [alert('unknown', same), alert('claims', { ...same, like: 'crewClaims' }), alert('remind', { ...same, like: 'remind' }), alert('billing', { ...same, like: 'billing' })]
-    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['billing', 'remind', 'claims', 'unknown'])
+    const alerts = [alert('unknown', same), alert('requests', { ...same, like: 'crewRequests' }), alert('remind', { ...same, like: 'remind' })]
+    expect(keys(sortCaseAlerts(alerts, today))).toEqual(['remind', 'requests', 'unknown'])
   })
 })
 
 describe('splitCaseAlerts', () => {
   const dated = (day: number) => alert(`d${day}`, { dueOn: `2026-12-${day}` })
 
-  it('shows the three most urgent and folds the rest, losing none', () => {
-    const { shown, folded, all } = splitCaseAlerts([dated(25), dated(21), dated(24), dated(22), dated(23)], today)
-    expect(keys(shown)).toEqual(['d21', 'd22', 'd23'])
-    expect(keys(folded)).toEqual(['d24', 'd25'])
-    expect(all).toHaveLength(5)
+  it('shows the five most urgent and folds the rest, losing none', () => {
+    const { shown, folded, all, foldedUrgent } = splitCaseAlerts([dated(25), dated(21), dated(24), dated(22), dated(23), dated(27), dated(26)], today)
+    expect(keys(shown)).toEqual(['d21', 'd22', 'd23', 'd24', 'd25'])
+    expect(keys(folded)).toEqual(['d26', 'd27'])
+    expect(all).toHaveLength(7)
+    expect(foldedUrgent).toBe(0)
   })
 
   it('does not fold a single row, which would take the same space', () => {
-    expect(splitCaseAlerts([dated(21), dated(22), dated(23), dated(24)], today).folded).toEqual([])
-  })
-
-  it('never folds money or a standstill, and always keeps the nearest other deadline in sight', () => {
-    const kept = [alert('crew', { standstill: true }), alert('m1', { money: true }), alert('m2', { money: true }), alert('m3', { money: true, dueOn: '2027-03-01' })]
-    const { shown, folded } = splitCaseAlerts([dated(23), dated(21), dated(22), ...kept], today)
-    expect(keys(shown)).toEqual(['crew', 'm1', 'm2', 'd21', 'm3'])
-    expect(keys(folded)).toEqual(['d22', 'd23'])
+    expect(splitCaseAlerts([21, 22, 23, 24, 25, 26].map(dated), today).folded).toEqual([])
   })
 })
 
@@ -69,7 +65,7 @@ describe('case alert sources', () => {
       clientTodo('payment', 4, { amount: 9000, dueOn: '2026-12-01', overdue: true, transferReported: true }),
     ])
     expect(others).toEqual([])
-    expect(row).toMatchObject({ key: 'overduePayments', title: '請款逾期未付 2 筆', amount: 23000, note: '2 筆業主還沒開連結・另有 1 筆 NT$ 50,000 還沒到期', money: true })
+    expect(row).toMatchObject({ key: 'overduePayments', title: '請款逾期未付 2 筆', amount: 23000, note: '2 筆業主還沒開連結・另有 1 筆 NT$ 50,000 還沒到期', like: 'overduePayments' })
     expect(alertTiming(row, today)).toBe('逾期 5 天')
     expect(alertTiming(alert('later', { dueOn: '2026-12-29' }), today)).toBe('12/29（二）前')
     expect(alertTiming(alert('undated'), today)).toBe('')
@@ -117,8 +113,8 @@ describe('case alert sources', () => {
 
   it('lists each open crew request by the day it is needed and sums the claims waiting', () => {
     const requests = [{ id: 1, status: 'open', item: '矽利康', quantity: '2 支', neededOn: '2026-12-18', trade: '泥作', requester: '阿土' }, { id: 2, status: 'handled' }] as CrewRequest[]
-    expect(crewRequestAlerts(requests, today)).toMatchObject([{ key: 'crew-request-1', title: '矽利康（2 支）', note: '師傅要的東西・泥作 阿土', dueOn: '2026-12-18' }])
-    expect(crewClaimAlerts([{ amount: 6000 }, { amount: 4000 }] as CrewClaim[])).toMatchObject([{ title: '師傅請款 2 筆', amount: 10000, money: true }])
+    expect(crewRequestAlerts(requests)).toMatchObject([{ key: 'crew-request-1', title: '矽利康（2 支）', note: '師傅要的東西・泥作 阿土', dueOn: '2026-12-18' }])
+    expect(crewClaimAlerts([{ amount: 6000 }, { amount: 4000 }] as CrewClaim[])).toMatchObject([{ title: '師傅請款 2 筆', amount: 10000 }])
     expect(crewClaimAlerts([])).toEqual([])
   })
 

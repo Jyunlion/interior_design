@@ -31,7 +31,7 @@ import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
+import { selectionPath, selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
@@ -403,7 +403,7 @@ function ChangeOrderPage() {
       {emptyDraft && deleteDraft('刪除這張空草稿')}
       {pickedSelections.length > 0 && (
         <p>
-          來自業主確認的選材：<Link to={`/cases/${caseId}?tab=selections`}>{pickedSelections.map(selectionTitle).join('、')}</Link>
+          來自業主確認的選材：<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
         </p>
       )}
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}

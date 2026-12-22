@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { alertOverdue, alertTiming, splitCaseAlerts, type CaseAlert, type CaseSection } from '../../lib/caseAlerts.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { isStandstill } from '../../lib/taskRank.ts'
 import Money from '../Money.tsx'
 import '../../styles/case-alerts.css'
 
@@ -19,7 +20,7 @@ function AlertRow({ alert, today, openSection, onOpenSection, onCloseSection, on
   const { opens } = alert
   const overdue = alertOverdue(alert, today)
   const timing = alertTiming(alert, today)
-  const urgent = overdue || alert.standstill
+  const urgent = overdue || isStandstill(alert.like)
   const body: ReactNode = (
     <>
       <span className="case-alert__main">
@@ -66,7 +67,7 @@ function CaseAlerts({ alerts, ...actions }: Props) {
   if (alerts.length === 0) {
     return null
   }
-  const { all, shown, folded } = splitCaseAlerts(alerts, today)
+  const { all, shown, folded, foldedUrgent } = splitCaseAlerts(alerts, today)
   const rows = unfolded ? all : shown
   return (
     <section className="case-alerts" aria-label="這個案件要處理的事">
@@ -79,7 +80,7 @@ function CaseAlerts({ alerts, ...actions }: Props) {
         {folded.length > 0 && (
           <li>
             <button type="button" className="case-alerts__more" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
-              {unfolded ? '收起' : `還有 ${folded.length} 件`}
+              {unfolded ? '收起' : `還有 ${folded.length} 件${foldedUrgent > 0 ? `，${foldedUrgent} 件要先處理` : ''}`}
               <span aria-hidden="true">{unfolded ? ' ▴' : ' ▾'}</span>
             </button>
           </li>

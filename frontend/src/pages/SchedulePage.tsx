@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Appointment, ScheduledCrew } from '../api/types.ts'
@@ -8,7 +8,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { uninsuredOnDay } from '../lib/crewInsurance.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, doneOnDay, formatDay, offCasesOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
+import { addDays, doneOnDay, formatDay, offCasesOnDay, scheduledCrewsOnDay, schedulePath } from '../lib/schedule.ts'
 
 const spanDays = 14
 
@@ -29,6 +29,14 @@ function SchedulePage() {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [error, setError] = useState('')
   const to = addDays(from, spanDays - 1)
+
+  useLayoutEffect(() => {
+    window.history.scrollRestoration = 'manual'
+    window.scrollTo(0, 0)
+    return () => {
+      window.history.scrollRestoration = 'auto'
+    }
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -52,7 +60,8 @@ function SchedulePage() {
       offCases: offCasesOnDay(assignments ?? [], day),
       visits: appointments.filter((a) => a.startsOn === day),
     }))
-    .filter((entry) => entry.crews.length > 0 || entry.visits.length > 0 || entry.offCases)
+    .filter((entry) => entry.day === today || entry.crews.length > 0 || entry.visits.length > 0 || entry.offCases)
+  const nothingPlanned = days.every((entry) => entry.crews.length === 0 && entry.visits.length === 0 && !entry.offCases)
 
   return (
     <main className="page page--with-bar">
@@ -77,19 +86,20 @@ function SchedulePage() {
           後兩週 ›
         </button>
       </div>
-      {assignments && days.length === 0 && <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>}
-      {days.map(({ day, crews, offCases, visits }) => (
+      {assignments && nothingPlanned && <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>}
+      {assignments && !nothingPlanned && days.map(({ day, crews, offCases, visits }) => (
         <section key={day} className="stack" aria-label={dayLabel(day, today)}>
           <h2 className="section-title">
             {dayLabel(day, today)} {crews.length > 0 && <span className="muted">{crews.length} 組</span>}
           </h2>
+          {crews.length === 0 && visits.length === 0 && !offCases && <p className="muted">沒有排工班</p>}
           {visits.length > 0 && <AppointmentList appointments={visits} />}
           {offCases && <p className="muted">不能施工：{offCases}</p>}
           {crews.length > 0 && (
             <ul className="group">
               {crews.map((crew) => (
                 <li key={crew.id} className="crew-row">
-                  <Link className="group__link" to={`/cases/${crew.caseId}?tab=schedule`}>
+                  <Link className="group__link" to={schedulePath(crew.caseId, crew.id)}>
                     <span className="group__main">
                       <span className="group__title">
                         {crew.trade}

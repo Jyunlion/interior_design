@@ -1,0 +1,183 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { accessibilityChecker } from './accessibility.ts'
+import { apiCall, failedApiCalls, markSent, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
+
+async function atRest(page: Page) {
+  await page.waitForLoadState('networkidle')
+  let last = -1
+  await expect
+    .poll(async () => {
+      const now = await scrolled(page)
+      const still = now === last
+      last = now
+      return still
+    }, { intervals: [250] })
+    .toBe(true)
+}
+
+async function topInView(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => Math.round(element.getBoundingClientRect().top))
+}
+
+async function addCrew(page: Page, caseId: number, trade: string, crewName: string, from: number, to: number): Promise<number> {
+  const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade, crewName, crewPhone: '', startsOn: taipeiDaysFromToday(from), endsOn: taipeiDaysFromToday(to), note: '', sundayWork: true })
+  return id
+}
+
+async function addFinishedCrew(page: Page, caseId: number, trade: string, crewName: string, from: number, to: number): Promise<number> {
+  const id = await addCrew(page, caseId, trade, crewName, from, to)
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${id}/link`)
+  await apiCall(page, 'POST', `/share/${token}/done`, { name: crewName, note: '' })
+  await apiCall(page, 'PUT', `/schedule/${id}/done-confirmed`, { confirmed: true })
+  return id
+}
+
+test('a case card opens the top of the case, and what waits for the client folds to the three most urgent', async ({ page }) => {
+  const caseName = `E2E 落點 ${uniqueSuffix()}`
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '配管', unit: '式', quantity: 1, unitPrice: 200000 }], '台北市大安區和平東路一段 1 號')
+  for (const title of ['加插座', '改門片', '加燈孔', '換水槽', '加層板', '改踢腳板']) {
+    const order = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/change-orders`, {
+      title, reason: '', items: [{ trade: '水電', name: title, unit: '處', quantityMilli: 1000, unitPrice: 3000, brandModel: '', note: '' }], photoIds: [], extraDays: 0, replyDays: 3,
+    })
+    await markSent(page, (await apiCall<{ shareToken: string }>(page, 'POST', `/change-orders/${order.id}/send`)).shareToken)
+  }
+
+  await page.goto('/')
+  const card = page.locator('.case-card').filter({ hasText: caseName })
+  await card.scrollIntoViewIfNeeded()
+  await atRest(page)
+  await card.click()
+  const tabs = page.getByRole('tablist')
+  await expect(tabs).toBeVisible()
+  await atRest(page)
+  expect(await scrolled(page)).toBe(0)
+  await expect(page.getByRole('heading', { name: caseName })).toBeInViewport()
+  await expect(page.getByRole('button', { name: '業主進度連結' })).toBeInViewport()
+  expect(await topInView(tabs)).toBeLessThan(844 * 1.5)
+
+  await page.getByRole('button', { name: /^等業主簽變更單 6 件/ }).click()
+  const waiting = page.getByRole('region', { name: /^等業主處理/ })
+  await expect(waiting.getByRole('heading')).toContainText('6')
+  await expect(waiting.getByRole('link', { name: /簽變更單/ })).toHaveCount(3)
+  await atRest(page)
+  expect(await tabs.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)).toBeLessThan(844 * 1.5)
+  await accessibilityChecker(page).check('案件頁等業主處理收合')
+  await waiting.getByRole('button', { name: /^還有 3 件/ }).click()
+  await expect(waiting.getByRole('link', { name: /簽變更單/ })).toHaveCount(6)
+  expect(failures).toEqual([])
+})
+
+test('a crew on home opens its own card, saving stays on it and says so, and a new selection comes into view', async ({ page }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 師傅落點 ${suffix}`
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '配管', unit: '式', quantity: 1, unitPrice: 200000 }])
+  for (const [trade, from] of [['保護', 1], ['水電', 3], ['泥作', 5], ['木作', 12], ['油漆', 20]] as const) {
+    await addCrew(page, caseId, trade, `${trade}師傅${suffix}`, from, from + 1)
+  }
+  const crewName = `阿拆${suffix}`
+  const crewId = await addCrew(page, caseId, '拆除', crewName, 0, 1)
+  const finished = await addFinishedCrew(page, caseId, '清運', `阿清${suffix}`, -6, -5)
+  const justFinished = await addFinishedCrew(page, caseId, '放樣', `阿放${suffix}`, -3, -2)
+
+  const card = page.locator(`#schedule-${crewId}`)
+  await test.step('home lands on the card', async () => {
+    await page.goto('/')
+    await page.getByRole('region', { name: '今天進場的工班' }).getByRole('link').filter({ hasText: crewName }).click()
+    await expect(card).toBeVisible()
+    await atRest(page)
+    expect(await topInView(card)).toBeGreaterThanOrEqual(0)
+    expect(await topInView(card)).toBeLessThan(200)
+  })
+
+  await test.step('finished and far-off crews take one line and open in place', async () => {
+    const done = page.getByRole('button', { name: new RegExp(`^清運・阿清${suffix}`) })
+    await expect(done).toHaveAttribute('aria-expanded', 'false')
+    await expect(done).toContainText('✓ 已確認完工')
+    await expect(page.getByRole('button', { name: new RegExp(`^油漆・油漆師傅${suffix}`) })).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator(`#schedule-${justFinished}`).getByRole('button', { name: '通知下一個工種：拆除' })).toBeVisible()
+    await done.click()
+    await expect(page.locator(`#schedule-${finished}`).getByRole('button', { name: '取消確認' })).toBeVisible()
+    await accessibilityChecker(page).check('工班排程收合')
+    await done.click()
+  })
+
+  await test.step('saving a new date keeps the edited card in view with a confirmation', async () => {
+    await card.getByRole('button', { name: /^更多/ }).click()
+    await page.getByRole('menuitem', { name: '改期、編輯' }).click()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: '儲存', exact: true }) })
+    await form.getByLabel('進場日').fill(taipeiDaysFromToday(15))
+    await form.getByLabel('完成日（選填）').fill(taipeiDaysFromToday(16))
+    await form.getByRole('button', { name: '儲存', exact: true }).click()
+    await expect(card.getByRole('status').filter({ hasText: '已儲存' })).toBeVisible()
+    await atRest(page)
+    await expect(card.getByRole('status').filter({ hasText: '已儲存' })).toBeInViewport()
+    await expect(card.getByText(`・${crewName}`)).toBeInViewport()
+  })
+
+  await test.step('a link opens the folded card it names', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule#schedule-${finished}`)
+    const target = page.locator(`#schedule-${finished}`)
+    await expect(target.getByRole('button', { name: '取消確認' })).toBeVisible()
+    await atRest(page)
+    await expect(target.getByRole('button', { name: '取消確認' })).toBeInViewport()
+  })
+
+  await test.step('a new selection comes into view once added', async () => {
+    for (const item of ['壁磚', '地磚', '面盆', '龍頭', '鏡櫃']) {
+      await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '主浴', item, spec: `${item}款`, note: '', trade: '泥作', photoIds: [], priceDelta: null })
+    }
+    await page.goto(`/cases/${caseId}?tab=selections`)
+    await expect(page.getByText('主浴・鏡櫃')).toBeVisible()
+    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByLabel('位置').fill('客廳')
+    await page.getByLabel('項目').fill('主燈')
+    await page.getByLabel('品牌、型號或色號').fill('吊燈 A')
+    await page.getByRole('button', { name: '加入選材' }).click()
+    const added = page.getByRole('listitem').filter({ hasText: '客廳・主燈' })
+    await expect(added.getByRole('status')).toHaveText('✓ 已加入')
+    await atRest(page)
+    await expect(added.getByRole('status')).toBeInViewport()
+  })
+  expect(failures).toEqual([])
+})
+
+test('the two-week schedule always starts at today, from home and on the way back', async ({ page }) => {
+  const caseName = `E2E 兩週行程 ${uniqueSuffix()}`
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '配管', unit: '式', quantity: 1, unitPrice: 200000 }])
+  for (let day = 0; day < 12; day += 1) {
+    await addCrew(page, caseId, `工種${day}`, '', day, day)
+  }
+  const today = page.getByRole('region', { name: /^今天 / })
+
+  await page.goto('/')
+  const link = page.getByRole('link', { name: '看兩週工班行程 ›' })
+  await expect(page.getByRole('region', { name: '今天進場的工班' })).toBeVisible()
+  await link.scrollIntoViewIfNeeded()
+  await atRest(page)
+  await link.click()
+  await expect(today).toBeVisible()
+  await atRest(page)
+  expect(await scrolled(page)).toBe(0)
+  await expect(today).toBeInViewport()
+
+  const later = page.getByRole('link').filter({ hasText: caseName }).last()
+  await later.scrollIntoViewIfNeeded()
+  await atRest(page)
+  expect(await scrolled(page)).toBeGreaterThan(200)
+  await later.click()
+  await expect(page.getByRole('heading', { name: caseName })).toBeVisible()
+  await atRest(page)
+  await page.goBack()
+  await expect(today).toBeVisible()
+  await atRest(page)
+  expect(await scrolled(page)).toBe(0)
+})
