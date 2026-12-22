@@ -1,0 +1,22 @@
+.billing-due {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+.billing-due__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.billing-due__item > .money {
+  flex: none;
+}
+
+.timeline__step--due {
+  background: var(--tape-soft);
+  box-shadow: inset 4px 0 0 var(--tape);
+}

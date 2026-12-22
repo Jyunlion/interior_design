@@ -61,8 +61,12 @@ func listTodo(kind clientTodoKind, title string, share store.ListShare, caseID i
 	if share.Token == "" || (!share.Awaiting && !share.Unsent) {
 		return nil
 	}
-	return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID, hidden: !share.Awaiting,
-		since: sentSince(share.SharedAt, share.ChangedAt), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+	todo := clientTodo{Kind: kind, Title: title, Token: share.Token, targetID: caseID, hidden: !share.Awaiting, unsent: share.SharedAt == nil || !share.Awaiting,
+		edited: share.SharedAt != nil && share.Unsent, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}
+	if !todo.unsent {
+		todo.since = sentSince(share.SharedAt, share.ChangedAt)
+	}
+	return []clientTodo{todo}
 }
 
 func shownToClient(todos []clientTodo) []clientTodo {

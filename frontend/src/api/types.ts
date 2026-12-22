@@ -106,6 +106,7 @@ export type CaseSummary = {
   quoteExpiresInDays?: number | null
   refundedTotal?: number
   overpaymentDue?: number
+  drawingsWaiting?: number
   drawingRemindsDue?: number
   drawingRemindsBlocking?: number
   selectionRemindsDue?: number
@@ -131,6 +132,8 @@ export type CaseSummary = {
   selectionsToOrder?: DueSelectionOrder[]
   selectionDecisions?: OpenDecision[]
   unsentShares?: number
+  unsentEdits?: number
+  unsentSharesBlocking?: number
   payablesDue?: number
   payablesDueAmount?: number
   payablesDueOn?: string
@@ -157,6 +160,7 @@ export type ReadinessGap = {
   names?: string[]
   dueOn?: string
   sent?: boolean
+  edited?: boolean
 }
 
 export type CrewReadiness = {
@@ -805,6 +809,7 @@ export type CaseClientTodo = ClientTodo & {
   extraDays?: number
   fixedCount?: number
   unsent?: boolean
+  edited?: boolean
 }
 
 export type PriorEstimate = { total: EstimateRange; taxRate: number; token: string }
@@ -2511,6 +2516,7 @@ export type ShareInstallments = {
   thisTime: number
   after: number
   designCredit?: number
+  signedChanges?: number
 }
 
 export type StarterCatalogResult = {

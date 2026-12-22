@@ -1,6 +1,7 @@
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import { quantityText } from './clientItems.ts'
 import { formatShortDateTime } from './format.ts'
+import { unsentTodoText } from './unsentShares.ts'
 
 export const clientTodoActions: Record<ClientTodoKind, string> = {
   quote: '確認報價',
@@ -42,7 +43,7 @@ export function clientTodoDetail(todo: CaseClientTodo): string {
 
 export function waitingText(todo: CaseClientTodo): string {
   if (todo.unsent) {
-    return '連結還沒傳給業主'
+    return unsentTodoText(todo)
   }
   const parts: string[] = []
   if (todo.since) {
@@ -55,5 +56,5 @@ export function waitingText(todo: CaseClientTodo): string {
   } else {
     parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
   }
-  return parts.join('・')
+  return [...parts, unsentTodoText(todo)].filter(Boolean).join('・')
 }

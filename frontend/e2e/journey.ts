@@ -87,6 +87,20 @@ export const designAgreementInput = {
   ],
 }
 
+export function drawnSignature(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 300
+    canvas.height = 120
+    const pen = canvas.getContext('2d')
+    pen?.moveTo(10, 100)
+    pen?.lineTo(150, 10)
+    pen?.lineTo(290, 100)
+    pen?.stroke()
+    return canvas.toDataURL('image/png')
+  })
+}
+
 export const estimateInput = {
   areaMilli: 28500,
   houseType: 'resale',
