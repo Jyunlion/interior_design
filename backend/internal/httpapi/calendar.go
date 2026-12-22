@@ -231,6 +231,8 @@ func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
 		condition = "「" + ready.Trade + "」師傅已進場"
 	case domain.BillingTriggerQuoteConfirmed:
 		condition = "業主已確認報價"
+	case domain.BillingTriggerAgreementSigned:
+		condition = "業主已簽設計委託單"
 	}
 	return ical.Event{
 		UID:         fmt.Sprintf("payment-%d-ready", ready.MilestoneID),

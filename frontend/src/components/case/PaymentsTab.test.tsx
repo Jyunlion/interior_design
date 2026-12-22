@@ -594,7 +594,7 @@ describe('PaymentsTab payment requests', () => {
     paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
   }
 
-  function stubMilestones(initial: PaymentMilestone[], respond: (method: string, url: string, milestones: PaymentMilestone[]) => PaymentMilestone[] | null) {
+  function stubMilestones(initial: PaymentMilestone[], respond: (method: string, url: string, milestones: PaymentMilestone[]) => PaymentMilestone[] | null, designFees: PaymentMilestone[] = []) {
     let milestones = initial
     const calls: string[] = []
     vi.stubGlobal(
@@ -614,7 +614,7 @@ describe('PaymentsTab payment requests', () => {
           const id = Number(url.split('/payments/')[1]?.split('/')[0])
           return Promise.resolve(jsonResponse(milestones.find((m) => m.id === id) ?? milestones[0]))
         }
-        return Promise.resolve(jsonResponse({ milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [] }))
+        return Promise.resolve(jsonResponse({ milestones, suggested: [], designFees, advances: [], unbilledAdvances: [], triggerTrades: [] }))
       }),
     )
     return calls
@@ -780,6 +780,15 @@ describe('PaymentsTab payment requests', () => {
     stubMilestones([{ ...base, trigger: waiting }, { ...base, id: 22, position: 1, name: '中期款', trigger: waiting }], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     expect(await screen.findByText('一起請款：要等 2 期都到請款時機（木作完工）才會出現')).toBeInTheDocument()
+  })
+
+  it('puts the design fee that became billable when the agreement was signed next to the ready installment', async () => {
+    const fee: PaymentMilestone = { ...base, id: 31, name: '設計簽約', kind: 'design', designAgreementId: 5, amount: 30000, trigger: { kind: 'agreement_signed', metOn: '2026-12-04', ready: true } }
+    stubMilestones([{ ...base, trigger: { kind: 'quote_confirmed', metOn: '2026-12-10', ready: true } }], () => null, [fee, { ...fee, id: 32, name: '施工圖交付', trigger: undefined }])
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('可以請款：設計簽約（業主簽設計委託單 12/4）')).toBeInTheDocument()
+    expect(screen.getAllByText(/^可以請款：/)).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^王宅一起請款（2 期）/ })).toBeInTheDocument()
   })
 
   it('does not offer a combined request for a single ready installment', async () => {

@@ -31,7 +31,7 @@ func (s *Store) withStopNoticeBilling(ctx context.Context, notices []StopNotice)
 	}
 	candidates, err := triggeredMilestones(ctx, s.db, today,
 		` AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
-		  AND m.case_id IN (SELECT case_id FROM stop_notice_cases)`)
+		  AND m.kind = ? AND m.case_id IN (SELECT case_id FROM stop_notice_cases)`, MilestoneConstruction)
 	if err != nil {
 		return err
 	}

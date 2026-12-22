@@ -21,7 +21,7 @@ type DesignFeeAmounts struct {
 	Total int64
 }
 
-const installmentRemainderSuffix = "（差額）"
+const InstallmentRemainderSuffix = "（差額）"
 
 const DesignTermsBlank = "＿＿＿＿"
 
@@ -55,7 +55,7 @@ func InstallmentsAfterBilled(installments []MilestoneAmount, billed int64) []Mil
 			continue
 		}
 		if covered > 0 {
-			installment.Name += installmentRemainderSuffix
+			installment.Name += InstallmentRemainderSuffix
 			installment.Amount -= covered
 		}
 		remaining = append(remaining, installment)

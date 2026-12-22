@@ -33,8 +33,8 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
   }
 
   async function crewTarget(crew: StopNoticeResumeCrew): Promise<Target> {
-    const { token } = await api.crewAssignmentLink(crew.assignmentId)
-    return { key: `crew-${crew.assignmentId}`, token, message: resumeCrewMessage(notice, entry, crew), title: `傳給${crew.crewName || crew.trade}`, previewLabel: '預覽師傅連結' }
+    const { token, coverHolds } = await api.crewAssignmentLink(crew.assignmentId)
+    return { key: `crew-${crew.assignmentId}`, token, message: resumeCrewMessage(notice, entry, crew, coverHolds), title: `傳給${crew.crewName || crew.trade}`, previewLabel: '預覽師傅連結' }
   }
 
   return (

@@ -15,6 +15,8 @@ export type CaseAlertSource = CaseSection | 'settlement'
 
 type CaseAlertTarget = { section: CaseSection } | { tab: CaseTabKey | SiteView | MoneyView | QuoteView } | { to: string }
 
+export type AlertLine = { kind: string; all: string; name: string; short: string; detail: string }
+
 export type CaseAlert = {
   key: string
   title: string
@@ -25,8 +27,12 @@ export type CaseAlert = {
   dueOn?: string
   overdue?: boolean
   timing?: string
+  waitingDays?: number
   standstill?: boolean
   money?: boolean
+  onSite?: boolean
+  line?: AlertLine
+  until?: CaseAlertSource
 }
 
 export type ReportCaseAlerts = (source: CaseAlertSource, alerts: CaseAlert[]) => void
@@ -57,10 +63,13 @@ function urgency(alert: CaseAlert, today: string): number {
   if (alertOverdue(alert, today)) {
     return 1
   }
-  if (alert.dueOn === today || (!alert.dueOn && alert.money)) {
+  if (alert.onSite) {
     return 2
   }
-  return alert.dueOn ? 3 : 4
+  if (alert.dueOn === today || (!alert.dueOn && alert.money)) {
+    return 3
+  }
+  return alert.dueOn ? 4 : 5
 }
 
 function homeRank(alert: CaseAlert): number {
@@ -68,9 +77,13 @@ function homeRank(alert: CaseAlert): number {
   return rank < 0 ? todayTaskOrder.length : rank
 }
 
+function sortDay(alert: CaseAlert, today: string): string {
+  return alert.dueOn ?? (alert.onSite ? today : '')
+}
+
 export function sortCaseAlerts(alerts: CaseAlert[], today: string): CaseAlert[] {
   return [...alerts].sort(
-    (a, b) => urgency(a, today) - urgency(b, today) || (a.dueOn ?? '').localeCompare(b.dueOn ?? '') || homeRank(a) - homeRank(b),
+    (a, b) => urgency(a, today) - urgency(b, today) || sortDay(a, today).localeCompare(sortDay(b, today)) || homeRank(a) - homeRank(b) || (b.waitingDays ?? 0) - (a.waitingDays ?? 0),
   )
 }
 
@@ -80,6 +93,12 @@ export function splitCaseAlerts(alerts: CaseAlert[], today: string): SplitAlerts
   const sorted = sortCaseAlerts(alerts, today)
   const room = Math.max(1, shownAlerts - sorted.filter(neverFolded).length)
   const foldable = sorted.filter((alert) => !neverFolded(alert))
-  const folded = foldable.length > room + 1 ? new Set(foldable.slice(room)) : new Set<CaseAlert>()
+  const kept = new Set(foldable.slice(0, room))
+  const onSite = foldable.find((alert) => alert.onSite)
+  if (onSite) {
+    kept.add(onSite)
+  }
+  const rest = foldable.filter((alert) => !kept.has(alert))
+  const folded = rest.length > 1 ? new Set(rest) : new Set<CaseAlert>()
   return { all: sorted, shown: sorted.filter((alert) => !folded.has(alert)), folded: sorted.filter((alert) => folded.has(alert)) }
 }

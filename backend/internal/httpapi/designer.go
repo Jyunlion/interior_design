@@ -593,12 +593,13 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
-	milestones, err := a.store.WithMilestoneTriggers(r.Context(), caseID, all.Payments)
+	billable, err := a.store.WithMilestoneTriggers(r.Context(), caseID, append(slices.Clone(all.Payments), all.DesignFees...))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	response := paymentsResponse{Milestones: milestones, Suggested: store.SuggestedPayments(splitBase.Total), DesignFees: all.DesignFees, Advances: all.Advances, SplitBase: splitBase}
+	milestones, designFees := billable[:len(all.Payments):len(all.Payments)], billable[len(all.Payments):]
+	response := paymentsResponse{Milestones: milestones, Suggested: store.SuggestedPayments(splitBase.Total), DesignFees: designFees, Advances: all.Advances, SplitBase: splitBase}
 	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return

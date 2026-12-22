@@ -89,6 +89,30 @@ describe('CaseListPage reminders', () => {
     expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
   })
 
+  it('brings the filtered cases into view with the focus on their heading, and goes back to the tapped row', async () => {
+    const scrolled = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled(this.textContent, options)
+    }
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+    try {
+      stubApi([makeCase(1, '林宅', 1), makeCase(2, '陳宅', 0), makeCase(3, '張宅', 2)], {})
+      renderPage()
+      const row = await screen.findByRole('button', { name: /^該提醒業主 2 案/ })
+      expect(scrolled).not.toHaveBeenCalled()
+      fireEvent.click(row)
+      const heading = screen.getByRole('heading', { name: '該提醒業主 2 案' })
+      expect(scrolled).toHaveBeenLastCalledWith('該提醒業主 2 案', { block: 'start', behavior: 'auto' })
+      expect(document.activeElement).toBe(heading)
+      fireEvent.click(screen.getByRole('button', { name: '看全部案件' }))
+      expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^該提醒業主 2 案/ }))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('shows no reminder row when no case needs a reminder', async () => {
     stubApi([makeCase(2, '陳宅', 0)], {})
     renderPage()

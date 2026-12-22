@@ -81,6 +81,7 @@ describe('stop notices', () => {
     expect(resumeCrewMessage(notice, entry, { crewName: '阿木', entersOn: '2027-02-15' })).toBe(
       '阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。\n地址：台北市信義路一段 1 號\n可施工時間：9:00-17:00\n請按連結確認進場：',
     )
+    expect(resumeCrewMessage(notice, entry, { crewName: '阿木', entersOn: '2027-02-15' }, [{ trade: '水電', names: ['試壓表'] }])).toContain('\n先別蓋上去，等我通知。水電還沒拍照：試壓表\n')
     expect(resumeCrewMessage({ title: '颱風停工' }, { name: '林宅', address: '', workHours: '' }, { crewName: '', entersOn: '2027-02-15' })).toBe(
       '師傅您好，「林宅」復工：2/15（週一）起進場。\n請按連結確認進場：',
     )

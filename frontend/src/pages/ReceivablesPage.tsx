@@ -205,6 +205,9 @@ function readyCondition(ready: BillingReadyMilestone): string {
   if (ready.triggerKind === 'quote_confirmed') {
     return '業主已確認報價'
   }
+  if (ready.triggerKind === 'agreement_signed') {
+    return '業主已簽設計委託單'
+  }
   return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
 }
 

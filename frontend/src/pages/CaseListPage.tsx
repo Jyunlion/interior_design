@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
@@ -19,8 +19,10 @@ import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { cardFlags, caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
-import { focusCounts, focusLabels, focusPath, focusReason, type TodayFocus } from '../lib/todayTasks.ts'
+import { focusCounts, focusLabels, focusPath, focusReason, todayTaskRowId, type TodayFocus } from '../lib/todayTasks.ts'
 import { netReceived } from '../lib/settlement.ts'
+import { revealField, revealHeading } from '../lib/reveal.ts'
+import '../styles/case-list.css'
 
 type CardProps = { c: Case; focus: TodayFocus | null; onReminded: (caseId: number) => void }
 
@@ -111,6 +113,8 @@ function CaseListPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const archived = searchParams.get('archived') === 'true'
+  const filtered = useRef<HTMLHeadingElement>(null)
+  const leftFocus = useRef<TodayFocus | null>(null)
 
   useEffect(() => {
     api
@@ -118,6 +122,16 @@ function CaseListPage() {
       .then(setCases)
       .catch((failure) => setError(errorMessage(failure)))
   }, [archived])
+
+  useEffect(() => {
+    if (focus) {
+      leftFocus.current = focus
+      revealHeading(filtered.current)
+    } else if (leftFocus.current) {
+      revealField(document.getElementById(todayTaskRowId(leftFocus.current)))
+      leftFocus.current = null
+    }
+  }, [focus])
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -192,9 +206,16 @@ function CaseListPage() {
       )}
       {urgent.length > 0 && (
         <>
-          <h2 className="section-title">
-            {focus ? focusLabels[focus] : '需要處理'} <span className="muted">{urgent.length} 案</span>
-          </h2>
+          <div className="case-list__head">
+            <h2 ref={filtered} tabIndex={focus ? -1 : undefined} className="section-title case-list__title">
+              {focus ? focusLabels[focus] : '需要處理'} <span className="muted">{urgent.length} 案</span>
+            </h2>
+            {focus && (
+              <button type="button" className="button button--quiet button--small" onClick={() => setFocus(null)}>
+                看全部案件
+              </button>
+            )}
+          </div>
           <ul className="group">
             {urgent.map((c) => (
               <CaseCard key={c.id} c={c} focus={focus} onReminded={markReminded} />

@@ -4,7 +4,7 @@ import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -229,8 +229,9 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
+  const today = todayInTaipei()
   useEffect(load, [load])
-  useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
+  useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests, today)), [requests, today, onAlerts])
 
   const waiting = openCount(requests)
   if (requests.length === 0 || (!shown && waiting > 0)) {

@@ -160,6 +160,29 @@ describe('next trade notice', () => {
     expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
   })
 
+  it('tells the covering crew to wait instead of come in while photos are missing', () => {
+    const holds = [{ trade: '防水', names: ['防水層與轉角', '試水水位'] }]
+    const wait = '先別蓋上去，等我通知。防水還沒拍照：防水層與轉角、試水水位'
+    expect(nextTradeMessage('王宅', { ...notice, doneTrade: '防水', trade: '磁磚' }, 'L', holds)).toBe(
+      `阿明師傅您好，王宅的防水已完工（12/10），您的磁磚排在 12/12 進場。\n${wait}\n詳情與施工圖請看連結：L`,
+    )
+    expect(crewMessage({ ...assignment, coverHolds: holds }, 'L')).toContain(`\n${wait}\n`)
+    expect(rescheduleReply({ ...assignment, coverHolds: holds }, true, 'L')).toContain(`\n${wait}\n`)
+    expect(crewMessage(assignment, 'L')).not.toContain('先別蓋')
+    expect(rescheduleReply(assignment, true, 'L')).not.toContain('先別蓋')
+  })
+
+  it('says in one line how many things must be photographed before they are covered', () => {
+    const photoItems = [
+      { id: 1, name: '給水管走向', waived: false, photoIds: [] },
+      { id: 2, name: '試壓表', waived: false, photoIds: [] },
+      { id: 3, name: '弱電箱', waived: true, photoIds: [] },
+    ]
+    expect(crewMessage({ ...assignment, photoItems }, 'L')).toContain('\n有 2 項要先拍照才能封起來，清單在連結裡。\n')
+    expect(crewMessage({ ...assignment, photoItems })).not.toContain('拍照')
+    expect(crewMessage({ ...assignment, photoItems: [] }, 'L')).not.toContain('拍照')
+  })
+
   it('stops listing a crew after the completion day and skips the case off days inside the schedule', () => {
     const offDays = [
       { date: '2026-12-25', reason: '行憲紀念日' },

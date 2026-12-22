@@ -14,11 +14,13 @@ import CrewDone from './CrewDone.tsx'
 import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
 import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CoverHoldNotice from './CoverHoldNotice.tsx'
 import CrewHandoffs from './CrewHandoffs.tsx'
 import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewPhotoList from './CrewPhotoList.tsx'
-import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
+import { openCrewPhotoList } from './crewPhotoListId.ts'
+import { type CrewPhotoItems, useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
@@ -60,7 +62,20 @@ function crewBadge(crew: ShareCrew): CrewBadge {
   return review === 'confirmed' ? 'accepted' : crewStage(crew)
 }
 
-function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew; address: string }) {
+function PhotosToTake({ photos }: { photos: CrewPhotoItems }) {
+  const missing = missingPhotoItems(photos.items).length
+  if (missing === 0) {
+    return null
+  }
+  const total = photos.items.length
+  return (
+    <button type="button" className="button button--secondary no-print" onClick={openCrewPhotoList}>
+      封起來前要拍照 {total} 項{missing < total && `，還差 ${missing} 項`}
+    </button>
+  )
+}
+
+function CrewSummary({ token, crew, address, photos }: { token: string; crew: ShareCrew; address: string; photos: CrewPhotoItems }) {
   const stage = stageLabels[crewBadge(crew)]
   return (
     <section className="crew-hero" aria-label="進場資訊">
@@ -73,6 +88,7 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
         <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
       </p>
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
+      {!crew.doneAt && <PhotosToTake photos={photos} />}
       <SiteMapLink address={address} />
       {!crew.doneAt && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />}
     </section>
@@ -108,11 +124,10 @@ function EntryConfirm({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   )
 }
 
-type NextStepProps = UpdateProps & { crew: ShareCrew; claimOffered: boolean; onFinished: () => void; onOfferDismiss: () => void }
+type NextStepProps = UpdateProps & { crew: ShareCrew; photos: CrewPhotoItems; claimOffered: boolean; onFinished: () => void; onOfferDismiss: () => void }
 
-function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOfferDismiss }: NextStepProps) {
+function CrewNextStep({ token, crew, photos, onUpdated, claimOffered, onFinished, onOfferDismiss }: NextStepProps) {
   const stage = crewStage(crew)
-  const photos = useCrewPhotoItems(token, crew.photoItems ?? [])
   if (stage === 'done') {
     return (
       <>
@@ -195,13 +210,15 @@ function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
 
 function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
   const [claimOffered, setClaimOffered] = useState(false)
+  const photos = useCrewPhotoItems(token, crew.photoItems ?? [])
   const punchItems = crew.punchItems ?? []
   const punchWaiting = punchItems.some((item) => !item.fixReport)
   const signer = useContext(SignerNameContext)
   const punchList = punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} />
   return (
     <section className="stack crew-share">
-      <CrewSummary token={token} crew={crew} address={address} />
+      <CrewSummary token={token} crew={crew} address={address} photos={photos} />
+      <CoverHoldNotice holds={crew.coverHolds ?? []} />
       <CrewRework token={token} crew={crew} onUpdated={onUpdated} />
       <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
@@ -215,7 +232,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
-      <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
+      <CrewNextStep token={token} crew={crew} photos={photos} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
       {!punchWaiting && punchList}
       <CrewIssues token={token} crew={crew} onUpdated={onUpdated} />
       <CrewSelections token={token} selections={crew.selections ?? []} done={crew.doneAt !== null} />

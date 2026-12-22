@@ -1,146 +1,14 @@
-import type { Case, CaseClientTodo, CrewClaim, CrewRequest, Todo, Warranty } from '../api/types.ts'
-import { caseStage, waitingClientAnchor } from './attention.ts'
-import type { CaseAlert } from './caseAlerts.ts'
+import type { CaseClientTodo, CrewClaim, CrewRequest, Todo } from '../api/types.ts'
+import { waitingClientAnchor } from './attention.ts'
+import type { CaseAlert, CaseAlertSource } from './caseAlerts.ts'
 import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from './clientTodoText.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
-import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
-import { formatMoney, todayInTaipei } from './format.ts'
-import { permitNotice } from './permit.ts'
-import { addDays, formatDay } from './schedule.ts'
-import { dueSelectionTitle } from './selectionOrders.ts'
-import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
-import { focusCounts, focusLabels, focusPath, type TodayFocus } from './todayTasks.ts'
+import { formatMoney } from './format.ts'
+import { addDays } from './schedule.ts'
 import { caseTodosAnchor } from './todos.ts'
-import { warrantyCheckinAnchor } from './warranty.ts'
 
 const todoWindowDays = 7
-
-const standstills: readonly [TodayFocus, string][] = [
-  ['crewIssuesWaiting', '件'],
-  ['crewChangeDrafts', '張'],
-  ['crewResults', '件'],
-]
-
-function standstillAlerts(caseData: Case): CaseAlert[] {
-  return standstills
-    .map(([focus, unit]) => ({ focus, unit, count: focusCounts[focus](caseData.summary) }))
-    .filter(({ count }) => count > 0)
-    .map(({ focus, unit, count }) => ({
-      key: focus,
-      title: `${focusLabels[focus]} ${count} ${unit}`,
-      opens: { to: focusPath(caseData, focus) },
-      like: focus,
-      standstill: true,
-    }))
-}
-
-function moneyAlerts({ id, summary }: Case): CaseAlert[] {
-  const alerts: CaseAlert[] = []
-  const reported = summary.pendingTransferReports ?? 0
-  if (reported > 0) {
-    alerts.push({ key: 'transfers', title: `業主已回報匯款，待確認${reported > 1 ? `（${reported} 筆）` : ''}`, opens: { tab: 'payments' }, like: 'billing', money: true })
-  }
-  if (summary.overduePaymentsCount > 0) {
-    alerts.push({ key: 'overduePayments', title: `請款逾期未付 ${summary.overduePaymentsCount} 筆`, opens: { tab: 'payments' }, like: 'billing', overdue: true, timing: '已逾期', money: true })
-  }
-  if (summary.overpaymentDue) {
-    alerts.push({ key: 'overpayment', title: overpaymentLabel(summary.overpaymentDue), opens: { to: clientRefundsPath(id) }, like: 'overpayments', timing: '記錄退款', money: true })
-  }
-  return alerts
-}
-
-function permitAlert(caseData: Case): CaseAlert[] {
-  const stage = caseStage(caseData)
-  const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
-  return caseData.needsPermit && notice.warning ? [{ key: 'permit', title: notice.text, opens: { to: `/cases/${caseData.id}/edit` }, timing: '更新進度' }] : []
-}
-
-function changeTotalAlert({ summary }: Case): CaseAlert[] {
-  return summary.changeOrderWarning
-    ? [{ key: 'changeTotal', title: '追加減已超過原報價 20%', note: '依定型化契約草案需業主另行同意，建議與業主確認預算。', opens: { tab: 'changes' } }]
-    : []
-}
-
-function warrantyAlerts(warranty: Warranty | null): CaseAlert[] {
-  return warranty?.status === 'expiring'
-    ? [
-        {
-          key: 'warranty',
-          title: '保固快到期，邀業主檢查',
-          opens: { section: warrantyCheckinAnchor },
-          like: 'warrantyCheckin',
-          dueOn: warranty.endsOn,
-          timing: warranty.daysLeft === 0 ? '今天' : `剩 ${warranty.daysLeft} 天`,
-        },
-      ]
-    : []
-}
-
-function designStepAlerts({ summary }: Case): CaseAlert[] {
-  return (summary.designStepsDue ?? []).map((step) => ({
-    key: `design-step-${step.dueOn}-${step.name}`,
-    title: `設計時程：${step.name}`,
-    opens: { tab: 'design-steps' },
-    like: 'designSteps',
-    dueOn: step.dueOn,
-  }))
-}
-
-function drawingUpdateAlert({ id, summary }: Case): CaseAlert[] {
-  const unseen = summary.unseenDrawings ?? []
-  if (unseen.length === 0) {
-    return []
-  }
-  const today = todayInTaipei()
-  const soonest = unseen.map((drawing) => drawing.startsOn).sort()[0]
-  const working = soonest <= today
-  return [
-    {
-      key: 'drawingUpdates',
-      title: `${focusLabels.drawingUpdates} ${unseenCrewCount(summary)} 組`,
-      note: unseenDrawingText(unseen),
-      opens: { to: drawingUpdatesPath(id, unseen) },
-      like: 'drawingUpdates',
-      dueOn: working ? today : soonest,
-      timing: working ? '施工中' : `${formatDay(soonest)}進場`,
-    },
-  ]
-}
-
-function selectionOrderAlert(caseData: Case): CaseAlert[] {
-  const due = caseData.summary.selectionsToOrder ?? []
-  if (due.length === 0) {
-    return []
-  }
-  const [{ orderBy, trade, crewStartsOn }] = due
-  return [
-    {
-      key: 'selectionsToOrder',
-      title: dueSelectionTitle(due),
-      note: orderBy ? '最晚下訂日' : '還沒填交期',
-      opens: { to: focusPath(caseData, 'selectionsToOrder') },
-      like: 'selectionsToOrder',
-      dueOn: orderBy || undefined,
-      timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
-    },
-  ]
-}
-
-const summaryAlertSources: readonly ((caseData: Case) => CaseAlert[])[] = [
-  standstillAlerts,
-  moneyAlerts,
-  permitAlert,
-  changeTotalAlert,
-  designStepAlerts,
-  drawingUpdateAlert,
-  selectionOrderAlert,
-  (caseData) => warrantyAlerts(caseData.warranty),
-]
-
-export function caseSummaryAlerts(caseData: Case): CaseAlert[] {
-  return summaryAlertSources.flatMap((source) => source(caseData))
-}
 
 function sum(entries: { amount?: number }[]): number {
   return entries.reduce((total, entry) => total + (entry.amount ?? 0), 0)
@@ -185,6 +53,13 @@ function clientTodoTitle(todo: CaseClientTodo): string {
   return todo.unsent ? '連結還沒傳給業主' : `等業主${clientTodoActions[todo.kind]}`
 }
 
+function clientTodoShort(todo: CaseClientTodo): string {
+  if (todo.unsent) {
+    return '還沒傳的連結'
+  }
+  return todo.kind === 'task' ? todo.title : clientTodoActions[todo.kind]
+}
+
 function clientTodoTiming(todo: CaseClientTodo): string | undefined {
   if (todo.dueOn) {
     return todo.overdue && (todo.kind === 'quote' || todo.kind === 'design_agreement') ? '已過期' : undefined
@@ -206,6 +81,8 @@ export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
       dueOn: todo.dueOn || undefined,
       overdue: todo.overdue,
       timing: clientTodoTiming(todo),
+      waitingDays: todo.waitingDays,
+      line: { kind: 'client', all: '等業主處理', name: clientTodoTitle(todo), short: clientTodoShort(todo), detail: todo.kind === 'task' ? '' : clientTodoDetail(todo) },
     })),
   ]
 }
@@ -213,10 +90,16 @@ export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
 export function dueTodoAlerts(todos: Todo[], today: string): CaseAlert[] {
   return todos
     .filter((todo) => !todo.doneAt && !todo.forClient && todo.dueOn && todo.dueOn <= addDays(today, todoWindowDays))
-    .map((todo) => ({ key: `todo-${todo.id}`, title: `待辦：${todo.title}`, opens: { section: caseTodosAnchor } as const, dueOn: todo.dueOn }))
+    .map((todo) => ({
+      key: `todo-${todo.id}`,
+      title: `待辦：${todo.title}`,
+      opens: { section: caseTodosAnchor } as const,
+      dueOn: todo.dueOn,
+      line: { kind: 'todo', all: '待辦', name: `待辦：${todo.title.trim()}`, short: todo.title.trim(), detail: '' },
+    }))
 }
 
-export function crewRequestAlerts(requests: CrewRequest[]): CaseAlert[] {
+export function crewRequestAlerts(requests: CrewRequest[], today: string): CaseAlert[] {
   return requests
     .filter((request) => request.status === 'open')
     .map((request) => ({
@@ -226,6 +109,8 @@ export function crewRequestAlerts(requests: CrewRequest[]): CaseAlert[] {
       opens: { section: crewRequestsAnchor } as const,
       like: 'crewReadiness' as const,
       dueOn: request.neededOn || undefined,
+      onSite: Boolean(request.neededOn) && request.neededOn <= addDays(today, 1),
+      line: { kind: 'crew-request', all: '師傅要的東西', name: `師傅要的：${request.item.trim()}`, short: request.item.trim(), detail: `${request.trade} ${request.requester}` },
     }))
 }
 
@@ -239,7 +124,10 @@ export function settlementAlerts(caseId: number, needed: boolean): CaseAlert[] {
   return needed ? [{ key: 'settlement', title: '驗收已簽，可以產生結算單了', opens: { to: `/cases/${caseId}/settlement` }, like: 'billing', money: true }] : []
 }
 
-export function mergeCaseAlerts(summaryAlerts: CaseAlert[], reported: CaseAlert[]): CaseAlert[] {
-  const replaced = new Set(reported.map((alert) => alert.key))
-  return [...summaryAlerts.filter((alert) => !replaced.has(alert.key)), ...reported]
+export type ReportedAlerts = Partial<Record<CaseAlertSource, CaseAlert[]>>
+
+export function mergeCaseAlerts(summaryAlerts: CaseAlert[], reported: ReportedAlerts): CaseAlert[] {
+  const rows = Object.values(reported).flat()
+  const replaced = new Set(rows.map((alert) => alert.key))
+  return [...summaryAlerts.filter((alert) => !replaced.has(alert.key) && !(alert.until && reported[alert.until]?.length)), ...rows]
 }
