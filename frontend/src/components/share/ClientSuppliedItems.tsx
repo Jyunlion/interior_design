@@ -10,10 +10,7 @@ import type { UpdateProps } from './updateProps.ts'
 type Props = UpdateProps & { items: ShareClientItem[]; accepted?: boolean }
 
 function deadlineClass(item: ShareClientItem): string {
-  if (item.overdue) {
-    return 'text-danger'
-  }
-  return item.dueSoon ? 'text-warning' : 'muted'
+  return item.overdue || item.dueSoon ? 'text-warning' : 'muted'
 }
 
 function stableOrder(items: ShareClientItem[]): ShareClientItem[] {
@@ -52,7 +49,7 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
       {!delivered && item.neededBy && (
         <span className={deadlineClass(item)}>
           請於 {formatDay(item.neededBy)}前送到工地{item.trade && `（${item.trade}進場要用）`}
-          {item.overdue && '・已過期限'}
+          {item.overdue && '・日期已過'}
         </span>
       )}
       {!delivered && !item.neededBy && item.trade && <span className="muted">{item.trade}進場要用</span>}

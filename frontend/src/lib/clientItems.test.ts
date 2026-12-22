@@ -28,7 +28,7 @@ describe('client items', () => {
   it('marks overdue items in the LINE reminder', () => {
     const message = clientItemsReminder({ name: '信義區 陳宅', clientName: '王太太' }, [{ name: '冰箱', quantity: 1, specNote: '', neededBy: '2026-12-18', status: 'pending' }], '2026-12-19')
     expect(message).toContain('有 1 項您自備的物品已到或快到送工地的日期了')
-    expect(message).toContain('・冰箱，請於 12/18（五）前送到工地（已過期限）')
+    expect(message).toContain('・冰箱，請於 12/18（五）前送到工地（日期已過）')
   })
 
   it('suggests two days before the trade starts', () => {
