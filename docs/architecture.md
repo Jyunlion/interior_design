@@ -66,7 +66,7 @@ frontend/
 | `linechat` | 對話解析與摘要 | 標準函式庫、外部 AI API（REST／anthropic-sdk-go） | `store`、`httpapi` |
 | `drawingreview` | 圖面檢查的請求與結果型別、Claude 呼叫 | 標準函式庫、anthropic-sdk-go | `store`、`httpapi` |
 | `store` | 資料表與用例、交易 | `domain`、`blob`、`linechat`、`drawingreview` | `httpapi` |
-| `httpapi` | HTTP 邊界 | `store`、`domain`、`blob`、`linechat`、`drawingreview`、`ical`、`quotexlsx` | — |
+| `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`drawingreview`、`ical`、`quotexlsx` | — |
 | `cmd/*` | 組裝 | 全部 | — |
 
 Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx`、`drawingreview` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
