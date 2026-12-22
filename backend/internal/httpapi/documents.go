@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -159,6 +160,17 @@ func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
 }
 
 func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	if r.URL.Query().Get("size") == "thumb" {
+		reader, size, err := a.store.OpenDocumentThumb(r.Context(), document)
+		if err == nil {
+			writePhoto(w, reader, size, store.ThumbContentType, fmt.Sprintf("%s-v%d.jpg", document.Title, document.Version))
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenDocument(r.Context(), document)
 	if err != nil {
 		writeStoreError(w, err)

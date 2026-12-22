@@ -821,9 +821,10 @@ export type ShareCrewSelection = {
   note?: string
   photoIds: number[]
   waiting: boolean
+  priceUnsigned?: boolean
 }
 
-export type CrewSelectionCount = { confirmed: number; waiting: number }
+export type CrewSelectionCount = { confirmed: number; waiting: number; unsigned?: number }
 
 export type ShareCrewLabor = {
   dayRate: number
@@ -1914,6 +1915,8 @@ export type CrewRequestHandleInput = {
 
 export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'preparing' | 'client_pending' | 'client_approved' | 'client_rejected'
 
+export type CrewIssuePay = 'open' | 'agreed' | 'by_day'
+
 export type ShareCrewIssue = {
   id: number
   description: string
@@ -1923,11 +1926,12 @@ export type ShareCrewIssue = {
   reply: string
   createdAt: string
   photoIds: number[]
+  extraPay?: CrewIssuePay
 }
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
-export type CrewIssue = Omit<ShareCrewIssue, 'progress'> & {
+export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay'> & {
   caseId: number
   crewAssignmentId: number
   trade: string

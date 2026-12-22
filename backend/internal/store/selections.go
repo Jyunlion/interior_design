@@ -58,6 +58,10 @@ type Selection struct {
 	PriceSettled      bool              `json:"priceSettled,omitempty"`
 }
 
+func (s Selection) priceUnsigned() bool {
+	return s.PriceDelta != nil && *s.PriceDelta != 0 && s.ChangeOrderStatus != ChangeOrderApproved
+}
+
 func SelectionsForClient(selections []Selection) []Selection {
 	shown := make([]Selection, len(selections))
 	for i, selection := range selections {

@@ -329,6 +329,50 @@ func TestCrewIssueReachesTheClientOnlyThroughTheSentChangeOrder(t *testing.T) {
 	}
 }
 
+func TestApprovedExtraWorkSaysWhetherTheCrewPayIsAgreed(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	issue := env.report(store.CrewIssueInput{Name: "阿明", Description: "要多拉一條專迴"})
+	setPay := func(body map[string]any) {
+		env.t.Helper()
+		env.do(http.MethodPut, "/api/schedule/1/agreed-pay", body, http.StatusOK, nil)
+	}
+	agree := func(amount int64) {
+		env.t.Helper()
+		*env.clock = env.clock.Add(time.Minute)
+		env.crew.do(http.MethodPost, "/api/share/"+env.token+"/pay-ack", store.CrewPayAckInput{Name: "阿明", Amount: amount}, http.StatusOK, nil)
+	}
+	expect := func(stage string, want store.CrewIssuePay) {
+		env.t.Helper()
+		if got := env.seenByCrew(issue.ID).ExtraPay; got != want {
+			t.Fatalf("%s: extra pay = %q, want %q", stage, got, want)
+		}
+	}
+	setPay(map[string]any{"agreedPay": 20000})
+	agree(20000)
+	converted := env.act(issue.ID, "change-order", nil, http.StatusOK)
+	path := fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID)
+	env.do(http.MethodPut, path, map[string]any{"title": "專迴", "reason": "負載不足", "photoIds": []int64{}, "items": []map[string]any{item("水電", "專用迴路", "式", 1000, 98765)}}, http.StatusOK, nil)
+	var order store.ChangeOrder
+	env.do(http.MethodPost, path+"/send", nil, http.StatusOK, &order)
+	expect("waiting for the client", "")
+	*env.clock = env.clock.Add(time.Minute)
+	signature, _ := signaturePNG(t)
+	env.crew.do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "林小姐", "signature": signature}, http.StatusOK, nil)
+	expect("pay agreed before the extra work was approved", store.CrewIssuePayOpen)
+	setPay(map[string]any{"agreedPay": 26000})
+	expect("new pay not accepted by the crew yet", store.CrewIssuePayOpen)
+	agree(26000)
+	expect("new pay accepted", store.CrewIssuePayAgreed)
+	setPay(map[string]any{"agreedPay": nil})
+	expect("pay cleared", store.CrewIssuePayOpen)
+	setPay(map[string]any{"dayRate": 2800})
+	expect("paid by the day", store.CrewIssuePayByDay)
+	if _, body := env.crew.fetch("/api/share/" + env.token); strings.Contains(string(body), "98765") || strings.Contains(string(body), "ecidedAt") {
+		t.Fatalf("crew link shows the client price: %s", body)
+	}
+}
+
 func TestCrewIssuePhotosStayOutOfTheClientAlbum(t *testing.T) {
 	t.Parallel()
 	env := newCrewIssueEnv(t)

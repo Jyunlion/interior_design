@@ -11,6 +11,7 @@ import (
 
 const (
 	CrewReadinessWithinDays    = 7
+	crewReadinessNoLimit       = "9999-12-31"
 	materialDueBeforeCrewDays  = 1
 	precedingTradeWithinDays   = 30
 	upcomingIssueSnippetLength = 30
@@ -113,8 +114,14 @@ const upcomingWorkColumn = `
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting))
 	END`
 
-func upcomingWorkArgs(today string) []any {
-	until := shiftDate(today, CrewReadinessWithinDays)
+func crewReadinessUntil(scope caseScope, today string) string {
+	if scope.all {
+		return shiftDate(today, CrewReadinessWithinDays)
+	}
+	return crewReadinessNoLimit
+}
+
+func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
 		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
@@ -131,22 +138,33 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 	return work, nil
 }
 
-func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today string) {
+func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
+	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
 		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
 		orders := openOrders[cases[i].ID]
-		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today)
-		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(cases[i].Summary.CrewReadiness, orders)
-		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(cases[i].Summary.CrewReadiness, cases[i].Summary.DrawingRemindsDueIDs)
-		cases[i].Summary.leaveOutFollowUpsInReadiness()
+		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today, until)
+		shownOnHome := startingBy(cases[i].Summary.CrewReadiness, soon)
+		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(shownOnHome, orders)
+		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(shownOnHome, cases[i].Summary.DrawingRemindsDueIDs)
+		cases[i].Summary.leaveOutFollowUpsIn(shownOnHome)
 	}
 }
 
-func crewReadiness(work upcomingWork, orders []MaterialOrder, today string) []CrewReadiness {
-	until := shiftDate(today, CrewReadinessWithinDays)
+func startingBy(readiness []CrewReadiness, until string) []CrewReadiness {
+	starting := []CrewReadiness{}
+	for _, crew := range readiness {
+		if crew.StartsOn <= until {
+			starting = append(starting, crew)
+		}
+	}
+	return starting
+}
+
+func crewReadiness(work upcomingWork, orders []MaterialOrder, today, until string) []CrewReadiness {
 	readiness := []CrewReadiness{}
 	for _, crew := range work.Crews {
 		if crew.ReworkOpen || crew.StartsOn < today || crew.StartsOn > until {
@@ -246,12 +264,12 @@ func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 	return gaps
 }
 
-func (summary *CaseSummary) leaveOutFollowUpsInReadiness() {
-	summary.UnsentShares -= countBlockingDrawings(summary.CrewReadiness, summary.UnsentDrawingIDs)
-	if summary.SelectionsUnsent && len(gapNames(summary.CrewReadiness, GapSelections)) > 0 {
+func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
+	summary.UnsentShares -= countBlockingDrawings(readiness, summary.UnsentDrawingIDs)
+	if summary.SelectionsUnsent && len(gapNames(readiness, GapSelections)) > 0 {
 		summary.UnsentShares--
 	}
-	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(summary.CrewReadiness, GapSelectionOptions)), 0)
+	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)
 }
 
 func gapNames(readiness []CrewReadiness, kind ReadinessGapKind) map[string]bool {

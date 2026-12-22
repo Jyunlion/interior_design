@@ -6,7 +6,10 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
-const readinessToday = "2026-12-21"
+const (
+	readinessToday = "2026-12-21"
+	readinessSoon  = "2026-12-28"
+)
 
 func gapKinds(readiness []CrewReadiness) map[int64][]ReadinessGapKind {
 	kinds := map[int64][]ReadinessGapKind{}
@@ -27,9 +30,25 @@ func TestCrewReadinessLooksAtCrewsStartingWithinSevenDays(t *testing.T) {
 		{ID: 4, Trade: "油漆", StartsOn: "2026-12-29", EndsOn: "2026-12-30"},
 		{ID: 5, Trade: "木作", StartsOn: "2026-12-24", EndsOn: "2026-12-25", Confirmed: true},
 	}}
-	got := gapKinds(crewReadiness(work, nil, readinessToday))
+	got := gapKinds(crewReadiness(work, nil, readinessToday, readinessSoon))
 	if len(got) != 2 || len(got[2]) != 1 || got[2][0] != GapCrew || len(got[3]) != 1 {
 		t.Fatalf("gaps = %v", got)
+	}
+}
+
+func TestCrewReadinessWithoutLimitCoversEveryCrewNotStarted(t *testing.T) {
+	t.Parallel()
+	work := upcomingWork{Crews: []upcomingWorkCrew{
+		{ID: 1, Trade: "拆除", StartsOn: "2026-12-20", EndsOn: "2026-12-22"},
+		{ID: 2, Trade: "油漆", StartsOn: "2026-12-29", EndsOn: "2026-12-30"},
+		{ID: 3, Trade: "木作", StartsOn: "2027-03-01", EndsOn: "2027-03-05"},
+	}}
+	readiness := crewReadiness(work, nil, readinessToday, crewReadinessUntil(oneCase(1), readinessToday))
+	if got := gapKinds(readiness); len(got) != 2 || got[1] != nil {
+		t.Fatalf("gaps = %v", got)
+	}
+	if soon := startingBy(readiness, crewReadinessUntil(everyCase, readinessToday)); len(soon) != 0 {
+		t.Fatalf("home readiness = %+v", soon)
 	}
 }
 
@@ -50,7 +69,7 @@ func TestCrewReadinessMatchesSelectionsAndMaterialsByTrade(t *testing.T) {
 		{ID: 3, Item: "填縫劑", Trade: "泥作"},
 		{ID: 4, Item: "漆", Trade: "油漆", ExpectedOn: "2026-12-10", Warnings: []domain.MaterialOrderWarning{domain.MaterialOrderOverdue}},
 	}
-	readiness := crewReadiness(work, orders, readinessToday)
+	readiness := crewReadiness(work, orders, readinessToday, readinessSoon)
 	if len(readiness) != 1 || len(readiness[0].Gaps) != 3 {
 		t.Fatalf("readiness = %+v", readiness)
 	}
@@ -100,7 +119,7 @@ func TestCrewReadinessFlagsPrecedingTradesAndWaitingIssues(t *testing.T) {
 		},
 		Issues: []upcomingIssue{{ID: 9, Trade: "空調", StartsOn: "2026-12-16", Description: "管線衝突"}, {ID: 10, Trade: "燈具", StartsOn: "2027-01-05", Description: "缺燈"}},
 	}
-	readiness := crewReadiness(work, nil, readinessToday)
+	readiness := crewReadiness(work, nil, readinessToday, readinessSoon)
 	if len(readiness) != 1 || readiness[0].AssignmentID != 5 {
 		t.Fatalf("readiness = %+v", readiness)
 	}

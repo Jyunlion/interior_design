@@ -113,7 +113,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('the carpenter sees the floor without price or comment', async () => {
     await clientPage.goto(`/s/${crewLink.token}`)
-    await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('海島型木地板')
+    await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('款式定了，價錢還沒簽，先等設計師通知海島型木地板')
     await expect(clientPage.getByText('12,000')).toHaveCount(0)
     await expect(clientPage.getByText('黑色太暗')).toHaveCount(0)
   })

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue } from '../../api/types.ts'
-import { crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
+import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -11,6 +11,8 @@ import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+
+const issuesTitleId = 'crew-issues-title'
 
 function WithdrawIssue({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewIssue }) {
   const [asking, setAsking] = useState(false)
@@ -56,6 +58,7 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
   const label = crewIssueProgressLabels[issue.progress]
   const hint = crewIssueProgressHints[issue.progress]
   const open = issue.progress === 'waiting'
+  const pay = issue.extraPay && crewIssuePayTexts[issue.extraPay]
   return (
     <li className="group__item">
       <div className="row">
@@ -80,6 +83,7 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
           {hint}
         </p>
       )}
+      {pay && <p className={pay.settled ? 'hint' : 'notice notice--warning'}>{pay.text}</p>}
       {issue.reply && <p className="notice notice--done pre-wrap">設計師回覆：{issue.reply}</p>}
       {open && <WithdrawIssue token={token} issue={issue} onUpdated={onUpdated} />}
     </li>
@@ -164,11 +168,43 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
   )
 }
 
-function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+export function CrewIssueEntry({ token, onUpdated }: UpdateProps) {
   const [reporting, setReporting] = useState(false)
-  const issues = crew.issues ?? []
+  const [sent, setSent] = useState(false)
+  if (reporting) {
+    return (
+      <IssueForm
+        token={token}
+        onUpdated={(view) => {
+          setSent(true)
+          onUpdated(view)
+        }}
+        onClose={() => setReporting(false)}
+      />
+    )
+  }
   return (
-    <ShareFold id="crew-issues-title" title="現場問題" meta={crewIssuesMeta(issues)} defaultOpen={issues.length > 0 && !crew.doneAt}>
+    <>
+      {sent && (
+        <p className="notice notice--done" role="status">
+          已送給設計師，回覆會出現在下面的 <a href={`#${issuesTitleId}`}>「現場問題」</a>
+        </p>
+      )}
+      <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setReporting(true)}>
+        回報現場問題
+      </button>
+    </>
+  )
+}
+
+function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+  const issues = crew.issues ?? []
+  const done = crew.doneAt !== null
+  if (issues.length === 0 && !done) {
+    return null
+  }
+  return (
+    <ShareFold id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)} defaultOpen={!done}>
       {issues.length > 0 && (
         <ul className="group">
           {issues.map((issue) => (
@@ -176,13 +212,7 @@ function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
           ))}
         </ul>
       )}
-      {reporting ? (
-        <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} />
-      ) : (
-        <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setReporting(true)}>
-          {issues.length > 0 ? '再回報一個問題' : '回報現場問題'}
-        </button>
-      )}
+      {done && <CrewIssueEntry token={token} onUpdated={onUpdated} />}
     </ShareFold>
   )
 }
