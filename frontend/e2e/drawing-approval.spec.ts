@@ -11,7 +11,7 @@ test('client signs a drawing version, then the old link is superseded when the d
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '全室配管', unit: '式', quantity: 1, unitPrice: 50000 }])
-  const row = page.getByRole('listitem').filter({ hasText: drawingTitle }).first()
+  const row = page.locator('[id^="document-"]').filter({ hasText: drawingTitle })
 
   await test.step('designer uploads v1 and asks the client to confirm it', async () => {
     await page.goto(`/cases/${caseId}?tab=documents`)

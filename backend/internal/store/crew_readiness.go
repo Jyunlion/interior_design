@@ -23,14 +23,15 @@ type ReadinessGapKind string
 const (
 	GapSelectionOptions ReadinessGapKind = "selection_options"
 
-	GapSelections ReadinessGapKind = "selections"
-	GapMaterial   ReadinessGapKind = "material"
-	GapDrawing    ReadinessGapKind = "drawing"
-	GapRework     ReadinessGapKind = "rework"
-	GapUnreported ReadinessGapKind = "unreported"
-	GapIssue      ReadinessGapKind = "issue"
-	GapPhotos     ReadinessGapKind = "photos"
-	GapCrew       ReadinessGapKind = "crew"
+	GapSelections    ReadinessGapKind = "selections"
+	GapMaterial      ReadinessGapKind = "material"
+	GapDrawing       ReadinessGapKind = "drawing"
+	GapDrawingUpdate ReadinessGapKind = "drawing_update"
+	GapRework        ReadinessGapKind = "rework"
+	GapUnreported    ReadinessGapKind = "unreported"
+	GapIssue         ReadinessGapKind = "issue"
+	GapPhotos        ReadinessGapKind = "photos"
+	GapCrew          ReadinessGapKind = "crew"
 )
 
 type ReadinessGap struct {
@@ -159,7 +160,7 @@ func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder],
 			continue
 		}
 		orders := openOrders[cases[i].ID]
-		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today, until)
+		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, cases[i].drawingViews, today, until)
 		shownOnHome := startingBy(cases[i].Summary.CrewReadiness, soon)
 		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(shownOnHome, orders)
 		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(shownOnHome, cases[i].Summary.DrawingRemindsDueIDs)
@@ -177,7 +178,7 @@ func startingBy(readiness []CrewReadiness, until string) []CrewReadiness {
 	return starting
 }
 
-func crewReadiness(work upcomingWork, orders []MaterialOrder, today, until string) []CrewReadiness {
+func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDrawingStatus, today, until string) []CrewReadiness {
 	readiness := []CrewReadiness{}
 	for _, crew := range work.Crews {
 		if crew.ReworkOpen || crew.StartsOn < today || crew.StartsOn > until {
@@ -187,6 +188,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, today, until strin
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
+		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
 		gaps = append(gaps, photoGaps(crew, work.PhotosWaiting, today)...)
 		gaps = append(gaps, issueGaps(crew, work.Issues)...)

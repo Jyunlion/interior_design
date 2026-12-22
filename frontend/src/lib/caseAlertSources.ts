@@ -4,9 +4,10 @@ import type { CaseAlert } from './caseAlerts.ts'
 import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from './clientTodoText.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
-import { formatMoney } from './format.ts'
+import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
 import { permitNotice } from './permit.ts'
-import { addDays } from './schedule.ts'
+import { addDays, formatDay } from './schedule.ts'
 import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
 import { focusCounts, focusLabels, focusPath, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
@@ -85,12 +86,34 @@ function designStepAlerts({ summary }: Case): CaseAlert[] {
   }))
 }
 
+function drawingUpdateAlert({ id, summary }: Case): CaseAlert[] {
+  const unseen = summary.unseenDrawings ?? []
+  if (unseen.length === 0) {
+    return []
+  }
+  const today = todayInTaipei()
+  const soonest = unseen.map((drawing) => drawing.startsOn).sort()[0]
+  const working = soonest <= today
+  return [
+    {
+      key: 'drawingUpdates',
+      title: `${focusLabels.drawingUpdates} ${unseenCrewCount(summary)} 組`,
+      note: unseenDrawingText(unseen),
+      opens: { to: drawingUpdatesPath(id, unseen) },
+      like: 'drawingUpdates',
+      dueOn: working ? today : soonest,
+      timing: working ? '施工中' : `${formatDay(soonest)}進場`,
+    },
+  ]
+}
+
 const summaryAlertSources: readonly ((caseData: Case) => CaseAlert[])[] = [
   standstillAlerts,
   moneyAlerts,
   permitAlert,
   changeTotalAlert,
   designStepAlerts,
+  drawingUpdateAlert,
   (caseData) => warrantyAlerts(caseData.warranty),
 ]
 

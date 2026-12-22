@@ -4,6 +4,7 @@ import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { drawingApprovalMessage } from '../../lib/documents.ts'
+import { drawingUpdateMessage } from '../../lib/drawingUpdates.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
@@ -17,7 +18,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import '../../styles/crew-readiness.css'
 
-type Share = { token?: string; title: string; message: string; onShared?: () => Promise<unknown> }
+type Share = { token?: string; title: string; message: string; previewLabel?: string; onShared?: () => Promise<unknown> }
 
 type GapAction = { label: string; prepare: () => Promise<Share> } | { label: string; anchor: string } | { label: string; to: string }
 
@@ -61,7 +62,17 @@ async function vendorShare(caseData: Case, gap: ReadinessGap): Promise<Share> {
   return { title: '問廠商什麼時候到', message: vendorDeliveryMessage(caseData, order) }
 }
 
-function gapAction(caseData: Case, gap: ReadinessGap): GapAction | null {
+async function drawingUpdateShare(caseData: Case, assignmentId: number, gap: ReadinessGap): Promise<Share> {
+  const { crews } = await api.listDrawingViews(caseData.id)
+  const crew = crews.find((candidate) => candidate.assignmentId === assignmentId && candidate.documentId === gap.id)
+  if (!crew || crew.state === 'seen') {
+    throw new ApiError(409, 'wrong_state', '這份圖面師傅已經看過，請重新整理')
+  }
+  const { token } = await api.crewAssignmentLink(assignmentId)
+  return { token, title: '告訴師傅圖面更新了', message: drawingUpdateMessage(caseData, crew), previewLabel: '預覽師傅畫面' }
+}
+
+function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap): GapAction | null {
   switch (gap.kind) {
     case 'selections':
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => selectionsShare(caseData, Boolean(gap.sent)) }
@@ -81,17 +92,21 @@ function gapAction(caseData: Case, gap: ReadinessGap): GapAction | null {
       return { label: '補照片', anchor: photoListAnchor(gap.id ?? 0) }
     case 'issue':
       return { label: '看問題', anchor: crewIssuesAnchor }
+    case 'drawing_update':
+      return { label: 'LINE 傳給師傅', prepare: () => drawingUpdateShare(caseData, assignmentId, gap) }
     case 'crew':
       return null
   }
 }
 
-function GapRow({ caseData, gap, startsOn, onChanged }: { caseData: Case; gap: ReadinessGap; startsOn: string; onChanged?: () => void }) {
+type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; onChanged?: () => void }
+
+function GapRow({ caseData, assignmentId, gap, startsOn, onChanged }: GapRowProps) {
   const [share, setShare] = useState<Share | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const text = readinessGapText(gap, startsOn, todayInTaipei())
-  const action = gapAction(caseData, gap)
+  const action = gapAction(caseData, assignmentId, gap)
 
   async function attempt(work: () => Promise<void>) {
     setBusy(true)
@@ -133,7 +148,7 @@ function GapRow({ caseData, gap, startsOn, onChanged }: { caseData: Case; gap: R
         )}
       </div>
       <ErrorText message={error} />
-      {share && <ShareActions token={share.token} title={share.title} message={share.message} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
+      {share && <ShareActions token={share.token} title={share.title} message={share.message} previewLabel={share.previewLabel} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
     </li>
   )
 }
@@ -154,7 +169,7 @@ function CrewReadinessGaps({ caseData, readiness, crewStatus, onSendToCrew, onCh
               )}
             </li>
           ) : (
-            <GapRow key={`${gap.kind}-${gap.id ?? 0}`} caseData={caseData} gap={gap} startsOn={readiness.startsOn} onChanged={onChanged} />
+            <GapRow key={`${gap.kind}-${gap.id ?? 0}`} caseData={caseData} assignmentId={readiness.assignmentId} gap={gap} startsOn={readiness.startsOn} onChanged={onChanged} />
           ),
         )}
       </ul>

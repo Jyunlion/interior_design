@@ -1,6 +1,8 @@
 import { api, shareDocumentUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { DrawingApprovalView as Approval } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
+import { previousApprovalText } from '../../lib/drawingUpdates.ts'
+import { shareUrl } from '../../lib/share.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -23,7 +25,25 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         <span className="muted">
           {categoryLabel(document.category)}・{formatDate(document.createdAt)} 上傳・{formatFileSize(document.size)}
         </span>
-        {document.note && <p className="pre-wrap">{document.note}</p>}
+        {document.note && (
+          <p className="pre-wrap">
+            {document.version > 1 && <strong>這版改了：</strong>}
+            {document.note}
+          </p>
+        )}
+        {document.previousApproval && (
+          <p className="muted">
+            {previousApprovalText(document.previousApproval)}
+            {document.previousApproval.shareToken && (
+              <>
+                {'　'}
+                <a href={shareUrl(document.previousApproval.shareToken)} target="_blank" rel="noreferrer">
+                  看上次簽的圖
+                </a>
+              </>
+            )}
+          </p>
+        )}
         {isImage ? (
           <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">
             <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} />

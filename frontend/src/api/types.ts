@@ -112,6 +112,7 @@ export type CaseSummary = {
   crewInsuranceContactIds?: number[]
   delayRisks?: DelayRisk[]
   crewReadiness?: CrewReadiness[]
+  unseenDrawings?: UnseenDrawing[]
   crewChangeDrafts?: number[]
   changeDrafts?: number[]
   crewResultsToTell?: number[]
@@ -133,7 +134,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'crew'
+  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
   id?: number
   trade?: string
   names?: string[]
@@ -610,9 +611,69 @@ export type CaseDocument = {
   latest: boolean
   approval?: DocumentApproval | null
   trades?: string[]
+  needsCrewCheck?: boolean
+  revisionTrades?: string[]
+  previousApproval?: PreviousApproval | null
+}
+
+export type PreviousApproval = {
+  version: number
+  confirmedAt: string
+  confirmedBy: string
+  shareToken?: string
 }
 
 export type DocumentTradesInput = { trades: string[] }
+
+export type DrawingViewInput = { name: string; documentId: number }
+
+export type DrawingViewState = 'waiting' | 'unopened' | 'unlinked' | 'seen'
+
+export type DrawingChange = { version: number; updatedAt: string; note: string }
+
+export type DrawingVersionRef = { documentId: number; version: number; updatedAt: string; contentType: string }
+
+export type CrewDrawingStatus = DrawingVersionRef & {
+  groupId: number
+  title: string
+  assignmentId: number
+  trade: string
+  crewName: string
+  startsOn: string
+  state: DrawingViewState
+  changes: DrawingChange[]
+  seenVersion?: number
+  seenBy?: string
+  seenAt?: string
+}
+
+export type CrewDrawingView = {
+  documentId: number
+  groupId: number
+  title: string
+  version: number
+  assignmentId?: number
+  trade: string
+  crewName: string
+  at: string
+  by: string
+}
+
+export type CaseDrawingViews = { crews: CrewDrawingStatus[]; views: CrewDrawingView[] }
+
+export type UnseenDrawing = {
+  groupId: number
+  title: string
+  version: number
+  assignmentId: number
+  trade: string
+  crewName?: string
+  startsOn: string
+}
+
+export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
+
+export type ShareDrawingView = { documentId: number; at: string; by: string }
 
 export type DocumentApproval = {
   requestedAt: string
@@ -664,6 +725,8 @@ export type DocumentUpload = {
   groupId?: number
   clientVisible: boolean
   trades?: string[]
+  revisionTrades?: string[]
+  affectsCrews?: boolean
 }
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement'
@@ -803,6 +866,8 @@ export type ShareCrew = {
   unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   drawings: CaseDocument[]
+  drawingUpdates?: ShareDrawingUpdate[]
+  drawingViews?: ShareDrawingView[]
   reschedule: CrewRescheduleRequest | null
   neighbors: CrewNeighbor[]
   work: CrewWork

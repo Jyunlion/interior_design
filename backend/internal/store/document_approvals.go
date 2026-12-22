@@ -19,6 +19,13 @@ type DocumentApproval struct {
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
+type PreviousApproval struct {
+	Version     int64     `json:"version"`
+	ConfirmedAt time.Time `json:"confirmedAt"`
+	ConfirmedBy string    `json:"confirmedBy"`
+	ShareToken  string    `json:"shareToken,omitempty"`
+}
+
 type PendingDocumentApproval struct {
 	DocumentID int64
 	Title      string
@@ -31,7 +38,7 @@ type PendingDocumentApproval struct {
 }
 
 func (d CaseDocument) ForClient() CaseDocument {
-	d.Trades = nil
+	d.Trades, d.RevisionTrades, d.NeedsCrewCheck = nil, nil, false
 	if d.Approval != nil {
 		approval := *d.Approval
 		approval.ShareToken = ""
@@ -41,6 +48,32 @@ func (d CaseDocument) ForClient() CaseDocument {
 		d.Approval = &approval
 	}
 	return d
+}
+
+func (d CaseDocument) forCrew() CaseDocument {
+	d.Approval, d.RevisionTrades, d.NeedsCrewCheck, d.Note = nil, nil, false, ""
+	return d
+}
+
+func previousApproval(versions []CaseDocument, current CaseDocument) *PreviousApproval {
+	var previous *PreviousApproval
+	for _, version := range versions {
+		if version.GroupID != current.GroupID || version.Version >= current.Version || !version.ClientVisible || version.Approval == nil || version.Approval.ConfirmedAt == nil {
+			continue
+		}
+		if previous == nil || previous.Version < version.Version {
+			previous = &PreviousApproval{Version: version.Version, ConfirmedAt: *version.Approval.ConfirmedAt, ConfirmedBy: version.Approval.ConfirmedBy, ShareToken: version.Approval.ShareToken}
+		}
+	}
+	return previous
+}
+
+func (s *Store) PreviousDocumentApproval(ctx context.Context, document CaseDocument) (*PreviousApproval, error) {
+	versions, err := s.queryDocuments(ctx, `group_id = ? AND version < ?`, document.GroupID, document.Version)
+	for i := range versions {
+		versions[i].ClientVisible = true
+	}
+	return previousApproval(versions, document), err
 }
 
 func (d CaseDocument) awaitingClient() bool {

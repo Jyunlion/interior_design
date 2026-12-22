@@ -50,6 +50,15 @@ describe('DrawingApprovalView', () => {
     vi.restoreAllMocks()
   })
 
+  it('says what this version changed and links to the version signed before', async () => {
+    const shown = view(pending)
+    shown.drawingApproval!.document = { ...shown.drawingApproval!.document, note: '插座右移', previousApproval: { version: 1, confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', shareToken: 'oldtok' } }
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(shown))))
+    expect(await screen.findByText('這版改了：')).toBeInTheDocument()
+    expect(screen.getByText(/上次確認的是第 1 版（王先生，2026\/12\/2）/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '看上次簽的圖' })).toHaveAttribute('href', expect.stringMatching(/\/s\/oldtok$/))
+  })
+
   it('shows the drawing and locks it after the client signs', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       scale: vi.fn(),

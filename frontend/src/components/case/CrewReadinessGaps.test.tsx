@@ -57,6 +57,16 @@ describe('CrewReadinessGaps', () => {
     expect(calls).toContain('POST /api/cases/7/selections-reminded')
   })
 
+  it('tells the crew about a changed drawing from the schedule', async () => {
+    const crew = { documentId: 12, groupId: 10, title: '配電圖', version: 2, updatedAt: '2026-12-22T02:00:00Z', contentType: 'image/png', assignmentId: 5, trade: '泥作', crewName: '阿泥', startsOn, state: 'waiting', changes: [{ version: 2, updatedAt: '2026-12-22T02:00:00Z', note: '洩水改方向' }] }
+    stubApi({ 'GET /api/cases/7/drawing-views': { crews: [{ ...crew, assignmentId: 4 }, crew], views: [] }, 'POST /api/schedule/5/link': { token: 'crew-1' } })
+    renderGaps(readinessWith({ kind: 'drawing_update', id: 12, names: ['配電圖 第 2 版'] }))
+    fireEvent.click(screen.getByRole('button', { name: 'LINE 傳給師傅：圖面更新，師傅還沒按「我看過新版」：配電圖 第 2 版' }))
+    expect(await screen.findByText('告訴師傅圖面更新了')).toBeInTheDocument()
+    expect(lineText('傳到 LINE')).toContain('這版改了：洩水改方向')
+    expect(screen.getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', expect.stringContaining('crew-1'))
+  })
+
   it('sends selections the client has never seen without counting it as a reminder', async () => {
     const calls = stubApi({ 'POST /api/cases/7/selections-link': { token: 'sel-1' } })
     renderGaps(readinessWith({ kind: 'selections', names: ['浴室 壁磚'] }))

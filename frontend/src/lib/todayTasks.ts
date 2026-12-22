@@ -15,8 +15,9 @@ import { crewClaimsAnchor } from './crewClaims.ts'
 import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
+import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -37,6 +38,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'billing',
   'overpayments',
   'crewIssues',
+  'drawingUpdates',
   'crewReadiness',
   'unsentShares',
   'remind',
@@ -154,6 +156,7 @@ function changeOrderPath(orderIds: number[] | undefined, fallback: string): stri
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewIssuesWaiting: (c) => crewIssuesPath(c.id),
   crewIssues: (c) => crewIssuesPath(c.id),
+  drawingUpdates: (c) => drawingUpdatesPath(c.id, c.summary.unseenDrawings ?? []),
   crewChangeDrafts: (c) => changeOrderPath(c.summary.crewChangeDrafts, crewIssuesPath(c.id)),
   crewResults: (c) => changeOrderPath(c.summary.crewResultsToTell, crewIssuesPath(c.id)),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
@@ -183,6 +186,7 @@ export function focusPath(c: Case, focus: TodayFocus): string {
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
   crewIssuesWaiting: waitingCrewIssues,
   crewIssues: otherOpenCrewIssues,
+  drawingUpdates: unseenCrewCount,
   crewChangeDrafts: (summary) => summary.crewChangeDrafts?.length ?? 0,
   crewResults: (summary) => summary.crewResultsToTell?.length ?? 0,
   unsentShares: (summary) => summary.unsentShares ?? 0,
@@ -208,6 +212,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 export const focusLabels: Record<TodayFocus, string> = {
   crewIssuesWaiting: '師傅停下來等你回覆',
   crewIssues: '師傅回報現場問題',
+  drawingUpdates: '圖面更新，師傅還沒看過',
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
   crewResults: '業主已回覆，還沒告訴師傅',
   unsentShares: '連結做好了，還沒傳給業主',
@@ -241,6 +246,7 @@ const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'c
 const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps'>, string> = {
   crewIssuesWaiting: '件',
   crewIssues: '件',
+  drawingUpdates: '組',
   crewChangeDrafts: '張',
   crewResults: '件',
   unsentShares: '份',
@@ -402,6 +408,12 @@ export function todayTasks(
     if (counted.length > 0) {
       tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${focusUnits[key]}`))
     }
+  }
+  const unseen = countsBy(cases, unseenCrewCount)
+  if (unseen.length > 0) {
+    const task = caseTask('drawingUpdates', unseen, `${focusLabels.drawingUpdates} ${total(unseen)} ${focusUnits.drawingUpdates}`)
+    const [{ c }] = unseen
+    tasks.push(unseen.length === 1 ? { ...task, detail: `${c.name}・${unseenDrawingText(c.summary.unseenDrawings ?? [])}` } : task)
   }
   const delayed = countsBy(cases, delayRiskCount)
   if (delayed.length === 1) {

@@ -38,6 +38,7 @@ export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), rem
   function shownOnHome(crew: CrewReadiness, gap: ReadinessGap): boolean {
     switch (gap.kind) {
       case 'issue':
+      case 'drawing_update':
         return false
       case 'unreported':
         return !unreported.has(gap.id)
@@ -128,6 +129,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return `前面的${gap.trade}還有 ${names.length} 項沒拍，封起來就看不到：${nameList(names)}`
     case 'issue':
       return `${gap.trade}師傅停下來等你回覆：${nameList(names)}`
+    case 'drawing_update':
+      return `圖面更新，師傅還沒按「我看過新版」：${nameList(names)}`
     case 'crew':
       return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
   }

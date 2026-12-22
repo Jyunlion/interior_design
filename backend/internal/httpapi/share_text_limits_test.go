@@ -10,8 +10,10 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -167,6 +169,15 @@ func (tc *testClient) clientForms() []shareTextForm {
 	}
 }
 
+func (tc *testClient) waitingDrawing(caseID int64, crewToken string) (string, store.CaseDocument) {
+	tc.t.Helper()
+	first := tc.uploadDocument(caseID, map[string]string{"title": "磁磚計畫", "category": "drawing"}, "application/pdf", "%PDF-1.4 v1", http.StatusCreated)
+	*tc.clock = tc.clock.Add(time.Minute)
+	tc.anonymous().shareView(crewToken)
+	*tc.clock = tc.clock.Add(time.Minute)
+	return crewToken, tc.uploadDocument(caseID, map[string]string{"groupId": strconv.FormatInt(first.GroupID, 10), "note": "改尺寸"}, "application/pdf", "%PDF-1.4 v2", http.StatusCreated)
+}
+
 func (tc *testClient) crewForms() []shareTextForm {
 	tc.t.Helper()
 	caseID := tc.newCase("師傅宅")
@@ -196,7 +207,9 @@ func (tc *testClient) crewForms() []shareTextForm {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", rework), store.CrewReworkInput{Note: "補漆"}, http.StatusOK, nil)
 	punch := tc.punchItem(caseID, store.PunchItemInput{Description: "牆面刮傷", Trade: "批土"})
 	covered := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "冷氣", CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06"}, "冷媒管走向")
+	revisedToken, revised := tc.waitingDrawing(caseID, crew("磁磚"))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/drawing-views", token: revisedToken, input: store.DrawingViewInput{Name: "阿明", DocumentID: revised.ID}},
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
 		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
 		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},

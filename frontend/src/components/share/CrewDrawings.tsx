@@ -1,16 +1,18 @@
 import { shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseDocument, ShareCrew } from '../../api/types.ts'
-import { drawingsForCrew } from '../../lib/crewDrawings.ts'
-import { formatDate } from '../../lib/format.ts'
+import type { CaseDocument, ShareCrew, ShareDrawingView } from '../../api/types.ts'
+import { drawingsForCrew, previewTypes } from '../../lib/crewDrawings.ts'
+import { formatDate, formatShortDateTime } from '../../lib/format.ts'
 import DocumentList from './DocumentList.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
 
-type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'trade' | 'doneAt'> }
+type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'trade' | 'doneAt' | 'drawingUpdates' | 'drawingViews'> }
 
-const previewTypes = ['image/jpeg', 'image/png', 'image/webp']
+function seenText(view: ShareDrawingView): string {
+  return `✓ ${view.by} ${formatShortDateTime(view.at)} 看過這版`
+}
 
-function OwnDrawing({ token, drawing }: { token: string; drawing: CaseDocument }) {
+function OwnDrawing({ token, drawing, view }: { token: string; drawing: CaseDocument; view?: ShareDrawingView }) {
   const url = shareProgressDocumentUrl(token, drawing.id)
   return (
     <li>
@@ -27,6 +29,7 @@ function OwnDrawing({ token, drawing }: { token: string; drawing: CaseDocument }
           <span className="muted">
             第 {drawing.version} 版・{formatDate(drawing.createdAt)} 更新
           </span>
+          {view && <span className="own-drawing__seen">{seenText(view)}</span>}
         </span>
         <span className="own-drawing__open" aria-hidden="true">
           ›
@@ -37,10 +40,12 @@ function OwnDrawing({ token, drawing }: { token: string; drawing: CaseDocument }
 }
 
 export function OwnDrawings({ token, crew }: Props) {
-  const { own } = drawingsForCrew(crew.drawings, crew.trade)
+  const waiting = new Set((crew.drawingUpdates ?? []).map((update) => update.documentId))
+  const own = drawingsForCrew(crew.drawings, crew.trade).own.filter((drawing) => !waiting.has(drawing.id))
   if (own.length === 0 || crew.doneAt) {
     return null
   }
+  const views = crew.drawingViews ?? []
   return (
     <section className="own-drawings" aria-labelledby="own-drawings-title">
       <h2 id="own-drawings-title" className="own-drawings__heading">
@@ -48,11 +53,25 @@ export function OwnDrawings({ token, crew }: Props) {
       </h2>
       <ul className="group">
         {own.map((drawing) => (
-          <OwnDrawing key={drawing.id} token={token} drawing={drawing} />
+          <OwnDrawing key={drawing.id} token={token} drawing={drawing} view={views.find((view) => view.documentId === drawing.id)} />
         ))}
       </ul>
     </section>
   )
+}
+
+export function SeenDrawings({ crew }: { crew: ShareCrew }) {
+  const { own } = drawingsForCrew(crew.drawings, crew.trade)
+  const listedAbove = crew.doneAt ? [] : own
+  const seen = (crew.drawingViews ?? []).flatMap((view) => {
+    const drawing = crew.drawings.find((candidate) => candidate.id === view.documentId)
+    return drawing && !listedAbove.includes(drawing) ? [{ view, drawing }] : []
+  })
+  return seen.map(({ view, drawing }) => (
+    <p key={drawing.id} className="notice notice--done">
+      {drawing.title} 第 {drawing.version} 版：{seenText(view)}
+    </p>
+  ))
 }
 
 function CrewDrawings({ token, crew }: Props) {
