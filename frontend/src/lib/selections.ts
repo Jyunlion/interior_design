@@ -102,3 +102,7 @@ export function openItemsAt(selections: Selection[], location: string): string[]
 export function selectionsFromChangeOrder(selections: Selection[], orderId: number): Selection[] {
   return selections.filter((selection) => selection.changeOrderId === orderId)
 }
+
+export function canTakeBack(selection: Selection): boolean {
+  return Boolean(selection.takeBackUntil) && Date.parse(selection.takeBackUntil ?? '') > Date.now()
+}

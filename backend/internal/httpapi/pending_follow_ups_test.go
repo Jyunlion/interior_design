@@ -149,7 +149,7 @@ func TestDislikedSelectionsAskForNewOptionsAndANewSend(t *testing.T) {
 	caseID := tc.newCase("林宅")
 	tile := tc.addSelection(caseID, store.SelectionInput{Location: "浴室", Item: "壁磚", Spec: "灰", Trade: "泥作"})
 	link := tc.sentShareLink("/api/cases/%d/selections-link", caseID)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "林小姐", "replies": []store.SelectionReply{{SelectionID: tile.ID, None: true, Comment: "太暗"}}}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "林小姐", "seen": tc.seenSelections(link.Token), "replies": []store.SelectionReply{{SelectionID: tile.ID, None: true, Comment: "太暗"}}}, http.StatusOK, nil)
 	if summary := tc.listedCases()[caseID]; summary.SelectionsToRedo != 1 || summary.UnsentShares != 0 {
 		t.Fatalf("disliked: redo %d unsent %d", summary.SelectionsToRedo, summary.UnsentShares)
 	}

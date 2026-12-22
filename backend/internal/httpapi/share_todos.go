@@ -258,7 +258,7 @@ func selectionsTodo(sources clientTodoSources) []clientTodo {
 	groups := map[string]bool{}
 	var oldest, lastReply *time.Time
 	for _, selection := range sources.Selections {
-		lastReply = laterOf(laterOf(lastReply, selection.ConfirmedAt), selection.RejectedAt)
+		lastReply = laterOf(laterOf(laterOf(lastReply, selection.ConfirmedAt), selection.RejectedAt), selection.TakenBackAt)
 		if selection.Status == store.SelectionDraft {
 			groups[selection.Location+"\x00"+selection.Item] = true
 			if oldest == nil || selection.CreatedAt.Before(*oldest) {

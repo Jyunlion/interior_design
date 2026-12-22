@@ -239,6 +239,7 @@ type confirmRequest struct {
 	Signature string  `json:"signature"`
 
 	Replies    []store.SelectionReply `json:"replies"`
+	Seen       []string               `json:"seen"`
 	PriceTotal *int64                 `json:"priceTotal"`
 }
 
@@ -250,6 +251,7 @@ type rejectRequest struct {
 func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}", a.getShare)
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
+	mux.HandleFunc("POST /api/share/{token}/selections/{id}/take-back", a.limitShareWrite(a.takeBackShareSelection))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
@@ -422,6 +424,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareSelections:
 		selections, err := a.store.ListSelections(ctx, link.CaseID)
 		if err != nil {
+			return shareView{}, err
+		}
+		if selections, err = a.store.WithTakeBackDeadlines(ctx, link.CaseID, selections); err != nil {
 			return shareView{}, err
 		}
 		view.Selections = store.SelectionsForClient(selections)
@@ -698,6 +703,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.WaitingCrewIssues = 0
 	summary.CrewChangeDrafts = nil
 	summary.ChangeDrafts = nil
+	summary.OutdatedCreditQuotes = nil
 	summary.CrewResultsToTell = nil
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
@@ -817,7 +823,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 	case store.ShareHandover:
 		err = a.store.SignHandover(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
-		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, store.SelectionAnswers{Choices: request.Choices, Replies: request.Replies, PriceTotal: request.PriceTotal})
+		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, store.SelectionAnswers{Choices: request.Choices, Replies: request.Replies, Seen: request.Seen})
 	case store.ShareMeeting:
 		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
 	case store.ShareCrew:

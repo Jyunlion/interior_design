@@ -101,6 +101,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       </div>
       {progressToken && (
         <ShareActions
+          reveal
           token={progressToken}
           title="業主進度連結"
           message={progressMessage(caseData)}

@@ -2,8 +2,8 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -16,32 +16,20 @@ type SelectionReply struct {
 }
 
 type SelectionAnswers struct {
-	Choices    []int64
-	Replies    []SelectionReply
-	PriceTotal *int64
-}
-
-func (answers SelectionAnswers) shownPriceTotal() int64 {
-	if answers.PriceTotal == nil {
-		return 0
-	}
-	return *answers.PriceTotal
-}
-
-type selectionOption struct {
-	id         int64
-	group      string
-	priceDelta int64
+	Choices []int64
+	Replies []SelectionReply
+	Seen    []string
 }
 
 type answeredSelection struct {
-	selectionOption
+	id      int64
+	answer  int64
 	comment string
 }
 
 type selectionOutcome struct {
 	confirmed []answeredSelection
-	declined  []selectionOption
+	declined  []answeredSelection
 	rejected  []answeredSelection
 }
 
@@ -54,33 +42,33 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		drafts, err := draftSelectionOptions(ctx, tx, caseID)
+		items, err := draftSelectionItems(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
-		if len(drafts) == 0 {
+		if len(items) == 0 {
 			return fmt.Errorf("%w: no selections are waiting for confirmation", ErrWrongState)
 		}
-		outcome, err := resolveSelectionAnswers(drafts, answers)
+		outcome, err := resolveSelectionAnswers(items, answers)
 		if err != nil {
 			return err
 		}
 		now := s.timestamp()
-		for _, answer := range outcome.confirmed {
+		for _, option := range outcome.confirmed {
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ? WHERE id = ?`,
-				SelectionConfirmed, now, name, by.IP, by.UserAgent, answer.comment, answer.id); err != nil {
+				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
+				SelectionConfirmed, now, name, by.IP, by.UserAgent, option.comment, option.answer, option.id); err != nil {
 				return fmt.Errorf("confirm selection: %w", err)
 			}
 		}
 		for _, option := range outcome.declined {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ? WHERE id = ?`, SelectionDeclined, option.id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, answer_id = ? WHERE id = ?`, SelectionDeclined, option.answer, option.id); err != nil {
 				return fmt.Errorf("decline selection: %w", err)
 			}
 		}
-		for _, answer := range outcome.rejected {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, rejected_at = ?, rejected_by = ?, client_comment = ? WHERE id = ?`,
-				SelectionRejected, now, name, answer.comment, answer.id); err != nil {
+		for _, option := range outcome.rejected {
+			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ?, rejected_at = ?, rejected_by = ?, client_comment = ?, answer_id = ? WHERE id = ?`,
+				SelectionRejected, now, name, option.comment, option.answer, option.id); err != nil {
 				return fmt.Errorf("reject selection: %w", err)
 			}
 		}
@@ -91,117 +79,104 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 	})
 }
 
-func draftSelectionOptions(ctx context.Context, tx *Tx, caseID int64) ([]selectionOption, error) {
-	rows, err := tx.QueryContext(ctx,
-		`SELECT id, location, item, price_delta FROM material_selections WHERE case_id = ? AND status = ? ORDER BY id FOR UPDATE`, caseID, SelectionDraft)
-	if err != nil {
-		return nil, fmt.Errorf("list draft selections: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	options := []selectionOption{}
-	for rows.Next() {
-		var option selectionOption
-		var location, item string
-		var priceDelta sql.NullInt64
-		if err := rows.Scan(&option.id, &location, &item, &priceDelta); err != nil {
-			return nil, fmt.Errorf("scan draft selection: %w", err)
-		}
-		option.group = location + "\x00" + item
-		option.priceDelta = priceDelta.Int64
-		options = append(options, option)
-	}
-	return options, rows.Err()
+type draftSelectionItem struct {
+	fingerprint string
+	options     []int64
 }
 
-func resolveSelectionAnswers(drafts []selectionOption, answers SelectionAnswers) (selectionOutcome, error) {
-	replies, err := selectionRepliesByGroup(drafts, answers.Replies)
+func draftSelectionItems(ctx context.Context, tx *Tx, caseID int64) ([]*draftSelectionItem, error) {
+	selections, err := lockSelections(ctx, tx, caseID)
 	if err != nil {
-		return selectionOutcome{}, err
+		return nil, err
 	}
-	picked := map[int64]bool{}
-	for _, id := range answers.Choices {
-		picked[id] = true
+	photos, err := photoIDsByOwner(ctx, tx, photoOwnerSelection, oneCase(caseID))
+	if err != nil {
+		return nil, err
 	}
-	groups, order := map[string][]selectionOption{}, []string{}
-	for _, draft := range drafts {
-		if _, seen := groups[draft.group]; !seen {
-			order = append(order, draft.group)
+	for i := range selections {
+		selections[i].PhotoIDs = photos[selections[i].ID]
+	}
+	fingerprints := draftFingerprints(selections)
+	items, byPlace := []*draftSelectionItem{}, map[selectionPlace]*draftSelectionItem{}
+	for _, selection := range selections {
+		if selection.Status != SelectionDraft {
+			continue
 		}
-		groups[draft.group] = append(groups[draft.group], draft)
+		item := byPlace[selection.place()]
+		if item == nil {
+			item = &draftSelectionItem{fingerprint: fingerprints[selection.place()]}
+			byPlace[selection.place()] = item
+			items = append(items, item)
+		}
+		item.options = append(item.options, selection.ID)
 	}
+	return items, nil
+}
+
+func resolveSelectionAnswers(items []*draftSelectionItem, answers SelectionAnswers) (selectionOutcome, error) {
 	outcome := selectionOutcome{}
-	used, priceTotal := 0, int64(0)
-	for _, group := range order {
-		options := groups[group]
-		reply, replied := replies[group]
-		chosen, others := splitPicked(options, picked)
-		used += len(chosen)
-		switch {
-		case !replied && len(chosen) == 0:
-			continue
-		case reply.None && len(chosen) == 0:
-			for _, option := range options {
-				outcome.rejected = append(outcome.rejected, answeredSelection{selectionOption: option, comment: reply.Comment})
-			}
-			continue
-		case !reply.None && len(chosen) == 1:
-		default:
-			return selectionOutcome{}, errOneOptionPerItem()
-		}
-		priceTotal += chosen[0].priceDelta
-		outcome.confirmed = append(outcome.confirmed, answeredSelection{selectionOption: chosen[0], comment: reply.Comment})
-		outcome.declined = append(outcome.declined, others...)
+	if len(answers.Choices)+len(answers.Replies) == 0 {
+		return outcome, fmt.Errorf("%w: answer at least one item", ErrInvalid)
 	}
-	if used != len(picked) {
-		return selectionOutcome{}, errSelectionsChanged()
+	for i, reply := range answers.Replies {
+		answers.Replies[i].Comment = strings.TrimSpace(reply.Comment)
+		if tooLong(answers.Replies[i].Comment, maxSelectionCommentRunes) {
+			return outcome, fmt.Errorf("%w: selection comment is too long", ErrInvalid)
+		}
+	}
+	if len(answers.Seen) == 0 {
+		return outcome, fmt.Errorf("%w: the selections page is out of date", ErrWrongState)
+	}
+	for _, item := range items {
+		if !slices.Contains(answers.Seen, item.fingerprint) {
+			continue
+		}
+		if err := outcome.add(item.options, answers); err != nil {
+			return outcome, err
+		}
 	}
 	if len(outcome.confirmed)+len(outcome.rejected) == 0 {
-		return selectionOutcome{}, fmt.Errorf("%w: answer at least one item", ErrInvalid)
-	}
-	if answers.shownPriceTotal() != priceTotal {
-		return selectionOutcome{}, errSelectionsChanged()
+		return outcome, fmt.Errorf("%w: selections changed since the client opened them", ErrWrongState)
 	}
 	return outcome, nil
 }
 
-func selectionRepliesByGroup(drafts []selectionOption, replies []SelectionReply) (map[string]SelectionReply, error) {
-	groupOf := map[int64]string{}
-	for _, draft := range drafts {
-		groupOf[draft.id] = draft.group
-	}
-	byGroup := map[string]SelectionReply{}
-	for _, reply := range replies {
-		reply.Comment = strings.TrimSpace(reply.Comment)
-		if tooLong(reply.Comment, maxSelectionCommentRunes) {
-			return nil, fmt.Errorf("%w: selection comment is too long", ErrInvalid)
-		}
-		group, known := groupOf[reply.SelectionID]
-		if !known {
-			return nil, errSelectionsChanged()
-		}
-		if _, repeated := byGroup[group]; repeated {
-			return nil, errOneOptionPerItem()
-		}
-		byGroup[group] = reply
-	}
-	return byGroup, nil
-}
-
-func splitPicked(options []selectionOption, picked map[int64]bool) (chosen, others []selectionOption) {
-	for _, option := range options {
-		if picked[option.id] {
-			chosen = append(chosen, option)
-		} else {
-			others = append(others, option)
+func (outcome *selectionOutcome) add(options []int64, answers SelectionAnswers) error {
+	chosen := []int64{}
+	for _, id := range options {
+		if slices.Contains(answers.Choices, id) {
+			chosen = append(chosen, id)
 		}
 	}
-	return chosen, others
-}
-
-func errOneOptionPerItem() error {
-	return fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
-}
-
-func errSelectionsChanged() error {
-	return fmt.Errorf("%w: selections changed since the client opened them", ErrWrongState)
+	replies := []SelectionReply{}
+	for _, reply := range answers.Replies {
+		if slices.Contains(options, reply.SelectionID) {
+			replies = append(replies, reply)
+		}
+	}
+	if len(chosen)+len(replies) == 0 {
+		return nil
+	}
+	reply := SelectionReply{}
+	if len(replies) > 0 {
+		reply = replies[0]
+	}
+	switch {
+	case len(replies) > 1 || len(chosen) > 1 || reply.None == (len(chosen) == 1):
+		return fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
+	case reply.None:
+		for _, id := range options {
+			outcome.rejected = append(outcome.rejected, answeredSelection{id: id, answer: options[0], comment: reply.Comment})
+		}
+	default:
+		for _, id := range options {
+			option := answeredSelection{id: id, answer: chosen[0], comment: reply.Comment}
+			if id == chosen[0] {
+				outcome.confirmed = append(outcome.confirmed, option)
+			} else {
+				outcome.declined = append(outcome.declined, option)
+			}
+		}
+	}
+	return nil
 }

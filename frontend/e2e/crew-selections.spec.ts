@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the tiler sees the confirmed tile once the designer sets the trade, and a waiting tile stays on hold', async ({ page, browser }) => {
   const failures = failedApiCalls(page)
@@ -9,7 +9,7 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
   const casePath = `/cases/${created.id}`
   const tile = await apiCall<{ id: number }>(page, 'POST', `${casePath}/selections`, { location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '錯縫', trade: '', photoIds: [] })
   const selections = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
-  await apiCall(page, 'POST', `/share/${selections.token}/confirm`, { name: '陳小姐', choices: [tile.id] })
+  await answerSelections(page, selections.token, '陳小姐', [tile.id])
   const crew = await apiCall<{ id: number }>(page, 'POST', `${casePath}/schedule`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
   const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
   const { client, clientPage, clientFailures } = await openClient(browser)
@@ -37,6 +37,8 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
 
   await test.step('the crew link shows the confirmed tile and holds the waiting one', async () => {
     await clientPage.reload()
+    await expect(clientPage.getByRole('region', { name: '先不要做' })).toContainText('主浴・壁磚：還在等業主確認，先不要施作')
+    await section.getByText('業主選定的材料').click()
     await expect(section.getByText('冠軍 60x60 霧面灰')).toBeVisible()
     await expect(section.getByText('錯縫')).toBeVisible()
     await expect(section.getByRole('listitem').filter({ hasText: '主浴・壁磚' })).toContainText('還在等業主確認，先不要施作')
@@ -113,6 +115,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('the carpenter sees the floor without price or comment', async () => {
     await clientPage.goto(`/s/${crewLink.token}`)
+    await expect(clientPage.getByRole('region', { name: '先不要做' })).toContainText('客廳・地板：款式定了，價錢還沒簽，先等設計師通知')
     await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('款式定了，價錢還沒簽，先等設計師通知海島型木地板')
     await expect(clientPage.getByText('12,000')).toHaveCount(0)
     await expect(clientPage.getByText('黑色太暗')).toHaveCount(0)

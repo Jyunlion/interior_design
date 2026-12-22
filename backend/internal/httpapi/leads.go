@@ -193,12 +193,15 @@ func staleLeads(leads []lead) []staleLead {
 func intakeLead(intake store.IntakeLead, today time.Time) lead {
 	result := lead{
 		Kind: store.LeadIntake, ID: intake.ID, Name: cmp.Or(intake.ContactName, intake.Label), ClientName: intake.Label, Token: intake.Token,
-		Budget: intake.Budget, BudgetText: intake.BudgetText, IdleDays: idleDays(intake.MovedAt, "", today),
+		Budget: intake.Budget, BudgetText: intake.BudgetText, IdleDays: idleDays(intake.MovedAt, intakeMetOn(intake, today), today),
 		LastRemindedAt: intake.LastRemindedAt, RemindCount: intake.RemindCount,
 	}
 	if intake.SubmittedAt != nil {
 		result.Step, result.WaitingFor, result.Action = leadIntakeSubmitted, leadWaitsForDesigner, leadAction{Kind: leadCreateCase, TargetID: intake.ID}
 		result.LastRemindedAt, result.RemindCount = nil, 0
+		if intake.Meeting != nil && intake.Meeting.StartsOn >= today.Format(time.DateOnly) {
+			result.WaitingFor, result.NextAppointment = leadWaitsForClient, intake.Meeting
+		}
 		return result.ranked(false, today)
 	}
 	result.Step, result.WaitingFor = leadIntakeWaiting, leadWaitsForClient
@@ -208,6 +211,13 @@ func intakeLead(intake store.IntakeLead, today time.Time) lead {
 		result.Action.Kind = leadRemindIntake
 	}
 	return result.ranked(remindable, today)
+}
+
+func intakeMetOn(intake store.IntakeLead, today time.Time) string {
+	if intake.Meeting == nil || intake.Meeting.StartsOn > today.Format(time.DateOnly) {
+		return ""
+	}
+	return intake.Meeting.StartsOn
 }
 
 func caseLead(c store.CaseLead, today time.Time) lead {
@@ -227,6 +237,9 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 		result.WaitingFor, result.Action = leadWaitsForDesigner, designerLeadAction(c, step)
 	} else {
 		result = result.waitingOnClient(*waiting, today)
+	}
+	if step == leadQuoteSent && c.OpenQuote.DesignCreditOutdated {
+		result.WaitingFor, result.Action, result.Reminder = leadWaitsForDesigner, leadAction{Kind: leadOpenQuote, TargetID: c.OpenQuote.ID}, nil
 	}
 	if c.OpenRequests > 0 {
 		result.WaitingFor, result.Action, result.Reminder = leadWaitsForDesigner, leadAction{Kind: leadAnswerClient}, nil

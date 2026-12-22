@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Selection } from '../../api/types.ts'
 import SelectionsView from './SelectionsView.tsx'
 
 function selection(id: number, location: string, item: string, spec: string): Selection {
-  return { id, caseId: 1, location, item, spec, note: '', trade: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
+  return { id, caseId: 1, location, item, spec, note: '', trade: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '', fingerprint: `${location}/${item}` }
 }
 
 describe('SelectionsView', () => {
@@ -40,16 +41,16 @@ describe('SelectionsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
     fireEvent.click(screen.getByRole('button', { name: '確認這 2 項選材' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
-    expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], priceTotal: 0 })
+    expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
-  function stubConfirm() {
+  function stubConfirm(selections: Selection[] = []) {
     const sent: unknown[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
         sent.push(JSON.parse(String(init?.body)))
-        return Promise.resolve(new Response(JSON.stringify({ kind: 'selections', selections: [] }), { headers: { 'Content-Type': 'application/json' } }))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'selections', selections }), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
     return sent
@@ -97,17 +98,19 @@ describe('SelectionsView', () => {
     fireEvent.click(screen.getByRole('button', { name: '確認 1 項，另外 1 項請設計師再找' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(sent).toEqual([
-      { name: '林先生', choices: [2], replies: [{ selectionId: 1, none: true, comment: '想要淺一點' }, { selectionId: 2, none: false, comment: '縫隙填深灰' }], priceTotal: 0 },
+      { name: '林先生', choices: [2], replies: [{ selectionId: 1, none: true, comment: '想要淺一點' }, { selectionId: 2, none: false, comment: '縫隙填深灰' }], seen: ['主臥/地板', '浴室/壁磚'] },
     ])
   })
 
   it('sends only the answered items, then says what was confirmed and what still waits', async () => {
-    const sent = stubConfirm()
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled
+    const confirmed = { status: 'confirmed' as const, confirmedBy: '林先生', confirmedAt: '2026-12-22T00:00:00Z' }
     const floor = selection(1, '客廳', '地板', '超耐磨')
     const faucet = selection(2, '客浴', '龍頭', '霧黑')
     const tile = selection(3, '客浴', '壁磚', '亮面白')
+    const after = [tile, { ...floor, ...confirmed }, { ...faucet, ...confirmed }]
+    const sent = stubConfirm(after)
     const view = render(<SelectionsView token="tok" selections={[floor, faucet, tile]} onUpdated={vi.fn()} />)
     const [pickFloor, pickFaucet, pickTile] = screen.getAllByRole('radio', { name: /就用這個/ })
     fireEvent.click(pickFloor)
@@ -118,10 +121,9 @@ describe('SelectionsView', () => {
     expect(screen.getByText(/還有 1 項沒回覆：客浴・壁磚。沒回覆的會留著/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
     fireEvent.click(screen.getByRole('button', { name: '先送出已回覆的 2 項' }))
-    const confirmed = { status: 'confirmed' as const, confirmedBy: '林先生', confirmedAt: '2026-12-22T00:00:00Z' }
     await vi.waitFor(() => expect(scrolled).toHaveBeenCalled())
-    view.rerender(<SelectionsView token="tok" selections={[tile, { ...floor, ...confirmed }, { ...faucet, ...confirmed }]} onUpdated={vi.fn()} />)
-    expect(sent).toEqual([{ name: '林先生', choices: [1, 2], replies: [], priceTotal: 0 }])
+    view.rerender(<SelectionsView token="tok" selections={after} onUpdated={vi.fn()} />)
+    expect(sent).toEqual([{ name: '林先生', choices: [1, 2], replies: [], seen: ['客廳/地板', '客浴/龍頭'] }])
     const notice = screen.getByRole('status')
     expect(notice).toHaveTextContent('已送出，設計師會收到通知您確認了 2 項：客廳・地板：超耐磨客浴・龍頭：霧黑還有 1 項等您回覆：客浴・壁磚')
     expect(view.container.querySelector('section')?.firstElementChild).toBe(notice)
@@ -143,5 +145,96 @@ describe('SelectionsView', () => {
     view.rerender(<SelectionsView token="tok" selections={[selection(2, '主臥', '地板', '白橡木'), rejected]} onUpdated={vi.fn()} />)
     expect(screen.queryByRole('list', { name: '設計師再找的選材' })).toBeNull()
     expect(screen.getByText(/您上次說：太深了/)).toBeTruthy()
+  })
+  function stubReplies(...replies: { status: number; body: unknown }[]) {
+    const calls: { method: string; url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ method: init?.method ?? 'GET', url: String(input), body: init?.body ? JSON.parse(String(init.body)) : null })
+        const { status, body } = replies.shift()!
+        return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return calls
+  }
+
+  function LiveView({ initial }: { initial: Selection[] }) {
+    const [selections, setSelections] = useState(initial)
+    return <SelectionsView token="tok" selections={selections} onUpdated={(view) => setSelections(view.selections ?? [])} />
+  }
+
+  const answered = { status: 'confirmed' as const, confirmedBy: '林先生', confirmedAt: '2026-12-22T00:00:00Z' }
+
+  it('keeps what went through, marks what the designer changed and lets the client submit that item again', async () => {
+    const floor = selection(1, '客廳', '地板', '超耐磨')
+    const tile = { ...selection(2, '客浴', '壁磚', '亮面白'), priceDelta: 500, photoIds: [7] }
+    const edited = { ...tile, spec: '霧面灰', priceDelta: 900, photoIds: [8], fingerprint: 'edited' }
+    const glossy = { ...selection(3, '客浴', '壁磚', '特白'), fingerprint: 'edited' }
+    const view = (selections: Selection[]) => ({ status: 200, body: { kind: 'selections', selections } })
+    const calls = stubReplies(view([edited, glossy, { ...floor, ...answered }]), view([{ ...edited, ...answered }, { ...glossy, status: 'declined' }, { ...floor, ...answered }]))
+    render(<LiveView initial={[floor, tile]} />)
+    for (const radio of screen.getAllByRole('radio', { name: /就用這個/ })) {
+      fireEvent.click(radio)
+    }
+    fireEvent.click(screen.getByRole('button', { name: '留言給設計師：客浴・壁磚' }))
+    fireEvent.change(screen.getByRole('textbox', { name: '留言給設計師（選填）' }), { target: { value: '縫隙填深灰' } })
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認這 2 項選材' }))
+
+    const refused = (await screen.findByText(/設計師剛改過 1 項，所以還沒送出/)).closest('[role=status]')!
+    const sent = screen.getByText('已送出，設計師會收到通知').closest('[role=status]')!
+    expect(refused).toHaveTextContent('客浴・壁磚。改的地方寫在下面，請看過再選一次。')
+    expect(sent).toHaveTextContent('您確認了 1 項：客廳・地板：超耐磨')
+    const item = screen.getByRole('group', { name: /客浴・壁磚/ })
+    expect(item).toHaveTextContent('選項 A：規格從「亮面白」改成「霧面灰」選項 A：價差從「加 NT$ 500」改成「加 NT$ 900」選項 A：照片換過了多了一個選項：特白')
+    expect(item).toHaveTextContent('您剛才選的是「亮面白」，還沒送出，請再選一次。')
+    for (const radio of within(item).getAllByRole('radio')) {
+      expect(radio).not.toBeChecked()
+    }
+    fireEvent.click(within(item).getByRole('radio', { name: /選項 A/ }))
+    expect(within(item).getByRole('textbox')).toHaveValue('縫隙填深灰')
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    expect(await screen.findByText('每一項都回覆了，沒有等您確認的選材。')).toBeTruthy()
+    expect(screen.queryByText('設計師剛改過這一項')).toBeNull()
+    expect(calls.map(({ body }) => body)).toEqual([
+      { name: '林先生', choices: [1, 2], replies: [{ selectionId: 2, none: false, comment: '縫隙填深灰' }], seen: ['客廳/地板', '客浴/壁磚'] },
+      { name: '林先生', choices: [2], replies: [{ selectionId: 2, none: false, comment: '縫隙填深灰' }], seen: ['edited'] },
+    ])
+  })
+
+  it('loads the new content when everything was refused, and reports a repeated submit as sent', async () => {
+    const floor = selection(1, '客廳', '地板', '超耐磨')
+    const conflict = { status: 409, body: { error: 'wrong_state', message: '改過了' } }
+    const now = (selections: Selection[]) => ({ status: 200, body: { kind: 'selections', selections } })
+    const calls = stubReplies(conflict, now([{ ...floor, note: '人字拼' }]), conflict, now([{ ...floor, note: '人字拼', ...answered }]))
+    render(<LiveView initial={[floor]} />)
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
+    fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    expect(await screen.findByText('備註改成「人字拼」')).toBeTruthy()
+    expect(screen.queryByText('已送出，設計師會收到通知')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    expect(await screen.findByText('已送出，設計師會收到通知')).toBeTruthy()
+    expect(calls.map(({ method }) => method)).toEqual(['POST', 'GET', 'POST', 'GET'])
+  })
+
+  it('takes an answer back after asking once, and points to the designer when it cannot', async () => {
+    const open = { ...selection(1, '客廳', '地板', '超耐磨'), ...answered, takeBackUntil: new Date(Date.now() + 3_600_000).toISOString() }
+    const past = { ...selection(2, '客浴', '壁磚', '亮面白'), ...answered, takeBackUntil: new Date(Date.now() - 1000).toISOString() }
+    const fixed = { ...selection(3, '主臥', '窗簾', '米色'), status: 'rejected' as const, rejectedAt: '2026-12-22T00:00:00Z', rejectedBy: '林先生' }
+    const calls = stubReplies({ status: 200, body: { kind: 'selections', selections: [selection(1, '客廳', '地板', '超耐磨'), past, fixed] } })
+    render(<LiveView initial={[open, past, fixed]} />)
+    expect(screen.getAllByRole('button', { name: /收回這個回覆/ })).toHaveLength(1)
+    expect(screen.getByText('沒有「收回」按鈕的項目要更改，請直接跟設計師說。')).toBeTruthy()
+    expect(screen.getByText(/改變主意的話，請直接跟設計師說。/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '收回這個回覆：客廳・地板' }))
+    expect(calls).toHaveLength(0)
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('林先生')
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
+    expect(await screen.findByText('已收回「客廳・地板」的回覆，設計師會看到。請在下面重新選。')).toBeTruthy()
+    expect(calls).toEqual([{ method: 'POST', url: '/api/share/tok/selections/1/take-back', body: { name: '林先生' } }])
+    expect(screen.getByRole('radio', { name: /就用這個/ })).not.toBeChecked()
   })
 })

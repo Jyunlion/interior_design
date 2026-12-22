@@ -116,3 +116,9 @@ export async function sendToLine(link: Locator) {
   const [opened] = await Promise.all([context.waitForEvent('page'), link.click()])
   await opened.close()
 }
+
+export async function answerSelections(page: Page, token: string, name: string, choices: number[]) {
+  const response = await page.request.get(`/api/share/${token}`)
+  const { selections } = (await response.json()) as { selections: { fingerprint?: string }[] }
+  await apiCall(page, 'POST', `/share/${token}/confirm`, { name, choices, seen: selections.flatMap(({ fingerprint }) => fingerprint ?? []) })
+}

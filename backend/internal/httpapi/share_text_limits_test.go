@@ -114,6 +114,9 @@ func (tc *testClient) confirmForms() []shareTextForm {
 	selection := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
 	selections := form(store.ShareSelections, link(fmt.Sprintf("/api/cases/%d/selections-link", caseID)), selection.ID)
 	selections.ignored = []string{"signature"}
+	answer := selections.input.(confirmRequest)
+	answer.Seen = tc.seenSelections(selections.token)
+	selections.input = answer
 	var meeting store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "第一次會議", Body: "確認動線"}, http.StatusCreated, &meeting)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", meeting.ID), nil, http.StatusOK, &meeting)
@@ -153,7 +156,12 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "issuesInvoices": true}, http.StatusOK, nil)
 	_, milestones := tc.requestedMilestoneFor("王先生", 60000)
 	payment := milestones[0].ShareToken
+	var selectionsLink shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selectionsLink)
+	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
+	tc.confirmSelections(caseID, answered.ID)
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},
 		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},
 		{route: "POST /api/share/{token}/appointments/{id}/reply", token: progress, id: appointment.ID,

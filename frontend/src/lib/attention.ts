@@ -22,6 +22,16 @@ function readText(opened: boolean | undefined): string {
   return opened ? '，業主已讀' : '，業主還沒開'
 }
 
+export function clientTodosWaiting(summary: CaseSummary): number {
+  return Math.max(0, (summary.clientTodos ?? 0) - (summary.outdatedCreditQuotes?.length ?? 0))
+}
+
+function withoutBlockedQuote(summary: CaseSummary): CaseSummary {
+  return summary.outdatedCreditQuotes?.length
+    ? { ...summary, clientTodos: clientTodosWaiting(summary), quoteWaitingDays: null, quoteExpiresInDays: null, quoteOpened: false }
+    : summary
+}
+
 function clientWaitFlags(summary: CaseSummary): CaseFlag[] {
   const waiting = summary.clientTodos ?? 0
   const reminds = summary.clientRemindsDue ?? 0
@@ -78,11 +88,14 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.crewResultsToTell?.length) {
     flags.push({ label: '業主回覆了，還沒告訴師傅', tone: 'attention', like: 'crewResults', keep: true })
   }
+  if (summary.outdatedCreditQuotes?.length) {
+    flags.push({ label: '設計費折抵變了，報價不能簽', tone: 'attention', like: 'quoteCredit', keep: true })
+  }
   if (summary.paymentOverdueDays) {
     const count = (summary.paymentOverdueCount ?? 0) > 1 ? `（${summary.paymentOverdueCount} 筆）` : ''
     flags.push({ label: `請款逾期 ${summary.paymentOverdueDays} 天${count}`, tone: 'danger' })
   }
-  flags.push(...clientWaitFlags(summary))
+  flags.push(...clientWaitFlags(withoutBlockedQuote(summary)))
   if (summary.pendingTransferReports || summary.overdueTransferReported) {
     flags.push({ label: '業主已回報匯款，待確認', tone: 'attention', like: 'clientReplies', keep: true })
   }
@@ -211,6 +224,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues || s.crewChangeDrafts?.length || s.crewResultsToTell?.length) },
   { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
+  { tab: 'quotes', when: (s) => Boolean(s.outdatedCreditQuotes?.length) },
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
   { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },

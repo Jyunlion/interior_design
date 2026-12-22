@@ -1,0 +1,54 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { apiCall, uniqueSuffix } from './journey.ts'
+
+const lineItem = (unitPrice: number) => ({ trade: '木作', name: '全室木作', unit: '式', quantityMilli: 1000, unitPrice, brandModel: '', note: '' })
+
+const sizes = [
+  { width: 360, amount: 1_234_567 },
+  { width: 360, amount: 12_345_678 },
+  { width: 390, amount: 12_345_678 },
+]
+
+for (const { width, amount } of sizes) {
+  test(`bottom bars keep every button whole at ${width} with ${String(amount).length}-digit amounts`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await logIn(page)
+    const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 底部列 ${uniqueSuffix()}`, clientName: '林小姐' })
+    const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
+    await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [lineItem(amount)], terms: '', discount: 0, taxRate: 5 })
+
+    const checkBar = async (name: string, button: string) => {
+      const bar = page.locator('.action-bar__inner')
+      await expect(bar.getByRole('button', { name: button })).toBeVisible()
+      const problems = await bar.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return [...element.children]
+          .filter((child) => {
+            const box = child.getBoundingClientRect()
+            return box.left < bounds.left - 1 || box.right > bounds.right + 1 || child.scrollWidth > child.clientWidth + 1 || child.scrollHeight > child.clientHeight + 1
+          })
+          .map((child) => child.textContent)
+      })
+      expect(problems, name).toEqual([])
+      await page.screenshot({ path: test.info().outputPath(`${name}-${width}-${amount}.png`) })
+    }
+
+    await page.goto(`/quotes/${quote.id}?case=${caseId}`)
+    await checkBar('quote', '送給業主確認')
+
+    const sent = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
+    await apiCall(page, 'POST', `/share/${encodeURIComponent(sent.shareToken)}/confirm`, { name: '林美華' })
+    const total = Math.round(amount * 1.05)
+    await apiCall(page, 'PUT', `/cases/${caseId}/payments`, { milestones: [{ name: '木作完成並經業主確認後付款', amount }, { name: '完工驗收', amount: total - amount }] })
+    const order = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/change-orders`, { title: '追加木作', reason: '', items: [lineItem(amount)], photoIds: [] })
+    await page.goto(`/change-orders/${order.id}`)
+    await checkBar('change-order', '送給業主簽認')
+
+    await page.goto(`/cases/${caseId}?tab=payments`)
+    await checkBar('payments', '請款：')
+
+    await page.goto(`/cases/${caseId}/settlement`)
+    await checkBar('settlement', '結算單')
+  })
+}

@@ -4,7 +4,7 @@ import type { ShareCrewPhotoItem } from '../../api/types.ts'
 import { maxPhotosPerItem, missingPhotoItems } from '../../lib/photoLists.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
-import { crewPhotoListId } from './crewPhotoListId.ts'
+import { crewPhotoListId } from './openFold.ts'
 import ShareFold from './ShareFold.tsx'
 import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
 import '../../styles/crew-photo-list.css'
@@ -71,20 +71,16 @@ function PhotoItemRow({ token, item, photos, removable }: RowProps) {
   )
 }
 
-type Props = { token: string; photos: CrewPhotoItems; done: boolean; open: boolean }
+type Props = { token: string; photos: CrewPhotoItems; done: boolean; started: boolean; open: boolean }
 
-function CrewPhotoList({ token, photos, done, open }: Props) {
+function CrewPhotoList({ token, photos, done, started, open }: Props) {
   const { items } = photos
   const missing = missingPhotoItems(items).length
-  const [unfolded, setUnfolded] = useState(false)
-  if (open && missing > 0 && !unfolded) {
-    setUnfolded(true)
-  }
   if (items.length === 0) {
     return null
   }
   return (
-    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : '都拍好了'} open={unfolded} className="no-print">
+    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : '都拍好了'} metaTone={missing > 0 && (started || done) ? 'danger' : undefined} open={open} className="no-print">
       <ul className="crew-photo-items">
         {items.map((item) => (
           <PhotoItemRow key={item.id} token={token} item={item} photos={photos} removable={!done} />

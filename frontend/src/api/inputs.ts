@@ -85,7 +85,8 @@ export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: tr
 const intakeLifestyle = only<IntakeLifestyle>({ adults: true, children: true, elders: true, pets: true, cooking: true, storage: true, keepItems: true, keepNote: true, stylesLiked: true, stylesDisliked: true, styleNote: true })
 const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, budgetText: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
 export const clientIntakeInput = (input: ClientIntakeInput) => clientIntakeFields({ ...input, lifestyle: intakeLifestyle(input.lifestyle) })
-import type { LeadPauseInput } from './types.ts'
+import type { IntakeMeetingInput, LeadPauseInput } from './types.ts'
+export const intakeMeetingInput = only<IntakeMeetingInput>({ meetingOn: true, meetingAt: true })
 export const leadPauseInput = only<LeadPauseInput>({ reason: true })
 import type { ExtraRevisionInput, ValidUntilInput } from './types.ts'
 export const validUntilInput = only<ValidUntilInput>({ validUntil: true })
@@ -180,8 +181,9 @@ export const materialInput = only<MaterialInput>({ trade: true, name: true, spec
 import type { CrewIssueInput, CrewIssueReplyInput } from './types.ts'
 export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
 export const crewIssueReplyInput = only<CrewIssueReplyInput>({ reply: true })
-import type { SelectionChangeOrderInput, SelectionPriceSettledInput, SelectionReplyInput } from './types.ts'
+import type { SelectionChangeOrderInput, SelectionPriceSettledInput, SelectionReplyInput, SelectionTakeBackInput } from './types.ts'
 export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
+export const selectionTakeBackInput = only<SelectionTakeBackInput>({ name: true })
 export const selectionChangeOrderInput = only<SelectionChangeOrderInput>({ selectionIds: true })
 export const selectionPriceSettledInput = only<SelectionPriceSettledInput>({ selectionIds: true, settled: true })
 import type { DesignDatesSeenInput, DesignStepInput, DesignStepsDoneInput, DesignStepSkipInput, DesignStepsStartInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'

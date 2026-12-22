@@ -15,13 +15,13 @@ export function answeredItems(groups: SelectionGroup[], answers: Record<string, 
   })
 }
 
-export function selectionAnswers(items: AnsweredItem[], priceTotal: number): SelectionAnswers {
+export function selectionAnswers(items: AnsweredItem[]): SelectionAnswers {
   return {
     choices: items.flatMap(({ picked }) => (picked ? [picked.id] : [])),
     replies: items
       .filter(({ answer }) => answer.none || answer.comment.trim() !== '')
       .map(({ group, answer, picked }) => ({ selectionId: picked?.id ?? group.options[0].id, none: answer.none, comment: answer.comment.trim() })),
-    priceTotal,
+    seen: items.flatMap(({ group }) => group.options[0].fingerprint ?? []),
   }
 }
 

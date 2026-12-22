@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer orders what the client confirmed in one go, and learns when the client changes a choice afterwards', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
@@ -24,7 +24,7 @@ test('designer orders what the client confirmed in one go, and learns when the c
     await add('客廳', '乳膠漆', `百合白 ${suffix}`, '油漆'),
   ].map(({ id }) => id)
   const { token } = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
-  await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '林小姐', choices, priceTotal: 3000 })
+  await answerSelections(page, token, '林小姐', choices)
   const section = page.getByRole('region', { name: '選材下訂' })
   const orders = page.getByRole('region', { name: /材料下訂/ })
 
@@ -81,7 +81,7 @@ test('designer orders what the client confirmed in one go, and learns when the c
     const again = await add('客浴', '地磚', newTile, '泥作')
     await page.goto(`${casePath}?tab=selections`)
     await expect(orders.getByText('業主還在重選這項，先跟廠商說暫緩')).toBeVisible()
-    await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '林小姐', choices: [again.id] })
+    await answerSelections(page, token, '林小姐', [again.id])
     await page.reload()
     await expect(orders.getByText(`業主改選「${newTile}」，要跟廠商改單`)).toBeVisible()
     await section.getByRole('button', { name: '一次下訂' }).click()

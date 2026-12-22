@@ -44,7 +44,7 @@ describe('CrewMaterials', () => {
     )
     const section = screen.getByRole('region', { name: '材料' })
     expect(within(section).getByText('1 項晚於您進場')).toBeInTheDocument()
-    expect(section.querySelector('details')).toHaveAttribute('open')
+    expect(section.querySelector('details')).not.toHaveAttribute('open')
     const tile = within(section).getByText('霧面灰地磚').closest('li') as HTMLElement
     expect(within(tile).getByText('60x60 40 箱')).toBeInTheDocument()
     expect(within(tile).getByText('預計 12/25（五）到貨')).toBeInTheDocument()

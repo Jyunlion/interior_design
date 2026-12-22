@@ -121,6 +121,8 @@ type CaseSummary struct {
 	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int     `json:"unsentShares,omitempty"`
 
+	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes,omitempty"`
+
 	PayablesDue       int    `json:"payablesDue,omitempty"`
 	PayablesDueAmount int64  `json:"payablesDueAmount,omitempty"`
 	PayablesDueOn     string `json:"payablesDueOn,omitempty"`

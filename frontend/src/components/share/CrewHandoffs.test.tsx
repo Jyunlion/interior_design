@@ -77,15 +77,14 @@ describe('CrewHandoffs', () => {
     expect(screen.getByText('櫃體後方有插座')).toBeInTheDocument()
   })
 
-  it('puts earlier trades\' notes right under the entry card as a warning, above the entry confirmation', () => {
+  it('keeps earlier trades\' notes unfolded as a warning after the entry confirmation', () => {
     const crew: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '', previousHandoffs: [{ trade: '水電', crewName: '阿水', doneOn: '2026-12-20', note: '牆內有水管', photoIds: [] }] }
     render(<CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />)
     const card = screen.getByRole('region', { name: /^上一個工種留言：水電/ })
     expect(card).toHaveClass('notice--warning')
-    const entry = screen.getByRole('region', { name: '進場資訊' })
-    expect(entry.nextElementSibling).toBe(card)
+    expect(card.closest('details')).toBeNull()
     const confirm = screen.getByRole('button', { name: '可以進場，確認' })
-    expect(card.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(confirm.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('keeps pending handoff photos out of the completion photos when the form opens again', () => {

@@ -12,8 +12,19 @@ function jsonResponse(body: unknown, status = 200) {
 const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', aliases: [], lastWorkedOn: '2026-12-11', caseCount: 2 }
 const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }
 
+function stubScroll(): Element[] {
+  const scrolled: Element[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+  return scrolled
+}
+
 describe('CrewsPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
 
   it('groups crews by trade with call and LINE actions, and imports from the schedule', async () => {
     const requests: string[] = []
@@ -436,9 +447,11 @@ describe('CrewContactPage', () => {
         </Routes>
       </MemoryRouter>,
     )
+    const scrolled = stubScroll()
     const card = await screen.findByRole('region', { name: '師傅對帳單' })
     fireEvent.click(within(card).getByRole('button', { name: '產生對帳連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    expect(scrolled).toEqual([line.closest('.share-actions')])
     expect(requests).toContain('POST /api/crew-contacts/1/statement-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您的對帳單')
@@ -496,9 +509,11 @@ describe('CrewContactPage', () => {
         </Routes>
       </MemoryRouter>,
     )
+    const scrolled = stubScroll()
     const card = await screen.findByRole('region', { name: '師傅我的行程' })
     fireEvent.click(within(card).getByRole('button', { name: '產生我的行程連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    expect(scrolled).toEqual([line.closest('.share-actions')])
     expect(requests).toContain('POST /api/crew-contacts/1/schedule-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您在我這邊所有案子接下來的進場行程')

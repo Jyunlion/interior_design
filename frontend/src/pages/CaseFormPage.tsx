@@ -11,7 +11,7 @@ import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
+import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { estimatePath } from '../lib/estimates.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
@@ -80,6 +80,7 @@ function CaseFormPage() {
   const estimateNext = id === null && searchParams.get('then') === 'estimate'
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
   const [intakeReferenceCount, setIntakeReferenceCount] = useState(0)
+  const [intakeMeeting, setIntakeMeeting] = useState('')
   const [holidayThroughYear, setHolidayThroughYear] = useState(0)
 
   useEffect(() => {
@@ -102,6 +103,7 @@ function CaseFormPage() {
         setBudget(wanFromBudget(draft.budget ?? 0))
         setIntakePhotoCount(intake.photoIds.length)
         setIntakeReferenceCount(intake.referencePhotoIds.length)
+        setIntakeMeeting(intake.meetingOn ? meetingText(intake) : '')
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [intakeId])
@@ -231,7 +233,7 @@ function CaseFormPage() {
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
-        {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}；建立後對方就不能再修改需求調查。</p>}
+        {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />

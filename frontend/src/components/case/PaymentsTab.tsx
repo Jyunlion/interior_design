@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, triggerName, triggerSettingLabel, unmetTriggerText } from '../../lib/billingTrigger.ts'
-import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -520,7 +520,7 @@ function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequ
           先不請款
         </button>
         <button type="button" className="button button--primary" disabled={disabled} onClick={onAnyway}>
-          仍要請款 {formatMoney(milestone.amount)}
+          仍要請款 {unbrokenMoney(milestone.amount)}
         </button>
       </ActionBar>
     )
@@ -529,7 +529,7 @@ function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequ
   return (
     <ActionBar status={status || undefined} statusTone={unpaid ? 'due' : 'done'}>
       <button type="button" className="button button--primary" disabled={disabled} onClick={onRequest}>
-        請款：{milestone.name} {formatMoney(milestone.amount)}
+        請款：{milestone.name} {unbrokenMoney(milestone.amount)}
       </button>
     </ActionBar>
   )

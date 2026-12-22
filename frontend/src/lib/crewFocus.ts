@@ -1,0 +1,166 @@
+import type { ShareCrew } from '../api/types.ts'
+import { crewClaimable, openReturnedClaims } from './crewClaims.ts'
+import { crewReviewState } from './crewDoneReview.ts'
+import { crewPayAckPending } from './crewPay.ts'
+import { missingPhotoItems } from './photoLists.ts'
+
+export type CrewFocus = 'confirm' | 'drawing' | 'pay' | 'go' | 'labor' | 'finish' | 'rework' | 'leftover' | 'punch' | 'photos' | 'returned' | 'claim' | 'wait'
+
+export type CrewBlock =
+  | 'holds'
+  | 'rescheduleNotice'
+  | 'signer'
+  | 'confirm'
+  | 'reschedule'
+  | 'drawingUpdates'
+  | 'pay'
+  | 'go'
+  | 'labor'
+  | 'laborToday'
+  | 'finish'
+  | 'issueEntry'
+  | 'rework'
+  | 'done'
+  | 'photos'
+  | 'handoffs'
+  | 'rules'
+  | 'drawings'
+  | 'punch'
+  | 'selections'
+  | 'work'
+  | 'materials'
+  | 'returned'
+  | 'extraPay'
+  | 'claimNow'
+  | 'claims'
+  | 'doneReport'
+  | 'issues'
+  | 'requests'
+  | 'otherDrawings'
+  | 'neighbors'
+  | 'entryRecord'
+  | 'calendar'
+  | 'map'
+
+export function hasStarted(crew: Pick<ShareCrew, 'confirmedAt' | 'doneAt' | 'startsOn'>, today: string): boolean {
+  return !crew.doneAt && crew.confirmedAt !== null && crew.startsOn <= today
+}
+
+export function punchWaiting(crew: Pick<ShareCrew, 'punchItems'>): boolean {
+  return (crew.punchItems ?? []).some((item) => !item.fixReport)
+}
+
+function doneFocus(crew: ShareCrew): CrewFocus {
+  const review = crewReviewState(crew)
+  if (review === 'rework') {
+    return 'rework'
+  }
+  if (crew.unfinished.length > 0) {
+    return 'leftover'
+  }
+  if (punchWaiting(crew)) {
+    return 'punch'
+  }
+  if (review === 'pending' && missingPhotoItems(crew.photoItems ?? []).length > 0) {
+    return 'photos'
+  }
+  if (openReturnedClaims(crew.claims ?? []).length > 0) {
+    return 'returned'
+  }
+  return review === 'confirmed' && crewClaimable(crew) > 0 ? 'claim' : 'wait'
+}
+
+export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
+  if (crew.doneAt) {
+    return doneFocus(crew)
+  }
+  if (!crew.confirmedAt) {
+    return 'confirm'
+  }
+  if ((crew.drawingUpdates ?? []).length > 0) {
+    return 'drawing'
+  }
+  if (hasStarted(crew, today)) {
+    const unreportedToday = crew.labor && !crew.labor.days.some((day) => day.workOn === today)
+    return unreportedToday && today <= crew.endsOn ? 'labor' : 'finish'
+  }
+  return crewPayAckPending(crew) ? 'pay' : 'go'
+}
+
+function waitingForPay(crew: Pick<ShareCrew, 'claims'>): boolean {
+  return (crew.claims ?? []).some((claim) => claim.status === 'pending' || claim.status === 'recorded')
+}
+
+export function doneWaitText(crew: ShareCrew): string {
+  if (crewReviewState(crew) === 'pending') {
+    return '等設計師確認，現在不用做什麼'
+  }
+  return waitingForPay(crew) ? '請款已送出，等設計師付款' : ''
+}
+
+const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
+  confirm: ['confirm', 'reschedule'],
+  drawing: ['drawingUpdates'],
+  pay: ['entryRecord', 'pay'],
+  go: ['go', 'entryRecord'],
+  labor: ['labor', 'finish', 'issueEntry', 'issues'],
+  finish: ['laborToday', 'finish', 'issueEntry', 'issues'],
+  rework: ['rework'],
+  leftover: ['done'],
+  punch: ['punch'],
+  photos: ['photos'],
+  returned: ['returned', 'claims'],
+  claim: ['done', 'claimNow'],
+  wait: ['done'],
+}
+
+const usualOrder: CrewBlock[] = [
+  'done',
+  'drawingUpdates',
+  'photos',
+  'handoffs',
+  'rules',
+  'drawings',
+  'punch',
+  'selections',
+  'work',
+  'materials',
+  'returned',
+  'extraPay',
+  'pay',
+  'laborToday',
+  'labor',
+  'claims',
+  'doneReport',
+  'issueEntry',
+  'issues',
+  'requests',
+  'otherDrawings',
+  'neighbors',
+  'map',
+  'entryRecord',
+  'calendar',
+  'reschedule',
+  'finish',
+]
+
+const nothingToSign: CrewFocus[] = ['go', 'wait']
+
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean }
+
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending }: LayoutOptions): CrewBlock[] {
+  const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
+  const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
+  const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
+  return [...focusBlocks[focus], ...working, ...planning, ...money]
+}
+
+export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {
+  const main = mainBlocks(focus, options)
+  const rest = usualOrder.filter((block) => !main.includes(block))
+  const top: CrewBlock[] = ['holds', 'rescheduleNotice']
+  if (!options.nameKnown) {
+    return [...top, 'signer', ...main, ...rest]
+  }
+  return nothingToSign.includes(focus) ? [...top, ...main, ...rest, 'signer'] : [...top, ...main, 'signer', ...rest]
+}

@@ -87,6 +87,7 @@ const focusEmpty: Record<TodayFocus, string> = {
   selectionsToRedo: '目前沒有業主都不喜歡、要補選項的選材。',
   selectionsToPrice: '目前沒有還沒開變更單的選材價差。',
   changeDrafts: '目前沒有還沒傳給業主的變更單草稿。',
+  quoteCredit: '目前沒有因為設計費折抵變了而不能簽的報價。',
   delayRisk: '目前沒有可能延誤的案件。',
   crewReadiness: '接下來 7 天進場的工班沒有缺東西。',
   warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',

@@ -7,6 +7,7 @@ import { monthDay } from '../../lib/moneyLineState.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import LaborStepper from './LaborStepper.tsx'
+import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -14,7 +15,7 @@ function reportedOn(labor: ShareCrewLabor, workOn: string) {
   return labor.days.find((day) => day.workOn === workOn)
 }
 
-function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+function CrewLabor({ token, crew, main = true, onUpdated }: UpdateProps & { crew: ShareCrew; main?: boolean }) {
   const labor = crew.labor
   const today = todayInTaipei()
   const reportDates = laborReportDates(today, crew.startsOn)
@@ -60,15 +61,8 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
     }
   }
 
-  return (
-    <section className="stack card crew-labor no-print" aria-label="出工回報">
-      <div className="row">
-        <h2>出工回報</h2>
-        <span className="muted">點工 每工 {unbrokenMoney(labor.dayRate)}</span>
-      </div>
-      <p className="crew-labor__total">
-        已出工 {totals.days} 天・共 <strong>{totals.workerDays}</strong> 工・應計 <strong>{unbrokenMoney(totals.payable)}</strong>
-      </p>
+  const body = (
+    <>
       {reportDates.length === 0 ? (
         !reportedDone && <p className="hint">進場日 {monthDay(crew.startsOn)} 起才能回報出工。</p>
       ) : (
@@ -97,6 +91,9 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
           <p className="hint">一人做一天算一工。報錯可以重報；更早的日子請 LINE 設計師改。</p>
         </form>
       )}
+      <p className="crew-labor__total">
+        已出工 {totals.days} 天・共 <strong>{totals.workerDays}</strong> 工・應計 <strong>{unbrokenMoney(totals.payable)}</strong>
+      </p>
       {labor.days.length > 0 && (
         <ul className="group crew-labor__days" aria-label="已回報的出工">
           {labor.days.map((day) => (
@@ -109,6 +106,22 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
           ))}
         </ul>
       )}
+    </>
+  )
+  if (!main) {
+    return (
+      <ShareFold id="crew-labor-title" title="出工回報" meta={`共 ${totals.workerDays} 工・應計 ${unbrokenMoney(totals.payable)}`} className="crew-labor no-print">
+        {body}
+      </ShareFold>
+    )
+  }
+  return (
+    <section className="stack card crew-labor no-print" aria-label="出工回報">
+      <div className="row">
+        <h2>出工回報</h2>
+        <span className="muted">點工 每工 {unbrokenMoney(labor.dayRate)}</span>
+      </div>
+      {body}
     </section>
   )
 }
