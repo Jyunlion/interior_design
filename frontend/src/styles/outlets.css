@@ -81,16 +81,6 @@
   margin: 0;
 }
 
-.outlet-update h3,
-.outlet-update p {
-  margin: 0;
-}
-
-.outlet-update ul {
-  margin: 0;
-  padding-left: 1.2em;
-}
-
 .outlet-kinds__title {
   margin: 0 0 -4px;
   color: var(--muted);

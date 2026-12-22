@@ -16,6 +16,7 @@ import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
 import CrewDrawingUpdates from './CrewDrawingUpdates.tsx'
+import CrewContentUpdate from './CrewContentUpdate.tsx'
 import CrewDrawings, { OwnDrawings, SeenDrawings } from './CrewDrawings.tsx'
 import CrewDone, { CrewDoneReport, type FinishTone } from './CrewDone.tsx'
 import CrewHolds from './CrewHolds.tsx'
@@ -237,6 +238,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     ),
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
+    contentUpdate: crew.contentUpdate && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
     pay: <CrewPayAck {...page} main={focus === 'pay'} />,
     go: focus === 'go' && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={focus === 'labor'} />,
@@ -264,7 +266,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
         <SeenDrawings crew={crew} />
       </>
     ),
-    outlets: <CrewOutlets token={token} outlets={crew.outlets} onUpdated={onUpdated} />,
+    outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
     punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={focus !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
     work: <CrewWork trade={crew.trade} work={crew.work} done={done ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />,
@@ -285,7 +287,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), outletsChanged: Boolean(crew.outlets?.previous) }).map((block) => (
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

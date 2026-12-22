@@ -12,6 +12,11 @@ export function readinessOf(summary: CaseSummary | undefined, assignmentId: numb
   return summary?.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
 }
 
+export function withoutDrawingUpdates(readiness: CrewReadiness | undefined): CrewReadiness | undefined {
+  const gaps = (readiness?.gaps ?? []).filter((gap) => gap.kind !== 'drawing_update')
+  return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
+}
+
 export function startsSoon(startsOn: string, today: string): boolean {
   return startsOn <= addDays(today, readinessWindowDays)
 }

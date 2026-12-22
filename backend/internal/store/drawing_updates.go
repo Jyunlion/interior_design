@@ -219,18 +219,10 @@ func (d revisedDrawing) affects(trade string) bool {
 }
 
 func (status CrewDrawingStatus) needsReminder(today string) bool {
-	working := status.StartsOn <= today
-	if !status.rework && status.endsOn < shiftDate(today, -overdueCrewReportDays) {
+	if !crewNeedsReminder(status.StartsOn, status.endsOn, status.rework, today) {
 		return false
 	}
-	switch status.State {
-	case DrawingWaiting:
-		return status.StartsOn <= shiftDate(today, CrewReadinessWithinDays)
-	case DrawingUnopened:
-		return working
-	default:
-		return false
-	}
+	return status.State == DrawingWaiting || (status.State == DrawingUnopened && status.StartsOn <= today)
 }
 
 func unseenDrawings(statuses []CrewDrawingStatus, today string) []UnseenDrawing {

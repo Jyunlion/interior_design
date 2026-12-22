@@ -155,7 +155,7 @@ var frontendInputTypes = map[string]any{
 	"OutletsInput":               store.OutletsInput{},
 	"OutletAdditionInput":        store.OutletAddition{},
 	"ConfirmOutletsInput":        confirmOutletsRequest{},
-	"CrewOutletsSeenInput":       crewOutletsSeenRequest{},
+	"CrewChangesSeenInput":       crewChangesSeenRequest{},
 	"EstimateInput":              store.EstimateInput{},
 	"EstimateLineInput":          store.EstimateLine{},
 }

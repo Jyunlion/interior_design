@@ -53,13 +53,31 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	insurance, err := a.crewInsuranceOf(r.Context(), assignments)
-	respond(w, http.StatusOK, withNextTrades(assignments, insurance), err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	drawings, err := a.store.CrewDrawingStatuses(r.Context(), id)
+	respond(w, http.StatusOK, withDrawingUpdates(withNextTrades(assignments, insurance), drawings), err)
 }
 
 type caseCrewAssignment struct {
 	store.CrewAssignment
 	NextTrade *nextTradeNotice               `json:"nextTrade"`
 	Insurance *store.CrewAssignmentInsurance `json:"insurance,omitempty"`
+
+	DrawingUpdates []store.CrewDrawingStatus `json:"drawingUpdates,omitempty"`
+}
+
+func withDrawingUpdates(entries []caseCrewAssignment, drawings []store.CrewDrawingStatus) []caseCrewAssignment {
+	for i := range entries {
+		for _, drawing := range drawings {
+			if drawing.AssignmentID == entries[i].ID && drawing.State == store.DrawingWaiting {
+				entries[i].DrawingUpdates = append(entries[i].DrawingUpdates, drawing)
+			}
+		}
+	}
+	return entries
 }
 
 func withNextTrades(assignments []store.CrewAssignment, insurance map[int64]store.CrewAssignmentInsurance) []caseCrewAssignment {
