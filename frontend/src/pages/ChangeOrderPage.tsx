@@ -77,6 +77,7 @@ function ChangeOrderPage() {
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [removing, setRemoving] = useState(false)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const editor = useRef<LineItemsEditorHandle>(null)
@@ -88,7 +89,7 @@ function ChangeOrderPage() {
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
   const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
-  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
+  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && !removing && (orderId === null || order !== null))
 
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
@@ -265,9 +266,16 @@ function ChangeOrderPage() {
   }
 
   async function remove() {
-    if (order) {
+    if (!order) {
+      return
+    }
+    setRemoving(true)
+    try {
       await api.deleteChangeOrder(order.id)
       navigate(backTo, { replace: true })
+    } catch (failure) {
+      setRemoving(false)
+      throw failure
     }
   }
 
