@@ -102,7 +102,7 @@ type photosWaiting struct {
 	Names        []string `json:"names"`
 }
 
-const upcomingWorkColumn = `
+var upcomingWorkColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
 		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.starts_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
 		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ka.starts_on, 'endsOn', ka.ends_on,
@@ -125,7 +125,7 @@ const upcomingWorkColumn = `
 		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ka.starts_on, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
 			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
-		'photosWaiting',` + photosWaitingColumn + `)
+		'photosWaiting',` + photosWaitingOf("cases.id") + `)
 	END`
 
 func crewReadinessUntil(scope caseScope, today string) string {
@@ -270,13 +270,17 @@ func precedingTradeGaps(crew upcomingWorkCrew, crews []upcomingWorkCrew, today s
 	return gaps
 }
 
+func (missing photosWaiting) dueBefore(crewID int64, trade, startsOn, today string) bool {
+	if missing.AssignmentID == crewID || missing.StartsOn >= startsOn || !domain.CoversConcealedWork(trade, missing.Trade) {
+		return false
+	}
+	return missing.Done || missing.EndsOn <= today || startsOn <= shiftDate(today, photosDueBeforeCrewDays)
+}
+
 func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, missing := range waiting {
-		if missing.AssignmentID == crew.ID || missing.StartsOn >= crew.StartsOn || !domain.CoversConcealedWork(crew.Trade, missing.Trade) {
-			continue
-		}
-		if missing.Done || missing.EndsOn <= today || crew.StartsOn <= shiftDate(today, photosDueBeforeCrewDays) {
+		if missing.dueBefore(crew.ID, crew.Trade, crew.StartsOn, today) {
 			gaps = append(gaps, ReadinessGap{Kind: GapPhotos, ID: missing.AssignmentID, Trade: missing.Trade, Names: missing.Names})
 		}
 	}

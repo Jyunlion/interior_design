@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -26,8 +27,8 @@ func TestNextTradeIsEarliestUnfinishedStartAfterTheDoneTradeEnds(t *testing.T) {
 	carpentry.CrewName = "阿明"
 
 	got := nextTrade(plumbing, []store.CrewAssignment{airCon, painting, plumbing, overlapping, sameDayEnd, finished, carpentry, otherCase})
-	want := nextTradeNotice{AssignmentID: 6, Trade: "木作", CrewName: "阿明", StartsOn: "2026-12-12", DoneTrade: "水電", DoneOn: "2026-12-10"}
-	if got == nil || *got != want {
+	want := nextTradeNotice{AssignmentID: 6, Trade: "木作", CrewName: "阿明", StartsOn: "2026-12-12", DoneTrade: "水電", DoneOn: "2026-12-10", DoneAssignmentID: 1, DoneCrewName: "師傅"}
+	if got == nil || !reflect.DeepEqual(*got, want) {
 		t.Fatalf("next trade: got %+v want %+v", got, want)
 	}
 }
@@ -82,8 +83,8 @@ func TestDoneCrewOffersNextTradeOnScheduleAndActivity(t *testing.T) {
 		byID[entry.ID] = entry
 	}
 	doneOn := byID[plumbing.ID].DoneAt.In(taipei).Format(time.DateOnly)
-	want := nextTradeNotice{AssignmentID: carpentry.ID, Trade: "木作", CrewName: "阿明", StartsOn: "2026-12-12", DoneTrade: "水電", DoneOn: doneOn}
-	if got := byID[plumbing.ID].NextTrade; got == nil || *got != want {
+	want := nextTradeNotice{AssignmentID: carpentry.ID, Trade: "木作", CrewName: "阿明", StartsOn: "2026-12-12", DoneTrade: "水電", DoneOn: doneOn, DoneAssignmentID: plumbing.ID, DoneCrewName: "阿德"}
+	if got := byID[plumbing.ID].NextTrade; got == nil || !reflect.DeepEqual(*got, want) {
 		t.Fatalf("plumbing next trade: got %+v want %+v", got, want)
 	}
 	if byID[carpentry.ID].NextTrade != nil || byID[painting.ID].NextTrade != nil {
@@ -96,7 +97,7 @@ func TestDoneCrewOffersNextTradeOnScheduleAndActivity(t *testing.T) {
 	for _, entry := range activity {
 		notices[entry.Title] = entry.NextTrade
 	}
-	if got := notices["水電完工"]; len(activity) != 2 || got == nil || *got != want {
+	if got := notices["水電完工"]; len(activity) != 2 || got == nil || !reflect.DeepEqual(*got, want) {
 		t.Fatalf("activity next trade: %+v", activity)
 	}
 	if notices["油漆完工"] != nil {

@@ -12,8 +12,10 @@ import {
   pastReworkRequest,
 } from '../../lib/crewDoneReview.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
+import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -118,7 +120,7 @@ function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignmen
 
 function CrewDoneReview({ assignment, run }: Props) {
   const [reworking, setReworking] = useState(false)
-  const [askingPunch, setAskingPunch] = useState(false)
+  const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
@@ -134,18 +136,41 @@ function CrewDoneReview({ assignment, run }: Props) {
 
   const punchText = openPunchConfirmText(assignment.openPunchItems)
 
-  function askConfirm() {
+  const missingPhotos = missingPhotoItems(assignment.photoItems ?? [])
+  const askingPhotos = asking === 'photos' && missingPhotos.length > 0
+  const askingPunch = asking === 'punch'
+
+  function ask(question: 'photos' | 'punch') {
+    setReply(null)
+    setReworking(false)
+    setAsking(question)
+  }
+
+  function confirmUnlessPunch() {
     if (punchText) {
-      setReply(null)
-      setReworking(false)
-      setAskingPunch(true)
+      ask('punch')
       return
     }
     void confirm()
   }
 
+  function askConfirm() {
+    if (missingPhotos.length > 0) {
+      ask('photos')
+      return
+    }
+    confirmUnlessPunch()
+  }
+
+  function photosWaived() {
+    if (punchText) {
+      void run(() => Promise.resolve())
+    }
+    confirmUnlessPunch()
+  }
+
   async function confirm() {
-    setAskingPunch(false)
+    setAsking(null)
     if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))) {
       setReworking(false)
       await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
@@ -189,10 +214,21 @@ function CrewDoneReview({ assignment, run }: Props) {
         </>
       )}
       {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
-      {askingPunch && state !== 'confirmed' && (
-        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAskingPunch(false)} onConfirm={() => void confirm()} />
+      {askingPhotos && state !== 'confirmed' && (
+        <MissingPhotosAsk
+          crew={assignment}
+          items={missingPhotos}
+          proceedLabel="仍要確認完工"
+          cancelLabel="先不確認"
+          onProceed={confirmUnlessPunch}
+          onWaived={photosWaived}
+          onCancel={() => setAsking(null)}
+        />
       )}
-      {state !== 'confirmed' && !askingPunch && (
+      {askingPunch && state !== 'confirmed' && (
+        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAsking(null)} onConfirm={() => void confirm()} />
+      )}
+      {state !== 'confirmed' && !askingPhotos && !askingPunch && (
         <div className="button-row">
           <button type="button" className="button button--primary button--small" onClick={askConfirm}>
             確認完工

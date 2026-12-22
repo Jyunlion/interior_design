@@ -166,7 +166,7 @@ function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boole
       )}
       {activity.nextTrade && (
         <div className="activity-next">
-          <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />
+          <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} caseId={activity.caseId} />
         </div>
       )}
     </>

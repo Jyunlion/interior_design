@@ -40,6 +40,29 @@ function takePhoto(name: string) {
 describe('CrewPhotoList', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('shows the count in the entry card before the date is confirmed and opens the list from there', async () => {
+    stubServer()
+    render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, confirmedBy: '' }} address="" onUpdated={() => {}} />)
+    const entry = screen.getByRole('region', { name: '進場資訊' })
+    const count = within(entry).getByRole('button', { name: '封起來前要拍照 2 項' })
+    const list = screen.getByText('還差 2 項').closest('details')
+    expect(list).not.toHaveAttribute('open')
+    fireEvent.click(count)
+    expect(list).toHaveAttribute('open')
+    takePhoto('給水管走向')
+    expect(await within(entry).findByRole('button', { name: '封起來前要拍照 2 項，還差 1 項' })).toBeInTheDocument()
+    takePhoto('試壓表')
+    await waitFor(() => expect(within(entry).queryByRole('button', { name: /封起來前/ })).toBeNull())
+  })
+
+  it('tells the covering crew to wait only while photos of the work below are missing', () => {
+    const covering = (coverHolds?: ShareCrew['coverHolds']) => <CrewView token="abc" crew={{ ...base, trade: '磁磚', photoItems: [], coverHolds }} address="" onUpdated={() => {}} />
+    const { rerender } = render(covering([{ trade: '防水', names: ['防水層與轉角', '試水水位'] }]))
+    expect(screen.getByRole('region', { name: '先別蓋上去，等設計師通知' })).toHaveTextContent('防水還沒拍照：防水層與轉角、試水水位')
+    rerender(covering())
+    expect(screen.queryByText('先別蓋上去，等設計師通知')).toBeNull()
+  })
+
   it('takes a photo per item, lets the crew take it back, and reports done without asking once all are there', async () => {
     const calls = stubServer()
     render(<Harness />)
