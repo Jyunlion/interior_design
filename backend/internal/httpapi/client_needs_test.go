@@ -361,3 +361,22 @@ func TestNeedsAreExportedAndDeletedWithTheCase(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/needs", caseID), nil, http.StatusNotFound, nil)
 }
+
+func TestFactsAboutTheHomeAreSharedButNeverPlanned(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newNeedsCase(t)
+	token := tc.sentNeeds(caseID, needInput("全室", "家裡有養貓", store.NeedFact), needInput("客廳", "貓跳台", store.NeedMust))
+	cat, tower := tc.needNamed(caseID, "家裡有養貓"), tc.needNamed(caseID, "貓跳台")
+	tc.setNeedStatus(cat.ID, store.NeedStatusInput{Status: store.NeedPlanned}, http.StatusConflict)
+	view := tc.anonymous().shareView(token)
+	if len(view.Needs.Lines) != 2 || view.Needs.Lines[0].Priority != store.NeedFact {
+		t.Fatalf("client sees %+v", view.Needs)
+	}
+	tc.confirmNeeds(token, store.NeedsReply{Seen: view.Needs.Seen, Added: []store.NeedAddition{{Text: "有養狗", Priority: store.NeedFact}}}, http.StatusBadRequest)
+
+	tc.setNeedStatus(tower.ID, store.NeedStatusInput{Status: store.NeedSkipped, Reason: "太佔空間"}, http.StatusOK)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/needs/%d", tower.ID), needInput("客廳", "已經有貓跳台", store.NeedFact), http.StatusOK, nil)
+	if fact := tc.needNamed(caseID, "已經有貓跳台"); fact.Status != store.NeedOpen || fact.SkipReason != "" {
+		t.Fatalf("a need turned into a fact = %+v", fact)
+	}
+}

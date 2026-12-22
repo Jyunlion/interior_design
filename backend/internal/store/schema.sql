@@ -1508,3 +1508,10 @@ ALTER TABLE case_need_lists ADD COLUMN IF NOT EXISTS unsent BOOLEAN NOT NULL DEF
 ALTER TABLE case_outlet_lists ADD COLUMN IF NOT EXISTS sent_lines TEXT;
 ALTER TABLE case_outlet_lists ADD COLUMN IF NOT EXISTS unsent BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE crew_content_views ADD COLUMN IF NOT EXISTS done TEXT NOT NULL DEFAULT '';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS lead_days INTEGER;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS from_selections BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE change_orders o SET from_selections = TRUE
+WHERE NOT o.from_selections AND o.status = 'draft'
+  AND (EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id)
+    OR EXISTS (SELECT 1 FROM selection_take_backs t WHERE t.change_order_id = o.id));

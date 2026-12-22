@@ -42,5 +42,36 @@ export function whyNoDecideDay({ source, crewSupplied, trade, crewStartsOn }: Se
   if (!trade) {
     return '沒設工種'
   }
-  return crewStartsOn ? '材料庫沒填交期' : `還沒排${trade}進場`
+  return crewStartsOn ? '還沒填交期' : `還沒排${trade}進場`
+}
+
+export const leadTimeChoices = [
+  { days: 0, label: '現貨' },
+  { days: 7, label: '1 週' },
+  { days: 14, label: '2 週' },
+  { days: 28, label: '4 週' },
+] as const
+
+const usualDaysToDecide = 7
+
+export function missesOnlyLeadTime({ by, ruleDay, source, crewSupplied, crewStartsOn }: SelectionDecision): boolean {
+  return !by && !ruleDay && source !== 'cleared' && !crewSupplied && Boolean(crewStartsOn)
+}
+
+export function suggestedDecideDay(decision: Pick<SelectionDecision, 'ruleDay' | 'crewStartsOn'> | null | undefined, today: string): string {
+  if (decision?.ruleDay && decision.ruleDay >= today) {
+    return decision.ruleDay
+  }
+  const usual = addDays(today, usualDaysToDecide)
+  const latest = decision?.crewStartsOn ? addDays(decision.crewStartsOn, -soonDays) : usual
+  const day = latest < usual ? latest : usual
+  return day < today ? today : day
+}
+
+export function groupsWithoutDay(groups: SelectionGroup[]): SelectionGroup[] {
+  return groups.filter(({ options: [{ decision }] }) => decision && !decision.by && decision.source !== 'cleared' && !decision.crewSupplied)
+}
+
+export function sharedDecideDay(groups: SelectionGroup[], today: string): string {
+  return groups.map((group) => suggestedDecideDay(group.options[0].decision, today)).sort()[0] ?? today
 }

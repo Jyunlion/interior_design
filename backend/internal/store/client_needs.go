@@ -15,6 +15,7 @@ const (
 	NeedMust     NeedPriority = "must"
 	NeedWant     NeedPriority = "want"
 	NeedIfBudget NeedPriority = "budget"
+	NeedFact     NeedPriority = "fact"
 )
 
 type NeedStatus string
@@ -100,7 +101,7 @@ type NeedList struct {
 type ClientNeeds = clientListView[NeedLine]
 
 func validNeedPriority(priority NeedPriority) bool {
-	return priority == NeedMust || priority == NeedWant || priority == NeedIfBudget
+	return priority == NeedMust || priority == NeedWant || priority == NeedIfBudget || priority == NeedFact
 }
 
 func (input NeedInput) normalized() (NeedInput, error) {

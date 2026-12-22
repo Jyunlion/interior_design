@@ -8,12 +8,13 @@ type Props = {
   value: NeedAdditionInput
   spaces: string[]
   textLabel: string
+  priorities?: typeof needPriorities
   placeholder?: string
   textRef?: Ref<HTMLInputElement>
   onChange: (value: NeedAdditionInput) => void
 }
 
-function NeedFields({ value, spaces, textLabel, placeholder, textRef, onChange }: Props) {
+function NeedFields({ value, spaces, textLabel, priorities = needPriorities, placeholder, textRef, onChange }: Props) {
   const titleId = useId()
 
   return (
@@ -27,8 +28,8 @@ function NeedFields({ value, spaces, textLabel, placeholder, textRef, onChange }
         <span id={titleId} className="visually-hidden">
           重要程度
         </span>
-        <div className="segmented segmented--4" role="group" aria-labelledby={titleId}>
-          {needPriorities.map(({ key, label }) => (
+        <div className={`segmented segmented--4${priorities.length > 3 ? ' segmented--pairs' : ''}`} role="group" aria-labelledby={titleId}>
+          {priorities.map(({ key, label }) => (
             <button
               key={key}
               type="button"

@@ -377,7 +377,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     <ItemSpaceField
                       itemKey={item.key}
                       value={item.space ?? ''}
-                      choices={itemSpaceChoices(items.filter((other) => other.key !== item.key).map((other) => other.space), [...rooms, ...needSpaces])}
+                      choices={itemSpaceChoices(items, item.key, [...rooms, ...needSpaces])}
                       onChange={(space) => update(item.key, { space })}
                     />
                     <div className="grid-2">

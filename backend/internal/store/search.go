@@ -218,7 +218,7 @@ var searchSources = []searchSource{
 	},
 	{
 		kind: SearchNeed, from: `client_needs n JOIN cases c ON c.id = n.case_id`, id: `n.id`, title: `n.text`, cased: true,
-		body: `concat_ws(E'\n', n.space, NULLIF(n.client_note, ''), NULLIF(n.skip_reason, ''))`, sortAt: `n.created_at`, status: `n.status`,
+		body: `concat_ws(E'\n', n.space, NULLIF(n.client_note, ''), NULLIF(n.skip_reason, ''))`, sortAt: `n.created_at`, status: `CASE WHEN n.priority = '` + string(NeedFact) + `' THEN '' ELSE n.status END`,
 	},
 	{
 		kind: SearchOutlet, from: `case_outlets o JOIN cases c ON c.id = o.case_id`, id: `o.id`, cased: true,

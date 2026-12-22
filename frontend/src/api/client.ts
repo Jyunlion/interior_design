@@ -67,7 +67,9 @@ import type {
   MonthlyReport,
   ShareView,
   ShareClosing,
+  NewSelectionInput,
   Selection,
+  SelectionDecision,
   SelectionInput,
   SelectionTradeInput,
   Todo,
@@ -192,7 +194,7 @@ import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionAnswers, SelectionsReminder, SelectionTakeBack, SelectionTakeBackInput } from './types.ts'
 import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
-import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, newSelectionInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -599,7 +601,9 @@ export const api = {
   createDepositExpense: (id: number, input: ExpenseInput) => request<Deposit>('POST', `/deposits/${id}/expense`, expenseInput(input)),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
   listSelectionTakeBacks: (caseId: number) => request<SelectionTakeBack[]>('GET', `/cases/${caseId}/selection-take-backs`),
-  createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
+  createSelection: (caseId: number, input: NewSelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, newSelectionInput(input)),
+  previewSelectionDecision: (caseId: number, planned: Pick<SelectionInput, 'location' | 'item' | 'spec' | 'trade'>, leadDays?: number) =>
+    request<SelectionDecision>('GET', `/cases/${caseId}/selection-decision?${new URLSearchParams({ location: planned.location, item: planned.item, spec: planned.spec, trade: planned.trade, leadDays: String(leadDays ?? '') })}`),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
   setSelectionTrade: (id: number, input: SelectionTradeInput) => request<Selection>('PUT', `/selections/${id}/trade`, selectionTradeInput(input)),
   deleteSelection: (id: number) => request<void>('DELETE', `/selections/${id}`),
@@ -612,7 +616,7 @@ export const api = {
   setSelectionsCrewSupplied: (caseId: number, selectionIds: number[], supplied: boolean) =>
     request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
   setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
-  setSelectionDecideBy: (id: number, decideBy: string | null) => request<void>('PUT', `/selections/${id}/decide-by`, selectionDecideByInput({ decideBy })),
+  setSelectionDecideBy: (id: number, decideBy: string | null, leadDays?: number) => request<void>('PUT', `/selections/${id}/decide-by`, selectionDecideByInput({ decideBy, leadDays })),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>

@@ -42,8 +42,19 @@ describe('needs list', () => {
     expect(needsProgressText([need(2, { status: 'planned' })])).toBe('共 1 項，處理了 1 項，「一定要」都處理了')
   })
 
-  it('offers used spaces first, then measured rooms, without repeats', () => {
-    expect(spaceChoices(['書房', '書房'], ['主臥', '和室']).slice(0, 4)).toEqual(['書房', '主臥', '和室', '客廳'])
+  it('offers measured rooms first and typed spaces last, in an order that using them does not change', () => {
+    const before = spaceChoices([], ['主臥', '和室'])
+    expect(before.slice(0, 3)).toEqual(['主臥', '和室', '客廳'])
+    expect(spaceChoices(['廚房', '和室'], ['主臥', '和室'])).toEqual(before)
+    expect(spaceChoices(['書房', '廚房', '書房'], ['主臥', '和室'])).toEqual([...before, '書房'])
+  })
+
+  it('counts facts about the home apart from what has to be handled', () => {
+    const cat = need(9, { text: '家裡有養貓', priority: 'fact' })
+    expect(unsettledMusts([cat])).toEqual([])
+    expect(needsProgressText([cat, need(1), need(2, { status: 'planned' })])).toBe('共 2 項，處理了 1 項，「一定要」還有 1 項沒處理（另有家裡狀況 1 項）')
+    expect(needsProgressText([cat])).toBe('家裡狀況 1 項')
+    expect(needChanges([line(1)], [line(1, { priority: 'fact' })])).toEqual(['「客廳：大收納櫃」從「一定要」改成「家裡狀況」'])
   })
 
   it('tells the client whether this is a first look or an update', () => {
