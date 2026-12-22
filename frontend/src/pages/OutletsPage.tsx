@@ -4,6 +4,7 @@ import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.t
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
 import OutletCopy from '../components/OutletCopy.tsx'
+import OutletQuoteCard from '../components/OutletQuoteCard.tsx'
 import OutletRow from '../components/OutletRow.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
 import { spaceChoices } from '../lib/clientList.ts'
@@ -27,7 +28,12 @@ function OutletsPage() {
       changesSince={outletChanges}
       message={outletsMessage}
       reminder={outletsReminderMessage}
-      imports={(list, run) => <OutletCopy caseId={caseId} outlets={list.outlets} onAdd={add(run)} />}
+      imports={(list, run) => (
+        <>
+          <OutletQuoteCard caseId={caseId} outlets={list.outlets} />
+          <OutletCopy caseId={caseId} outlets={list.outlets} onAdd={add(run)} />
+        </>
+      )}
       composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
       addLabel="加開關或插座"
       foldsComposer

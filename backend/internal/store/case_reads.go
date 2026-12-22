@@ -119,10 +119,10 @@ func (r *caseReads) itemsOf(ctx context.Context, q queryer, kind ownerKind) (map
 	if r.items == nil {
 		items := map[ownerKind]map[int64][]domain.LineItem{ownerQuote: {}, ownerChangeOrder: {}}
 		err := eachRow(ctx, q, "case line items",
-			`SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space
+			`SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count
 			 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)
 			 UNION ALL
-			 SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space
+			 SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count
 			 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)
 			 ORDER BY owner_kind, owner_id, position`, []any{ownerQuote, r.caseID, ownerChangeOrder, r.caseID},
 			func(row rowScanner) error {
@@ -130,7 +130,7 @@ func (r *caseReads) itemsOf(ctx context.Context, q queryer, kind ownerKind) (map
 				var ownerID int64
 				var position int
 				var item domain.LineItem
-				if err := row.Scan(&kind, &ownerID, &position, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.Space); err != nil {
+				if err := row.Scan(&kind, &ownerID, &position, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.Space, &item.OutletKind, &item.OutletCount); err != nil {
 					return err
 				}
 				items[kind][ownerID] = append(items[kind][ownerID], item)

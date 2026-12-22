@@ -17,6 +17,8 @@ type LineItem struct {
 	UnitCost      int64  `json:"unitCost,omitempty"`
 	SelectionID   int64  `json:"selectionId,omitempty"`
 	Space         string `json:"space,omitempty"`
+	OutletKind    string `json:"outletKind,omitempty"`
+	OutletCount   int64  `json:"outletCount,omitempty"`
 }
 
 func (item LineItem) Amount() int64 {

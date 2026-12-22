@@ -113,7 +113,7 @@ const (
 )
 
 var commonDeniedKeys = []string{
-	"unitCost", "targetMarginPercent", "areaCheck", "margins", "margin", "uncostedCrews",
+	"unitCost", "outletKind", "outletCount", "targetMarginPercent", "areaCheck", "margins", "margin", "uncostedCrews",
 	"expenses", "expenseTotal", "expenseId", "expenseIds", "unpaidExpenses",
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
@@ -171,7 +171,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
 			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB, canaryStandardA, canaryStandardB, canaryRoom,
 		},
-		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
+		allowedKeys: []string{"unitCost", "outletKind", "outletCount", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
 	},
 }
@@ -305,7 +305,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var quote store.Quote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &quote)
 	costed := item("水電", "全室配線", "式", 1000, 400000)
-	costed["unitCost"], costed["space"] = 271828, value(canaryRoom)
+	costed["unitCost"], costed["space"], costed["outletKind"], costed["outletCount"] = 271828, value(canaryRoom), "雙插", 12
 	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{costed, item("木作", "系統櫃", "式", 1000, 600000)}}, http.StatusOK, &quote)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
 	tc.remindQuote(quote.ID, http.StatusOK)

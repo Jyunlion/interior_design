@@ -496,10 +496,10 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source Q
 	}
 	if source.WithApprovedChanges {
 		scope, err := loadFinalScope(ctx, tx, sourceCaseID, source.FromQuoteID)
-		return scope.items, scope.quoteID, err
+		return withoutOutletSource(scope.items), scope.quoteID, err
 	}
 	items, err := loadItems(ctx, tx, ownerQuote, source.FromQuoteID)
-	return items, source.FromQuoteID, err
+	return withoutOutletSource(items), source.FromQuoteID, err
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {

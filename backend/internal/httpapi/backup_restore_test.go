@@ -255,6 +255,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.seedConfirmedOutlets(caseID)
 	client.shareView(tc.assignmentLink(electrician))
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
+	tc.quoteWithOutlets(tc.newCase("插座報價"), 12, 9)
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
@@ -471,6 +472,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_outlet_views"], "seen_at") {
 		t.Fatal("seed data must include outlets with a height, one the client asked for, and the list the electrician opened")
+	}
+	if !anyRowContains(t, tables["line_items"], "outlet_kind", "雙插") {
+		t.Fatal("seed data must include a quote line counted from the outlet list")
 	}
 	if !anyRowHas(t, tables["case_estimates"], "sent_at") || !anyRowContains(t, tables["estimate_defaults"], "trade", "水電") {
 		t.Fatal("seed data must include a sent estimate and a remembered default")

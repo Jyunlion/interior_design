@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
@@ -31,6 +31,7 @@ type Props = {
   spaces?: Measurement[]
   needSpaces?: string[]
   addsFromMeasurements?: boolean
+  imports?: ReactNode
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
 }
@@ -80,7 +81,7 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], needSpaces = [], addsFromMeasurements = false, editorRef, restored = false }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], needSpaces = [], addsFromMeasurements = false, imports, editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle' | 'measured'>('none')
   const [notice, setNotice] = useState('')
@@ -515,6 +516,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           從丈量一次加入多項
         </button>
       )}
+      {imports}
       {notice && (
         <p className="notice" role="status">
           {notice}
