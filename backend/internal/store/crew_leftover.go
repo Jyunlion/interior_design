@@ -21,15 +21,15 @@ type CrewUnfinishedResolveInput struct {
 }
 
 func (s *Store) ReportCrewLeftoverDone(ctx context.Context, id int64, input CrewLeftoverInput) (CrewAssignment, error) {
-	name := strings.TrimSpace(input.Name)
-	note := strings.TrimSpace(input.Note)
-	if name == "" {
-		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(input.Name)
+	if err != nil {
+		return CrewAssignment{}, err
 	}
+	note := strings.TrimSpace(input.Note)
 	if utf8.RuneCountInString(note) > maxCrewNoteRune {
 		return CrewAssignment{}, fmt.Errorf("%w: note is too long", ErrInvalid)
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		lastReport, finished, err := s.finishLeftovers(ctx, tx, id, input.ItemKeys)
 		if err != nil {
 			return err
@@ -43,7 +43,7 @@ func (s *Store) ReportCrewLeftoverDone(ctx context.Context, id int64, input Crew
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO crew_leftover_reports (crew_assignment_id, items, reported_by, note, reported_at) VALUES (?, ?, ?, ?, ?)`,
-			id, string(items), truncateRunes(name, 40), note, s.timestamp()); err != nil {
+			id, string(items), name, note, s.timestamp()); err != nil {
 			return fmt.Errorf("insert leftover report: %w", err)
 		}
 		return nil

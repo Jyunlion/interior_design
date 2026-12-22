@@ -86,7 +86,7 @@ func normalizedLaborDay(workers int, note string) (string, error) {
 	}
 	note = strings.TrimSpace(note)
 	if utf8.RuneCountInString(note) > maxCrewLaborNoteRune {
-		return "", fmt.Errorf("%w: note is too long", ErrInvalid)
+		return "", fmt.Errorf("%w: labor note is too long", ErrInvalid)
 	}
 	return note, nil
 }
@@ -110,9 +110,9 @@ func (s *Store) dayRateAssignment(ctx context.Context, id int64) (CrewAssignment
 }
 
 func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLaborReportInput) (CrewAssignment, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" {
-		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(input.Name)
+	if err != nil {
+		return CrewAssignment{}, err
 	}
 	note, err := normalizedLaborDay(input.Workers, input.Note)
 	if err != nil {
@@ -133,7 +133,6 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 	if input.WorkOn < assignment.StartsOn {
 		return CrewAssignment{}, fmt.Errorf("%w: work date is before the start date", ErrInvalid)
 	}
-	reporter := truncateRunes(name, 40)
 	now := s.timestamp()
 	err = s.inTx(ctx, func(tx *Tx) error {
 		result, err := tx.ExecContext(ctx,
@@ -142,14 +141,14 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 			 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
 			   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at
 			 WHERE crew_labor_days.reported_by <> '' AND crew_labor_days.corrected_at IS NULL`,
-			id, input.WorkOn, input.Workers, note, reporter, now)
+			id, input.WorkOn, input.Workers, note, name, now)
 		if err != nil {
 			return fmt.Errorf("report crew labor day: %w", err)
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
 			return fmt.Errorf("%w: the designer has set this labor day", ErrWrongState)
 		}
-		return confirmEntryByLabor(ctx, tx, id, reporter, now)
+		return confirmEntryByLabor(ctx, tx, id, name, now)
 	})
 	if err != nil {
 		return CrewAssignment{}, err

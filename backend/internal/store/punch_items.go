@@ -235,9 +235,9 @@ func (s *Store) DeletePunchItem(ctx context.Context, id int64) error {
 }
 
 func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return err

@@ -5,7 +5,7 @@ export type SignerMemory = { initial: string; remember: (name: string) => void }
 const keyPrefix = 'shareSignerName:'
 const lastClientKey = 'shareSignerLastClient'
 const crewKeyPrefix = 'crewSignerName:'
-const maxNameLength = 50
+export const maxSignerNameLength = 40
 
 export const noSignerMemory: SignerMemory = { initial: '', remember: () => undefined }
 
@@ -32,11 +32,11 @@ function writeItem(key: string, value: string): void {
 }
 
 function cleanName(name: string): string {
-  return name.trim().slice(0, maxNameLength)
+  return name.trim().slice(0, maxSignerNameLength)
 }
 
 export function loadLastClientName(): string {
-  return readItem(lastClientKey)
+  return cleanName(readItem(lastClientKey))
 }
 
 export function saveLastClientName(name: string): void {
@@ -47,7 +47,7 @@ export function saveLastClientName(name: string): void {
 }
 
 export function loadSignerName(scope: string): string {
-  return readItem(keyPrefix + scope) || loadLastClientName()
+  return cleanName(readItem(keyPrefix + scope)) || loadLastClientName()
 }
 
 export function saveSignerName(scope: string, name: string): void {
@@ -70,11 +70,11 @@ export function useSignerName(prefill?: string): [string, (name: string) => void
 }
 
 function loadCrewSignerName(token: string): string {
-  return readItem(crewKeyPrefix + token)
+  return cleanName(readItem(crewKeyPrefix + token))
 }
 
 export function useCrewSignerMemory(token: string, fallback: string): SignerMemory {
-  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || fallback)
+  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || cleanName(fallback))
   return useMemo(
     () => ({
       initial,

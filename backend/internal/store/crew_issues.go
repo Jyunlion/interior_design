@@ -73,10 +73,10 @@ const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.c
 	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id`
 
 func (input CrewIssueInput) normalized() (CrewIssueInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxCrewNameRunes)
 	input.Description = strings.TrimSpace(input.Description)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Description == "" {
 		return input, fmt.Errorf("%w: crew issue description is required", ErrInvalid)
