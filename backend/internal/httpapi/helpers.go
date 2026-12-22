@@ -34,6 +34,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到資料")
 	case errors.Is(err, store.ErrWrongState):
 		writeError(w, http.StatusConflict, "wrong_state", stateMessage(err))
+	case errors.Is(err, store.ErrContentChanged):
+		writeError(w, http.StatusConflict, "content_changed", stateMessage(err))
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	case store.IsUnstorableText(err):
@@ -494,6 +496,7 @@ var messages = map[string]string{
 	"handover list is empty":                  "點交清單還沒有任何品項",
 	"handover items are not all received":     "還有品項沒勾「已收到」，全部確認後才能簽收",
 	"signature is required":                   "請在框內簽名",
+	"shared content differs from the page":    "內容剛更新過，這次沒有送出。請重新整理頁面，看過新的內容再決定",
 	"handover is not waiting for the client":  "傳出點交連結、業主還沒簽收時才能提醒",
 }
 

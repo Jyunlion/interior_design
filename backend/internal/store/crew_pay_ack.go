@@ -51,7 +51,7 @@ func (s *Store) AcknowledgeCrewPay(ctx context.Context, id int64, input CrewPayA
 		return CrewAssignment{}, fmt.Errorf("acknowledge crew pay: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		return CrewAssignment{}, fmt.Errorf("%w: agreed pay changed", ErrWrongState)
+		return CrewAssignment{}, fmt.Errorf("%w: agreed pay changed", ErrContentChanged)
 	}
 	return s.GetCrewAssignment(ctx, id)
 }

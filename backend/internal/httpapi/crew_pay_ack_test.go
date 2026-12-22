@@ -72,7 +72,11 @@ func TestCrewAcknowledgesDayRateUntilRateOrKindChanges(t *testing.T) {
 	ackPath := "/api/share/" + token + "/pay-ack"
 
 	client.do(http.MethodPost, ackPath, map[string]any{"name": "阿土", "amount": 2500}, http.StatusConflict, nil)
-	client.do(http.MethodPost, ackPath, map[string]any{"name": "阿土", "amount": 2400, "perDay": true}, http.StatusConflict, nil)
+	var refused errorResponse
+	client.do(http.MethodPost, ackPath, map[string]any{"name": "阿土", "amount": 2400, "perDay": true}, http.StatusConflict, &refused)
+	if refused.Error != "content_changed" {
+		t.Fatalf("a stale pay must make the page reload: %+v", refused)
+	}
 	var view shareView
 	client.do(http.MethodPost, ackPath, map[string]any{"name": "阿土", "amount": 2500, "perDay": true}, http.StatusOK, &view)
 	if view.Crew.Pay != nil || view.Crew.Labor == nil {

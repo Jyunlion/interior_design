@@ -6,6 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import DayRangeText from './DayRangeText.tsx'
 import { copyText } from '../../lib/share.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
@@ -38,6 +39,7 @@ function canConfirm(visit: CrewScheduleVisit): boolean {
 }
 
 function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' | 'onConfirm'>) {
+  const reloadWhenChanged = useReloadWhenChanged()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -47,7 +49,7 @@ function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' |
       await onConfirm()
       setError('')
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -157,7 +159,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   const today = todayInTaipei()
 
   async function confirmVisit(visit: CrewScheduleVisit) {
-    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName))
+    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
   }
 
   async function reportLabor(visit: CrewScheduleVisit, workers: number) {

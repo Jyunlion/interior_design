@@ -110,9 +110,10 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 		t.Fatalf("progress todos = %v", progressTodoKinds(progressView))
 	}
 
+	shown := map[string]string{token: tc.shownPage(token), otherToken: tc.shownPage(otherToken)}
 	received := func(token string, itemID int64, value bool, want int) shareView {
 		var out shareView
-		client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", token, itemID), map[string]bool{"received": value}, want, &out)
+		client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", token, itemID), map[string]any{"received": value, "seen": []string{shown[token]}}, want, &out)
 		return out
 	}
 	received(token, otherItem.ID, true, http.StatusNotFound)
@@ -124,10 +125,11 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	}
 
 	signature, _ := signaturePNG(t)
-	confirm := func(body map[string]string, want int) {
+	confirm := func(body map[string]any, want int) {
+		body["seen"] = []string{shown[token]}
 		client.do(http.MethodPost, "/api/share/"+token+"/confirm", body, want, nil)
 	}
-	confirm(map[string]string{"name": "王小姐", "signature": signature}, http.StatusConflict)
+	confirm(map[string]any{"name": "王小姐", "signature": signature}, http.StatusConflict)
 
 	tc.do(http.MethodPut, fmt.Sprintf("/api/handover-items/%d", key.ID), store.HandoverItemInput{Name: "大門鑰匙", Quantity: 3, Note: "含兩個磁扣", PhotoID: &photo.ID}, http.StatusOK, nil)
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
@@ -139,13 +141,14 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	if edited.ReceivedAt != nil || edited.PhotoID != nil {
 		t.Fatalf("changing the quantity must clear the tick: %+v", edited)
 	}
+	shown[token] = tc.shownPage(token)
 
 	received(token, key.ID, true, http.StatusOK)
 	received(token, remote.ID, true, http.StatusOK)
 	received(token, remote.ID, false, http.StatusOK)
 	view = received(token, remote.ID, true, http.StatusOK)
-	confirm(map[string]string{"name": "王小姐"}, http.StatusBadRequest)
-	confirm(map[string]string{"name": " ", "signature": signature}, http.StatusBadRequest)
+	confirm(map[string]any{"name": "王小姐"}, http.StatusBadRequest)
+	confirm(map[string]any{"name": " ", "signature": signature}, http.StatusBadRequest)
 
 	*tc.clock = tc.clock.AddDate(0, 0, 4)
 	todos = nil
@@ -159,7 +162,7 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 		t.Fatalf("reminder = %+v", reminder)
 	}
 
-	confirm(map[string]string{"name": "王小姐", "signature": signature}, http.StatusOK)
+	confirm(map[string]any{"name": "王小姐", "signature": signature}, http.StatusOK)
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
 	if !view.Handover.Signed || view.Handover.SignedBy != "王小姐" || view.Handover.SignedAt == nil || !view.Handover.SignedAt.Equal(*tc.clock) {
 		t.Fatalf("signed = %+v", view.Handover)
@@ -167,7 +170,7 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	client.do(http.MethodGet, "/api/share/"+token+"/signature", nil, http.StatusOK, nil)
 	tc.do(http.MethodGet, fmt.Sprintf("/api/signatures/handover/%d", caseID), nil, http.StatusOK, nil)
 
-	confirm(map[string]string{"name": "王小姐", "signature": signature}, http.StatusConflict)
+	confirm(map[string]any{"name": "王小姐", "signature": signature}, http.StatusConflict)
 	received(token, key.ID, false, http.StatusConflict)
 	tc.do(http.MethodPost, itemsPath, store.HandoverItemInput{Name: "保固書", Quantity: 1}, http.StatusConflict, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/handover-items/%d", key.ID), store.HandoverItemInput{Name: "大門鑰匙", Quantity: 1}, http.StatusConflict, nil)

@@ -11,6 +11,7 @@ import {
 } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -52,6 +53,7 @@ type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string
 
 function AppointmentReplyControl({ token, appointment, today, onUpdated }: ControlProps) {
   const [name, setName, rememberName] = useSignerName(appointment.reply?.by)
+  const reloadWhenChanged = useReloadWhenChanged()
   const [changing, setChanging] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -65,11 +67,11 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated }: Contr
     setBusy(true)
     try {
       rememberName(name)
-      onUpdated(await api.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message }))
+      onUpdated(await api.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message, seen: seenContent(appointment.fingerprint) }))
       setError('')
       return true
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
       return false
     } finally {
       setBusy(false)

@@ -45,6 +45,7 @@ type Requester struct {
 	IP        string
 	UserAgent string
 	Signature string
+	Seen      []string
 }
 
 func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
@@ -68,7 +69,7 @@ func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, 
 	if err != nil {
 		return "", fmt.Errorf("insert share link: %w", err)
 	}
-	return token, nil
+	return token, setLinkBaseline(ctx, tx, token)
 }
 
 func revokeShareLinks(ctx context.Context, tx *Tx, kind ShareKind, targetID int64, now string) error {

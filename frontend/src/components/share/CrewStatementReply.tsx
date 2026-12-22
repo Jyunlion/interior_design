@@ -4,6 +4,7 @@ import type { CrewStatementReplyStatus, CrewStatementShare } from '../../api/typ
 import { replyTotals } from '../../lib/crewStatementReply.ts'
 import { unbrokenMoney, formatShortDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength } from '../../lib/signerName.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 
 const maxNoteLength = 300
@@ -16,6 +17,7 @@ type Props = {
 
 function CrewStatementReply({ token, view, onUpdated }: Props) {
   const latest = view.latestReply
+  const reloadWhenChanged = useReloadWhenChanged()
   const [status, setStatus] = useState<CrewStatementReplyStatus | null>(null)
   const [note, setNote] = useState('')
   const [name, setName] = useState(latest?.by || view.statement.crewName)
@@ -36,13 +38,13 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      onUpdated(await api.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim() }))
+      onUpdated(await api.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim(), seen: seenContent(view.statement.fingerprint) }))
       setStatus(null)
       setNote('')
       setError('')
       setChanging(false)
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }

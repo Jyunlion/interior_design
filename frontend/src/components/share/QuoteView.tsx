@@ -1,4 +1,4 @@
-import { api, shareSignatureUrl } from '../../api/client.ts'
+import { shareSignatureUrl } from '../../api/client.ts'
 import type { Quote, ShareInstallments, ShareView } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
@@ -9,6 +9,7 @@ import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
@@ -25,6 +26,7 @@ type QuoteViewProps = UpdateProps & {
 }
 
 function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions }: QuoteViewProps) {
+  const confirm = useShareConfirm(token)
   const credited = quote.designCreditApplied ?? false
   return (
     <section className="stack">
@@ -69,7 +71,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
           label="我確認這份報價"
           hint="確認後報價會鎖定，之後若有追加減會另開變更單請您同意。"
           requireSignature
-          onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
+          onConfirm={confirm}
           onUpdated={onUpdated}
         />
       )}

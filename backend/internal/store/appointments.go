@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +40,19 @@ type Appointment struct {
 	Note        string            `json:"note"`
 	Reply       *AppointmentReply `json:"reply"`
 	CreatedAt   time.Time         `json:"createdAt"`
+
+	changed bool
+}
+
+func (a Appointment) Fingerprint() string {
+	return textFingerprint(fmt.Sprintf("%q %q %q %q %q", a.StartsOn, a.StartsAt, a.Title, a.Place, a.Note))
+}
+
+func (a Appointment) shownAs(seen []string) bool {
+	if len(seen) == 0 {
+		return !a.changed
+	}
+	return slices.Contains(seen, a.Fingerprint())
 }
 
 func (input AppointmentInput) normalized() (AppointmentInput, error) {
@@ -83,7 +97,7 @@ func checkAppointmentTime(startsOn, startsAt string) error {
 }
 
 const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,
-	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message`
+	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message, a.content_changed_at IS NOT NULL`
 
 const appointmentOrder = ` ORDER BY a.starts_on, a.starts_at, a.id`
 
@@ -94,7 +108,7 @@ func scanAppointment(row interface{ Scan(...any) error }) (Appointment, error) {
 	var repliedAt sql.NullString
 	if err := row.Scan(&appointment.ID, &appointment.CaseID, &appointment.CaseName, &appointment.CaseAddress, &appointment.StartsOn,
 		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt,
-		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message); err != nil {
+		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message, &appointment.changed); err != nil {
 		return Appointment{}, err
 	}
 	appointment.CreatedAt = mustParseTime(createdAt)
@@ -206,10 +220,12 @@ func (s *Store) UpdateAppointment(ctx context.Context, id int64, input Appointme
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ?,
 		 reply_status = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_status ELSE '' END,
-		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END
+		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END,
+		 content_changed_at = CASE WHEN (starts_on, starts_at, title, place, note) = (?, ?, ?, ?, ?) THEN content_changed_at ELSE ? END
 		 WHERE id = ?`,
 		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note,
-		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt, id)
+		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt,
+		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp(), id)
 	if err != nil {
 		return Appointment{}, fmt.Errorf("update appointment: %w", err)
 	}

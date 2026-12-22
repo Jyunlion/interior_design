@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useContext, useState } from 'react'
-import { api, crewVisitCalendarUrl } from '../../api/client.ts'
+import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { type CrewBlock, type CrewFocus, crewFocus, crewLayout, doneWaitText, hasStarted } from '../../lib/crewFocus.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
@@ -8,6 +8,7 @@ import { crewPayAckPending } from '../../lib/crewPay.ts'
 import { daysBetween } from '../../lib/todos.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -202,6 +203,7 @@ function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
 }
 
 function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+  const confirm = useShareConfirm(token)
   const [claimOffered, setClaimOffered] = useState(false)
   const photos = useCrewPhotoItems(token, crew.photoItems ?? [])
   const signer = useContext(SignerNameContext)
@@ -223,7 +225,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
         label="可以進場，確認"
         compactName
         hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : undefined}
-        onConfirm={(name) => api.confirmShare(token, name)}
+        onConfirm={(name) => confirm(name)}
         onUpdated={onUpdated}
       />
     ),

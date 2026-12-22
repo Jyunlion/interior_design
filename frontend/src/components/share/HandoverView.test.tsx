@@ -27,7 +27,7 @@ describe('HandoverView', () => {
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('/api/share/tok/handover-items/2/received')
-    expect(JSON.parse(String(init?.body))).toEqual({ received: true })
+    expect(JSON.parse(String(init?.body))).toEqual({ received: true, seen: [] })
   })
 
   it('shows a tick right away and accepts another tap while the first request is still pending', async () => {

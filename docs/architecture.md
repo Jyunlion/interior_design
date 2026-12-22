@@ -86,7 +86,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **驗收與完工**：`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權）。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
 - **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`（JSON，沒有資料列就用內建預設）。
-- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
+- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
 
 ## 資料庫規範
 
@@ -106,6 +106,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 壓縮：`withCompressedAPI` 把 1 KB 以上的 JSON GET 回應用 gzip 送出（Cloud Run 不會代壓）；處理器照常寫 JSON，不要自己壓。
 - JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
 - 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單與提案的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
+- 分享頁的同意動作：傳出後同一連結的內容還會變的，頁面帶 `fingerprint`，送出時以 `seen` 帶回，不同就回 409 `content_changed`（`store/agreed_content.go`；選材逐項比對，在 `selection_fingerprints.go`）。新的同意按鈕要嘛鎖定內容，要嘛用這套，並加進 `stale_page_confirm_test.go`；在頁面上多顯示會變的同意內容時，指紋也要加。
 - 分頁：單一設計師資料量小，列表多數不分頁；大量資料的地方（搜尋、活動）用 `LIMIT`。
 - 相容性：只做加法；改形狀時前後端同一個 PR 一起改（同一次部署）。
 
@@ -114,7 +115,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 設定全來自環境變數（清單見 deploy.md），在 `cmd/server` 讀取後用建構函式傳入，不用全域變數。
 - 分享頁送出的姓名一律用 `store.signerName`（必填、最多 40 字，超過就退回，不偷偷截短）；新的分享頁寫入路由要加進 `share_text_limits_test.go`（列出文字欄位，或列為沒有文字），漏列測試會失敗。
 - 新的 `ShareKind` 要在 `httpapi/share_meta.go` 加預覽標題與說明（LINE 聊天列表看得到，不放個資），漏列測試會失敗。
-- `store` 回傳 `ErrNotFound`、`ErrWrongState`、`ErrInvalid`，`httpapi` 轉成狀態碼與中文訊息。
+- `store` 回傳 `ErrNotFound`、`ErrWrongState`、`ErrContentChanged`、`ErrInvalid`，`httpapi` 轉成狀態碼與中文訊息。
 - 日誌：`log/slog` JSON 寫 stdout（`applog`），每個請求一行，路徑裡的分享 token 會遮掉（`redactPath`）；不記錄密碼與業主個資。
 - 外部呼叫（AI API、GCS）都設逾時並傳 `context.Context`。
 

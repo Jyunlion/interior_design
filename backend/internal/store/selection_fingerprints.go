@@ -28,8 +28,12 @@ func draftFingerprints(selections []Selection) map[selectionPlace]string {
 			}
 			_, _ = fmt.Fprintf(&content, "\n%d %q %q %s %v", option.ID, option.Spec, option.Note, price, slices.Sorted(slices.Values(option.PhotoIDs)))
 		}
-		sum := sha256.Sum256([]byte(content.String()))
-		fingerprints[place] = hex.EncodeToString(sum[:16])
+		fingerprints[place] = textFingerprint(content.String())
 	}
 	return fingerprints
+}
+
+func textFingerprint(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:16])
 }
