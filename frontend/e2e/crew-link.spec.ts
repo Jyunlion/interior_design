@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
 const priceTexts = ['NT$', '3,600', '3600', '2,400', '2400', '8,000', '8000']
@@ -156,4 +156,36 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   await crew.close()
   expect(designerFailures).toEqual([])
   expect(crewFailures).toEqual([])
+})
+
+test('with six things on hold the main button stays on the first screen and the rest is one tap away', async ({ page, browser }) => {
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 很多先不要做 ${uniqueSuffix()}`, clientName: '簡小姐', address })
+  const day = taipeiDaysFromToday(0)
+  const crew = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', crewPhone: '', startsOn: day, endsOn: day, note: '' })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
+  for (const place of ['主浴牆內漏水', '廚房插座位置', '客廳燈具迴路', '陽台排水孔', '次臥冷氣排水', '玄關開關高度']) {
+    await apiCall(page, 'POST', `/share/${token}/crew-issues`, { name: '阿明', description: `${place}跟圖面不一樣`, waiting: true, photoIds: [] })
+  }
+  const { client, clientPage: crewPage, clientFailures } = await openClient(browser)
+  await crewPage.goto(`/s/${token}`)
+  const holds = crewPage.getByRole('region', { name: '先不要做', exact: true })
+  const screens = [{ width: 390, height: 844 }, { width: 360, height: 640 }]
+  const expectOnFirstScreen = async (name: string) => {
+    for (const size of screens) {
+      await crewPage.setViewportSize(size)
+      await crewPage.evaluate(() => window.scrollTo(0, 0))
+      await expect(holds.getByRole('heading', { name: '先不要做（6 項）' })).toBeInViewport({ ratio: 1 })
+      await expect(crewPage.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    }
+  }
+  await expectOnFirstScreen('可以進場，確認')
+  await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+  await expect(crewPage.getByText('已確認進場')).toBeVisible()
+  await expectOnFirstScreen('做完了，回報完工')
+  await expect(holds.getByRole('listitem')).toHaveCount(2)
+  await holds.getByRole('button', { name: '還有 4 項先不要做，按這裡看' }).click()
+  await expect(holds.getByRole('listitem')).toHaveCount(6)
+  expect(clientFailures).toEqual([])
+  await client.close()
 })

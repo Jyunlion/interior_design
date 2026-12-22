@@ -1,7 +1,11 @@
 package httpapi
 
 import (
+	"io/fs"
 	"net/http"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,10 +53,67 @@ func TestTaskSnoozesLimitRiskyTasksToTomorrow(t *testing.T) {
 	tc.login()
 	today := tc.clock.In(domain.Taipei)
 	day := func(offset int) string { return today.AddDate(0, 0, offset).Format(time.DateOnly) }
-	for _, key := range []string{"delayRisk", "payables", "crewReadiness"} {
+	for _, key := range frontendSnoozeKeys(t, "tomorrowOnlyKeys") {
 		tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "x", Until: day(1)}, http.StatusNoContent, nil)
 		tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "y", Until: day(2)}, http.StatusBadRequest, nil)
 	}
+}
+
+func TestTaskSnoozesRefuseTasksAStoppedCrewWaitsOn(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	tomorrow := tc.clock.In(domain.Taipei).AddDate(0, 0, 1).Format(time.DateOnly)
+	keys := frontendSnoozeKeys(t, "neverSnoozedKeys")
+	if strings.Join(keys, ",") != "crewIssuesWaiting,crewChangeDrafts" {
+		t.Fatalf("never snoozed keys = %v", keys)
+	}
+	for _, key := range keys {
+		tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "x", Until: tomorrow}, http.StatusBadRequest, nil)
+	}
+	var snoozes []store.TaskSnooze
+	tc.do(http.MethodGet, "/api/task-snoozes", nil, http.StatusOK, &snoozes)
+	if len(snoozes) != 0 {
+		t.Fatalf("refused snoozes were stored: %+v", snoozes)
+	}
+}
+
+func TestTaskSnoozesLetOtherTasksWaitAsLongAsTheFrontendOffers(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	nextMondayAtMost := tc.clock.In(domain.Taipei).AddDate(0, 0, 8).Format(time.DateOnly)
+	limited := append(frontendSnoozeKeys(t, "neverSnoozedKeys"), frontendSnoozeKeys(t, "tomorrowOnlyKeys")...)
+	for _, key := range frontendStringArray(t, "todayTasks.ts", "todayTaskOrder") {
+		if !slices.Contains(limited, key) {
+			tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "x", Until: nextMondayAtMost}, http.StatusNoContent, nil)
+		}
+	}
+}
+
+func frontendSnoozeKeys(t *testing.T, name string) []string {
+	t.Helper()
+	return frontendStringArray(t, "taskSnooze.ts", name)
+}
+
+func frontendStringArray(t *testing.T, file, name string) []string {
+	t.Helper()
+	source, err := fs.ReadFile(os.DirFS("../../../frontend/src/lib"), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := regexp.MustCompile(`(?s)const ` + name + `[^=]*= \[(.*?)\]`).FindSubmatch(source)
+	if list == nil {
+		t.Fatalf("%s has no %s", file, name)
+	}
+	var keys []string
+	for _, match := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(list[1], -1) {
+		keys = append(keys, string(match[1]))
+	}
+	if len(keys) == 0 {
+		t.Fatalf("%s is empty", name)
+	}
+	return keys
 }
 
 func TestTaskSnoozesRejectBadInput(t *testing.T) {

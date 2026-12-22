@@ -30,7 +30,7 @@
 **交接給下一個工種（#454）**
 - 還有照片沒拍時按「確認完工」或「通知下一個工種」，先列出缺哪幾項，可選：請師傅補拍（LINE 文字）、我自己補拍（到這筆的拍照清單）、不用拍了（全部標成不用拍後繼續）、仍要確認完工／仍要通知。沒有缺就不多問；確認完工時還有未改善缺失，接著照原本再問一次。
 - 會蓋住的工種，連結在「先不要做」顯示「先別蓋上去，等設計師通知」與缺照片的工種、項目；時機與上面的進場前檢查相同，選了「仍要」也照樣顯示，補齊、不用拍、蓋的人回報完工或案件驗收後消失。
-- 給這組師傅的進場、明天提醒、改期回覆、復工與下一個工種通知，LINE 文字都寫「先別蓋上去，等我通知」；下一個工種通知同時把「可以照 M/D 進場」改成「排在 M/D 進場」。
+- 給這組師傅的進場、明天提醒、改期回覆、復工與下一個工種通知，LINE 文字都寫「先別蓋上去，等我通知」；下一個工種通知同時把「可以照 M/D 進場」改成「排在 M/D 進場」。通知開著時補了照片或改標不用拍，文字立刻跟著變；切回這一頁也會重新確認師傅剛補的（#461）。
 - 不帶前一組的照片、師傅名字、電話、備註、工錢與沒拍的原因。
 - 進場 LINE 文字多一行「有 N 項要先拍照才能封起來」；師傅連結的「封起來前要拍」收合列寫「還差 N 項」，確認日期前就看得到。
 
@@ -60,7 +60,7 @@
 - 資料表：`crew_photo_items`、`studio_photo_lists`；欄位 `photos.crew_photo_item_id`、`crew_assignments.photo_missing_reason`。
 - API（設計師）：`GET/PUT/DELETE /api/photo-lists`、`GET /api/cases/{id}/concealed-photos`、`POST /api/photo-items/{id}/photos`、`DELETE /api/photo-items/{id}/photos/{photoId}`、`PUT /api/photo-items/{id}/waived`；排程新增與更新多 `photoList`（省略代表不變，`[]` 代表清空）。
 - API（師傅連結）：`POST /api/share/{token}/photo-items/{id}/photos`、`POST …/photos/{photoId}/remove`；`/done` 多 `photosMissingReason`。
-- `coverHolds`（工種與項目名稱）在排程、師傅連結、`POST /api/schedule/{id}/link` 與明日提醒；`nextTrade` 多 `photosMissing`。規則在 `store/cover_holds.go`，與進場前檢查共用 `dueBefore`，不增加查詢次數。
+- `coverHolds`（工種與項目名稱）在排程、師傅連結、`POST /api/schedule/{id}/link` 與明日提醒；`nextTrade` 多 `photosMissing` 與下一組的 `coverHolds`。規則在 `store/cover_holds.go`，與進場前檢查共用 `dueBefore`，不增加查詢次數。
 - 前端：`lib/photoLists.ts`、`components/case/{PhotoListField,CrewPhotoChecklist,ConcealedPhotos}.tsx`、`components/share/{CrewPhotoList,CrewMissingPhotos,CoverHoldNotice}.tsx`、`components/MissingPhotosAsk.tsx`、`pages/PhotoListsPage.tsx`。
 
 ## 風險
