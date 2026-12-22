@@ -188,7 +188,7 @@ function QuotePage() {
     setSaveState({ phase: 'saving' })
     try {
       apply(await api.updateQuote(quoteId, items, terms, discountAmount, taxRate))
-      setNotice('已儲存')
+      setNotice('')
       setSaveState({ phase: 'saved', at: new Date() })
       return true
     } catch (failure) {
