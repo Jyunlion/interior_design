@@ -243,7 +243,7 @@ function SiteLogFormPage() {
                     className="chip-link"
                     onClick={() => {
                       setSummary(addCrewReport(summary, report))
-                      setPhotoIds([...photoIds, ...report.photoIds.filter((id) => !photoIds.includes(id))])
+                      setPhotoIds((current) => [...current, ...report.photoIds.filter((id) => !current.includes(id))])
                     }}
                   >
                     ＋ {crewLabel(report)}完工{report.photoIds.length > 0 && `・${report.photoIds.length} 張照片`}
