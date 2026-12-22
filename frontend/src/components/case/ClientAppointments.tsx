@@ -12,12 +12,12 @@ import ErrorText from '../ErrorText.tsx'
 type Editing = { id: number | null; input: AppointmentInput }
 
 function emptyInput(today: string): AppointmentInput {
-  return { startsOn: today, startsAt: '', title: '', place: '', note: '' }
+  return { startsOn: today, startsAt: '', title: '', place: '', note: '', agreed: false }
 }
 
 function toInput(appointment: Appointment): AppointmentInput {
-  const { startsOn, startsAt, title, place, note } = appointment
-  return { startsOn, startsAt, title, place, note }
+  const { startsOn, startsAt, title, place, note, agreed } = appointment
+  return { startsOn, startsAt, title, place, note, agreed }
 }
 
 function ClientAppointments({ caseData }: { caseData: Case }) {
@@ -109,7 +109,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                 <AppointmentSummary appointment={appointment} today={today} />
                 <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
                 <div className="appointment__actions">
-                  {link ? (
+                  {link || appointment.agreed ? (
                     <a
                       className="button button--line button--small"
                       href={lineShareUrl(appointmentMessage(caseData, appointment, link))}
@@ -182,7 +182,7 @@ function AppointmentSummary({ appointment, today }: { appointment: Appointment; 
       </div>
       {appointment.startsOn >= today && (
         <span>
-          <AppointmentReplyBadge reply={appointment.reply} />
+          <AppointmentReplyBadge appointment={appointment} />
         </span>
       )}
       {appointment.place && <span className="muted">地點：{appointment.place}</span>}
@@ -209,6 +209,9 @@ type FormProps = {
 function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
+  const [ticked, setTicked] = useState<boolean | null>(null)
+  const sameTime = input.startsOn === initial.startsOn && input.startsAt === initial.startsAt
+  const agreed = ticked ?? (initial.agreed && sameTime)
   const set = (patch: Partial<AppointmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const shortcuts = [
     { label: '今天', value: today },
@@ -219,7 +222,7 @@ function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onS
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
-    await onSubmit(input)
+    await onSubmit({ ...input, agreed })
     setBusy(false)
   }
 
@@ -266,6 +269,13 @@ function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onS
         </label>
       </div>
       {replyNotice && <p className="hint">改日期或時間會清掉業主的回覆，記得再傳 LINE 提醒。</p>}
+      {!(replyNotice && sameTime) && (
+        <label className="checkbox">
+          <input type="checkbox" checked={agreed} onChange={(e) => setTicked(e.target.checked)} />
+          已經跟業主約好了
+        </label>
+      )}
+      {initial.agreed && !agreed && !sameTime && <p className="hint">時間改了，要再請業主確認；已經講好就勾起來。</p>}
       <label className="field">
         <span>地點（選填，不填就是案場）</span>
         <input className="input" maxLength={200} placeholder="例：冠軍建材台北店" value={input.place} onChange={(e) => set({ place: e.target.value })} />

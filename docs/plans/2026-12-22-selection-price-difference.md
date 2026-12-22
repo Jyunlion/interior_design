@@ -2,7 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
-- 需求：#427、#441、#444
+- 需求：#427、#441、#444、#464
 - PR：[#505](https://github.com/Jyunlion/interior_design/pull/505)、[#509](https://github.com/Jyunlion/interior_design/pull/509)、[#510](https://github.com/Jyunlion/interior_design/pull/510)
 
 ## 目標
@@ -26,7 +26,7 @@
 6. 師傅連結：都不喜歡等於還沒定案，顯示「先不要施作」，即使同一項以前確認過。設計師刪掉那些選項，就回到以前確認的那筆。價差與留言一律不給師傅。
    有價差的選材確認後，變更單簽好以前師傅看到「款式定了，價錢還沒簽，先等設計師通知」，進場 LINE 文字也算在先不要施作（#441）。設計師按「不用另開變更單」（改報價或自行吸收）也算談好，恢復一般狀態。
 7. 進場前檢查把「都不喜歡」列成要設計師補選項，不叫業主。
-8. 有價差、已確認、而且是同一項最後一次確認的，才能做成變更單；一鍵把所有還沒做的放進同一張草稿，一項一列，減項用負數量。同一筆只做一次，連點回同一張。
+8. 有價差、已確認、而且是同一項最後一次確認的，才能做成變更單；一鍵把所有還沒做的放進同一張草稿，一項一列，減項用負數量。同一筆只做一次，連點回同一張。草稿的每一行記得來自哪一筆選材，改名、改金額、換順序都不影響；複製出來的行不算。那一行從草稿拿掉，或整張草稿刪除，價差就回到「還沒開變更單」；放回去會再連上，但已收回或已開在別張時不給存。
 9. 同一項以前的價差已開過變更單時，提醒設計師扣掉重複的部分，不自動沖銷。
 10. 材料庫帶入時，同一位置有還沒定案的項目就問是不是它的選項；是的話項目名稱不變，材料名稱寫進規格。
 
@@ -38,9 +38,10 @@
 
 ## 技術設計
 
-`material_selections` 加 `price_delta`、`client_comment`、`rejected_at`、`rejected_by`、`change_order_id`。同一位置＋項目的進度判斷集中在 `store/selection_places.go`，前端對應 `lib/selections.ts`。
+`material_selections` 加 `price_delta`、`client_comment`、`rejected_at`、`rejected_by`、`change_order_id`；`line_items.selection_id` 記哪一行是哪筆選材，啟動時用名稱或規格替舊資料補上，草稿裡找不到對應行的價差會放回。同一位置＋項目的進度判斷集中在 `store/selection_places.go`，前端對應 `lib/selections.ts`。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|
 | POST | `/api/cases/{id}/selection-change-order` | `{selectionIds}`，回變更單草稿 |
+| DELETE | `/api/change-orders/{id}` | 只限草稿；放回選材價差，師傅回報與業主需求變回待處理 |
 | POST | `/api/share/{token}/confirm` | 選材多收 `replies[]{selectionId, none, comment}` |

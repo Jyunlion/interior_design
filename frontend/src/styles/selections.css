@@ -90,3 +90,11 @@
 .selection-history p {
   margin: 0;
 }
+
+.selection-answered {
+  scroll-margin-top: 72px;
+}
+
+.selection-answered:focus {
+  outline: none;
+}

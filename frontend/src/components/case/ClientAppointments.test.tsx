@@ -46,7 +46,7 @@ describe('ClientAppointments', () => {
 
   it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
     const today = todayInTaipei()
-    const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', reply: null }
+    const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null }
     const requests = stubApi([past], '')
     render(<ClientAppointments caseData={caseData} />)
 
@@ -62,7 +62,7 @@ describe('ClientAppointments', () => {
     fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
 
     expect(await within(section).findByText('地點：冠軍建材')).toBeTruthy()
-    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ startsOn: addDays(today, 1), startsAt: '14:00', title: '選材', place: '冠軍建材', note: '' })
+    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ startsOn: addDays(today, 1), startsAt: '14:00', title: '選材', place: '冠軍建材', note: '', agreed: false })
 
     fireEvent.click(within(section).getByRole('button', { name: '產生進度連結再提醒' }))
     const line = await within(section).findByRole('link', { name: '傳 LINE 提醒' })
@@ -78,9 +78,44 @@ describe('ClientAppointments', () => {
     expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
   })
 
+  it('records an appointment already agreed with the client without asking for a reply', async () => {
+    const today = todayInTaipei()
+    const requests = stubApi([], '')
+    render(<ClientAppointments caseData={caseData} />)
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增' }))
+    fireEvent.click(within(section).getByRole('button', { name: '選材' }))
+    fireEvent.click(within(section).getByLabelText('已經跟業主約好了'))
+    fireEvent.click(within(section).getByRole('button', { name: '明天' }))
+    fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
+    expect(await within(section).findByText('已約好')).toBeTruthy()
+    expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({ startsOn: addDays(today, 1), agreed: true })
+    expect(within(section).queryByText('業主還沒回覆')).toBeNull()
+    expect(within(section).queryByRole('button', { name: '產生進度連結再提醒' })).toBeNull()
+    const text = decodeURIComponent(within(section).getByRole('link', { name: '傳 LINE 提醒' }).getAttribute('href') ?? '')
+    expect(text).toContain('事項：選材')
+    expect(text).not.toContain('可以到')
+    expect(text).not.toContain('/s/')
+  })
+
+  it('asks for a reply again when an agreed appointment moves, unless the designer ticks it again', async () => {
+    const today = todayInTaipei()
+    stubApi([{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 4), startsAt: '14:00', title: '初次見面', place: '', note: '', agreed: true, reply: null }], 'tok')
+    render(<ClientAppointments caseData={caseData} />)
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    fireEvent.click(await within(section).findByRole('button', { name: '修改' }))
+    const tick = within(section).getByLabelText('已經跟業主約好了')
+    expect(tick).toBeChecked()
+    fireEvent.change(within(section).getByLabelText('時間（選填）'), { target: { value: '15:00' } })
+    expect(tick).not.toBeChecked()
+    expect(within(section).getByText('時間改了，要再請業主確認；已經講好就勾起來。')).toBeTruthy()
+    fireEvent.click(tick)
+    expect(tick).toBeChecked()
+  })
+
   it('shows client replies and moves the appointment to the requested date in one tap', async () => {
     const today = todayInTaipei()
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', startsAt: '09:30', place: '', note: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', startsAt: '09:30', place: '', note: '', agreed: false }
     const requested = addDays(today, 6)
     const requests = stubApi(
       [

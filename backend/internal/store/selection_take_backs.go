@@ -17,6 +17,13 @@ const (
 	takenBackOptionSeparator = "、"
 )
 
+type TakeBackBlocked string
+
+const (
+	TakeBackBlockedBySentOrder TakeBackBlocked = "change_order"
+	TakeBackBlockedByWork      TakeBackBlocked = "arranged"
+)
+
 type SelectionTakeBackInput struct {
 	Name string `json:"name"`
 }
@@ -36,6 +43,9 @@ type SelectionTakeBack struct {
 	AnsweredBy  string          `json:"answeredBy"`
 	TakenBackAt time.Time       `json:"takenBackAt"`
 	TakenBackBy string          `json:"takenBackBy"`
+
+	ChangeOrderID     *int64 `json:"changeOrderId"`
+	ChangeOrderNumber int64  `json:"changeOrderNumber,omitempty"`
 }
 
 type crewCommitment struct {
@@ -79,10 +89,21 @@ func (built builtOnSelections) reliesOn(selection Selection) bool {
 	if selection.Status != SelectionConfirmed {
 		return false
 	}
-	return selection.ChangeOrderID != nil || selection.PriceSettled || slices.Contains(built.ordered, selection.ID) ||
+	return selection.PriceSettled || slices.Contains(built.ordered, selection.ID) ||
 		slices.ContainsFunc(built.crews, func(crew crewCommitment) bool {
 			return domain.SameTrade(crew.trade, selection.Trade) && crew.reliesOnAnswerFrom(*selection.ConfirmedAt, built.today)
 		})
+}
+
+func (built builtOnSelections) blocks(selection Selection) TakeBackBlocked {
+	switch {
+	case selection.ChangeOrderID != nil && selection.ChangeOrderStatus != ChangeOrderDraft:
+		return TakeBackBlockedBySentOrder
+	case built.reliesOn(selection):
+		return TakeBackBlockedByWork
+	default:
+		return ""
+	}
 }
 
 func (crew crewCommitment) reliesOnAnswerFrom(answeredAt time.Time, today string) bool {
@@ -129,7 +150,10 @@ func (s *Store) WithTakeBackDeadlines(ctx context.Context, caseID int64, selecti
 	}
 	marked := slices.Clone(selections)
 	for i, selection := range selections {
-		if candidate(selection) && !built.reliesOn(selection) {
+		if !candidate(selection) {
+			continue
+		}
+		if marked[i].TakeBackBlocked = built.blocks(selection); marked[i].TakeBackBlocked == "" {
 			until := selection.answeredAt().Add(selectionTakeBackWindow)
 			marked[i].TakeBackUntil = &until
 		}
@@ -155,6 +179,11 @@ func (s *Store) TakeBackSelection(ctx context.Context, caseID, selectionID int64
 			return ErrNotFound
 		}
 		answer := selections[index]
+		if answer.ChangeOrderID != nil {
+			if _, answer.ChangeOrderStatus, err = changeOrderState(ctx, tx, *answer.ChangeOrderID); err != nil {
+				return err
+			}
+		}
 		if err := s.ensureTakeBackAllowed(ctx, tx, answer, selections); err != nil {
 			return err
 		}
@@ -167,6 +196,11 @@ func (s *Store) TakeBackSelection(ctx context.Context, caseID, selectionID int64
 			   rejected_at = NULL, rejected_by = '', client_comment = '', answer_id = NULL, taken_back_at = ? WHERE case_id = ? AND answer_id = ?`,
 			SelectionDraft, now, caseID, answer.AnswerID); err != nil {
 			return fmt.Errorf("reopen taken back selection: %w", err)
+		}
+		if answer.ChangeOrderID != nil {
+			if err := s.dropSelectionFromDraft(ctx, tx, *answer.ChangeOrderID, answer, selections); err != nil {
+				return err
+			}
 		}
 		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
 			return err
@@ -189,7 +223,10 @@ func (s *Store) ensureTakeBackAllowed(ctx context.Context, tx *Tx, answer Select
 	if err != nil {
 		return err
 	}
-	if built.reliesOn(answer) {
+	switch built.blocks(answer) {
+	case TakeBackBlockedBySentOrder:
+		return fmt.Errorf("%w: the change order for this answer was already sent", ErrWrongState)
+	case TakeBackBlockedByWork:
 		return errTakeBackRelied()
 	}
 	var count int
@@ -230,9 +267,9 @@ func insertSelectionTakeBack(ctx context.Context, tx *Tx, answer Selection, opti
 	}
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO selection_take_backs (case_id, selection_id, location, item, answer, spec, note, price_delta, client_comment,
-		   answered_at, answered_by, answered_ip, answered_user_agent, taken_back_at, taken_back_by, taken_back_ip, taken_back_user_agent)
+		   answered_at, answered_by, answered_ip, answered_user_agent, taken_back_at, taken_back_by, taken_back_ip, taken_back_user_agent, change_order_id)
 		 SELECT case_id, id, location, item, status, ?, ?, ?, client_comment, COALESCE(confirmed_at, rejected_at),
-		   CASE WHEN confirmed_at IS NULL THEN rejected_by ELSE confirmed_by END, confirmed_ip, confirmed_user_agent, ?, ?, ?, ?
+		   CASE WHEN confirmed_at IS NULL THEN rejected_by ELSE confirmed_by END, confirmed_ip, confirmed_user_agent, ?, ?, ?, ?, change_order_id
 		 FROM material_selections WHERE id = ?`,
 		strings.Join(specs, takenBackOptionSeparator), note, price, now, name, by.IP, by.UserAgent, options[0].ID)
 	if err != nil {
@@ -253,17 +290,18 @@ func (s *Store) listSelectionTakeBacks(ctx context.Context, scope caseScope) (by
 	where, args := scope.filter("case_id")
 	takeBacks := byCase[SelectionTakeBack]{}
 	err := eachRow(ctx, s.db, "taken back selections",
-		`SELECT id, case_id, selection_id, location, item, answer, spec, note, price_delta, client_comment, answered_at, answered_by, taken_back_at, taken_back_by
+		`SELECT id, case_id, selection_id, location, item, answer, spec, note, price_delta, client_comment, answered_at, answered_by, taken_back_at, taken_back_by,
+		   change_order_id, COALESCE((SELECT o.number FROM change_orders o WHERE o.id = selection_take_backs.change_order_id), 0)
 		 FROM selection_take_backs WHERE `+where+` ORDER BY id DESC`, args,
 		func(row rowScanner) error {
 			var entry SelectionTakeBack
-			var selectionID, price sql.NullInt64
+			var selectionID, price, changeOrderID sql.NullInt64
 			var answeredAt, takenBackAt string
 			if err := row.Scan(&entry.ID, &entry.CaseID, &selectionID, &entry.Location, &entry.Item, &entry.Answer, &entry.Spec, &entry.Note, &price,
-				&entry.Comment, &answeredAt, &entry.AnsweredBy, &takenBackAt, &entry.TakenBackBy); err != nil {
+				&entry.Comment, &answeredAt, &entry.AnsweredBy, &takenBackAt, &entry.TakenBackBy, &changeOrderID, &entry.ChangeOrderNumber); err != nil {
 				return err
 			}
-			entry.SelectionID, entry.PriceDelta = nullableID(selectionID), nullableID(price)
+			entry.SelectionID, entry.PriceDelta, entry.ChangeOrderID = nullableID(selectionID), nullableID(price), nullableID(changeOrderID)
 			entry.AnsweredAt, entry.TakenBackAt = mustParseTime(answeredAt), mustParseTime(takenBackAt)
 			takeBacks.add(entry.CaseID, entry)
 			return nil

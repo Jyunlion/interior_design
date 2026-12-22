@@ -25,6 +25,7 @@ type AppointmentInput struct {
 	Title    string `json:"title"`
 	Place    string `json:"place"`
 	Note     string `json:"note"`
+	Agreed   bool   `json:"agreed"`
 }
 
 type Appointment struct {
@@ -38,6 +39,8 @@ type Appointment struct {
 	Title       string            `json:"title"`
 	Place       string            `json:"place"`
 	Note        string            `json:"note"`
+	Agreed      bool              `json:"agreed"`
+	Prospect    bool              `json:"prospect,omitempty"`
 	Reply       *AppointmentReply `json:"reply"`
 	CreatedAt   time.Time         `json:"createdAt"`
 
@@ -97,7 +100,7 @@ func checkAppointmentTime(startsOn, startsAt string) error {
 }
 
 const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,
-	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message, a.content_changed_at IS NOT NULL`
+	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message, a.content_changed_at IS NOT NULL, a.agreed, ` + unsignedCase
 
 const appointmentOrder = ` ORDER BY a.starts_on, a.starts_at, a.id`
 
@@ -108,7 +111,7 @@ func scanAppointment(row interface{ Scan(...any) error }) (Appointment, error) {
 	var repliedAt sql.NullString
 	if err := row.Scan(&appointment.ID, &appointment.CaseID, &appointment.CaseName, &appointment.CaseAddress, &appointment.StartsOn,
 		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt,
-		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message, &appointment.changed); err != nil {
+		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message, &appointment.changed, &appointment.Agreed, &appointment.Prospect); err != nil {
 		return Appointment{}, err
 	}
 	appointment.CreatedAt = mustParseTime(createdAt)
@@ -200,8 +203,8 @@ func (s *Store) CreateAppointment(ctx context.Context, caseID int64, input Appoi
 			return err
 		}
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp()).Scan(&id); err != nil {
+			`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, agreed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, input.Agreed, s.timestamp()).Scan(&id); err != nil {
 			return fmt.Errorf("insert appointment: %w", err)
 		}
 		return nil
@@ -219,11 +222,13 @@ func (s *Store) UpdateAppointment(ctx context.Context, id int64, input Appointme
 	}
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ?,
+		 agreed = ? AND (reply_status = '' OR starts_on <> ? OR starts_at <> ?),
 		 reply_status = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_status ELSE '' END,
 		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END,
 		 content_changed_at = CASE WHEN (starts_on, starts_at, title, place, note) = (?, ?, ?, ?, ?) THEN content_changed_at ELSE ? END
 		 WHERE id = ?`,
 		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note,
+		input.Agreed, input.StartsOn, input.StartsAt,
 		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt,
 		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp(), id)
 	if err != nil {

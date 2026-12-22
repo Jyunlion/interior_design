@@ -34,7 +34,7 @@ func (s *Store) quoteClientContent(ctx context.Context, id int64) (string, error
 		TaxRate      int
 		Terms        string
 		Installments []quoteClientInstallment
-	}{WithoutCosts(quote.Items), quote.Discount, quote.DesignCredit, quote.TaxRate, quote.Terms, installments})
+	}{ItemsForClient(quote.Items), quote.Discount, quote.DesignCredit, quote.TaxRate, quote.Terms, installments})
 	if err != nil {
 		return "", fmt.Errorf("encode quote content: %w", err)
 	}

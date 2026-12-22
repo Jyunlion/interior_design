@@ -22,7 +22,7 @@ type AreaCheckItem struct {
 }
 
 func (quote Quote) ForClient() Quote {
-	quote.Items = WithoutCosts(quote.Items)
+	quote.Items = ItemsForClient(quote.Items)
 	quote.AreaCheck = nil
 	quote.SignedDesignFee = nil
 	quote.LastRemindedAt = nil
