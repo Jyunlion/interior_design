@@ -174,6 +174,18 @@ func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
 	return nil
 }
 
+func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE share_links SET sent_at = ? WHERE token = ? AND revoked_at IS NULL`, s.timestamp(), token)
+	if err != nil {
+		return fmt.Errorf("record share link sent: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) ActiveShareToken(ctx context.Context, kind ShareKind, targetID int64) string {
 	return activeShareToken(ctx, s.db, kind, targetID)
 }

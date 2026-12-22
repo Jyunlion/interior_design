@@ -106,6 +106,9 @@ function dueText(todo: CaseClientTodo, today: string): string {
 const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']
 
 function waitingText(todo: CaseClientTodo): string {
+  if (todo.unsent) {
+    return '連結還沒傳給業主'
+  }
   const parts: string[] = []
   if (todo.since) {
     parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')

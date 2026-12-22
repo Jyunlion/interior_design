@@ -17,6 +17,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
+		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -116,4 +117,17 @@ func (a *api) createSelectionChangeOrder(w http.ResponseWriter, r *http.Request)
 	}
 	order, err := a.store.CreateSelectionChangeOrder(r.Context(), id, input)
 	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) setSelectionPricesSettled(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionPriceSettledInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selections, err := a.store.SetSelectionPricesSettled(r.Context(), id, input)
+	respond(w, http.StatusOK, selections, err)
 }

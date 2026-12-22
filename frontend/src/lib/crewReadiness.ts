@@ -1,14 +1,36 @@
-import type { Case, CaseSummary, CrewReadiness, ReadinessGap } from '../api/types.ts'
+import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { todayInTaipei } from './format.ts'
 import { addDays, formatDay, scheduleAnchor } from './schedule.ts'
 
 const listedNames = 3
+const readinessWindowDays = 7
 
 type GapKind = ReadinessGap['kind']
 
 export function readinessOf(summary: CaseSummary | undefined, assignmentId: number): CrewReadiness | undefined {
   return summary?.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
+}
+
+export function startsSoon(startsOn: string, today: string): boolean {
+  return startsOn <= addDays(today, readinessWindowDays)
+}
+
+type ReadyCase = Pick<Case, 'archivedAt' | 'acceptedAt'> & { summary?: CaseSummary }
+type ReadyCrew = Pick<CrewAssignment, 'id' | 'startsOn' | 'doneAt' | 'confirmedAt'>
+
+export function nothingMissingText(caseData: ReadyCase, assignments: ReadyCrew[], today: string): string {
+  if (caseData.archivedAt || caseData.acceptedAt || !caseData.summary) {
+    return ''
+  }
+  const ahead = assignments.filter((crew) => !crew.doneAt && crew.startsOn >= today)
+  const soon = ahead.filter((crew) => startsSoon(crew.startsOn, today))
+  const ready = (crews: ReadyCrew[]) => crews.length > 0 && crews.every((crew) => crew.confirmedAt && !readinessOf(caseData.summary, crew.id))
+  const checked = '師傅都確認了，沒有查到還缺的選材、材料或圖面。'
+  if (ready(ahead)) {
+    return `還沒進場的 ${ahead.length} 組：${checked}`
+  }
+  return ready(soon) ? `7 天內進場的 ${soon.length} 組：${checked}` : ''
 }
 
 export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), remindedElsewhere: ReadonlySet<number> = new Set()): CrewReadiness[] {
@@ -96,7 +118,7 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'material':
       return materialText(gap, startsOn, today)
     case 'drawing':
-      return `業主還沒簽圖面：${nameList(names)}`
+      return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':

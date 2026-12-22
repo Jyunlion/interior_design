@@ -112,6 +112,12 @@ export type CaseSummary = {
   crewInsuranceContactIds?: number[]
   delayRisks?: DelayRisk[]
   crewReadiness?: CrewReadiness[]
+  crewChangeDrafts?: number[]
+  changeDrafts?: number[]
+  crewResultsToTell?: number[]
+  selectionsToRedo?: number
+  selectionsToPrice?: number
+  unsentShares?: number
 }
 
 export type DelayRisk = {
@@ -270,6 +276,7 @@ export type ChangeOrder = {
   lastRemindedAt?: string
   remindCount?: number
   billing?: ChangeOrderBilling
+  parked?: boolean
 }
 
 export type ChangeOrderInput = {
@@ -604,6 +611,7 @@ export type DocumentApproval = {
   confirmedBy: string
   signed: boolean
   shareToken?: string
+  sentAt?: string
   lastRemindedAt?: string | null
   remindCount?: number
 }
@@ -692,6 +700,7 @@ export type CaseClientTodo = ClientTodo & {
   remindCount?: number
   extraDays?: number
   fixedCount?: number
+  unsent?: boolean
 }
 
 export type ShareView = {
@@ -817,9 +826,10 @@ export type ShareCrewSelection = {
   note?: string
   photoIds: number[]
   waiting: boolean
+  priceUnsigned?: boolean
 }
 
-export type CrewSelectionCount = { confirmed: number; waiting: number }
+export type CrewSelectionCount = { confirmed: number; waiting: number; unsigned?: number }
 
 export type ShareCrewLabor = {
   dayRate: number
@@ -1224,6 +1234,8 @@ export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput
 
 export type SelectionChangeOrderInput = { selectionIds: number[] }
 
+export type SelectionPriceSettledInput = { selectionIds: number[]; settled: boolean }
+
 export type Selection = SelectionInput & {
   id: number
   caseId: number
@@ -1237,6 +1249,7 @@ export type Selection = SelectionInput & {
   changeOrderId?: number
   changeOrderNumber?: number
   changeOrderStatus?: ChangeOrder['status']
+  priceSettled?: boolean
 }
 
 export type ExpenseInput = {
@@ -1906,7 +1919,9 @@ export type CrewRequestHandleInput = {
   reply: string
 }
 
-export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'client_pending' | 'client_approved' | 'client_rejected'
+export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'preparing' | 'client_pending' | 'client_approved' | 'client_rejected'
+
+export type CrewIssuePay = 'open' | 'agreed' | 'by_day'
 
 export type ShareCrewIssue = {
   id: number
@@ -1917,11 +1932,12 @@ export type ShareCrewIssue = {
   reply: string
   createdAt: string
   photoIds: number[]
+  extraPay?: CrewIssuePay
 }
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
-export type CrewIssue = Omit<ShareCrewIssue, 'progress'> & {
+export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay'> & {
   caseId: number
   crewAssignmentId: number
   trade: string
@@ -1932,6 +1948,8 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress'> & {
   changeOrderId: number | null
   changeOrderNumber: number
   changeOrderStatus: ChangeOrder['status'] | ''
+  changeOrderParked?: boolean
+  resultUntold?: boolean
   handledAt: string | null
   lineSentAt: string | null
 }

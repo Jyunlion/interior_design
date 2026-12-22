@@ -61,6 +61,8 @@ describe('schedule helpers', () => {
   it('mentions the client selections before the link', () => {
     const link = 'https://example.test/s/abc'
     const text = (confirmed: number, waiting: number) => crewMessage(assignment, link, [], false, { confirmed, waiting })
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, { confirmed: 1, waiting: 1, unsigned: 2 })).toContain('請先對照；另有 1 項還在等業主確認，2 項款式定了、價錢還沒簽，先不要施作。')
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, { confirmed: 0, waiting: 0, unsigned: 1 })).toContain('有 1 項材料款式定了、價錢還沒簽，先不要施作（連結裡有列）。')
     expect(text(2, 0)).toContain('備註：管線重拉\n業主選定的材料也在連結裡，施作前請先對照。\n施工圖和確認進場：')
     expect(text(2, 1)).toContain('施作前請先對照；另有 1 項還在等業主確認，先不要施作。\n')
     expect(text(0, 1)).toContain('有 1 項材料還在等業主確認，先不要施作（連結裡有列）。\n')

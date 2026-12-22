@@ -180,6 +180,7 @@ export const materialInput = only<MaterialInput>({ trade: true, name: true, spec
 import type { CrewIssueInput, CrewIssueReplyInput } from './types.ts'
 export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
 export const crewIssueReplyInput = only<CrewIssueReplyInput>({ reply: true })
-import type { SelectionChangeOrderInput, SelectionReplyInput } from './types.ts'
+import type { SelectionChangeOrderInput, SelectionPriceSettledInput, SelectionReplyInput } from './types.ts'
 export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
 export const selectionChangeOrderInput = only<SelectionChangeOrderInput>({ selectionIds: true })
+export const selectionPriceSettledInput = only<SelectionPriceSettledInput>({ selectionIds: true, settled: true })

@@ -19,6 +19,7 @@ type designerClientTodo struct {
 	RemindCount    int        `json:"remindCount,omitempty"`
 	ExtraDays      int        `json:"extraDays,omitempty"`
 	FixedCount     int        `json:"fixedCount,omitempty"`
+	Unsent         bool       `json:"unsent,omitempty"`
 }
 
 var todoShareKinds = map[clientTodoKind]store.ShareKind{
@@ -84,7 +85,7 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 
 func designerTodo(todo clientTodo, today time.Time) designerClientTodo {
 	entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
-		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount}
+		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount, Unsent: todo.unsent}
 	if todo.since != nil {
 		entry.WaitingDays = taipeiDaysBetween(*todo.since, today)
 	}
@@ -108,6 +109,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	today := a.todayInTaipei()
 	for i := range cases {
 		todos := buildClientTodos(today, *sources[cases[i].ID])
+		noteUnsentShares(&cases[i].Summary, todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
 		reminds := countRemindsDue(withoutQuestioned(todos, cases[i].Summary), today)
 		cases[i].Summary.ClientRemindsDue = reminds.total
@@ -120,13 +122,31 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	return nil
 }
 
+func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
+	for _, todo := range todos {
+		switch {
+		case !todo.unsent:
+		case todo.Kind == todoDrawing:
+			summary.UnsentDrawingIDs = append(summary.UnsentDrawingIDs, todo.targetID)
+		case todo.Kind == todoSelections:
+			summary.SelectionsUnsent = true
+		default:
+			summary.OtherUnsentShares++
+		}
+	}
+}
+
 func countTodos(todos []clientTodo) (total, overdue int) {
 	for _, todo := range todos {
+		if todo.unsent {
+			continue
+		}
+		total++
 		if todo.Overdue {
 			overdue++
 		}
 	}
-	return len(todos), overdue
+	return total, overdue
 }
 
 type caseDetail struct {

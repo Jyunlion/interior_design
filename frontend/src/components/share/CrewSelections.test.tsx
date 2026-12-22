@@ -18,6 +18,15 @@ describe('CrewSelections', () => {
     expect(within(confirmed).getByAltText('客浴・地磚 樣品照片')).toHaveAttribute('src', expect.stringContaining('/api/share/tok/photos/4'))
   })
 
+  it('holds a confirmed style whose price difference is not signed yet', () => {
+    render(<CrewSelections token="tok" selections={[{ ...tile, priceUnsigned: true }]} done={false} />)
+    expect(screen.getByText('1 項先不要施作')).toBeTruthy()
+    const [row] = screen.getAllByRole('listitem')
+    expect(row).toHaveTextContent('客浴・地磚價錢還沒簽款式定了，價錢還沒簽，先等設計師通知霧面灰 60x60')
+    expect(row).not.toHaveTextContent('業主已確認')
+    expect(row).not.toHaveTextContent('NT$')
+  })
+
   it('folds after the work is done and disappears without selections', () => {
     const { rerender, container } = render(<CrewSelections token="tok" selections={[tile]} done />)
     expect(container.querySelector('details')).not.toHaveAttribute('open')

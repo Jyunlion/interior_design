@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSummary, CrewReadiness, ReadinessGap } from '../api/types.ts'
-import { homeReadiness, readinessCaseList, readinessDetail, readinessGapText, readinessPath } from './crewReadiness.ts'
+import { homeReadiness, nothingMissingText, readinessCaseList, readinessDetail, readinessGapText, readinessPath } from './crewReadiness.ts'
 
 const today = '2026-12-21'
 
@@ -25,6 +25,27 @@ describe('homeReadiness', () => {
     expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'].map((day) => counted(day))).toEqual([0, 0, 1, 1, 0])
     expect(counted('2026-12-23', [{ kind: 'crew' }])).toBe(0)
     expect(counted('2026-12-23', waiting, new Set([5]))).toBe(0)
+  })
+})
+
+describe('nothingMissingText', () => {
+  const ready = (id: number, startsOn: string, confirmedAt: string | null = '2026-12-20T02:00:00Z') => ({ id, startsOn, confirmedAt, doneAt: null })
+  const say = (assignments: ReturnType<typeof ready>[], readiness: CrewReadiness[] = [], dates = {}) =>
+    nothingMissingText({ archivedAt: null, acceptedAt: null, ...dates, summary: summary(readiness) }, assignments, today)
+  const checked = '師傅都確認了，沒有查到還缺的選材、材料或圖面。'
+
+  it('speaks for every crew not started, or only for the coming week when a later one lacks something', () => {
+    const crews = [ready(5, '2026-12-24'), ready(6, '2026-12-29')]
+    expect(say(crews)).toBe(`還沒進場的 2 組：${checked}`)
+    expect(say(crews, [crew('2026-12-29', [{ kind: 'drawing' }], 6)])).toBe(`7 天內進場的 1 組：${checked}`)
+  })
+
+  it('stays silent when something is missing, nobody is coming or the case is over', () => {
+    expect(say([ready(5, '2026-12-24')], [crew('2026-12-24', [{ kind: 'drawing' }])])).toBe('')
+    expect(say([ready(5, '2026-12-24', null)])).toBe('')
+    expect(say([ready(5, '2026-12-20')])).toBe('')
+    expect(say([])).toBe('')
+    expect(say([ready(5, '2026-12-24')], [], { acceptedAt: '2026-12-21T02:00:00Z' })).toBe('')
   })
 })
 
@@ -63,7 +84,8 @@ describe('readiness texts', () => {
     expect(text({ kind: 'material', id: 1, names: ['地磚'], dueOn: '2026-12-19' })).toBe('地磚原訂 12/19（六）到，還沒到')
     expect(text({ kind: 'material', id: 1, names: ['地磚'], dueOn: '2026-12-22' })).toBe('地磚預計 12/22（二）到，還沒到')
     expect(text({ kind: 'material', id: 1, names: ['地磚'] })).toBe('地磚還沒有到貨日')
-    expect(text({ kind: 'drawing', id: 2, names: ['平面圖 第 2 版'] })).toBe('業主還沒簽圖面：平面圖 第 2 版')
+    expect(text({ kind: 'drawing', id: 2, names: ['平面圖 第 2 版'], sent: true })).toBe('業主還沒簽圖面：平面圖 第 2 版')
+    expect(text({ kind: 'drawing', id: 2, names: ['平面圖 第 2 版'] })).toBe('圖面還沒傳給業主簽：平面圖 第 2 版')
     expect(text({ kind: 'rework', id: 3, trade: '水電' })).toBe('前面的水電補做還沒完成')
     expect(text({ kind: 'unreported', id: 3, trade: '水電', dueOn: '2026-12-18' })).toBe('前面的水電 12/18（五）該完工，還沒回報')
     expect(text({ kind: 'issue', id: 4, trade: '水電', names: ['管線衝突'] })).toBe('水電師傅停下來等你回覆：管線衝突')

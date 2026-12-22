@@ -21,7 +21,7 @@ import { applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, lastPa
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
-import { readinessOf } from '../../lib/crewReadiness.ts'
+import { nothingMissingText, readinessOf } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
@@ -118,6 +118,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }
 
   const today = todayInTaipei()
+  const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
   const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
 
@@ -175,6 +176,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       )}
       {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
           {assignments.map((assignment) => (

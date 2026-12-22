@@ -40,8 +40,7 @@ func TestAcceptanceReminderWaitsForFixesAndClearsWhenReopened(t *testing.T) {
 
 	door := tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "門關不緊"})
 	tile := tc.punchItem(caseID, store.PunchItemInput{Location: "客浴", Description: "磁磚空心"})
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	link := tc.sentShareLink("/api/cases/%d/acceptance-link", caseID)
 	tc.remindAcceptance(caseID, http.StatusConflict)
 
 	tc.laterDays(2)
@@ -100,8 +99,7 @@ func TestAcceptanceWithoutPunchItemsWaitsFromTheLink(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("沒有缺失")
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", caseID)
 	sharedAt := *tc.clock
 	tc.laterDays(3)
 	todo := todoOfKind(t, tc.designerTodos(caseID), todoAcceptance)

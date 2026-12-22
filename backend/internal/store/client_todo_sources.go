@@ -174,16 +174,16 @@ func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[in
 
 func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	return eachRow(ctx, s.db, "share tokens",
-		`SELECT c.id, sel.token, sel.created_at, c.selections_reminded_at, c.selections_remind_count,
-		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count,
-		   hand.token, hand.created_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
+		`SELECT c.id, sel.token, sel.sent_at, c.selections_reminded_at, c.selections_remind_count,
+		   acc.token, acc.sent_at, c.acceptance_reminded_at, c.acceptance_remind_count,
+		   hand.token, hand.sent_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
 		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`
 		 FROM cases c
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
 		 WHERE c.id = ANY(?)`,
 		[]any{ShareSelections, ShareAcceptance, ShareHandover, ids},
 		func(row rowScanner) error {

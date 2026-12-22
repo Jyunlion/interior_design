@@ -3,10 +3,12 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -15,10 +17,12 @@ func (tc *testClient) crewReadiness(caseID int64) []store.CrewReadiness {
 	var detail store.CaseWithSummary
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &detail)
 	listed := tc.listedCases()[caseID]
-	if fmt.Sprintf("%+v", listed.CrewReadiness) != fmt.Sprintf("%+v", detail.Summary.CrewReadiness) || listed.MaterialOrdersBlocking != detail.Summary.MaterialOrdersBlocking {
+	soon := tc.clock.In(domain.Taipei).AddDate(0, 0, store.CrewReadinessWithinDays).Format(time.DateOnly)
+	starting := slices.DeleteFunc(slices.Clone(detail.Summary.CrewReadiness), func(crew store.CrewReadiness) bool { return crew.StartsOn > soon })
+	if fmt.Sprintf("%+v", listed.CrewReadiness) != fmt.Sprintf("%+v", starting) || listed.MaterialOrdersBlocking != detail.Summary.MaterialOrdersBlocking {
 		tc.t.Fatalf("list and detail disagree: %+v and %+v", listed, detail.Summary)
 	}
-	return detail.Summary.CrewReadiness
+	return listed.CrewReadiness
 }
 
 func TestCaseSummaryListsWhatUpcomingCrewsStillLack(t *testing.T) {
@@ -91,6 +95,26 @@ func TestCaseSummaryListsWhatUpcomingCrewsStillLack(t *testing.T) {
 	}
 }
 
+func TestCaseDetailListsGapsOfCrewsMoreThanAWeekAhead(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	electrician := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-29", EndsOn: "2026-12-30"})
+	tc.addSelection(caseID, store.SelectionInput{Location: "客廳", Item: "主燈", Spec: "吸頂燈", Trade: "水電"})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "開關面板", Trade: "水電", ExpectedOn: "2026-12-31"}, http.StatusCreated, nil)
+	var detail store.CaseWithSummary
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &detail)
+	readiness := detail.Summary.CrewReadiness
+	if len(readiness) != 1 || readiness[0].AssignmentID != electrician || strings.Join(gapLines(readiness[0].Gaps), "\n") != "selections 0 [客廳 主燈] sent=false\nmaterial 1 [開關面板] sent=false\ncrew 0 [] sent=false" {
+		t.Fatalf("readiness eight days ahead = %+v", readiness)
+	}
+	if listed := tc.crewReadiness(caseID); len(listed) != 0 || detail.Summary.MaterialOrdersBlocking != 0 {
+		t.Fatalf("the home page keeps to seven days: %+v, blocking %d", listed, detail.Summary.MaterialOrdersBlocking)
+	}
+}
+
 func gapLines(gaps []store.ReadinessGap) []string {
 	lines := []string{}
 	for _, gap := range gaps {
@@ -105,7 +129,7 @@ func TestSelectionRemindersAreCountedApartFromOtherReminders(t *testing.T) {
 	tc.login()
 	caseID := tc.newCase("林宅")
 	tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "灰", Trade: "泥作"})
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", caseID)
 	if summary := tc.listedCases()[caseID]; summary.SelectionRemindsDue != 0 {
 		t.Fatalf("a link sent today needs no reminder: %+v", summary)
 	}

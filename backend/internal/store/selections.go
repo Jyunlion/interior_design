@@ -55,12 +55,18 @@ type Selection struct {
 	ChangeOrderID     *int64            `json:"changeOrderId,omitempty"`
 	ChangeOrderNumber int64             `json:"changeOrderNumber,omitempty"`
 	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus,omitempty"`
+	PriceSettled      bool              `json:"priceSettled,omitempty"`
+}
+
+func (s Selection) priceUnsigned() bool {
+	return s.PriceDelta != nil && *s.PriceDelta != 0 && s.ChangeOrderStatus != ChangeOrderApproved
 }
 
 func SelectionsForClient(selections []Selection) []Selection {
 	shown := make([]Selection, len(selections))
 	for i, selection := range selections {
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
+		selection.PriceSettled = false
 		shown[i] = selection
 	}
 	return shown
@@ -116,7 +122,7 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade,
 	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
-	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), '')`
+	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL`
 
 func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var selection Selection
@@ -125,7 +131,7 @@ func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var priceDelta, changeOrderID sql.NullInt64
 	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
-		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus)
+		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled)
 	if err != nil {
 		return Selection{}, err
 	}
@@ -177,6 +183,9 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 }
 
 func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionInput, proposalItemID sql.NullInt64, now string) (int64, error) {
+	if err := startSelectionRound(ctx, tx, caseID); err != nil {
+		return 0, err
+	}
 	var id int64
 	err := tx.QueryRowContext(ctx,
 		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -185,6 +194,17 @@ func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionI
 		return 0, fmt.Errorf("insert selection: %w", err)
 	}
 	return id, attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSelection, id)
+}
+
+func startSelectionRound(ctx context.Context, tx *Tx, caseID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE share_links SET sent_at = NULL WHERE kind = ? AND target_id = ? AND revoked_at IS NULL AND sent_at IS NOT NULL
+		   AND NOT EXISTS (SELECT 1 FROM material_selections s WHERE s.case_id = ? AND s.status = ?)`,
+		ShareSelections, caseID, caseID, SelectionDraft)
+	if err != nil {
+		return fmt.Errorf("start selection round: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionInput) (Selection, error) {

@@ -113,6 +113,10 @@ describe('DocumentsTab', () => {
           documents = [documents[0], { ...documents[1], approval: { requestedAt: new Date().toISOString(), confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'tok' } }]
           return Promise.resolve(jsonResponse({ token: 'tok' }))
         }
+        if (url.endsWith('/share-links/tok/sent')) {
+          documents = [documents[0], { ...documents[1], approval: { ...documents[1].approval!, sentAt: new Date().toISOString() } }]
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
@@ -123,12 +127,15 @@ describe('DocumentsTab', () => {
 
     expect(await screen.findByText('尚未請業主確認（業主已確認 v1（12/2））')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '請業主確認這一版' }))
-    expect(await screen.findByText('等業主確認')).toBeInTheDocument()
-    expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
+    expect(await screen.findByText('還沒傳給業主')).toBeInTheDocument()
+    expect(screen.queryByText('業主還沒開啟連結')).not.toBeInTheDocument()
     expect(screen.getByText('簽名確認連結：傳給業主簽名確認這一版')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'LINE 傳確認連結' })).toHaveAttribute('href', expect.stringContaining('tok'))
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
     expect(calls).toHaveLength(1)
+    fireEvent.click(screen.getByRole('link', { name: 'LINE 傳確認連結' }))
+    expect(await screen.findByText('等業主確認')).toBeInTheDocument()
+    expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '圖面確認提醒' })).not.toBeInTheDocument()
   })
 
@@ -157,7 +164,7 @@ describe('DocumentsTab', () => {
 
   it('shows the confirmed version with the signature and offers a reminder after three days', async () => {
     const confirmed = { ...doc(3, 3), latest: true, approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-20T02:00:00Z', confirmedBy: '王先生', signed: true } }
-    const waiting = { ...doc(4, 1), groupId: 2, title: '立面圖', latest: true, approval: { requestedAt: '2026-01-01T02:00:00Z', confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'old' } }
+    const waiting = { ...doc(4, 1), groupId: 2, title: '立面圖', latest: true, approval: { requestedAt: '2026-01-01T02:00:00Z', sentAt: '2026-01-01T02:00:00Z', confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'old' } }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : [confirmed, waiting]))))
     render(<DocumentsTab caseData={caseData} />)
 

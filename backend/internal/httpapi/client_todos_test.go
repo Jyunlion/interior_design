@@ -26,6 +26,7 @@ type designerTodoResponse struct {
 	RemindCount    int        `json:"remindCount"`
 	FixedCount     int        `json:"fixedCount"`
 	ExtraDays      int        `json:"extraDays"`
+	Unsent         bool       `json:"unsent"`
 }
 
 func (tc *testClient) designerTodos(caseID int64) []designerTodoResponse {
@@ -61,9 +62,8 @@ func TestDesignerClientTodos(t *testing.T) {
 		"title": "草稿不列", "items": []map[string]any{item("木作", "層板", "式", 1000, 8000)},
 	}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
-	var selectionsLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", c.ID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", c.ID), nil, http.StatusOK, &selectionsLink)
+	tc.sentShareLink("/api/cases/%d/selections-link", c.ID)
 
 	todos := tc.designerTodos(c.ID)
 	if len(todos) != 3 {

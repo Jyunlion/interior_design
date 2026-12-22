@@ -135,10 +135,11 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           token={linkToken}
           title="選材確認連結"
           message={selectionsMessage(caseData)}
+          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
         />
       )}
       {!adding && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
-      <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} />
+      <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} run={run} />
       {adding ? (
         <SelectionForm
           key={`${adding.location}-${adding.item}`}
@@ -406,6 +407,14 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
             {changeOrderOutcome({ changeOrderNumber: selection.changeOrderNumber ?? 0, changeOrderStatus: selection.changeOrderStatus ?? '' })}
           </Link>
         </p>
+      )}
+      {confirmed && selection.priceSettled && !selection.changeOrderId && (
+        <div className="row">
+          <span className="muted">價差不另開變更單</span>
+          <button type="button" className="button button--quiet button--small" aria-label={`改成要開變更單：${title}`} onClick={() => run(() => api.settleSelectionPrices(caseId, [selection.id], false))}>
+            改成要開
+          </button>
+        </div>
       )}
       {selection.trade && !editingTrade && <p className="muted">工種：{selection.trade}</p>}
       {editingTrade && <TradeEditor selection={selection} scheduled={scheduled} suggest={suggest} run={run} onClose={() => setEditingTrade(false)} />}
