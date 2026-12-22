@@ -1182,3 +1182,5 @@ ALTER TABLE client_intake_photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN N
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS proposal_item_id BIGINT REFERENCES design_proposal_items(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS material_selections_proposal_item ON material_selections (proposal_item_id) WHERE proposal_item_id IS NOT NULL;
+
+ALTER TABLE case_measurements ADD COLUMN IF NOT EXISTS openings JSONB NOT NULL DEFAULT '[]';
