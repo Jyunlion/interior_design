@@ -33,6 +33,7 @@ const verbs: Record<ActivityKind, string> = {
   handover_signed: '簽收了',
   crew_insurance: '填了',
   crew_rework_done: '回報',
+  proposal_replied: '回覆了提案',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -61,6 +62,7 @@ const tabs: Record<ActivityKind, string> = {
   handover_signed: 'punch',
   crew_insurance: '',
   crew_rework_done: 'schedule',
+  proposal_replied: 'proposals',
 }
 
 function activityPath(activity: Activity): string {
@@ -100,6 +102,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'appointment_ok':
     case 'appointment_reschedule':
     case 'client_todo_done':
+    case 'proposal_replied':
       return '留言'
     default:
       return '原因'

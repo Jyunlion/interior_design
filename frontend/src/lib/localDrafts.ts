@@ -1,4 +1,4 @@
-import type { Quote, StopReason } from '../api/types.ts'
+import type { ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 
@@ -155,4 +155,25 @@ export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrde
 
 export function clearLocalChangeOrder(caseId: number): void {
   clear(changeOrderKey(caseId))
+}
+
+export type LocalProposalReply = { optionId: number; comment: string; marks: Record<string, ProposalReaction> }
+
+function proposalReplyKey(token: string): string {
+  return `proposalReply:${token}`
+}
+
+export function loadLocalProposalReply(token: string): LocalProposalReply | null {
+  return load<LocalProposalReply>(
+    proposalReplyKey(token),
+    (v) => typeof v.optionId === 'number' && typeof v.comment === 'string' && isFields(v.marks) && Object.values(v.marks).every((mark) => mark === 'like' || mark === 'dislike'),
+  )
+}
+
+export function saveLocalProposalReply(token: string, reply: LocalProposalReply): void {
+  store(proposalReplyKey(token), reply)
+}
+
+export function clearLocalProposalReply(token: string): void {
+  clear(proposalReplyKey(token))
 }

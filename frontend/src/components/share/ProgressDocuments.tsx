@@ -1,5 +1,6 @@
+import { Link } from 'react-router'
 import { shareProgressSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, Quote, ShareView, WorkCalendar } from '../../api/types.ts'
+import type { ChangeOrder, Quote, ShareAgreedProposal, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
@@ -19,19 +20,33 @@ function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareVie
 }
 
 type DocumentListProps = {
+  proposals?: ShareAgreedProposal[]
   quote: Quote | null
   changeOrders: ChangeOrder[]
   onOpen: (document: OpenedDocument) => void
 }
 
-export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentListProps) {
-  if (!quote && changeOrders.length === 0) {
+export function ClientDocumentList({ proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
+  if (proposals.length === 0 && !quote && changeOrders.length === 0) {
     return null
   }
   return (
     <>
-      <h2 id={clientDocumentListId}>報價與變更紀錄</h2>
+      <h2 id={clientDocumentListId}>{proposals.length > 0 ? '設計、報價與變更紀錄' : '報價與變更紀錄'}</h2>
       <ul className="group">
+        {proposals.map((proposal) => (
+          <li key={`proposal-${proposal.id}`}>
+            <Link className="group__link" to={`/s/${proposal.token}`}>
+              <span className="group__main">
+                <span className="group__title">設計提案：{proposal.title}</span>
+                <span className="muted">{formatDate(proposal.confirmedAt)} 選定</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
         {quote && (
           <li>
             <button type="button" className="group__link" onClick={() => onOpen({ kind: 'quote' })}>

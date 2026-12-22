@@ -7,6 +7,7 @@ import {
   drawingApprovalReminderMessage,
   meetingReminderMessage,
   meetingTodoMeeting,
+  proposalReminderMessage,
   quoteReminderMessage,
   selectionsReminderMessage,
   settlementReminderMessage,
@@ -19,7 +20,7 @@ import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
 
-const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover']
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal']
 
 export function quoteExpiresIn(todo: CaseClientTodo, today: string): number | null {
   return todo.kind === 'quote' && todo.dueOn && !todo.overdue ? quoteExpiresInDays(todo.dueOn, today) : null
@@ -59,6 +60,8 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
       return settlementReminderMessage(caseData, todo.amount ?? 0, link)
     case 'drawing':
       return drawingApprovalReminderMessage(caseData, todo.title, link)
+    case 'proposal':
+      return proposalReminderMessage(caseData, todo.title, link)
     case 'change_order':
       return changeOrderReminderMessage(
         caseData,
@@ -82,6 +85,8 @@ export async function recordTodoReminder(caseId: number, todo: CaseClientTodo): 
       return api.recordAcceptanceReminder(caseId)
     case 'handover':
       return api.recordHandoverReminder(caseId)
+    case 'proposal':
+      return api.recordProposalReminder(todo.targetId)
     case 'settlement':
       return api.recordSettlementReminder(todo.targetId)
     case 'drawing':

@@ -92,3 +92,7 @@ export function settlementReminderMessage(caseData: MessageCase, dueNow: number,
 export function drawingApprovalReminderMessage(caseData: MessageCase, label: string, link: string): string {
   return `${clientGreeting(caseData)}，之前傳給您的「${label}」，不知道您看過了嗎？有想調整的地方都歡迎跟我說；確認沒問題的話麻煩在連結上簽名，之後施工就照這一版進行，謝謝！\n${link}`
 }
+
+export function proposalReminderMessage(caseData: MessageCase, label: string, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的設計提案「${label}」，不知道您看過了嗎？風格定下來就能開始抓報價，照片可以直接標喜歡或不要；還在考慮或想看別的方向都歡迎跟我說，謝謝！\n${link}`
+}

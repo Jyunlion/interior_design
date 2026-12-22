@@ -609,7 +609,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal'
 
 export type PeerCase = {
   case: Case
@@ -626,7 +626,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -695,6 +695,7 @@ export type ShareView = {
     handoverSignedAt?: string | null
     acceptedAt?: string | null
     acceptedBy?: string
+    proposals?: ShareAgreedProposal[]
   }
   handover?: Handover
   acceptance?: {
@@ -706,6 +707,7 @@ export type ShareView = {
   selections?: Selection[]
   document?: CaseDocument
   meeting?: MeetingNote
+  proposal?: ShareProposal
   crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
@@ -1038,7 +1040,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied'
 
 export type Activity = {
   kind: ActivityKind
@@ -1470,7 +1472,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal'
 
 export type SearchHit = {
   id: number
@@ -2530,3 +2532,51 @@ export type CaseMaterialOrders = { orders: MaterialOrder[]; trades: { trade: str
 export type OpenMaterialOrder = MaterialOrder & { caseName: string; caseAddress: string }
 
 export type OpenMaterialOrders = { orders: OpenMaterialOrder[] }
+
+export type ProposalColor = { name: string; hex: string }
+
+export type ProposalItemInput = { photoId: number; title: string; spec: string }
+
+export type ProposalSectionInput = { name: string; description: string; colors: ProposalColor[]; items: ProposalItemInput[] }
+
+export type ProposalOptionInput = { name: string; description: string; sections: ProposalSectionInput[] }
+
+export type ProposalInput = { title: string; designerNote: string; options: ProposalOptionInput[] }
+
+export type ProposalReaction = 'like' | 'dislike'
+
+export type ProposalItem = ProposalItemInput & { id: number; reaction: ProposalReaction | '' }
+
+export type ProposalSection = { id: number; name: string; description: string; colors: ProposalColor[]; items: ProposalItem[] }
+
+export type ProposalOption = { id: number; name: string; description: string; chosen: boolean; sections: ProposalSection[] }
+
+export type Proposal = {
+  id: number
+  caseId: number
+  groupId: number
+  version: number
+  latestId?: number
+  title: string
+  designerNote?: string
+  status: 'draft' | 'sent' | 'confirmed'
+  createdAt: string
+  updatedAt: string
+  sentAt: string | null
+  confirmedAt: string | null
+  confirmedBy: string
+  comment: string
+  superseded: boolean
+  options: ProposalOption[]
+  shareToken?: string
+  lastRemindedAt?: string
+  remindCount?: number
+}
+
+export type ShareProposal = Proposal & { latestVersion: number; latestToken?: string }
+
+export type ShareAgreedProposal = { id: number; title: string; confirmedAt: string; token: string }
+
+export type ProposalReactionInput = { itemId: number; reaction: ProposalReaction }
+
+export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }

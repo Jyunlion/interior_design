@@ -41,6 +41,9 @@ import type {
   LinkOpen,
   MeetingInput,
   MeetingNote,
+  Proposal,
+  ProposalInput,
+  ProposalReplyInput,
   DocumentUpload,
   Photo,
   PunchItem,
@@ -160,7 +163,7 @@ import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionsReminder } from './types.ts'
-import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -474,6 +477,16 @@ export const api = {
   deleteMeeting: (id: number) => request<void>('DELETE', `/meetings/${id}`),
   sendMeeting: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/send`),
   recordMeetingReminder: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/reminded`),
+  listProposals: (caseId: number) => request<Proposal[]>('GET', `/cases/${caseId}/proposals`),
+  createProposal: (caseId: number, input: ProposalInput) => request<Proposal>('POST', `/cases/${caseId}/proposals`, proposalInput(input)),
+  getProposal: (id: number) => request<Proposal>('GET', `/proposals/${id}`),
+  updateProposal: (id: number, input: ProposalInput) => request<Proposal>('PUT', `/proposals/${id}`, proposalInput(input)),
+  deleteProposal: (id: number) => request<void>('DELETE', `/proposals/${id}`),
+  sendProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/send`),
+  reviseProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/revise`),
+  recordProposalReminder: (id: number) => request<Proposal>('POST', `/proposals/${id}/reminded`),
+  replyProposal: (token: string, input: ProposalReplyInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/proposal-reply`, proposalReplyInput(input)),
   listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
   listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
   uploadDocument: (caseId: number, file: File, input: DocumentUpload) => {
