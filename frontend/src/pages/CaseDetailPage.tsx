@@ -129,6 +129,7 @@ function CaseDetailPage() {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
+  const [todosVersion, setTodosVersion] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
   const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
@@ -231,7 +232,7 @@ function CaseDetailPage() {
       </section>
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
-      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseTodos key={`todos-${todosVersion}`} caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />
@@ -325,7 +326,7 @@ function CaseDetailPage() {
                 {!caseData.archivedAt && <CaseMaterialOrders caseData={caseData} onChanged={reload} />}
               </>
             )}
-            {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
+            {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
           </>
         )}
         {tab === 'punch' && (

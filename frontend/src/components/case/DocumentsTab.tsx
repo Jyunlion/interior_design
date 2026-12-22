@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
-import type { Case, CaseDocument, DocumentCategory } from '../../api/types.ts'
+import type { Case, CaseDocument, DocumentCategory, DrawingReview } from '../../api/types.ts'
 import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import {
   categoryLabel,
@@ -21,15 +21,17 @@ import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
 type UploadTarget = { groupId?: number; title: string; category: DocumentCategory; clientVisible: boolean }
 
-function DocumentsTab({ caseData }: { caseData: Case }) {
+function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; onTodosAdded?: () => void }) {
   const [documents, setDocuments] = useState<CaseDocument[]>([])
   const [loaded, setLoaded] = useState(false)
   const [target, setTarget] = useState<UploadTarget | null>(null)
+  const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
 
@@ -44,6 +46,21 @@ function DocumentsTab({ caseData }: { caseData: Case }) {
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    let active = true
+    api
+      .listDrawingReviews(caseData.id)
+      .then((result) => active && setReviews(result.enabled ? result.reviews : null))
+      .catch((failure) => active && setError(errorMessage(failure)))
+    return () => {
+      active = false
+    }
+  }, [caseData.id])
+
+  function keepReview(review: DrawingReview) {
+    setReviews((current) => [...(current ?? []).filter((other) => other.documentId !== review.documentId), review])
+  }
 
   async function remove(document: CaseDocument) {
     try {
@@ -85,6 +102,12 @@ function DocumentsTab({ caseData }: { caseData: Case }) {
               latest={latest}
               older={older}
               findOpen={findOpen}
+              reviewPanel={
+                reviews &&
+                latest.category === 'drawing' && (
+                  <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
+                )
+              }
               onChanged={load}
               onNewVersion={() => setTarget({ groupId: latest.groupId, title: latest.title, category: latest.category, clientVisible: latest.clientVisible })}
               onDelete={remove}
@@ -101,12 +124,13 @@ type RowProps = {
   latest: CaseDocument
   older: CaseDocument[]
   findOpen: FindOpen
+  reviewPanel: ReactNode
   onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => void
 }
 
-function DocumentRow({ caseData, latest, older, findOpen, onChanged, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
   const [error, setError] = useState('')
 
@@ -147,6 +171,7 @@ function DocumentRow({ caseData, latest, older, findOpen, onChanged, onNewVersio
         )}
       </div>
       {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
+      {reviewPanel}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
       <details>
         <summary>{older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除'}</summary>

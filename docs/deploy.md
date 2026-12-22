@@ -14,7 +14,8 @@
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁程式檔的 `modulepreload`） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
-| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰（付費）；沒設 Gemini 時才用。兩個都沒設時只依時間列出訊息，不用 AI |
+| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
+| `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
 | `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
@@ -132,7 +133,7 @@ rm key.json
 | 照片 | 同一個 bucket 的 `dev/` 資料夾 |
 | 映像檔 | Artifact Registry 的 `server-dev`，和正式站一樣只留最新 3 版 |
 | 登入密碼 | 預設和正式站相同；想分開就另設 `DEV_DESIGNER_PASSWORD` |
-| AI 整理 | 只用免費的 `GEMINI_API_KEY`，不帶 Claude 金鑰與排程密語 |
+| AI | 和正式站同一組 `GEMINI_API_KEY`、`ANTHROPIC_API_KEY`（共用額度），不帶排程密語 |
 
 設定（只做一次，正式站設定好之後）：
 
@@ -149,7 +150,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 1. 申請 AI 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：
    - 免費（預設建議）：到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，按「Create API key」，不要綁帳單就會維持免費層。免費層每天的次數足夠每個案件每天整理一次。注意：免費層送出的內容可能被 Google 用來改進產品，業主與工班的對話會被看到；介意的話改用下面的 Claude，或之後在 AI Studio 綁帳單改成付費層。
-   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Claude 訂閱（Pro/Max）的額度不能用在這裡，API 是另外計費。
+   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Max、Ultra、Team 方案每月附 API 額度（[說明](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)），Free 與 Pro 沒有。
    - 模型名稱會隨 Google、Anthropic 更新而變動；整理失敗且錯誤是找不到模型時，到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables 新增 `DIGEST_MODEL` 指定新的模型名稱（Gemini 可在 AI Studio 的模型清單查到）。
 2. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret：
    - `GEMINI_API_KEY` 或 `ANTHROPIC_API_KEY`：上一步的金鑰（兩個都設時用 Gemini）
@@ -172,6 +173,15 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
    ```
 
    最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
+
+## AI 檢查圖面（選用）
+
+1. 在 [Claude Console](https://platform.claude.com/) 建立 API key，存成 repository secret `ANTHROPIC_API_KEY`（設定位置同上一節）。
+2. 測試站：Actions → Deploy dev → Run workflow；正式站：Actions → Deploy → Run workflow。之後案件「工地 → 圖面」的圖面檔會出現「AI 檢查這張圖」。
+
+- 費用：每檢查一次才計費，依 Opus 5.6 定價（每百萬 token 輸入 US$4、輸出 US$20）估計一張圖約 US$0.05～0.2，頁數多的 PDF 更高。額度用完時 API 會停，畫面會說明原因，其他功能不受影響。
+- 送出的內容、遮蔽規則與限制見[計畫](plans/2026-12-22-drawing-ai-review.md)。Opus 5.6 會保留請求內容 30 天，預設不用於訓練。
+- 準確度測試：`develop` 上的提示詞或範例圖有改時，`drawing-eval.yml` 用同一把金鑰檢查 3 份範例圖，也可在 Actions 重跑；結果在該次執行的紀錄。
 
 ## 每年更新國定假日資料
 

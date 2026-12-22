@@ -32,6 +32,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
       DIGEST_MODEL: ${{ vars.DIGEST_MODEL }}
+      DRAWING_REVIEW_MODEL: ${{ vars.DRAWING_REVIEW_MODEL }}
     steps:
       - name: Check deploy secrets
         id: secrets
@@ -80,7 +81,7 @@ jobs:
         run: |
           image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
           env_vars="DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true"
-          for name in GEMINI_API_KEY ANTHROPIC_API_KEY JOB_TOKEN DIGEST_MODEL; do
+          for name in GEMINI_API_KEY ANTHROPIC_API_KEY JOB_TOKEN DIGEST_MODEL DRAWING_REVIEW_MODEL; do
             if [ -n "${!name}" ]; then env_vars="$env_vars##$name=${!name}"; fi
           done
           gcloud run deploy "$SERVICE" \

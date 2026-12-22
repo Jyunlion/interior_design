@@ -92,6 +92,8 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
+import { drawingReviewInput, drawingReviewTodosInput } from './inputs.ts'
+import type { CaseDrawingReviews, DrawingReview, DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
 import { todoBulkInput, todoTemplateInput, todoTemplateItemInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
 import { bankStatementInput } from './inputs.ts'
@@ -487,6 +489,9 @@ export const api = {
     return request<CaseDocument>('POST', `/cases/${caseId}/documents`, form)
   },
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
+  listDrawingReviews: (caseId: number) => request<CaseDrawingReviews>('GET', `/cases/${caseId}/drawing-reviews`),
+  reviewDrawing: (id: number, input: DrawingReviewInput) => request<DrawingReview>('POST', `/documents/${id}/review`, drawingReviewInput(input)),
+  addDrawingReviewTodos: (id: number, input: DrawingReviewTodosInput) => request<DrawingReview>('POST', `/documents/${id}/review/todos`, drawingReviewTodosInput(input)),
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),

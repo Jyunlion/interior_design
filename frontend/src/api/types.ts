@@ -575,6 +575,32 @@ export type DrawingApprovalView = {
   superseded: boolean
 }
 
+export type DrawingReviewAudience = 'client' | 'crew' | 'self'
+
+export type DrawingReviewItem = {
+  id: number
+  todoId: number | null
+  audience: DrawingReviewAudience
+  kind: 'improve' | 'confirm'
+  area: string
+  title: string
+  reason: string
+}
+
+export type DrawingReview = {
+  documentId: number
+  focus: string
+  summary: string
+  createdAt: string
+  items: DrawingReviewItem[]
+}
+
+export type CaseDrawingReviews = { enabled: boolean; reviews: DrawingReview[] }
+
+export type DrawingReviewInput = { focus: string }
+
+export type DrawingReviewTodosInput = { itemIds: number[] }
+
 export type DocumentUpload = {
   title: string
   category: DocumentCategory

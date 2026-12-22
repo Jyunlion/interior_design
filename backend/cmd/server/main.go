@@ -13,6 +13,7 @@ import (
 
 	"github.com/Jyunlion/interior_design/backend/internal/applog"
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
+	"github.com/Jyunlion/interior_design/backend/internal/drawingreview"
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -60,6 +61,8 @@ func run() error {
 			Summarizer:    summarizer(),
 			JobToken:      os.Getenv("JOB_TOKEN"),
 			SiteLabel:     os.Getenv("SITE_LABEL"),
+
+			DrawingReviewer: drawingReviewer(),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -108,6 +111,15 @@ func summarizer() linechat.Summarizer {
 	}
 	slog.Info("no AI key is set; LINE digests use the plain summarizer")
 	return linechat.PlainSummarizer{}
+}
+
+func drawingReviewer() drawingreview.Reviewer {
+	apiKey := os.Getenv("ANTHROPIC_API_KEY")
+	if apiKey == "" {
+		slog.Info("ANTHROPIC_API_KEY is not set; drawing reviews are disabled")
+		return nil
+	}
+	return drawingreview.NewClaudeReviewer(apiKey, os.Getenv("DRAWING_REVIEW_MODEL"))
 }
 
 func listenAddr() string {
