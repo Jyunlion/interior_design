@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { designStepNameLimit } from '../../lib/designSchedule.ts'
 
 type Props = {
@@ -11,9 +11,10 @@ type Props = {
   onCancel: () => void
   onDelete?: () => void
   onSkip?: () => void
+  datePreview?: (dueOn: string, shiftLater: boolean) => ReactNode
 }
 
-function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0, submitLabel, busy, onSubmit, onCancel, onDelete, onSkip }: Props) {
+function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0, submitLabel, busy, onSubmit, onCancel, onDelete, onSkip, datePreview }: Props) {
   const [name, setName] = useState(initialName)
   const [dueOn, setDueOn] = useState(initialDueOn)
   const canShift = laterCount > 0 && dueOn !== '' && dueOn !== initialDueOn
@@ -35,6 +36,7 @@ function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0
         日期
         <input className="input" type="date" value={dueOn} required onChange={(e) => setDueOn(e.target.value)} />
       </label>
+      {dueOn !== '' && datePreview?.(dueOn, canShift)}
       <button type="submit" className="button button--primary" disabled={incomplete}>
         {canShift ? `儲存，後面 ${laterCount} 步一起${direction}` : submitLabel}
       </button>

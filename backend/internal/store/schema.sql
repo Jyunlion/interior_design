@@ -1417,3 +1417,6 @@ CREATE TABLE IF NOT EXISTS client_need_confirmations (
     confirmed_user_agent TEXT NOT NULL DEFAULT '',
     UNIQUE (case_id, version)
 );
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS content_baseline TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_baseline TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS content_changed_at TEXT;

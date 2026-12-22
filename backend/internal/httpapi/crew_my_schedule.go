@@ -55,7 +55,9 @@ func (a *api) registerCrewScheduleShare(mux *http.ServeMux) {
 func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
 	var request confirmRequest
 	a.scheduleVisitAction(w, r, &request, func(token string, id int64) error {
-		return a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, requester(r, request.Name))
+		by := requester(r, request.Name)
+		by.Seen = request.Seen
+		return a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, by)
 	})
 }
 

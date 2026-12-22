@@ -705,8 +705,8 @@ export const api = {
   deleteHandoverItem: (id: number) => request<void>('DELETE', `/handover-items/${id}`),
   handoverLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/handover-link`),
   recordHandoverReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/handover-reminded`),
-  markHandoverReceived: (token: string, id: number, received: boolean) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/handover-items/${id}/received`, { received }),
+  markHandoverReceived: (token: string, id: number, received: boolean, seen: string[] = []) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/handover-items/${id}/received`, { received, seen }),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),
@@ -725,7 +725,7 @@ export const api = {
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),
   getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
-  confirmShare: (token: string, name: string, extra: { signature?: string } = {}) =>
+  confirmShare: (token: string, name: string, extra: { signature?: string; seen?: string[] } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   confirmDrawingView: (token: string, input: DrawingViewInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/drawing-views`, drawingViewInput(input)),
   answerSelections: (token: string, name: string, answers: SelectionAnswers) =>
@@ -800,8 +800,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   submitClientRequest: (token: string, input: ClientRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
-  confirmCrewScheduleVisit: (token: string, visitId: number, name: string) =>
-    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name }),
+  confirmCrewScheduleVisit: (token: string, visitId: number, name: string, seen: string[] = []) =>
+    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name, seen }),
   reportCrewScheduleLabor: (token: string, visitId: number, input: CrewScheduleLaborInput) =>
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/labor`, crewScheduleLaborInput(input)),
   setCrewScheduleInsurance: (token: string, input: CrewInsuranceInput) =>

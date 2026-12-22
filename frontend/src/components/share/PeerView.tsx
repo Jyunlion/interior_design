@@ -264,7 +264,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      {documents.length > 0 && <DocumentList token={token} documents={documents} />}
+      {documents.length > 0 && <DocumentList token={token} documents={documents} revisions="note" />}
     </section>
   )
 }

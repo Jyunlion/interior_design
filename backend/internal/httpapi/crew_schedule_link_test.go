@@ -133,11 +133,11 @@ func TestCrewScheduleLinkListsUpcomingVisitsAcrossCases(t *testing.T) {
 	if err := json.Unmarshal(raw, &visitKeys); err != nil {
 		t.Fatal(err)
 	}
-	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn id offDays rescheduling startsOn trade workHours]" {
+	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn fingerprint id offDays rescheduling startsOn trade workHours]" {
 		t.Fatalf("visit keys = %s", keys)
 	}
 	for index := range view.Schedule.Visits {
-		view.Schedule.Visits[index].ID = 0
+		view.Schedule.Visits[index].ID, view.Schedule.Visits[index].Fingerprint = 0, ""
 	}
 	want := []store.CrewScheduleVisit{
 		{Trade: "拆除", CaseName: "林宅", Address: "台北市信義路 99 號", StartsOn: "2026-11-28", EndsOn: "2026-12-02"},

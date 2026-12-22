@@ -1,5 +1,5 @@
 import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatDate, formatMoney } from './format.ts'
 import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
 import { formatDay } from './schedule.ts'
 
@@ -64,6 +64,18 @@ export function unmetTriggerText(milestone: Pick<PaymentMilestone, 'status' | 't
     return ''
   }
   return `還沒到請款時機：${triggerName(trigger)}${plannedText(trigger, today)}。`
+}
+
+function retentionNotDueText({ status, retentionMonths, retentionDueOn, retentionDue }: PaymentMilestone): string {
+  if (status !== 'pending' || !retentionMonths || retentionDue) {
+    return ''
+  }
+  const rule = `保留款還沒到期：驗收後 ${retentionMonths} 個月`
+  return retentionDueOn ? `${rule}，${formatDate(retentionDueOn)} 起才可以請款。` : `${rule}才可以請款，這個案子還沒驗收。`
+}
+
+export function earlyRequestText(milestone: PaymentMilestone, today: string): string {
+  return retentionNotDueText(milestone) || unmetTriggerText(milestone, today)
 }
 
 export function earlierUnpaidText(milestones: PaymentMilestone[], id: number): string {

@@ -25,6 +25,7 @@ type AppointmentReplyInput struct {
 	StartsOn string                 `json:"startsOn"`
 	StartsAt string                 `json:"startsAt"`
 	Message  string                 `json:"message"`
+	Seen     []string               `json:"seen"`
 }
 
 type AppointmentReply struct {
@@ -84,13 +85,21 @@ func (s *Store) ReplyAppointment(ctx context.Context, caseID, id int64, input Ap
 	if err != nil {
 		return Appointment{}, err
 	}
+	if input.Status == AppointmentReplyOK && !current.shownAs(input.Seen) {
+		return Appointment{}, fmt.Errorf("%w: shared content differs from the page", ErrContentChanged)
+	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
+		result, err := tx.ExecContext(ctx,
 			`UPDATE case_appointments SET reply_status = ?, reply_by = ?, reply_at = ?, reply_starts_on = ?, reply_starts_at = ?, reply_message = ?
-			 WHERE id = ?`,
-			input.Status, input.Name, now, input.StartsOn, input.StartsAt, input.Message, id); err != nil {
+			 WHERE id = ? AND (starts_on, starts_at, title, place, note) = (?, ?, ?, ?, ?)`,
+			input.Status, input.Name, now, input.StartsOn, input.StartsAt, input.Message, id,
+			current.StartsOn, current.StartsAt, current.Title, current.Place, current.Note)
+		if err != nil {
 			return fmt.Errorf("reply appointment: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return fmt.Errorf("%w: shared content differs from the page", ErrContentChanged)
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -108,14 +117,15 @@ func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, acce
 	if current.Reply == nil || current.Reply.Status != AppointmentReplyReschedule {
 		return Appointment{}, fmt.Errorf("%w: no appointment reschedule request", ErrWrongState)
 	}
-	query := `UPDATE case_appointments SET reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`
+	query, args := `UPDATE case_appointments SET reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`, []any{id, AppointmentReplyReschedule}
 	if accept {
+		args = append([]any{s.timestamp()}, args...)
 		query = `UPDATE case_appointments SET starts_on = reply_starts_on,
 		 starts_at = CASE WHEN reply_starts_at = '' THEN starts_at ELSE reply_starts_at END,
-		 reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`
+		 reply_status = '', reply_at = NULL, content_changed_at = ? WHERE id = ? AND reply_status = ?`
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if _, err := tx.ExecContext(ctx, query, id, AppointmentReplyReschedule); err != nil {
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("resolve appointment reschedule: %w", err)
 		}
 		return touchCase(ctx, tx, current.CaseID, s.timestamp())

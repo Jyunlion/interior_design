@@ -48,7 +48,7 @@ export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, 
 export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })
 export const paymentDueInput = only<PaymentDueInput>({ dueOn: true })
 export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true, invoiceNotNeeded: true })
-export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true })
+export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true, seen: true })
 import type { CrewStatementReplyInput } from './types.ts'
 import type { CrewAliasInput } from './types.ts'
 export const crewAliasInput = only<CrewAliasInput>({ alias: true })
@@ -75,7 +75,7 @@ export const measurementOpeningInput = only<MeasurementOpeningInput>({ kind: tru
 import type { CaseInput } from './types.ts'
 export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true })
 import type { AppointmentReplyInput } from './types.ts'
-export const appointmentReplyInput = only<AppointmentReplyInput>({ name: true, status: true, startsOn: true, startsAt: true, message: true })
+export const appointmentReplyInput = only<AppointmentReplyInput>({ name: true, status: true, startsOn: true, startsAt: true, message: true, seen: true })
 import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from './types.ts'
 export const crewClaimInput = only<CrewClaimInput>({ name: true, amount: true, description: true, photoIds: true, resubmittedFrom: true })
 export const crewClaimRecordInput = only<CrewClaimRecordInput>({ amount: true, spentOn: true, payee: true, note: true, paid: true, paidOn: true, expectedPayOn: true })

@@ -81,7 +81,7 @@ describe('OnsiteAppointments', () => {
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(requests[0]).toEqual({
       url: '/api/share/tok/appointments/7/reply',
-      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班' },
+      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班', seen: [] },
     })
   })
 
@@ -101,6 +101,6 @@ describe('OnsiteAppointments', () => {
     expect(screen.getByText('「週末方便」')).toBeTruthy()
     expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '可以到' }))
-    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '' }]))
+    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '', seen: [] }]))
   })
 })

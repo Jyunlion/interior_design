@@ -15,7 +15,9 @@ const (
 	maxSnoozeDays             = 14
 )
 
-var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewChangeDrafts": true, "crewResults": true}
+var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewResults": true}
+
+var neverSnoozed = map[string]bool{"crewIssuesWaiting": true, "crewChangeDrafts": true}
 
 type TaskSnooze struct {
 	TaskKey     string `json:"taskKey"`
@@ -61,6 +63,9 @@ func (s *Store) ListTaskSnoozes(ctx context.Context) ([]TaskSnooze, error) {
 func (s *Store) SnoozeTask(ctx context.Context, input TaskSnoozeInput) error {
 	if err := validateSnoozeTarget(input.TaskKey, input.Fingerprint); err != nil {
 		return err
+	}
+	if neverSnoozed[input.TaskKey] {
+		return fmt.Errorf("%w: a task a stopped crew waits on cannot be snoozed", ErrInvalid)
 	}
 	today := s.snoozeToday()
 	until, err := time.Parse(time.DateOnly, input.Until)

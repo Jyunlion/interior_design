@@ -1,10 +1,11 @@
-import { api, shareSignatureUrl } from '../../api/client.ts'
+import { shareSignatureUrl } from '../../api/client.ts'
 import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { settlementConfirmHint } from '../../lib/settlement.ts'
 import BankAccount from '../BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import SettlementTransfer from './SettlementTransfer.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -22,6 +23,7 @@ function bankHint(record: SettlementRecord, transfer?: Transfer): string {
 }
 
 function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
+  const confirm = useShareConfirm(token)
   const { settlement } = record
   return (
     <section className="stack">
@@ -44,7 +46,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
           label="我確認結算金額"
           hint={settlementConfirmHint(settlement, record.refunds ?? [])}
           requireSignature
-          onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
+          onConfirm={confirm}
           onUpdated={onUpdated}
         />
       )}

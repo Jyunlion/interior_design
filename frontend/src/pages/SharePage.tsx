@@ -4,6 +4,7 @@ import { api, ApiError, errorMessage } from '../api/client.ts'
 import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
+import ContentChangedNotice from '../components/share/ContentChangedNotice.tsx'
 import HandoverView from '../components/share/HandoverView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
@@ -31,6 +32,7 @@ import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
+import { SharedPageContext } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
 
 const kindLabels: Record<ShareView['kind'], string> = {
@@ -68,8 +70,11 @@ function printWithFoldsOpen() {
   window.print()
 }
 
+type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare
+
 function SharedDocument({ token }: { token: string }) {
-  const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | null>(null)
+  const [view, setView] = useState<AnyShare | null>(null)
+  const [changed, setChanged] = useState(0)
   const [error, setError] = useState('')
   const [closedBy, setClosedBy] = useState<Studio>()
 
@@ -83,8 +88,23 @@ function SharedDocument({ token }: { token: string }) {
       })
   }, [token])
 
-  const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
-  const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
+  function update(next: AnyShare) {
+    setView(next)
+    setChanged(0)
+  }
+
+  const fingerprint = view && 'fingerprint' in view ? view.fingerprint : undefined
+  const page = useMemo(
+    () => ({
+      fingerprint,
+      changed,
+      reload: async () => {
+        setView(await api.getShare(token))
+        setChanged((times) => times + 1)
+      },
+    }),
+    [token, fingerprint, changed],
+  )
 
   if (!view && closedBy) {
     return <ClosedLink message={error} studio={closedBy} />
@@ -97,6 +117,17 @@ function SharedDocument({ token }: { token: string }) {
       </main>
     )
   }
+
+  return (
+    <SharedPageContext.Provider value={page}>
+      <SharedView token={token} view={view} setView={update} />
+    </SharedPageContext.Provider>
+  )
+}
+
+function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
+  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
+  const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
 
   if (view.kind === 'client_intake') {
     return (
@@ -126,6 +157,7 @@ function SharedDocument({ token }: { token: string }) {
           </p>
           <h1>{view.schedule.crewName}</h1>
         </header>
+        <ContentChangedNotice />
         <StopNoticeBanners notices={view.stopNotices} />
         <CrewScheduleView token={token} schedule={view.schedule} onUpdated={setView} />
         {view.studio && <StudioFooter studio={view.studio} />}
@@ -144,6 +176,7 @@ function SharedDocument({ token }: { token: string }) {
           </p>
           <h1>{view.statement.crewName}</h1>
         </header>
+        <ContentChangedNotice />
         <CrewStatementView statement={view.statement}>
           <CrewStatementReply token={token} view={view} onUpdated={setView} />
         </CrewStatementView>
@@ -169,6 +202,7 @@ function SharedDocument({ token }: { token: string }) {
           {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
           {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
         </header>
+        <ContentChangedNotice />
         <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
         {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} onUpdated={setView} />}
         {view.kind === 'change_order' && view.changeOrder && (

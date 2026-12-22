@@ -26,6 +26,7 @@ type CrewStatementReplyInput struct {
 	Status CrewStatementReplyStatus `json:"status"`
 	Note   string                   `json:"note"`
 	Name   string                   `json:"name"`
+	Seen   []string                 `json:"seen"`
 }
 
 type CrewStatementReply struct {
@@ -74,6 +75,11 @@ func (s *Store) ReplyCrewStatement(ctx context.Context, token string, input Crew
 	statement, err := s.CrewStatementByToken(ctx, token)
 	if err != nil {
 		return CrewStatementReply{}, err
+	}
+	if input.Status == CrewStatementOK {
+		if err := ensureSeen(input.Seen, statement.Fingerprint, statement.baseline); err != nil {
+			return CrewStatementReply{}, err
+		}
 	}
 	reply := CrewStatementReply{
 		Status: input.Status, Note: input.Note, By: input.Name, RepliedAt: s.Now().UTC().Truncate(time.Second),

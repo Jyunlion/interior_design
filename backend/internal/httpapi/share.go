@@ -103,6 +103,7 @@ const progressScheduleDays = 14
 
 type shareView struct {
 	Kind          store.ShareKind         `json:"kind"`
+	Fingerprint   string                  `json:"fingerprint,omitempty"`
 	Case          shareCase               `json:"case"`
 	Quote         *store.Quote            `json:"quote,omitempty"`
 	ChangeOrder   *store.ChangeOrder      `json:"changeOrder,omitempty"`
@@ -332,12 +333,16 @@ func writeShareBody(w http.ResponseWriter, body []byte) {
 }
 
 func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareView, error) {
+	fingerprint, err := a.store.LinkFingerprint(ctx, link)
+	if err != nil {
+		return shareView{}, err
+	}
 	c, err := a.store.GetCase(ctx, link.CaseID)
 	if err != nil {
 		return shareView{}, err
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), c.ID)
-	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
+	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
 	if c.AcceptedAt != nil {
 		view.Case.FinishOn = ""
 	}
@@ -819,7 +824,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := requester(r, request.Name)
-	by.Signature = request.Signature
+	by.Signature, by.Seen = request.Signature, request.Seen
 	var err error
 	switch link.Kind {
 	case store.ShareQuote:

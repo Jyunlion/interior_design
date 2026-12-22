@@ -497,7 +497,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	for _, punch := range []int64{outlet.ID, paint.ID} {
 		tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch), nil, http.StatusOK, nil)
 	}
-	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareAcceptance]+"/confirm", map[string]string{"name": "陳小姐", "signature": sigDataURL}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareAcceptance]+"/confirm", confirmRequest{Name: "陳小姐", Signature: sigDataURL, Seen: []string{tc.shownPage(seed.links[store.ShareAcceptance])}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareProgress]+"/feedback", store.ClientFeedbackInput{Rating: 5, Comment: value(canaryFeedback), DisplayName: "陳小姐", ConsentPhotos: true}, http.StatusOK, nil)
 	handoverKey := tc.handoverItem(caseID, store.HandoverItemInput{Name: "大門鑰匙", Quantity: 3, Note: value(canaryHandover)})

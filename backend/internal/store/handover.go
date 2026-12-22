@@ -247,10 +247,15 @@ func (s *Store) DeleteHandoverItem(ctx context.Context, id int64) error {
 	})
 }
 
-func (s *Store) SetHandoverItemReceived(ctx context.Context, caseID, id int64, received bool) error {
+func (s *Store) SetHandoverItemReceived(ctx context.Context, caseID, id int64, received bool, seen []string) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		if err := lockOpenHandover(ctx, tx, caseID); err != nil {
 			return err
+		}
+		if received {
+			if err := ensureLinkSeen(ctx, tx, ShareHandover, caseID, seen); err != nil {
+				return err
+			}
 		}
 		var receivedAt any
 		if received {
@@ -291,6 +296,9 @@ func (s *Store) SignHandover(ctx context.Context, caseID int64, by Requester) er
 		}
 		if total == 0 {
 			return fmt.Errorf("%w: handover list is empty", ErrWrongState)
+		}
+		if err := ensureLinkSeen(ctx, tx, ShareHandover, caseID, by.Seen); err != nil {
+			return err
 		}
 		if pending > 0 {
 			return fmt.Errorf("%w: handover items are not all received", ErrWrongState)

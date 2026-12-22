@@ -92,7 +92,7 @@ func TestDesignerKeepsDatesAndDoneBlocksReschedule(t *testing.T) {
 
 	crew.do(http.MethodPost, reschedule, map[string]any{"name": "阿德", "startsOn": "2026-12-15", "reason": "材料還沒到"}, http.StatusOK, nil)
 	var confirmed shareView
-	crew.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "阿德"}, http.StatusOK, &confirmed)
+	crew.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "阿德", Seen: []string{tc.shownPage(link.Token)}}, http.StatusOK, &confirmed)
 	if confirmed.Crew.Reschedule != nil || confirmed.Crew.ConfirmedAt == nil {
 		t.Fatalf("confirming original dates should withdraw the request: %+v", confirmed.Crew)
 	}

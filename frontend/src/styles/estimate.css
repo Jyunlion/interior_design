@@ -122,7 +122,8 @@
 
 .estimate-range {
   margin-left: auto;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: right;
 }
 
 .estimate-excluded {

@@ -786,6 +786,7 @@ export type CaseClientTodo = ClientTodo & {
 
 export type ShareView = {
   kind: ShareKind
+  fingerprint?: string
   progressToken?: string
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
@@ -1246,6 +1247,7 @@ export type NextTradeNotice = {
   doneAssignmentId?: number
   doneCrewName?: string
   photosMissing?: MissingPhotoItem[]
+  coverHolds?: CoverHold[]
 }
 
 export type CaseCrewAssignment = ScheduledCrew & {
@@ -1909,6 +1911,7 @@ export type CrewStatementShare = {
     paidTotal: number
     unpaidTotal: number
     claims: CrewStatementClaim[]
+    fingerprint?: string
   }
   latestReply: CrewStatementReply | null
 }
@@ -1926,6 +1929,7 @@ export type CrewScheduleVisit = {
   labor?: CrewScheduleLabor
   workHours?: string
   offDays?: OffDay[]
+  fingerprint?: string
 }
 
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
@@ -1947,6 +1951,7 @@ export type CrewStatementReplyInput = {
   status: CrewStatementReplyStatus
   note: string
   name: string
+  seen: string[]
 }
 
 export type CrewStatementReply = {
@@ -2018,6 +2023,7 @@ export type AppointmentReplyInput = {
   startsOn: string
   startsAt: string
   message: string
+  seen: string[]
 }
 
 export type AppointmentReply = {
@@ -2031,6 +2037,7 @@ export type AppointmentReply = {
 
 export type ShareAppointment = AppointmentInput & {
   id: number
+  fingerprint?: string
   reply: AppointmentReply | null
 }
 
@@ -3140,6 +3147,15 @@ export type DesignSchedule = {
   startOn: string
   started: boolean
   progressToken: string
+  agreedEnd?: AgreedDesignEnd
+}
+
+export type AgreedDesignEnd = {
+  days: number
+  startOn: string
+  endOn: string
+  basis: 'signed' | 'awaiting_first_fee' | 'first_fee'
+  waitingExcluded: boolean
 }
 
 export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>

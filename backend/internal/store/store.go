@@ -28,6 +28,8 @@ var (
 	ErrNotFound   = errors.New("not found")
 	ErrWrongState = errors.New("wrong state")
 	ErrInvalid    = errors.New("invalid input")
+
+	ErrContentChanged = errors.New("content changed")
 )
 
 const (
@@ -63,7 +65,12 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
-	return &Store{db: &DB{DB: sqlDB}, now: time.Now, photos: photos}, nil
+	db := &DB{DB: sqlDB}
+	if err := fillContentBaselines(ctx, db); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	return &Store{db: db, now: time.Now, photos: photos}, nil
 }
 
 func (s *Store) Close() error {
