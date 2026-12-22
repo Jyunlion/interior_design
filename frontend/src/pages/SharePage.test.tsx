@@ -50,6 +50,23 @@ describe('SharePage', () => {
     localStorage.clear()
   })
 
+  it('drops the old document while the linked one is still loading', async () => {
+    const old: ShareView = {
+      ...sentView,
+      kind: 'proposal',
+      quote: undefined,
+      proposal: {
+        id: 1, caseId: 1, groupId: 1, version: 1, title: '舊提案', status: 'sent', createdAt: '', updatedAt: '', sentAt: '2026-12-20T01:00:00Z',
+        confirmedAt: null, confirmedBy: '', comment: '', superseded: true, latestVersion: 2, latestToken: 'new', options: [],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url.endsWith('/share/new') ? new Promise(() => undefined) : Promise.resolve(jsonResponse(old)))))
+    renderShare()
+    fireEvent.click(await screen.findByRole('link', { name: '看第 2 版' }))
+    expect(screen.queryByText('舊提案')).not.toBeInTheDocument()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+  })
+
   it('lets the client confirm a quote with their name and handwritten signature', async () => {
     const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
