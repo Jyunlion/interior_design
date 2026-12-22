@@ -393,7 +393,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	var manualFee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), store.MilestoneInput{Name: value(canaryManualFee), Amount: 3000}, http.StatusCreated, &manualFee)
-	signed := tc.sentAgreement(caseID, agreementInput(func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
+	signed := tc.sentAgreement(caseID, agreementInput(creditPercent(50), func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
 	tc.do(http.MethodPost, fmt.Sprintf("/api/design-agreements/%d/reminded", signed.ID), nil, http.StatusOK, nil)
 	tc.signAgreement(signed.ShareToken, http.StatusOK)
 	seed.tokens[signed.ShareToken] = store.ShareDesignAgreement
@@ -421,7 +421,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", answered.ID), store.TodoAckInput{Note: value(canaryTodoAck)}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 6, SpecNote: value(canaryClientItem), NeededBy: "2026-12-05"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
-	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Choices: tc.waitingSelections(caseID), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
+	picked := tc.waitingSelections(caseID)
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Choices: picked, PriceTotal: tc.priceTotalOf(caseID, picked), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{faucet.ID}}, http.StatusOK, nil)
 	disliked := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "鏡櫃", Spec: value(canarySelectionElse), Trade: "水電", PriceDelta: canaryAmount(value(canaryPriceDelta))})
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "陳小姐", Replies: []store.SelectionReply{{SelectionID: disliked.ID, None: true, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
@@ -458,7 +459,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)
 	raised := item("水電", "全室配線", "式", 1000, 450000)
 	raised["unitCost"] = 271828
-	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}}, http.StatusOK, &revised)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}, "applyDesignCredit": true}, http.StatusOK, &revised)
+	if revised.DesignCredit != 50000 {
+		tc.t.Fatalf("revised quote credit = %d, want the agreed 50000", revised.DesignCredit)
+	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", revised.ID), nil, http.StatusOK, &revised)
 	seed.tokens[seed.links[store.ShareQuote]] = store.ShareQuote
 	seed.link(store.ShareQuote, revised.ShareToken)

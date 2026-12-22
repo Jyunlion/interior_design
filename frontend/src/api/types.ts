@@ -218,7 +218,13 @@ export type Quote = {
   remindCount?: number
   versionDiff?: QuoteVersionDiff
   resentAt?: string
+  designCredit?: number
+  designCreditApplied?: boolean
+  designCreditOutdated?: boolean
+  signedDesignFee?: SignedDesignFee
 }
+
+export type SignedDesignFee = { agreementId: number; version: number; total: number; unpaid: number; credit: number }
 
 export type QuoteDiffItem = {
   trade: string
@@ -236,6 +242,8 @@ export type QuoteVersionDiff = {
   changed: { before: QuoteDiffItem; after: QuoteDiffItem }[]
   discountBefore: number
   discountAfter: number
+  designCreditBefore?: number
+  designCreditAfter?: number
   taxBefore?: number
   taxAfter?: number
   totalBefore: number
@@ -763,7 +771,7 @@ export type ShareView = {
   meeting?: MeetingNote
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
-  separateDesignFee?: { version: number; total: number }
+  separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
   crew?: ShareCrew
   studio?: Studio
@@ -1511,7 +1519,7 @@ export type SettlementPayment = {
 }
 
 export type Settlement = {
-  quote: { version: number; subtotal: number; discount: number; tax?: number; total: number }
+  quote: { version: number; subtotal: number; discount: number; designCredit?: number; tax?: number; total: number }
   changes: { number: number; title: string; total: number; decidedOn: string }[]
   addedTotal: number
   deductedTotal: number
@@ -1720,6 +1728,7 @@ export type ShareMoneySection = {
 export type ShareMoney = {
   contractReady: boolean
   construction: ShareMoneySection
+  designCredit?: number
   retentionHeld: number
   designFees: ShareMoneySection
   advances: ShareMoneySection
@@ -2883,6 +2892,8 @@ export type ProposalReplyInput = { name: string; optionId: number; comment: stri
 
 export type DesignFeeMode = 'area' | 'lump'
 
+export type DesignCreditMode = 'none' | 'percent' | 'amount'
+
 export type DesignDeliverable = { name: string; count: number; unit: string }
 
 export type DesignInstallmentInput = { name: string; percent: number }
@@ -2901,6 +2912,9 @@ export type DesignAgreementInput = {
   expectedDays: number
   terms: string
   validUntil: string
+  creditMode: DesignCreditMode
+  creditPercent: number
+  creditAmount: number
   installments: DesignInstallmentInput[]
 }
 
@@ -2913,6 +2927,7 @@ export type DesignAgreement = Omit<DesignAgreementInput, 'installments'> & {
   fee: number
   tax: number
   total: number
+  credit: number
   billedBefore: number
   createdAt: string
   updatedAt: string

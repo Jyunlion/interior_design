@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,20 @@ func (tc *testClient) confirmSelections(caseID int64, choices ...int64) {
 	if len(choices) == 0 {
 		choices = tc.waitingSelections(caseID)
 	}
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "陳小姐", "choices": choices}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "陳小姐", "choices": choices, "priceTotal": tc.priceTotalOf(caseID, choices)}, http.StatusOK, nil)
+}
+
+func (tc *testClient) priceTotalOf(caseID int64, choices []int64) *int64 {
+	tc.t.Helper()
+	var listed []store.Selection
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selections", caseID), nil, http.StatusOK, &listed)
+	var total int64
+	for _, selection := range listed {
+		if selection.PriceDelta != nil && slices.Contains(choices, selection.ID) {
+			total += *selection.PriceDelta
+		}
+	}
+	return &total
 }
 
 func (tc *testClient) waitingSelections(caseID int64) []int64 {

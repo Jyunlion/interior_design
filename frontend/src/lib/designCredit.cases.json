@@ -1,0 +1,13 @@
+{
+  "cases": [
+    { "name": "計畫算例：折抵 50%", "mode": "percent", "percent": 50, "amount": 0, "fee": 100000, "agreed": 50000, "subtotal": 1000000, "discount": 20000, "taxRate": 5, "credit": 50000, "tax": 46500, "total": 976500 },
+    { "name": "沒有折抵就跟以前一樣", "mode": "none", "percent": 0, "amount": 0, "fee": 100000, "agreed": 0, "subtotal": 1000000, "discount": 20000, "taxRate": 5, "credit": 0, "tax": 49000, "total": 1029000 },
+    { "name": "不開發票", "mode": "percent", "percent": 100, "amount": 0, "fee": 99750, "agreed": 99750, "subtotal": 600000, "discount": 0, "taxRate": 0, "credit": 99750, "tax": 0, "total": 500250 },
+    { "name": "比例四捨五入到元", "mode": "percent", "percent": 33, "amount": 0, "fee": 124830, "agreed": 41194, "subtotal": 800001, "discount": 1, "taxRate": 5, "credit": 41194, "tax": 37940, "total": 796746 },
+    { "name": "半元進位", "mode": "percent", "percent": 50, "amount": 0, "fee": 12345, "agreed": 6173, "subtotal": 100000, "discount": 0, "taxRate": 5, "credit": 6173, "tax": 4691, "total": 98518 },
+    { "name": "固定金額", "mode": "amount", "percent": 0, "amount": 30000, "fee": 100000, "agreed": 30000, "subtotal": 500000, "discount": 0, "taxRate": 5, "credit": 30000, "tax": 23500, "total": 493500 },
+    { "name": "超過報價只折到 0", "mode": "percent", "percent": 100, "amount": 0, "fee": 100000, "agreed": 100000, "subtotal": 80000, "discount": 5000, "taxRate": 5, "credit": 75000, "tax": 0, "total": 0 },
+    { "name": "折讓已經扣到 0", "mode": "amount", "percent": 0, "amount": 30000, "fee": 100000, "agreed": 30000, "subtotal": 5000, "discount": 5000, "taxRate": 5, "credit": 0, "tax": 0, "total": 0 },
+    { "name": "減項比加項多", "mode": "amount", "percent": 0, "amount": 30000, "fee": 100000, "agreed": 30000, "subtotal": -8000, "discount": 0, "taxRate": 5, "credit": 0, "tax": -400, "total": -8400 }
+  ]
+}

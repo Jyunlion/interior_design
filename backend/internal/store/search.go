@@ -40,6 +40,7 @@ const (
 const (
 	maxSearchQueryRunes  = 100
 	maxSearchTerms       = 5
+	maxSearchesAtOnce    = 5
 	searchHitsPerKind    = 20
 	snippetRunesBefore   = 12
 	snippetRunes         = 60
@@ -314,11 +315,19 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 			}
 		}
 	}
-	for _, src := range searchSources {
-		group, err := s.searchSource(ctx, src, groups, words)
-		if err != nil {
-			return SearchResults{}, err
+	found := make([]SearchGroup, len(searchSources))
+	steps := make([]func(context.Context) error, len(searchSources))
+	for i, src := range searchSources {
+		steps[i] = func(ctx context.Context) error {
+			var err error
+			found[i], err = s.searchSource(ctx, src, groups, words)
+			return err
 		}
+	}
+	if err := s.concurrentlyUpTo(ctx, maxSearchesAtOnce, steps...); err != nil {
+		return SearchResults{}, err
+	}
+	for _, group := range found {
 		if len(group.Hits) > 0 {
 			results.Groups = append(results.Groups, group)
 		}

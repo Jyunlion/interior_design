@@ -328,4 +328,9 @@ describe('PaymentOverview', () => {
     render(<PaymentOverview money={{ ...money, refunds: [], refundedTotal: 0 }} today="2026-12-10" />)
     expect(screen.queryByText(/已退還/)).not.toBeInTheDocument()
   })
+
+  it('says the contract total already has the design credit taken off', () => {
+    render(<PaymentOverview money={{ ...money, designCredit: 50000 }} today="2026-12-10" />)
+    expect(screen.getByText(/合約總額已折抵設計費/)).toHaveTextContent('合約總額已折抵設計費 NT$ 50,000，各期不會再扣一次。')
+  })
 })

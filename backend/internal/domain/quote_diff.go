@@ -21,6 +21,8 @@ type QuoteVersionDiff struct {
 	Changed         []QuoteDiffChange `json:"changed"`
 	DiscountBefore  int64             `json:"discountBefore"`
 	DiscountAfter   int64             `json:"discountAfter"`
+	CreditBefore    int64             `json:"designCreditBefore,omitempty"`
+	CreditAfter     int64             `json:"designCreditAfter,omitempty"`
 	TaxBefore       int64             `json:"taxBefore"`
 	TaxAfter        int64             `json:"taxAfter"`
 	TotalBefore     int64             `json:"totalBefore"`
@@ -29,15 +31,16 @@ type QuoteVersionDiff struct {
 }
 
 type QuoteSide struct {
-	Version  int64
-	Items    []LineItem
-	Discount int64
-	TaxRate  int
+	Version      int64
+	Items        []LineItem
+	Discount     int64
+	DesignCredit int64
+	TaxRate      int
 }
 
 func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
-	before := QuoteAmountsOf(previous.Items, previous.Discount, previous.TaxRate)
-	after := QuoteAmountsOf(current.Items, current.Discount, current.TaxRate)
+	before := QuoteAmountsOf(previous.Items, previous.Discount, previous.DesignCredit, previous.TaxRate)
+	after := QuoteAmountsOf(current.Items, current.Discount, current.DesignCredit, current.TaxRate)
 	diff := QuoteVersionDiff{
 		PreviousVersion: previous.Version,
 		Added:           []QuoteDiffItem{},
@@ -45,6 +48,8 @@ func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
 		Changed:         []QuoteDiffChange{},
 		DiscountBefore:  previous.Discount,
 		DiscountAfter:   current.Discount,
+		CreditBefore:    before.DesignCredit,
+		CreditAfter:     after.DesignCredit,
 		TaxBefore:       before.Tax,
 		TaxAfter:        after.Tax,
 		TotalBefore:     before.Total,

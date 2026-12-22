@@ -163,6 +163,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 		Lines:        xlsxLines(quote.Items),
 		Subtotal:     quote.Subtotal,
 		Discount:     quote.Discount,
+		DesignCredit: quote.DesignCredit,
 		TaxRate:      quote.TaxRate,
 		Tax:          quote.Tax,
 		Total:        quote.Total,

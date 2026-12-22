@@ -21,6 +21,13 @@ type SelectionAnswers struct {
 	PriceTotal *int64
 }
 
+func (answers SelectionAnswers) shownPriceTotal() int64 {
+	if answers.PriceTotal == nil {
+		return 0
+	}
+	return *answers.PriceTotal
+}
+
 type selectionOption struct {
 	id         int64
 	group      string
@@ -151,7 +158,7 @@ func resolveSelectionAnswers(drafts []selectionOption, answers SelectionAnswers)
 	if len(outcome.confirmed)+len(outcome.rejected) == 0 {
 		return selectionOutcome{}, fmt.Errorf("%w: answer at least one item", ErrInvalid)
 	}
-	if answers.PriceTotal != nil && *answers.PriceTotal != priceTotal {
+	if answers.shownPriceTotal() != priceTotal {
 		return selectionOutcome{}, errSelectionsChanged()
 	}
 	return outcome, nil

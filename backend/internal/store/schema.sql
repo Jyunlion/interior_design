@@ -1268,3 +1268,13 @@ CREATE INDEX IF NOT EXISTS crew_photo_items_assignment ON crew_photo_items (crew
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS crew_photo_item_id BIGINT;
 CREATE INDEX IF NOT EXISTS photos_crew_photo_item ON photos (crew_photo_item_id) WHERE crew_photo_item_id IS NOT NULL;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS photo_missing_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit_mode TEXT NOT NULL DEFAULT 'none';
+ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit_percent BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit_amount BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS design_credit_applied BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS design_credit BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS crew_issues_change_order ON crew_issues (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS client_requests_change_order ON client_requests (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS material_selections_change_order ON material_selections (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS design_proposals_group ON design_proposals (group_id, version);
