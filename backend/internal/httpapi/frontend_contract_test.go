@@ -43,6 +43,7 @@ var frontendInputTypes = map[string]any{
 	"SelectionInput":             store.SelectionInput{},
 	"SelectionTradeInput":        store.SelectionTradeInput{},
 	"SelectionReplyInput":        store.SelectionReply{},
+	"SelectionTakeBackInput":     store.SelectionTakeBackInput{},
 	"SelectionChangeOrderInput":  store.SelectionChangeOrderInput{},
 	"SelectionPriceSettledInput": store.SelectionPriceSettledInput{},
 	"SelectionOrderInput":        store.SelectionOrderInput{},

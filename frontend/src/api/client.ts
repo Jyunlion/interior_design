@@ -184,8 +184,8 @@ import { materialInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
-import type { SelectionAnswers, SelectionsReminder } from './types.ts'
-import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput } from './inputs.ts'
+import type { SelectionAnswers, SelectionsReminder, SelectionTakeBack, SelectionTakeBackInput } from './types.ts'
+import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -588,6 +588,7 @@ export const api = {
   undoDepositRefund: (id: number) => request<Deposit>('DELETE', `/deposits/${id}/refund`),
   createDepositExpense: (id: number, input: ExpenseInput) => request<Deposit>('POST', `/deposits/${id}/expense`, expenseInput(input)),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
+  listSelectionTakeBacks: (caseId: number) => request<SelectionTakeBack[]>('GET', `/cases/${caseId}/selection-take-backs`),
   createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
   setSelectionTrade: (id: number, input: SelectionTradeInput) => request<Selection>('PUT', `/selections/${id}/trade`, selectionTradeInput(input)),
@@ -725,6 +726,8 @@ export const api = {
   confirmDrawingView: (token: string, input: DrawingViewInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/drawing-views`, drawingViewInput(input)),
   answerSelections: (token: string, name: string, answers: SelectionAnswers) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...answers, replies: answers.replies.map(selectionReplyInput) }),
+  takeBackSelection: (token: string, selectionId: number, input: SelectionTakeBackInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/selections/${selectionId}/take-back`, selectionTakeBackInput(input)),
   uploadSharePhoto: (token: string, file: File) => {
     const form = new FormData()
     form.append('photo', file)

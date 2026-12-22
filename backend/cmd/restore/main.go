@@ -45,6 +45,7 @@ var tableLabels = map[string]string{
 	"line_digests":               "LINE 摘要",
 	"case_expenses":              "支出",
 	"material_selections":        "選材",
+	"selection_take_backs":       "業主收回的選材回覆",
 	"punch_items":                "缺失",
 	"punch_dispatches":           "缺失派給師傅",
 	"case_todos":                 "待辦",

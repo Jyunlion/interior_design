@@ -43,6 +43,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_rework_done: '回報',
   proposal_replied: '回覆了提案',
   design_agreement_signed: '簽了',
+  selection_taken_back: '收回了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -75,6 +76,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_rework_done: 'schedule',
   proposal_replied: 'proposals',
   design_agreement_signed: 'design-agreement',
+  selection_taken_back: 'selections',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -105,6 +107,7 @@ function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
     activity.kind === 'selections_rejected' ||
+    activity.kind === 'selection_taken_back' ||
     activity.kind === 'crew_reschedule' ||
     (activity.kind === 'crew_issue' && activity.detail.startsWith('停下來等你回覆')) ||
     activity.kind === 'appointment_reschedule' ||
@@ -130,6 +133,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'proposal_replied':
     case 'selections_confirmed':
     case 'selections_rejected':
+    case 'selection_taken_back':
       return '留言'
     default:
       return '原因'

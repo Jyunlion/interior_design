@@ -24,10 +24,10 @@ func TestClientAnswersSomeSelectionsAndLeavesTheRestWaiting(t *testing.T) {
 	sc.remindSelections(sc.caseID, http.StatusOK)
 	*sc.clock = sc.clock.Add(time.Hour)
 
-	sc.answer(http.StatusBadRequest, confirmRequest{PriceTotal: delta(0)})
+	sc.answer(http.StatusBadRequest, confirmRequest{})
 	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{{SelectionID: wall.ID, Comment: "只留言沒有選"}}})
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{floor.ID}, PriceTotal: delta(9500)})
-	partial := confirmRequest{Choices: []int64{floor.ID}, Replies: []store.SelectionReply{{SelectionID: mirror.ID, None: true}}, PriceTotal: delta(500)}
+	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{floor.ID}, Seen: []string{"something else"}})
+	partial := confirmRequest{Choices: []int64{floor.ID}, Replies: []store.SelectionReply{{SelectionID: mirror.ID, None: true}}}
 	sc.answer(http.StatusOK, partial)
 	repliedAt := *sc.clock
 	sc.answer(http.StatusConflict, partial)
@@ -65,26 +65,9 @@ func TestClientAnswersSomeSelectionsAndLeavesTheRestWaiting(t *testing.T) {
 	}
 	sc.remindSelections(sc.caseID, http.StatusOK)
 
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{matte.ID}, PriceTotal: delta(0)})
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{matte.ID}})
 	if summary = sc.caseSummary(); summary.PendingSelections != 0 || sc.selections()[wall.ID].Status != store.SelectionDeclined {
 		t.Fatalf("after the second reply: %+v", summary)
-	}
-}
-
-func TestPartialReplyConflictsOnlyWhenAnAnsweredOptionChanged(t *testing.T) {
-	t.Parallel()
-	sc := newSelectionCase(t)
-	floor := sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "超耐磨", PriceDelta: delta(500)})
-	tap := sc.addSelection(sc.caseID, store.SelectionInput{Item: "龍頭", Spec: "霧黑", PriceDelta: delta(0)})
-	wall := sc.addSelection(sc.caseID, store.SelectionInput{Item: "壁磚", Spec: "亮面白", PriceDelta: delta(100)})
-	sc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d", wall.ID), store.SelectionInput{Item: "壁磚", Spec: "亮面白", PriceDelta: delta(200)}, http.StatusOK, nil)
-	sc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d", floor.ID), store.SelectionInput{Item: "地板", Spec: "超耐磨", PriceDelta: delta(700)}, http.StatusOK, nil)
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{floor.ID, tap.ID}, PriceTotal: delta(500)})
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{tap.ID}, PriceTotal: delta(0)})
-	sc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", floor.ID), nil, http.StatusNoContent, nil)
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{floor.ID}, PriceTotal: delta(700)})
-	if waiting := sc.waitingSelections(sc.caseID); len(waiting) != 1 || waiting[0] != wall.ID {
-		t.Fatalf("waiting = %v", waiting)
 	}
 }
 
@@ -93,7 +76,7 @@ func TestTwoSubmitsAtOnceConfirmSelectionsOnce(t *testing.T) {
 	sc := newSelectionCase(t)
 	floor := sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "超耐磨"})
 	sc.addSelection(sc.caseID, store.SelectionInput{Item: "壁磚", Spec: "亮面白"})
-	reply := shareWrite{method: http.MethodPost, path: "/api/share/" + sc.link + "/confirm", body: fmt.Sprintf(`{"name":"陳小姐","choices":[%d],"priceTotal":0}`, floor.ID)}
+	reply := shareWrite{method: http.MethodPost, path: "/api/share/" + sc.link + "/confirm", body: fmt.Sprintf(`{"name":"陳小姐","choices":[%d],"seen":[%q]}`, floor.ID, sc.seenSelections(sc.link)[0])}
 	if statuses := sc.anonymous().statusesAtOnce(reply, reply); !slices.Equal(statuses, []int{http.StatusOK, http.StatusConflict}) {
 		t.Fatalf("statuses = %v, want one 200 and one 409", statuses)
 	}

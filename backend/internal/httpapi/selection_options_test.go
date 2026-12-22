@@ -31,11 +31,11 @@ func TestClientPicksOneOptionPerSelection(t *testing.T) {
 	client := tc.anonymous()
 	confirmPath := "/api/share/" + link.Token + "/confirm"
 	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生"}, http.StatusBadRequest, nil)
-	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{oak.ID, walnut.ID}}, http.StatusBadRequest, nil)
-	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{oak.ID, 999999}}, http.StatusConflict, nil)
+	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{oak.ID, walnut.ID}, Seen: tc.seenSelections(link.Token)}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{999999}, Seen: tc.seenSelections(link.Token)}, http.StatusConflict, nil)
 
 	var view shareView
-	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{walnut.ID, tiles.ID}}, http.StatusOK, &view)
+	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: []int64{walnut.ID, tiles.ID}, Seen: tc.seenSelections(link.Token)}, http.StatusOK, &view)
 	status := map[int64]store.SelectionStatus{}
 	for _, selection := range view.Selections {
 		status[selection.ID] = selection.Status

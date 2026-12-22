@@ -31,6 +31,9 @@ func newSelectionCase(t *testing.T) selectionCase {
 func (sc selectionCase) answer(wantStatus int, request confirmRequest) shareView {
 	sc.t.Helper()
 	request.Name = "陳小姐"
+	if request.Seen == nil {
+		request.Seen = sc.seenSelections(sc.link)
+	}
 	var view shareView
 	if wantStatus == http.StatusOK {
 		sc.anonymous().do(http.MethodPost, "/api/share/"+sc.link+"/confirm", request, wantStatus, &view)
@@ -63,7 +66,7 @@ func (sc selectionCase) selections() map[int64]store.Selection {
 	return byID
 }
 
-func TestClientSeesPricesAndConfirmsOnlyTheTotalShown(t *testing.T) {
+func TestClientSeesPricesAndConfirmsOnlyThePriceShown(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)
 	included := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "超耐磨", PriceDelta: delta(0)})
@@ -74,10 +77,11 @@ func TestClientSeesPricesAndConfirmsOnlyTheTotalShown(t *testing.T) {
 		t.Fatalf("prices = %v %v %v", included.PriceDelta, cheaper.PriceDelta, unstated.PriceDelta)
 	}
 	all := []int64{upgrade.ID, cheaper.ID, unstated.ID}
+	seenUpgrade := []string{sc.anonymous().shareView(sc.link).Selections[0].Fingerprint}
 	sc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d", upgrade.ID), store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", PriceDelta: delta(15000)}, http.StatusOK, nil)
-	sc.answer(http.StatusConflict, confirmRequest{Choices: all, PriceTotal: delta(9000)})
+	sc.answer(http.StatusConflict, confirmRequest{Choices: all, Seen: seenUpgrade})
 	*sc.clock = sc.clock.Add(time.Minute)
-	view := sc.answer(http.StatusOK, confirmRequest{Choices: all, PriceTotal: delta(12000), Replies: []store.SelectionReply{{SelectionID: upgrade.ID, Comment: " 顏色再深一點 "}}})
+	view := sc.answer(http.StatusOK, confirmRequest{Choices: all, Replies: []store.SelectionReply{{SelectionID: upgrade.ID, Comment: " 顏色再深一點 "}}})
 	for _, selection := range view.Selections {
 		if selection.ID == upgrade.ID && (*selection.PriceDelta != 15000 || selection.ClientComment != "顏色再深一點" || selection.Status != store.SelectionConfirmed) {
 			t.Fatalf("confirmed upgrade = %+v", selection)
@@ -112,10 +116,10 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	none := store.SelectionReply{SelectionID: walnut.ID, None: true, Comment: "都太深了"}
 	sc.answer(http.StatusBadRequest, confirmRequest{Choices: []int64{ash.ID}, Replies: []store.SelectionReply{none}})
 	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{none, {SelectionID: ash.ID, Comment: "重複"}}})
-	sc.answer(http.StatusConflict, confirmRequest{Replies: []store.SelectionReply{none, {SelectionID: oak.ID, Comment: "已確認的不能回"}}})
+	sc.answer(http.StatusConflict, confirmRequest{Replies: []store.SelectionReply{{SelectionID: oak.ID, None: true, Comment: "已確認的不能回"}}})
 	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true, Comment: strings.Repeat("長", 501)}}})
 	*sc.clock = sc.clock.Add(time.Minute)
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{tile.ID}, Replies: []store.SelectionReply{none}, PriceTotal: delta(0)})
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{tile.ID}, Replies: []store.SelectionReply{none}})
 
 	listed := sc.selections()
 	if listed[walnut.ID].Status != store.SelectionRejected || listed[ash.ID].Status != store.SelectionRejected || listed[ash.ID].RejectedBy != "陳小姐" || listed[ash.ID].ConfirmedAt != nil {
@@ -148,7 +152,7 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 		t.Fatalf("a new option must wait for the client again: %+v", summary)
 	}
 	assertCrewSelections(t, sc.crewSelections(crewLink), held)
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{light.ID}, PriceTotal: delta(0)})
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{light.ID}})
 	assertCrewSelections(t, sc.crewSelections(crewLink), []shareCrewSelection{{Location: "客廳", Item: "地板", Spec: "淺橡木", PhotoIDs: []int64{}}})
 	if summary = sc.caseSummary(); summary.CrewReadiness[0].Gaps[0].Kind != store.GapCrew {
 		t.Fatalf("readiness after the new option is confirmed = %+v", summary.CrewReadiness)
@@ -168,7 +172,7 @@ func TestDeletingRejectedOptionsRestoresTheEarlierConfirmation(t *testing.T) {
 	sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "白橡木", Trade: "木作"})
 	sc.confirmSelections(sc.caseID)
 	walnut := sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "胡桃木", Trade: "木作"})
-	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true}}, PriceTotal: delta(0)})
+	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true}}})
 	link := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-23", EndsOn: "2026-12-26"}))
 	if shown := sc.crewSelections(link); len(shown) != 1 || !shown[0].Waiting {
 		t.Fatalf("crew must hold while the client wants other options: %+v", shown)
