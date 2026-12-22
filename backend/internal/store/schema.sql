@@ -1252,3 +1252,7 @@ ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit_amount BIGINT NOT 
 ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS credit BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS design_credit_applied BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS design_credit BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS crew_issues_change_order ON crew_issues (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS client_requests_change_order ON client_requests (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS material_selections_change_order ON material_selections (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS design_proposals_group ON design_proposals (group_id, version);

@@ -26,6 +26,7 @@ const (
 	maxPendingCrewIssueUploads = 2 * MaxCrewIssuePhotos
 	maxCrewIssueUploads        = 40
 	maxOpenCrewIssues          = 20
+	maxCrewIssuesPerVisit      = 60
 	maxCrewIssueRunes          = 500
 	maxCrewIssueReplyRunes     = 300
 	crewIssueTitleRunes        = 20
@@ -202,10 +203,13 @@ func (s *Store) CreateCrewIssue(ctx context.Context, assignment CrewAssignment, 
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
-		var open int
+		var total, open int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM crew_issues WHERE crew_assignment_id = ? AND status = ?`, assignment.ID, CrewIssueOpen).Scan(&open); err != nil {
-			return fmt.Errorf("count open crew issues: %w", err)
+			`SELECT COUNT(*), COUNT(*) FILTER (WHERE status = ?) FROM crew_issues WHERE crew_assignment_id = ?`, CrewIssueOpen, assignment.ID).Scan(&total, &open); err != nil {
+			return fmt.Errorf("count crew issues: %w", err)
+		}
+		if total >= maxCrewIssuesPerVisit {
+			return fmt.Errorf("%w: too many crew issues on this link", ErrWrongState)
 		}
 		if open >= maxOpenCrewIssues {
 			return fmt.Errorf("%w: too many open crew issues", ErrWrongState)
