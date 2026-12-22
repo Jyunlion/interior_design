@@ -18,7 +18,13 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 	paths := []string{
 		fmt.Sprintf("/api/cases/%d/quotes", caseID),
 		fmt.Sprintf("/api/cases/%d/payments", caseID),
+		fmt.Sprintf("/api/cases/%d/proposals", caseID),
+		fmt.Sprintf("/api/cases/%d/design-agreements", caseID),
 	}
+	photo := tc.uploadPhoto(caseID).ID
+	board := proposalInput(proposalOption("木質", photo), proposalOption("純白", photo))
+	tc.sentProposal(caseID, board)
+	tc.sentAgreement(caseID, agreementInput())
 	queriesOf := func(path string) int64 {
 		before := counter.count.Load()
 		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
@@ -33,6 +39,9 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 	tc.confirmedQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 130000))
 	tc.requestPayment(milestones[1].ID)
 	tc.requestPayment(milestones[2].ID)
+	tc.sentProposal(caseID, board)
+	tc.sentProposal(caseID, board)
+	tc.sentAgreement(caseID, agreementInput())
 
 	for _, path := range paths {
 		if many := queriesOf(path); many != few[path] {

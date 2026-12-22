@@ -178,3 +178,42 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 		t.Fatal("no seeded case has a signed change order")
 	}
 }
+
+func TestSeededDesignDocumentsWaitOnActiveCasesAndAreAnsweredOnArchivedOnes(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		c, err := dataStore.GetCase(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		active := c.ArchivedAt == nil
+		proposals, err := dataStore.ListProposals(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waiting := 0
+		for _, proposal := range proposals {
+			if len(proposal.Options) != 2 || len(proposal.Options[0].Sections) != 2 || len(proposal.Options[0].Sections[0].Items) != 4 || proposal.ShareToken == "" {
+				t.Fatalf("case %d proposal %d is not a complete board: %+v", caseID, proposal.ID, proposal)
+			}
+			if proposal.Status == store.ProposalSent && !proposal.Superseded {
+				waiting++
+			}
+		}
+		if active && waiting != 2 || !active && waiting != 0 {
+			t.Errorf("case %d (active %v) has %d proposals waiting", caseID, active, waiting)
+		}
+		agreements, err := dataStore.ListDesignAgreements(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if unsigned := agreements[0].Status == store.DesignAgreementSent; unsigned != active {
+			t.Errorf("case %d (active %v): latest agreement is %s", caseID, active, agreements[0].Status)
+		}
+	}
+	materials, err := dataStore.ListMaterials(ctx)
+	if err != nil || len(materials) != 80 || len(materials[0].PhotoIDs) != 2 {
+		t.Fatalf("seeded %d materials, error %v", len(materials), err)
+	}
+}
