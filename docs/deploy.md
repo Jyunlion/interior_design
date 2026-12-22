@@ -104,7 +104,7 @@ rm key.json
 
 ### 從備份還原（`backend/cmd/restore`）
 
-- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
+- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、工作室標誌、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
 - 只能還原到空白資料庫（已有任何資料就拒絕，預設的日誌常用片語除外），整個還原在同一個交易內，完成後把 id 序號接續到最大值。
 - 先檢查：`cd backend && go run ./cmd/restore --dry-run backup.json`（沒設 `DATABASE_URL` 只檢查檔案；有設則在交易內試還原後復原）。
 - 還原：`DATABASE_URL=<新的空白資料庫> go run ./cmd/restore backup.json`，結束會列出各資料表筆數。舊版備份檔（沒有 `tables`）無法還原，請重新下載。

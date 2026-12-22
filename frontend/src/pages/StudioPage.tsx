@@ -7,6 +7,7 @@ import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import StudioLogoField from '../components/StudioLogoField.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { quoteValidDays as defaultQuoteValidDays } from '../lib/quoteValidity.ts'
@@ -117,6 +118,7 @@ function StudioPage() {
               <span>工作室名稱</span>
               <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
             </label>
+            <StudioLogoField studioName={studio.name} />
             <div className="grid-2">
               <label className="field">
                 <span>電話</span>
@@ -247,7 +249,7 @@ function StudioPage() {
           )}
           <p className="hint">不含照片。</p>
           <HelpFold topic="備份內容與保留時間">
-            包含所有案件（含封存）的紀錄、項目庫、工作室資料與保養須知。自動備份保留 30 天，建議偶爾下載一份存到自己的雲端硬碟；太久沒備份或自動備份失敗時，首頁會提醒。
+            包含所有案件（含封存）的紀錄、項目庫、工作室資料與標誌、保養須知。自動備份保留 30 天，建議偶爾下載一份存到自己的雲端硬碟；太久沒備份或自動備份失敗時，首頁會提醒。
           </HelpFold>
         </section>
         <CalendarSubscription />

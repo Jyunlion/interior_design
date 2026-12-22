@@ -78,6 +78,7 @@ import type {
   SiteLogPhrase,
   SiteLogPhraseInput,
   Studio,
+  StudioLogo,
   CareGuide,
   CareGuideInput,
   TodoBulkInput,
@@ -864,6 +865,20 @@ export const leadApi = {
   stale: () => request<StaleLead[]>('GET', '/leads/stale'),
   pause: (kind: LeadKind, id: number, reason: string) => request<void>('POST', `${leadPaths[kind].path}/${id}/pause`, leadPauseInput({ reason })),
   resume: (kind: LeadKind, id: number) => request<void>('POST', `${leadPaths[kind].path}/${id}/${leadPaths[kind].resume}`),
+}
+
+export const studioLogoApi = {
+  get: () => request<{ logo: StudioLogo | null }>('GET', '/studio/logo'),
+  save: (file: File) => {
+    const form = new FormData()
+    form.append('logo', file)
+    return request<{ logo: StudioLogo | null }>('PUT', '/studio/logo', form)
+  },
+  remove: () => request<{ logo: StudioLogo | null }>('DELETE', '/studio/logo'),
+}
+
+export function studioLogoUrl(logo: StudioLogo): string {
+  return `/api/studio-logo/${logo.version}`
 }
 
 export const intakeApi = {

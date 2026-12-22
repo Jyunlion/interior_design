@@ -26,6 +26,7 @@ import SettlementView from '../components/share/SettlementView.tsx'
 import PunchView from '../components/share/PunchView.tsx'
 import PeerView from '../components/share/PeerView.tsx'
 import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
+import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
@@ -90,7 +91,7 @@ function SharedDocument({ token }: { token: string }) {
     return (
       <main className="page share-page">
         <header className="doc-header">
-          <LargeTextToggle />
+          <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             裝修需求調查
@@ -148,7 +149,7 @@ function SharedDocument({ token }: { token: string }) {
     <SignerNameContext.Provider value={memory}>
       <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
         <header className="doc-header">
-          <LargeTextToggle />
+          <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
