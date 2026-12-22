@@ -2,6 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
+- PR：[#502](https://github.com/Jyunlion/interior_design/pull/502)
 - 來源：自主開發 #434；接 #430 [crew-entry-readiness](2026-12-22-crew-entry-readiness.md)
 
 ## 目標
