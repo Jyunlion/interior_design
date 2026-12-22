@@ -64,6 +64,6 @@ Every project starts here and refines them in `docs/design.md`.
 
 - The owner's explicit design instructions or brand guidelines always win over references and defaults.
 - The baseline UX rules never replace project research: a `docs/design.md` whose UX section only restates the baseline is incomplete.
-- In Involved mode the design direction is approved together with the plan. Otherwise, record it and continue.
+- In Involved mode the design direction is approved together with the plan. Otherwise, record it and continue; where the `frontend-design` skill says to confirm with the client, record your assumption instead of asking.
 - Keep `docs/design.md` short and decisive; it is a reference for future tasks, not an essay. `wf-docs` rules apply.
 - CLI-only tasks: apply the same steps at a smaller scale (commands and flags, output layout, messages, errors, help text) following clig.dev.
