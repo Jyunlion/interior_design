@@ -70,6 +70,16 @@ function doneFocus(crew: ShareCrew): CrewFocus {
   return review === 'confirmed' && crewClaimable(crew) > 0 ? 'claim' : 'wait'
 }
 
+export function afterDoneClaim(crew: ShareCrew): CrewBlock | null {
+  if (!crew.doneAt) {
+    return null
+  }
+  if (openReturnedClaims(crew.claims ?? []).length > 0) {
+    return 'returned'
+  }
+  return crewClaimable(crew) > 0 ? 'claimNow' : null
+}
+
 export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
   if (crew.doneAt) {
     return doneFocus(crew)
@@ -93,7 +103,7 @@ function waitingForPay(crew: Pick<ShareCrew, 'claims'>): boolean {
 
 export function doneWaitText(crew: ShareCrew): string {
   if (crewReviewState(crew) === 'pending') {
-    return '等設計師確認，現在不用做什麼'
+    return afterDoneClaim(crew) ? '等設計師確認，現在可以先請款' : '等設計師確認，現在不用做什麼'
   }
   return waitingForPay(crew) ? '請款已送出，等設計師付款' : ''
 }
@@ -110,7 +120,7 @@ const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
   punch: ['punch'],
   photos: ['photos'],
   returned: ['returned', 'claims'],
-  claim: ['done', 'claimNow'],
+  claim: ['done'],
   wait: ['done'],
 }
 
@@ -146,13 +156,14 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim }: LayoutOptions): CrewBlock[] {
+  const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
-  return [...focusBlocks[focus], ...working, ...planning, ...money]
+  return [...focusBlocks[focus], ...claims, ...working, ...planning, ...money]
 }
 
 export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {

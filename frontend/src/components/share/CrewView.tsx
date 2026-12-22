@@ -1,7 +1,9 @@
 import { Fragment, type ReactNode, useContext, useState } from 'react'
 import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
-import { type CrewBlock, type CrewFocus, crewFocus, crewLayout, doneWaitText, hasStarted } from '../../lib/crewFocus.ts'
+import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted } from '../../lib/crewFocus.ts'
+import { crewClaimable } from '../../lib/crewClaims.ts'
+import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
 import { crewPayAckPending } from '../../lib/crewPay.ts'
@@ -80,6 +82,7 @@ function CrewSummary({ crew, address, settled, navigates }: { crew: ShareCrew; a
       <p className="crew-hero__dates">
         <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
       </p>
+      {crew.dateChange && <p className="crew-date-change">{crewDateChangeText(crew.dateChange, crew)}</p>}
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       {navigates && <SiteMapLink address={address} tone="small" />}
     </section>
@@ -215,6 +218,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   const beenThere = crew.doneAt !== null || crew.startsOn < today
   const done = crew.doneAt !== null
   const punchItems = crew.punchItems ?? []
+  const offeringClaim = claimOffered && crew.unfinished.length === 0 && crewClaimable(crew) > 0
   const page = { token, crew, onUpdated }
   const blocks: Record<CrewBlock, ReactNode> = {
     holds: <CrewHolds holds={crewHolds(crew, today, focus === 'drawing')} />,
@@ -242,8 +246,8 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     rework: <CrewRework {...page} />,
     done: done && (
       <>
-        {claimOffered && <ClaimOffer {...page} onDismiss={() => setClaimOffered(false)} />}
-        {focus === 'wait' && !claimOffered && doneWaitText(crew) && <p className="crew-ahead">{doneWaitText(crew)}</p>}
+        {offeringClaim && <ClaimOffer {...page} onDismiss={() => setClaimOffered(false)} />}
+        {focus === 'wait' && !offeringClaim && doneWaitText(crew) && <p className="crew-ahead">{doneWaitText(crew)}</p>}
         <DoneReviewNotice token={token} crew={crew} />
         <CrewDone {...page} />
       </>
@@ -263,7 +267,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     materials: <CrewMaterials materials={crew.materials ?? []} />,
     returned: <ReturnedClaimsNotice claims={crew.claims ?? []} main={focus === 'returned'} />,
     extraPay: <ExtraPayOpen issues={crew.issues ?? []} />,
-    claimNow: focus === 'claim' && !claimOffered && <ClaimNow {...page} />,
+    claimNow: afterDoneClaim(crew) === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={focus === 'claim'} />,
     claims: <CrewClaims {...page} />,
     doneReport: <CrewDoneReport token={token} crew={crew} />,
     issues: <CrewIssues {...page} />,
@@ -277,7 +281,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown }).map((block) => (
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew) }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

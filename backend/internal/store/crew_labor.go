@@ -158,9 +158,9 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 
 func confirmEntryByLabor(ctx context.Context, tx *Tx, id int64, reporter, now string) error {
 	_, err := tx.ExecContext(ctx,
-		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?
+		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, `+confirmCurrentDates+`
 		 WHERE id = ? AND confirmed_at IS NULL AND reschedule_requested_at IS NULL AND done_at IS NULL`,
-		now, reporter, id)
+		now, reporter, now, id)
 	if err != nil {
 		return fmt.Errorf("confirm entry by labor report: %w", err)
 	}

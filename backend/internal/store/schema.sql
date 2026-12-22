@@ -1420,3 +1420,13 @@ CREATE TABLE IF NOT EXISTS client_need_confirmations (
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS content_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS content_changed_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS known_starts_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS known_ends_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS known_confirmed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS dates_changed_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS dates_seen_at TEXT;
+UPDATE crew_assignments SET known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE
+    WHERE confirmed_at IS NOT NULL AND NOT known_confirmed;
+UPDATE crew_assignments a SET dates_seen_at = opens.last_opened_at
+    FROM (SELECT target_id, MAX(last_opened_at) AS last_opened_at FROM share_links WHERE kind = 'crew' AND last_opened_at IS NOT NULL GROUP BY target_id) opens
+    WHERE opens.target_id = a.id AND a.dates_seen_at IS NULL AND a.dates_changed_at IS NULL;

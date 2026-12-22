@@ -108,6 +108,13 @@ export function crewClaimable(crew: { pay?: ShareCrewPay | null; labor?: ShareCr
   return crew.pay ? crewPayRemaining(crew.pay) : 0
 }
 
+export function defaultClaimDescription(crew: { trade: string; pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): string {
+  if (crew.labor) {
+    return `${crew.trade}點工工錢`
+  }
+  return crew.pay ? `${crew.trade}議定工錢` : ''
+}
+
 export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[], claimable = 0): CrewClaimsSummary {
   const returned = openReturnedClaims(claims).length
   const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
