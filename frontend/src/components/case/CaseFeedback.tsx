@@ -25,8 +25,11 @@ function FeedbackDetail({ feedback, editableUntil }: { feedback: ClientFeedback;
   const edited = feedback.updatedAt !== feedback.submittedAt
   return (
     <div className="stack">
-      <p className="feedback-stars" aria-label={`${feedback.rating} 星`}>
-        {stars(feedback.rating)} <span className="muted">{ratingText(feedback.rating)}</span>
+      <p className="feedback-stars">
+        <span role="img" aria-label={`${feedback.rating} 星`}>
+          {stars(feedback.rating)}
+        </span>{' '}
+        <span className="muted">{ratingText(feedback.rating)}</span>
       </p>
       {feedback.comment ? <p className="pre-wrap">{feedback.comment}</p> : <p className="muted">沒有留文字</p>}
       <p className="muted">稱呼：{feedback.displayName || '未填稱呼'}</p>

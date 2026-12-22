@@ -198,7 +198,7 @@ function CaseDetailPage() {
           )}
         </div>
         {caseData.stage && caseData.stage.phase !== 'accepted' && (
-          <p className="case-head__stage" aria-label="工程階段">
+          <p className="case-head__stage" role="group" aria-label="工程階段">
             {stageSummaryLine(caseData.stage)}
           </p>
         )}

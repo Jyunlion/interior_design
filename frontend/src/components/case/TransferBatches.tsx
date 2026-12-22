@@ -17,7 +17,7 @@ function TransferBatches({ caseData, milestones, onChanged, onError }: Props) {
   return (
     <section className="stack" aria-label="結算單匯款回報">
       {receipts.length > 0 && (
-        <div className="transfer-report stack" aria-label="合併收款確認">
+        <div className="transfer-report stack" role="group" aria-label="合併收款確認">
           <ShareActions
             message={batchReceiptMessage(caseData, receipts)}
             title={`已記 ${receipts.length} 期收款，傳一則收款確認給業主（含各期收據連結）`}
@@ -57,7 +57,7 @@ function BatchCard({ batch, onRecorded, onChanged, onError }: CardProps) {
   }
 
   return (
-    <div className="transfer-report stack" aria-label="結算單匯款">
+    <div className="transfer-report stack" role="group" aria-label="結算單匯款">
       <strong>{transferReportSummary({ ...report, amount: total }, '回報結算單匯款')}</strong>
       <span className="muted">
         匯款日 {formatDay(report.transferredOn)}

@@ -160,7 +160,7 @@ describe('TomorrowReminders', () => {
       }),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢，填上' }))
     const field = await screen.findByDisplayValue('65000')
     expect(screen.getByText(/上次 NT\$ 65,000（林宅 11\/1）/)).toBeInTheDocument()
     expect(calls.map((call) => call.url)).toContain('/api/cases/1/crew-last-pay?crewName=%E9%98%BF%E6%98%8E&trade=%E6%B0%B4%E9%9B%BB')
@@ -197,7 +197,7 @@ describe('TomorrowReminders', () => {
       }),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填阿土的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿土：還沒講好工錢，填上' }))
     const field = await screen.findByDisplayValue('2500')
     expect(screen.getByRole('button', { name: '點工（每工）' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('每工單價（泥作）')).toBeInTheDocument()
@@ -216,7 +216,7 @@ describe('TomorrowReminders', () => {
     const line = screen.getByRole('link', { name: 'LINE 給阿土確認工錢' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toContain('工錢講好 點工每工 NT$ 2,800')
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
-    expect(screen.queryByRole('button', { name: '填阿土的議定工錢' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '阿土：還沒講好工錢，填上' })).toBeNull()
   })
 
   it('rejects a day rate above the limit while a lump sum of that size is fine', async () => {
@@ -229,7 +229,7 @@ describe('TomorrowReminders', () => {
       ),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '泥作師傅：還沒講好工錢，填上' }))
     expect(screen.getByRole('button', { name: '包工' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '150000' } })
     expect(screen.getByRole('button', { name: '存工錢' })).toBeEnabled()
@@ -248,7 +248,7 @@ describe('TomorrowReminders', () => {
       ),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '泥作師傅：還沒講好工錢，填上' }))
     expect(screen.getByRole('textbox')).toHaveValue('')
     expect(screen.getByRole('button', { name: '存工錢' })).toBeDisabled()
     expect(fetch).toHaveBeenCalledTimes(1)

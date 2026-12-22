@@ -72,7 +72,7 @@ describe('UpcomingCrews', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢，填上' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '65000' } })
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
     const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })

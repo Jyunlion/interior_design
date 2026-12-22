@@ -1065,7 +1065,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 onDismiss={(reason) => dismissReport(report, reason)}
               />
             ) : (
-              <div key={report.id} className="transfer-report stack" aria-label="業主匯款回報">
+              <div key={report.id} className="transfer-report stack" role="group" aria-label="業主匯款回報">
                 <strong>{transferReportSummary(report)}</strong>
                 <span className="muted">
                   匯款日 {formatDay(report.transferredOn)}

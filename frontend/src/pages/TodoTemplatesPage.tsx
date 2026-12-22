@@ -98,7 +98,7 @@ function TodoTemplatesPage() {
               <button
                 type="button"
                 className="button button--danger-text button--small"
-                aria-label={`刪除範本${draft.name.trim() || '這個範本'}`}
+                aria-label={`刪除這個範本${draft.name.trim() && `：${draft.name.trim()}`}`}
                 onClick={() => change(drafts.filter((_, i) => i !== index))}
               >
                 刪除這個範本

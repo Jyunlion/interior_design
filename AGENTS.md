@@ -19,7 +19,7 @@ only point here. Keep it short: every line costs context in every session.
 | Dev/run   | `docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17-alpine` · `cd backend && DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres?sslmode=disable DESIGNER_PASSWORD=dev go run ./cmd/server` (all env vars: `docs/deploy.md`) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
 | Test      | `cd backend && TEST_DATABASE_URL=<postgres url> go test ./...` (DB tests skip without it; CI sets it) · `cd frontend && npm test` |
 | E2E       | `cd frontend && E2E_DATABASE_URL=<throwaway postgres url> npm run e2e` (Playwright, phone viewport; builds the SPA and Go server itself; CI job `e2e`) |
-| Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` (oxlint + stylelint syntax-only CSS rules) |
+| Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` (oxlint + stylelint CSS syntax and undefined-variable rules) |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
 | Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build && npm run size` (gzip budget: entry JS ≤ 250 kB, CSS ≤ 20 kB) |
 | Audit     | `cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` (needs vuln.go.dev; CI job `security` runs it with the latest Go 1.26 patch) · `cd frontend && npm audit --audit-level=high` |

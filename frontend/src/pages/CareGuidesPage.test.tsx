@@ -38,7 +38,7 @@ describe('CareGuidesPage', () => {
     const tips = await screen.findAllByLabelText(/須知（一行一點/)
     expect(tips[0]).toHaveValue('不要串接延長線\n跳電先拔電器')
 
-    fireEvent.click(screen.getByRole('button', { name: '刪除油漆的保養須知' }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除這個工種：油漆' }))
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增工種' }))
     const trades = screen.getAllByLabelText('工種')
     fireEvent.change(trades[1], { target: { value: '冷氣' } })

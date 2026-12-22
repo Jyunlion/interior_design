@@ -31,7 +31,7 @@ function WorkList({ items, cancelled = new Map(), progress }: WorkListProps) {
         <li key={item.key} className={`crew-work__item${cancelled.has(item.key) ? ' crew-work__item--cancelled' : ''}`}>
           <span className="crew-work__name">
             {progress?.done.has(item.key) && (
-              <span className="crew-work__done" aria-label="已完成">
+              <span className="crew-work__done" role="img" aria-label="已完成">
                 ✓
               </span>
             )}

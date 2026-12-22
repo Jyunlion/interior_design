@@ -41,7 +41,7 @@ function FeedbackPage() {
                         {item.caseName}
                         {item.caseArchived && <span className="muted">（已封存）</span>}
                       </span>
-                      <span className="feedback-stars" aria-label={`${item.rating} 星`}>
+                      <span className="feedback-stars" role="img" aria-label={`${item.rating} 星`}>
                         {stars(item.rating)}
                       </span>
                     </span>

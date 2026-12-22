@@ -625,7 +625,7 @@ describe('ScheduleTab', () => {
         <ScheduleTab caseData={caseData} />
       </MemoryRouter>,
     )
-    const mark = await screen.findByRole('button', { name: '填阿明的議定工錢' })
+    const mark = await screen.findByRole('button', { name: '阿明：還沒講好工錢，填上' })
     expect(screen.getAllByText('還沒講好工錢')).toHaveLength(1)
     fireEvent.click(mark)
     fireEvent.change(within(screen.getByRole('form', { name: '阿明的議定工錢' })).getByRole('textbox'), { target: { value: '12,000' } })
