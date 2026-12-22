@@ -299,19 +299,30 @@ func (s *Store) agreedDesignEnd(ctx context.Context, caseID int64) (*domain.Agre
 }
 
 func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedule, error) {
-	facts, err := s.designFacts(ctx, caseID)
+	var facts designFacts
+	var schedule DesignSchedule
+	err := s.Together(ctx,
+		func(ctx context.Context) (err error) {
+			facts, err = s.designFacts(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) error {
+			steps, err := s.listDesignSteps(ctx, oneCase(caseID))
+			schedule.Steps = steps.of(caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			schedule.AgreedEnd, err = s.agreedDesignEnd(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) error {
+			schedule.ProgressToken = s.ActiveShareToken(ctx, ShareProgress, caseID)
+			return nil
+		})
 	if err != nil {
 		return DesignSchedule{}, err
 	}
-	steps, err := s.listDesignSteps(ctx, oneCase(caseID))
-	if err != nil {
-		return DesignSchedule{}, err
-	}
-	agreedEnd, err := s.agreedDesignEnd(ctx, caseID)
-	if err != nil {
-		return DesignSchedule{}, err
-	}
-	schedule := DesignSchedule{Steps: steps.of(caseID), StartOn: facts.measureOn, Started: facts.started, AgreedEnd: agreedEnd, ProgressToken: s.ActiveShareToken(ctx, ShareProgress, caseID)}
+	schedule.StartOn, schedule.Started = facts.measureOn, facts.started
 	for i, step := range schedule.Steps {
 		if step.open() {
 			schedule.Steps[i].Proof = facts.proof(step.Kind)

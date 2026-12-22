@@ -158,23 +158,21 @@ func (s *Store) listNeedConfirmations(ctx context.Context, scope caseScope) (byC
 }
 
 func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
-	link, err := needList.link(ctx, s, caseID)
+	var list NeedList
+	err := s.Together(ctx, append(needList.reads(s, caseID, &list.ListLink, &list.Needs, &list.Confirmations),
+		func(ctx context.Context) (err error) {
+			list.Intake, err = s.needIntake(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			list.Rooms, err = s.measuredRooms(ctx, caseID)
+			return err
+		})...)
 	if err != nil {
 		return NeedList{}, err
 	}
-	list := NeedList{ListLink: link}
-	if list.Intake, err = s.needIntake(ctx, caseID); err != nil {
-		return NeedList{}, err
-	}
-	if list.Needs, err = needList.queryItems(ctx, s.db, `case_id = ?`, caseID); err != nil {
-		return NeedList{}, err
-	}
-	if list.Confirmations, err = needList.queryConfirmations(ctx, s.db, `case_id = ? ORDER BY version DESC`, caseID); err != nil {
-		return NeedList{}, err
-	}
 	list.Awaiting = clientListState[Need, NeedLine]{items: list.Needs, confirmed: latestConfirmation(list.Confirmations)}.awaiting()
-	list.Rooms, err = s.measuredRooms(ctx, caseID)
-	return list, err
+	return list, nil
 }
 
 func (s *Store) needIntake(ctx context.Context, caseID int64) (NeedIntake, error) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -30,27 +31,47 @@ type queryCounter struct {
 	count      atomic.Int64
 	latency    time.Duration
 	mu         sync.Mutex
-	statements map[string]int
+	statements map[string]statementCost
+	roundTrips int
 }
+
+type statementCost struct {
+	runs int
+	took time.Duration
+}
+
+type startedQuery struct {
+	depth     int
+	statement string
+	at        time.Time
+}
+
+type startedQueryKey struct{}
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
-	time.Sleep(c.latency)
 	c.mu.Lock()
-	if c.statements != nil {
-		c.statements[strings.Join(strings.Fields(data.SQL), " ")]++
-	}
+	depth := c.roundTrips + 1
 	c.mu.Unlock()
-	return ctx
+	time.Sleep(c.latency)
+	return context.WithValue(ctx, startedQueryKey{}, startedQuery{depth: depth, statement: data.SQL, at: time.Now()})
+}
+
+func (c *queryCounter) takeRoundTrips() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	taken := c.roundTrips
+	c.roundTrips = 0
+	return taken
 }
 
 func (c *queryCounter) record() {
 	c.mu.Lock()
-	c.statements = map[string]int{}
+	c.statements = map[string]statementCost{}
 	c.mu.Unlock()
 }
 
-func (c *queryCounter) recorded() map[string]int {
+func (c *queryCounter) recorded() map[string]statementCost {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	statements := c.statements
@@ -58,7 +79,18 @@ func (c *queryCounter) recorded() map[string]int {
 	return statements
 }
 
-func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+func (c *queryCounter) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	started, _ := ctx.Value(startedQueryKey{}).(startedQuery)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.roundTrips = max(c.roundTrips, started.depth)
+	if c.statements == nil {
+		return
+	}
+	statement := strings.Join(strings.Fields(started.statement), " ")
+	cost := c.statements[statement]
+	c.statements[statement] = statementCost{runs: cost.runs + 1, took: cost.took + time.Since(started.at)}
+}
 
 type endpointResult struct {
 	path      string
@@ -68,6 +100,8 @@ type endpointResult struct {
 	medianMs  float64
 	queries   int64
 	warmQuery int64
+
+	roundTrips int
 }
 
 type benchClient struct {
@@ -139,7 +173,7 @@ type benchTargets struct {
 	quoteToken, sentQuoteToken, paymentToken, changeToken     string
 	crewToken, statementToken, crewScheduleToken              string
 	intakeToken, proposalToken, agreementToken, estimateToken string
-	selectionsToken, drawingToken                             string
+	selectionsToken, drawingToken, needsToken, outletsToken   string
 }
 
 func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets, error) {
@@ -184,6 +218,12 @@ func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets,
 	if targets.drawingToken, err = shareToken("drawing_approval", `TRUE`); err != nil {
 		return targets, err
 	}
+	if targets.needsToken, err = shareToken("needs", `TRUE`); err != nil {
+		return targets, err
+	}
+	if targets.outletsToken, err = shareToken("outlets", `TRUE`); err != nil {
+		return targets, err
+	}
 	err = db.QueryRowContext(ctx, `SELECT c.id, c.statement_token, c.schedule_token FROM crew_contacts c
 		 JOIN crew_assignments a ON a.crew_name = c.name GROUP BY c.id ORDER BY COUNT(*) DESC, c.id LIMIT 1`).
 		Scan(&targets.crewContactID, &targets.statementToken, &targets.crewScheduleToken)
@@ -203,7 +243,8 @@ func (t benchTargets) expand(path string) string {
 		"{progress}", t.progressToken, "{confirmed quote}", t.quoteToken, "{sent quote}", t.sentQuoteToken, "{payment}", t.paymentToken,
 		"{change order}", t.changeToken, "{crew link}", t.crewToken, "{crew statement}", t.statementToken, "{crew schedule}", t.crewScheduleToken,
 		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken, "{estimate}", t.estimateToken,
-		"{selections}", t.selectionsToken, "{drawing approval}", t.drawingToken).Replace(path)
+		"{selections}", t.selectionsToken, "{drawing approval}", t.drawingToken,
+		"{needs}", t.needsToken, "{outlets}", t.outletsToken).Replace(path)
 }
 
 func (t benchTargets) shareLabels() *strings.Replacer {
@@ -212,7 +253,8 @@ func (t benchTargets) shareLabels() *strings.Replacer {
 		t.paymentToken, "{payment}", t.changeToken, "{change order}", t.crewToken, "{crew link}", t.statementToken, "{crew statement}",
 		t.crewScheduleToken, "{crew schedule}", t.intakeToken, "{client intake}",
 		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}", t.estimateToken, "{estimate}",
-		t.selectionsToken, "{selections}", t.drawingToken, "{drawing approval}")
+		t.selectionsToken, "{selections}", t.drawingToken, "{drawing approval}",
+		t.needsToken, "{needs}", t.outletsToken, "{outlets}")
 }
 
 func benchPaths(t benchTargets) []string {
@@ -251,17 +293,19 @@ func benchPaths(t benchTargets) []string {
 		"/api/material-orders",
 		"/api/materials",
 		"/api/task-snoozes",
+		"/api/work-standards",
 		"/api/calendar/" + t.calendarToken + ".ics",
 		"/api/export",
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "estimates", "design-steps", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
 	for _, token := range []string{t.progressToken, t.quoteToken, t.sentQuoteToken, t.paymentToken, t.changeToken, t.crewToken,
-		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.estimateToken, t.selectionsToken, t.drawingToken} {
+		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.estimateToken, t.selectionsToken, t.drawingToken,
+		t.needsToken, t.outletsToken} {
 		paths = append(paths, "/api/share/"+token)
 	}
 	return paths
@@ -318,6 +362,7 @@ func (b benchClient) time(path string, runs int) (endpointResult, error) {
 	durations := make([]float64, 0, runs)
 	for run := range max(runs, 1) {
 		before := b.counter.count.Load()
+		b.counter.takeRoundTrips()
 		started := time.Now()
 		response, err := b.getAsPhone(path)
 		if err != nil {
@@ -330,8 +375,12 @@ func (b benchClient) time(path string, runs int) (endpointResult, error) {
 		}
 		elapsed := float64(time.Since(started).Microseconds()) / 1000
 		queries := b.counter.count.Load() - before
+		roundTrips := b.counter.takeRoundTrips()
 		if run == 0 {
 			result.status, result.bytes, result.firstMs, result.queries = response.StatusCode, len(body), elapsed, queries
+			result.roundTrips = roundTrips
+		} else if queries == result.queries {
+			result.roundTrips = min(result.roundTrips, roundTrips)
 		}
 		result.warmQuery = queries
 		durations = append(durations, elapsed)
@@ -351,10 +400,10 @@ func (b benchClient) getAsPhone(path string) (*http.Response, error) {
 
 func writeResults(out io.Writer, results []endpointResult) {
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(table, "| endpoint\t| status\t| KB sent\t| first ms\t| median ms\t| queries\t| warm queries\t|")
+	_, _ = fmt.Fprintln(table, "| endpoint\t| status\t| KB sent\t| first ms\t| median ms\t| queries\t| in a row\t| warm queries\t|")
 	for _, r := range results {
-		_, _ = fmt.Fprintf(table, "| %s\t| %d\t| %.1f\t| %.1f\t| %.1f\t| %d\t| %d\t|\n",
-			r.path, r.status, float64(r.bytes)/1024, r.firstMs, r.medianMs, r.queries, r.warmQuery)
+		_, _ = fmt.Fprintf(table, "| %s\t| %d\t| %.1f\t| %.1f\t| %.1f\t| %d\t| %d\t| %d\t|\n",
+			r.path, r.status, float64(r.bytes)/1024, r.firstMs, r.medianMs, r.queries, r.roundTrips, r.warmQuery)
 	}
 	_ = table.Flush()
 }
@@ -380,10 +429,12 @@ func (b benchClient) trace(path string, out io.Writer) error {
 	for statement := range statements {
 		keys = append(keys, statement)
 	}
-	slices.SortFunc(keys, func(x, y string) int { return statements[y] - statements[x] })
+	slices.SortFunc(keys, func(x, y string) int {
+		return cmp.Or(statements[y].runs-statements[x].runs, cmp.Compare(statements[y].took, statements[x].took))
+	})
 	_, _ = fmt.Fprintf(out, "GET %s: status %d, %d distinct statements\n", path, response.StatusCode, len(keys))
 	for _, statement := range keys {
-		_, _ = fmt.Fprintf(out, "%6d  %s\n", statements[statement], truncate(statement, 180))
+		_, _ = fmt.Fprintf(out, "%6d  %7.1f ms  %s\n", statements[statement].runs, float64(statements[statement].took.Microseconds())/1000, truncate(statement, 180))
 	}
 	return nil
 }

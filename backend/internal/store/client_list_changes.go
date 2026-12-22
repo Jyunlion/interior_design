@@ -115,7 +115,7 @@ func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64
 	if reply.seen == "" {
 		return fmt.Errorf("%w: the list page is out of date", ErrWrongState)
 	}
-	if reply.added > maxListAdditions {
+	if reply.added > maxListAdditions || len(reply.notes) > maxListItems {
 		return fmt.Errorf("%w: too many list items", ErrInvalid)
 	}
 	return list.change(ctx, s, caseID, func(tx *Tx, before clientListState[I, L], now string) error {

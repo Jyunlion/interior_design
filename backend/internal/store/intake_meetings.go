@@ -55,11 +55,29 @@ func carryIntakeMeeting(ctx context.Context, tx *Tx, intakeID, caseID int64, now
 }
 
 func (s *Store) ListVisitsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
-	visits, err := s.ListAppointmentsBetween(ctx, from, to)
+	var visits, meetings []Appointment
+	err := s.Together(ctx,
+		func(ctx context.Context) (err error) {
+			visits, err = s.ListAppointmentsBetween(ctx, from, to)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			meetings, err = s.intakeMeetingsBetween(ctx, from, to)
+			return err
+		})
 	if err != nil {
 		return nil, err
 	}
-	err = eachRow(ctx, s.db, "intake meetings",
+	visits = append(visits, meetings...)
+	slices.SortStableFunc(visits, func(a, b Appointment) int {
+		return cmp.Or(cmp.Compare(a.StartsOn, b.StartsOn), cmp.Compare(a.StartsAt, b.StartsAt))
+	})
+	return visits, nil
+}
+
+func (s *Store) intakeMeetingsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
+	meetings := []Appointment{}
+	err := eachRow(ctx, s.db, "intake meetings",
 		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), address, meeting_on, meeting_at, updated_at FROM client_intakes
 		 WHERE `+openIntakeLead+` AND meeting_on >= ? AND meeting_on <= ? ORDER BY meeting_on, meeting_at, id`, []any{from, to},
 		func(row rowScanner) error {
@@ -67,14 +85,8 @@ func (s *Store) ListVisitsBetween(ctx context.Context, from, to string) ([]Appoi
 			var answeredAt string
 			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.CaseAddress, &visit.StartsOn, &visit.StartsAt, &answeredAt)
 			visit.CreatedAt = mustParseTime(answeredAt)
-			visits = append(visits, visit)
+			meetings = append(meetings, visit)
 			return err
 		})
-	if err != nil {
-		return nil, err
-	}
-	slices.SortStableFunc(visits, func(a, b Appointment) int {
-		return cmp.Or(cmp.Compare(a.StartsOn, b.StartsOn), cmp.Compare(a.StartsAt, b.StartsAt))
-	})
-	return visits, nil
+	return meetings, err
 }

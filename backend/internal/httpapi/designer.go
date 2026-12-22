@@ -1010,20 +1010,21 @@ type activityEntry struct {
 }
 
 func (a *api) withActivityNextTrades(ctx context.Context, activities []store.Activity) ([]activityEntry, error) {
-	schedules := map[int64][]store.CrewAssignment{}
+	doneIn := []int64{}
 	entries := make([]activityEntry, len(activities))
 	for i, activity := range activities {
 		entries[i] = activityEntry{Activity: activity}
+		if activity.Kind == store.ActivityCrewDone {
+			doneIn = append(doneIn, activity.CaseID)
+		}
+	}
+	schedule, err := a.store.AssignmentsOfCases(ctx, doneIn)
+	if err != nil {
+		return nil, err
+	}
+	for i, activity := range activities {
 		if activity.Kind != store.ActivityCrewDone {
 			continue
-		}
-		schedule, loaded := schedules[activity.CaseID]
-		if !loaded {
-			var err error
-			if schedule, err = a.store.ListCaseSchedule(ctx, activity.CaseID); err != nil {
-				return nil, err
-			}
-			schedules[activity.CaseID] = schedule
 		}
 		for _, assignment := range schedule {
 			if assignment.ID == activity.SourceID {
