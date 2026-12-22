@@ -10,6 +10,7 @@ import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
 import { quotePath } from './quoteLinks.ts'
+import { listPath } from './clientList.ts'
 import { needsPath } from './needs.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
@@ -98,7 +99,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.pendingTransferReports ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0)
+  return (summary.pendingTransferReports ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -110,8 +111,9 @@ export function clientItemsDueCount(summary: CaseSummary): number {
 }
 
 export function remindCount(summary: CaseSummary): number {
-  const inReadiness = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
-  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - inReadiness)
+  const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
+  const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
+  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets)
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
@@ -161,6 +163,9 @@ function clientReplyPath({ id, summary }: Case): string {
   }
   if (summary.appointmentRequests) {
     return `/cases/${id}?tab=schedule`
+  }
+  if (summary.outletsToReview && !summary.needsToReview && !summary.openClientRequests) {
+    return listPath('outlets', id)
   }
   return summary.needsToReview && !summary.openClientRequests ? needsPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
 }
@@ -312,6 +317,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.openClientRequests, '業主提問或調整', '項'],
         [summary.appointmentRequests, '業主想改到場時間', '個'],
         [summary.needsToReview, '需求清單的補充', '項'],
+        [summary.outletsToReview, '開關插座表的補充', '項'],
       ])
     case 'materialOrders':
       return joinCounts([

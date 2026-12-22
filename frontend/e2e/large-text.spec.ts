@@ -57,6 +57,8 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   const sentEstimate = await apiCall<{ shareToken: string }>(page, 'POST', `/estimates/${estimate.id}/send`)
 
   await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '客廳', text: '靠窗要放得下 240 公分三人沙發', priority: 'must', sourceKey: '' }, { space: '主臥', text: '更衣室', priority: 'budget', sourceKey: '' }] })
+  await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '客廳', kind: '雙插', quantity: 12, heightCm: 110, purpose: '電視櫃後面與沙發兩側各留一組', note: '面板用黑色' }] })
+  const outletsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/outlets/share`)
   const needsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/needs/share`)
 
   await apiCall(page, 'POST', `/cases/${caseId}/design-steps`, { name: '施工圖', dueOn: taipeiDaysFromToday(5), kind: 'drawings', done: false })
@@ -79,7 +81,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
 
   const intake = await apiCall<{ token: string }>(page, 'POST', '/client-intakes', { label: `陳小姐與陳先生信義區老屋全室翻新${suffix}`, note: '' })
 
-  const links = { 需求調查: intake.token, 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  const links = { 需求調查: intake.token, 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 開關插座表: outletsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
   const { client, clientPage } = await openClient(browser)
   await clientPage.route('**/api/share/*', async (route) => {
     const response = await route.fetch()

@@ -90,6 +90,13 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '客廳', text: '大收納櫃', priority: 'must', sourceKey: '' }, { space: '主臥', text: '更衣室', priority: 'want', sourceKey: '' }, { space: '主臥', text: '投影機', priority: 'budget', sourceKey: '' }] })
   const { shareToken: needsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/needs/share`)
 
+  await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '廚房', kind: '專用迴路', quantity: 1, heightCm: 110, purpose: '電鍋', note: '靠窗側' }, { space: '主臥', kind: '雙插', quantity: 2, heightCm: null, purpose: '床頭', note: '' }] })
+  const { shareToken: outletsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/outlets/share`)
+
+  await test.step('outlet list', async () => {
+    await designer.open('開關插座表', `/cases/${caseId}/outlets`)
+  })
+
   await test.step('needs list', async () => {
     await designer.open('需求清單', `/cases/${caseId}/needs`)
     await page.getByRole('button', { name: /大收納櫃/ }).click()
@@ -129,6 +136,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('需求清單分享頁', needsToken)
     await clientPage.getByRole('button', { name: '＋ 補上沒列到的需求' }).click()
     await shared.check('需求清單補充')
+    await openShared('開關插座表分享頁', outletsToken)
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')

@@ -6,6 +6,7 @@ import { expiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
+import { listPath } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
@@ -38,6 +39,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return `/proposals/${todo.targetId}`
     case 'needs':
       return needsPath(caseId)
+    case 'outlets':
+      return listPath('outlets', caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`
     case 'acceptance':

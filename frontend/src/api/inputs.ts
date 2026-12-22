@@ -213,13 +213,23 @@ import type { EstimateInput, EstimateLineInput } from './types.ts'
 const estimateLineInput = only<EstimateLineInput>({ name: true, included: true, low: true, high: true, basis: true, cases: true })
 const estimateFields = only<EstimateInput>({ areaMilli: true, houseType: true, level: true, taxRate: true, lines: true, raises: true, lowers: true })
 export const estimateInput = (input: EstimateInput) => estimateFields({ ...input, lines: input.lines.map(estimateLineInput) })
-import type { ConfirmNeedsInput, NeedAdditionInput, NeedInput, NeedNoteInput, NeedsInput, NeedStatusInput } from './types.ts'
+import type { ConfirmNeedsInput, ListNoteInput, NeedAdditionInput, NeedInput, NeedsInput, NeedStatusInput } from './types.ts'
 export const needInput = only<NeedInput>({ space: true, text: true, priority: true, sourceKey: true })
 const needsFields = only<NeedsInput>({ needs: true })
 export const needsInput = (input: NeedsInput) => needsFields({ needs: input.needs.map(needInput) })
 export const needStatusInput = only<NeedStatusInput>({ status: true, reason: true })
-const needNoteInput = only<NeedNoteInput>({ id: true, note: true })
+const listNoteInput = only<ListNoteInput>({ id: true, note: true })
 const needAdditionInput = only<NeedAdditionInput>({ space: true, text: true, priority: true })
 const confirmNeedsFields = only<ConfirmNeedsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmNeedsInput = (input: ConfirmNeedsInput) =>
-  confirmNeedsFields({ ...input, notes: input.notes.map(needNoteInput), added: input.added.map(needAdditionInput) })
+  confirmNeedsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
+
+import type { ConfirmOutletsInput, CrewOutletsSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
+export const outletInput = only<OutletInput>({ space: true, kind: true, quantity: true, heightCm: true, purpose: true, note: true })
+const outletsFields = only<OutletsInput>({ outlets: true })
+export const outletsInput = (input: OutletsInput) => outletsFields({ outlets: input.outlets.map(outletInput) })
+export const crewOutletsSeenInput = only<CrewOutletsSeenInput>({ seen: true })
+const outletAdditionInput = only<OutletAdditionInput>({ space: true, purpose: true })
+const confirmOutletsFields = only<ConfirmOutletsInput>({ name: true, seen: true, notes: true, added: true })
+export const confirmOutletsInput = (input: ConfirmOutletsInput) =>
+  confirmOutletsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(outletAdditionInput) })

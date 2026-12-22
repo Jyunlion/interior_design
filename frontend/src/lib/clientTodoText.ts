@@ -20,6 +20,7 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   proposal: '看設計提案、選方案',
   design_agreement: '簽設計委託單',
   needs: '確認需求清單',
+  outlets: '確認開關插座表',
 }
 
 export const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']

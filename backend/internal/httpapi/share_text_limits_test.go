@@ -76,6 +76,7 @@ type shareTextForm struct {
 
 var shareWritesWithoutText = []string{
 	"POST /api/share/{token}/design-dates-seen",
+	"POST /api/share/{token}/outlets-seen",
 	"POST /api/share/{token}/intake-photos",
 	"POST /api/share/{token}/crew-claim-photos",
 	"POST /api/share/{token}/crew-issue-photos",
@@ -161,7 +162,10 @@ func (tc *testClient) clientForms() []shareTextForm {
 	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
 	tc.confirmSelections(caseID, answered.ID)
 	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
+	outlets := tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/outlets-confirm", token: outlets, ignored: []string{"seen"},
+			input: confirmOutletsRequest{Name: "王小明", OutletsReply: store.OutletsReply{Seen: tc.shareView(outlets).Outlets.Seen}}},
 		{route: "POST /api/share/{token}/needs-confirm", token: needs, ignored: []string{"seen"},
 			input: confirmNeedsRequest{Name: "王小明", NeedsReply: store.NeedsReply{Seen: tc.shareView(needs).Needs.Seen}}},
 		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},

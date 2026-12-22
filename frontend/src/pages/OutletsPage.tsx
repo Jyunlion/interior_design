@@ -1,0 +1,50 @@
+import { useParams } from 'react-router'
+import { outletsApi } from '../api/client.ts'
+import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
+import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import OutletComposer from '../components/OutletComposer.tsx'
+import OutletCopy from '../components/OutletCopy.tsx'
+import OutletRow from '../components/OutletRow.tsx'
+import OutletVersion from '../components/OutletVersion.tsx'
+import { spaceChoices } from '../lib/clientList.ts'
+import { outletChanges, outletsMessage, outletsReminderMessage, outletsSummary } from '../lib/outlets.ts'
+import '../styles/outlets.css'
+
+function OutletsPage() {
+  const caseId = Number(useParams().caseId)
+  const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
+  const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
+
+  return (
+    <ClientListPage<OutletLine, Outlet, OutletList>
+      kind="outlets"
+      name="開關插座表"
+      backTo={(id) => `/cases/${id}?tab=proposals`}
+      calls={outletsApi}
+      empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
+      itemsOf={(list) => list.outlets}
+      summary={outletsSummary}
+      changesSince={outletChanges}
+      message={outletsMessage}
+      reminder={outletsReminderMessage}
+      imports={(list, run) => <OutletCopy caseId={caseId} outlets={list.outlets} onAdd={add(run)} />}
+      composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
+      addLabel="加開關或插座"
+      foldsComposer
+      row={(outlet, list, controls, run) => (
+        <OutletRow
+          key={outlet.id}
+          {...controls}
+          outlet={outlet}
+          others={list.outlets.filter(({ id }) => id !== outlet.id)}
+          spaces={spacesOf(list)}
+          onSave={(input) => run(() => outletsApi.update(outlet.id, input))}
+          onRemove={() => run(() => outletsApi.remove(outlet.id))}
+        />
+      )}
+      version={(lines) => <OutletVersion lines={lines} />}
+    />
+  )
+}
+
+export default OutletsPage

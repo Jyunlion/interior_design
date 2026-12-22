@@ -78,6 +78,8 @@ export type CaseSummary = {
   clientRemindsExpired?: number
   openClientRequests?: number
   needsToReview?: number
+  outletsToReview?: number
+  outletRemindsDue?: number
   openQuoteQuestions?: number
   openAgreementQuestions?: number
   depositsOutstanding?: number
@@ -141,7 +143,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
+  kind: 'selections' | 'selection_options' | 'outlets' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
   id?: number
   trade?: string
   names?: string[]
@@ -738,7 +740,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate' | 'needs'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate' | 'needs' | 'outlets'
 
 export type PeerCase = {
   case: Case
@@ -755,7 +757,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'needs'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'needs' | 'outlets'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -832,7 +834,8 @@ export type ShareView = {
     acceptedAt?: string | null
     acceptedBy?: string
     proposals?: ShareAgreedProposal[]
-    needs?: ShareConfirmedNeeds
+    needs?: ShareConfirmedList
+    outlets?: ShareConfirmedList
     designAgreement?: ShareSignedDesignAgreement
     designSteps?: ShareDesignStep[]
     openDesignSteps?: ShareDesignStep[]
@@ -855,6 +858,7 @@ export type ShareView = {
   estimate?: ShareEstimate
   priorEstimate?: PriorEstimate
   needs?: ClientNeeds
+  outlets?: ClientOutlets
   separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
   crew?: ShareCrew
@@ -896,6 +900,7 @@ export type ShareCrew = {
   issues?: ShareCrewIssue[]
   materials?: ShareCrewMaterial[]
   selections?: ShareCrewSelection[]
+  outlets?: ShareCrewOutlets
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
@@ -1263,7 +1268,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed'
 
 export type Activity = {
   kind: ActivityKind
@@ -3262,14 +3267,14 @@ export type NeedsInput = { needs: NeedInput[] }
 
 export type NeedStatusInput = { status: NeedStatus; reason: string }
 
-export type NeedNoteInput = { id: number; note: string }
+export type ListNoteInput = { id: number; note: string }
 
 export type NeedAdditionInput = Omit<NeedInput, 'sourceKey'>
 
 export type ConfirmNeedsInput = {
   name: string
   seen: string
-  notes: NeedNoteInput[]
+  notes: ListNoteInput[]
   added: NeedAdditionInput[]
 }
 
@@ -3293,12 +3298,21 @@ export type NeedLine = {
   skipReason: string
 }
 
-export type NeedConfirmation = {
+export type ListConfirmation<L> = {
   version: number
-  lines: NeedLine[]
+  lines: L[]
   confirmedAt: string
   confirmedBy: string
 }
+
+export type ClientList<L> = {
+  lines: L[]
+  awaiting: boolean
+  seen: string
+  confirmed: ListConfirmation<L> | null
+}
+
+export type NeedConfirmation = ListConfirmation<NeedLine>
 
 export type NeedList = {
   needs: Need[]
@@ -3310,11 +3324,54 @@ export type NeedList = {
   intake: { spaces: string; lifestyle: IntakeLifestyle }
 }
 
-export type ClientNeeds = {
-  lines: NeedLine[]
-  awaiting: boolean
-  seen: string
-  confirmed: NeedConfirmation | null
+export type ClientNeeds = ClientList<NeedLine>
+
+export type ShareConfirmedList = { title: string; confirmedAt: string; token: string }
+
+export type OutletInput = {
+  space: string
+  kind: string
+  quantity: number
+  heightCm: number | null
+  purpose: string
+  note: string
 }
 
-export type ShareConfirmedNeeds = { title: string; confirmedAt: string; token: string }
+export type OutletsInput = { outlets: OutletInput[] }
+
+export type OutletAdditionInput = Pick<OutletInput, 'space' | 'purpose'>
+
+export type ConfirmOutletsInput = {
+  name: string
+  seen: string
+  notes: ListNoteInput[]
+  added: OutletAdditionInput[]
+}
+
+export type CrewOutletsSeenInput = { seen: string }
+
+export type OutletLine = OutletInput & { id: number; clientNote: string; addedByClient: boolean }
+
+export type Outlet = OutletLine & { needsReview: boolean; createdAt: string }
+
+export type OutletList = {
+  outlets: Outlet[]
+  awaiting: boolean
+  confirmations: ListConfirmation<OutletLine>[]
+  shareToken: string
+  sentAt: string | null
+  rooms: string[]
+}
+
+export type OutletSource = { caseId: number; name: string; count: number }
+
+export type ClientOutlets = ClientList<OutletLine>
+
+export type CrewOutletLine = OutletInput & { id: number; checking?: boolean }
+
+export type ShareCrewOutlets = {
+  lines: CrewOutletLine[]
+  confirmedAt: string | null
+  previous: CrewOutletLine[] | null
+  seen: string
+}

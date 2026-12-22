@@ -63,7 +63,7 @@ describe('NeedsView', () => {
       added: [{ space: '陽台', text: '曬衣桿', priority: 'want' }, { space: '陽台', text: '洗衣機移到陽台', priority: 'want' }],
     }])
     expect(screen.queryByLabelText('您的姓名')).toBeNull()
-    expect(localStorage.getItem('needReply:tok')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('needReply:tok')).toBeNull())
   })
 
   it('shows what the designer changed when the confirmation is refused, and keeps what was typed', async () => {

@@ -44,9 +44,9 @@
 ## 技術設計
 
 - 三張表：`client_needs`（一項一列）、`case_need_lists`（要不要再確認、何時變的、提醒次數）、`client_need_confirmations`（每版全文 JSON）。
-- `store/client_needs.go` 讀取與指紋、`store/client_need_changes.go` 寫入。所有寫入先鎖案件那一列，再比較前後要不要再確認。
+- 確認流程與[開關插座表](2026-12-22-switch-outlet-list.md)共用：讀取與指紋在 `store/client_lists.go`、寫入在 `store/client_list_changes.go`；需求自己的欄位與狀態在 `store/client_needs.go`、`store/client_need_changes.go`。所有寫入先鎖案件那一列，再比較前後要不要再確認。
 - 分享連結新種類 `needs`。單案匯出、刪除、備份還原都包含新表。
-- 前端 `lib/needSuggestions.ts` 把需求調查拆成項目，`lib/needReply.ts` 處理被退回的回覆，`lib/useNeedsGate.ts` 是傳送前提醒。沒有新增套件。
+- 前端 `lib/needSuggestions.ts` 把需求調查拆成項目，`lib/clientList.ts` 處理被退回的回覆，`lib/useNeedsGate.ts` 是傳送前提醒。沒有新增套件。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|

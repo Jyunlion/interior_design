@@ -4045,19 +4045,19 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-.crew-labor__stepper {
+.count-stepper {
   display: grid;
   grid-template-columns: 64px 1fr 64px;
   align-items: center;
   gap: 12px;
 }
 
-.crew-labor__stepper .button {
+.count-stepper .button {
   min-height: 56px;
   font-size: 1.5rem;
 }
 
-.crew-labor__count {
+.count-stepper__count {
   text-align: center;
   font-size: 1.75rem;
   font-weight: 700;

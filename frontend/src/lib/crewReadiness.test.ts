@@ -32,7 +32,7 @@ describe('nothingMissingText', () => {
   const ready = (id: number, startsOn: string, confirmedAt: string | null = '2026-12-20T02:00:00Z') => ({ id, startsOn, confirmedAt, doneAt: null })
   const say = (assignments: ReturnType<typeof ready>[], readiness: CrewReadiness[] = [], dates = {}) =>
     nothingMissingText({ archivedAt: null, acceptedAt: null, ...dates, summary: summary(readiness) }, assignments, today)
-  const checked = '師傅都確認了，沒有查到還缺的選材、材料、圖面或照片。'
+  const checked = '師傅都確認了，沒有查到還缺的選材、材料、圖面、開關插座表或照片。'
 
   it('speaks for every crew not started, or only for the coming week when a later one lacks something', () => {
     const crews = [ready(5, '2026-12-24'), ready(6, '2026-12-29')]
@@ -74,6 +74,12 @@ describe('readiness texts', () => {
     const gap: ReadinessGap = { kind: 'selection_options', names: ['客廳 地板'] }
     expect(readinessGapText(gap, '2026-12-24', today)).toBe('業主都不喜歡 1 項選材，要補新選項：客廳 地板')
     expect(readinessDetail([crew('2026-12-24', [gap])])).toContain('還缺 1 項選材')
+  })
+
+  it('says whether the outlet list was sent before asking the client about it', () => {
+    expect(readinessGapText({ kind: 'outlets' }, '2026-12-24', today)).toBe('開關插座表還沒傳給業主確認')
+    expect(readinessGapText({ kind: 'outlets', sent: true }, '2026-12-24', today)).toBe('業主還沒確認開關插座表')
+    expect(readinessDetail([crew('2026-12-24', [{ kind: 'outlets' }])])).toContain('還缺 開關插座表確認')
   })
 
   it('names the thing that is missing', () => {

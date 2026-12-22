@@ -1,5 +1,5 @@
 import type { NeedLine } from '../api/types.ts'
-import { groupBySpace } from '../lib/needs.ts'
+import { groupBySpace } from '../lib/clientList.ts'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
 
 function NeedVersion({ lines }: { lines: NeedLine[] }) {

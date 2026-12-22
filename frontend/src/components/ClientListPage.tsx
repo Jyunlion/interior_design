@@ -1,0 +1,243 @@
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
+import { useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { Case, CaseClientTodo, LinkOpen, ListConfirmation } from '../api/types.ts'
+import { groupBySpace, type SharedListState } from '../lib/clientList.ts'
+import type { MessageCase } from '../lib/clientMessages.ts'
+import { waitedTooLong } from '../lib/clientReminders.ts'
+import { useLinkOpens } from '../lib/linkOpens.ts'
+import { shareUrl } from '../lib/share.ts'
+import ActionBar from './ActionBar.tsx'
+import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
+import ClientWaitReminder from './ClientWaitReminder.tsx'
+import ErrorText from './ErrorText.tsx'
+import PageHeader from './PageHeader.tsx'
+import ShareActions from './ShareActions.tsx'
+import '../styles/needs.css'
+
+type Item = { id: number; space: string; needsReview: boolean }
+
+export type RunChange<S> = (change: () => Promise<S>) => Promise<boolean>
+
+type RowControls = { open: boolean; onToggle: () => void; confirmed: boolean }
+
+type ListCalls<S> = { list: (caseId: number) => Promise<S>; share: (caseId: number) => Promise<S>; markReviewed: (caseId: number) => Promise<S>; recordReminder: (caseId: number) => Promise<S> }
+
+type Props<S, I, L> = {
+  kind: 'needs' | 'outlets'
+  name: string
+  backTo: (caseId: number) => string
+  calls: ListCalls<S>
+  empty: string
+  itemsOf: (list: S) => I[]
+  summary: (items: I[]) => string
+  changesSince: (confirmed: L[], items: I[]) => string[]
+  message: (caseData: MessageCase, again: boolean) => string
+  reminder: (caseData: MessageCase, link: string) => string
+  imports: (list: S, run: RunChange<S>) => ReactNode
+  composer: (list: S, run: RunChange<S>) => ReactNode
+  addLabel: string
+  foldsComposer?: boolean
+  row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
+  version: (lines: L[]) => ReactNode
+}
+
+function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: Props<S, I, L>) {
+  const { kind, name, calls } = props
+  const caseId = Number(useParams().caseId)
+  const [list, setList] = useState<S | null>(null)
+  const [caseData, setCaseData] = useState<Case | null>(null)
+  const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
+  const [openId, setOpenId] = useState(0)
+  const [sharing, setSharing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const findOpen = useLinkOpens(caseId)
+  const awaiting = list?.awaiting ?? false
+
+  const startsAdding = useEffectEvent((found: S) => props.itemsOf(found).length === 0 || (found.awaiting && !props.foldsComposer))
+
+  useEffect(() => {
+    let active = true
+    const fail = (failure: unknown) => active && setError(errorMessage(failure))
+    calls
+      .list(caseId)
+      .then((found) => {
+        if (active) {
+          setList(found)
+          setAdding(startsAdding(found))
+        }
+      })
+      .catch(fail)
+    api
+      .getCase(caseId)
+      .then((found) => active && setCaseData(found))
+      .catch(fail)
+    return () => {
+      active = false
+    }
+  }, [calls, caseId])
+
+  useEffect(() => {
+    let active = true
+    api
+      .clientTodos(caseId)
+      .then((todos) => active && setWaiting(todos.find((todo) => todo.kind === kind) ?? null))
+      .catch(() => active && setWaiting(null))
+    return () => {
+      active = false
+    }
+  }, [caseId, kind, awaiting])
+
+  async function run(change: () => Promise<S>): Promise<boolean> {
+    try {
+      setList(await change())
+      setError('')
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function share() {
+    if (await run(() => calls.share(caseId))) {
+      setSharing(true)
+    }
+  }
+
+  async function recordSent(token: string) {
+    await api.recordShareLinkSent(token)
+    return calls.list(caseId)
+  }
+
+  async function remind() {
+    try {
+      await calls.recordReminder(caseId)
+      const todos = await api.clientTodos(caseId)
+      setWaiting(todos.find((todo) => todo.kind === kind) ?? null)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const header = <PageHeader title={name} backTo={props.backTo(caseId)} />
+  if (!list) {
+    return (
+      <main className="page">
+        {header}
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
+  return (
+    <main className="page page--with-bar">
+      {header}
+      <p className="muted">{caseData?.name}</p>
+      <ErrorText message={error} />
+      <ListBody
+        {...props}
+        list={list}
+        messageCase={caseData ?? { name: '', clientName: '' }}
+        waiting={waiting}
+        opened={findOpen(kind, caseId)}
+        sharing={sharing}
+        adding={adding}
+        openId={openId}
+        run={run}
+        onAdding={() => setAdding(true)}
+        onOpen={setOpenId}
+        onSent={() => void run(() => recordSent(list.shareToken))}
+        onReviewed={() => void run(() => calls.markReviewed(caseId))}
+        onRemind={() => void remind()}
+      />
+      {props.itemsOf(list).length > 0 && (
+        <ActionBar>
+          <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => void share()}>
+            {list.awaiting ? (list.sentAt ? '再傳一次給業主' : '傳給業主確認') : '開啟業主連結'}
+          </button>
+        </ActionBar>
+      )}
+    </main>
+  )
+}
+
+type BodyProps<S, I, L> = Props<S, I, L> & {
+  list: S
+  messageCase: MessageCase
+  waiting: CaseClientTodo | null
+  opened?: LinkOpen
+  sharing: boolean
+  adding: boolean
+  openId: number
+  run: RunChange<S>
+  onAdding: () => void
+  onOpen: (id: number) => void
+  onSent: () => void
+  onReviewed: () => void
+  onRemind: () => void
+}
+
+function ListBody<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: BodyProps<S, I, L>) {
+  const { name, list, messageCase, waiting, openId, run, onOpen } = props
+  const items = props.itemsOf(list)
+  const [latest] = list.confirmations
+  const toReview = items.filter((item) => item.needsReview).length
+  return (
+    <>
+      {items.length === 0 ? (
+        <p className="empty">{props.empty}</p>
+      ) : (
+        <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && latest ? props.changesSince(latest.lines, items) : []} opened={props.opened} />
+      )}
+      {toReview > 0 && (
+        <div className="notice notice--warning notice--action">
+          <span>業主補充或寫了備註，{toReview} 項還沒看過</span>
+          <button type="button" className="button button--secondary button--small" onClick={props.onReviewed}>
+            都看過了
+          </button>
+        </div>
+      )}
+      {waiting?.token && waitedTooLong(waiting.waitingDays) && (
+        <ClientWaitReminder
+          label={`${name}提醒`}
+          waiting={`已等業主 ${waiting.waitingDays} 天，還沒確認${name}`}
+          message={props.reminder(messageCase, shareUrl(waiting.token))}
+          lastRemindedAt={waiting.lastRemindedAt}
+          remindCount={waiting.remindCount}
+          onRemind={props.onRemind}
+        />
+      )}
+      {props.sharing && list.shareToken && (
+        <ShareActions reveal token={list.shareToken} title={list.awaiting ? '傳給業主確認' : `${name}連結`} message={props.message(messageCase, list.confirmations.length > 0)} onShared={props.onSent} />
+      )}
+      {props.imports(list, run)}
+      {props.adding ? (
+        props.composer(list, run)
+      ) : (
+        <button type="button" className="button button--secondary" onClick={props.onAdding}>
+          ＋ {props.addLabel}
+        </button>
+      )}
+      {groupBySpace(items).map((group) => (
+        <section key={group.space} className="need-group" aria-label={group.space}>
+          <h2>{group.space}</h2>
+          <ul className="group">
+            {group.lines.map((item) =>
+              props.row(
+                item,
+                list,
+                { open: openId === item.id, onToggle: () => onOpen(openId === item.id ? 0 : item.id), confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false },
+                run,
+              ),
+            )}
+          </ul>
+        </section>
+      ))}
+      <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
+    </>
+  )
+}
+
+export default ClientListPage

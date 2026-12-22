@@ -4,6 +4,7 @@ import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
 import { askedDocumentTab } from '../lib/clientRequests.ts'
+import { listPath } from '../lib/clientList.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
@@ -46,6 +47,7 @@ const verbs: Record<ActivityKind, string> = {
   design_agreement_signed: '簽了',
   selection_taken_back: '收回了',
   needs_confirmed: '確認了',
+  outlets_confirmed: '確認了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -80,6 +82,7 @@ const tabs: Record<ActivityKind, string> = {
   design_agreement_signed: 'design-agreement',
   selection_taken_back: 'selections',
   needs_confirmed: '',
+  outlets_confirmed: '',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -97,6 +100,9 @@ function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'needs_confirmed') {
     return needsPath(activity.caseId)
+  }
+  if (activity.kind === 'outlets_confirmed') {
+    return listPath('outlets', activity.caseId)
   }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)

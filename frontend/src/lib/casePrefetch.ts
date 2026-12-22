@@ -1,10 +1,11 @@
-import { api, designStepsApi, estimatesApi, needsApi, prefetch } from '../api/client.ts'
+import { api, designStepsApi, estimatesApi, needsApi, outletsApi, prefetch } from '../api/client.ts'
 import type { CaseTabState } from './caseTabs.ts'
 
 function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
   if (tab === 'quotes' && quoteView === 'proposals') {
     api.listProposals(caseId)
     needsApi.list(caseId)
+    outletsApi.list(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'quotes' && quoteView === 'design-agreement') {
     api.listDesignAgreements(caseId)

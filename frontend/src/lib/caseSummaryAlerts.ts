@@ -8,6 +8,7 @@ import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskSummary } from './delayRisk.ts'
 import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
+import { listPath } from './clientList.ts'
 import { needsPath } from './needs.ts'
 import { permitNotice } from './permit.ts'
 import { finishOverdueDays } from './plannedDates.ts'
@@ -129,6 +130,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       key: 'needsToReview',
       title: `業主補充了需求清單 ${summary.needsToReview} 項`,
       opens: { to: needsPath(id) },
+      like: 'clientReplies',
+      timing: '等你看過',
+    })),
+    ...onlyWhen(summary.outletsToReview, () => ({
+      key: 'outletsToReview',
+      title: `業主補充了開關插座表 ${summary.outletsToReview} 項`,
+      opens: { to: listPath('outlets', id) },
       like: 'clientReplies',
       timing: '等你看過',
     })),

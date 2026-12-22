@@ -1,9 +1,7 @@
-import type { MaterialInput, Measurement, NeedAdditionInput, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, Measurement, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
-import type { NeedReply } from './needReply.ts'
-import { needPriorities } from './needs.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
 
@@ -257,25 +255,27 @@ export function clearLocalMeasurements(caseId: number): void {
   clear(measurementKey(caseId))
 }
 
-function needReplyKey(token: string): string {
-  return `needReply:${token}`
+export type LocalListReply<A> = { notes: Record<string, string>; added: A[]; draft: A }
+
+function listReplyKey(kind: string, token: string): string {
+  return `${kind}Reply:${token}`
 }
 
-function isNeedAddition(value: unknown): value is NeedAdditionInput {
-  return isFields(value) && typeof value.space === 'string' && typeof value.text === 'string' && needPriorities.some(({ key }) => key === value.priority)
+function isAdditionLike(value: unknown, blank: object): boolean {
+  return isFields(value) && Object.entries(blank).every(([field, example]) => typeof value[field] === typeof example)
 }
 
-export function loadLocalNeedReply(token: string): NeedReply | null {
-  return load<NeedReply>(
-    needReplyKey(token),
-    (v) => isFields(v.notes) && Object.values(v.notes).every((note) => typeof note === 'string') && Array.isArray(v.added) && v.added.every(isNeedAddition) && isNeedAddition(v.draft),
+export function loadLocalListReply<A extends object>(kind: string, token: string, blank: A): LocalListReply<A> | null {
+  return load<LocalListReply<A>>(
+    listReplyKey(kind, token),
+    (v) => isFields(v.notes) && Object.values(v.notes).every((note) => typeof note === 'string') && Array.isArray(v.added) && v.added.every((added) => isAdditionLike(added, blank)) && isAdditionLike(v.draft, blank),
   )
 }
 
-export function saveLocalNeedReply(token: string, reply: NeedReply): void {
-  if (reply.added.length === 0 && !reply.draft.text && Object.keys(reply.notes).length === 0) {
-    clear(needReplyKey(token))
+export function saveLocalListReply<A extends object>(kind: string, token: string, reply: LocalListReply<A>, empty: boolean): void {
+  if (empty) {
+    clear(listReplyKey(kind, token))
     return
   }
-  store(needReplyKey(token), reply)
+  store(listReplyKey(kind, token), reply)
 }
