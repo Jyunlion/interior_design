@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { photoUrl, thumbUrl } from '../api/client.ts'
+import { materialsApi, photoUrl, thumbUrl } from '../api/client.ts'
 import type { ProposalItemInput } from '../api/types.ts'
 import { movedEarlier, type DraftSection } from '../lib/proposals.ts'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
+import MaterialPicker from './MaterialPicker.tsx'
 import PhotoUploader from './PhotoUploader.tsx'
 import ProposalColors from './ProposalColors.tsx'
 
@@ -18,6 +19,7 @@ type Props = {
 
 function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRemove, onPendingChange }: Props) {
   const [openPhoto, setOpenPhoto] = useState<number | null>(null)
+  const [picking, setPicking] = useState(false)
   const label = section.name.trim() || '這個區塊'
   const openIndex = section.items.findIndex((item) => item.photoId === openPhoto)
   const opened = section.items[openIndex]
@@ -28,6 +30,11 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
 
   function changePhoto(photoId: number, change: Partial<ProposalItemInput>) {
     changeItems((items) => items.map((item) => (item.photoId === photoId ? { ...item, ...change } : item)))
+  }
+
+  async function addFromLibrary(materialId: number) {
+    const item = await materialsApi.toProposalItem(caseId, materialId)
+    changeItems((items) => [...items, item])
   }
 
   return (
@@ -104,6 +111,10 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
         addLabel="加照片（可一次選多張）"
         waitingAction="傳給業主"
       />
+      <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
+        從材料庫加入
+      </button>
+      {picking && <MaterialPicker onPick={(material) => addFromLibrary(material.id)} onClose={() => setPicking(false)} />}
       <label className="field">
         <span>說明（選填）</span>
         <textarea

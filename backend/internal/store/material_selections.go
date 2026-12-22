@@ -43,15 +43,23 @@ func (s *Store) SaveSelectionAsMaterial(ctx context.Context, selectionID int64) 
 	if err != nil {
 		return SavedMaterial{}, err
 	}
-	input, err := MaterialInput{Trade: selection.Trade, Name: selection.Item, Spec: selection.Spec}.normalized()
+	spec := selection.Spec
+	if spec == sameAsProposalPhoto {
+		spec = ""
+	}
+	return s.saveCasePhotosAsMaterial(ctx, MaterialInput{Trade: selection.Trade, Name: selection.Item, Spec: spec},
+		`SELECT id, file_name, content_type FROM photos WHERE selection_id = ? ORDER BY id LIMIT ?`, selectionID, MaxMaterialPhotos)
+}
+
+func (s *Store) saveCasePhotosAsMaterial(ctx context.Context, input MaterialInput, photoQuery string, args ...any) (SavedMaterial, error) {
+	input, err := input.normalized()
 	if err != nil {
 		return SavedMaterial{}, err
 	}
 	if id, err := findMaterial(ctx, s.db, input.Name, input.Spec); err != nil || id != 0 {
 		return s.savedMaterial(ctx, id, false, err)
 	}
-	photos, err := photoSources(ctx, s.db,
-		`SELECT id, file_name, content_type FROM photos WHERE selection_id = ? ORDER BY id LIMIT ?`, selectionID, MaxMaterialPhotos)
+	photos, err := photoSources(ctx, s.db, photoQuery, args...)
 	if err != nil {
 		return SavedMaterial{}, err
 	}

@@ -2637,6 +2637,12 @@ export type ShareAgreedProposal = { id: number; title: string; confirmedAt: stri
 
 export type ProposalReactionInput = { itemId: number; reaction: ProposalReaction }
 
+export type ProposalSelectionItemInput = { itemId: number; name: string; trade: string }
+
+export type ProposalSelectionsInput = { items: ProposalSelectionItemInput[] }
+
+export type ProposalSelection = { itemId: number; selectionId: number }
+
 export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }
 
 export type DesignFeeMode = 'area' | 'lump'

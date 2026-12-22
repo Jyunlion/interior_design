@@ -11,14 +11,18 @@ import (
 
 func (a *api) registerProposals(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/proposals":     a.listProposals,
-		"POST /api/cases/{id}/proposals":    a.createProposal,
-		"GET /api/proposals/{id}":           a.proposalAction(a.store.GetProposal),
-		"PUT /api/proposals/{id}":           a.updateProposal,
-		"DELETE /api/proposals/{id}":        a.deleteProposal,
-		"POST /api/proposals/{id}/send":     a.proposalAction(a.store.SendProposal),
-		"POST /api/proposals/{id}/revise":   a.proposalAction(a.store.ReviseProposal),
-		"POST /api/proposals/{id}/reminded": a.proposalAction(a.store.RecordProposalReminder),
+		"GET /api/cases/{id}/proposals":                                 a.listProposals,
+		"POST /api/cases/{id}/proposals":                                a.createProposal,
+		"GET /api/proposals/{id}":                                       a.proposalAction(a.store.GetProposal),
+		"PUT /api/proposals/{id}":                                       a.updateProposal,
+		"DELETE /api/proposals/{id}":                                    a.deleteProposal,
+		"POST /api/proposals/{id}/send":                                 a.proposalAction(a.store.SendProposal),
+		"POST /api/proposals/{id}/revise":                               a.proposalAction(a.store.ReviseProposal),
+		"POST /api/proposals/{id}/reminded":                             a.proposalAction(a.store.RecordProposalReminder),
+		"GET /api/proposals/{id}/selections":                            a.listProposalSelections,
+		"POST /api/proposals/{id}/selections":                           a.createProposalSelections,
+		"POST /api/proposal-items/{id}/material":                        a.saveProposalItemAsMaterial,
+		"POST /api/cases/{id}/proposal-item-from-material/{materialId}": a.proposalItemFromMaterial,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -81,6 +85,54 @@ func (a *api) deleteProposal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) listProposalSelections(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	selections, err := a.store.ListProposalSelections(r.Context(), id)
+	respond(w, http.StatusOK, selections, err)
+}
+
+func (a *api) createProposalSelections(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ProposalSelectionsInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selections, err := a.store.CreateProposalSelections(r.Context(), id, input)
+	respond(w, http.StatusOK, selections, err)
+}
+
+func (a *api) proposalItemFromMaterial(w http.ResponseWriter, r *http.Request) {
+	caseID, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	materialID, ok := pathID(w, r, "materialId")
+	if !ok {
+		return
+	}
+	item, err := a.store.ProposalItemFromMaterial(r.Context(), caseID, materialID)
+	respond(w, http.StatusOK, item, err)
+}
+
+func (a *api) saveProposalItemAsMaterial(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionTradeInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	saved, err := a.store.SaveProposalItemAsMaterial(r.Context(), id, input)
+	respondSavedMaterial(w, saved, err)
 }
 
 type shareProposal struct {

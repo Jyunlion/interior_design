@@ -148,7 +148,7 @@ export const clientRefundInvoiceInput = only<ClientRefundInvoiceInput>({ creditN
 import type { DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
 export const drawingReviewInput = only<DrawingReviewInput>({ focus: true })
 export const drawingReviewTodosInput = only<DrawingReviewTodosInput>({ itemIds: true })
-import type { ProposalColor, ProposalInput, ProposalItemInput, ProposalOptionInput, ProposalReactionInput, ProposalReplyInput, ProposalSectionInput } from './types.ts'
+import type { ProposalColor, ProposalInput, ProposalItemInput, ProposalOptionInput, ProposalReactionInput, ProposalReplyInput, ProposalSectionInput, ProposalSelectionItemInput, ProposalSelectionsInput } from './types.ts'
 const proposalColor = only<ProposalColor>({ name: true, hex: true })
 const proposalItemInput = only<ProposalItemInput>({ photoId: true, title: true, spec: true })
 const proposalSectionFields = only<ProposalSectionInput>({ name: true, description: true, colors: true, items: true })
@@ -156,6 +156,9 @@ const proposalOptionFields = only<ProposalOptionInput>({ name: true, description
 const proposalFields = only<ProposalInput>({ title: true, designerNote: true, options: true })
 const proposalReactionInput = only<ProposalReactionInput>({ itemId: true, reaction: true })
 const proposalReplyFields = only<ProposalReplyInput>({ name: true, optionId: true, comment: true, reactions: true })
+const proposalSelectionItemInput = only<ProposalSelectionItemInput>({ itemId: true, name: true, trade: true })
+const proposalSelectionsFields = only<ProposalSelectionsInput>({ items: true })
+export const proposalSelectionsInput = (input: ProposalSelectionsInput) => proposalSelectionsFields({ items: input.items.map(proposalSelectionItemInput) })
 const proposalSectionInput = (section: ProposalSectionInput) =>
   proposalSectionFields({ ...section, colors: section.colors.map(proposalColor), items: section.items.map(proposalItemInput) })
 const proposalOptionInput = (option: ProposalOptionInput) => proposalOptionFields({ ...option, sections: option.sections.map(proposalSectionInput) })
