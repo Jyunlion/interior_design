@@ -75,7 +75,7 @@ test('client signs the design agreement, installments become design fees once, a
     await page.goto(`/cases/${caseId}?tab=design-agreement`)
     await page.getByRole('link', { name: /第 1 版/ }).click()
     await page.getByRole('link', { name: '去帳務請款' }).click()
-    await expect(page.getByText('設計簽約')).toBeVisible()
+    await expect(page.getByText('設計簽約', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(1)
     const first = (await fees()).find((fee) => fee.name === '設計簽約')
     await apiCall(page, 'POST', `/payments/${first?.id}/request`)
