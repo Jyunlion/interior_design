@@ -10,6 +10,7 @@ import (
 
 type shareMoneyLine struct {
 	Name           string               `json:"name"`
+	Label          string               `json:"label,omitempty"`
 	Amount         int64                `json:"amount"`
 	Status         domain.PaymentStatus `json:"status"`
 	DueOn          string               `json:"dueOn,omitempty"`
@@ -156,7 +157,7 @@ func billedAdvances(milestones []store.PaymentMilestone) []store.PaymentMileston
 func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 	lines := make([]shareMoneyLine, 0, len(milestones))
 	for _, milestone := range milestones {
-		line := shareMoneyLine{Name: milestone.Name, Amount: milestone.Amount, Status: milestone.Status, ChangeOrders: changeOrderDeltas(milestone.Adjustments)}
+		line := shareMoneyLine{Name: milestone.Name, Label: milestone.Label, Amount: milestone.Amount, Status: milestone.Status, ChangeOrders: changeOrderDeltas(milestone.Adjustments)}
 		switch milestone.Status {
 		case domain.PaymentPaid:
 			line.Token = milestone.ShareToken

@@ -1,6 +1,6 @@
 import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
 import { formatMoney } from './format.ts'
-import { paymentShortfall, reportedTransferTotal } from './payments.ts'
+import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
 import { formatDay } from './schedule.ts'
 
 function monthDay(isoDate: string): string {
@@ -68,7 +68,7 @@ export function earlierUnpaidText(milestones: PaymentMilestone[], id: number): s
   const unpaid = milestones
     .slice(0, Math.max(position, 0))
     .filter((milestone) => milestone.requestedAt !== null)
-    .map((milestone) => ({ name: milestone.name, amount: paymentShortfall(milestone) - reportedTransferTotal(milestone) }))
+    .map((milestone) => ({ name: installmentLabel(milestone), amount: paymentShortfall(milestone) - reportedTransferTotal(milestone) }))
     .filter(({ amount }) => amount > 0)
   if (unpaid.length === 0) {
     return ''

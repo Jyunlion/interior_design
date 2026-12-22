@@ -13,7 +13,7 @@ const items = [
 
 function requested(id: number, name: string, amount: number): PaymentMilestone {
   return {
-    id, caseId: 4, position: id, name, amount, requestedAt: '2026-12-19T02:00:00Z', paidAt: null, paidRecordedAt: null,
+    id, caseId: 4, position: id, name, label: `工程款（${name}）`, amount, requestedAt: '2026-12-19T02:00:00Z', paidAt: null, paidRecordedAt: null,
     paidAmount: 0, receiptNo: '', status: 'requested', shareToken: `tok${id}`, adjustments: [],
   }
 }
@@ -59,8 +59,8 @@ describe('CombinedPaymentRequest', () => {
     expect(onRequested).toHaveBeenCalledWith([expect.objectContaining({ id: 11 }), expect.objectContaining({ id: 12 })])
     const text = lineText()
     expect(text).toContain('王小姐您好，「王宅」以下 2 期一起請款，共 NT$ 550,000：')
-    expect(text).toContain(`・第 2 期款 NT$ 300,000，明細：\n${window.location.origin}/s/tok11`)
-    expect(text).toContain(`・第 3 期款 NT$ 250,000，明細：\n${window.location.origin}/s/tok12`)
+    expect(text).toContain(`・工程款（第 2 期） NT$ 300,000，明細：\n${window.location.origin}/s/tok11`)
+    expect(text).toContain(`・工程款（第 3 期） NT$ 250,000，明細：\n${window.location.origin}/s/tok12`)
   })
 
   it('cancels without requesting anything', () => {
@@ -79,8 +79,8 @@ describe('CombinedPaymentRequest', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
 
     expect(await screen.findByText('已請款 1 期，共 NT$ 300,000，傳一則給業主')).toBeInTheDocument()
-    expect(screen.getByText(/「第 3 期款」沒有請款成功.*前面已請款的 1 期可以先傳給業主/)).toBeInTheDocument()
-    expect(lineText()).not.toContain('第 3 期款')
+    expect(screen.getByText(/「第 3 期」沒有請款成功.*前面已請款的 1 期可以先傳給業主/)).toBeInTheDocument()
+    expect(lineText()).not.toContain('第 3 期')
   })
 
   it('waits for the studio gate before confirming', () => {

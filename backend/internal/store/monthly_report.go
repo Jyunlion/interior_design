@@ -236,7 +236,7 @@ func (r *MonthlyReport) summarize() {
 
 func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
+		`SELECT m.id, c.id, c.name, c.client_name, `+installmentLabel+`, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
@@ -312,7 +312,7 @@ func (s *Store) queryReportExpenses(ctx context.Context, filter string, args ...
 func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivable, error) {
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount,
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount,
 		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.due_on, m.kind
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.requested_at <= ?
@@ -349,7 +349,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 func (s *Store) retentionDueAsOf(ctx context.Context, asOf time.Time) ([]RetentionReceivable, error) {
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
 		   AND (m.requested_at IS NULL OR m.requested_at > ?) AND (m.paid_at IS NULL OR m.paid_at > ?)

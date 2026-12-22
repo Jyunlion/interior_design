@@ -66,6 +66,7 @@ var messages = map[string]string{
 	"design agreement line is too long":                       "名稱最多 40 字，單位最多 10 字",
 	"too many design agreement lines":                         "交付項目最多 15 項，付款最多 8 期",
 	"installment percent is out of range":                     "每期比例要在 0 到 100% 之間",
+	"milestone percent is out of range":                       "每期比例要在 0 到 100% 之間",
 	"design fee must be positive":                             "請先填設計費，再傳給業主",
 	"list at least one deliverable":                           "請至少列一項交付項目",
 	"every deliverable needs a name and a count":              "每一項交付項目都要有名稱和數量，用不到的請刪除",

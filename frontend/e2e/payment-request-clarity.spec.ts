@@ -22,7 +22,7 @@ test('early request asks first, a changed due date and the other requested payme
   const painting = page.getByRole('listitem').filter({ hasText: '油漆完成' })
   await test.step('designer is asked before requesting too early', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
-    await expect(page.getByText('前面的「拆除完成」還有 NT$ 509,333 沒收到').last()).toBeVisible()
+    await expect(page.getByText('前面的「工程款（拆除完成）」還有 NT$ 509,333 沒收到').last()).toBeVisible()
     await page.getByRole('button', { name: /^請款：油漆完成/ }).click()
     await expect(page.getByRole('alert')).toContainText('還沒到請款時機：油漆完工，排程到')
     await page.getByRole('button', { name: '先不請款' }).click()

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -72,6 +73,28 @@ func TestSplitByTemplateKeepsTotal(t *testing.T) {
 	}
 	if len(parts) != len(DefaultMilestones) {
 		t.Fatalf("len = %d", len(parts))
+	}
+}
+
+func TestSplitBySharesKeepsTotalWithoutNegativeAmounts(t *testing.T) {
+	cases := []struct {
+		total  int64
+		shares []int64
+		want   []int64
+	}{
+		{651000, []int64{30000, 40000, 30000}, []int64{195300, 260400, 195300}},
+		{100000, []int64{33333, 33333, 33334}, []int64{33333, 33333, 33334}},
+		{3, []int64{20000, 20000, 20000, 20000, 15000, 5000}, []int64{1, 1, 1, 0, 0, 0}},
+		{0, []int64{50000, 50000}, []int64{0, 0}},
+	}
+	for _, tc := range cases {
+		got := SplitByShares(tc.total, tc.shares)
+		if !slices.Equal(got, tc.want) || !IsPercentSplit(got, tc.shares) {
+			t.Fatalf("split of %d = %v, want %v", tc.total, got, tc.want)
+		}
+	}
+	if IsPercentSplit([]int64{30, 40, 30}, []int64{0, 0, 0}) || IsPercentSplit([]int64{31, 40, 29}, []int64{30000, 40000, 30000}) || IsPercentSplit([]int64{50, 50}, []int64{50000, 40000}) {
+		t.Fatal("typed amounts must not count as a percentage split")
 	}
 }
 

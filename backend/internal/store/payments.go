@@ -14,8 +14,9 @@ import (
 )
 
 type MilestoneInput struct {
-	Name   string `json:"name"`
-	Amount int64  `json:"amount"`
+	Name         string `json:"name"`
+	Amount       int64  `json:"amount"`
+	PercentMilli int64  `json:"percentMilli,omitempty"`
 }
 
 type PaymentMilestone struct {
@@ -23,7 +24,9 @@ type PaymentMilestone struct {
 	CaseID         int64                `json:"caseId"`
 	Position       int64                `json:"position"`
 	Name           string               `json:"name"`
+	Label          string               `json:"label"`
 	Amount         int64                `json:"amount"`
+	PercentMilli   int64                `json:"percentMilli,omitempty"`
 	RequestedAt    *time.Time           `json:"requestedAt"`
 	DueOn          string               `json:"dueOn,omitempty"`
 	DueChangedFrom string               `json:"dueChangedFrom,omitempty"`
@@ -100,7 +103,7 @@ type RetentionInput struct {
 	RetentionMonths int `json:"retentionMonths"`
 }
 
-const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount, m.last_reminded_at, m.remind_count, COALESCE(m.design_agreement_id, 0), m.due_on, m.first_due_on`
+const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount, m.last_reminded_at, m.remind_count, COALESCE(m.design_agreement_id, 0), m.due_on, m.first_due_on, m.percent_milli, ` + installmentLabel
 
 const milestoneFrom = ` FROM payment_milestones m JOIN cases c ON c.id = m.case_id`
 
@@ -222,7 +225,7 @@ func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentM
 	var agreedDueOn, firstDueOn string
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
 		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind, &withdrawnAt, &milestone.WaivedAmount,
-		&remindedAt, &milestone.RemindCount, &milestone.AgreementID, &agreedDueOn, &firstDueOn)
+		&remindedAt, &milestone.RemindCount, &milestone.AgreementID, &agreedDueOn, &firstDueOn, &milestone.PercentMilli, &milestone.Label)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
@@ -292,7 +295,7 @@ func SuggestedPayments(total int64) []MilestoneInput {
 	parts := domain.SplitByTemplate(total, domain.DefaultMilestones)
 	inputs := make([]MilestoneInput, len(parts))
 	for i, part := range parts {
-		inputs[i] = MilestoneInput{Name: part.Name, Amount: part.Amount}
+		inputs[i] = MilestoneInput{Name: part.Name, Amount: part.Amount, PercentMilli: domain.DefaultMilestones[i].Percent * domain.MilliPercent}
 	}
 	return inputs
 }
@@ -303,7 +306,11 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		if inputs[i].Name == "" || inputs[i].Amount < 0 {
 			return nil, fmt.Errorf("%w: milestone %d needs a name and a non-negative amount", ErrInvalid, i+1)
 		}
+		if inputs[i].PercentMilli < 0 || inputs[i].PercentMilli > domain.WholeMilliPercent {
+			return nil, fmt.Errorf("%w: milestone percent is out of range", ErrInvalid)
+		}
 	}
+	shares := chosenShares(inputs)
 	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
@@ -325,8 +332,8 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		}
 		for position, input := range inputs {
 			_, err := tx.ExecContext(ctx,
-				`INSERT INTO payment_milestones (case_id, position, name, amount, retention_months, trigger_kind, trigger_trade) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				caseID, position, input.Name, input.Amount, carried[input.Name].retentionMonths, carried[input.Name].triggerKind, carried[input.Name].triggerTrade)
+				`INSERT INTO payment_milestones (case_id, position, name, amount, percent_milli, retention_months, trigger_kind, trigger_trade) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				caseID, position, input.Name, input.Amount, shares[position], carried[input.Name].retentionMonths, carried[input.Name].triggerKind, carried[input.Name].triggerTrade)
 			if err != nil {
 				return fmt.Errorf("insert milestone: %w", err)
 			}
@@ -337,6 +344,18 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		return nil, err
 	}
 	return s.ListPayments(ctx, caseID)
+}
+
+func chosenShares(inputs []MilestoneInput) []int64 {
+	amounts := make([]int64, len(inputs))
+	shares := make([]int64, len(inputs))
+	for i, input := range inputs {
+		amounts[i], shares[i] = input.Amount, input.PercentMilli
+	}
+	if domain.IsPercentSplit(amounts, shares) {
+		return shares
+	}
+	return make([]int64, len(inputs))
 }
 
 type carriedSettings struct {

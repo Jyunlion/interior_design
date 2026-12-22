@@ -1,7 +1,7 @@
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import { amountInChinese } from '../../lib/chineseAmount.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { latestPayment, paymentLabel, paymentMethodText } from '../../lib/payments.ts'
+import { installmentLabel, latestPayment, paymentMethodText } from '../../lib/payments.ts'
 
 type Props = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }
 
@@ -14,7 +14,7 @@ function PaymentReceipt({ payment, caseInfo, studio }: Props) {
     <section className="card stack receipt" aria-label="收款收據">
       <h2 className="receipt__title">收款收據</h2>
       <p>
-        茲收到 {caseInfo.clientName || '業主'}「{caseInfo.name}」{paymentLabel(payment.name)}
+        茲收到 {caseInfo.clientName || '業主'}「{caseInfo.name}」{installmentLabel(payment)}
       </p>
       <p className="receipt__amount">新臺幣 {amountInChinese(payment.paidAmount)}</p>
       <p className="muted">（{formatMoney(payment.paidAmount)}）</p>

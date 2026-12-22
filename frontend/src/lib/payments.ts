@@ -6,8 +6,8 @@ import { formatDay } from './schedule.ts'
 import { shareUrl } from './share.ts'
 import { daysBetween } from './todos.ts'
 
-export function paymentLabel(name: string): string {
-  return name.endsWith('款') ? name : `${name}款`
+export function installmentLabel(installment: { name: string; label?: string }): string {
+  return installment.label ?? installment.name
 }
 
 export function paymentDueText(milestone: Pick<PaymentMilestone, 'status' | 'dueOn'>, action = '我已匯款'): string {
@@ -57,9 +57,9 @@ export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   if (milestone.paidAmount > 0) {
     const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
     const late = milestone.status === 'overdue' ? `（付款期限${milestone.dueOn ? ` ${formatDay(milestone.dueOn)}` : '已過'}），方便的話再麻煩安排` : due
-    return `${greeting}，「${caseData.name}」${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)} 已收到 ${formatMoney(milestone.paidAmount)}，謝謝您！尚待付款 ${formatMoney(paymentShortfall(milestone))}${late}，明細請看連結：`
+    return `${greeting}，「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(milestone.amount)} 已收到 ${formatMoney(milestone.paidAmount)}，謝謝您！尚待付款 ${formatMoney(paymentShortfall(milestone))}${late}，明細請看連結：`
   }
-  const subject = `「${caseData.name}」${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)}`
+  const subject = `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(milestone.amount)}`
   if (milestone.status === 'overdue' && milestone.requestedAt) {
     const due = milestone.dueOn ? `（付款期限 ${formatDay(milestone.dueOn)}）` : ''
     return `${greeting}，${subject} 已於 ${formatDate(milestone.requestedAt)} 請款${due}，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：`
@@ -74,7 +74,7 @@ export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   const amount = latest?.amount ?? milestone.paidAmount
   const paidOn = latest?.paidOn ?? milestone.paidAt
   const receiptNo = latest?.receiptNo || milestone.receiptNo
-  const received = `「${caseData.name}」${paymentLabel(milestone.name)} ${formatMoney(amount)} 已於 ${formatDate(paidOn)} 收到`
+  const received = `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(amount)} 已於 ${formatDate(paidOn)} 收到`
   const number = receiptNo ? `（發票／收據號碼 ${receiptNo}）` : ''
   const shortfall = paymentShortfall(milestone)
   const rest = shortfall > 0 ? `本期尚待付款 ${formatMoney(shortfall)}，` : ''
@@ -85,7 +85,7 @@ export function batchReceiptMessage(caseData: Pick<Case, 'name' | 'clientName'>,
   const total = receipts.reduce((sum, receipt) => sum + receipt.amount, 0)
   const days = new Set(receipts.map((receipt) => receipt.paidOn))
   const when = days.size === 1 ? `已於 ${formatDate(receipts[0].paidOn)} 收到` : '都已收到'
-  const lines = receipts.map((receipt) => `・${paymentLabel(receipt.milestoneName)} ${formatMoney(receipt.amount)}，收據：\n${shareUrl(receipt.shareToken)}`)
+  const lines = receipts.map((receipt) => `・${receipt.milestoneName} ${formatMoney(receipt.amount)}，收據：\n${shareUrl(receipt.shareToken)}`)
   return [`${clientGreeting(caseData)}，「${caseData.name}」以下 ${receipts.length} 期共 ${formatMoney(total)} ${when}：`, ...lines, '謝謝您！'].join('\n')
 }
 
@@ -93,12 +93,12 @@ export function combinedPaymentTotal(milestones: Pick<PaymentMilestone, 'amount'
   return milestones.reduce((sum, milestone) => sum + milestone.amount, 0)
 }
 
-type CombinedLine = Pick<PaymentMilestone, 'name' | 'amount' | 'dueOn' | 'shareToken'>
+type CombinedLine = Pick<PaymentMilestone, 'name' | 'label' | 'amount' | 'dueOn' | 'shareToken'>
 
 function combinedPaymentLines(milestones: CombinedLine[]): string[] {
   return milestones.map((milestone) => {
     const due = milestone.dueOn ? `，請於 ${formatDay(milestone.dueOn)}前付款` : ''
-    return `・${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)}${due}，明細：\n${shareUrl(milestone.shareToken)}`
+    return `・${installmentLabel(milestone)} ${formatMoney(milestone.amount)}${due}，明細：\n${shareUrl(milestone.shareToken)}`
   })
 }
 
@@ -145,7 +145,7 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
   const lines = owed.map((m) => {
     const due = m.dueOn ? `，請於 ${formatDay(m.dueOn)}前付款` : ''
     const late = lateCount > 0 && lateCount < owed.length && m.late ? '，還沒收到，想跟您確認' : ''
-    return `・${paymentLabel(m.name)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
+    return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
   })
   const tail = lateCount === 0 ? '匯款後在該期連結按「我已匯款」就好，謝謝您！' : '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！'
   return [head, ...lines, tail].join('\n')
@@ -250,9 +250,9 @@ export function dismissedReportBrief(report: DismissedTransferReport): string {
   return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}`
 }
 
-export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: Pick<PaymentMilestone, 'name'>, report: DismissedTransferReport): string {
+export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: Pick<PaymentMilestone, 'name' | 'label'>, report: DismissedTransferReport): string {
   const reason = report.reason ? `：${report.reason}` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」${paymentLabel(milestone.name)}您 ${monthDayInTaipei(report.reportedAt)} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
+  return `${clientGreeting(caseData)}，「${caseData.name}」${installmentLabel(milestone)}您 ${monthDayInTaipei(report.reportedAt)} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
 }
 
 export const maxPaymentDeleteReasonLength = 100
@@ -304,7 +304,7 @@ function bankLine(studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName
 
 export function overdueNudgeMessage(receivable: Receivable, studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName'> | null): string {
   const greeting = clientGreeting({ name: receivable.caseName, clientName: receivable.clientName ?? '' })
-  const subject = `「${receivable.caseName}」${paymentLabel(receivable.name)}`
+  const subject = `「${receivable.caseName}」${receivable.name}`
   const paid = receivable.paidAmount ?? 0
   const due = receivable.dueOn ? `原訂付款期限 ${formatDay(receivable.dueOn)}` : '已過付款期限'
   const amount = formatMoney(receivable.amount)
@@ -326,7 +326,7 @@ export type TransferBatchPart = { milestoneName: string; report: TransferReport 
 
 export type TransferBatch = { batchId: number; parts: TransferBatchPart[]; total: number; report: TransferReport }
 
-export function transferBatches(milestones: Pick<PaymentMilestone, 'name' | 'status' | 'transferReports'>[]): TransferBatch[] {
+export function transferBatches(milestones: Pick<PaymentMilestone, 'name' | 'label' | 'status' | 'transferReports'>[]): TransferBatch[] {
   const batches = new Map<number, TransferBatchPart[]>()
   for (const milestone of milestones) {
     if (milestone.status === 'paid') {
@@ -337,7 +337,7 @@ export function transferBatches(milestones: Pick<PaymentMilestone, 'name' | 'sta
         continue
       }
       const parts = batches.get(report.batchId) ?? []
-      parts.push({ milestoneName: milestone.name, report })
+      parts.push({ milestoneName: installmentLabel(milestone), report })
       batches.set(report.batchId, parts)
     }
   }

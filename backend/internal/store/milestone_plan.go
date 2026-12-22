@@ -44,7 +44,7 @@ func (s *Store) MilestoneSplitBase(ctx context.Context, caseID int64) (Milestone
 }
 
 func rescalePlannedMilestones(ctx context.Context, tx *Tx, caseID, oldTotal, newTotal int64) error {
-	if oldTotal <= 0 || oldTotal == newTotal {
+	if oldTotal == newTotal {
 		return nil
 	}
 	var confirmed, billed int
@@ -61,16 +61,28 @@ func rescalePlannedMilestones(ctx context.Context, tx *Tx, caseID, oldTotal, new
 	if err != nil || len(planned) == 0 {
 		return err
 	}
-	amounts := make([]int64, len(planned))
-	for i, milestone := range planned {
-		amounts[i] = milestone.amount
-	}
-	for i, amount := range scaleAmounts(amounts, oldTotal, newTotal) {
+	for i, amount := range replannedAmounts(planned, oldTotal, newTotal) {
 		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET amount = ? WHERE id = ?`, amount, planned[i].id); err != nil {
 			return fmt.Errorf("rescale milestone: %w", err)
 		}
 	}
 	return nil
+}
+
+func replannedAmounts(planned []openMilestone, oldTotal, newTotal int64) []int64 {
+	amounts := make([]int64, len(planned))
+	shares := make([]int64, len(planned))
+	for i, milestone := range planned {
+		amounts[i], shares[i] = milestone.amount, milestone.percentMilli
+	}
+	switch {
+	case domain.IsPercentSplit(amounts, shares):
+		return domain.SplitByShares(newTotal, shares)
+	case oldTotal > 0:
+		return scaleAmounts(amounts, oldTotal, newTotal)
+	default:
+		return amounts
+	}
 }
 
 func scaleAmounts(amounts []int64, oldTotal, newTotal int64) []int64 {

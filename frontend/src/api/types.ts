@@ -397,7 +397,9 @@ export type PaymentMilestone = {
   caseId: number
   position: number
   name: string
+  label?: string
   amount: number
+  percentMilli?: number
   requestedAt: string | null
   dueOn?: string
   dueChangedFrom?: string
@@ -459,7 +461,7 @@ export type PaymentAdjustment = {
   amount: number
 }
 
-export type MilestoneInput = { name: string; amount: number }
+export type MilestoneInput = { name: string; amount: number; percentMilli?: number }
 
 export type Payments = {
   milestones: PaymentMilestone[]
@@ -753,6 +755,7 @@ export type ClientTodo = {
   kind: ClientTodoKind
   id?: number
   title: string
+  label?: string
   amount?: number
   dueOn?: string
   dueChangedFrom?: string
@@ -1755,6 +1758,7 @@ export type CashFlow = CashFlowTotals & {
 
 export type ShareMoneyLine = {
   name: string
+  label?: string
   amount: number
   status: PaymentStatus
   dueOn?: string
@@ -2170,6 +2174,7 @@ export type UninvoicedPayment = {
   caseId: number
   caseName: string
   name: string
+  label?: string
   kind: MilestoneKind
   amount: number
   paidOn: string
@@ -2363,6 +2368,7 @@ export type ShareInstallments = {
   paid: number
   thisTime: number
   after: number
+  designCredit?: number
 }
 
 export type StarterCatalogResult = {

@@ -6,11 +6,11 @@ import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneT
 import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, triggerName, triggerSettingLabel, unmetTriggerText } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
-import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
+import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { unpaidRequested, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { unpaidRequested, dismissedReportMessage, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
@@ -38,10 +38,10 @@ import TransferBatches from './TransferBatches.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
-type DraftMilestone = { name: string; amount: string; percent?: string }
+type DraftMilestone = { name: string; amount: string; percent?: string; percentMilli?: number }
 
 function toDrafts(inputs: MilestoneInput[]): DraftMilestone[] {
-  return inputs.map((input) => ({ name: input.name, amount: String(input.amount) }))
+  return inputs.map((input) => ({ name: input.name, amount: String(input.amount), percentMilli: input.percentMilli }))
 }
 
 function agreedQuote(quotes: unknown): Quote | undefined {
@@ -148,7 +148,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         setError('每個節點都要有名稱與整數金額')
         return
       }
-      inputs.push({ name: draft.name.trim(), amount })
+      inputs.push({ name: draft.name.trim(), amount, percentMilli: draft.percentMilli })
     }
     try {
       const result = await api.replacePayments(caseData.id, inputs)
@@ -229,6 +229,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     const patch: Partial<DraftMilestone> = { percent: text }
     if (percent !== null) {
       patch.amount = String(amountOfPercent(contractTotal, percent))
+      patch.percentMilli = toMilliPercent(percent)
     }
     updateDraft(index, patch)
   }
@@ -248,7 +249,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   function balanceLastDraft() {
     const last = drafts.length - 1
     const othersTotal = drafts.slice(0, last).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
-    updateDraft(last, { amount: String(contractTotal - othersTotal) })
+    updateDraft(last, { amount: String(contractTotal - othersTotal), percentMilli: remainingMilliPercent(drafts.slice(0, last)) })
   }
 
   const termsWarning = termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
@@ -376,7 +377,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                   aria-label={`第 ${index + 1} 期金額`}
                   inputMode="numeric"
                   value={draft.amount}
-                  onChange={(e) => updateDraft(index, { amount: e.target.value, percent: undefined })}
+                  onChange={(e) => updateDraft(index, { amount: e.target.value, percent: undefined, percentMilli: undefined })}
                 />
               </label>
               <button
@@ -452,11 +453,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       )}
       <StudioGateNotice gate={studioGate} />
       {justBilled ? (
-        <ActionBar status={`已請款：${justBilled.name} ${formatMoney(justBilled.amount)}`}>
+        <ActionBar status={`已請款：${installmentLabel(justBilled)} ${formatMoney(justBilled.amount)}`}>
           {nextPending && <NextInstallmentButton name={nextPending.name} disabled={requesting} onClick={moveOnToNext} />}
           <a
             className="button button--line"
-            aria-label={`傳到 LINE：${justBilled.name}請款`}
+            aria-label={`傳到 LINE：${installmentLabel(justBilled)}請款`}
             href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled), justBilled.shareToken))}
             target="_blank"
             rel="noreferrer"

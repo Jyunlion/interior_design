@@ -99,7 +99,7 @@ test('5% business tax flows from quote through milestones and change order into 
   await test.step('client payment link shows the tax-included amount due', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
-    const rows = installments.getByRole('listitem')
+    const rows = clientPage.getByRole('region', { name: '工程款分期' }).getByRole('listitem')
     await expect(rows.nth(0)).toContainText('NT$ 37,800')
     await expect(rows.nth(0).getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
     await expect(rows.nth(1)).toContainText('NT$ 33,600')

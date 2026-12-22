@@ -19,9 +19,9 @@ describe('payment due date texts', () => {
   })
 
   it('writes the changed due date into the LINE message', () => {
-    const milestone = { name: '第 3 期', amount: 475833, paidAmount: 0, status: 'requested', dueOn: '2027-01-05', dueChangedFrom: '2026-12-29' } as PaymentMilestone
+    const milestone = { name: '第 3 期', label: '工程款（第 3 期）', amount: 475833, paidAmount: 0, status: 'requested', dueOn: '2027-01-05', dueChangedFrom: '2026-12-29' } as PaymentMilestone
     const caseData = { name: '王宅', clientName: '王小姐' }
-    expect(paymentMessage(caseData, milestone)).toBe('王小姐您好，「王宅」第 3 期款 NT$ 475,833 請款通知，付款期限改為 1/5（二），原訂 12/29（二），明細請看連結：')
+    expect(paymentMessage(caseData, milestone)).toBe('王小姐您好，「王宅」工程款（第 3 期） NT$ 475,833 請款通知，付款期限改為 1/5（二），原訂 12/29（二），明細請看連結：')
     expect(paymentMessage(caseData, { ...milestone, dueChangedFrom: undefined })).toContain('請款通知，請於 1/5（二）前付款，明細請看連結：')
   })
 })

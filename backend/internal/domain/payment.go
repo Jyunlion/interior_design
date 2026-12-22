@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type MilestoneTemplate struct {
 	Name    string
@@ -22,17 +25,42 @@ type MilestoneAmount struct {
 }
 
 func SplitByTemplate(total int64, templates []MilestoneTemplate) []MilestoneAmount {
-	result := make([]MilestoneAmount, len(templates))
-	var allocated int64
+	shares := make([]int64, len(templates))
 	for i, template := range templates {
-		amount := roundDiv(total*template.Percent, 100)
-		if i == len(templates)-1 {
-			amount = total - allocated
-		}
-		allocated += amount
-		result[i] = MilestoneAmount{Name: template.Name, Amount: amount}
+		shares[i] = template.Percent * MilliPercent
+	}
+	result := make([]MilestoneAmount, len(templates))
+	for i, amount := range SplitByShares(total, shares) {
+		result[i] = MilestoneAmount{Name: templates[i].Name, Amount: amount}
 	}
 	return result
+}
+
+const (
+	MilliPercent      = 1000
+	WholeMilliPercent = 100 * MilliPercent
+)
+
+func SplitByShares(total int64, milliPercents []int64) []int64 {
+	amounts := make([]int64, len(milliPercents))
+	var allocated int64
+	for i, share := range milliPercents {
+		amounts[i] = min(roundDiv(total*share, WholeMilliPercent), total-allocated)
+		if i == len(milliPercents)-1 {
+			amounts[i] = total - allocated
+		}
+		allocated += amounts[i]
+	}
+	return amounts
+}
+
+func IsPercentSplit(amounts, milliPercents []int64) bool {
+	var total, shares int64
+	for i, amount := range amounts {
+		total += amount
+		shares += milliPercents[i]
+	}
+	return shares == WholeMilliPercent && slices.Equal(amounts, SplitByShares(total, milliPercents))
 }
 
 type PaymentStatus string

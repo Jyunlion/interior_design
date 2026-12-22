@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
   caseId: 1,
   position: 2,
   name: '第 2 期',
+  label: '工程款（第 2 期）',
   amount: 400000,
   requestedAt: '2026-12-01T02:00:00Z',
   paidAt: null,
@@ -21,13 +22,13 @@ const milestone: PaymentMilestone = {
 describe('paymentMessage', () => {
   it('writes a plain request notice', () => {
     expect(paymentMessage({ name: '王宅', clientName: '王先生' }, milestone)).toBe(
-      '王先生您好，「王宅」第 2 期款 NT$ 400,000 請款通知，明細請看連結：',
+      '王先生您好，「王宅」工程款（第 2 期） NT$ 400,000 請款通知，明細請看連結：',
     )
   })
 
   it('asks the client to pay by the due date', () => {
     expect(paymentMessage({ name: '王宅', clientName: '王先生' }, { ...milestone, dueOn: '2026-12-08' })).toBe(
-      '王先生您好，「王宅」第 2 期款 NT$ 400,000 請款通知，請於 12/8（二）前付款，明細請看連結：',
+      '王先生您好，「王宅」工程款（第 2 期） NT$ 400,000 請款通知，請於 12/8（二）前付款，明細請看連結：',
     )
   })
 
@@ -37,13 +38,13 @@ describe('paymentMessage', () => {
 
   it('mentions the passed due date in an overdue follow-up', () => {
     expect(paymentMessage({ name: '王宅', clientName: '' }, { ...milestone, status: 'overdue', dueOn: '2026-12-08' })).toBe(
-      '您好，「王宅」第 2 期款 NT$ 400,000 已於 2026/12/1 請款（付款期限 12/8（二）），目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：',
+      '您好，「王宅」工程款（第 2 期） NT$ 400,000 已於 2026/12/1 請款（付款期限 12/8（二）），目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：',
     )
   })
 
   it('writes a polite follow-up with the request date once overdue', () => {
     expect(paymentMessage({ name: '王宅', clientName: '' }, { ...milestone, status: 'overdue' })).toBe(
-      '您好，「王宅」第 2 期款 NT$ 400,000 已於 2026/12/1 請款，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：',
+      '您好，「王宅」工程款（第 2 期） NT$ 400,000 已於 2026/12/1 請款，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：',
     )
   })
 })
@@ -53,18 +54,18 @@ describe('receiptMessage', () => {
 
   it('thanks the client with the amount received, date and receipt number', () => {
     expect(receiptMessage({ name: '王宅', clientName: '王先生' }, { ...paid, receiptNo: 'AB-12345678' })).toBe(
-      '王先生您好，「王宅」第 2 期款 NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據（發票／收據號碼 AB-12345678）請看連結：',
+      '王先生您好，「王宅」工程款（第 2 期） NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據（發票／收據號碼 AB-12345678）請看連結：',
     )
   })
 
   it('leaves out the receipt number when there is none', () => {
-    expect(receiptMessage({ name: '王宅', clientName: '' }, paid)).toBe('您好，「王宅」第 2 期款 NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據請看連結：')
+    expect(receiptMessage({ name: '王宅', clientName: '' }, paid)).toBe('您好，「王宅」工程款（第 2 期） NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據請看連結：')
   })
 })
 
 describe('batchReceiptMessage', () => {
   const receipts = [
-    { milestoneId: 2, milestoneName: '第 2 期', amount: 150000, paidOn: '2026-12-09', shareToken: 'tok2' },
+    { milestoneId: 2, milestoneName: '工程款（第 2 期）', amount: 150000, paidOn: '2026-12-09', shareToken: 'tok2' },
     { milestoneId: 3, milestoneName: '尾款', amount: 30000, paidOn: '2026-12-09', shareToken: 'tok3' },
   ]
   const origin = window.location.origin
@@ -73,7 +74,7 @@ describe('batchReceiptMessage', () => {
     expect(batchReceiptMessage({ name: '王宅', clientName: '王先生' }, receipts)).toBe(
       [
         '王先生您好，「王宅」以下 2 期共 NT$ 180,000 已於 2026/12/9 收到：',
-        '・第 2 期款 NT$ 150,000，收據：',
+        '・工程款（第 2 期） NT$ 150,000，收據：',
         `${origin}/s/tok2`,
         '・尾款 NT$ 30,000，收據：',
         `${origin}/s/tok3`,
@@ -103,10 +104,20 @@ describe('paymentDueText', () => {
   })
 })
 
-describe('paymentLabel', () => {
-  it('adds 款 only when the milestone name does not already end with it', () => {
-    expect(paymentLabel('第 2 期')).toBe('第 2 期款')
-    expect(paymentLabel('開工款')).toBe('開工款')
+describe('installmentLabel', () => {
+  it('says which contract the installment belongs to and falls back to its name', () => {
+    expect(installmentLabel({ name: '簽約', label: '設計費（簽約）' })).toBe('設計費（簽約）')
+    expect(installmentLabel({ name: '開工款' })).toBe('開工款')
+  })
+
+  it('tells two installments with the same name apart in one LINE message', () => {
+    const lines = [
+      { name: '簽約', label: '工程款（簽約）', amount: 195300, dueOn: '2026-12-29', shareToken: 'a' },
+      { name: '簽約', label: '設計費（簽約）', amount: 31500, dueOn: '2026-12-29', shareToken: 'b' },
+    ]
+    const text = combinedPaymentMessage({ name: '王宅', clientName: '王小姐' }, lines)
+    expect(text).toContain('・工程款（簽約） NT$ 195,300，')
+    expect(text).toContain('・設計費（簽約） NT$ 31,500，')
   })
 })
 
@@ -152,16 +163,16 @@ describe('partial payments', () => {
 
   it('thanks the client and asks for the rest', () => {
     expect(paymentMessage({ name: '王宅', clientName: '' }, partial)).toBe(
-      '您好，「王宅」第 2 期款 NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920，請於 12/8（二）前付款，明細請看連結：',
+      '您好，「王宅」工程款（第 2 期） NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920，請於 12/8（二）前付款，明細請看連結：',
     )
     expect(paymentMessage({ name: '王宅', clientName: '' }, { ...partial, status: 'overdue' })).toBe(
-      '您好，「王宅」第 2 期款 NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920（付款期限 12/8（二）），方便的話再麻煩安排，明細請看連結：',
+      '您好，「王宅」工程款（第 2 期） NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920（付款期限 12/8（二）），方便的話再麻煩安排，明細請看連結：',
     )
   })
 
   it('writes the receipt for the latest payment and the remaining amount', () => {
     expect(receiptMessage({ name: '王宅', clientName: '' }, partial)).toBe(
-      '您好，「王宅」第 2 期款 NT$ 30,000 已於 2026/12/3 收到，謝謝您！本期尚待付款 NT$ 4,920，收款收據（發票／收據號碼 AB-1）請看連結：',
+      '您好，「王宅」工程款（第 2 期） NT$ 30,000 已於 2026/12/3 收到，謝謝您！本期尚待付款 NT$ 4,920，收款收據（發票／收據號碼 AB-1）請看連結：',
     )
   })
 })
@@ -182,7 +193,7 @@ describe('transfer reports', () => {
 
   it('groups pending reports from one settlement submission across payments', () => {
     const batches = transferBatches([
-      { name: '設計費尾款', status: 'requested', transferReports: [{ ...report, id: 5, amount: 10000, batchId: 5 }] },
+      { name: '尾款', label: '設計費（尾款）', status: 'requested', transferReports: [{ ...report, id: 5, amount: 10000, batchId: 5 }] },
       { name: '第 3 期', status: 'partial', transferReports: [{ ...report, id: 6, amount: 20000, batchId: 5 }, { ...report, id: 7 }] },
       { name: '第 4 期', status: 'requested', transferReports: [{ ...report, id: 8, batchId: 8 }] },
       { name: '第 5 期', status: 'paid', transferReports: [{ ...report, id: 9, batchId: 8 }] },
@@ -191,7 +202,7 @@ describe('transfer reports', () => {
     expect(batches[0].batchId).toBe(5)
     expect(batches[0].total).toBe(30000)
     expect(batches[0].parts.map((p) => [p.milestoneName, p.report.amount])).toEqual([
-      ['設計費尾款', 10000],
+      ['設計費（尾款）', 10000],
       ['第 3 期', 20000],
     ])
   })
@@ -233,8 +244,8 @@ describe('dismissed transfer report texts', () => {
   })
 
   it('drafts a LINE message for the designer', () => {
-    expect(dismissedReportMessage({ name: '信義王宅', clientName: '王先生' }, { name: '第 2 期' }, report)).toBe(
-      '王先生您好，「信義王宅」第 2 期款您 12/10 回報的匯款 NT$ 30,000，我這邊還沒辦法確認：尚未收到這筆款項。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：',
+    expect(dismissedReportMessage({ name: '信義王宅', clientName: '王先生' }, { name: '第 2 期', label: '工程款（第 2 期）' }, report)).toBe(
+      '王先生您好，「信義王宅」工程款（第 2 期）您 12/10 回報的匯款 NT$ 30,000，我這邊還沒辦法確認：尚未收到這筆款項。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：',
     )
   })
 })
@@ -257,7 +268,7 @@ describe('overdue payment nudges', () => {
     caseId: 3,
     caseName: '信義林宅',
     clientName: '林小姐',
-    name: '第 2 期',
+    name: '工程款（第 2 期）',
     amount: 120000,
     paidAmount: 0,
     requestedAt: '2026-12-01T02:00:00Z',
@@ -273,7 +284,7 @@ describe('overdue payment nudges', () => {
 
   it('writes a gentle first reminder with amount, due date, bank account and link', () => {
     const text = overdueNudgeMessage(overdue, studio)
-    expect(text).toContain('林小姐您好，打擾了～「信義林宅」第 2 期款 NT$ 120,000，原訂付款期限 12/8（二）')
+    expect(text).toContain('林小姐您好，打擾了～「信義林宅」工程款（第 2 期） NT$ 120,000，原訂付款期限 12/8（二）')
     expect(text).toContain('如果已經匯款，請忽略這則訊息')
     expect(text).toContain('\n匯款帳號：台灣銀行 004 123-456-789（戶名 木與光設計）')
     expect(text.endsWith(`付款明細請看連結：\n${window.location.origin}/s/tok123`)).toBe(true)
@@ -288,7 +299,7 @@ describe('overdue payment nudges', () => {
 
   it('is firmer but still polite once reminded before', () => {
     const text = overdueNudgeMessage({ ...overdue, remindCount: 1, paidAmount: 30000, amount: 90000 }, { ...studio, accountName: '' })
-    expect(text).toContain('再跟您確認一下「信義林宅」第 2 期款（已收 NT$ 30,000）尚待付款 NT$ 90,000，原訂付款期限 12/8（二），目前已超過 5 天')
+    expect(text).toContain('再跟您確認一下「信義林宅」工程款（第 2 期）（已收 NT$ 30,000）尚待付款 NT$ 90,000，原訂付款期限 12/8（二），目前已超過 5 天')
     expect(text).toContain('謝謝您')
     expect(text).toContain('\n匯款帳號：台灣銀行 004 123-456-789\n')
   })
@@ -314,15 +325,15 @@ describe('combinedPaymentMessage', () => {
   it('lists each installment with its amount, due date and own link plus the total', () => {
     const origin = window.location.origin
     const message = combinedPaymentMessage({ name: '王宅', clientName: '王小姐' }, [
-      { name: '第 2 期', amount: 300000, dueOn: '2026-12-26', shareToken: 'two' },
-      { name: '木作完工', amount: 250000, dueOn: undefined, shareToken: 'three' },
+      { name: '第 2 期', label: '工程款（第 2 期）', amount: 300000, dueOn: '2026-12-26', shareToken: 'two' },
+      { name: '木作完工', label: '工程款（木作完工）', amount: 250000, dueOn: undefined, shareToken: 'three' },
     ])
     expect(message).toBe(
       [
         '王小姐您好，「王宅」以下 2 期一起請款，共 NT$ 550,000：',
-        '・第 2 期款 NT$ 300,000，請於 12/26（六）前付款，明細：',
+        '・工程款（第 2 期） NT$ 300,000，請於 12/26（六）前付款，明細：',
         `${origin}/s/two`,
-        '・木作完工款 NT$ 250,000，明細：',
+        '・工程款（木作完工） NT$ 250,000，明細：',
         `${origin}/s/three`,
         '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！',
       ].join('\n'),
@@ -355,15 +366,15 @@ describe('combinedReminderMessage', () => {
 
   it('reads as a friendly notice, earliest deadline first, when nothing is overdue', () => {
     const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
-      { ...base, name: '木作完工', amount: 250000, status: 'requested', dueOn: '2026-12-30', shareToken: 'three' },
-      { ...base, name: '第 2 期', amount: 300000, paidAmount: 100000, status: 'partial', dueOn: '2026-12-26', shareToken: 'two' },
+      { ...base, name: '木作完工', label: '工程款（木作完工）', amount: 250000, status: 'requested', dueOn: '2026-12-30', shareToken: 'three' },
+      { ...base, name: '第 2 期', label: '工程款（第 2 期）', amount: 300000, paidAmount: 100000, status: 'partial', dueOn: '2026-12-26', shareToken: 'two' },
     ], today)
     expect(message).toBe(
       [
         '王小姐您好，「王宅」提醒您以下 2 期款項，共 NT$ 450,000，期限如下：',
-        '・第 2 期款 NT$ 200,000，請於 12/26（六）前付款，明細：',
+        '・工程款（第 2 期） NT$ 200,000，請於 12/26（六）前付款，明細：',
         `${origin}/s/two`,
-        '・木作完工款 NT$ 250,000，請於 12/30（三）前付款，明細：',
+        '・工程款（木作完工） NT$ 250,000，請於 12/30（三）前付款，明細：',
         `${origin}/s/three`,
         '匯款後在該期連結按「我已匯款」就好，謝謝您！',
       ].join('\n'),
@@ -372,8 +383,8 @@ describe('combinedReminderMessage', () => {
 
   it('asks for confirmation on every line when all are overdue', () => {
     const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
-      { ...base, name: '第 2 期', amount: 300000, status: 'overdue', dueOn: '2026-12-10', shareToken: 'two' },
-      { ...base, name: '第 3 期', amount: 100000, status: 'overdue', dueOn: '2026-12-12', shareToken: 'three' },
+      { ...base, name: '第 2 期', label: '工程款（第 2 期）', amount: 300000, status: 'overdue', dueOn: '2026-12-10', shareToken: 'two' },
+      { ...base, name: '第 3 期', label: '工程款（第 3 期）', amount: 100000, status: 'overdue', dueOn: '2026-12-12', shareToken: 'three' },
     ], today)
     expect(message).toContain('王小姐您好，「王宅」以下 2 期款項還沒收到，共 NT$ 400,000，想跟您確認一下：')
     expect(message).toContain('方便的話再麻煩安排')
@@ -381,13 +392,13 @@ describe('combinedReminderMessage', () => {
 
   it('uses per-line wording for a mixed list and treats a stale request without a deadline as overdue', () => {
     const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
-      { ...base, name: '第 3 期', amount: 100000, status: 'requested', dueOn: '2026-12-28', shareToken: 'three' },
-      { ...base, name: '第 2 期', amount: 300000, status: 'requested', requestedAt: '2026-12-10T02:00:00Z', shareToken: 'two' },
+      { ...base, name: '第 3 期', label: '工程款（第 3 期）', amount: 100000, status: 'requested', dueOn: '2026-12-28', shareToken: 'three' },
+      { ...base, name: '第 2 期', label: '工程款（第 2 期）', amount: 300000, status: 'requested', requestedAt: '2026-12-10T02:00:00Z', shareToken: 'two' },
     ], today)
     const lines = message.split('\n')
     expect(lines[0]).toBe('王小姐您好，「王宅」提醒您以下 2 期款項，共 NT$ 400,000：')
-    expect(lines[1]).toBe('・第 3 期款 NT$ 100,000，請於 12/28（一）前付款，明細：')
-    expect(lines[3]).toBe('・第 2 期款 NT$ 300,000，還沒收到，想跟您確認，明細：')
+    expect(lines[1]).toBe('・工程款（第 3 期） NT$ 100,000，請於 12/28（一）前付款，明細：')
+    expect(lines[3]).toBe('・工程款（第 2 期） NT$ 300,000，還沒收到，想跟您確認，明細：')
   })
 
   it('keeps only requested, partial and overdue installments that have a link', () => {

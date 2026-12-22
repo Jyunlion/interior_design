@@ -80,7 +80,7 @@ func lockPendingBatch(ctx context.Context, tx *Tx, batchID int64) ([]batchReport
 	}
 	reports := []batchReport{}
 	err := eachRow(ctx, tx, "transfer batch",
-		`SELECT r.id, r.milestone_id, m.case_id, m.name, r.amount, r.transferred_on, r.account_last5
+		`SELECT r.id, r.milestone_id, m.case_id, `+installmentLabel+`, r.amount, r.transferred_on, r.account_last5
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
 		 WHERE r.batch_id = ? AND r.resolution = '' AND m.paid_at IS NULL
 		 ORDER BY r.id FOR UPDATE OF r`, []any{batchID},

@@ -1,7 +1,7 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, lineState, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
-import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
+import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
 
@@ -102,7 +102,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
   const body = (
     <>
       <span className="group__main">
-        <span className="group__title">{line.name}</span>
+        <span className="group__title">{installmentLabel(line)}</span>
         <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{dueLineDetail(line)}</span>
         {line.dismissedReport && <span className="text-warning">{dismissedReportBrief(line.dismissedReport)}{line.token && '，可打開重新回報'}</span>}
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}

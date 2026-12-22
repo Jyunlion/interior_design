@@ -71,7 +71,7 @@ func TestBankStatementSuggestsReportsAndInstallmentsUntilConfirmed(t *testing.T)
 	if again.Lines[0].Confidence != domain.DepositRecorded || again.Lines[1].Confidence != domain.DepositRecorded {
 		t.Fatalf("after confirming = %+v", again.Lines)
 	}
-	if first := again.Lines[0].Recorded; first == nil || first.CaseID != reported[0].CaseID || first.ClientName != "陳先生" || first.Name != reported[0].Name {
+	if first := again.Lines[0].Recorded; first == nil || first.CaseID != reported[0].CaseID || first.ClientName != "陳先生" || first.Name != reported[0].Label {
 		t.Fatalf("first recorded payment = %+v", first)
 	}
 	if second := again.Lines[1].Recorded; second == nil || second.CaseID != older[0].CaseID || second.CaseName == "" || second.ClientName != "林小姐" || again.Lines[2].Recorded != nil {

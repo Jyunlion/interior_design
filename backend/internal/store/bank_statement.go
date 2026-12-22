@@ -166,7 +166,7 @@ func (s *Store) knownCaseTails(ctx context.Context) (map[int64][]string, error) 
 
 func (s *Store) pendingReportCandidates(ctx context.Context, caseTails map[int64][]string) ([]BankMatchCandidate, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT r.id, COALESCE(r.batch_id, 0), r.milestone_id, c.id, c.name, c.client_name, m.name, r.amount, r.account_last5, r.reported_by
+		`SELECT r.id, COALESCE(r.batch_id, 0), r.milestone_id, c.id, c.name, c.client_name, `+installmentLabel+`, r.amount, r.account_last5, r.reported_by
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE r.resolution = '' AND m.paid_at IS NULL AND c.archived_at IS NULL
 		 ORDER BY r.reported_at, r.id`)
@@ -214,7 +214,7 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 		return nil, fmt.Errorf("recorded deposits range: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, m.name
+		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, `+installmentLabel+`
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at, p.id`,
 		dates[0], last.AddDate(0, 0, 1).Format(time.DateOnly))

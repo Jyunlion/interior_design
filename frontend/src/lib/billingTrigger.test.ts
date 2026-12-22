@@ -81,6 +81,7 @@ describe('earlierUnpaidText', () => {
 
   it('names the earlier installment that is requested but not received', () => {
     expect(earlierUnpaidText([billed(1, 475833), { ...milestone, id: 2 }], 2)).toBe('前面的「第 1 期」還有 NT$ 475,833 沒收到')
+    expect(earlierUnpaidText([billed(1, 475833, { name: '簽約', label: '工程款（簽約）' }), { ...milestone, id: 2 }], 2)).toBe('前面的「工程款（簽約）」還有 NT$ 475,833 沒收到')
     expect(earlierUnpaidText([billed(1, 475833), billed(2, 509333, { status: 'partial', paidAmount: 9333 }), { ...milestone, id: 3 }], 3)).toBe('前面 2 期還有 NT$ 975,833 沒收到')
   })
 

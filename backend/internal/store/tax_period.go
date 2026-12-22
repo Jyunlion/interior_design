@@ -113,7 +113,7 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 	}
 	report.IssuesInvoices = studio.IssuesInvoices
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT p.id, c.id, c.name, m.name, m.kind, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
+		`SELECT p.id, c.id, c.name, `+installmentLabel+`, m.kind, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(start), formatTime(end))

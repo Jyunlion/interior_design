@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentMessage, combinedPaymentTotal, paymentLabel } from '../lib/payments.ts'
+import { combinedPaymentMessage, combinedPaymentTotal } from '../lib/payments.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import { defaultPaymentDue, maxPaymentDueDaysAway } from '../lib/paymentDue.ts'
 import { addDays } from '../lib/schedule.ts'
@@ -38,7 +38,7 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
       try {
         done.push(await api.requestPayment(item.milestoneId, dueOn))
       } catch (caught) {
-        failure = `「${paymentLabel(item.name)}」沒有請款成功：${errorMessage(caught)}`
+        failure = `「${item.name}」沒有請款成功：${errorMessage(caught)}`
         break
       }
     }

@@ -114,8 +114,8 @@ test('notice starting soon lists the installment billable now, requests it with 
   await test.step('notice page lists each billable installment with the total', async () => {
     await applyNotice(page, title, startsOn, endsOn, [names.requested, names.attached])
     await expect(card).toContainText('7 天後開始')
-    await expect(billing).toContainText(`${names.requested}・第 1 期 簽約`)
-    await expect(billing).toContainText(`${names.attached}・第 1 期 簽約`)
+    await expect(billing).toContainText(`${names.requested}・第 1 期 工程款（簽約）`)
+    await expect(billing).toContainText(`${names.attached}・第 1 期 工程款（簽約）`)
     await expect(billing).not.toContainText('尾款')
     await expect(billing.getByText('現在就可以請款')).toHaveCount(2)
     await expect(billing.getByText('停工前可請合計').locator('..')).toContainText('NT$ 21,000')

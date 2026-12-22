@@ -53,7 +53,7 @@ type BillingReadyMilestone struct {
 	Trade       string                    `json:"trade,omitempty"`
 }
 
-const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, m.name, m.amount,
+const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + installmentLabel + `, m.amount,
 	CASE WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at,
 	COALESCE(t.crews, ''),

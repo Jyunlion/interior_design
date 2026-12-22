@@ -1321,3 +1321,5 @@ BEGIN
     END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS material_orders_selection ON material_orders (selection_id) WHERE selection_id IS NOT NULL;
+
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS percent_milli BIGINT NOT NULL DEFAULT 0;

@@ -18,7 +18,7 @@ test('client reports a transfer, designer records it as received, client sees pa
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
-    await expect(page.getByRole('link', { name: '傳到 LINE：簽約請款' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '傳到 LINE：工程款（簽約）請款' })).toBeVisible()
     await expect(page.getByRole('button', { name: '下一期：木作進場' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^請款：木作進場/ })).toHaveCount(0)
     return new URL(href ?? '', page.url()).pathname

@@ -54,7 +54,7 @@ func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
 		}
 	}
 	first := report.Invoiced[0]
-	if first.CaseID != chen || first.CaseName != "陳宅" || first.Name != chenMilestones[0].Name || first.ReceiptNo != "AB-12345678" || first.Amount != 105000 || first.Net != 100000 || first.Tax != 5000 {
+	if first.CaseID != chen || first.CaseName != "陳宅" || first.Name != chenMilestones[0].Label || first.ReceiptNo != "AB-12345678" || first.Amount != 105000 || first.Net != 100000 || first.Tax != 5000 {
 		t.Fatalf("first = %+v", first)
 	}
 	if last := report.Invoiced[2]; last.Net != 95238 || last.Tax != 4762 {
@@ -77,9 +77,9 @@ func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
 	rows := tc.downloadCSV("/api/reports/tax-period.csv?period=2026-11", `filename="tax-period-2026-11.csv"`)
 	want := [][]string{
 		{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"},
-		{"2026-11-01", "陳宅", chenMilestones[0].Name, "AB-12345678", "105000", "100000", "5000"},
-		{"2026-11-15", "'=林宅", linMilestones[0].Name, "CD-87654321", "21000", "20000", "1000"},
-		{"2026-12-31", "陳宅", chenMilestones[1].Name, "AB-12345679", "100000", "95238", "4762"},
+		{"2026-11-01", "陳宅", chenMilestones[0].Label, "AB-12345678", "105000", "100000", "5000"},
+		{"2026-11-15", "'=林宅", linMilestones[0].Label, "CD-87654321", "21000", "20000", "1000"},
+		{"2026-12-31", "陳宅", chenMilestones[1].Label, "AB-12345679", "100000", "95238", "4762"},
 		{"合計", "", "", "3 筆", "226000", "215238", "10762"},
 		{"", "", "", "", "", "", ""},
 		{"銷貨退回及折讓", "", "", "", "", "", ""},
