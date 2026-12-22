@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
@@ -19,11 +19,11 @@ const estimate = {
   subtotal: { low: 310000, high: 400000 }, tax: { low: 0, high: 0 }, total: { low: 310000, high: 400000 },
 }
 
-function renderQuote(basis: 'quote' | 'contract') {
+function renderQuote(basis: 'quote' | 'contract', status: Quote['status'] = 'draft') {
   const sent: string[] = []
   const answer = (path: string): unknown => {
     if (path.endsWith('/estimates')) {
-      return { budget: 0, budgetText: '', estimates: [estimate] }
+      return { budget: 0, budgetText: '', estimates: [{ ...estimate, shareToken: 'est' }] }
     }
     if (path.endsWith('/payments')) {
       return { milestones: [{ id: 1, name: '簽約', amount: 520000, status: 'pending' }], suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { basis, total: 520000 } }
@@ -32,7 +32,7 @@ function renderQuote(basis: 'quote' | 'contract') {
       return { name: '林設計', phone: '02-1234' }
     }
     if (path.includes('/quotes/')) {
-      return path.endsWith('/send') ? { ...quote, status: 'sent', shareToken: 'tok' } : quote
+      return path.endsWith('/send') ? { ...quote, status: 'sent', shareToken: 'tok' } : { ...quote, status, sentAt: status === 'draft' ? null : '2026-12-11T02:00:00Z', shareToken: status === 'draft' ? '' : 'tok' }
     }
     return /catalog|measurements|link-opens|client-requests/.test(path) ? [] : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget: 0 }
   }
@@ -74,6 +74,34 @@ describe('QuotePage estimate comparison', () => {
     expect(sent).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
     await waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it('writes an editable explanation into the LINE text of a sent quote and remembers the edit', async () => {
+    renderQuote('quote', 'sent')
+    const field = await screen.findByLabelText(/LINE 訊息會附這段說明/)
+    const suggested = '這份報價 NT$ 520,000（未稅），比先前概算的最高 NT$ 400,000 多 NT$ 120,000。主要是「水電」比概算高。概算時不包含的「冷氣」，這次有列進報價，共 NT$ 100,000（未稅）。'
+    const lineText = () => screen.getAllByRole('link', { name: '傳到 LINE' }).map((link) => new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? '')
+    expect(field).toHaveValue(suggested)
+    expect(lineText()).toHaveLength(2)
+    lineText().forEach((text) => expect(text).toContain(`。\n${suggested}\n請點連結看明細`))
+
+    fireEvent.change(field, { target: { value: '多了冷氣，電話跟您說明' } })
+    lineText().forEach((text) => {
+      expect(text).toContain('多了冷氣，電話跟您說明')
+      expect(text).not.toContain('120,000')
+    })
+    cleanup()
+    renderQuote('quote', 'sent')
+    expect(await screen.findByLabelText(/LINE 訊息會附這段說明/)).toHaveValue('多了冷氣，電話跟您說明')
+    fireEvent.click(screen.getByRole('button', { name: '改回建議的說明' }))
+    fireEvent.change(screen.getByLabelText(/LINE 訊息會附這段說明/), { target: { value: '' } })
+    lineText().forEach((text) => expect(text).toContain('共 NT$ 520,000，請點連結'))
+  })
+
+  it('does not explain an estimate once there is a signed contract', async () => {
+    renderQuote('contract', 'sent')
+    await screen.findByText(/付款分期/)
+    expect(screen.queryByLabelText(/LINE 訊息會附這段說明/)).toBeNull()
   })
 
   it('does not stop a new version of a signed quote', async () => {

@@ -785,6 +785,8 @@ export type CaseClientTodo = ClientTodo & {
   unsent?: boolean
 }
 
+export type PriorEstimate = { total: EstimateRange; taxRate: number; token: string }
+
 export type ShareView = {
   kind: ShareKind
   fingerprint?: string
@@ -851,6 +853,7 @@ export type ShareView = {
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
   estimate?: ShareEstimate
+  priorEstimate?: PriorEstimate
   needs?: ClientNeeds
   separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions

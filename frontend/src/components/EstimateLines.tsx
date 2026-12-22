@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { EstimateSuggestion } from '../api/types.ts'
 import {
   basisText,
+  lineWarning,
   maxEstimateNameLength,
   newEstimateLine,
   newLineProblem,
@@ -10,23 +11,36 @@ import {
   unusedExclusions,
   withSuggestedAmounts,
   type DraftEstimateLine,
+  type EditedAmount,
   type EstimateField,
 } from '../lib/estimates.ts'
 import type { useFieldError } from '../lib/useFieldError.ts'
 import ErrorText from './ErrorText.tsx'
+
+const typingPause = 800
 
 type Props = {
   lines: DraftEstimateLine[]
   hasArea: boolean
   suggestion: EstimateSuggestion | null
   field: ReturnType<typeof useFieldError<EstimateField>>
+  edited: EditedAmount | null
+  onEdited: (edited: EditedAmount | null) => void
   onChange: (lines: DraftEstimateLine[], removed?: string) => void
 }
 
-function EstimateLines({ lines, hasArea, suggestion, field, onChange }: Props) {
+function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, onChange }: Props) {
   const [newName, setNewName] = useState('')
   const included = lines.filter((line) => line.included)
   const excluded = lines.filter((line) => !line.included)
+
+  useEffect(() => {
+    if (!edited?.typing) {
+      return
+    }
+    const timer = setTimeout(() => onEdited({ key: edited.key, typing: false }), typingPause)
+    return () => clearTimeout(timer)
+  }, [edited, onEdited])
 
   function replace(changed: DraftEstimateLine) {
     field.clear(`line-${changed.key}`)
@@ -52,7 +66,13 @@ function EstimateLines({ lines, hasArea, suggestion, field, onChange }: Props) {
     setNewName('')
   }
 
+  function warningOf(line: DraftEstimateLine): string {
+    return field.message(`line-${line.key}`) || lineWarning(line, edited)
+  }
+
   function amountInput(line: DraftEstimateLine, side: 'low' | 'high') {
+    const name = `line-${line.key}` as const
+    const warning = warningOf(line)
     return (
       <input
         className="input"
@@ -61,9 +81,17 @@ function EstimateLines({ lines, hasArea, suggestion, field, onChange }: Props) {
         aria-label={`${line.name}${side === 'low' ? '最低' : '最高'}金額`}
         placeholder={side === 'low' ? '最低' : '最高'}
         value={line[side]}
-        onChange={(event) => replace({ ...line, [side]: event.target.value, basis: 'manual' })}
-        onBlur={() => tidy(line, side)}
-        {...(side === 'low' ? field.control(`line-${line.key}`) : {})}
+        onFocus={() => onEdited({ key: line.key, typing: false })}
+        onChange={(event) => {
+          onEdited({ key: line.key, typing: true })
+          replace({ ...line, [side]: event.target.value, basis: 'manual' })
+        }}
+        onBlur={() => {
+          onEdited(null)
+          tidy(line, side)
+        }}
+        {...(side === 'low' ? field.control(name) : {})}
+        {...(warning ? { 'aria-invalid': true, 'aria-describedby': field.errorId(name) } : {})}
       />
     )
   }
@@ -95,7 +123,7 @@ function EstimateLines({ lines, hasArea, suggestion, field, onChange }: Props) {
                     改回{suggested.basis === 'cases' ? '舊案' : '上次'}的 {suggested.low.toLocaleString('en-US')}～{suggested.high.toLocaleString('en-US')}
                   </button>
                 )}
-                <ErrorText message={field.message(`line-${line.key}`)} id={field.errorId(`line-${line.key}`)} />
+                <ErrorText message={warningOf(line)} id={field.errorId(`line-${line.key}`)} />
               </li>
             )
           })}

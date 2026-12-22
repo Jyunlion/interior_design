@@ -39,12 +39,12 @@ export function partlyPaid(milestone: Balance): boolean {
   return milestone.paidAmount > 0 && paymentShortfall(milestone) > 0
 }
 
-export function overpaymentOffsetHint(milestone: Balance, later: Pick<PaymentMilestone, 'name' | 'status'>[]): string {
+export function overpaymentOffsetHint(milestone: Balance, later: Pick<PaymentMilestone, 'name' | 'label' | 'status'>[]): string {
   const next = later.find((m) => m.status !== 'paid')
   if (milestone.status !== 'paid' || milestone.paidAmount <= milestone.amount || !next) {
     return ''
   }
-  return `多收的 ${formatMoney(milestone.paidAmount - milestone.amount)} 可抵下一期「${next.name}」；請款金額不會自動扣，請先跟業主說好。`
+  return `多收的 ${formatMoney(milestone.paidAmount - milestone.amount)} 可抵下一期「${installmentLabel(next)}」；請款金額不會自動扣，請先跟業主說好。`
 }
 
 export function latestPayment(milestone: Pick<PaymentMilestone, 'payments'>): MilestonePayment | undefined {

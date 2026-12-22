@@ -29,9 +29,9 @@ export function triggerSettingLabel(trigger: MilestoneTrigger): string {
 export function billingReadyLabel(milestone: PaymentMilestone): string {
   const trigger = milestone.trigger
   if (!trigger?.metOn) {
-    return `可以請款：${milestone.name}`
+    return `可以請款：${installmentLabel(milestone)}`
   }
-  return `可以請款：${milestone.name}（${triggerName(trigger)} ${monthDay(trigger.metOn)}）`
+  return `可以請款：${installmentLabel(milestone)}（${triggerName(trigger)} ${monthDay(trigger.metOn)}）`
 }
 
 export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {

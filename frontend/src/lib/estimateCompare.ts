@@ -49,6 +49,11 @@ export function estimateToCompare(estimates: Estimate[]): Estimate | null {
   return priced.find((estimate) => estimate.sentAt) ?? priced[0] ?? null
 }
 
+export function estimateSeenBefore(estimates: Estimate[], quoteSentAt: string | null): Estimate | null {
+  const limit = quoteSentAt ? Date.parse(quoteSentAt) : Infinity
+  return estimates.find((estimate) => estimate.sentAt && estimate.shareToken && Date.parse(estimate.sentAt) <= limit) ?? null
+}
+
 export function compareWithEstimate(estimate: Estimate, quote: QuotedAmounts): EstimateComparison | null {
   const quoted = amountsByTrade(quote.items)
   const subtotal = quote.items.reduce((sum, item) => sum + item.amount, 0)

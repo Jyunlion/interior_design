@@ -17,6 +17,7 @@ import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
+import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -33,7 +34,8 @@ import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
-import { compareWithEstimate, estimateToCompare } from '../lib/estimateCompare.ts'
+import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
+import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
@@ -50,6 +52,7 @@ import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPrese
 import { revealField } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
+import { useQuoteNote } from '../lib/useQuoteNote.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 function discountText(amount: number): string {
@@ -81,7 +84,7 @@ function QuotePage() {
   const [taxRate, setTaxRate] = useState(0)
   const [creditApplied, setCreditApplied] = useState(false)
   const [creditPrompt, setCreditPrompt] = useState(false)
-  const [estimate, setEstimate] = useState<Estimate | null>(null)
+  const [estimates, setEstimates] = useState<Estimate[]>([])
   const [estimatePrompt, setEstimatePrompt] = useState(false)
   const estimateBox = useRef<HTMLDivElement>(null)
   const [dirty, setDirty] = useState(false)
@@ -136,7 +139,7 @@ function QuotePage() {
         }
         estimatesApi
           .list(loaded.caseId)
-          .then((listed) => setEstimate(estimateToCompare(listed.estimates ?? [])))
+          .then((listed) => setEstimates(listed.estimates ?? []))
           .catch(() => undefined)
         if (loaded.status === 'draft' || loaded.status === 'sent') {
           api
@@ -278,7 +281,7 @@ function QuotePage() {
     guardMilestones()
   }
 
-  function comparedNow() {
+  function comparedNow(estimate = estimateToCompare(estimates)) {
     if (!quote || !estimate) {
       return null
     }
@@ -396,6 +399,18 @@ function QuotePage() {
     }
   }
 
+  function explainedNow(): string {
+    if (!quote || !payments || payments.splitBase?.basis === 'contract') {
+      return ''
+    }
+    const seen = estimateSeenBefore(estimates, quote.status === 'draft' ? null : quote.sentAt)
+    const compared = seen && comparedNow(seen)
+    return compared ? estimateExplanation(compared, (quote.status === 'draft' ? creditApplied : (quote.designCredit ?? 0) > 0)) : ''
+  }
+
+  const explanation = explainedNow()
+  const note = useQuoteNote(quoteId, explanation)
+
   if (!quote) {
     return (
       <main className="page">
@@ -406,7 +421,7 @@ function QuotePage() {
   }
 
   const backTo = `/cases/${quote.caseId}?tab=quotes`
-  const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
+  const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote, note.text)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
   const milestones = knownMilestones(payments)
   const isRevision = payments?.splitBase?.basis === 'contract'
@@ -420,6 +435,7 @@ function QuotePage() {
     <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
       {quote.status !== 'draft' && <SentDesignCreditNote quote={quote} onWithdraw={() => void withdraw()} />}
+      {awaitingClient && explanation && <QuoteEstimateNote note={note} suggested={explanation} />}
       {awaitingClient ? (
         <SentShareCard token={quote.shareToken} message={message} opened={openedLabel(findOpen('quote', quote.id))} />
       ) : (
@@ -596,7 +612,7 @@ function QuotePage() {
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardEstimate} />}
       {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
-        <EstimateGateNotice comparison={comparison} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
+        <EstimateGateNotice comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
       )}
       {quote.status === 'draft' && creditPrompt && (
         <DesignCreditGateNotice agreed={agreedDesignCredit(quote)} onApply={() => changeCredit(true)} onSkip={sendWithoutCredit} />

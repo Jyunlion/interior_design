@@ -263,7 +263,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         <CombinedPaymentRequest
           caseName={caseData.name}
           clientName={caseData.clientName}
-          items={billingReady.map((m) => ({ milestoneId: m.id, name: m.name, amount: m.amount }))}
+          items={billingReady.map((m) => ({ milestoneId: m.id, name: installmentLabel(m), amount: m.amount }))}
           gate={studioGate}
           onRequested={() => {
             setCombinedOpen(true)
@@ -454,7 +454,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       <StudioGateNotice gate={studioGate} />
       {justBilled ? (
         <ActionBar status={`已請款：${installmentLabel(justBilled)} ${formatMoney(justBilled.amount)}`}>
-          {nextPending && <NextInstallmentButton name={nextPending.name} disabled={requesting} onClick={moveOnToNext} />}
+          {nextPending && <NextInstallmentButton name={installmentLabel(nextPending)} disabled={requesting} onClick={moveOnToNext} />}
           <a
             className="button button--line"
             aria-label={`傳到 LINE：${installmentLabel(justBilled)}請款`}
@@ -466,9 +466,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           </a>
         </ActionBar>
       ) : owed && owed.id !== passedOwedId ? (
-        <ActionBar status={`${owed.name} 尚差 ${formatMoney(paymentShortfall(owed))}`} statusTone="due">
-          {nextPending && <NextInstallmentButton name={nextPending.name} disabled={requesting} onClick={moveOnToNext} />}
-          <button type="button" className="button button--primary" aria-label={`${owedActionLabel(owed)}：${owed.name}`} onClick={() => owedRow.current?.openPayment()}>
+        <ActionBar status={`${installmentLabel(owed)} 尚差 ${formatMoney(paymentShortfall(owed))}`} statusTone="due">
+          {nextPending && <NextInstallmentButton name={installmentLabel(nextPending)} disabled={requesting} onClick={moveOnToNext} />}
+          <button type="button" className="button button--primary" aria-label={`${owedActionLabel(owed)}：${installmentLabel(owed)}`} onClick={() => owedRow.current?.openPayment()}>
             {owedActionLabel(owed)}
           </button>
         </ActionBar>
@@ -511,7 +511,7 @@ function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequ
       <ActionBar
         notice={
           <p className="notice notice--warning action-bar__confirm" role="alert">
-            <strong>{milestone.name}</strong> {unmet}
+            <strong>{installmentLabel(milestone)}</strong> {unmet}
             {unpaid && `${unpaid}。`}
           </p>
         }
@@ -529,7 +529,7 @@ function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequ
   return (
     <ActionBar status={status || undefined} statusTone={unpaid ? 'due' : 'done'}>
       <button type="button" className="button button--primary" disabled={disabled} onClick={onRequest}>
-        請款：{milestone.name} {unbrokenMoney(milestone.amount)}
+        請款：{installmentLabel(milestone)} {unbrokenMoney(milestone.amount)}
       </button>
     </ActionBar>
   )
@@ -1176,7 +1176,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     <li className={`timeline__step timeline__step--${milestone.status}`}>
       <div className="group__item">
         <div className="row">
-          <span className="group__title">{milestone.name}</span>
+          <span className="group__title">{installmentLabel(milestone)}</span>
           <Money amount={milestone.amount} />
         </div>
         {share && <span className="muted">{share}</span>}
@@ -1310,7 +1310,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && milestone.dueOn && !paying && (
           <PaymentDueEditor
-            name={milestone.name}
+            name={installmentLabel(milestone)}
             text={`付款期限 ${formatDay(milestone.dueOn)}`}
             dueOn={milestone.dueOn}
             note={milestone.dueChangedFrom && `原訂 ${formatDay(milestone.dueChangedFrom)}。業主的連結會寫出新舊期限，記得再傳一次 LINE 讓業主知道。`}
@@ -1319,7 +1319,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         )}
         {plannedDue && milestone.status === 'pending' && !paying && (
           <PaymentDueEditor
-            name={milestone.name}
+            name={installmentLabel(milestone)}
             text={plannedDueText(plannedDue.dueOn, today)}
             dueOn={plannedDue.dueOn || defaultPaymentDue(today)}
             onSave={(dueOn) => {
@@ -1435,10 +1435,10 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           </div>
         )}
         {paying && (
-          <div className="stack" ref={paymentForm} tabIndex={-1} role="group" aria-label={`${milestone.name}收款`}>
+          <div className="stack" ref={paymentForm} tabIndex={-1} role="group" aria-label={`${installmentLabel(milestone)}收款`}>
             {owedBefore && !fromReport && (
               <p className="notice notice--warning">
-                「{owedBefore.name}」還差 {formatMoney(paymentShortfall(owedBefore))}。這筆如果是補那一期，請取消，改到那一期按「記錄後續收款」。
+                「{installmentLabel(owedBefore)}」還差 {formatMoney(paymentShortfall(owedBefore))}。這筆如果是補那一期，請取消，改到那一期按「記錄後續收款」。
               </p>
             )}
             {fromReport && <p className="hint">依業主回報填入，請對過存摺或網銀再確認。</p>}

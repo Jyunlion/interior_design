@@ -1162,7 +1162,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('本變更單減少')).toBeInTheDocument()
     expect(screen.getByText('NT$ 2,000', { selector: 'dd .money' })).toBeInTheDocument()
     expect(screen.getByText('同意後合約減少 NT$ 2,000。')).toBeInTheDocument()
-    expect(screen.getByText('同意後這筆減少會從第 3 期（完工驗收）扣除')).toBeInTheDocument()
+    expect(screen.getByText('同意後這筆減少會從工程款第 3 期（完工驗收）扣除')).toBeInTheDocument()
   })
 
   it('groups quote items by trade with subtotals', async () => {

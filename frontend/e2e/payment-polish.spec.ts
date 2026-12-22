@@ -21,20 +21,22 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(narrow.width)
 }
 
+const label = (name: string) => `工程款（${name}）`
+
 test('on a 360px phone the LINE button fits after billing and a part payment keeps the bar on the same installment', async ({ page }) => {
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, `E2E 部分收款 ${uniqueSuffix()}`, [{ trade: '木作', name: '天花板', unit: '式', quantity: 1, unitPrice: 100000 }])
   const { milestones } = await apiCall<Milestones>(page, 'PUT', `/cases/${caseId}/payments`, {
     milestones: longNames.map((name, i) => ({ name, amount: [30000, 40000, 30000][i] })),
   })
-  const line = page.getByRole('link', { name: `傳到 LINE：工程款（${longNames[0]}）請款` })
+  const line = page.getByRole('link', { name: `傳到 LINE：${label(longNames[0])}請款` })
 
   await test.step('LINE button is fully visible after billing', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
-    await page.getByRole('button', { name: `請款：${longNames[0]} NT$ 30,000` }).click()
+    await page.getByRole('button', { name: `請款：${label(longNames[0])} NT$ 30,000` }).click()
     await skipStudioGateIfShown(page, line)
     await expectInside(line, narrow.width)
-    await expectInside(page.getByRole('button', { name: `下一期：${longNames[1]}` }), narrow.width)
+    await expectInside(page.getByRole('button', { name: `下一期：${label(longNames[1])}` }), narrow.width)
     await expectNoSidewaysScroll(page)
   })
 
@@ -46,16 +48,16 @@ test('on a 360px phone the LINE button fits after billing and a part payment kee
   await test.step('part payment keeps the bar on installment 1', async () => {
     await apiCall(page, 'POST', `/payments/${milestones[0].id}/paid`, { paidAmount: 20000, paidOn: taipeiToday(), receiptNo: '', method: 'transfer', accountLast5: '' })
     await page.goto(`/cases/${caseId}?tab=payments`)
-    const more = page.getByRole('button', { name: `記錄後續收款：${longNames[0]}` })
+    const more = page.getByRole('button', { name: `記錄後續收款：${label(longNames[0])}` })
     await expectInside(more, narrow.width)
     await expect(page.getByRole('button', { name: '記錄收款', exact: true })).toHaveCount(0)
     await more.click()
-    const form = page.getByRole('group', { name: `${longNames[0]}收款` })
+    const form = page.getByRole('group', { name: `${label(longNames[0])}收款` })
     await expect(form.getByLabel('金額')).toHaveValue('10000')
     await form.getByLabel('金額').fill('10500')
     await form.getByRole('button', { name: '確認收款' }).click()
-    await expect(page.getByText(`多收的 NT$ 500 可抵下一期「${longNames[1]}」`)).toBeVisible()
-    await expect(page.getByRole('button', { name: `請款：${longNames[1]} NT$ 40,000` })).toBeVisible()
+    await expect(page.getByText(`多收的 NT$ 500 可抵下一期「${label(longNames[1])}」`)).toBeVisible()
+    await expect(page.getByRole('button', { name: `請款：${label(longNames[1])} NT$ 40,000` })).toBeVisible()
   })
 })
 

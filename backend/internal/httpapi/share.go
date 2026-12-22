@@ -130,6 +130,7 @@ type shareView struct {
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
 	Estimate        *shareEstimate        `json:"estimate,omitempty"`
+	PriorEstimate   *sharePriorEstimate   `json:"priorEstimate,omitempty"`
 	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
@@ -374,6 +375,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		quote = quote.ForClient()
 		view.Quote = &quote
 		view.Case.AcceptedAt = c.AcceptedAt
+		if view.PriorEstimate, err = a.priorEstimate(ctx, quote); err != nil {
+			return view, err
+		}
 		view.Installments, err = a.quoteInstallments(ctx, c, quote)
 		if err != nil {
 			return view, err

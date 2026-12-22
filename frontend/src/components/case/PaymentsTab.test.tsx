@@ -510,6 +510,27 @@ describe('PaymentsTab milestone editor', () => {
     expect(await screen.findByText('請款時機：木作進場')).toBeInTheDocument()
   })
 
+  it('tells a design fee and a construction instalment with the same name apart everywhere', async () => {
+    const due = (id: number, kind: 'design' | 'construction', label: string, amount: number): PaymentMilestone => ({
+      id, caseId: 4, position: 1, name: '簽約', label, kind, amount, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+      trigger: { kind: 'quote_confirmed', metOn: '2026-12-02', ready: true },
+    })
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(
+      String(input).endsWith('/payments')
+        ? { milestones: [due(8, 'construction', '工程款（簽約）', 195300)], suggested: [], designFees: [due(7, 'design', '設計費（簽約）', 31500)], advances: [], unbilledAdvances: [], triggerTrades: [] }
+        : [],
+    ))))
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('可以請款：設計費（簽約）（業主確認報價 12/2）')).toBeInTheDocument()
+    expect(screen.getByText('可以請款：工程款（簽約）（業主確認報價 12/2）')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^請款：工程款（簽約） NT\$/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /一起請款（2 期）/ }))
+    const confirm = await screen.findByRole('group', { name: /一起請款$/ })
+    expect(within(confirm).getAllByRole('listitem').map((item) => item.firstChild?.textContent)).toEqual(['設計費（簽約）', '工程款（簽約）'])
+    expect(screen.queryAllByText('簽約')).toHaveLength(0)
+  })
+
   it('does not offer a billing trigger on retention milestones', async () => {
     const milestone: PaymentMilestone = {
       id: 6, caseId: 4, position: 1, name: '保固金', amount: 5000, requestedAt: null, paidAt: null, paidRecordedAt: null,

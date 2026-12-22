@@ -23,17 +23,17 @@ test('early request asks first, a changed due date and the other requested payme
   await test.step('designer is asked before requesting too early', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     await expect(page.getByText('前面的「工程款（拆除完成）」還有 NT$ 509,333 沒收到').last()).toBeVisible()
-    await page.getByRole('button', { name: /^請款：油漆完成/ }).click()
+    await page.getByRole('button', { name: /^請款：工程款（油漆完成）/ }).click()
     await expect(page.getByRole('alert')).toContainText('還沒到請款時機：油漆完工，排程到')
     await page.getByRole('button', { name: '先不請款' }).click()
-    await page.getByRole('button', { name: /^請款：油漆完成/ }).click()
+    await page.getByRole('button', { name: /^請款：工程款（油漆完成）/ }).click()
     await page.getByRole('button', { name: /^仍要請款/ }).click()
     await skipStudioGateIfShown(page, painting.filter({ hasText: '已請款' }))
   })
 
   await test.step('designer moves the due date after requesting', async () => {
-    await page.getByRole('button', { name: '改期限：油漆完成' }).click()
-    await page.getByRole('group', { name: '油漆完成付款期限' }).getByRole('button', { name: '14 天後' }).click()
+    await page.getByRole('button', { name: '改期限：工程款（油漆完成）' }).click()
+    await page.getByRole('group', { name: '工程款（油漆完成）付款期限' }).getByRole('button', { name: '14 天後' }).click()
     await page.getByRole('button', { name: '改成這天' }).click()
     await expect(painting.getByText(/^原訂 .+業主的連結會寫出新舊期限/)).toBeVisible()
   })

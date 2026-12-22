@@ -30,6 +30,9 @@ test('a new client gets a price range at the first meeting, and the quote is com
       await expect(lines).toHaveCount(left - 1)
     }
     await page.getByLabel(/最低金額$/).fill('700000')
+    await page.getByLabel(/最高金額$/).fill('70000')
+    await expect(page.getByRole('alert').filter({ hasText: '最高金額不能比最低少' })).toBeInViewport()
+    await expect(page.locator('.estimate-bar')).toContainText('0～0')
     await page.getByLabel(/最高金額$/).fill('1000000')
     if (await page.getByLabel(/加 5% 營業稅/).isChecked()) {
       await page.getByLabel(/加 5% 營業稅/).uncheck()
@@ -58,7 +61,7 @@ test('a new client gets a price range at the first meeting, and the quote is com
   await test.step('a quote above the range warns before it goes out', async () => {
     const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
     await apiCall(page, 'PUT', `/quotes/${quote.id}`, {
-      items: [{ trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 1200000, brandModel: '', note: '' }], terms: '', discount: 0, taxRate: 0,
+      items: [{ trade: '木作', name: '系統櫃', unit: '組', quantityMilli: 1000, unitPrice: 1200000, brandModel: '', note: '' }], terms: '', discount: 0, taxRate: 0,
     })
     await page.goto(`/quotes/${quote.id}`)
     await expect(page.getByRole('region', { name: '和概算比較' })).toContainText('超出最高 NT$ 200,000（20%）')
@@ -67,7 +70,16 @@ test('a new client gets a price range at the first meeting, and the quote is com
     await skipStudioGateIfShown(page, notice)
     await expect(notice).toBeInViewport()
     await notice.getByRole('button', { name: '照樣傳' }).click()
-    await expect(page.getByText(/分期/).first()).toBeVisible()
+    await page.getByRole('button', { name: '照樣傳' }).click()
+    const note = page.getByLabel(/LINE 訊息會附這段說明/)
+    await expect(note).toHaveValue(/^這份報價 NT\$ 1,200,000（未稅），比先前概算的最高 NT\$ 1,000,000 多 NT\$ 200,000。/)
+    await note.fill('多了系統櫃，差 20 萬')
+    await expect(page.getByRole('link', { name: '傳到 LINE' }).first()).toHaveAttribute('href', new RegExp(encodeURIComponent('多了系統櫃，差 20 萬')))
+    const quoteHref = (await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')) ?? ''
+    await clientPage.goto(new URL(quoteHref, page.url()).pathname)
+    await expect(clientPage.getByText('先前傳給您的概算是 NT$ 700,000～1,000,000（未稅），金額以這份報價為準。')).toBeVisible()
+    await clientPage.getByRole('link', { name: '看當時的概算' }).click()
+    await expect(clientPage.getByText('這是概算，不是報價')).toBeVisible()
   })
 
   await test.step('withdrawing closes the client link', async () => {

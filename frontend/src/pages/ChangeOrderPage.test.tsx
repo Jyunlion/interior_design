@@ -157,7 +157,7 @@ describe('ChangeOrderPage new order draft', () => {
     localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
     renderNew()
 
-    expect(await screen.findByText('同意後這筆追加會併入第 2 期請款')).toBeTruthy()
+    expect(await screen.findByText('同意後這筆追加會併入工程款第 2 期請款')).toBeTruthy()
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
     expect(previewUrl).not.toContain('changeOrderId')
@@ -218,7 +218,7 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '插座' } })
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '1500' } })
 
-    expect(await screen.findByText('同意後這筆追加會併入第 3 期請款')).toBeInTheDocument()
+    expect(await screen.findByText('同意後這筆追加會併入工程款第 3 期請款')).toBeInTheDocument()
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=1500')
     expect(previewUrl).toContain('changeOrderId=9')
@@ -475,7 +475,7 @@ describe('ChangeOrderPage new order draft', () => {
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
     await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
-    expect(screen.getByText('同意後這筆追加會併入第 2 期（木作進場）請款')).toBeInTheDocument()
+    expect(screen.getByText('同意後這筆追加會併入工程款第 2 期（木作進場）請款')).toBeInTheDocument()
     const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
     const withdraw = screen.getByRole('button', { name: '撤回修改' })

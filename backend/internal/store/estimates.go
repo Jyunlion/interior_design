@@ -164,7 +164,7 @@ func (input EstimateInput) readyToSend() error {
 			continue
 		}
 		included++
-		if line.Low <= 0 || line.High < line.Low {
+		if !(domain.EstimateRange{Low: line.Low, High: line.High}).Priced() {
 			return fmt.Errorf("%w: included estimate lines need low and high amounts", ErrInvalid)
 		}
 	}
@@ -250,6 +250,20 @@ func (s *Store) LatestSentEstimate(ctx context.Context, caseID int64) (LatestEst
 	}
 	latest.ShareToken = activeShareToken(ctx, s.db, ShareEstimate, latest.ID)
 	return latest, nil
+}
+
+func (s *Store) EstimateBeforeQuote(ctx context.Context, quote Quote) (*Estimate, error) {
+	if quote.SentAt == nil {
+		return nil, nil
+	}
+	estimates, err := queryEstimates(ctx, s.db, `e.case_id = ? AND e.sent_at IS NOT NULL AND e.sent_at <= ?
+		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = e.id AND l.revoked_at IS NULL)
+		AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = e.case_id AND q.version < ? AND q.status = ?)
+		ORDER BY e.version DESC LIMIT 1`, quote.CaseID, formatTime(*quote.SentAt), ShareEstimate, quote.Version, QuoteConfirmed)
+	if err != nil || len(estimates) == 0 {
+		return nil, err
+	}
+	return &estimates[0], nil
 }
 
 func (s *Store) StartEstimate(ctx context.Context, caseID int64) (Estimate, error) {

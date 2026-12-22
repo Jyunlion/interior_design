@@ -19,6 +19,20 @@ function renderQuote(designFee?: ShareView['separateDesignFee'], change: Partial
 }
 
 describe('QuoteView', () => {
+  it('shows the earlier estimate neutrally, with its tax basis and a link', () => {
+    const prior = { total: { low: 745500, high: 997500 }, taxRate: 5, token: 'est' }
+    const view = (taxRate: number) => (
+      <MemoryRouter>
+        <QuoteView token="tok" quote={{ ...quote, taxRate }} priorEstimate={prior} onUpdated={() => undefined} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(view(5))
+    expect(screen.getByText(/先前傳給您的概算是/)).toHaveTextContent('先前傳給您的概算是 NT$ 745,500～997,500（含稅），金額以這份報價為準。')
+    expect(screen.getByRole('link', { name: '看當時的概算' })).toHaveAttribute('href', '/s/est')
+    rerender(view(0))
+    expect(screen.getByText(/先前傳給您的概算是/)).toHaveTextContent('（含稅，這份報價未稅）')
+  })
+
   it('says a separately signed design fee is not included', () => {
     renderQuote({ version: 1, total: 99750 })
     expect(screen.getByText(/設計費已另外簽設計委託單/)).toHaveTextContent('設計費已另外簽設計委託單（NT$ 99,750），不包含在這份報價裡。')
