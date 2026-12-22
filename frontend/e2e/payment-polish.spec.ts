@@ -27,7 +27,7 @@ test('on a 360px phone the LINE button fits after billing and a part payment kee
   const { milestones } = await apiCall<Milestones>(page, 'PUT', `/cases/${caseId}/payments`, {
     milestones: longNames.map((name, i) => ({ name, amount: [30000, 40000, 30000][i] })),
   })
-  const line = page.getByRole('link', { name: `傳到 LINE：${longNames[0]}請款` })
+  const line = page.getByRole('link', { name: `傳到 LINE：工程款（${longNames[0]}）請款` })
 
   await test.step('LINE button is fully visible after billing', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)

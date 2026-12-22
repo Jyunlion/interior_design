@@ -656,7 +656,7 @@ describe('ReceivablesPage', () => {
           caseId: 1,
           caseName: '王宅',
           clientName: '王太太',
-          name: '第 2 期',
+          name: '工程款（第 2 期）',
           amount: 100000,
           paidAmount: 300000,
           requestedAt: '2026-12-01T02:00:00Z',
@@ -716,7 +716,7 @@ describe('ReceivablesPage', () => {
     const nudge = await within(rows[0]).findByRole('link', { name: '再傳催款訊息' })
     await waitFor(() => expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain('匯款帳號：台灣銀行 123456789'))
     const text = new URL(nudge.getAttribute('href') ?? '').searchParams.get('text') ?? ''
-    expect(text).toContain('王太太您好，再跟您確認一下「王宅」第 2 期款（已收 NT$ 300,000）尚待付款 NT$ 100,000')
+    expect(text).toContain('王太太您好，再跟您確認一下「王宅」工程款（第 2 期）（已收 NT$ 300,000）尚待付款 NT$ 100,000')
     expect(text).toContain('/s/pay2')
     fireEvent.click(nudge)
     await waitFor(() => expect(reminded).toEqual(['/api/payments/2/reminded']))

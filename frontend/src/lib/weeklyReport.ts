@@ -53,14 +53,15 @@ function dueNote(todo: ClientTodo, action: string): string {
 }
 
 function paymentLine(todo: ClientTodo, amount: string): string {
+  const label = todo.label ?? todo.title
   if (!todo.transferReported) {
-    return `・${todo.title}${amount}${dueNote(todo, '付款')}`
+    return `・${label}${amount}${dueNote(todo, '付款')}`
   }
   const remaining = remainingAfterReports(todo.amount ?? 0, todo.reportedAmount, todo.transferReported)
   if (remaining <= 0) {
-    return `・${todo.title} ${transferPendingText(todo.reportedAmount)}`
+    return `・${label} ${transferPendingText(todo.reportedAmount)}`
   }
-  return `・${todo.title} 尚差 ${formatMoney(remaining)}（已回報匯款 ${formatMoney(todo.reportedAmount ?? 0)} 等待確認）${dueNote(todo, '付款')}`
+  return `・${label} 尚差 ${formatMoney(remaining)}（已回報匯款 ${formatMoney(todo.reportedAmount ?? 0)} 等待確認）${dueNote(todo, '付款')}`
 }
 
 export function todoLine(todo: ClientTodo): string {

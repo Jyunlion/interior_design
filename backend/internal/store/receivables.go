@@ -198,7 +198,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.Time) ([]Receivable, error) {
 	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
 		   c.client_name, m.last_reminded_at, m.remind_count,
 		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
@@ -268,7 +268,7 @@ func (s *Store) listRetentionDue(ctx context.Context, scope caseScope, now time.
 func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]RetentionReceivable, error) {
 	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
 		   AND m.requested_at IS NULL AND m.paid_at IS NULL AND `+filter+`
@@ -299,7 +299,7 @@ func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]Re
 
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, p.amount, p.paid_at, m.kind, p.method
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at DESC, p.id DESC`, formatTime(from), formatTime(to))

@@ -208,6 +208,7 @@ function QuotePage() {
       setSaveState({ phase: 'saved', at: new Date() })
       if ((updated.designCredit ?? 0) !== shown.designCredit) {
         setError('設計委託單的折抵約定剛改變，折抵和總計已照新約定更新，請再看一次金額')
+        await refreshPayments(updated.caseId)
         return false
       }
       return true
@@ -360,6 +361,7 @@ function QuotePage() {
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
   const milestones = knownMilestones(payments)
+  const isRevision = payments?.splitBase?.basis === 'contract'
   const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
@@ -526,7 +528,8 @@ function QuotePage() {
         <QuoteMilestones
           caseId={quote.caseId}
           milestones={milestones}
-          isRevision={payments?.splitBase?.basis === 'contract'}
+          isRevision={isRevision}
+          pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
           presetsRef={milestonePresets}
           busy={settingMilestones}
           onPreset={(preset) => void applyPreset(quote.caseId, preset)}

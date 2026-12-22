@@ -192,7 +192,7 @@ func (c *YearEndCheck) periodOn(day string) *YearEndPeriod {
 
 func (s *Store) addYearEndPayments(ctx context.Context, check *YearEndCheck, start, end time.Time) error {
 	return eachRow(ctx, s.db, "year end payments",
-		`SELECT p.id, c.id, c.name, m.name, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
+		`SELECT p.id, c.id, c.name, `+installmentLabel+`, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, []any{formatTime(start), formatTime(end)},

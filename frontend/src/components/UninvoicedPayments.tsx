@@ -7,6 +7,7 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import { formatDate } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
+import { installmentLabel } from '../lib/payments.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
@@ -35,7 +36,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
       <Link className="group__link" to={`/cases/${payment.caseId}?tab=payments`}>
         <span className="group__main">
           <span className="group__title">
-            {payment.caseName}・{payment.name}
+            {payment.caseName}・{installmentLabel(payment)}
           </span>
           <span className="muted">
             {formatDate(payment.paidOn)} 收款{payment.kind === 'advance' && '（代墊款）'}
@@ -55,7 +56,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
       >
         <input
           className="input"
-          aria-label={`${payment.caseName}・${payment.name} 發票號碼`}
+          aria-label={`${payment.caseName}・${installmentLabel(payment)} 發票號碼`}
           placeholder="發票號碼，例：AB-12345678"
           {...receiptNo.inputProps}
         />
@@ -65,7 +66,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         <button
           type="button"
           className="button button--quiet button--small"
-          aria-label={`${payment.caseName}・${payment.name} 不用開發票`}
+          aria-label={`${payment.caseName}・${installmentLabel(payment)} 不用開發票`}
           disabled={busy}
           onClick={() => void save(true)}
         >
@@ -79,7 +80,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
           {payment.invoiceInfo?.source === 'client' && '（業主填寫）'}
         </span>
         <CopyInvoiceDetails
-          payment={`${payment.caseName}・${payment.name}`}
+          payment={`${payment.caseName}・${installmentLabel(payment)}`}
           text={invoiceCopyText({ info: payment.invoiceInfo, clientName: payment.clientName, kind: payment.kind, name: payment.name, amount: payment.amount })}
         />
       </div>

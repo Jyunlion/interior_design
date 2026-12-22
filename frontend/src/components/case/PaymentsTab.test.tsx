@@ -156,8 +156,8 @@ describe('PaymentsTab milestone editor', () => {
     await vi.waitFor(() =>
       expect(saved).toEqual({
         milestones: [
-          { name: '簽約', amount: 30000 },
-          { name: '木作進場', amount: 40000 },
+          { name: '簽約', amount: 30000, percentMilli: 30000 },
+          { name: '木作進場', amount: 40000, percentMilli: 40000 },
           { name: '完工驗收', amount: 30000 },
         ],
       }),
@@ -224,9 +224,9 @@ describe('PaymentsTab milestone editor', () => {
     await vi.waitFor(() =>
       expect(saved).toEqual({
         milestones: [
-          { name: '簽約', amount: 30000 },
-          { name: '水電進場', amount: 40000 },
-          { name: '完工驗收', amount: 30000 },
+          { name: '簽約', amount: 30000, percentMilli: 30000 },
+          { name: '水電進場', amount: 40000, percentMilli: 40000 },
+          { name: '完工驗收', amount: 30000, percentMilli: 30000 },
         ],
       }),
     )
@@ -352,7 +352,7 @@ describe('PaymentsTab milestone editor', () => {
   it('creates a receipt link for a milestone paid without a request and shares a thank-you message', async () => {
     const paid: PaymentMilestone = {
       id: 8, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
-      paidRecordedAt: null, paidAmount: 300000, receiptNo: 'AB-12345678', status: 'paid', shareToken: '', adjustments: [],
+      paidRecordedAt: null, paidAmount: 300000, receiptNo: 'AB-12345678', status: 'paid', shareToken: '', adjustments: [], label: '工程款（第 1 期）',
     }
     const calls: string[] = []
     vi.stubGlobal(
@@ -376,7 +376,7 @@ describe('PaymentsTab milestone editor', () => {
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
     const text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
     expect(text).toBe(
-      `王小姐您好，「王宅」第 1 期款 NT$ 300,000 已於 2026/12/1 收到，謝謝您！收款收據（發票／收據號碼 AB-12345678）請看連結：\n${window.location.origin}/s/rcpt`,
+      `王小姐您好，「王宅」工程款（第 1 期） NT$ 300,000 已於 2026/12/1 收到，謝謝您！收款收據（發票／收據號碼 AB-12345678）請看連結：\n${window.location.origin}/s/rcpt`,
     )
     expect(screen.getByRole('link', { name: '預覽收據' })).toHaveAttribute('href', `${window.location.origin}/s/rcpt`)
     expect(screen.queryByRole('button', { name: '傳收據給業主' })).toBeNull()

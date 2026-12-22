@@ -77,7 +77,7 @@ func TestClientReportsTransferAndDesignerRecordsIt(t *testing.T) {
 	var activity []store.Activity
 	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
 	if len(activity) == 0 || activity[0].Kind != store.ActivityTransferReported || activity[0].By != "陳先生" ||
-		activity[0].Title != "第 1 期 NT$ 30,000（末五碼 12345）" || activity[0].Detail != "國泰轉帳" {
+		activity[0].Title != "工程款（第 1 期） NT$ 30,000（末五碼 12345）" || activity[0].Detail != "國泰轉帳" {
 		t.Fatalf("activity = %+v", activity)
 	}
 

@@ -103,7 +103,7 @@ describe('todoSection', () => {
     const todos = [
       todo('quote', '報價單 第 2 版', { amount: 500000 }),
       todo('change_order', '#2 追加插座', { amount: 3000, dueOn: '2026-12-15' }),
-      todo('payment', '第 2 期', { amount: 300000, dueOn: '2026-12-08', overdue: true }),
+      todo('payment', '第 2 期', { label: '工程款（第 2 期）', amount: 300000, dueOn: '2026-12-08', overdue: true }),
       todo('selections', '選材確認', { count: 2 }),
       todo('meeting', '2026-12-01 廚房討論'),
     ]
@@ -111,7 +111,7 @@ describe('todoSection', () => {
       '待您處理（5 項）：',
       '・報價單 第 2 版 NT$ 500,000，請確認',
       '・變更單 #2 追加插座，請於 12/15（二）前回覆',
-      '・第 2 期 NT$ 300,000（付款期限 12/8（二）已過）',
+      '・工程款（第 2 期） NT$ 300,000（付款期限 12/8（二）已過）',
       '・選材確認（2 項待選）',
       '・會議紀錄 2026-12-01 廚房討論，請確認',
     ])

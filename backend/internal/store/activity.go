@@ -136,7 +136,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, m.name || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		   SELECT CAST(? AS TEXT), c.id, c.name, `+installmentLabel+` || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
 		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
 		          r.reported_by, r.reported_at, r.note, m.id
 		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id

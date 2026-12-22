@@ -59,7 +59,7 @@ func TestOverdueRuleIsTheSameTaipeiDateEverywhere(t *testing.T) {
 			if summary.OverduePaymentsCount != wantCount || summary.PaymentOverdueCount != wantCount || summary.PaymentOverdueDays != c.days {
 				t.Fatalf("summary overdue count/flag count/days = %d/%d/%d", summary.OverduePaymentsCount, summary.PaymentOverdueCount, summary.PaymentOverdueDays)
 			}
-			if item := cashFlowReceivable(t, tc.cashFlow("", 200), milestone.Name); item.Overdue != c.overdue {
+			if item := cashFlowReceivable(t, tc.cashFlow("", 200), milestone.Label); item.Overdue != c.overdue {
 				t.Fatalf("cash flow overdue = %v", item.Overdue)
 			}
 		})

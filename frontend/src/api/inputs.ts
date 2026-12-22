@@ -205,3 +205,5 @@ const selectionOrdersFields = only<SelectionOrdersInput>({ orders: true, crewSup
 export const selectionOrdersInput = (input: SelectionOrdersInput) => selectionOrdersFields({ ...input, orders: input.orders.map(selectionOrderInput) })
 export const selectionCrewSuppliedInput = only<SelectionCrewSuppliedInput>({ selectionIds: true, supplied: true })
 export const selectionLeadDaysInput = only<SelectionLeadDaysInput>({ leadDays: true, vendor: true })
+import type { MilestoneInput } from './types.ts'
+export const milestoneInput = only<MilestoneInput>({ name: true, amount: true, percentMilli: true })

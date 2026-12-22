@@ -69,8 +69,8 @@ test('client fills invoice info on the payment link and the designer copies the 
       await page.goto('/money')
       const row = page.getByRole('listitem').filter({ hasText: caseName })
       await expect(row.getByText(`公司・${company}・統編 ${validTaxId}（業主填寫）`)).toBeVisible()
-      await row.getByRole('button', { name: `複製開票資料：${caseName}・簽約` }).click()
-      await expect(row.getByRole('button', { name: `已複製：${caseName}・簽約` })).toHaveText('已複製')
+      await row.getByRole('button', { name: `複製開票資料：${caseName}・工程款（簽約）` }).click()
+      await expect(row.getByRole('button', { name: `已複製：${caseName}・工程款（簽約）` })).toHaveText('已複製')
       const copied = await page.evaluate(() => navigator.clipboard.readText())
       expect(copied.split('\n')).toEqual([
         `買受人：${company}`,

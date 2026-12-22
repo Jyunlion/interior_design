@@ -11,7 +11,7 @@ import TransferReport from './TransferReport.tsx'
 import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
 import { dueChangedText } from '../../lib/paymentDue.ts'
-import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
+import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, installmentLabel, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 
@@ -61,13 +61,16 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
     <section className="stack">
       <div className="card stack">
         <div className="row">
-          <strong>{payment.name}</strong>
+          <strong>{installmentLabel(payment)}</strong>
           <StatusBadge status={badge} label={badgeLabels[badge]} />
         </div>
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
         {installments && <p className="installments__summary">{wholeAmounts(installmentSummary(installments))}</p>}
+        {(installments?.designCredit ?? 0) > 0 && (
+          <p className="hint">工程合約總額已先扣掉設計費 {unbrokenMoney(installments?.designCredit ?? 0)}，這裡的金額都是扣完後的。</p>
+        )}
         <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
           <>
@@ -96,7 +99,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
       {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
-      {installments && <InstallmentSchedule plan={installments} showSummary={false} />}
+      {installments && <InstallmentSchedule plan={installments} showSummary={false} title={payment.kind === 'design' ? '設計費分期' : '工程款分期'} />}
     </section>
   )
 }

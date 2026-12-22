@@ -126,7 +126,7 @@ func TestChangedDueDateIsFollowedEverywhereAndShownToTheClient(t *testing.T) {
 		if summary.OverduePaymentsCount != wantCount || summary.PaymentOverdueCount != wantCount || summary.PaymentOverdueDays != check.days {
 			t.Fatalf("summary at %s: %+v", check.now, summary)
 		}
-		if item := cashFlowReceivable(t, tc.cashFlow("", http.StatusOK), ms[0].Name); item.OriginalOn != "2026-12-22" || item.Overdue != check.overdue {
+		if item := cashFlowReceivable(t, tc.cashFlow("", http.StatusOK), ms[0].Label); item.OriginalOn != "2026-12-22" || item.Overdue != check.overdue {
 			t.Fatalf("cash flow at %s: %+v", check.now, item)
 		}
 		view := tc.sharedView(requested.ShareToken)

@@ -207,13 +207,13 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("billing ready = %+v, want only the accepted milestone", overview.BillingReady)
 	}
 	if got := overview.BillingReady[0]; got.MilestoneID != ms[1].ID || got.CaseID != caseID || got.CaseName != "林宅" ||
-		got.Name != "第 2 期" || got.Amount != 300000 || got.MetOn != "2026-12-01" || got.TriggerKind != domain.BillingTriggerAccepted {
+		got.Name != "工程款（第 2 期）" || got.Amount != 300000 || got.MetOn != "2026-12-01" || got.TriggerKind != domain.BillingTriggerAccepted {
 		t.Fatalf("billing ready entry = %+v", got)
 	}
 	_, body := calendar.getCalendar(feed, "", http.StatusOK)
 	for _, want := range []string{
 		fmt.Sprintf("UID:payment-%d-ready@interior-design", ms[1].ID),
-		"SUMMARY:可以請款｜林宅 第 2 期 NT$300\\,000",
+		"SUMMARY:可以請款｜林宅 工程款（第 2 期） NT$300\\,000",
 		"DTSTART;VALUE=DATE:20261201",
 		"業主驗收完成",
 	} {
@@ -227,7 +227,7 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("ready cash flow items = %+v", ready)
 	}
 	estimated := cashFlowItemsOf(flow, store.CashFlowMilestone)
-	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-07" || estimated[1].Label != "第 3 期" || estimated[1].OriginalOn != "2027-01-13" || flow.UnscheduledCount != 0 {
+	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-07" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2027-01-13" || flow.UnscheduledCount != 0 {
 		t.Fatalf("other milestones = %+v, unscheduled %d", estimated, flow.UnscheduledCount)
 	}
 
@@ -258,15 +258,15 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 	*tc.clock = time.Date(2026, 12, 9, 17, 0, 0, 0, time.UTC)
 	tc.reportCrewDone(carpentry)
 	_, body := calendar.getCalendar(feed, "", http.StatusOK)
-	for _, want := range []string{"SUMMARY:可以請款｜追加減測試 第 2 期 NT$300\\,000", "DTSTART;VALUE=DATE:20261210", "「木作」師傅全部回報完工"} {
+	for _, want := range []string{"SUMMARY:可以請款｜追加減測試 工程款（第 2 期） NT$300\\,000", "DTSTART;VALUE=DATE:20261210", "「木作」師傅全部回報完工"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("calendar missing %q:\n%s", want, body)
 		}
 	}
 	flow := tc.cashFlow("", http.StatusOK)
 	ready := cashFlowItemsOf(flow, store.CashFlowReady)
-	if len(ready) != 2 || ready[0].Label != "第 1 期" || ready[0].OriginalOn != "2026-12-01" ||
-		ready[1].Label != "第 2 期" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
+	if len(ready) != 2 || ready[0].Label != "工程款（第 1 期）" || ready[0].OriginalOn != "2026-12-01" ||
+		ready[1].Label != "工程款（第 2 期）" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
 		t.Fatalf("ready cash flow items = %+v, want the signed first milestone and the carpentry one", ready)
 	}
 	if flow.UnscheduledCount != 0 {

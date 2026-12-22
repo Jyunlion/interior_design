@@ -103,7 +103,7 @@ import { advanceBillInput, clientRequestInput, clientRequestReplyInput, crewSche
 import type { CrewScheduleLaborInput } from './types.ts'
 import type { QuoteBundle, QuoteBundleInput, QuoteBundleItems } from './types.ts'
 import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
-import { milestoneTriggerInput } from './inputs.ts'
+import { milestoneInput, milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
 import { documentTradesInput, drawingReviewInput, drawingReviewTodosInput, drawingViewInput } from './inputs.ts'
@@ -409,7 +409,7 @@ export const api = {
   billAdvances: (caseId: number, input: AdvanceBillInput) => request<PaymentMilestone>('POST', `/cases/${caseId}/advances`, advanceBillInput(input)),
   deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
-    request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
+    request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones: milestones.map(milestoneInput) }),
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),

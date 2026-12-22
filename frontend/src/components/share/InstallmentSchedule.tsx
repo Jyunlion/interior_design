@@ -25,14 +25,14 @@ function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: b
   )
 }
 
-type InstallmentScheduleProps = { plan: ShareInstallments; showSummary?: boolean; today?: string }
+type InstallmentScheduleProps = { plan: ShareInstallments; showSummary?: boolean; title?: string; today?: string }
 
-function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei() }: InstallmentScheduleProps) {
+function InstallmentSchedule({ plan, showSummary = true, title = '付款分期', today = todayInTaipei() }: InstallmentScheduleProps) {
   const agreed = plan.lines.map(agreedLine)
   const shares = agreedShares(agreed)
   return (
     <section className="card stack installments" aria-labelledby="installments-title">
-      <h2 id="installments-title">付款分期</h2>
+      <h2 id="installments-title">{title}</h2>
       {plan.planned && (
         <>
           <p className="hint">每期請款時會另外傳請款連結給您。</p>

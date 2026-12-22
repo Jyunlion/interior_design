@@ -51,7 +51,7 @@ func TestSettlementTransferSpreadsOverRequestedPayments(t *testing.T) {
 	view := tc.settlementShare(token)
 	transfer := view.Transfer
 	if transfer == nil || transfer.Reportable != 200000 || transfer.Reported != 0 || len(transfer.Lines) != 2 ||
-		transfer.Lines[0].Name != milestones[1].Name || transfer.Lines[0].Due != 150000 || transfer.Lines[1].Due != 50000 {
+		transfer.Lines[0].Name != milestones[1].Label || transfer.Lines[0].Due != 150000 || transfer.Lines[1].Due != 50000 {
 		t.Fatalf("settlement transfer = %+v", transfer)
 	}
 	if summary := tc.caseSummary(caseID); summary.PendingTransferReports != 0 {

@@ -236,6 +236,7 @@ type plannedMilestone struct {
 	caseID          int64
 	caseName        string
 	name            string
+	label           string
 	amount          int64
 	kind            MilestoneKind
 	billed          bool
@@ -289,7 +290,7 @@ func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowIt
 	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
 	return CashFlowItem{
 		On: dateString(on), OriginalOn: m.readyOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
-		CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+		CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 	}
 }
 
@@ -315,7 +316,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: dateString(days[i]), Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
-			CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+			CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 		})
 	}
 	return items
@@ -323,7 +324,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 
 func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMilestone, []int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on
+		`SELECT m.id, c.id, c.name, m.name, `+installmentLabel+`, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL
 		 ORDER BY c.id, m.position, m.id`)
@@ -335,7 +336,7 @@ func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMileston
 	order := []int64{}
 	for rows.Next() {
 		var m plannedMilestone
-		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn); err != nil {
+		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.label, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn); err != nil {
 			return nil, nil, fmt.Errorf("scan planned milestone: %w", err)
 		}
 		if _, seen := byCase[m.caseID]; !seen {

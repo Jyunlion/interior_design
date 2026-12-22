@@ -79,6 +79,69 @@ func TestPlannedMilestonesFollowQuoteTotalUntilBilled(t *testing.T) {
 	}
 }
 
+func percentSplit(amounts, percents []int64) []store.MilestoneInput {
+	inputs := make([]store.MilestoneInput, len(amounts))
+	for i, amount := range amounts {
+		inputs[i] = store.MilestoneInput{Name: fmt.Sprintf("第 %d 期", i+1), Amount: amount, PercentMilli: percents[i] * 1000}
+	}
+	return inputs
+}
+
+func (tc *testClient) replaceMilestones(caseID int64, inputs []store.MilestoneInput, wantStatus int) {
+	tc.t.Helper()
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/payments", caseID), paymentsRequest{Milestones: inputs}, wantStatus, nil)
+}
+
+func (tc *testClient) wantPlanned(caseID int64, when, want string) {
+	tc.t.Helper()
+	payments := tc.paymentsOf(caseID)
+	var sum int64
+	for _, milestone := range payments.Milestones {
+		sum += milestone.Amount
+	}
+	if got := fmt.Sprint(amountsOf(payments.Milestones)); got != want || sum != payments.SplitBase.Total {
+		tc.t.Fatalf("%s: installments = %s adding to %d of %d, want %s", when, got, sum, payments.SplitBase.Total, want)
+	}
+}
+
+func TestPercentageSplitIsRecomputedFromThePercentages(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID, quote := tc.creditedDraft("折抵分期", creditAmount(65325), 651000)
+	percents := []int64{30, 40, 30}
+	tc.replaceMilestones(caseID, percentSplit([]int64{175703, 234270, 175702}, percents), http.StatusOK)
+	tc.wantPlanned(caseID, "with the credit", "[175703 234270 175702]")
+
+	credit := func(applied bool) map[string]any { return map[string]any{"applyDesignCredit": applied} }
+	tc.editQuote(quote.ID, 651000, credit(false))
+	tc.wantPlanned(caseID, "without the credit", "[195300 260400 195300]")
+	tc.editQuote(quote.ID, 50000, credit(true))
+	tc.wantPlanned(caseID, "a fully credited quote", "[0 0 0]")
+	tc.editQuote(quote.ID, 651000, credit(false))
+	tc.wantPlanned(caseID, "after a zero total", "[195300 260400 195300]")
+	tc.editQuote(quote.ID, 100001, nil)
+	tc.wantPlanned(caseID, "the last installment takes the difference", "[30000 40000 30001]")
+
+	tc.replaceMilestones(caseID, percentSplit([]int64{30001, 40000, 30000}, percents), http.StatusOK)
+	if got := tc.paymentsOf(caseID).Milestones[0].PercentMilli; got != 0 {
+		t.Fatalf("typed amounts that differ from the percentages kept %d", got)
+	}
+	tc.editQuote(quote.ID, 1000010, nil)
+	tc.wantPlanned(caseID, "typed amounts keep their own ratio", "[300010 400000 300000]")
+
+	tc.replaceMilestones(caseID, percentSplit([]int64{1}, []int64{101}), http.StatusBadRequest)
+	tc.replaceMilestones(caseID, percentSplit([]int64{300003, 400004, 300003}, percents), http.StatusOK)
+	sent := tc.quoteAction(quote.ID, "send", http.StatusOK)
+	tc.confirmQuoteLink(sent.ShareToken, http.StatusOK)
+	tc.requestPayment(tc.milestones(caseID)[0].ID)
+	next := tc.newQuote(caseID)
+	tc.editQuote(next.ID, 500000, nil)
+	if got := fmt.Sprint(amountsOf(tc.milestones(caseID))); got != "[300003 400004 300003]" {
+		t.Fatalf("installments of a confirmed quote changed to %s", got)
+	}
+}
+
 func TestConfirmedQuoteEditsDoNotRescaleMilestones(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

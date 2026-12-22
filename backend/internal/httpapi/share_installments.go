@@ -16,6 +16,8 @@ type shareInstallments struct {
 	Paid     int64            `json:"paid"`
 	ThisTime int64            `json:"thisTime"`
 	After    int64            `json:"after"`
+
+	DesignCredit int64 `json:"designCredit,omitempty"`
 }
 
 type shareOtherDue struct {
@@ -78,7 +80,7 @@ func otherDueBeside(payment store.PaymentMilestone, milestones store.CaseMilesto
 			continue
 		}
 		if amount := stillDueAfterReports(milestone); amount > 0 {
-			others = append(others, shareOtherDueLine{Name: milestone.Name, Amount: amount, DueOn: milestone.DueOn})
+			others = append(others, shareOtherDueLine{Name: milestone.Label, Amount: amount, DueOn: milestone.DueOn})
 			total += amount
 		}
 	}
@@ -110,16 +112,16 @@ func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment sto
 	if err != nil {
 		return nil, err
 	}
-	section, stillDue, siblings := money.DesignFees, money.DesignFees.Remaining, milestones.DesignFees
+	section, stillDue, siblings, credit := money.DesignFees, money.DesignFees.Remaining, milestones.DesignFees, int64(0)
 	if payment.Kind == store.MilestoneConstruction {
-		section, stillDue, siblings = money.Construction, constructionStillDue(money), milestones.Payments
+		section, stillDue, siblings, credit = money.Construction, constructionStillDue(money), milestones.Payments, money.DesignCredit
 	}
 	current := slices.IndexFunc(siblings, func(milestone store.PaymentMilestone) bool { return milestone.ID == payment.ID })
 	if current < 0 {
 		return nil, nil
 	}
 	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: lineOutstanding(section.Lines[current]),
-		After: max(stillDue-requestedOutstanding(section.Lines), 0)}, nil
+		After: max(stillDue-requestedOutstanding(section.Lines), 0), DesignCredit: credit}, nil
 }
 
 func requestedOutstanding(lines []shareMoneyLine) int64 {

@@ -72,7 +72,7 @@ func TestRetentionMilestoneBecomesDueMonthsAfterAcceptance(t *testing.T) {
 
 	*tc.clock = time.Date(2027, 11, 30, 16, 0, 0, 0, time.UTC)
 	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusOK, &overview)
-	want := store.RetentionReceivable{MilestoneID: ms[1].ID, CaseID: caseID, CaseName: "追加減測試", Name: "第 2 期", Amount: 50000, RetentionMonths: 12, DueOn: "2027-12-01"}
+	want := store.RetentionReceivable{MilestoneID: ms[1].ID, CaseID: caseID, CaseName: "追加減測試", Name: "工程款（第 2 期）", Amount: 50000, RetentionMonths: 12, DueOn: "2027-12-01"}
 	if len(overview.RetentionDue) != 1 || overview.RetentionDue[0] != want {
 		t.Fatalf("retention due = %+v, want %+v", overview.RetentionDue, want)
 	}

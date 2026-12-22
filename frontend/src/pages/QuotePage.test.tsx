@@ -619,6 +619,28 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
   })
 
+  it('marks the installments as not updated until the new total is saved', async () => {
+    const calls = stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)])
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    expect(within(section).queryByText('儲存後更新')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '4000' } })
+    expect(within(section).getByRole('status')).toHaveTextContent(`總計改成 NT$ 40,000 了。下面還是照 NT$ ${quote.total.toLocaleString()} 排的金額，按「儲存」後各期會一起更新。`)
+    expect(within(section).getAllByText('儲存後更新')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(within(section).queryByText('儲存後更新')).toBeNull())
+    expect(calls.map((call) => call.method)).toContain('PUT')
+  })
+
+  it('leaves the installments of a confirmed quote alone while a new version is edited', async () => {
+    stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)], 30000, quote, 'contract')
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '1000' } })
+    expect(within(section).queryByText('儲存後更新')).toBeNull()
+  })
+
   it('refreshes the split after a new price is sent', async () => {
     let total = 105000
     let status: Quote['status'] = 'sent'
@@ -668,9 +690,9 @@ describe('QuotePage payment milestones', () => {
     expect(await within(section).findByText('第 2 期 木作進場')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       milestones: [
-        { name: '簽約', amount: 9000 },
-        { name: '木作進場', amount: 12000 },
-        { name: '完工驗收', amount: 9000 },
+        { name: '簽約', amount: 9000, percentMilli: 30000 },
+        { name: '木作進場', amount: 12000, percentMilli: 40000 },
+        { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
     expect(screen.getByText('已排好付款分期（3 期 30/40/30）。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
@@ -691,9 +713,9 @@ describe('QuotePage payment milestones', () => {
     expect(await within(section).findByText('第 2 期 水電進場')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT' && call.url.endsWith('/payments'))?.body).toEqual({
       milestones: [
-        { name: '簽約', amount: 9000 },
-        { name: '水電進場', amount: 12000 },
-        { name: '完工驗收', amount: 9000 },
+        { name: '簽約', amount: 9000, percentMilli: 30000 },
+        { name: '水電進場', amount: 12000, percentMilli: 40000 },
+        { name: '完工驗收', amount: 9000, percentMilli: 30000 },
       ],
     })
     expect(screen.getByText('已排好付款分期（3 期 30/40/30）。報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
@@ -707,7 +729,7 @@ describe('QuotePage payment milestones', () => {
     expect(await screen.findByText('第 4 期 驗收尾款')).toBeInTheDocument()
     const puts = calls.filter((call) => call.method === 'PUT').map((call) => call.url)
     expect(puts).toEqual(['/api/quotes/4', '/api/cases/7/payments'])
-    expect(calls.filter((call) => call.method === 'PUT')[1].body).toEqual(expect.objectContaining({ milestones: expect.arrayContaining([{ name: '驗收尾款', amount: 4000 }]) }))
+    expect(calls.filter((call) => call.method === 'PUT')[1].body).toEqual(expect.objectContaining({ milestones: expect.arrayContaining([{ name: '驗收尾款', amount: 4000, percentMilli: 10000 }]) }))
   })
 
   it('reminds before sending without milestones and sends anyway on request', async () => {

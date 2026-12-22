@@ -78,6 +78,17 @@ describe('PaymentOverview', () => {
     expect(rows[1]).toHaveTextContent('付款期限 12/27')
   })
 
+  it('tells two installments with the same name apart by contract', () => {
+    const two: ShareMoney = {
+      ...money,
+      construction: { ...money.construction, lines: [{ name: '簽約', label: '工程款（簽約）', amount: 195300, status: 'requested', dueOn: '2026-12-29', token: 'build' }] },
+      designFees: { ...empty, lines: [{ name: '簽約', label: '設計費（簽約）', amount: 31500, status: 'requested', dueOn: '2026-12-29', token: 'design' }] },
+    }
+    render(<PaymentOverview money={two} today="2026-12-22" />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['工程款（簽約）', '設計費（簽約）'])
+  })
+
   it('groups milestones with totals, statuses and payment links', () => {
     render(<PaymentOverview money={money} />)
     const construction = screen.getByRole('region', { name: '工程款' })

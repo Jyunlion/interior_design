@@ -39,7 +39,7 @@ func (t settlementTarget) room() int64 {
 func settlementTargets(ctx context.Context, q queryer, caseID int64, lock string) ([]settlementTarget, error) {
 	targets := []settlementTarget{}
 	err := eachRow(ctx, q, "settlement transfer targets",
-		`SELECT m.id, m.name, m.amount - m.paid_amount,
+		`SELECT m.id, `+installmentLabel+`, m.amount - m.paid_amount,
 		   (SELECT COUNT(*) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''),
 		   (SELECT COALESCE(SUM(r.amount), 0) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m

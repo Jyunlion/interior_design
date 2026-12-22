@@ -78,6 +78,7 @@ var frontendInputTypes = map[string]any{
 	"CrewRescheduleInput":        store.CrewRescheduleInput{},
 	"RetentionInput":             store.RetentionInput{},
 	"MilestoneTriggerInput":      store.MilestoneTriggerInput{},
+	"MilestoneInput":             store.MilestoneInput{},
 	"CrewContactInput":           store.CrewContactInput{},
 	"WarrantyItemInput":          store.WarrantyItemInput{},
 	"MeasurementInput":           store.MeasurementInput{},

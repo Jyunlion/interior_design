@@ -95,12 +95,13 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   await test.step('client payment link keeps 30% and marks the addition', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
-    const rows = installments.getByRole('listitem')
+    const billed = clientPage.getByRole('region', { name: '工程款分期' })
+    const rows = billed.getByRole('listitem')
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(0)).toContainText('NT$ 36,000')
     await expect(rows.nth(0).getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
     await expect(rows.nth(1)).toContainText('40%')
-    await expect(installments.getByText('45%', { exact: true })).toHaveCount(0)
+    await expect(billed.getByText('45%', { exact: true })).toHaveCount(0)
   })
 
   await client.close()
