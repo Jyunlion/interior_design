@@ -11,6 +11,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"GET /api/cases/{id}/selections":           a.listSelections,
 		"POST /api/cases/{id}/selections":          a.createSelection,
 		"PUT /api/selections/{id}":                 a.updateSelection,
+		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
@@ -65,6 +66,19 @@ func (a *api) updateSelection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selection, err := a.store.UpdateSelection(r.Context(), id, input)
+	respond(w, http.StatusOK, selection, err)
+}
+
+func (a *api) setSelectionTrade(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionTradeInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selection, err := a.store.SetSelectionTrade(r.Context(), id, input)
 	respond(w, http.StatusOK, selection, err)
 }
 

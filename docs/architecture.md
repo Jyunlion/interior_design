@@ -114,7 +114,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - 角色隔離在伺服器端：分享頁回應只組該角色能看的欄位（師傅看不到報價、成本與業主資料；業主看不到成本與毛利），不靠前端隱藏。
 - 已確認的報價與已簽的變更單不可修改，改動建立新版本；金額計算放 `domain`，前後端同一規則時都要有測試。
-- 工種是自由文字，跨表比對（排程、報價項目、材料、請款時機、缺失、支出、師傅通訊錄）一律用 `domain.TradeKey`／`SameTrade`，前端用 `lib/tradeKey.ts`，兩邊共用 `frontend/src/lib/tradeKey.cases.json` 測試表；SQL 不直接比 `trade =`，撈出該案資料在 Go 比。儲存的工種文字不改寫。
+- 工種是自由文字，跨表比對（排程、報價項目、選材、材料、請款時機、缺失、支出、師傅通訊錄）一律用 `domain.TradeKey`／`SameTrade`，前端用 `lib/tradeKey.ts`，兩邊共用 `frontend/src/lib/tradeKey.cases.json` 測試表；SQL 不直接比 `trade =`，撈出該案資料在 Go 比。儲存的工種文字不改寫。
 - Cloud Run 只開 1 個 instance，限流與快取放在記憶體（`httpapi` 的 `writeLimiter`、分享頁快取）；要開多個 instance 前得先把這些移到資料庫。
 
 ### 與基本規則不同處

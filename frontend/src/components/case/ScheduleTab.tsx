@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, WorkCalendar } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewSelectionCount, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -565,6 +565,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
+  const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const [withPay, setWithPay] = useState(false)
@@ -640,6 +641,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
             className="button button--line button--small"
             onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => {
                 setLinkWork(link.work.items)
+                setLinkSelections(link.selections)
                 setLinkToken(link.token)
               }))}
           >
@@ -675,7 +677,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay)}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections)}
           extra={payTermsOf(assignment) ? (
             <label className="checkbox">
               <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />

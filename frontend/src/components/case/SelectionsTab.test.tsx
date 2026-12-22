@@ -12,6 +12,7 @@ const confirmed: Selection = {
   item: '牆面漆',
   spec: '得利 A986 雲霧白',
   note: '',
+  trade: '',
   photoIds: [],
   status: 'confirmed',
   confirmedAt: '2026-12-09T04:00:00Z',
@@ -31,7 +32,7 @@ describe('SelectionsTab', () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        expect(body).toEqual({ location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '', photoIds: [] })
+        expect(body).toEqual({ location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '', trade: '泥作', photoIds: [] })
         const created: Selection = { ...confirmed, ...body, id: 2, status: 'draft', confirmedAt: null, confirmedBy: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
@@ -127,5 +128,78 @@ describe('SelectionsTab', () => {
     render(<SelectionsTab caseData={caseData} />)
     await screen.findByText('主臥・牆面漆')
     expect(screen.queryByRole('region', { name: '選材確認提醒' })).toBeNull()
+  })
+
+  function stubCase(selections: Selection[], schedule: { trade: string; doneAt: string | null }[]) {
+    let list = selections
+    const puts: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body))
+          puts.push({ url, body })
+          const id = Number(url.split('/')[3])
+          list = list.map((selection) => (selection.id === id ? { ...selection, ...body } : selection))
+          return Promise.resolve(jsonResponse(list.find((selection) => selection.id === id)))
+        }
+        if (url.endsWith('/schedule')) {
+          return Promise.resolve(jsonResponse(schedule))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/client-todos') ? [] : list))
+      }),
+    )
+    return puts
+  }
+
+  it('points out selections a scheduled crew cannot see and sets the trade on a confirmed one', async () => {
+    const puts = stubCase([confirmed], [{ trade: '油漆工程', doneAt: null }])
+    render(<SelectionsTab caseData={caseData} />)
+
+    expect(await screen.findByText('1 項還沒設工種，油漆工程師傅的連結看不到。')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '設為油漆工程' }))
+    expect(await screen.findByText('工種：油漆工程')).toBeTruthy()
+    expect(puts).toEqual([{ url: '/api/selections/1/trade', body: { trade: '油漆工程' } }])
+    expect(screen.queryByText(/還沒設工種/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '改工種：主臥・牆面漆' }))
+    expect(screen.getByRole('button', { name: '油漆工程' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '木作' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存工種' }))
+    expect(await screen.findByText('工種：木作')).toBeTruthy()
+  })
+
+  it('stays quiet when no scheduled crew would need the selection', async () => {
+    stubCase([confirmed], [{ trade: '泥作', doneAt: null }, { trade: '油漆', doneAt: '2026-12-01T00:00:00Z' }])
+    render(<SelectionsTab caseData={caseData} />)
+    await screen.findByText('主臥・牆面漆')
+    expect(screen.queryByText(/還沒設工種/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^設為/ })).toBeNull()
+  })
+
+  it('highlights the chip of the same trade written differently', async () => {
+    stubCase([{ ...confirmed, trade: '油漆' }], [{ trade: '油漆工程', doneAt: null }])
+    render(<SelectionsTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '改工種：主臥・牆面漆' }))
+    expect(await screen.findByRole('button', { name: '油漆工程' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('follows the item name until the designer picks a trade', async () => {
+    stubCase([], [{ trade: '水電工程', doneAt: null }])
+    render(<SelectionsTab caseData={caseData} />)
+    await screen.findByText('還沒有選材紀錄。')
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    const field = screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement
+    const item = screen.getByLabelText('項目')
+    await screen.findByRole('button', { name: '水電工程' })
+    fireEvent.change(item, { target: { value: '面盆龍頭' } })
+    expect(field.value).toBe('水電工程')
+    fireEvent.change(item, { target: { value: '壁磚' } })
+    expect(field.value).toBe('泥作')
+    fireEvent.click(screen.getByRole('button', { name: '泥作' }))
+    expect(field.value).toBe('')
+    fireEvent.change(item, { target: { value: '地磚' } })
+    expect(field.value).toBe('')
   })
 })
