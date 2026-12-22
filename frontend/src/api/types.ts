@@ -1420,7 +1420,7 @@ export type Selection = SelectionInput & {
   priceSettled?: boolean
   fingerprint?: string
   takeBackUntil?: string
-  takeBackBlocked?: 'change_order' | 'arranged'
+  takeBackBlocked?: 'change_order' | 'arranged' | 'expired'
 }
 
 export type ExpenseInput = {
