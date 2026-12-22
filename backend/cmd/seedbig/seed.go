@@ -185,6 +185,11 @@ var seedStatements = []string{
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
 
+	`INSERT INTO design_steps (case_id, kind, name, due_on, done_at, created_at)
+	 SELECT c.id, (ARRAY['measure','layout','proposal','revision','drawings','quote'])[i], (ARRAY['丈量','平面配置','提案與風格','修改','施工圖','報價與簽約'])[i],
+	        to_char(:day::date + i * 5 - 12, 'YYYY-MM-DD'), CASE WHEN i < 3 THEN :now END, :now
+	 FROM cases c CROSS JOIN generate_series(1, 6) i`,
+
 	`INSERT INTO client_intakes (token, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by,
 	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle)
 	 SELECT md5('intake-' || n), '新客 ' || n,

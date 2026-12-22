@@ -47,6 +47,14 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"design step date must be YYYY-MM-DD":                     "請選設計步驟的日期",
+	"design step date is too far away":                        "日期要在過去一年到未來兩年內",
+	"design step name is required":                            "請填步驟名稱",
+	"design step name is too long":                            "步驟名稱最多 30 字",
+	"unknown design step kind":                                "請重新整理後再新增步驟",
+	"too many design steps":                                   "設計步驟最多 20 項",
+	"choose design steps to mark":                             "請選要標記的步驟",
+	"this case already has a design schedule":                 "這個案件已經有設計時程，請重新整理",
 	"unknown design fee mode":                                 "設計費要選「每坪單價」或「總價」",
 	"design fee is out of range":                              "坪數或金額超出範圍，請檢查有沒有多打 0",
 	"design agreement count is out of range":                  "數量、次數與天數請填 0 到 999",

@@ -368,3 +368,17 @@ describe('matchesQuery', () => {
     expect(caseStage({ ...building, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('done')
   })
 })
+
+describe('design step flags', () => {
+  const due = [{ name: '平面配置', dueOn: '2026-12-21' }, { name: '提案', dueOn: '2026-12-23' }]
+  const withSteps = { ...base, summary: { ...base.summary, designStepsDue: due } }
+
+  it('flags the first due step and opens the schedule', () => {
+    expect(caseFlags(withSteps, '2026-12-22')).toEqual([{ label: '設計：平面配置 12/21（一），另有 1 步', tone: 'attention' }])
+    expect(caseCardPath(withSteps)).toBe('/cases/1?tab=design-steps')
+  })
+
+  it('lets a waiting client go first', () => {
+    expect(caseCardPath({ ...withSteps, summary: { ...withSteps.summary, openQuoteQuestions: 1 } })).toBe('/cases/1?tab=quotes')
+  })
+})

@@ -9,7 +9,7 @@ import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
-import { DepositsTab, DocumentsTab, ExpensesTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
+import { DepositsTab, DesignScheduleTab, DocumentsTab, ExpensesTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -269,7 +269,7 @@ function CaseDetailPage() {
       <div className="case-tab-panel">
         {tab === 'quotes' && (
           <>
-            <div className="segmented" role="group" aria-label="報價、設計委託與提案">
+            <div className="segmented" role="group" aria-label="報價、設計委託、提案與時程">
               {quoteViews.map((v) => (
                 <button
                   key={v.key}
@@ -285,6 +285,11 @@ function CaseDetailPage() {
             {quoteView === 'quotes' && <QuotesTab caseData={caseData} onChanged={reload} />}
             {quoteView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
             {quoteView === 'proposals' && <ProposalsTab caseData={caseData} />}
+            {quoteView === 'design-steps' && (
+              <Suspense fallback={tabLoading}>
+                <DesignScheduleTab caseData={caseData} onChanged={reload} />
+              </Suspense>
+            )}
           </>
         )}
         {tab === 'changes' && (

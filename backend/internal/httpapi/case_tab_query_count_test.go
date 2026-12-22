@@ -20,11 +20,13 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 		fmt.Sprintf("/api/cases/%d/payments", caseID),
 		fmt.Sprintf("/api/cases/%d/proposals", caseID),
 		fmt.Sprintf("/api/cases/%d/design-agreements", caseID),
+		fmt.Sprintf("/api/cases/%d/design-steps", caseID),
 	}
 	photo := tc.uploadPhoto(caseID).ID
 	board := proposalInput(proposalOption("木質", photo), proposalOption("純白", photo))
 	tc.sentProposal(caseID, board)
 	tc.sentAgreement(caseID, agreementInput())
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "丈量", DueOn: "2026-12-01"}, http.StatusCreated, nil)
 	queriesOf := func(path string) int64 {
 		before := counter.count.Load()
 		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
@@ -42,6 +44,9 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 	tc.sentProposal(caseID, board)
 	tc.sentProposal(caseID, board)
 	tc.sentAgreement(caseID, agreementInput())
+	for _, dueOn := range []string{"2026-12-08", "2026-12-15"} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "平面配置", DueOn: dueOn}, http.StatusCreated, nil)
+	}
 
 	for _, path := range paths {
 		if many := queriesOf(path); many != few[path] {

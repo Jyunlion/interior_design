@@ -93,6 +93,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
+import { designStepInput, designStepsDoneInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
@@ -927,6 +929,16 @@ export const materialsApi = {
     form.append('photo', file)
     return request<{ id: number }>('POST', '/material-photos', form)
   },
+}
+
+export const designStepsApi = {
+  schedule: (caseId: number) => request<DesignSchedule>('GET', `/cases/${caseId}/design-steps`),
+  start: (caseId: number, startOn: string) => request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/defaults`, designStepsStartInput({ startOn })),
+  add: (caseId: number, input: DesignStepInput) => request<DesignSchedule>('POST', `/cases/${caseId}/design-steps`, designStepInput(input)),
+  setDone: (caseId: number, stepIds: number[], done: boolean) =>
+    request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/done`, designStepsDoneInput({ stepIds, done })),
+  update: (id: number, input: DesignStepUpdateInput) => request<DesignSchedule>('PUT', `/design-steps/${id}`, designStepUpdateInput(input)),
+  remove: (id: number) => request<DesignSchedule>('DELETE', `/design-steps/${id}`),
 }
 
 export function materialPhotoUrl(id: number): string {

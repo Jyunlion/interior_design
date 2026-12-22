@@ -184,3 +184,8 @@ import type { SelectionChangeOrderInput, SelectionPriceSettledInput, SelectionRe
 export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
 export const selectionChangeOrderInput = only<SelectionChangeOrderInput>({ selectionIds: true })
 export const selectionPriceSettledInput = only<SelectionPriceSettledInput>({ selectionIds: true, settled: true })
+import type { DesignStepInput, DesignStepsDoneInput, DesignStepsStartInput, DesignStepUpdateInput } from './types.ts'
+export const designStepsStartInput = only<DesignStepsStartInput>({ startOn: true })
+export const designStepInput = only<DesignStepInput>({ name: true, dueOn: true, kind: true, done: true })
+export const designStepUpdateInput = only<DesignStepUpdateInput>({ name: true, dueOn: true, shiftLater: true })
+export const designStepsDoneInput = only<DesignStepsDoneInput>({ stepIds: true, done: true })

@@ -73,6 +73,7 @@ type CaseLead struct {
 	DraftProposalID  int64
 	DraftAgreementID int64
 	NextAppointment  *LeadAppointment
+	NextDesignStepOn string
 }
 
 type PausedLead struct {
@@ -190,7 +191,8 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
 		   COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
-		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1)
+		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
+		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND ds.done_at IS NULL), '')
 		 FROM cases c WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
 		[]any{clientLeadLinks, today, today, ClientRequestReceived, ProposalDraft, DesignAgreementDraft, today},
 		func(row rowScanner) error {
@@ -206,7 +208,7 @@ func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var movedAt, proposals, agreements string
 	var quote, appointment sql.NullString
 	if err := row.Scan(&lead.ID, &lead.Name, &lead.ClientName, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.Measured, &lead.OpenRequests,
-		&quote, &proposals, &agreements, &lead.DraftProposalID, &lead.DraftAgreementID, &appointment); err != nil {
+		&quote, &proposals, &agreements, &lead.DraftProposalID, &lead.DraftAgreementID, &appointment, &lead.NextDesignStepOn); err != nil {
 		return CaseLead{}, err
 	}
 	lead.MovedAt = mustParseTime(movedAt)
