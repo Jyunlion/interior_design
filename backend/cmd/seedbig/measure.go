@@ -228,6 +228,7 @@ func benchPaths(t benchTargets) []string {
 		"/api/payables/due",
 		"/api/overpayments",
 		"/api/material-orders",
+		"/api/materials",
 		"/api/task-snoozes",
 		"/api/calendar/" + t.calendarToken + ".ics",
 		"/api/export",

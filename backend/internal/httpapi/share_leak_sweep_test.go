@@ -73,6 +73,10 @@ const (
 	canaryCrewCHandoff  leakCanary = "crew C handoff note"
 	canaryOtherHandoff  leakCanary = "other case handoff note"
 	canaryCrewCRework   leakCanary = "crew C rework note"
+	canaryLibraryVendor leakCanary = "library material vendor"
+	canaryLibraryPhone  leakCanary = "library material vendor contact"
+	canaryLibraryPrice  leakCanary = "library material price"
+	canaryLibraryNote   leakCanary = "library material note"
 	canaryProposal      leakCanary = "design proposal content"
 	canaryProposalNote  leakCanary = "design proposal designer note"
 )
@@ -160,6 +164,19 @@ func (seed *leakSweepSeed) link(kind store.ShareKind, token string) {
 	seed.tokens[token] = kind
 }
 
+func (tc *testClient) seedSelectionFromLibrary(caseID int64, value func(leakCanary) string) {
+	tc.t.Helper()
+	price, err := strconv.ParseInt(value(canaryLibraryPrice), 10, 64)
+	if err != nil {
+		tc.t.Fatal(err)
+	}
+	material := tc.newMaterial(store.MaterialInput{Trade: "水電", Name: "浴室燈", Spec: "嵌燈 9.5cm 4000K", Vendor: value(canaryLibraryVendor),
+		VendorContact: value(canaryLibraryPhone), Price: price, Unit: "盞", Note: value(canaryLibraryNote)})
+	prefilled := tc.selectionFromMaterial(caseID, material.ID)
+	prefilled.Location = "客浴"
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), prefilled, http.StatusCreated, nil)
+}
+
 func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.t.Helper()
 	sigDataURL, _ := signaturePNG(tc.t)
@@ -190,8 +207,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCaseBudget:   "2468013",
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
-			canaryCrewCRework: "CREWCREWORKCANARY",
-			canaryProposal:    "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
+			canaryCrewCRework:   "CREWCREWORKCANARY",
+			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY",
+			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -250,6 +268,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	sitePhoto := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除完成", PhotoIDs: []int64{sitePhoto.ID}}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客廳", Item: "地板", Spec: "超耐磨木地板"}, http.StatusCreated, nil)
+	tc.seedSelectionFromLibrary(caseID, value)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "水電驗收", Place: "現場"}, http.StatusCreated, &appointment)
 	seed.appointmentID = appointment.ID

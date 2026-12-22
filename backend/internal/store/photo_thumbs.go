@@ -33,6 +33,14 @@ func thumbName(fileName string) string {
 	return fileName + thumbSuffix
 }
 
+func withThumbs(fileNames []string) []string {
+	files := make([]string, 0, 2*len(fileNames))
+	for _, name := range fileNames {
+		files = append(files, name, thumbName(name))
+	}
+	return files
+}
+
 func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
 	reader, size, err := s.openServableBlob(ctx, thumbName(photo.fileName))
 	if err == nil {

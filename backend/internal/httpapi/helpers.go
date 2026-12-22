@@ -339,6 +339,13 @@ var messages = map[string]string{
 	"carrier must be a mobile barcode like /ABC1234": "手機條碼載具是「/」加 7 碼英數字，例：/ABC1234",
 	"unknown invoice buyer type":                     "請選擇個人或公司",
 
+	"material name is required":           "請填寫材料名稱",
+	"material price must not be negative": "參考價不可為負數",
+	"material text is too long":           "文字太長：名稱最多 60 字、型號 200 字、廠商 50 字、聯絡方式 100 字、備註 500 字",
+	"too many material photos":            "一項材料最多 10 張照片",
+	"material photo is missing":           "找不到這張照片，請移除後重新上傳",
+	"material already exists":             "材料庫已經有同廠商、同型號的這項材料",
+
 	"handover item name is required":          "請填寫要交給業主的品項",
 	"handover item name is too long":          "品項名稱最多 50 字",
 	"handover item note is too long":          "備註最多 200 字",

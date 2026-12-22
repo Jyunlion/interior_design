@@ -410,7 +410,7 @@ func dropUnkeptIntakePhotos(ctx context.Context, tx *Tx, intakeID int64) ([]stri
 func (s *Store) deleteBlobs(ctx context.Context, names []string) {
 	for _, name := range names {
 		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete intake photo file", "file", name, "error", err)
+			slog.Warn("delete photo file", "file", name, "error", err)
 		}
 	}
 }
