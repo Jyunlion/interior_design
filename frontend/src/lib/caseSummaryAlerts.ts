@@ -1,0 +1,421 @@
+import type { Case, CaseSummary } from '../api/types.ts'
+import { caseStage, waitingClientAnchor } from './attention.ts'
+import type { CaseAlert } from './caseAlerts.ts'
+import type { CaseTabKey, QuoteView } from './caseTabs.ts'
+import { crewClaimsAnchor } from './crewClaims.ts'
+import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
+import { crewRequestsAnchor } from './crewRequests.ts'
+import { delayRiskSummary } from './delayRisk.ts'
+import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
+import { todayInTaipei } from './format.ts'
+import { permitNotice } from './permit.ts'
+import { finishOverdueDays } from './plannedDates.ts'
+import { addDays, formatDay } from './schedule.ts'
+import { dueSelectionTitle } from './selectionOrders.ts'
+import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
+import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
+import { caseTodosAnchor } from './todos.ts'
+import { warrantyCheckinAnchor } from './warranty.ts'
+
+type AlertSource = (caseData: Case, today: string) => CaseAlert[]
+
+type NotOnCasePage = { notOnCasePage: string }
+
+function onlyWhen(shown: unknown, alert: () => CaseAlert): CaseAlert[] {
+  return shown ? [alert()] : []
+}
+
+function crewSoon(startsOn: string, today: string): boolean {
+  return startsOn <= addDays(today, 1)
+}
+
+function pathTarget(caseId: number, path: string): CaseAlert['opens'] {
+  const [, tab] = path.match(new RegExp(`^/cases/${caseId}\\?tab=([a-z-]+)$`)) ?? []
+  return tab ? ({ tab } as CaseAlert['opens']) : { to: path }
+}
+
+function countedAlert(focus: TodayFocus, extra: Partial<CaseAlert> = {}): AlertSource {
+  return (caseData, today) =>
+    onlyWhen(focusCounts[focus](caseData.summary) > 0, () => ({
+      key: focus,
+      title: focusReason(caseData, focus, today),
+      opens: pathTarget(caseData.id, focusPath(caseData, focus)),
+      like: focus,
+      ...extra,
+    }))
+}
+
+function billingReadyAlert({ summary }: Case): CaseAlert[] {
+  const retention = summary.retentionDue ?? 0
+  const count = (summary.billingReady ?? 0) + retention
+  return onlyWhen(count, () => ({
+    key: 'billingReady',
+    title: count === retention ? `保留款可以請款了 ${count} 筆` : `可以請款 ${count} 期`,
+    note: count > retention && retention > 0 ? `含保留款 ${retention} 筆` : undefined,
+    opens: { tab: 'payments' },
+    like: 'billing',
+    money: true,
+  }))
+}
+
+function overduePaymentsAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.overduePaymentsCount, () => ({
+    key: 'overduePayments',
+    title: `請款逾期未付 ${summary.overduePaymentsCount} 筆`,
+    opens: { tab: 'payments' },
+    like: 'billing',
+    overdue: true,
+    timing: '已逾期',
+    money: true,
+  }))
+}
+
+function payablesAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.payablesDue, () => ({
+    key: 'payables',
+    title: `該付款 ${summary.payablesDue} 筆`,
+    amount: summary.payablesDueAmount,
+    opens: { tab: 'expenses' },
+    like: 'payables',
+    dueOn: summary.payablesDueOn,
+    money: true,
+  }))
+}
+
+function overpaymentAlert({ id, summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.overpaymentDue, () => ({
+    key: 'overpayment',
+    title: overpaymentLabel(summary.overpaymentDue ?? 0),
+    opens: { to: clientRefundsPath(id) },
+    like: 'overpayments',
+    timing: '記錄退款',
+    money: true,
+  }))
+}
+
+function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
+  const onQuote = summary.openQuoteQuestions ?? 0
+  const onAgreement = summary.openAgreementQuestions ?? 0
+  const asked: [string, number, CaseTabKey | QuoteView][] = [
+    ['業主對報價單的提問', onQuote, 'quotes'],
+    ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement), 'changes'],
+  ]
+  return asked
+    .filter(([, count]) => count > 0)
+    .map(([label, count, tab]) => ({ key: `clientRequests-${tab}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
+}
+
+function clientReplyAlerts({ summary }: Case): CaseAlert[] {
+  const transfers = summary.pendingTransferReports ?? 0
+  return [
+    ...onlyWhen(transfers, () => ({
+      key: 'transfers',
+      title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
+      opens: { tab: 'payments' },
+      like: 'billing',
+      money: true,
+    })),
+    ...clientRequestAlerts(summary),
+    ...onlyWhen(summary.appointmentRequests, () => ({
+      key: 'appointmentRequests',
+      title: `業主想改到場時間 ${summary.appointmentRequests} 個`,
+      opens: { tab: 'schedule' },
+      like: 'clientReplies',
+      timing: '等你回覆',
+    })),
+  ]
+}
+
+function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
+  const unseen = summary.unseenDrawings ?? []
+  if (unseen.length === 0) {
+    return []
+  }
+  const soonest = unseen.map((drawing) => drawing.startsOn).sort()[0]
+  const working = soonest <= today
+  return [
+    {
+      key: 'drawingUpdates',
+      title: `${focusLabels.drawingUpdates} ${unseenCrewCount(summary)} 組`,
+      note: unseenDrawingText(unseen),
+      opens: { to: drawingUpdatesPath(id, unseen) },
+      like: 'drawingUpdates',
+      dueOn: working ? today : soonest,
+      timing: working ? '施工中' : `${formatDay(soonest)}進場`,
+      onSite: crewSoon(soonest, today),
+    },
+  ]
+}
+
+function enteringText(startsOn: string, today: string): string | undefined {
+  if (startsOn <= today) {
+    return '今天進場'
+  }
+  return crewSoon(startsOn, today) ? '明天進場' : undefined
+}
+
+function readinessAlert({ id, summary }: Case, today: string): CaseAlert[] {
+  const crews = casePageReadiness(summary, today)
+  return onlyWhen(crews.length, () => ({
+    key: 'crewReadiness',
+    title: focusLabels.crewReadiness,
+    note: readinessDetail(crews),
+    opens: { to: readinessPath(id, crews) },
+    like: 'crewReadiness',
+    dueOn: crews[0].startsOn,
+    timing: enteringText(crews[0].startsOn, today),
+    onSite: crewSoon(crews[0].startsOn, today),
+  }))
+}
+
+function delayRiskAlert(caseData: Case): CaseAlert[] {
+  const risks = caseData.summary.delayRisks ?? []
+  const deadlines = risks.map((risk) => (risk.kind === 'unreported' ? risk.endsOn : risk.finishOn) ?? '').filter(Boolean)
+  return onlyWhen(risks.length, () => ({
+    key: 'delayRisk',
+    title: focusLabels.delayRisk,
+    note: delayRiskSummary(risks),
+    opens: { to: focusPath(caseData, 'delayRisk') },
+    like: 'delayRisk',
+    dueOn: deadlines.sort()[0],
+    onSite: risks.some((risk) => risk.kind === 'unreported'),
+  }))
+}
+
+function selectionOrderAlert(caseData: Case, today: string): CaseAlert[] {
+  const due = caseData.summary.selectionsToOrder ?? []
+  if (due.length === 0) {
+    return []
+  }
+  const [{ orderBy, trade, crewStartsOn }] = due
+  return [
+    {
+      key: 'selectionsToOrder',
+      title: dueSelectionTitle(due),
+      note: orderBy ? '最晚下訂日' : '還沒填交期',
+      opens: { to: focusPath(caseData, 'selectionsToOrder') },
+      like: 'selectionsToOrder',
+      dueOn: orderBy || undefined,
+      timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
+      onSite: crewSoon(crewStartsOn, today),
+    },
+  ]
+}
+
+function materialOrdersAlert(caseData: Case, today: string): CaseAlert[] {
+  const late = (caseData.summary.materialOrdersOverdue ?? 0) > 0
+  return countedAlert('materialOrders', late ? { overdue: true, timing: '' } : {})(caseData, today)
+}
+
+function unpaidLaborAlert(caseData: Case): CaseAlert[] {
+  const { summary } = caseData
+  return onlyWhen(summary.unpaidLabor, () => ({
+    key: 'unpaidLabor',
+    title: `${focusLabels.unpaidLabor} ${summary.unpaidLabor} 位`,
+    amount: summary.unpaidLaborAmount,
+    opens: pathTarget(caseData.id, focusPath(caseData, 'unpaidLabor')),
+    like: 'unpaidLabor',
+    money: true,
+  }))
+}
+
+function crewClaimsAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.pendingCrewClaims, () => ({
+    key: 'crewClaims',
+    title: `師傅請款 ${summary.pendingCrewClaims} 筆`,
+    opens: { section: crewClaimsAnchor },
+    like: 'crewClaims',
+    timing: '待核對',
+    money: true,
+    until: crewClaimsAnchor,
+  }))
+}
+
+function designStepAlerts({ summary }: Case): CaseAlert[] {
+  return (summary.designStepsDue ?? []).map((step) => ({
+    key: `design-step-${step.dueOn}-${step.name}`,
+    title: `設計時程：${step.name}`,
+    opens: { tab: 'design-steps' },
+    like: 'designSteps',
+    dueOn: step.dueOn,
+    line: { kind: 'design-step', all: '設計時程', name: `設計時程：${step.name}`, short: step.name, detail: '' },
+  }))
+}
+
+function warrantyAlerts({ warranty }: Case): CaseAlert[] {
+  return warranty?.status === 'expiring'
+    ? [
+        {
+          key: 'warranty',
+          title: '保固快到期，邀業主檢查',
+          opens: { section: warrantyCheckinAnchor },
+          like: 'warrantyCheckin',
+          dueOn: warranty.endsOn,
+          timing: warranty.daysLeft === 0 ? '今天' : `剩 ${warranty.daysLeft} 天`,
+        },
+      ]
+    : []
+}
+
+function invoiceAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.invoiceReady, () => ({
+    key: 'invoiceReady',
+    title: `可以開發票了 ${summary.invoiceReady} 筆收款`,
+    opens: { to: '/money#uninvoiced' },
+    like: 'invoiceReady',
+  }))
+}
+
+function waitingClientAlert(focus: TodayFocus): AlertSource {
+  return ({ summary }) => onlyWhen(focusCounts[focus](summary), () => ({ ...waitingClientRow(summary), like: focus }))
+}
+
+function waitingClientRow(summary: CaseSummary): CaseAlert {
+  const waiting = summary.clientTodos ?? 0
+  const unsent = summary.unsentShares ?? 0
+  const reminds = remindCount(summary) + drawingRemindCount(summary)
+  const overdue = summary.overdueClientTodos ?? 0
+  return {
+    key: 'waitingClient',
+    title: waiting > 0 || unsent === 0 ? `等業主處理 ${Math.max(waiting, reminds)} 件` : `連結還沒傳給業主 ${unsent} 份`,
+    note: [reminds > 0 && `該提醒 ${reminds} 件`, waiting > 0 && unsent > 0 && `${unsent} 份連結還沒傳`].filter(Boolean).join('・') || undefined,
+    opens: { section: waitingClientAnchor },
+    overdue: overdue > 0,
+    timing: overdue > 0 ? `${overdue} 件逾期` : undefined,
+    until: waitingClientAnchor,
+  }
+}
+
+export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
+  crewIssuesWaiting: countedAlert('crewIssuesWaiting', { standstill: true }),
+  crewChangeDrafts: countedAlert('crewChangeDrafts', { standstill: true }),
+  crewResults: countedAlert('crewResults', { standstill: true }),
+  delayRisk: delayRiskAlert,
+  payables: payablesAlert,
+  billing: billingReadyAlert,
+  overpayments: overpaymentAlert,
+  crewIssues: countedAlert('crewIssues', { onSite: true }),
+  drawingUpdates: drawingUpdateAlert,
+  crewReadiness: readinessAlert,
+  selectionsToOrder: selectionOrderAlert,
+  unsentShares: waitingClientAlert('unsentShares'),
+  remind: waitingClientAlert('remind'),
+  drawings: waitingClientAlert('drawings'),
+  selectionsToRedo: countedAlert('selectionsToRedo'),
+  selectionsToPrice: countedAlert('selectionsToPrice'),
+  changeDrafts: countedAlert('changeDrafts'),
+  designSteps: designStepAlerts,
+  leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },
+  clientItems: waitingClientAlert('clientItems'),
+  materialOrders: materialOrdersAlert,
+  crewClaims: crewClaimsAlert,
+  crewDone: countedAlert('crewDone'),
+  unpaidLabor: unpaidLaborAlert,
+  clientReplies: clientReplyAlerts,
+  stopNotice: { notOnCasePage: '停工公告一次通知所有案件，在公告頁處理；案件頁的停工日另有一列' },
+  resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
+  warrantyCheckin: warrantyAlerts,
+  crewInsurance: countedAlert('crewInsurance'),
+  feedback: countedAlert('feedback'),
+  invoiceReady: invoiceAlert,
+}
+
+function otherWaitingAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.clientTodos, () => waitingClientRow(summary))
+}
+
+function crewRequestsAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.openCrewRequests, () => ({
+    key: 'crewRequests',
+    title: `師傅要的東西 ${summary.openCrewRequests} 項`,
+    opens: { section: crewRequestsAnchor },
+    like: 'crewReadiness',
+    until: crewRequestsAnchor,
+  }))
+}
+
+function overdueTodosAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.overdueTodos, () => ({
+    key: 'overdueTodos',
+    title: `待辦 ${summary.overdueTodos} 件`,
+    opens: { section: caseTodosAnchor },
+    overdue: true,
+    timing: '已逾期',
+    until: caseTodosAnchor,
+  }))
+}
+
+function repairAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.openRepairs, () => ({ key: 'repairs', title: `業主報修 ${summary.openRepairs} 項`, opens: { tab: 'punch' } }))
+}
+
+function punchAlert({ summary }: Case): CaseAlert[] {
+  return onlyWhen(summary.openPunchItems, () => ({ key: 'punch', title: `驗收缺失 ${summary.openPunchItems} 項`, opens: { tab: 'punch' } }))
+}
+
+function lateFinishAlert(caseData: Case, today: string): CaseAlert[] {
+  const late = finishOverdueDays(caseData, today) > 0 && !caseData.summary.delayRisks?.length
+  return onlyWhen(late, () => ({ key: 'lateFinish', title: '超過預計完工日', opens: { tab: 'schedule' }, dueOn: caseData.finishOn }))
+}
+
+function crewReportsAlert({ summary }: Case): CaseAlert[] {
+  const listedAsRisk = (summary.delayRisks ?? []).some((risk) => risk.kind === 'unreported')
+  return onlyWhen(summary.overdueCrewReports && !listedAsRisk, () => ({
+    key: 'crewReports',
+    title: `師傅沒回報完工 ${summary.overdueCrewReports} 組`,
+    opens: { tab: 'schedule' },
+    onSite: true,
+  }))
+}
+
+function depositAlerts({ summary }: Case): CaseAlert[] {
+  return [
+    ...onlyWhen(summary.overdueDeposits, () => ({
+      key: 'overdueDeposits',
+      title: `押金到期未退 ${summary.overdueDeposits} 筆`,
+      opens: { tab: 'deposits' },
+      overdue: true,
+      timing: '已逾期',
+      money: true,
+    })),
+    ...onlyWhen(summary.depositsMissingRefundDate, () => ({
+      key: 'depositDates',
+      title: `押金未填退還日 ${summary.depositsMissingRefundDate} 筆`,
+      opens: { tab: 'deposits' },
+    })),
+  ]
+}
+
+function permitAlert(caseData: Case): CaseAlert[] {
+  const stage = caseStage(caseData)
+  const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
+  return caseData.needsPermit && notice.warning ? [{ key: 'permit', title: notice.text, opens: { to: `/cases/${caseData.id}/edit` }, timing: '更新進度' }] : []
+}
+
+function changeTotalAlert({ summary }: Case): CaseAlert[] {
+  return summary.changeOrderWarning
+    ? [{ key: 'changeTotal', title: '追加減已超過原報價 20%', note: '依定型化契約草案需業主另行同意，建議與業主確認預算。', opens: { tab: 'changes' } }]
+    : []
+}
+
+const caseOnlyAlerts: readonly AlertSource[] = [
+  overduePaymentsAlert,
+  otherWaitingAlert,
+  crewRequestsAlert,
+  overdueTodosAlert,
+  repairAlert,
+  punchAlert,
+  lateFinishAlert,
+  crewReportsAlert,
+  depositAlerts,
+  permitAlert,
+  changeTotalAlert,
+]
+
+const summarySources: readonly AlertSource[] = [...Object.values(homeTaskAlerts).filter((source) => typeof source === 'function'), ...caseOnlyAlerts]
+
+export function caseSummaryAlerts(caseData: Case, today = todayInTaipei()): CaseAlert[] {
+  const alerts = summarySources.flatMap((source) => source(caseData, today)).filter((alert) => !caseData.archivedAt || !alert.until)
+  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index)
+}

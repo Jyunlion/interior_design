@@ -19,6 +19,7 @@ import type {
   Crew,
   CrewLastPay,
   CaseCrewAssignment,
+  CoverHold,
   CrewAssignment,
   CrewAssignmentInput,
   CrewContact,
@@ -93,8 +94,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { designStepInput, designStepsDoneInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
-import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput } from './types.ts'
+import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
@@ -571,7 +572,7 @@ export const api = {
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
-  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; drawings?: string[] }>('POST', `/schedule/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; drawings?: string[]; coverHolds?: CoverHold[] }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
@@ -968,7 +969,10 @@ export const designStepsApi = {
   setDone: (caseId: number, stepIds: number[], done: boolean) =>
     request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/done`, designStepsDoneInput({ stepIds, done })),
   update: (id: number, input: DesignStepUpdateInput) => request<DesignSchedule>('PUT', `/design-steps/${id}`, designStepUpdateInput(input)),
+  skip: (id: number, skipped: boolean) => request<DesignSchedule>('POST', `/design-steps/${id}/skip`, designStepSkipInput({ skipped })),
   remove: (id: number) => request<DesignSchedule>('DELETE', `/design-steps/${id}`),
+  acknowledgeDates: (token: string, dates: SeenDesignDate[]) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/design-dates-seen`, designDatesSeenInput({ dates })),
 }
 
 export function materialPhotoUrl(id: number): string {

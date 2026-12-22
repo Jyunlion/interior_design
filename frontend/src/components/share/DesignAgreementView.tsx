@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format.ts'
+import { formatDate, formatDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import DesignAgreementSheet from '../DesignAgreementSheet.tsx'
@@ -74,7 +74,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
         </div>
       )}
       <DesignAgreementSheet agreement={agreement} />
-      {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
+      {billedBefore > 0 && <p className="notice">前一版已請款 {unbrokenMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {awaiting && !expired && (
         <ConfirmForm

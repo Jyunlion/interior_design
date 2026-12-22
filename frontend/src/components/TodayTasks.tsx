@@ -4,7 +4,7 @@ import { api, leadApi } from '../api/client.ts'
 import type { Case, OpenOverpayment, Payable, StaleLead, StopNotice, TaskSnooze } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatSnoozeDate, snoozeFingerprint, snoozeOptions, splitSnoozed } from '../lib/taskSnooze.ts'
-import { todayTasks, type TodayFocus, type TodayTask } from '../lib/todayTasks.ts'
+import { todayTaskRowId, todayTasks, type TodayFocus, type TodayTask } from '../lib/todayTasks.ts'
 
 type Props = {
   cases: Case[]
@@ -129,6 +129,7 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
               </Link>
             ) : (
               <button
+                id={task.focus && todayTaskRowId(task.focus)}
                 type="button"
                 className={`list__button${focus === task.focus ? ' today-tasks__active' : ''}`}
                 aria-pressed={focus === task.focus}

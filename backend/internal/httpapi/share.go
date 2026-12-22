@@ -56,7 +56,9 @@ type shareProgress struct {
 
 	DesignAgreement *shareSignedAgreement `json:"designAgreement,omitempty"`
 
-	DesignSteps []shareDesignStep `json:"designSteps,omitempty"`
+	DesignSteps       []shareDesignStep       `json:"designSteps,omitempty"`
+	OpenDesignSteps   []shareDesignStep       `json:"openDesignSteps,omitempty"`
+	DesignDateChanges []shareDesignDateChange `json:"designDateChanges,omitempty"`
 
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
@@ -175,6 +177,7 @@ type shareCrew struct {
 	Handoff      *shareOwnHandoff             `json:"handoff"`
 	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
 	PhotoItems   []shareCrewPhotoItem         `json:"photoItems"`
+	CoverHolds   []store.CoverHold            `json:"coverHolds,omitempty"`
 	store.CrewDoneReview
 }
 
@@ -539,7 +542,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
-		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), CrewDoneReview: assignment.CrewDoneReview,
+		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
 
@@ -652,9 +655,13 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	todos = withFeedbackTodo(todos, feedback)
-	designSteps, err := a.store.ClientDesignSteps(ctx, caseID)
+	design, err := a.store.ClientDesignSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
+	}
+	designSteps, openDesignSteps := shareDesignSteps(design.Steps), []shareDesignStep(nil)
+	if design.Started {
+		designSteps, openDesignSteps = nil, designSteps
 	}
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {
@@ -662,7 +669,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: shareDesignSteps(designSteps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -722,6 +729,9 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.UnseenDrawings = nil
 	summary.CrewDoneToConfirm = 0
 	summary.DesignStepsDue = nil
+	summary.PayablesDue = 0
+	summary.PayablesDueAmount = 0
+	summary.PayablesDueOn = ""
 	return summary
 }
 

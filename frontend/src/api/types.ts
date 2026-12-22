@@ -120,6 +120,9 @@ export type CaseSummary = {
   selectionsToPrice?: number
   selectionsToOrder?: DueSelectionOrder[]
   unsentShares?: number
+  payablesDue?: number
+  payablesDueAmount?: number
+  payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
 }
 
@@ -427,7 +430,7 @@ export type PaymentMilestone = {
   remindCount?: number
 }
 
-export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed'
+export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed' | 'agreement_signed'
 
 export type TradeTriggerKind = 'trade_start' | 'trade_done'
 
@@ -825,6 +828,8 @@ export type ShareView = {
     proposals?: ShareAgreedProposal[]
     designAgreement?: ShareSignedDesignAgreement
     designSteps?: ShareDesignStep[]
+    openDesignSteps?: ShareDesignStep[]
+    designDateChanges?: DesignDateChange[]
   }
   handover?: Handover
   acceptance?: {
@@ -889,7 +894,12 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  coverHolds?: CoverHold[]
 }
+
+export type CoverHold = { trade: string; names: string[] }
+
+export type MissingPhotoItem = { id: number; name: string }
 
 export type ShareCrewPhotoItem = {
   id: number
@@ -1215,6 +1225,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   rework?: CrewRework | null
   openPunchItems?: number
   photoItems?: CrewPhotoItem[]
+  coverHolds?: CoverHold[]
   photosMissingReason?: string
 }
 
@@ -1227,6 +1238,9 @@ export type NextTradeNotice = {
   startsOn: string
   doneTrade: string
   doneOn: string
+  doneAssignmentId?: number
+  doneCrewName?: string
+  photosMissing?: MissingPhotoItem[]
 }
 
 export type CaseCrewAssignment = ScheduledCrew & {
@@ -1329,7 +1343,7 @@ export type BillingReadyMilestone = {
   name: string
   amount: number
   metOn: string
-  triggerKind: TradeTriggerKind | 'accepted' | 'quote_confirmed'
+  triggerKind: TradeTriggerKind | 'accepted' | 'quote_confirmed' | 'agreement_signed'
   trade?: string
 }
 
@@ -3079,7 +3093,10 @@ export type DesignStep = {
   dueOn: string
   changedFrom?: string
   doneAt: string | null
+  skippedAt?: string
   proof?: DesignStepProof
+  unseenChangeFrom?: string
+  changeSeenAt?: string
   createdAt: string
 }
 
@@ -3093,6 +3110,14 @@ export type DesignSchedule = {
 export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>
 
 export type ShareDesignStep = { name: string; dueOn: string; changedFrom?: string; done: boolean }
+
+export type DesignDateChange = { stepId: number; name: string; from: string; dueOn: string }
+
+export type SeenDesignDate = { stepId: number; dueOn: string }
+
+export type DesignDatesSeenInput = { dates: SeenDesignDate[] }
+
+export type DesignStepSkipInput = { skipped: boolean }
 
 export type DesignStepsStartInput = { startOn: string }
 

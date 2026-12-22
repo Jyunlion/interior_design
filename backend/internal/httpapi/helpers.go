@@ -53,6 +53,8 @@ var messages = map[string]string{
 	"design step name is too long":                            "步驟名稱最多 30 字",
 	"unknown design step kind":                                "請重新整理後再新增步驟",
 	"too many design steps":                                   "設計步驟最多 20 項",
+	"choose the design dates the client saw":                  "請重新整理後再按一次",
+	"the design dates changed again":                          "日期剛又調整過，請看新的日期",
 	"choose design steps to mark":                             "請選要標記的步驟",
 	"this case already has a design schedule":                 "這個案件已經有設計時程，請重新整理",
 	"unknown design fee mode":                                 "設計費要選「每坪單價」或「總價」",

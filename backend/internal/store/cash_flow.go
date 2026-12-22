@@ -271,7 +271,7 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 			switch {
 			case m.readyOn != "":
 				items = append(items, readyMilestoneReceipt(m, window))
-				if !m.isRetention() {
+				if m.kind == MilestoneConstruction && !m.isRetention() {
 					plan = append(plan, m)
 				}
 			case m.kind == MilestoneConstruction && !m.isRetention():

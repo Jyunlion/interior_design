@@ -53,35 +53,42 @@ type BillingReadyMilestone struct {
 	Trade       string                    `json:"trade,omitempty"`
 }
 
+const firstAgreementInstallment = `(SELECT f.id FROM payment_milestones f JOIN design_agreements fa ON fa.id = f.design_agreement_id
+   WHERE f.case_id = m.case_id AND f.design_agreement_id = m.design_agreement_id
+     AND f.name IN (CAST(fa.installments AS json)->0->>'name', (CAST(fa.installments AS json)->0->>'name') || '` + domain.InstallmentRemainderSuffix + `')
+   ORDER BY f.position, f.id LIMIT 1)`
+
 const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + installmentLabel + `, m.amount,
-	CASE WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
-	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at,
+	CASE WHEN m.kind = '` + string(MilestoneDesign) + `' THEN '` + string(domain.BillingTriggerAgreementSigned) + `' WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
+	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at, da.confirmed_at,
 	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
  LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'startsOn', a.starts_on, 'endsOn', a.ends_on)) AS TEXT) AS crews
    FROM crew_assignments a WHERE a.case_id = m.case_id) t ON m.trigger_kind IN ('trade_done', 'trade_start')
  LEFT JOIN LATERAL (SELECT MIN(cq.confirmed_at) AS confirmed_at FROM quotes cq WHERE cq.case_id = m.case_id AND cq.status = ?) q ON m.trigger_kind = ''
- WHERE m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
+ LEFT JOIN design_agreements da ON da.id = m.design_agreement_id
+ WHERE ((m.kind = '` + string(MilestoneDesign) + `' AND m.requested_at IS NULL AND m.paid_at IS NULL AND da.confirmed_at IS NOT NULL AND m.id = ` + firstAgreementInstallment + `)
+  OR (m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
    AND m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
-   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL))))`
+   AND NOT EXISTS (SELECT 1 FROM payment_milestones b WHERE b.case_id = m.case_id AND b.kind = m.kind AND (b.requested_at IS NOT NULL OR b.paid_at IS NOT NULL))))))`
 
 func triggeredMilestones(ctx context.Context, q queryer, today string, filter string, args ...any) ([]triggeredMilestone, error) {
 	result := []triggeredMilestone{}
 	queryArgs := append([]any{domain.BillingTriggerQuoteConfirmed, QuoteConfirmed, MilestoneConstruction}, args...)
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, queryArgs, func(row rowScanner) error {
 		var entry triggeredMilestone
-		var acceptedAt, confirmedAt sql.NullString
+		var acceptedAt, confirmedAt, agreedAt sql.NullString
 		var crews string
 		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
-			&entry.Open, &acceptedAt, &confirmedAt, &crews, &entry.Ordinal); err != nil {
+			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
 		progress, err := tradeProgress(entry.Trigger.Trade, crews)
 		if err != nil {
 			return err
 		}
-		moments := domain.CaseMoments{AcceptedAt: parseTime(acceptedAt), QuoteConfirmedAt: parseTime(confirmedAt)}
+		moments := domain.CaseMoments{AcceptedAt: parseTime(acceptedAt), QuoteConfirmedAt: parseTime(confirmedAt), AgreementSignedAt: parseTime(agreedAt)}
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && entry.Open

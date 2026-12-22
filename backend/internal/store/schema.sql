@@ -1323,3 +1323,6 @@ END $$;
 CREATE INDEX IF NOT EXISTS material_orders_selection ON material_orders (selection_id) WHERE selection_id IS NOT NULL;
 
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS percent_milli BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS skipped_at TEXT;
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS client_due_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS change_seen_at TEXT;

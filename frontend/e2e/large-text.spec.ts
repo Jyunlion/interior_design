@@ -1,11 +1,14 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
+import { brokenNumbers, collidingText } from './unbroken.ts'
 import { apiCall, designAgreementInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段一百二十三巷四十五弄六號十二樓之三'
 const widths = [360, 390]
+const quoteTotal = 3 * 3_600 + 10 * 85_333 + 1_234_567 + 12_345_678
 
-test('share pages stay inside the screen with large text on at 360 and 390', async ({ page, browser }) => {
+test('share pages stay inside the screen and keep numbers whole at 360 and 390', async ({ page, browser }) => {
+  test.slow()
   const suffix = uniqueSuffix()
   await logIn(page)
   const { caseId, shareToken: quoteToken } = await seedSentQuote(
@@ -13,7 +16,9 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
     `E2E 超長名稱的林宅全室裝修工程 ${suffix}`,
     [
       { trade: '水電', name: '廚房專用迴路與插座整體更新含壁面開槽', unit: '處', quantity: 3, unitPrice: 3600 },
-      { trade: '木作', name: '客廳造型天花板含間接照明', unit: '坪', quantity: 10, unitPrice: 8000 },
+      { trade: '木作', name: '客廳造型天花板含間接照明', unit: '坪', quantity: 10, unitPrice: 85333 },
+      { trade: '木作', name: '全室系統櫃與收納', unit: '式', quantity: 1, unitPrice: 1234567 },
+      { trade: '石材', name: '大理石地坪與電視牆', unit: '式', quantity: 1, unitPrice: 12345678 },
     ],
     { address },
   )
@@ -22,7 +27,7 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
   const order = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/change-orders`, {
     title: '拆除後發現給水管老舊需更換',
     reason: '更換給水管，主臥線板取消',
-    items: [{ trade: '水電', name: '更換老舊給水管含防水處理', unit: '式', quantityMilli: 1000, unitPrice: 12000, brandModel: '', note: '' }],
+    items: [{ trade: '水電', name: '更換老舊給水管含防水處理', unit: '式', quantityMilli: 1000, unitPrice: 12345678, brandModel: '', note: '' }],
     photoIds: [],
     extraDays: 2,
     replyDays: 3,
@@ -36,7 +41,7 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
     endsOn: taipeiDaysFromToday(3),
     note: '停車在後巷，請走側門進場並先通知管理室',
     sundayWork: true,
-    agreedPay: 65000,
+    agreedPay: 12345678,
     dayRate: null,
   })
   const crew = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
@@ -47,13 +52,38 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
   await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, designAgreementInput)
   const sentAgreement = await apiCall<{ shareToken: string }>(page, 'POST', `/design-agreements/${agreement.id}/send`)
 
-  const links = { 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  await apiCall(page, 'POST', `/cases/${caseId}/design-steps`, { name: '施工圖', dueOn: taipeiDaysFromToday(5), kind: 'drawings', done: false })
+  const planned = await apiCall<{ milestones: { id: number }[] }>(page, 'PUT', `/cases/${caseId}/payments`, {
+    milestones: [
+      { name: '簽約款', amount: 1234567 },
+      { name: '尾款', amount: quoteTotal - 1_234_567 },
+    ],
+  })
+  const [first, last] = planned.milestones
+  await apiCall(page, 'POST', `/payments/${first.id}/request`)
+  await apiCall(page, 'POST', `/payments/${first.id}/paid`, { paidAmount: 1000000, paidOn: taipeiToday(), receiptNo: '', method: 'transfer', accountLast5: '' })
+  const payment = await apiCall<{ shareToken: string }>(page, 'POST', `/payments/${last.id}/request`)
+  await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '主浴', item: '面盆龍頭', spec: '霧黑', note: '', trade: '水電', photoIds: [], priceDelta: 12345678 })
+  const selections = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/selections-link`)
+  await apiCall(page, 'POST', `/cases/${caseId}/expenses`, { spentOn: taipeiToday(), payee: `阿川${suffix}`, trade: '水電', amount: 12345678, note: '', photoIds: [], paid: false, paidOn: '' })
+  const statement = await apiCall<{ token: string }>(page, 'POST', `/crew-contacts/${contact.id}/statement-link`)
+  const settlement = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/settlement`)
+  const peer = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/peer-link`)
+
+  const links = { 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
   const { client, clientPage } = await openClient(browser)
+  await clientPage.route('**/api/share/*', async (route) => {
+    const response = await route.fetch()
+    const view = await response.json()
+    await route.fulfill({ response, json: { ...view, studio: { name: '林設計', phone: '0912-345-678', lineId: 'lin.design.studio', bankName: '台灣銀行', bankAccount: '012-345-678-901-23', accountName: '林設計', taxId: '12345678', address } } })
+  })
 
   for (const [name, token] of Object.entries(links)) {
     for (const width of widths) {
       await clientPage.setViewportSize({ width, height: 844 })
       await clientPage.goto(`/s/${token}`)
+      await expect(clientPage.locator('.studio-footer')).toBeVisible()
+      expect.soft(await brokenNumbers(clientPage), `${name} at ${width}, normal text`).toEqual([])
       const toggle = clientPage.getByRole('button', { name: '字放大' })
       await expect(toggle).toBeVisible()
       if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
@@ -65,10 +95,15 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
       const overflow = await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      expect(overflow, `${name} at ${width}`).toBeLessThanOrEqual(0)
+      expect.soft(overflow, `${name} at ${width}`).toBeLessThanOrEqual(0)
+      await clientPage.locator('details').evaluateAll((folds) => folds.forEach((fold) => fold.setAttribute('open', '')))
+      expect.soft(await brokenNumbers(clientPage), `${name} at ${width}`).toEqual([])
+      expect.soft(await collidingText(clientPage), `${name} at ${width}`).toEqual([])
+      await toggle.click()
     }
   }
 
+  await clientPage.getByRole('button', { name: '字放大' }).click()
   await clientPage.reload()
   await expect(clientPage.getByRole('button', { name: '字放大' })).toHaveAttribute('aria-pressed', 'true')
   await client.close()

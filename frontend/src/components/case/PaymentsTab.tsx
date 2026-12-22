@@ -128,7 +128,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const owedIndex = milestones.findIndex(partlyPaid)
   const owed = owedIndex >= 0 ? milestones[owedIndex] : undefined
   const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.id !== owed?.id && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
-  const billingReady = beforeConfirm ? [] : billingReadyMilestones(milestones)
+  const billingReady = [...billingReadyMilestones(payments?.designFees ?? []), ...(beforeConfirm ? [] : billingReadyMilestones(milestones))]
   const awaitingPayment = unpaidRequested(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
@@ -259,6 +259,30 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     <section className="stack">
       <ErrorText message={error} />
       {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
+      {(combinedOpen || billingReady.length >= 2) && (
+        <CombinedPaymentRequest
+          caseName={caseData.name}
+          clientName={caseData.clientName}
+          items={billingReady.map((m) => ({ milestoneId: m.id, name: m.name, amount: m.amount }))}
+          gate={studioGate}
+          onRequested={() => {
+            setCombinedOpen(true)
+            refresh()
+          }}
+          onDone={() => setCombinedOpen(false)}
+        />
+      )}
+      {billingReady.map((milestone) => (
+        <div key={milestone.id} className="notice notice--action" role="status">
+          <span>
+            {billingReadyLabel(milestone)}
+            {earlierUnpaidText(milestones, milestone.id) && <small className="billing-ready__unpaid">{earlierUnpaidText(milestones, milestone.id)}</small>}
+          </span>
+          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => guardedRequest(milestone.id)}>
+            請款 {formatMoney(milestone.amount)}
+          </button>
+        </div>
+      ))}
       {payments && (
         <DesignFees
           caseData={caseData}
@@ -282,33 +306,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           )}
         </div>
       )}
-      {(combinedOpen || billingReady.length >= 2) && (
-        <CombinedPaymentRequest
-          caseName={caseData.name}
-          clientName={caseData.clientName}
-          items={billingReady.map((m) => ({ milestoneId: m.id, name: m.name, amount: m.amount }))}
-          gate={studioGate}
-          onRequested={() => {
-            setCombinedOpen(true)
-            refresh()
-          }}
-          onDone={() => setCombinedOpen(false)}
-        />
-      )}
       {awaitingPayment.length >= 2 && (
         <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} onRecorded={refresh} />
       )}
-      {billingReady.map((milestone) => (
-        <div key={milestone.id} className="notice notice--action" role="status">
-          <span>
-            {billingReadyLabel(milestone)}
-            {earlierUnpaidText(milestones, milestone.id) && <small className="billing-ready__unpaid">{earlierUnpaidText(milestones, milestone.id)}</small>}
-          </span>
-          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => guardedRequest(milestone.id)}>
-            請款 {formatMoney(milestone.amount)}
-          </button>
-        </div>
-      ))}
       {milestones.length > 0 && !beforeConfirm && (
         <TapeMeasure total={caseData.summary.contractTotal} filled={netReceived(caseData.summary)} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}
@@ -920,7 +920,7 @@ function tradeChoice(kind: TradeTriggerKind, trade: string): string {
 }
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
-  if (!trigger || trigger.kind === '' || trigger.kind === 'quote_confirmed') {
+  if (!trigger || trigger.kind === '' || trigger.kind === 'quote_confirmed' || trigger.kind === 'agreement_signed') {
     return ''
   }
   return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')
@@ -1275,6 +1275,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {dismissed?.dismissedReport && dismissed.shareToken && (
           <div className="stack">
             <ShareActions
+              reveal
               token={dismissed.shareToken}
               message={dismissedReportMessage(caseData, dismissed, dismissed.dismissedReport)}
               title="回報已刪除，傳 LINE 告訴業主"
@@ -1362,7 +1363,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           </div>
         )}
         {received && receiptToken && (
-          <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
+          <ShareActions reveal token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
         {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
           <div className="button-row">

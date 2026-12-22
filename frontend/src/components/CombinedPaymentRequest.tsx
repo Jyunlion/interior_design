@@ -56,6 +56,7 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
       <div className="stack">
         <ErrorText message={error} />
         <ShareActions
+          reveal
           message={combinedPaymentMessage({ name: caseName, clientName }, requested)}
           title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
           lineLabel={`傳到 LINE：${requested.length} 期請款`}

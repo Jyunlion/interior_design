@@ -90,7 +90,7 @@ const (
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
 	canaryPriceDelta    leakCanary = "selection price difference"
 	canaryPickComment   leakCanary = "client comment on a selection"
-	canaryDesignStep    leakCanary = "design step after construction started"
+	canaryDesignStep    leakCanary = "design step after acceptance"
 	canaryCrewAPhotos   leakCanary = "crew A concealed photo list"
 	canaryCrewBPhotos   leakCanary = "crew B concealed photo list"
 	canaryPhotosReason  leakCanary = "crew C reason for missing photos"
@@ -108,8 +108,8 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "designStepsDue", "unseenDrawings", "revisionTrades", "needsCrewCheck",
-	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "revisionTrades", "needsCrewCheck",
+	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -158,7 +158,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
 			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB,
 		},
-		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck"},
+		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
 	},
 }

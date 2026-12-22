@@ -39,6 +39,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
         </p>
         {!statementToken && <p className="hint">還沒產生對帳連結，訊息不會附連結。</p>}
         <ShareActions
+          reveal
           token={statementToken || undefined}
           message={crewClaimsBatchReply(
             name,

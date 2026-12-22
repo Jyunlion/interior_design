@@ -2,9 +2,12 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { api, designStepsApi, errorMessage } from '../../api/client.ts'
 import type { Case, DesignSchedule, DesignStep } from '../../api/types.ts'
 import {
+  changeSeenText,
+  clientVisibleSteps,
   designerStepDate,
   designScheduleMessage,
   designStepProofLabels,
+  isOpenStep,
   laterOpenSteps,
   overdueSteps,
   suggestedSteps,
@@ -63,6 +66,7 @@ function SuggestedDone({ steps, busy, onConfirm }: { steps: DesignStep[]; busy: 
 
 function StepRow({ step, today, busy, onDone, onEdit }: { step: DesignStep; today: string; busy: boolean; onDone: (done: boolean) => void; onEdit: () => void }) {
   const late = !step.doneAt && step.dueOn < today
+  const seen = changeSeenText(step)
   return (
     <div className={`design-step${step.doneAt ? ' design-step--done' : ''}`}>
       <label className="design-step__check">
@@ -72,6 +76,7 @@ function StepRow({ step, today, busy, onDone, onEdit }: { step: DesignStep; toda
         <span className="group__main">
           <span className="design-step__name">{step.name}</span>
           <span className={late ? 'text-danger' : 'muted'}>{designerStepDate(step, today)}</span>
+          {seen && <span className={step.unseenChangeFrom ? 'design-step__seen text-warning' : 'design-step__seen'}>{seen}</span>}
         </span>
         <span className="design-step__edit">修改</span>
       </button>
@@ -79,9 +84,32 @@ function StepRow({ step, today, busy, onDone, onEdit }: { step: DesignStep; toda
   )
 }
 
+function SkippedRow({ step, busy, onRestore }: { step: DesignStep; busy: boolean; onRestore: () => void }) {
+  return (
+    <div className="design-step design-step--skipped">
+      <span className="group__main">
+        <span className="design-step__name">{step.name}</span>
+        <span className="muted">不需要</span>
+      </span>
+      <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`恢復${step.name}`} onClick={onRestore}>
+        恢復
+      </button>
+    </div>
+  )
+}
+
+function startedText(accepted: boolean, openCount: number): string {
+  if (accepted) {
+    return '已經驗收，業主不再看到設計時程，也不會再提醒你。'
+  }
+  return openCount > 0
+    ? '已經開工，沒做完的步驟仍會顯示在業主的施工進度下方，也會繼續提醒你。做完就勾選，用不到的點開按「不需要」。'
+    : '已經開工，設計步驟都處理完了，業主的進度連結只看施工進度。'
+}
+
 function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseData: Case; schedule: DesignSchedule; today: string; onToken: (token: string) => void; onError: (failure: unknown) => void }) {
   const [open, setOpen] = useState(false)
-  const late = overdueSteps(schedule.steps, today).length
+  const late = overdueSteps(clientVisibleSteps(schedule), today).length
 
   async function prepare() {
     try {
@@ -103,9 +131,10 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
   }
   return (
     <ShareActions
+      reveal
       token={schedule.progressToken}
       title="把時程和進度連結傳給業主"
-      message={designScheduleMessage(caseData, schedule.steps, today)}
+      message={designScheduleMessage(caseData, schedule, today)}
       extra={late > 0 && <p className="text-warning">有 {late} 步已經過了日期，建議先改好日期再傳。</p>}
       onShared={() => void api.recordShareLinkSent(schedule.progressToken).catch(() => undefined)}
     />
@@ -159,6 +188,9 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   const { steps } = schedule
   const suggested = suggestedSteps(steps)
+  const accepted = Boolean(caseData.acceptedAt)
+  const openCount = steps.filter(isOpenStep).length
+  const canShare = steps.length > 0 && !accepted && (!schedule.started || clientVisibleSteps(schedule).length > 0)
   const lastDay = steps.at(-1)?.dueOn ?? schedule.startOn
   const addForm = (
     <DesignStepForm
@@ -188,7 +220,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
         </div>
       )}
       {steps.length === 0 && <StartForm startOn={schedule.startOn} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
-      {steps.length > 0 && schedule.started && <p className="notice">已經開工，業主的進度連結改看施工進度，不再顯示設計時程。</p>}
+      {steps.length > 0 && schedule.started && <p className="notice">{startedText(accepted, openCount)}</p>}
       {suggested.length > 0 && <SuggestedDone steps={suggested} busy={busy} onConfirm={() => void run(() => designStepsApi.setDone(caseId, suggested.map((step) => step.id), true))} />}
       {steps.length > 0 && (
         <ul className="group">
@@ -204,7 +236,10 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
                   onSubmit={(input) => void run(() => designStepsApi.update(step.id, input))}
                   onCancel={() => setEditing(null)}
                   onDelete={() => void remove(step)}
+                  onSkip={isOpenStep(step) ? () => void run(() => designStepsApi.skip(step.id, true)) : undefined}
                 />
+              ) : step.skippedAt ? (
+                <SkippedRow step={step} busy={busy} onRestore={() => void run(() => designStepsApi.skip(step.id, false))} />
               ) : (
                 <StepRow step={step} today={today} busy={busy} onDone={(done) => void run(() => designStepsApi.setDone(caseId, [step.id], done))} onEdit={() => setEditing(step.id)} />
               )}
@@ -218,7 +253,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
           ＋ 新增步驟
         </button>
       )}
-      {steps.length > 0 && !schedule.started && editing === null && (
+      {canShare && editing === null && (
         <ShareSchedule
           caseData={caseData}
           schedule={schedule}

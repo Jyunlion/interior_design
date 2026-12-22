@@ -56,12 +56,14 @@ const crewPhotoItemsColumn = `
 	COALESCE((SELECT CAST(json_agg(json_build_object('id', i.id, 'name', i.name, 'waived', i.waived_at IS NOT NULL, 'photoIds', ` + crewPhotoItemPhotoIDs + `)
 		ORDER BY i.position, i.id) AS TEXT) FROM crew_photo_items i WHERE i.crew_assignment_id = a.id), '[]')`
 
-const photosWaitingColumn = `
+func photosWaitingOf(caseID string) string {
+	return `
 		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', pa.starts_on, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names) ORDER BY pa.starts_on, pa.id)
 			FROM crew_assignments pa JOIN (
 				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names FROM crew_photo_items i
-				WHERE i.case_id = cases.id AND i.waived_at IS NULL AND NOT EXISTS (SELECT 1 FROM photos ip WHERE ip.crew_photo_item_id = i.id)
+				WHERE i.case_id = ` + caseID + ` AND i.waived_at IS NULL AND NOT EXISTS (SELECT 1 FROM photos ip WHERE ip.crew_photo_item_id = i.id)
 				GROUP BY i.crew_assignment_id) missing ON missing.crew_assignment_id = pa.id)`
+}
 
 func decodeCrewPhotoItems(raw string) ([]CrewPhotoItem, error) {
 	items := []CrewPhotoItem{}

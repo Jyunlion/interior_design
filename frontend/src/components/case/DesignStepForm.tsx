@@ -10,9 +10,10 @@ type Props = {
   onSubmit: (input: { name: string; dueOn: string; shiftLater: boolean }) => void
   onCancel: () => void
   onDelete?: () => void
+  onSkip?: () => void
 }
 
-function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0, submitLabel, busy, onSubmit, onCancel, onDelete }: Props) {
+function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0, submitLabel, busy, onSubmit, onCancel, onDelete, onSkip }: Props) {
   const [name, setName] = useState(initialName)
   const [dueOn, setDueOn] = useState(initialDueOn)
   const canShift = laterCount > 0 && dueOn !== '' && dueOn !== initialDueOn
@@ -46,6 +47,11 @@ function DesignStepForm({ name: initialName, dueOn: initialDueOn, laterCount = 0
         <button type="button" className="button button--quiet button--small" onClick={onCancel}>
           取消
         </button>
+        {onSkip && (
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onSkip}>
+            不需要
+          </button>
+        )}
         {onDelete && (
           <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={onDelete}>
             刪除這一步

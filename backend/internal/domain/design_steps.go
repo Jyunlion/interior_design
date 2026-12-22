@@ -31,7 +31,7 @@ var defaultDesignSteps = []struct {
 	{DesignStepMeasure, "丈量", 0},
 	{DesignStepLayout, "平面配置", 5},
 	{DesignStepProposal, "提案與風格", 10},
-	{DesignStepRevision, "修改", 15},
+	{DesignStepRevision, "依意見修圖", 15},
 	{DesignStepDrawings, "施工圖", 22},
 	{DesignStepQuote, "報價與簽約", 25},
 }

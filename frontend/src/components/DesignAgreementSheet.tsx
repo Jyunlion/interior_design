@@ -1,6 +1,6 @@
 import type { DesignAgreement } from '../api/types.ts'
 import { revisionText } from '../lib/designAgreements.ts'
-import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
 import Money from './Money.tsx'
 import QuoteTerms from './QuoteTerms.tsx'
 import '../styles/design-agreement.css'
@@ -54,7 +54,7 @@ function DesignAgreementSheet({ agreement }: { agreement: DesignAgreement }) {
           <ul className="agreement-credit__terms">
             <li>工程報價會直接少這筆錢，整個案子只折抵一次。</li>
             {agreement.tax > 0 && <li>在加營業稅之前扣，所以 {agreement.taxRate}% 營業稅也會一起變少。</li>}
-            <li>設計費 {formatMoney(agreement.total)} 仍照下面各期付清。</li>
+            <li>設計費 {unbrokenMoney(agreement.total)} 仍照下面各期付清。</li>
             <li>工程報價比折抵少時，最多折到 0，剩下的不退現金。</li>
           </ul>
         </section>
@@ -73,7 +73,7 @@ function DesignAgreementSheet({ agreement }: { agreement: DesignAgreement }) {
           <li className="group__link">
             <span className="group__main">
               <span className="group__title">修改</span>
-              <span>{revisionText(agreement)}</span>
+              <span>{wholeAmounts(revisionText(agreement))}</span>
             </span>
           </li>
           {agreement.expectedDays > 0 && (

@@ -8,7 +8,7 @@ import OtherDue from './OtherDue.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
 import TransferReport from './TransferReport.tsx'
-import { formatDate, formatMoney } from '../../lib/format.ts'
+import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
 import { dueChangedText } from '../../lib/paymentDue.ts'
 import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, installmentLabel, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
@@ -30,7 +30,7 @@ function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
   return (
     <ul className="adjustments" aria-label="本期含的變更單">
       {notes.map((note) => (
-        <li key={note}>{note}</li>
+        <li key={note}>{wholeAmounts(note)}</li>
       ))}
     </ul>
   )
@@ -67,9 +67,9 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
-        {installments && <p className="installments__summary">{installmentSummary(installments)}</p>}
+        {installments && <p className="installments__summary">{wholeAmounts(installmentSummary(installments))}</p>}
         {(installments?.designCredit ?? 0) > 0 && (
-          <p className="hint">工程合約總額已先扣掉設計費 {formatMoney(installments?.designCredit ?? 0)}，這裡的金額都是扣完後的。</p>
+          <p className="hint">工程合約總額已先扣掉設計費 {unbrokenMoney(installments?.designCredit ?? 0)}，這裡的金額都是扣完後的。</p>
         )}
         <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
@@ -81,15 +81,15 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {partlyPaid && (
           <p className="notice">
-            已收到您 {formatMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${formatMoney(shortfall)}。`}
+            已收到您 {unbrokenMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${unbrokenMoney(shortfall)}。`}
           </p>
         )}
         {payment.dismissedReport && payment.status !== 'paid' && (
           <p className="notice notice--warning" role="status">
-            {dismissedReportNotice(payment.dismissedReport)}
+            {wholeAmounts(dismissedReportNotice(payment.dismissedReport))}
           </p>
         )}
-        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {formatMoney(reportedAmount)}（等待設計師確認）</p>}
+        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {unbrokenMoney(reportedAmount)}（等待設計師確認）</p>}
         {dueChangedText(payment) && <p className="notice notice--warning">{dueChangedText(payment)}。</p>}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}

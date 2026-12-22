@@ -65,6 +65,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await expect(review.getByText('門檻已重新收邊')).toBeVisible()
     await expect(review.getByText('當時請師傅補做：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
     await review.getByRole('button', { name: '確認完工' }).click()
+    await review.getByRole('alertdialog', { name: '照片還沒拍齊' }).getByRole('button', { name: '仍要確認完工' }).click()
     await expect(review.getByText('已確認完工，告訴師傅')).toBeVisible()
     await expect(review.getByText(/^✓ 已確認完工・/)).toBeVisible()
   })

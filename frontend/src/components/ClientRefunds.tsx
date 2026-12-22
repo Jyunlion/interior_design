@@ -260,6 +260,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
       {adding && <RefundForm caseId={caseData.id} refundable={refundable} onRecorded={(refund) => void recorded(refund)} onCancel={() => setAdding(false)} />}
       {notifying && (
         <ShareActions
+          reveal
           token={shareToken || undefined}
           title="傳 LINE 告訴業主已退款"
           message={refundMessage(caseData, notifying, refundable, shareToken !== '')}

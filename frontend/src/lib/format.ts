@@ -6,7 +6,11 @@ export function formatMoney(amount: number): string {
 }
 
 export function unbrokenMoney(amount: number): string {
-  return formatMoney(amount).replaceAll(' ', '\u00a0')
+  return wholeAmounts(formatMoney(amount))
+}
+
+export function wholeAmounts(text: string): string {
+  return text.replaceAll('NT$ ', 'NT$\u00a0')
 }
 
 export function formatQuantity(quantityMilli: number): string {

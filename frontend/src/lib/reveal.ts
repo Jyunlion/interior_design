@@ -11,8 +11,20 @@ export function revealField(element: HTMLElement | null | undefined) {
   element.focus({ preventScroll: true })
 }
 
+export function revealHeading(element: HTMLElement | null | undefined) {
+  if (!element) {
+    return
+  }
+  element.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+  element.focus({ preventScroll: true })
+}
+
 export function revealMessage(element: HTMLElement | null | undefined) {
   element?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+}
+
+export function revealPanel(element: HTMLElement | null | undefined) {
+  element?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
 }
 
 export function tabsOutOfView(anchorTop: number, viewportHeight: number, headerHeight: number): boolean {
