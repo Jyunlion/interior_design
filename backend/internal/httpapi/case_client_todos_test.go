@@ -162,15 +162,34 @@ type queryCounter struct {
 	latency    atomic.Int64
 	mu         sync.Mutex
 	statements []string
+	roundTrips int
 }
+
+type queryDepthKey struct{}
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
-	time.Sleep(time.Duration(c.latency.Load()))
 	c.mu.Lock()
+	depth := c.roundTrips + 1
 	c.statements = append(c.statements, data.SQL)
 	c.mu.Unlock()
-	return ctx
+	time.Sleep(time.Duration(c.latency.Load()))
+	return context.WithValue(ctx, queryDepthKey{}, depth)
+}
+
+func (c *queryCounter) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	depth, _ := ctx.Value(queryDepthKey{}).(int)
+	c.mu.Lock()
+	c.roundTrips = max(c.roundTrips, depth)
+	c.mu.Unlock()
+}
+
+func (c *queryCounter) takeRoundTrips() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	taken := c.roundTrips
+	c.roundTrips = 0
+	return taken
 }
 
 func (c *queryCounter) since(mark int) []string {
@@ -184,8 +203,6 @@ func (c *queryCounter) mark() int {
 	defer c.mu.Unlock()
 	return len(c.statements)
 }
-
-func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func newQueryCountingTestClient(t *testing.T) (*testClient, *queryCounter) {
 	t.Helper()
