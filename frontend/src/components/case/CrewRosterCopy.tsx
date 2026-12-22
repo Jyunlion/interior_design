@@ -30,7 +30,7 @@ function CrewRosterCopy({ caseData, assignments, today }: Props) {
           {result === 'copied' ? '已複製名冊' : '複製施工人員名冊'}
         </button>
       </div>
-      {result === 'copied' && <p className="hint">可以直接貼給管委會；名冊不含身分證字號與生日。</p>}
+      {result === 'copied' && <p className="hint">名冊不含身分證字號與生日。</p>}
       {result === 'failed' && (
         <p className="hint crew-roster__text" role="status">
           {`無法自動複製，請長按選取：\n${text}`}

@@ -93,7 +93,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
   return (
     <section className="card stack" aria-label="批次調價">
       <h2 className="section-title">批次調價</h2>
-      <p className="hint">依工種一次調整項目庫單價。只改項目庫，已送出或已確認的報價、已簽的變更單都不會變。</p>
+      <p className="hint">已送出或已確認的報價、已簽的變更單都不會變。</p>
       <PriceAdjustForm trades={preview?.result.trades ?? []} settings={settings} problem={problem} onChange={setSettings} />
       {rule && current && <PriceAdjustPreview changes={changes} />}
       <ErrorText message={error} />

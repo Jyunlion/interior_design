@@ -149,7 +149,7 @@ function ClientFeedbackCard({ token, feedback, onUpdated }: Props) {
       <h2 id="client-feedback-title">完工回饋</h2>
       {!feedback.submitted && (
         <>
-          <p className="muted">謝謝您完成驗收！花一分鐘留下評分和想說的話，好的地方我們會繼續保持，不足的地方也會改進。</p>
+          <p className="muted">謝謝您完成驗收！請留下評分和想說的話。</p>
           <FeedbackForm token={token} initial={emptyFeedback} submitLabel="送出回饋" onUpdated={updated} />
         </>
       )}

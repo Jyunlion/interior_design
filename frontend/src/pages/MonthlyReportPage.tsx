@@ -524,7 +524,7 @@ function MonthlyReportPage() {
             }}
           />
         </label>
-        <p className="hint">按「列印／存 PDF」後，在列印視窗選「儲存為 PDF」，就能傳給記帳士。</p>
+        <p className="hint">在列印視窗選「儲存為 PDF」。</p>
       </div>
       <ErrorText message={error} />
       {report && report.month === month && <ReportBody report={report} />}

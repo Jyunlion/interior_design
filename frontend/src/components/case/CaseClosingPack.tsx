@@ -30,7 +30,7 @@ function CaseClosingPack({ caseData }: { caseData: Case }) {
       <h2 id="case-closing-title" className="section-title">
         結案資料
       </h2>
-      <p className="muted">驗收完成後，把保固卡、保養須知、點交、最終圖面與付款紀錄整理成一頁給業主，可列印存成 PDF。</p>
+      <p className="muted">保固卡、保養須知、點交、最終圖面與付款紀錄，驗收後給業主。</p>
       {link ? (
         <div className="stack">
           <a className="button button--line button--block" href={lineShareUrl(message)} target="_blank" rel="noreferrer">

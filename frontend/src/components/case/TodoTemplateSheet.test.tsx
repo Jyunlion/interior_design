@@ -66,7 +66,7 @@ describe('TodoTemplateSheet', () => {
     const keys = await screen.findByRole('checkbox', { name: '交付鑰匙或門禁卡' })
     expect(keys).toBeChecked()
     expect(screen.getByRole('button', { name: '業主' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/進度連結「待您處理」/)).toBeInTheDocument()
+    expect(screen.getByText(/業主會在進度連結看到這些項目/)).toBeInTheDocument()
 
     fireEvent.click(keys)
     fireEvent.click(screen.getByRole('button', { name: '自己' }))

@@ -257,10 +257,7 @@ function CaseHandover({ caseData }: Props) {
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
         </>
       ) : (
-        <p className="hint">
-          驗收後交屋時，把要交給業主的鑰匙、遙控器、保固書、說明書與剩料列在這裡，業主在點交連結逐項勾「已收到」再簽名，簽收後就不能再改。保固期間與範圍看
-          <Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>，日常保養看<Link to="/care-guides">保養須知</Link>，這兩項已在進度連結給業主。
-        </p>
+        <p className="hint">列出要交給業主的鑰匙、遙控器、保固書與剩料，業主逐項勾選並簽名；簽收後就不能再改。另見<Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>與<Link to="/care-guides">保養須知</Link>。</p>
       )}
       {!locked && data.token && data.items.length > 0 && (
         <p className={pending > 0 ? 'muted' : 'text-warning'}>
@@ -291,7 +288,7 @@ function CaseHandover({ caseData }: Props) {
         <>
           {choices.length > 0 && (
             <div className="stack">
-              <p className="hint">常用品項（點一下加入，數量之後可改）：</p>
+              <p className="hint">常用品項</p>
               <div className="chip-row">
                 {choices.map((name) => (
                   <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name)}>

@@ -82,7 +82,7 @@ function ClientSuppliedItems({ token, items, onUpdated }: Props) {
       <h2 id="client-items-title">
         您自備的物品 {open > 0 && <span className="muted">還有 {open} 項沒送到</span>}
       </h2>
-      <p className="muted">燈具、家電、衛浴等由您購買的物品，請在期限前送到工地，以免師傅等料停工。</p>
+      <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>
       <ul className="group">
         {stableOrder(items).map((item) => (
           <ClientItemRow key={item.id} token={token} item={item} onUpdated={onUpdated} />

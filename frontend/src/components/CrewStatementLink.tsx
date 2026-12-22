@@ -48,9 +48,7 @@ function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props)
   return (
     <section className="card stack" aria-label="師傅對帳單">
       <h2 className="section-title">師傅對帳單</h2>
-      <p className="hint">
-        傳連結給{name}，他可以自己看各案應付、已付金額和付款日，不用再來問。只列付款對象是「{name}」或他的別名的支出（含工種和備註），不會顯示地址、業主、報價、收據或其他人的款項。
-      </p>
+      <p className="hint">{name}自己看各案應付、已付和付款日。只列付款對象是「{name}」或別名的支出，看不到地址、業主、報價和其他人的款項。</p>
       {token && <p className="muted">{openedText(detail)}</p>}
       {reply && (
         <div className={reply.status === 'ok' ? 'notice stack' : 'notice notice--warning stack'} aria-label="師傅最新回覆">
@@ -66,7 +64,7 @@ function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props)
       {empty && (
         <div className="notice notice--warning stack" role="status">
           <p>這張對帳單目前沒有款項</p>
-          <p className="hint">師傅打開只會看到空白。先確認支出的付款對象是不是寫成別的名字，可以把那個名字設為別名。</p>
+          <p className="hint">先確認支出的付款對象是不是寫成別的名字，可以把那個名字設為別名。</p>
           {!sendEmptyAnyway && (
             <button type="button" className="button button--quiet button--small" onClick={() => setSendEmptyAnyway(true)}>
               仍要傳對帳單

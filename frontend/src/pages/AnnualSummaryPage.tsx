@@ -285,7 +285,6 @@ function AnnualSummaryPage() {
             ))}
           </select>
         </label>
-        <p className="hint">把 12 份月報加總成一頁，方便年底報稅或和記帳士對帳。</p>
       </div>
       <ErrorText message={error} />
       {shown && <SummaryBody summary={shown} />}

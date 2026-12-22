@@ -193,7 +193,7 @@ function MaterialOrdersPage() {
     <main className="page stack">
       <PageHeader title="材料未到貨" backTo="/" />
       {orders.length === 0 ? (
-        <p className="hint">所有進行中案件的材料都到了。在案件「選材」分頁記下訂與預計到貨日，這裡會列出還沒到的。</p>
+        <p className="hint">所有進行中案件的材料都到了。新的在案件「選材」分頁記下訂。</p>
       ) : (
         <>
           <p className="muted" role="status">

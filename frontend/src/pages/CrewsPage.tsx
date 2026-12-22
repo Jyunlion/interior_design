@@ -101,7 +101,7 @@ function CrewsPage() {
           <h2 className="section-title">
             支出裡的付款對象 <span className="muted">還沒在通訊錄</span>
           </h2>
-          <p className="hint">建材行或不是師傅的就略過；如果其實是通訊錄裡某位師傅的另一個叫法，到那位師傅的頁面設為別名。</p>
+          <p className="hint">如果是通訊錄裡某位師傅的另一個叫法，到那位師傅的頁面設為別名。</p>
           <ul className="group">
             {candidates.map((candidate) => (
               <li key={candidate.payee} className="group__item row">

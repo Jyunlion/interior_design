@@ -91,7 +91,6 @@ function BatchCard({ batch, onRecorded, onChanged, onError }: CardProps) {
           <button type="button" className="button button--primary button--small" onClick={() => setConfirming(true)}>
             全部確認收款
           </button>
-          <span className="hint">也可以在下面各期分別確認</span>
         </div>
       )}
     </div>

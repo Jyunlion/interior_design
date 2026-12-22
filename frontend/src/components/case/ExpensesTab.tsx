@@ -94,7 +94,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <p className="hint">付給工班、建材行的錢記在這裡，算出這個案子的毛利。只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
+      <p className="hint">只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
       <dl className="figure-list" aria-label="收支">
         <div>
           <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
@@ -276,7 +276,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   return (
     <section className="stack" aria-label="各工種預算">
       <h2 className="section-title">
-        各工種預算 <span className="muted">報價加已簽變更單（有填成本會列預估成本），對照已記支出</span>
+        各工種預算 <span className="muted">報價加已簽變更單，對照已記支出</span>
       </h2>
       <ul className="group">
         {trades.map((t) => (
@@ -422,7 +422,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
             onBlur={() => setInvoiceNo((current) => parseInputInvoiceNo(current) || current)}
           />
           <ErrorText id={fields.errorId('invoiceNo')} message={fields.message('invoiceNo')} />
-          <span className="hint">拿到開工作室統編的發票才填（2 個英文字母加 8 個數字），營業稅期別依支出日期算成可扣抵進項</span>
+          <span className="hint">開工作室統編的發票才填（2 個英文字母加 8 個數字）</span>
         </label>
       )}
       <label className="checkbox">
@@ -445,7 +445,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <label className="field">
           <span>付款日</span>
           <input className="input" type="date" max={todayInTaipei()} value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
-          <span className="hint">月報的支出依這天算進哪個月</span>
+          <span className="hint">月報依這天計算</span>
         </label>
       )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />

@@ -396,7 +396,7 @@ describe('ChangeOrderPage new order draft', () => {
     const withdraw = screen.getByRole('button', { name: '撤回修改' })
     expect(withdraw.closest('.action-bar')).toBeNull()
     fireEvent.click(withdraw)
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿可以修改，改好再按「送給業主簽認」')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿，改好再按「送給業主簽認」')
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
   })

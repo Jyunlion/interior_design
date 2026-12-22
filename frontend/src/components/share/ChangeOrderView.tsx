@@ -181,7 +181,6 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
             </>
           ) : (
             <form ref={rejectForm} className="stack card no-print" onSubmit={handleReject} aria-label="不同意這份變更">
-              <p className="hint">告訴設計師哪裡需要調整，設計師會再和您討論。</p>
               <label className="field">
                 <span>您的姓名</span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />

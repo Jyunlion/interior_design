@@ -279,12 +279,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {milestones.length > 0 && !beforeConfirm && (caseData.summary.refundedTotal ?? 0) > 0 && <p className="muted">{refundedNote(caseData.summary.refundedTotal ?? 0)}</p>}
       {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
-        <p className="hint">報價還沒確認：分期先依報價金額排，業主打開報價連結就看得到每期多少；報價金額改了，各期會照比例跟著調整，業主確認後才能請款。</p>
+        <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
       )}
       {payments && !billingStarted && (milestones.length > 0 || contractTotal > 0) && (
         <details className="card stack" open={milestones.length === 0}>
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
-          <p className="hint">點常用分期，金額依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。6 期比例參考內政部定型化契約草案。</p>
+          <p className="hint">依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。</p>
           <div className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => {
               const active = presetMatches(preset, drafts, contractTotal, quoteTradeItems)
@@ -404,7 +404,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           onError={setError}
         />
       )}
-      {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期尚未請款的款項；追減從最後幾期扣除。</p>}
+      {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期；追減從最後幾期扣除。</p>}
       {milestones.length > 0 && unbilled !== 0 && (
         <p className="notice notice--warning" role="status">
           付款節點合計 {formatMoney(milestoneTotal)}，與合約金額差 {formatMoney(unbilled)}，請與業主確認差額怎麼處理。
@@ -503,7 +503,7 @@ function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged
           </button>
         )}
       </div>
-      {fees.length === 0 && !adding && <p className="hint">報價前先收的丈量費、設計費記在這裡，和工程款分開，不算進工程合約。</p>}
+      {fees.length === 0 && !adding && <p className="hint">丈量費、設計費不算進工程合約。</p>}
       {adding && (
         <form className="card stack" onSubmit={handleAdd}>
           <div className="grid-2">
@@ -604,7 +604,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, onReques
   return (
     <section className="stack" aria-label="代墊款">
       <h2>代墊款</h2>
-      <p className="hint">幫業主代墊的家電、自選材料，和工程款分開請款，不算進合約金額與毛利。</p>
+      <p className="hint">代墊的家電、自選材料不算進合約金額與毛利。</p>
       {unbilled.length > 0 && (
         <div className="card stack">
           <strong>還沒請款的代墊（{unbilled.length} 筆）</strong>
@@ -821,7 +821,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
             <option value={acceptedChoice}>驗收完成</option>
           </select>
         </label>
-        {trades.length === 0 && <p className="hint">在「排程」排好師傅工種後，就能選「某工種進場」或「某工種完工」。</p>}
+        {trades.length === 0 && <p className="hint">在「排程」排好工種，才能選「某工種進場」或「某工種完工」。</p>}
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setEditing(false)}>
             取消

@@ -116,7 +116,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
       )}
       {showPrompt && (
         <div className="stack no-print">
-          <p className="hint">家裡有東西要修？拍照說明，設計師會收到通知並與您聯絡。</p>
+          <p className="hint">拍照說明，設計師會與您聯絡。</p>
           <button type="button" className="button button--secondary" onClick={() => setReporting(true)}>
             我要報修
           </button>

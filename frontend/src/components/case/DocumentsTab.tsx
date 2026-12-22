@@ -92,7 +92,7 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
           上傳圖面或合約
         </button>
       )}
-      {loaded && groups.length === 0 && <p className="muted">還沒有檔案。平面圖、水電圖、合約掃描檔上傳後，改版只要「上傳新版本」，師傅和業主看到的連結永遠是最新版。</p>}
+      {loaded && groups.length === 0 && <p className="muted">還沒有檔案。改版時按「上傳新版本」，師傅和業主的連結就會換成最新版。</p>}
       {groups.length > 0 && (
         <ul className="group">
           {groups.map(({ latest, older }) => (

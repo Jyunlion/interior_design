@@ -44,7 +44,7 @@ function BundlePicker({ onPick, onClose }: Props) {
             關閉
           </button>
         </div>
-        <p className="hint">點一組就把整組項目加進來，加完再改數量。項目庫有同名同規格的項目時，單價用項目庫最新的。</p>
+        <p className="hint">同名同規格的項目用項目庫最新的單價。</p>
         <ErrorText message={error} />
         {bundles !== null && bundles.length === 0 && !error && (
           <p className="empty">還沒有套組。在報價裡選好常一起出現的項目，按「存成套組」就能下次一次加入。</p>

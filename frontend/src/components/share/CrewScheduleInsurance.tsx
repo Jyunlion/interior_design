@@ -17,7 +17,7 @@ function CrewScheduleInsurance({ insurance, onSave }: Props) {
     <section className="card stack no-print" aria-label="意外險">
       <h2 className="section-title">意外險</h2>
       <p className="hint">
-        {insurance.expiresOn ? `目前登記 ${formatExpiry(insurance.expiresOn)} 到期，續保後請更新。` : '填了之後設計師幫您向大樓管委會報備，不用每次再問。'}
+        {insurance.expiresOn ? `目前登記 ${formatExpiry(insurance.expiresOn)} 到期，續保後請更新。` : '設計師會幫您向大樓管委會報備。'}
         只需要到期日，不用身分證字號或生日。
       </p>
       <CrewInsuranceForm key={`${insurance.expiresOn}|${insurance.note}`} initial={insurance} submitLabel="儲存意外險" onSave={save} />

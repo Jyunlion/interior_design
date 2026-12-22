@@ -277,7 +277,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
         )}
       </div>
       {data.pairs.length === 0 && !editing && (
-        <p className="hint">挑同一個空間的施工前和完工照片配成一組，業主會在進度連結看到「完工前後對照」。只有放進對照的照片業主才看得到。</p>
+        <p className="hint">挑同一個空間的施工前和完工照片配成一組。只有放進對照的照片業主才看得到。</p>
       )}
       {full && <p className="hint">最多 {maxBeforeAfterPairs} 組，要再加請先刪掉一組。</p>}
       {editing && editingId === null && (

@@ -151,7 +151,7 @@ function SiteLogFormPage() {
     <main className="page page--with-bar">
       <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
       {logId !== null && loading && <ErrorText message={error} />}
-      {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
+      {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容。</p>}
       {restored && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
@@ -179,7 +179,7 @@ function SiteLogFormPage() {
           </label>
           {stopped && (
             <div className="stack">
-              <span className="hint">停工原因（會統計天數，調整完工日時當依據；業主進度連結會看到原因）：</span>
+              <span className="hint">停工原因（業主進度連結看得到）</span>
               <div className="chip-row" role="group" aria-label="停工原因">
                 {stopReasonChoices.map((choice) => (
                   <button
@@ -218,7 +218,7 @@ function SiteLogFormPage() {
           )}
           {crews.length > 0 && (
             <div className="stack">
-              <span className="hint">排程上這天進場的工班，點一下加到內容：</span>
+              <span className="hint">這天進場的工班</span>
               <div className="chip-row">
                 {crews.map((crew) => (
                   <button key={crew.id} type="button" className="chip-link" onClick={() => setSummary(addTradeLine(summary, crew.trade))}>
@@ -230,7 +230,7 @@ function SiteLogFormPage() {
           )}
           {reports.length > 0 && (
             <div className="stack">
-              <span className="hint">師傅這天回報完工，點一下把說明和照片帶進日誌（業主進度連結看得到）：</span>
+              <span className="hint">師傅這天的完工回報（業主進度連結看得到）</span>
               <div className="chip-row">
                 {reports.map((report) => (
                   <button
@@ -263,7 +263,7 @@ function SiteLogFormPage() {
             <input type="checkbox" checked={concealedWork} onChange={(e) => setConcealedWork(e.target.checked)} />
             隱蔽工程（水電配管、防水等封板前）
           </label>
-          <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
+          <p className="hint">隱蔽工程封板後就看不到，一定要留照片。</p>
           <PhotoUploader key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={photoScope} />
           <ErrorText message={error} reveal />
           {logId !== null &&

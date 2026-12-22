@@ -25,7 +25,7 @@ function DismissReportForm({ report, onCancel, onDismiss }: Props) {
   return (
     <form className="transfer-report stack" aria-label="刪除匯款回報" onSubmit={handleSubmit}>
       <strong>{transferReportSummary(report)}</strong>
-      <span className="hint">選一個原因，業主的付款連結會顯示，業主才知道金額為什麼變回來。</span>
+      <span className="hint">業主的付款連結會顯示這個原因。</span>
       <div className="chip-row">
         {dismissReasons.map((option) => (
           <button

@@ -152,7 +152,7 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
           }}
         />
         <ErrorText id={fields.errorId('reason')} message={fields.message('reason')} />
-        <span className="hint">會記進工期調整紀錄，業主的進度連結也看得到。</span>
+        <span className="hint">業主的進度連結也看得到。</span>
       </label>
       <ErrorText message={error} />
       <div className="button-row">

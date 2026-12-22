@@ -147,7 +147,7 @@ function CrewRequests({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   const meta = waiting > 0 ? `${waiting} 項等處理` : requests.length > 0 ? `${requests.length} 項` : ''
   return (
     <ShareFold id="crew-requests-title" title="叫料／要準備的東西" meta={meta} className="crew-requests">
-      <p className="hint">缺料或要業主、設計師先準備的，在這裡說，設計師會收到，不用另外打電話。</p>
+      <p className="hint">缺料，或要業主、設計師先準備的。</p>
       {open ? (
         <RequestForm token={token} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (

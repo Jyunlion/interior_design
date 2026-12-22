@@ -89,7 +89,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
       {editing && editing.id === null && (
         <AppointmentForm today={today} initial={editing.input} submitLabel="加入行程" onSubmit={save} onCancel={() => setEditing(null)} />
       )}
-      {upcoming.length === 0 && !editing && <p className="muted">丈量、選材、驗收這些要業主親自到的日子記在這裡，業主的進度連結最上面會看到。</p>}
+      {upcoming.length === 0 && !editing && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>

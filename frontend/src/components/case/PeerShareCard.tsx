@@ -32,7 +32,7 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
   return (
     <section className="stack peer-share">
       <h2>分享給其他設計師</h2>
-      <p className="hint">產生唯讀連結給同事或合作設計師，對方不用登入就能看到這個案件的報價（含成本）、變更單、收支、排程、日誌與照片，但無法修改任何資料。請勿傳給業主。</p>
+      <p className="hint">對方看得到這個案件的報價（含成本）、變更單、收支、排程、日誌與照片，不能修改。請勿傳給業主。</p>
       <ErrorText message={error} />
       {token ? (
         <>

@@ -20,7 +20,7 @@ function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
       <h2 className="section-title">
         您送出的請款 {pending > 0 && <span className="muted">{pending} 筆核對中</span>}
       </h2>
-      <p className="hint">設計師核對後會記進下面的款項；退回的請看原因，在進場連結按「修改後重送」。</p>
+      <p className="hint">退回的請看原因，在進場連結按「修改後重送」。</p>
       <ul className="group">
         {claims.map((claim, index) => {
           const status = statementClaimStatus(claim)
@@ -54,7 +54,7 @@ function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
 function CrewStatementView({ statement, children }: { statement: CrewStatementShare['statement']; children?: ReactNode }) {
   return (
     <section className="stack">
-      <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項，付款後會自動更新。</p>
+      <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項。</p>
       <dl className="statement-totals" aria-label="合計">
         <div className="statement-totals__unpaid">
           <dt className={statement.unpaidTotal > 0 ? 'text-danger' : 'muted'}>未付合計</dt>

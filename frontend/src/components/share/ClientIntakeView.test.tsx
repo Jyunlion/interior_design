@@ -30,7 +30,7 @@ describe('ClientIntakeView', () => {
 
   it('says only the name is required', () => {
     render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
-    expect(screen.getByText('見面前先讓設計師了解您的需求。除了稱呼，其他都可以先不填，之後還能再改。')).toBeInTheDocument()
+    expect(screen.getByText('只有稱呼必填，其他可以先空著，之後還能再改。')).toBeInTheDocument()
   })
 
   it('submits answers with the budget in NT$', async () => {

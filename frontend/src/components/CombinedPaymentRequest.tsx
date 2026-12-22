@@ -80,7 +80,6 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
           <strong>合計</strong>
           <Money amount={combinedPaymentTotal(items)} />
         </p>
-        <p className="hint">每期各自請款、各有付款連結；請完會產生一則訊息列出各期與連結。</p>
         <ErrorText message={error} />
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>

@@ -142,7 +142,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
 function SkippedLines({ lines, onUndo }: { lines: BankMatchLine[]; onUndo: (line: BankMatchLine) => void }) {
   return (
     <section className="stack" aria-label="已略過">
-      <p className="muted">已略過 {lines.length} 筆（非工程款），只在這次對帳隱藏，不會記錄。</p>
+      <p className="muted">已略過 {lines.length} 筆（非工程款），只在這次對帳隱藏。</p>
       <ul className="bank-skipped">
         {lines.map((line) => (
           <li key={line.line} className="notice notice--action">
@@ -258,7 +258,7 @@ function DepositReconcile() {
             {matching ? '比對中…' : '開始對帳'}
           </button>
         </div>
-        <p className="hint">支援西元或民國日期、含千分位的金額與備註裡的末五碼。貼上的明細只用來比對，不會存起來；每一筆要你按「確認收款」才會記錄。</p>
+        <p className="hint">明細只用來比對，不會存起來；按「確認收款」才會記錄。</p>
         <ErrorText message={error} reveal />
       </section>
       {match &&

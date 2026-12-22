@@ -70,7 +70,7 @@ function TodoTemplatesPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="待辦範本" backTo="/studio" />
-      <p className="hint">在案件待辦按「套用範本」，可一次加入範本裡勾選的項目。交給業主的項目會出現在進度連結「待您處理」，請寫成給業主看的話。</p>
+      <p className="hint">交給業主的項目會出現在進度連結，請寫成給業主看的話。</p>
       {drafts === null ? (
         <>
           <ErrorText message={error} />
@@ -132,7 +132,7 @@ function DueOffsetFields({ draft, onChange }: { draft: TodoTemplateDraft; onChan
   return (
     <details className="due-offsets">
       <summary>到期日（{dated > 0 ? `${dated} 項已設` : '選填'}）</summary>
-      <p className="hint">套用範本時，依案件的預計開工日或預計完工日往前算出到期日（0 到 60 天，0 是當天）。</p>
+      <p className="hint">從預計開工日或預計完工日往前算（0 到 60 天，0 是當天）。</p>
       <ul className="due-offsets__list">
         {titles.map((title) => {
           const offset = draftOffset(draft, title)

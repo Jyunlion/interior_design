@@ -229,7 +229,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
           </button>
         )}
       </div>
-      {data.items.length === 0 && !editing && <p className="hint">燈具、家電、衛浴、窗簾等業主自己買的東西列在這裡，業主會在進度連結看到期限並回報已送到。</p>}
+      {data.items.length === 0 && !editing && <p className="hint">燈具、家電、衛浴等業主自己買的東西；業主會在進度連結看到期限。</p>}
       {due.length > 0 && (
         <div className="notice notice--warning stack" role="status">
           {clientItemsDueSummary(due, today).map((line) => (

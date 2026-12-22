@@ -261,7 +261,7 @@ function ExpenseReconcile() {
             {matching ? '比對中…' : '開始對帳'}
           </button>
         </div>
-        <p className="hint">依金額與日期（前後 3 天）找已記的支出，金額相同的應付款列在「可能是」。貼上的明細只用來比對，不會存起來；每一筆要你按了才會記錄。</p>
+        <p className="hint">明細只用來比對，不會存起來；每一筆要你按了才會記錄。</p>
         <ErrorText message={error} reveal />
       </section>
       {match &&

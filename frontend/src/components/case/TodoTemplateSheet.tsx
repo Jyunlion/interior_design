@@ -143,7 +143,7 @@ function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose 
                 ))}
               </div>
             </div>
-            {forClient && <p className="hint">業主會在進度連結「待您處理」看到這些項目與到期日，可按「我完成了」。</p>}
+            {forClient && <p className="hint">業主會在進度連結看到這些項目與到期日。</p>}
             <label className="field">
               <span>{items.some((item) => item.anchor) ? '統一到期日（選填，會取代上面算出的日期）' : '到期日（選填，全部套用）'}</span>
               <input className="input" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />

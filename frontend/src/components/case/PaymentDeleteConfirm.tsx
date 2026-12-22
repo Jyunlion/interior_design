@@ -40,7 +40,7 @@ function PaymentDeleteConfirm({ milestone, payment, onDeleted, onCancel, onError
           <li key={effect}>{effect}</li>
         ))}
       </ul>
-      <span className="hint">刪除後會留在「已刪除的收款」紀錄，再用「記錄收款」補上正確的金額與日期。</span>
+      <span className="hint">刪除後再用「記錄收款」補上正確的金額與日期。</span>
       <input
         className="input"
         aria-label="刪除原因"

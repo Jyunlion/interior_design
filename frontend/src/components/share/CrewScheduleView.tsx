@@ -170,7 +170,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
 
   return (
     <section className="stack">
-      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，以下是您接下來在各案的進場，排程有變會自動更新。能到的話直接按「確認會到」，點工今天的出工人數也可以直接回報；要改期或回報完工，請點每一筆的「打開進場連結」。</p>
+      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，排程有變會自動更新。要改期或回報完工，請打開進場連結。</p>
       <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>

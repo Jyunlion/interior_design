@@ -94,7 +94,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
 
   return (
     <form className="stack no-print" onSubmit={handleSubmit} aria-label={from ? '修改後重送請款' : '回報請款'}>
-      {from && <p className="hint">改好金額或明細再送出，原本的單據照片可以保留或換掉。</p>}
+      {from && <p className="hint">原本的單據照片可以保留或換掉。</p>}
       <label className="field">
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
@@ -215,7 +215,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       defaultOpen={summary.returned > 0}
       className="crew-claims"
     >
-      <p className="hint">這次要請的金額和明細寫在這裡，可以附請款單照片。設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
+      <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
       {crew.pay && <p className="notice">{crewPayLine(crew.pay)}</p>}
       {crew.labor && <p className="notice">{crewLaborLine(crew.labor)}</p>}
       {open ? (

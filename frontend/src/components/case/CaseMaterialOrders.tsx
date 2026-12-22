@@ -291,7 +291,7 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
           </button>
         )}
       </div>
-      {data.orders.length === 0 && !editing && <p className="hint">向廠商訂的磁磚、木皮、衛浴記在這裡，填預計到貨日與工種，晚於師傅進場或逾期未到時首頁會提醒。</p>}
+      {data.orders.length === 0 && !editing && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
       {warning && (
         <p className="notice notice--warning" role="status">
           {warning}，記得問廠商。

@@ -62,7 +62,7 @@ function QuoteBudget({ budget, total, quoteLabel, items, note, action }: Props) 
               </li>
             ))}
           </ol>
-          <p className="hint">依工種小計（未扣折讓、未稅）由大到小，先看這幾項能不能調整。</p>
+          <p className="hint">未扣折讓、未稅</p>
         </details>
       )}
       {action}

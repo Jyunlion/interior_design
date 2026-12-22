@@ -901,7 +901,7 @@ describe('PaymentsTab payment requests', () => {
 
     expect(await screen.findByText(/未記錄付款方式/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^修改 .* 這筆收款$/ }))
-    expect(screen.getByText(/金額與收款日已出現在給業主的收據上/)).toBeInTheDocument()
+    expect(screen.getByText(/金額與收款日已在給業主的收據上，不能改/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '記錄後續收款' })).not.toBeNull()
     expect(screen.queryByLabelText('帳號末五碼（選填）')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '匯款' }))
@@ -1168,8 +1168,8 @@ describe('PaymentsTab before the quote is confirmed', () => {
     })
     render(<PaymentsTab caseData={{ ...caseData, summary: { ...caseData.summary, contractTotal: 0 } }} onChanged={() => undefined} />)
 
-    expect(await screen.findByText(/報價還沒確認：分期先依報價金額排/)).toBeInTheDocument()
-    expect(screen.getByText(/點常用分期，金額依報價 NT\$ 363,000 計算/)).toBeInTheDocument()
+    expect(await screen.findByText(/報價還沒確認：金額改了，各期會照比例跟著調整/)).toBeInTheDocument()
+    expect(screen.getByText(/依報價 NT\$ 363,000 計算/)).toBeInTheDocument()
     expect(screen.getByText(/合計 NT\$ 363,000／報價 NT\$ 363,000/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^請款：/ })).toBeNull()
     const timeline = document.querySelector('.timeline') as HTMLElement

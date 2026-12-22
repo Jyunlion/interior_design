@@ -142,7 +142,6 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
             <Money amount={total} />
           </p>
           {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
-          {split && <p className="hint">各筆金額與期限如下，請依各自的期限付款。</p>}
         </>
       ) : (
         <p className="money-due__none">{reported > 0 ? transferPendingText(reported) : '目前沒有待付款'}</p>

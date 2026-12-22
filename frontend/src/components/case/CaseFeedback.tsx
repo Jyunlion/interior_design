@@ -99,7 +99,7 @@ function CaseFeedback({ caseData }: Props) {
         <FeedbackDetail feedback={data.feedback} editableUntil={data.editableUntil} />
       ) : (
         <>
-          <p className="muted">業主還沒留回饋。驗收後請業主在進度連結評分，並勾選是否同意使用前後對照照片。</p>
+          <p className="muted">業主還沒留回饋，驗收後可以請業主在進度連結評分。</p>
           <div className="button-row">
             {data.progressToken ? (
               <a

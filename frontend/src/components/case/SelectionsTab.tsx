@@ -78,7 +78,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     <section className="stack">
       <ErrorText message={error} />
       <p className="hint">
-        {'磁磚、色號、木皮、五金這類跟業主一起決定的選材記在這裡，附上樣品或色卡照片，避免完工後才說「不是這個」。同一位置、同一項目新增兩筆以上，業主會在連結上從選項中挑一個。'}
+        {'同一位置、同一項目新增兩筆以上，業主會從中挑一個。'}
         {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
       </p>
       {drafts > 0 && !linkToken && (

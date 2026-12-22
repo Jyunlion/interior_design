@@ -33,7 +33,7 @@ function CreateIntakeForm({ onCreated }: { onCreated: (intake: ClientIntake) => 
 
   return (
     <form className="card stack" onSubmit={handleSubmit} aria-label="產生需求調查連結">
-      <p className="hint">還沒成案前傳給潛在業主，請對方填預算、坪數、屋況、空間需求、希望完工時間並附現況照片，見面前就掌握需求。</p>
+      <p className="hint">成案前請潛在業主先填預算、坪數、屋況與需求。</p>
       <label className="field">
         <span>稱呼（選填，會出現在對方畫面）</span>
         <input className="input" value={label} maxLength={40} placeholder="例：王小姐" onChange={(e) => setLabel(e.target.value)} />

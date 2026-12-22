@@ -166,7 +166,7 @@ function PhotoMarkup({ src, onSave, onClose }: Props) {
         <button type="button" className="button button--primary button--block" disabled={!ready || strokes.length === 0 || busy} onClick={handleSave}>
           {busy ? '儲存中…' : '儲存標註'}
         </button>
-        <p className="hint">儲存後會換成標註過的照片；原本的照片不會出現在任何連結。</p>
+        <p className="hint">儲存後會換成標註過的照片。</p>
       </div>
     </>
   )
