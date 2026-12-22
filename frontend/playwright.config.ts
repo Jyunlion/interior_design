@@ -57,7 +57,7 @@ export default defineConfig({
       DATABASE_URL: databaseURL,
       DESIGNER_PASSWORD: designerPassword,
       STATIC_DIR: resolve(import.meta.dirname, 'dist'),
-      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${port}`),
+      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${new URL(databaseURL).pathname.slice(1)}`),
       ADDR: `127.0.0.1:${port}`,
     },
   },

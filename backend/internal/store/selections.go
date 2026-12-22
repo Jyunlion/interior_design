@@ -130,13 +130,8 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 			return err
 		}
 		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert selection: %w", err)
-		}
-		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSelection, id); err != nil {
+		var err error
+		if id, err = insertSelection(ctx, tx, caseID, input, sql.NullInt64{}, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -145,6 +140,17 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 		return Selection{}, err
 	}
 	return s.GetSelection(ctx, id)
+}
+
+func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionInput, proposalItemID sql.NullInt64, now string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert selection: %w", err)
+	}
+	return id, attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSelection, id)
 }
 
 func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionInput) (Selection, error) {
