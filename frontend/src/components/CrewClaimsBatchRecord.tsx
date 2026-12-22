@@ -99,7 +99,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
     )
   }
   return (
-    <div className="card stack" aria-label="全部記成支出">
+    <div className="card stack" role="group" aria-label="全部記成支出">
       <h3 className="section-title">全部記成支出</h3>
       <ul className="group">
         {pending.map((claim) => (

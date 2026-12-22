@@ -51,7 +51,7 @@ function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props)
       <p className="hint">{name}自己看各案應付、已付和付款日。只列付款對象是「{name}」或別名的支出，看不到地址、業主、報價和其他人的款項。</p>
       {token && <p className="muted">{openedText(detail)}</p>}
       {reply && (
-        <div className={reply.status === 'ok' ? 'notice stack' : 'notice notice--warning stack'} aria-label="師傅最新回覆">
+        <div className={reply.status === 'ok' ? 'notice stack' : 'notice notice--warning stack'} role="group" aria-label="師傅最新回覆">
           <p className="pre-wrap">
             {reply.by} {formatShortDateTime(reply.repliedAt)} 回覆：{replySummary(reply)}
           </p>

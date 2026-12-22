@@ -85,7 +85,7 @@ function CareGuidesPage() {
               <button
                 type="button"
                 className="button button--danger-text button--small"
-                aria-label={`刪除${draft.trade.trim() || '這個工種'}的保養須知`}
+                aria-label={`刪除這個工種${draft.trade.trim() && `：${draft.trade.trim()}`}`}
                 onClick={() => change(drafts.filter((_, i) => i !== index))}
               >
                 刪除這個工種

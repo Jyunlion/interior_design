@@ -180,7 +180,7 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
         <input className="input" maxLength={maxInvoiceNoLength} value={originalInvoiceNo} onChange={(e) => setOriginalInvoiceNo(e.target.value)} placeholder="例：AB-12345678" />
       </label>
       {invoiceNumbers.length > 0 && (
-        <div className="chip-row" aria-label="本案發票號碼">
+        <div className="chip-row" role="group" aria-label="本案發票號碼">
           {invoiceNumbers.map((number) => (
             <button key={number} type="button" className={`chip-link${number === originalInvoiceNo ? ' chip-link--active' : ''}`} onClick={() => setOriginalInvoiceNo(number)}>
               {number}
