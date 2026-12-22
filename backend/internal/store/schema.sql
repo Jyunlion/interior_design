@@ -1246,3 +1246,7 @@ UPDATE share_links SET sent_at = created_at WHERE sent_at = '';
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS parked_at TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS price_settled_at TEXT;
 ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS result_dismissed_at TEXT;
+CREATE INDEX IF NOT EXISTS crew_issues_change_order ON crew_issues (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS client_requests_change_order ON client_requests (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS material_selections_change_order ON material_selections (change_order_id) WHERE change_order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS design_proposals_group ON design_proposals (group_id, version);
