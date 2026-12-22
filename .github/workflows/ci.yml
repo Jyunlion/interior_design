@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  backend:
+  backend-test:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -29,10 +29,11 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1"
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/app?sslmode=disable
     defaults:
@@ -45,14 +46,44 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.mod
+            backend/go.sum
+      - run: go test -count=1 ./...
+
+  backend-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go vet ./...
-      - run: go test ./...
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
           working-directory: backend
       - run: go build -o bin/server ./cmd/server
+
+  backend:
+    if: always()
+    needs: [backend-test, backend-lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every backend job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   frontend:
     runs-on: ubuntu-latest

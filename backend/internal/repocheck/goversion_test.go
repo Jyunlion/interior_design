@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,21 @@ func TestCIBackendJobReadsGoVersionFromGoMod(t *testing.T) {
 	ci := readRepoFile(t, ".github/workflows/ci.yml")
 	if !regexp.MustCompile(`go-version-file: backend/go.mod`).MatchString(ci) {
 		t.Error("ci.yml backend job must set up Go with go-version-file: backend/go.mod")
+	}
+}
+
+func TestRequiredBackendCheckCoversEveryBackendJob(t *testing.T) {
+	ci := readRepoFile(t, ".github/workflows/ci.yml")
+	needs := capture(t, "ci.yml", ci, `(?m)^  backend:\n    if: always\(\)\n    needs: \[([^\]]+)\]$`)
+	covered := strings.Split(needs, ", ")
+	parts := regexp.MustCompile(`(?m)^  (backend-[a-z0-9-]+):$`).FindAllStringSubmatch(ci, -1)
+	if len(parts) == 0 {
+		t.Fatal("ci.yml has no backend-* jobs")
+	}
+	for _, part := range parts {
+		if !slices.Contains(covered, part[1]) {
+			t.Errorf("ci.yml job %s is missing from the needs of the required check backend", part[1])
+		}
 	}
 }
 

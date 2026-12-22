@@ -27,7 +27,7 @@ func Open(t *testing.T) *store.Store {
 
 func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 	t.Helper()
-	dataStore, err := store.Open(context.Background(), SchemaURL(t), photos)
+	dataStore, err := store.Open(context.Background(), clonedDatabaseURL(t), photos)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -37,21 +37,33 @@ func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 
 func SchemaURL(t *testing.T) string {
 	t.Helper()
-	baseURL := os.Getenv(databaseURLEnv)
-	if baseURL == "" {
-		t.Skipf("%s is not set; skipping PostgreSQL-backed test", databaseURLEnv)
-	}
+	baseURL := requireBaseURL(t)
 	schemaName := "test_" + randomSuffix(t)
-	admin, err := sql.Open("pgx", baseURL)
-	if err != nil {
-		t.Fatalf("open admin connection: %v", err)
-	}
-	t.Cleanup(func() { _ = admin.Close() })
+	admin := openAdmin(t, baseURL)
 	if _, err := admin.ExecContext(context.Background(), "CREATE SCHEMA "+schemaName); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() { _, _ = admin.ExecContext(context.Background(), "DROP SCHEMA "+schemaName+" CASCADE") })
 	return withSearchPath(t, baseURL, schemaName)
+}
+
+func requireBaseURL(t *testing.T) string {
+	t.Helper()
+	baseURL := os.Getenv(databaseURLEnv)
+	if baseURL == "" {
+		t.Skipf("%s is not set; skipping PostgreSQL-backed test", databaseURLEnv)
+	}
+	return baseURL
+}
+
+func openAdmin(t *testing.T, baseURL string) *sql.DB {
+	t.Helper()
+	admin, err := sql.Open("pgx", baseURL)
+	if err != nil {
+		t.Fatalf("open admin connection: %v", err)
+	}
+	t.Cleanup(func() { _ = admin.Close() })
+	return admin
 }
 
 func withSearchPath(t *testing.T, rawURL, schemaName string) string {
