@@ -170,7 +170,7 @@ function sameContent(a?: CrewContentChange, b?: CrewContentChange): boolean {
 }
 
 export function newsAfterSaving(before: CaseCrewAssignment, saved: (CrewAssignment & { shareToken: string }) | undefined): CrewNews | null {
-  if (!saved?.shareToken || (before.crewName && before.crewName !== saved.crewName)) {
+  if (!saved?.shareToken) {
     return null
   }
   const datesMoved = !saved.doneAt && !sameDates(before, saved)

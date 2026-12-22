@@ -245,16 +245,6 @@ func (s *Store) MarkCrewContentSeen(ctx context.Context, assignmentID int64, see
 	return nil
 }
 
-func forgetContentOfReplacedCrew(ctx context.Context, tx *Tx, id int64, crewName string, to CrewDates) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE crew_content_views v SET known = '', shown = '', changes_seen_at = NULL
-		 FROM crew_assignments a WHERE v.crew_assignment_id = a.id AND a.id = ? AND `+crewReplaced, id, crewName, to.StartsOn, to.EndsOn)
-	if err != nil {
-		return fmt.Errorf("forget content of replaced crew: %w", err)
-	}
-	return nil
-}
-
 func fillCrewContentViews(ctx context.Context, db *DB) error {
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)

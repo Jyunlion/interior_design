@@ -220,6 +220,7 @@ func TestAnotherCrewStartsWithoutMarks(t *testing.T) {
 		input.StartsOn, input.EndsOn = input.EndsOn, f.tc.clock.AddDate(0, 0, 9).Format(time.DateOnly)
 	})
 	f.assertQuiet("another crew takes over")
+	f.caseLink = f.tc.assignmentLink(f.id)
 	if update := f.open().ContentUpdate; update != nil {
 		t.Fatalf("the new crew sees changes it never missed: %+v", update)
 	}
