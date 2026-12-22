@@ -12,9 +12,10 @@ type Props = {
   crew: AgreedPayCrew & Pick<CrewAssignment, 'id' | 'caseId'>
   who: string
   onSaved: (assignment: CrewAssignment) => void
+  sendsElsewhere?: boolean
 }
 
-function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
+function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props) {
   const [open, setOpen] = useState(false)
   const [field, setField] = useState<PayField>({ text: '', auto: false })
   const [last, setLast] = useState<CrewLastPay | null>(null)
@@ -52,8 +53,13 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
     }
     setBusy(true)
     try {
-      setSaved(await (byDay ? api.setCrewAgreedPay(crew.id, null, amount) : api.setCrewAgreedPay(crew.id, amount)))
+      const stored = await (byDay ? api.setCrewAgreedPay(crew.id, null, amount) : api.setCrewAgreedPay(crew.id, amount))
       setError('')
+      if (sendsElsewhere) {
+        onSaved(stored)
+      } else {
+        setSaved(stored)
+      }
     } catch (failure) {
       setError(errorMessage(failure))
     }

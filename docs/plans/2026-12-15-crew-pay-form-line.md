@@ -4,6 +4,8 @@
 - 狀態：完成
 - 來源：自主開發 #272（接 #267 [crew-pay-inline-line](2026-12-15-crew-pay-inline-line.md)）
 
+> 2026-12-22 起案件「工班排程」不再有這一步，工錢併進唯一的「傳給師傅」（[simpler-case-page](2026-12-22-simpler-case-page.md)）；`AgreedPayConfirm` 只剩首頁就地填工錢使用，按鈕「完成」改成「關閉」。
+
 ## 目標
 不論在哪裡填工錢，講好的當下都能傳 LINE 給師傅留底；沒傳過師傅連結時也能順手附上。
 

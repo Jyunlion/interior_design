@@ -68,9 +68,23 @@ test('lump-sum crew pay is prefilled with the agreed amount minus what the crew 
   await apiCall(page, 'POST', `/share/${encodeURIComponent(token)}/crew-claims`, { name: crewName, amount: 20000, description: '拆除第一期', photoIds: [], resubmittedFrom: null })
   const assignment = page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` })
 
+  await test.step('one button sends the visit with the pay still to confirm, and the panel closes', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    const send = assignment.getByRole('button', { name: '傳給師傅' })
+    await expect(send).toHaveCount(1)
+    await send.click()
+    const text = decodeURIComponent((await assignment.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
+    expect(text).toContain('工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
+    expect(text).toContain(`/s/${token}`)
+    await expect(send).toHaveCount(0)
+    await assignment.getByRole('button', { name: '關閉' }).click()
+    await expect(send).toHaveCount(1)
+  })
+
   await test.step('record pay prefilled with agreed minus claimed', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
-    await assignment.getByRole('link', { name: '記工資' }).click()
+    await assignment.getByRole('button', { name: /^更多/ }).click()
+    await assignment.getByRole('menuitem', { name: '記工資' }).click()
     await expect(page.getByLabel('付給誰')).toHaveValue(crewName)
     await expect(page.getByLabel('金額（NT$）')).toHaveValue('45000')
     await expect(page.getByLabel('備註（選填）')).toHaveValue('包工 議定 NT$ 65,000，已扣師傅請款 NT$ 20,000')

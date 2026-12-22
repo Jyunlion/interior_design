@@ -77,7 +77,8 @@ describe('schedule helpers', () => {
 
   it('adds the agreed pay line only when asked and the schedule has one', () => {
     const paid = { ...assignment, agreedPay: 65000 }
-    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage({ ...paid, payAck: { at: '2026-12-15T02:00:00Z', by: '阿明', amount: 65000 } }, 'https://example.test/s/abc', [], true)).toContain('工錢：NT$ 65,000（已講好）\n')
     expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null, dayRate: 2500 }, undefined, [], true)).toContain('工錢：點工每工 NT$ 2,500（已講好）')
