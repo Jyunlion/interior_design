@@ -15,9 +15,9 @@ function totalLabel(total: number, change: boolean, taxed: boolean): string {
   return (total > 0 ? '合計追加' : '合計減少') + suffix
 }
 
-type ItemsTableProps = { items: LineItemView[]; total: number; discount?: number; tax?: number; change?: boolean }
+type ItemsTableProps = { items: LineItemView[]; total: number; discount?: number; designCredit?: number; tax?: number; change?: boolean }
 
-function ItemsTable({ items, total, discount = 0, tax = 0, change = false }: ItemsTableProps) {
+function ItemsTable({ items, total, discount = 0, designCredit = 0, tax = 0, change = false }: ItemsTableProps) {
   const groups = groupByTrade(items)
   const grouped = groups.length > 1
   return (
@@ -61,11 +61,11 @@ function ItemsTable({ items, total, discount = 0, tax = 0, change = false }: Ite
         </tbody>
       ))}
       <tfoot>
-        {(discount > 0 || tax !== 0) && (
+        {(discount > 0 || designCredit > 0 || tax !== 0) && (
           <tr className="items-table__sub">
             <td colSpan={2}>小計</td>
             <td>
-              <SignedMoney amount={total + discount - tax} />
+              <SignedMoney amount={total + discount + designCredit - tax} />
             </td>
           </tr>
         )}
@@ -74,6 +74,14 @@ function ItemsTable({ items, total, discount = 0, tax = 0, change = false }: Ite
             <td colSpan={2}>優惠折讓</td>
             <td>
               <Money amount={-discount} />
+            </td>
+          </tr>
+        )}
+        {designCredit > 0 && (
+          <tr className="items-table__sub">
+            <td colSpan={2}>設計費折抵</td>
+            <td>
+              <Money amount={-designCredit} />
             </td>
           </tr>
         )}

@@ -109,6 +109,8 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     await report.getByRole('checkbox', { name: '浴室給水管更新' }).uncheck()
     await report.getByLabel('說明（選填）').fill('給水管等材料，下週補做')
     await report.getByRole('button', { name: '送出完工回報' }).click()
+    await crewPage.getByRole('alertdialog', { name: '確認回報完工' }).getByRole('button', { name: '已經封起來了' }).click()
+    await crewPage.getByRole('button', { name: '確定回報' }).click()
     await expect(crewPage.getByText(/阿明 已於 .+ 回報完工/)).toBeVisible()
     const unfinished = crewPage.getByRole('region', { name: '完工回報' })
     await expect(unfinished.getByText('完工回報：1 項未完成')).toBeVisible()

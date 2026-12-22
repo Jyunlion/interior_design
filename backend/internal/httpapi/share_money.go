@@ -62,6 +62,7 @@ type shareMoneyRefund struct {
 type shareMoney struct {
 	ContractReady  bool               `json:"contractReady"`
 	Construction   shareMoneySection  `json:"construction"`
+	DesignCredit   int64              `json:"designCredit,omitempty"`
 	RetentionHeld  int64              `json:"retentionHeld"`
 	DesignFees     shareMoneySection  `json:"designFees"`
 	Advances       shareMoneySection  `json:"advances"`
@@ -103,7 +104,7 @@ func buildShareMoney(sources shareMoneySources) shareMoney {
 	}
 	advances.Remaining = max(advances.Total-advances.Paid-waivedTotal(advances.Lines), 0)
 	return shareMoney{
-		ContractReady: sources.Ready, Construction: construction, RetentionHeld: retentionHeld, DesignFees: design, Advances: advances,
+		ContractReady: sources.Ready, Construction: construction, DesignCredit: totals.Quote.Credit, RetentionHeld: retentionHeld, DesignFees: design, Advances: advances,
 		PaidTotal:      construction.Paid + design.Paid + advances.Paid,
 		RemainingTotal: construction.Remaining + design.Remaining + advances.Remaining,
 		Refunds:        refunds, RefundedTotal: refunded,

@@ -133,7 +133,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'issue' | 'crew'
+  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'crew'
   id?: number
   trade?: string
   names?: string[]
@@ -219,7 +219,13 @@ export type Quote = {
   remindCount?: number
   versionDiff?: QuoteVersionDiff
   resentAt?: string
+  designCredit?: number
+  designCreditApplied?: boolean
+  designCreditOutdated?: boolean
+  signedDesignFee?: SignedDesignFee
 }
+
+export type SignedDesignFee = { agreementId: number; version: number; total: number; unpaid: number; credit: number }
 
 export type QuoteDiffItem = {
   trade: string
@@ -237,6 +243,8 @@ export type QuoteVersionDiff = {
   changed: { before: QuoteDiffItem; after: QuoteDiffItem }[]
   discountBefore: number
   discountAfter: number
+  designCreditBefore?: number
+  designCreditAfter?: number
   taxBefore?: number
   taxAfter?: number
   totalBefore: number
@@ -765,7 +773,7 @@ export type ShareView = {
   meeting?: MeetingNote
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
-  separateDesignFee?: { version: number; total: number }
+  separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
   crew?: ShareCrew
   studio?: Studio
@@ -811,6 +819,13 @@ export type ShareCrew = {
   previousHandoffs?: ShareCrewHandoff[]
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
+  photoItems?: ShareCrewPhotoItem[]
+}
+
+export type ShareCrewPhotoItem = {
+  id: number
+  name: string
+  photoIds: number[]
 }
 
 export type ShareCrewMaterial = {
@@ -883,6 +898,7 @@ export type CrewDoneInput = {
   unfinishedItemKeys?: string[]
   handoffNote?: string
   handoffPhotoIds?: number[]
+  photosMissingReason?: string
 }
 
 export type CrewLeftoverInput = {
@@ -1004,6 +1020,34 @@ export type CrewAssignmentInput = {
   agreedPay: number | null
   dayRate?: number | null
   sundayWork: boolean
+  photoList?: string[]
+}
+
+export type PhotoListInput = {
+  trade: string
+  names: string[]
+}
+
+export type PhotoList = PhotoListInput
+
+export type CrewPhotoItem = ShareCrewPhotoItem & { waived: boolean }
+
+export type CrewPhotoItemPhotosInput = {
+  photoIds: number[]
+}
+
+export type CrewPhotoItemWaivedInput = {
+  waived: boolean
+}
+
+export type ConcealedPhotoGroup = {
+  source: 'crew' | 'site_log'
+  id: number
+  trade: string
+  crewName: string
+  name: string
+  takenOn: string
+  photoIds: number[]
 }
 
 export type Crew = {
@@ -1101,6 +1145,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   openPunchItems?: number
+  photoItems?: CrewPhotoItem[]
+  photosMissingReason?: string
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -1475,7 +1521,7 @@ export type SettlementPayment = {
 }
 
 export type Settlement = {
-  quote: { version: number; subtotal: number; discount: number; tax?: number; total: number }
+  quote: { version: number; subtotal: number; discount: number; designCredit?: number; tax?: number; total: number }
   changes: { number: number; title: string; total: number; decidedOn: string }[]
   addedTotal: number
   deductedTotal: number
@@ -1684,6 +1730,7 @@ export type ShareMoneySection = {
 export type ShareMoney = {
   contractReady: boolean
   construction: ShareMoneySection
+  designCredit?: number
   retentionHeld: number
   designFees: ShareMoneySection
   advances: ShareMoneySection
@@ -2847,6 +2894,8 @@ export type ProposalReplyInput = { name: string; optionId: number; comment: stri
 
 export type DesignFeeMode = 'area' | 'lump'
 
+export type DesignCreditMode = 'none' | 'percent' | 'amount'
+
 export type DesignDeliverable = { name: string; count: number; unit: string }
 
 export type DesignInstallmentInput = { name: string; percent: number }
@@ -2865,6 +2914,9 @@ export type DesignAgreementInput = {
   expectedDays: number
   terms: string
   validUntil: string
+  creditMode: DesignCreditMode
+  creditPercent: number
+  creditAmount: number
   installments: DesignInstallmentInput[]
 }
 
@@ -2877,6 +2929,7 @@ export type DesignAgreement = Omit<DesignAgreementInput, 'installments'> & {
   fee: number
   tax: number
   total: number
+  credit: number
   billedBefore: number
   createdAt: string
   updatedAt: string

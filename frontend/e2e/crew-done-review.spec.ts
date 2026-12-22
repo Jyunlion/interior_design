@@ -28,6 +28,8 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
     await crewPage.getByRole('button', { name: '做完了，回報完工' }).click()
     await crewPage.getByRole('form', { name: '完工回報' }).getByRole('button', { name: '送出完工回報' }).click()
+    await crewPage.getByRole('alertdialog', { name: '確認回報完工' }).getByRole('button', { name: '已經封起來了' }).click()
+    await crewPage.getByRole('button', { name: '確定回報' }).click()
     await expect(crewPage.getByText(/^阿強 已於 .+ 回報完工$/)).toBeVisible()
   })
 

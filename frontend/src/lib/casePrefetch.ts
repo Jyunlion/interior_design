@@ -42,6 +42,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listCrews()
     api.listCrewContacts()
     api.listCrewNameDismissals()
+    api.listPhotoLists()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
     api.listClientItems(caseId)
@@ -54,9 +55,11 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
+    api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
+    api.concealedPhotos(caseId)
     api.listBeforeAfter(caseId)
     api.caseFeedback(caseId)
     api.caseHandover(caseId)

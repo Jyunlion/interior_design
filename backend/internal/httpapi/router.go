@@ -82,7 +82,7 @@ func NewRouter(cfg Config) http.Handler {
 	if a.dataVersion != nil {
 		handler = withDataVersion(mux, a.dataVersion)
 	}
-	return withRequestLog(withSecurityHeaders(handler), time.Now)
+	return withRequestLog(withSecurityHeaders(withCompressedAPI(handler)), time.Now)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {

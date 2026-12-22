@@ -1,0 +1,29 @@
+.design-credit {
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.design-credit p {
+  margin: 0;
+}
+
+.design-credit__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.design-credit__row p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.design-credit__row .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

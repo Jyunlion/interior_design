@@ -63,6 +63,10 @@ type designAgreementContent struct {
 	ExpectedDays      int64                `json:"expectedDays"`
 	Terms             string               `json:"terms"`
 	ValidUntil        string               `json:"validUntil"`
+
+	CreditMode    domain.DesignCreditMode `json:"creditMode"`
+	CreditPercent int64                   `json:"creditPercent"`
+	CreditAmount  int64                   `json:"creditAmount"`
 }
 
 type DesignAgreementInput struct {
@@ -85,6 +89,7 @@ type DesignAgreement struct {
 	Fee          int64               `json:"fee"`
 	Tax          int64               `json:"tax"`
 	Total        int64               `json:"total"`
+	Credit       int64               `json:"credit"`
 	BilledBefore int64               `json:"billedBefore"`
 	CreatedAt    time.Time           `json:"createdAt"`
 	UpdatedAt    time.Time           `json:"updatedAt"`
@@ -146,7 +151,8 @@ func (agreement DesignAgreement) asInput() DesignAgreementInput {
 
 func defaultDesignAgreement() DesignAgreementInput {
 	input := DesignAgreementInput{designAgreementContent: designAgreementContent{
-		FeeMode: domain.DesignFeeByArea,
+		FeeMode:    domain.DesignFeeByArea,
+		CreditMode: domain.DesignCreditNone,
 		Deliverables: []DesignDeliverable{
 			{Name: "平面配置圖", Count: 1, Unit: "張"},
 			{Name: "3D 透視圖", Count: 3, Unit: "張"},
@@ -182,6 +188,11 @@ func (input DesignAgreementInput) normalized() (DesignAgreementInput, error) {
 	if !inRange(input.IncludedRevisions, maxDesignCount) || !inRange(input.ExpectedDays, maxDesignDays) {
 		return input, fmt.Errorf("%w: design agreement count is out of range", ErrInvalid)
 	}
+	credit, err := normalizedDesignCredit(input.creditTerms())
+	if err != nil {
+		return input, err
+	}
+	input.CreditMode, input.CreditPercent, input.CreditAmount = credit.Mode, credit.Percent, credit.Amount
 	input.Terms = strings.TrimSpace(input.Terms)
 	if tooLong(input.Terms, domain.MaxQuoteTermsLength) {
 		return input, fmt.Errorf("%w: terms are too long", ErrInvalid)
@@ -239,6 +250,9 @@ func (agreement DesignAgreement) readyToSend() error {
 	if agreement.Total <= 0 {
 		return fmt.Errorf("%w: design fee must be positive", ErrInvalid)
 	}
+	if err := agreement.checkCredit(); err != nil {
+		return err
+	}
 	if len(agreement.Deliverables) == 0 {
 		return fmt.Errorf("%w: list at least one deliverable", ErrInvalid)
 	}
@@ -272,6 +286,7 @@ const billedDesignFeeTotal = `COALESCE((SELECT SUM(GREATEST(m.amount, m.paid_amo
 
 const designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode, a.area_milli, a.unit_price, a.lump_sum, a.tax_rate, a.deliverables, a.included_revisions,
 	a.extra_revision_fee, a.expected_days, a.terms, a.valid_until, a.installments, a.fee, a.tax, a.total,
+	a.credit_mode, a.credit_percent, a.credit_amount, a.credit,
 	CASE WHEN a.confirmed_at IS NULL THEN ` + billedDesignFeeTotal + ` ELSE a.billed_before END,
 	a.created_at, a.updated_at, a.sent_at, a.confirmed_at, a.confirmed_by, a.last_reminded_at, a.remind_count, ` + newerSentAgreement + `,
 	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareDesignAgreement) + `' AND l.target_id = a.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
@@ -293,7 +308,8 @@ func scanDesignAgreement(row rowScanner) (DesignAgreement, error) {
 	var sentAt, confirmedAt, remindedAt sql.NullString
 	err := row.Scan(&agreement.ID, &agreement.CaseID, &agreement.Version, &agreement.Status, &agreement.FeeMode, &agreement.AreaMilli, &agreement.UnitPrice,
 		&agreement.LumpSum, &agreement.TaxRate, &deliverables, &agreement.IncludedRevisions, &agreement.ExtraRevisionFee, &agreement.ExpectedDays, &agreement.Terms, &agreement.ValidUntil,
-		&installments, &agreement.Fee, &agreement.Tax, &agreement.Total, &agreement.BilledBefore, &createdAt, &updatedAt, &sentAt, &confirmedAt, &agreement.ConfirmedBy,
+		&installments, &agreement.Fee, &agreement.Tax, &agreement.Total,
+		&agreement.CreditMode, &agreement.CreditPercent, &agreement.CreditAmount, &agreement.Credit, &agreement.BilledBefore, &createdAt, &updatedAt, &sentAt, &confirmedAt, &agreement.ConfirmedBy,
 		&remindedAt, &agreement.RemindCount, &agreement.Superseded, &agreement.ShareToken, &agreement.LatestID, &manualFees)
 	if err != nil {
 		return DesignAgreement{}, err
@@ -424,6 +440,7 @@ func firstDesignAgreement(ctx context.Context, tx *Tx, areaPing float64) (Design
 	if len(previous) > 0 {
 		input = previous[0].asInput()
 		input.LumpSum = 0
+		input.CreditMode, input.CreditPercent, input.CreditAmount = domain.DesignCreditNone, 0, 0
 	}
 	input.AreaMilli = min(int64(math.Round(areaPing*1000)), maxDesignAreaMilli)
 	input.TaxRate, err = studioTaxRate(ctx, tx)
@@ -442,9 +459,11 @@ func saveDesignAgreementContent(ctx context.Context, tx *Tx, id int64, input Des
 	}
 	_, err = tx.ExecContext(ctx,
 		`UPDATE design_agreements SET fee_mode = ?, area_milli = ?, unit_price = ?, lump_sum = ?, tax_rate = ?, fee = ?, tax = ?, total = ?, deliverables = ?,
-		   included_revisions = ?, extra_revision_fee = ?, expected_days = ?, terms = ?, valid_until = ?, installments = ?, updated_at = ? WHERE id = ?`,
+		   included_revisions = ?, extra_revision_fee = ?, expected_days = ?, terms = ?, valid_until = ?, installments = ?,
+		   credit_mode = ?, credit_percent = ?, credit_amount = ?, credit = ?, updated_at = ? WHERE id = ?`,
 		input.FeeMode, input.AreaMilli, input.UnitPrice, input.LumpSum, input.TaxRate, amounts.Fee, amounts.Tax, amounts.Total, string(deliverables),
-		input.IncludedRevisions, input.ExtraRevisionFee, input.ExpectedDays, input.Terms, input.ValidUntil, string(encodedInstallments), now, id)
+		input.IncludedRevisions, input.ExtraRevisionFee, input.ExpectedDays, input.Terms, input.ValidUntil, string(encodedInstallments),
+		input.CreditMode, input.CreditPercent, input.CreditAmount, domain.DesignCreditOf(input.creditTerms(), amounts.Fee), now, id)
 	if err != nil {
 		return fmt.Errorf("save design agreement: %w", err)
 	}
@@ -562,17 +581,6 @@ func (s *Store) StopDesignAgreement(ctx context.Context, id int64) (DesignAgreem
 		return DesignAgreement{}, err
 	}
 	return s.GetDesignAgreement(ctx, id)
-}
-
-func (s *Store) SignedDesignAgreement(ctx context.Context, caseID int64) (*DesignAgreementBrief, error) {
-	var signed *DesignAgreementBrief
-	err := eachRow(ctx, s.db, "signed design agreement",
-		`SELECT id, version, total FROM design_agreements WHERE case_id = ? AND confirmed_at IS NOT NULL ORDER BY version DESC LIMIT 1`, []any{caseID},
-		func(row rowScanner) error {
-			signed = &DesignAgreementBrief{Status: DesignAgreementConfirmed}
-			return row.Scan(&signed.ID, &signed.Version, &signed.Total)
-		})
-	return signed, err
 }
 
 func (s *Store) SetDesignAgreementValidUntil(ctx context.Context, id int64, input ValidUntilInput) (DesignAgreement, error) {

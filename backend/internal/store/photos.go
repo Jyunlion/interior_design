@@ -48,6 +48,7 @@ type Photo struct {
 	CrewHandoffID           *int64 `json:"-"`
 	CrewReworkID            *int64 `json:"-"`
 	CrewIssueAssignmentID   *int64 `json:"-"`
+	CrewItemAssignmentID    *int64 `json:"-"`
 	FromIntake              bool   `json:"-"`
 
 	fileName string
@@ -77,6 +78,7 @@ const (
 	photoOwnerCrewHandoff
 	photoOwnerCrewRework
 	photoOwnerCrewIssue
+	photoOwnerCrewPhotoItem
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -95,6 +97,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerCrewHandoff:   "crew_handoff_assignment_id",
 	photoOwnerCrewRework:    "crew_rework_assignment_id",
 	photoOwnerCrewIssue:     "crew_issue_id",
+	photoOwnerCrewPhotoItem: "crew_photo_item_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -191,14 +194,15 @@ func readPhoto(data io.Reader) ([]byte, error) {
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
 	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID, transferMilestoneID, punchFixID, crewRequestID, crewRequestAssignmentID sql.NullInt64
-	var crewClaimID, crewClaimAssignmentID, crewHandoffID, crewReworkID, crewIssueAssignmentID sql.NullInt64
+	var crewClaimID, crewClaimAssignmentID, crewHandoffID, crewReworkID, crewIssueAssignmentID, crewItemAssignmentID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
 		        crew_assignment_id, client_upload, transfer_milestone_id, punch_fix_item_id,
 		        crew_request_id, crew_request_assignment_id, crew_claim_id, crew_claim_assignment_id, crew_handoff_assignment_id, crew_rework_assignment_id, crew_issue_assignment_id,
+		        (SELECT i.crew_assignment_id FROM crew_photo_items i WHERE i.id = photos.crew_photo_item_id),
 		        COALESCE((SELECT l.from_intake FROM site_logs l WHERE l.id = photos.site_log_id), false) FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID, &photo.FromIntake)
+			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID, &crewItemAssignmentID, &photo.FromIntake)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -250,6 +254,7 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	if crewIssueAssignmentID.Valid {
 		photo.CrewIssueAssignmentID = &crewIssueAssignmentID.Int64
 	}
+	photo.CrewItemAssignmentID = nullableID(crewItemAssignmentID)
 	return photo, nil
 }
 

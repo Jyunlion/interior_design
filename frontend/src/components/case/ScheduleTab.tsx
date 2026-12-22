@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewSelectionCount, WorkCalendar } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, PhotoList, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -23,6 +23,7 @@ import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
 import { nothingMissingText, readinessOf } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
+import { listedPhotoNames } from '../../lib/photoLists.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
@@ -40,6 +41,9 @@ import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
+import CrewPhotoChecklist from './CrewPhotoChecklist.tsx'
+import PhotoListField from './PhotoListField.tsx'
+import { usePhotoChoice } from './photoChoice.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
@@ -70,6 +74,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
+  const [photoLists, setPhotoLists] = useState<PhotoList[]>([])
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [createdPay, setCreatedPay] = useState<SavedAgreedPay | null>(null)
   const findOpen = useLinkOpens(caseData.id)
@@ -94,6 +99,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    api
+      .listPhotoLists()
+      .then(setPhotoLists)
+      .catch(() => setPhotoLists([]))
+  }, [])
 
   const { hash } = useLocation()
   const loaded = assignments !== null
@@ -143,6 +155,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
         calendar={caseData.workCalendar}
         crews={crews}
         contacts={contacts}
+        photoLists={photoLists}
+        listedElsewhere={listedPhotoNames(assignments ?? [])}
         submitLabel="加入排程"
         onSubmit={async (input) => {
           const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
@@ -185,6 +199,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
               assignment={assignment}
               crews={crews}
               contacts={contacts}
+              photoLists={photoLists}
+              listedElsewhere={listedPhotoNames(assignments, assignment.id)}
               past={assignment.endsOn < today}
               run={run}
               findOpen={findOpen}
@@ -261,14 +277,16 @@ type FormProps = {
   calendar?: WorkCalendar
   crews: Crew[]
   contacts: CrewContact[]
+  photoLists: PhotoList[]
+  listedElsewhere: string[]
   editingId?: number
-  initial?: CrewAssignmentInput
+  initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[] }
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   onCancel?: () => void
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, listedElsewhere, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? emptyInput(calendar))
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -284,6 +302,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial,
   const prefillPay = useCallback((found: CrewLastPay | null) => setPayField((field) => applyLastPay(field, lastPayHint(found, trade, byDayRef.current))), [trade])
   const last = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, trade, prefillPay)
   const lastPay = lastPayHint(last, trade, byDay)
+  const photos = usePhotoChoice({ lists: photoLists, listedElsewhere, trade, saved: initial && { trade: initial.trade, items: initial.photoItems ?? [] } })
   const pay = payField.text
   const setPay = (text: string) => setPayField({ text, auto: false })
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
@@ -300,11 +319,12 @@ function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial,
       return
     }
     setBusy(true)
-    const saved = await onSubmit({ ...input, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null })
+    const saved = await onSubmit({ ...input, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave })
     setBusy(false)
     if (saved && !onCancel) {
       setInput({ ...emptyInput(), startsOn: input.startsOn })
       setPayField({ text: '', auto: false })
+      photos.reset()
     }
   }
 
@@ -418,6 +438,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial,
         <span>備註（會一起傳給師傅）</span>
         <input className="input" placeholder="例：先拆舊磁磚、停車在後巷" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
+      <PhotoListField photos={photos} />
       {conflicts.length > 0 && (
         <p className="notice notice--warning" role="status">
           {conflictNotice(input.crewName, conflicts)}
@@ -529,6 +550,8 @@ type RowProps = {
   assignment: CaseCrewAssignment
   crews: Crew[]
   contacts: CrewContact[]
+  photoLists: PhotoList[]
+  listedElsewhere: string[]
   past: boolean
   run: RunAction
   findOpen: FindOpen
@@ -574,7 +597,7 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -604,6 +627,8 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
           calendar={calendar}
           crews={crews}
           contacts={contacts}
+          photoLists={photoLists}
+          listedElsewhere={listedElsewhere}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"
@@ -667,6 +692,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
           ))}
         </div>
       )}
+      <CrewPhotoChecklist assignment={assignment} run={run} />
       <CrewHandoffReview assignment={assignment} run={run} />
       <CrewDoneReview assignment={assignment} run={run} />
       <div className="button-row">

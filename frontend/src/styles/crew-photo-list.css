@@ -1,0 +1,116 @@
+.photo-list-field {
+  gap: 6px;
+}
+
+.photo-list-field__label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.photo-list-field__add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.crew-photo-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.crew-photo-item__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.crew-photo-item__state {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.crew-photo-item__state--taken {
+  color: var(--ok);
+}
+
+.crew-photo-item > .stack {
+  display: contents;
+}
+
+.crew-photo-item > .stack > *,
+.crew-photo-item > .photo-grid,
+.crew-photo-item__more {
+  grid-column: 1 / -1;
+}
+
+.crew-photo-item > .stack > .button {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.crew-photo-item .photo-grid:empty {
+  display: none;
+}
+
+.crew-photo-item--waived .crew-photo-item__name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.crew-photo-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-photo-item--editable {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 4px;
+}
+
+.crew-photo-item__waive {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.crew-photo-item--editable > .stack > .button,
+.crew-photo-item--waived > .crew-photo-item__waive {
+  grid-column: 3;
+}
+
+.crew-photo-checklist {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}
+
+.crew-photo-checklist > summary,
+.concealed-photos > summary {
+  display: block;
+  min-height: 44px;
+  padding: 11px 0;
+  line-height: 22px;
+  list-style: none;
+}
+
+.crew-photo-checklist > summary::after,
+.concealed-photos > summary::after {
+  content: ' ▾';
+  color: var(--primary);
+}
+
+.crew-photo-checklist[open] > summary::after,
+.concealed-photos[open] > summary::after {
+  content: ' ▴';
+}
+
+.concealed-photos__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}

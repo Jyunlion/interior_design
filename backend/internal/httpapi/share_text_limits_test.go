@@ -81,6 +81,8 @@ var shareWritesWithoutText = []string{
 	"POST /api/share/{token}/crew-photos",
 	"POST /api/share/{token}/punch-items/{id}/photos",
 	"POST /api/share/{token}/handover-items/{id}/received",
+	"POST /api/share/{token}/photo-items/{id}/photos",
+	"POST /api/share/{token}/photo-items/{id}/photos/{photoId}/remove",
 	"POST /api/share/{token}/photos",
 	"POST /api/share/{token}/transfer-photos",
 }
@@ -193,11 +195,12 @@ func (tc *testClient) crewForms() []shareTextForm {
 	client.do(http.MethodPost, "/api/share/"+reworkToken+"/done", store.CrewDoneInput{Name: "阿明"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", rework), store.CrewReworkInput{Note: "補漆"}, http.StatusOK, nil)
 	punch := tc.punchItem(caseID, store.PunchItemInput{Description: "牆面刮傷", Trade: "批土"})
+	covered := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "冷氣", CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06"}, "冷媒管走向")
 	return []shareTextForm{
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
 		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
 		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},
-		{route: "POST /api/share/{token}/done", token: crew("冷氣"), input: store.CrewDoneInput{Name: "阿明", Note: "已試機", HandoffNote: "排水在左側"}},
+		{route: "POST /api/share/{token}/done", token: tc.assignmentLink(covered.ID), input: store.CrewDoneInput{Name: "阿明", Note: "已試機", HandoffNote: "排水在左側", PhotosMissingReason: "已經封板"}},
 		{route: "POST /api/share/{token}/reschedule", token: crew("鐵件"), input: store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-10", EndsOn: "2026-12-12", Reason: "料還沒到"}},
 		{route: "POST /api/share/{token}/leftover-done", token: leftover, input: store.CrewLeftoverInput{Name: "阿明", Note: "已補裝", ItemKeys: []string{remaining}}},
 		{route: "POST /api/share/{token}/rework-done", token: reworkToken, input: store.CrewReworkDoneInput{Name: "阿明", Note: "已補漆"}},

@@ -166,6 +166,19 @@ export function addCrewReport(summary: string, report: CrewAssignment): string {
   return trimmed ? `${trimmed}\n${line}` : line
 }
 
+export function crewsWithConcealedPhotos(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return assignments.filter((a) => (crewsOnDay([a], isoDate).length > 0 || doneOnDay(a, isoDate)) && concealedPhotoIds(a).length > 0)
+}
+
+export function concealedPhotoIds(assignment: CrewAssignment): number[] {
+  return (assignment.photoItems ?? []).flatMap((item) => item.photoIds)
+}
+
+export function concealedPhotosLine(assignment: CrewAssignment): string {
+  const taken = (assignment.photoItems ?? []).filter((item) => item.photoIds.length > 0).map((item) => item.name)
+  return `${assignment.trade}：封起來前已拍照（${taken.join('、')}）`
+}
+
 export function rescheduleReply(assignment: CrewAssignment, accepted: boolean, link: string): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const dates = formatDayRange(assignment.startsOn, assignment.endsOn)

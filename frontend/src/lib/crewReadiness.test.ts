@@ -32,7 +32,7 @@ describe('nothingMissingText', () => {
   const ready = (id: number, startsOn: string, confirmedAt: string | null = '2026-12-20T02:00:00Z') => ({ id, startsOn, confirmedAt, doneAt: null })
   const say = (assignments: ReturnType<typeof ready>[], readiness: CrewReadiness[] = [], dates = {}) =>
     nothingMissingText({ archivedAt: null, acceptedAt: null, ...dates, summary: summary(readiness) }, assignments, today)
-  const checked = '師傅都確認了，沒有查到還缺的選材、材料或圖面。'
+  const checked = '師傅都確認了，沒有查到還缺的選材、材料、圖面或照片。'
 
   it('speaks for every crew not started, or only for the coming week when a later one lacks something', () => {
     const crews = [ready(5, '2026-12-24'), ready(6, '2026-12-29')]

@@ -150,14 +150,19 @@ func signedAgreement(agreements []store.DesignAgreementBrief) *shareSignedAgreem
 type shareSeparateDesignFee struct {
 	Version int   `json:"version"`
 	Total   int64 `json:"total"`
+	Credit  int64 `json:"credit,omitempty"`
+	Unpaid  int64 `json:"unpaid,omitempty"`
 }
 
-func (a *api) separateDesignFee(ctx context.Context, caseID int64) (*shareSeparateDesignFee, error) {
-	signed, err := a.store.SignedDesignAgreement(ctx, caseID)
-	if err != nil || signed == nil {
-		return nil, err
+func separateDesignFee(signed *store.SignedDesignFee) *shareSeparateDesignFee {
+	if signed == nil {
+		return nil
 	}
-	return &shareSeparateDesignFee{Version: signed.Version, Total: signed.Total}, nil
+	fee := &shareSeparateDesignFee{Version: signed.Version, Total: signed.Total, Credit: signed.Credit}
+	if signed.Credit > 0 {
+		fee.Unpaid = signed.Unpaid
+	}
+	return fee
 }
 
 func designAgreementTodos(today string, agreements []store.DesignAgreementBrief) []clientTodo {

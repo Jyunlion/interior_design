@@ -6,7 +6,13 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+const noConcurrencyLimit = -1
+
 func (s *Store) concurrently(ctx context.Context, steps ...func(context.Context) error) error {
+	return s.concurrentlyUpTo(ctx, noConcurrencyLimit, steps...)
+}
+
+func (s *Store) concurrentlyUpTo(ctx context.Context, limit int, steps ...func(context.Context) error) error {
 	if _, pooled := s.db.(*DB); !pooled {
 		for _, step := range steps {
 			if err := step(ctx); err != nil {
@@ -16,6 +22,7 @@ func (s *Store) concurrently(ctx context.Context, steps ...func(context.Context)
 		return nil
 	}
 	group, groupCtx := errgroup.WithContext(ctx)
+	group.SetLimit(limit)
 	for _, step := range steps {
 		group.Go(func() error { return step(groupCtx) })
 	}

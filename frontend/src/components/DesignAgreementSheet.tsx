@@ -1,6 +1,6 @@
 import type { DesignAgreement } from '../api/types.ts'
 import { revisionText } from '../lib/designAgreements.ts'
-import { formatQuantity } from '../lib/format.ts'
+import { formatMoney, formatQuantity } from '../lib/format.ts'
 import Money from './Money.tsx'
 import QuoteTerms from './QuoteTerms.tsx'
 import '../styles/design-agreement.css'
@@ -42,6 +42,23 @@ function DesignAgreementSheet({ agreement }: { agreement: DesignAgreement }) {
           </div>
         </dl>
       </section>
+      {agreement.credit > 0 && (
+        <section className="card stack" aria-labelledby="design-credit-title">
+          <h2 id="design-credit-title">之後簽工程約，設計費可折抵</h2>
+          <p className="agreement-credit">
+            <strong>
+              <Money amount={agreement.credit} />
+            </strong>
+            {agreement.creditMode === 'percent' && <span className="muted">設計費{agreement.tax > 0 ? '（未稅）' : ''}的 {agreement.creditPercent}%</span>}
+          </p>
+          <ul className="agreement-credit__terms">
+            <li>工程報價會直接少這筆錢，整個案子只折抵一次。</li>
+            {agreement.tax > 0 && <li>在加營業稅之前扣，所以 {agreement.taxRate}% 營業稅也會一起變少。</li>}
+            <li>設計費 {formatMoney(agreement.total)} 仍照下面各期付清。</li>
+            <li>工程報價比折抵少時，最多折到 0，剩下的不退現金。</li>
+          </ul>
+        </section>
+      )}
       <section className="stack" aria-labelledby="design-deliverables-title">
         <h2 id="design-deliverables-title">交付內容</h2>
         <ul className="group">

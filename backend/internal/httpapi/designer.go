@@ -19,6 +19,8 @@ type quoteItemsRequest struct {
 	Terms    *string           `json:"terms"`
 	Discount *int64            `json:"discount"`
 	TaxRate  *int              `json:"taxRate"`
+
+	ApplyDesignCredit *bool `json:"applyDesignCredit"`
 }
 
 type paymentsRequest struct {
@@ -160,6 +162,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewRequests(mux)
 	a.registerCrewIssues(mux)
 	a.registerDesignSteps(mux)
+	a.registerCrewPhotoItems(mux)
 	a.registerCrewClaims(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
@@ -417,7 +420,9 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate})
+	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{
+		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit,
+	})
 	respond(w, http.StatusOK, quote, err)
 }
 

@@ -14,6 +14,7 @@ const (
 	crewReadinessNoLimit       = "9999-12-31"
 	materialDueBeforeCrewDays  = 1
 	precedingTradeWithinDays   = 30
+	photosDueBeforeCrewDays    = 1
 	upcomingIssueSnippetLength = 30
 )
 
@@ -28,6 +29,7 @@ const (
 	GapRework     ReadinessGapKind = "rework"
 	GapUnreported ReadinessGapKind = "unreported"
 	GapIssue      ReadinessGapKind = "issue"
+	GapPhotos     ReadinessGapKind = "photos"
 	GapCrew       ReadinessGapKind = "crew"
 )
 
@@ -54,6 +56,7 @@ type upcomingWork struct {
 	SelectionsSent bool                `json:"selectionsSent"`
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
+	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
 }
 
 type upcomingWorkCrew struct {
@@ -89,6 +92,15 @@ type upcomingIssue struct {
 	Description string `json:"description"`
 }
 
+type photosWaiting struct {
+	AssignmentID int64    `json:"assignmentId"`
+	Trade        string   `json:"trade"`
+	StartsOn     string   `json:"startsOn"`
+	EndsOn       string   `json:"endsOn"`
+	Done         bool     `json:"done"`
+	Names        []string `json:"names"`
+}
+
 const upcomingWorkColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
 		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.starts_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
@@ -111,7 +123,8 @@ const upcomingWorkColumn = `
 				AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL)),
 		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ka.starts_on, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
 			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
-			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting))
+			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
+		'photosWaiting',` + photosWaitingColumn + `)
 	END`
 
 func crewReadinessUntil(scope caseScope, today string) string {
@@ -175,6 +188,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, today, until strin
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
+		gaps = append(gaps, photoGaps(crew, work.PhotosWaiting, today)...)
 		gaps = append(gaps, issueGaps(crew, work.Issues)...)
 		if !crew.Confirmed {
 			gaps = append(gaps, ReadinessGap{Kind: GapCrew, Sent: crew.Linked})
@@ -249,6 +263,19 @@ func precedingTradeGaps(crew upcomingWorkCrew, crews []upcomingWorkCrew, today s
 			gaps = append(gaps, ReadinessGap{Kind: GapRework, ID: other.ID, Trade: other.Trade})
 		case other.Linked && other.EndsOn < today && other.EndsOn >= reportedSince:
 			gaps = append(gaps, ReadinessGap{Kind: GapUnreported, ID: other.ID, Trade: other.Trade, DueOn: other.EndsOn})
+		}
+	}
+	return gaps
+}
+
+func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []ReadinessGap {
+	gaps := []ReadinessGap{}
+	for _, missing := range waiting {
+		if missing.AssignmentID == crew.ID || missing.StartsOn >= crew.StartsOn || !domain.CoversConcealedWork(crew.Trade, missing.Trade) {
+			continue
+		}
+		if missing.Done || missing.EndsOn <= today || crew.StartsOn <= shiftDate(today, photosDueBeforeCrewDays) {
+			gaps = append(gaps, ReadinessGap{Kind: GapPhotos, ID: missing.AssignmentID, Trade: missing.Trade, Names: missing.Names})
 		}
 	}
 	return gaps

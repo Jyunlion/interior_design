@@ -10,10 +10,10 @@ const quote: Quote = {
   sentAt: '2026-12-10T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: '', createdAt: '2026-12-10T02:00:00Z', terms: '', signed: false, validUntil: '', expired: false,
 }
 
-function renderQuote(designFee?: ShareView['separateDesignFee']) {
+function renderQuote(designFee?: ShareView['separateDesignFee'], change: Partial<Quote> = {}) {
   render(
     <MemoryRouter>
-      <QuoteView token="tok" quote={quote} designFee={designFee} questions={{ canAsk: true, items: [] }} onUpdated={() => undefined} />
+      <QuoteView token="tok" quote={{ ...quote, ...change }} designFee={designFee} questions={{ canAsk: true, items: [] }} onUpdated={() => undefined} />
     </MemoryRouter>,
   )
 }
@@ -28,5 +28,25 @@ describe('QuoteView', () => {
     renderQuote()
     expect(screen.queryByText(/設計費/)).toBeNull()
     expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+  })
+
+  it('lists the design credit on its own line and says the unpaid fee is still due', () => {
+    renderQuote({ version: 1, total: 20000, credit: 10000, unpaid: 6000 }, { discount: 1000, designCredit: 10000, designCreditApplied: true, total: 19000 })
+    expect(screen.getByRole('row', { name: '小計 NT$ 30,000' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '優惠折讓 -NT$ 1,000' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '設計費折抵 -NT$ 10,000' })).toBeInTheDocument()
+    expect(screen.getByText(/還沒付的設計費/)).toHaveTextContent('還沒付的設計費 NT$ 6,000 仍照委託單各期付款。')
+    expect(screen.getByRole('button', { name: '我確認這份報價' })).toBeInTheDocument()
+  })
+
+  it('tells the client when the agreed credit is missing', () => {
+    renderQuote({ version: 1, total: 20000, credit: 10000 })
+    expect(screen.getByText(/這份報價還沒折抵/)).toHaveTextContent('委託單約定可折抵設計費 NT$ 10,000')
+  })
+
+  it('stops signing when a new agreement changed the credit', () => {
+    renderQuote({ version: 2, total: 20000, credit: 5000 }, { designCredit: 10000, designCreditApplied: true, designCreditOutdated: true, total: 20000 })
+    expect(screen.getByText(/請等設計師更新報價後再簽/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 })
