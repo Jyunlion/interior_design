@@ -68,7 +68,7 @@ describe('case alert sources', () => {
       clientTodo('payment', 4, { amount: 9000, dueOn: '2026-12-01', overdue: true, transferReported: true }),
     ])
     expect(others).toEqual([])
-    expect(row).toMatchObject({ key: 'overduePayments', title: '請款逾期未付 2 筆', amount: 23000, note: '另有 1 筆 NT$ 50,000 還沒到期', money: true })
+    expect(row).toMatchObject({ key: 'overduePayments', title: '請款逾期未付 2 筆', amount: 23000, note: '2 筆業主還沒開連結・另有 1 筆 NT$ 50,000 還沒到期', money: true })
     expect(alertTiming(row, today)).toBe('逾期 5 天')
     expect(alertTiming(alert('later', { dueOn: '2026-12-29' }), today)).toBe('12/29（二）前')
     expect(alertTiming(alert('undated'), today)).toBe('')
@@ -79,6 +79,7 @@ describe('case alert sources', () => {
     expect(keys(mergeCaseAlerts(caseSummaryAlerts(c), []))).toEqual(['overduePayments'])
     const [row] = mergeCaseAlerts(caseSummaryAlerts(c), clientTodoAlerts([clientTodo('payment', 1, { amount: 5, dueOn: '2026-12-01', overdue: true })]))
     expect(row.amount).toBe(5)
+    expect(row.note).toBe('業主還沒開連結')
   })
 
   it('lists every design step that is due with its own date', () => {

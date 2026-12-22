@@ -416,7 +416,7 @@ describe('design step flags', () => {
   const withSteps = { ...base, summary: { ...base.summary, designStepsDue: due } }
 
   it('flags the first due step and opens the schedule', () => {
-    expect(caseFlags(withSteps, '2026-12-22')).toEqual([{ label: '設計：平面配置 12/21（一），另有 1 步', tone: 'attention' }])
+    expect(caseFlags(withSteps, '2026-12-22')).toEqual([{ label: '設計：平面配置 12/21（一），另有 1 步', tone: 'attention', like: 'designSteps' }])
     expect(caseCardPath(withSteps)).toBe('/cases/1?tab=design-steps')
   })
 

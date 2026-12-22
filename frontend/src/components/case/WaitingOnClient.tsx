@@ -9,8 +9,8 @@ import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
-import { billedKinds, clientTodoActions, clientTodoDetail } from '../../lib/clientTodoText.ts'
-import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
+import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
@@ -69,24 +69,6 @@ function dueText(todo: CaseClientTodo, today: string): string {
   }
   const label = dueLabels[todo.kind] ?? '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
-}
-
-function waitingText(todo: CaseClientTodo): string {
-  if (todo.unsent) {
-    return '連結還沒傳給業主'
-  }
-  const parts: string[] = []
-  if (todo.since) {
-    parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')
-  }
-  if (todo.kind === 'task') {
-    parts.push('業主在進度連結按「我完成了」後會通知您')
-  } else if (todo.kind === 'client_item') {
-    parts.push('業主可在進度連結回報已買或已送到')
-  } else {
-    parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
-  }
-  return parts.join('・')
 }
 
 function todoKey(todo: CaseClientTodo): string {

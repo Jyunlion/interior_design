@@ -1,7 +1,7 @@
 import type { Case, CaseClientTodo, CrewClaim, CrewRequest, Todo, Warranty } from '../api/types.ts'
 import { caseStage, waitingClientAnchor } from './attention.ts'
 import type { CaseAlert } from './caseAlerts.ts'
-import { billedKinds, clientTodoActions, clientTodoDetail } from './clientTodoText.ts'
+import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from './clientTodoText.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
 import { formatMoney } from './format.ts'
@@ -106,19 +106,25 @@ function earliest(todos: CaseClientTodo[]): string | undefined {
   return todos.map((todo) => todo.dueOn ?? '').filter(Boolean).sort()[0]
 }
 
+function billedNote(main: CaseClientTodo[], later: CaseClientTodo[]): string {
+  const unopened = main.filter((todo) => !todo.unsent && !todo.openedAt).length
+  const waiting = main.length === 1 ? waitingText(main[0]) : unopened > 0 ? `${unopened} 筆業主還沒開連結` : ''
+  return [waiting, later.length > 0 ? `另有 ${later.length} 筆 ${formatMoney(sum(later))} 還沒到期` : ''].filter(Boolean).join('・')
+}
+
 function billedAlert(billed: CaseClientTodo[]): CaseAlert[] {
   if (billed.length === 0) {
     return []
   }
   const overdue = billed.filter((todo) => todo.overdue)
   const main = overdue.length > 0 ? overdue : billed
-  const later = billed.length - main.length
+  const later = billed.filter((todo) => !main.includes(todo))
   return [
     {
       key: overdue.length > 0 ? 'overduePayments' : 'payments',
       title: overdue.length > 0 ? `請款逾期未付 ${main.length} 筆` : `等業主付款 ${main.length} 筆`,
       amount: sum(main),
-      note: later > 0 ? `另有 ${later} 筆 ${formatMoney(sum(billed) - sum(main))} 還沒到期` : undefined,
+      note: billedNote(main, later),
       opens: { tab: 'payments' },
       like: 'billing',
       dueOn: earliest(main),

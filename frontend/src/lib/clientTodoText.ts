@@ -1,5 +1,6 @@
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import { quantityText } from './clientItems.ts'
+import { formatShortDateTime } from './format.ts'
 
 export const clientTodoActions: Record<ClientTodoKind, string> = {
   quote: '確認報價',
@@ -35,4 +36,22 @@ export function clientTodoDetail(todo: CaseClientTodo): string {
     default:
       return todo.title
   }
+}
+
+export function waitingText(todo: CaseClientTodo): string {
+  if (todo.unsent) {
+    return '連結還沒傳給業主'
+  }
+  const parts: string[] = []
+  if (todo.since) {
+    parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')
+  }
+  if (todo.kind === 'task') {
+    parts.push('業主在進度連結按「我完成了」後會通知您')
+  } else if (todo.kind === 'client_item') {
+    parts.push('業主可在進度連結回報已買或已送到')
+  } else {
+    parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
+  }
+  return parts.join('・')
 }
