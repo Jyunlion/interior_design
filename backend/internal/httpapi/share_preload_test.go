@@ -108,7 +108,7 @@ func TestSPAHandlerServesPlainShareIndexWithoutManifest(t *testing.T) {
 		}
 		handler := NewRouter(Config{StaticDir: writeStaticFixture(t, files)})
 		share := fetchStatic(t, handler, "/s/token", "gzip")
-		if share.Code != http.StatusOK || gunzipOrPlain(t, share) != shareFixtureIndex {
+		if share.Code != http.StatusOK || gunzipOrPlain(t, share) != string(withShareMeta([]byte(shareFixtureIndex), unknownShareMeta.tags("http://example.com/share-preview.png"))) {
 			t.Fatalf("%s: status %d body %q", name, share.Code, gunzipOrPlain(t, share))
 		}
 	}
