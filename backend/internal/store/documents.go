@@ -38,6 +38,7 @@ type DocumentInput struct {
 	GroupID       int64
 	ClientVisible bool
 	ContentType   string
+	Trades        []string
 }
 
 type CaseDocument struct {
@@ -54,6 +55,7 @@ type CaseDocument struct {
 	CreatedAt     time.Time         `json:"createdAt"`
 	Latest        bool              `json:"latest"`
 	Approval      *DocumentApproval `json:"approval"`
+	Trades        []string          `json:"trades,omitempty"`
 	fileName      string
 }
 
@@ -83,10 +85,11 @@ func (input DocumentInput) normalized() (DocumentInput, error) {
 	if len([]rune(input.Title)) > 100 || len([]rune(input.Note)) > 500 {
 		return input, fmt.Errorf("%w: document text is too long", ErrInvalid)
 	}
-	return input, nil
+	input.Trades = normalizedTrades(input.Trades)
+	return input, checkDocumentTrades(input.Category, input.Trades)
 }
 
-var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at,
+var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades,
 	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
 	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
 	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
@@ -96,16 +99,17 @@ const documentFrom = ` FROM case_documents LEFT JOIN document_approvals ON docum
 
 func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var document CaseDocument
-	var createdAt string
+	var createdAt, trades string
 	var requestedAt, confirmedAt, remindedAt sql.NullString
 	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
-		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &document.Latest,
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.Latest,
 		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken)
 	if err != nil {
 		return CaseDocument{}, err
 	}
 	document.CreatedAt = mustParseTime(createdAt)
+	document.Trades = splitLines(trades)
 	if requestedAt.Valid {
 		approval.RequestedAt = mustParseTime(requestedAt.String)
 		approval.ConfirmedAt = parseTime(confirmedAt)
@@ -222,10 +226,11 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		groupID, title, category, version := input.GroupID, input.Title, input.Category, int64(1)
+		trades := strings.Join(input.Trades, crewListSeparator)
 		if groupID != 0 {
 			err := tx.QueryRowContext(ctx,
-				`SELECT title, category, version + 1 FROM case_documents WHERE group_id = ? AND case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
-				groupID, caseID).Scan(&title, &category, &version)
+				`SELECT title, category, trades, version + 1 FROM case_documents WHERE group_id = ? AND case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
+				groupID, caseID).Scan(&title, &category, &trades, &version)
 			if errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("%w: document group does not belong to this case", ErrInvalid)
 			}
@@ -235,9 +240,9 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now).Scan(&id)
+			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now, trades).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert document: %w", err)
 		}

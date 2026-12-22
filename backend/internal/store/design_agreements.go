@@ -268,7 +268,7 @@ const newerSentAgreement = `EXISTS (SELECT 1 FROM design_agreements newer WHERE 
 const replaceableDesignFee = `(m.requested_at IS NULL AND m.paid_at IS NULL AND m.paid_amount = 0
 	AND NOT EXISTS (SELECT 1 FROM deleted_milestone_payments d WHERE d.milestone_id = m.id))`
 
-const billedDesignFeeTotal = `COALESCE((SELECT SUM(m.amount) FROM payment_milestones m WHERE m.case_id = a.case_id AND m.design_agreement_id IS NOT NULL AND NOT ` + replaceableDesignFee + `), 0)`
+const billedDesignFeeTotal = `COALESCE((SELECT SUM(GREATEST(m.amount, m.paid_amount)) FROM payment_milestones m WHERE m.case_id = a.case_id AND m.design_agreement_id IS NOT NULL AND NOT ` + replaceableDesignFee + `), 0)`
 
 const designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode, a.area_milli, a.unit_price, a.lump_sum, a.tax_rate, a.deliverables, a.included_revisions,
 	a.extra_revision_fee, a.expected_days, a.terms, a.valid_until, a.installments, a.fee, a.tax, a.total,
@@ -602,8 +602,10 @@ func (s *Store) DeleteDesignAgreement(ctx context.Context, id int64) error {
 		if agreement.LatestID != id {
 			return fmt.Errorf("%w: a newer design agreement version exists", ErrWrongState)
 		}
-		if err := revokeShareLinks(ctx, tx, ShareDesignAgreement, id, now); err != nil {
-			return err
+		if agreement.Status == DesignAgreementSent {
+			if err := revokeUnsignedAgreementLinks(ctx, tx, agreement.CaseID, now); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM design_agreements WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete design agreement: %w", err)
@@ -652,7 +654,7 @@ func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester)
 		if agreement.ExpiredOn(s.today()) {
 			return fmt.Errorf("%w: design agreement has expired", ErrWrongState)
 		}
-		billedBefore, err := billDesignAgreement(ctx, tx, agreement)
+		billedBefore, err := billDesignAgreement(ctx, tx, agreement, now)
 		if err != nil {
 			return err
 		}
@@ -665,7 +667,7 @@ func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester)
 	})
 }
 
-func billDesignAgreement(ctx context.Context, tx *Tx, agreement DesignAgreement) (int64, error) {
+func billDesignAgreement(ctx context.Context, tx *Tx, agreement DesignAgreement, now string) (int64, error) {
 	if _, err := tx.ExecContext(ctx, `SELECT id FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY id FOR UPDATE`, agreement.CaseID, MilestoneDesign); err != nil {
 		return 0, fmt.Errorf("lock design fees: %w", err)
 	}
@@ -676,6 +678,12 @@ func billDesignAgreement(ctx context.Context, tx *Tx, agreement DesignAgreement)
 	var billedBefore int64
 	if err := tx.QueryRowContext(ctx, `SELECT `+billedDesignFeeTotal+` FROM design_agreements a WHERE a.id = ?`, agreement.ID).Scan(&billedBefore); err != nil {
 		return 0, fmt.Errorf("billed design fees: %w", err)
+	}
+	if err := creditOverpaidDesignFees(ctx, tx, agreement.CaseID); err != nil {
+		return 0, err
+	}
+	if billedBefore > agreement.Total {
+		return billedBefore, trimDesignFees(ctx, tx, agreement.CaseID, agreement.Total, now, 0)
 	}
 	installments := make([]domain.MilestoneAmount, len(agreement.Installments))
 	for i, installment := range agreement.Installments {

@@ -1,5 +1,5 @@
 import type { Case, CaseSummary } from '../api/types.ts'
-import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
+import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
 import { otherOpenCrewIssues } from './crewIssues.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
@@ -144,7 +144,7 @@ function permitFlag(c: Case): CaseFlag | null {
 
 export const waitingClientAnchor = 'waiting-client'
 
-type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | typeof waitingClientAnchor
+type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | typeof waitingClientAnchor
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues) },
@@ -158,6 +158,8 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'selections', when: (s) => Boolean(s.clientItemsDue) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },
   { tab: 'expenses', when: (s) => Boolean(s.pendingCrewClaims) },
+  { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
+  { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },

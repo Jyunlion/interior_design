@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
+import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
@@ -95,7 +96,7 @@ export function remindCount(summary: CaseSummary): number {
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
-  return readinessCovers(summary, 'drawing') ? 0 : (summary.drawingRemindsDue ?? 0)
+  return Math.max(0, (summary.drawingRemindsDue ?? 0) - (summary.drawingRemindsBlocking ?? 0))
 }
 
 export function materialChaseCount(summary: CaseSummary): number {
@@ -131,7 +132,7 @@ function clientReplyTab(summary: CaseSummary): string {
   if (summary.pendingTransferReports) {
     return 'payments'
   }
-  return summary.appointmentRequests ? 'schedule' : 'changes'
+  return summary.appointmentRequests ? 'schedule' : openRequestTab(summary)
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {

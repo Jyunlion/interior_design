@@ -106,7 +106,7 @@ func mustParseTime(value string) time.Time {
 }
 
 func randomToken() (string, error) {
-	buf := make([]byte, 32)
+	buf := make([]byte, shareTokenBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", fmt.Errorf("random token: %w", err)
 	}

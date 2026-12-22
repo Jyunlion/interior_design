@@ -2,6 +2,8 @@ import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
 test('designer sees days ahead what a tiler still lacks, chases it from the schedule, and the list clears as things arrive', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 進場檢查 ${suffix}`
@@ -61,6 +63,68 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await page.reload()
     await expect(page.locator(`#schedule-${tiler.id}`)).toBeVisible()
     await expect(gaps).toHaveCount(0)
+  })
+
+  expect(failures).toEqual([])
+})
+
+test('drawings tagged for a trade come first on that crew link and only hold up that crew', async ({ page, browser }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 圖面工種 ${uniqueSuffix()}`, clientName: '簡小姐' })
+  const electrician = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/schedule`, { trade: '水電', crewName: '阿明', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5) })
+  const documentRow = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) }).first()
+
+  async function upload(title: string, trades: string[]) {
+    await page.getByRole('button', { name: '上傳圖面或合約' }).click()
+    await page.locator('input[type="file"]').setInputFiles({ name: `${title}.png`, mimeType: 'image/png', buffer: png })
+    for (const trade of trades) {
+      await page.getByRole('button', { name: trade, exact: true }).click()
+    }
+    await page.getByRole('button', { name: '上傳', exact: true }).click()
+    await expect(documentRow(title)).toBeVisible()
+  }
+
+  await test.step('tags are picked while uploading or added later, and stay on a new version', async () => {
+    await page.goto(`/cases/${created.id}?tab=documents`)
+    await upload('木作立面圖', ['木作'])
+    await upload('平面配置圖', [])
+    await upload('配電圖', [])
+    await documentRow('配電圖').getByRole('button', { name: '標工種' }).click()
+    await documentRow('配電圖').getByRole('button', { name: '水電', exact: true }).click()
+    await documentRow('配電圖').getByRole('button', { name: '儲存工種' }).click()
+    await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
+    await documentRow('配電圖').getByRole('button', { name: '上傳新版本' }).click()
+    await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
+    await page.getByRole('button', { name: '上傳', exact: true }).click()
+    await expect(documentRow('配電圖').getByText('第 2 版').first()).toBeVisible()
+    await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
+    for (const title of ['木作立面圖', '配電圖']) {
+      await documentRow(title).getByRole('button', { name: '請業主確認這一版' }).click()
+      await expect(documentRow(title).getByText('等業主確認')).toBeVisible()
+    }
+  })
+
+  await page.goto(`/cases/${created.id}?tab=schedule#schedule-${electrician.id}`)
+  const row = page.locator(`#schedule-${electrician.id}`)
+  await test.step('only the drawing for this crew is missing, and the message names it', async () => {
+    await expect(row.getByText('業主還沒簽圖面：配電圖 第 2 版')).toBeVisible()
+    await expect(row.getByText(/木作立面圖/)).toHaveCount(0)
+    await row.getByRole('button', { name: '傳給師傅' }).click()
+    await expect(row.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('施工圖請先看：配電圖')))
+  })
+
+  await test.step('the crew sees its drawing first and can still open the others', async () => {
+    const link = await row.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
+    const { client, clientPage, clientFailures } = await openClient(browser)
+    await clientPage.goto(link ?? '')
+    const drawings = clientPage.getByRole('region', { name: '施工圖（最新版）' })
+    await expect(drawings.getByRole('heading', { name: '你要看的' })).toBeVisible()
+    await expect(drawings.getByRole('link')).toHaveText(['配電圖', '平面配置圖'])
+    await drawings.getByText('其他工種的圖（1 份）').click()
+    await expect(drawings.getByRole('link', { name: '木作立面圖' })).toBeVisible()
+    expect(clientFailures).toEqual([])
+    await client.close()
   })
 
   expect(failures).toEqual([])

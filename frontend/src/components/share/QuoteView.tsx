@@ -29,7 +29,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
     <section className="stack">
       <p className="row">
         <span>
-          第 {quote.version} 版・{quote.resentAt ? '更新日期' : '報價日期'} {formatDate(quote.sentAt ?? quote.createdAt)}
+          第 {quote.version} 版・{quote.resentAt ? '更新日期' : '報價日期'} {formatDate(quote.resentAt ?? quote.sentAt ?? quote.createdAt)}
         </span>
         <ClientStatusBadge status={quote.status} />
       </p>

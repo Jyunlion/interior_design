@@ -10,9 +10,10 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
-function QuotesTab({ caseData }: { caseData: Case }) {
+function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
   const [spaces, setSpaces] = useState<Measurement[] | null>(null)
@@ -69,6 +70,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
           <QuoteSourcePicker caseId={caseData.id} onPick={handleCreate} />
         </>
       )}
+      {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {quotes && quotes.length > 0 && (
         <ul className="group">
           {quotes.map((quote) => (

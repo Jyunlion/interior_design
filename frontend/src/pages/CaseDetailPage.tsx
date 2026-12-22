@@ -63,6 +63,10 @@ function siteIssueDot(summary: CaseSummary): string {
 
 function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   const { summary } = caseData
+  const questions = (summary.openQuoteQuestions ?? 0) + (summary.openAgreementQuestions ?? 0)
+  if (key === 'quotes' && questions > 0) {
+    return { className: 'tabs__dot', label: `業主簽名前的提問 ${questions} 則待回覆` }
+  }
   if (key === 'changes' && summary.pendingChangeTotal !== 0) {
     return { className: 'tabs__dot', label: '需要處理' }
   }
@@ -287,8 +291,8 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {quoteView === 'quotes' && <QuotesTab caseData={caseData} />}
-            {quoteView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} />}
+            {quoteView === 'quotes' && <QuotesTab caseData={caseData} onChanged={reload} />}
+            {quoteView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
             {quoteView === 'proposals' && <ProposalsTab caseData={caseData} />}
           </>
         )}

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -62,9 +63,11 @@ func NewRouter(cfg Config) http.Handler {
 	}
 	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
+	shareMetas := func(context.Context, string) shareMeta { return unknownShareMeta }
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
 	a.registerClientErrors(mux)
 	if cfg.Store != nil {
+		shareMetas = a.shareMetaFor
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
 		a.registerShare(mux)
@@ -72,7 +75,7 @@ func NewRouter(cfg Config) http.Handler {
 		a.registerAutoBackup(mux)
 	}
 	if cfg.StaticDir != "" {
-		mux.Handle("/", spaHandler(cfg.StaticDir))
+		mux.Handle("/", spaHandler(cfg.StaticDir, shareMetas))
 	}
 	var handler http.Handler = mux
 	if a.dataVersion != nil {

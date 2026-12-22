@@ -68,6 +68,11 @@ describe('schedule helpers', () => {
     expect(crewMessage(assignment, undefined, [], false, { confirmed: 2, waiting: 0 })).toBe(crewMessage(assignment))
   })
 
+  it('names the drawings tagged for the crew trade above the link', () => {
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, undefined, ['水電配置圖'])).toContain(`施工圖請先看：水電配置圖\n施工圖和確認進場：https://example.test/s/abc`)
+    expect(crewMessage(assignment, undefined, [], false, undefined, ['水電配置圖'])).toBe(crewMessage(assignment))
+  })
+
   it('adds the agreed pay line only when asked and the schedule has one', () => {
     const paid = { ...assignment, agreedPay: 65000 }
     expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')

@@ -189,6 +189,7 @@ var messages = map[string]string{
 	"document text is too long":                               "名稱最多 100 字、說明最多 500 字",
 	"document is larger than 20 MB":                           "檔案超過 20 MB，請壓縮後再上傳",
 	"document content does not match its type":                "這個檔案的內容和格式不符，請上傳 PDF 或圖片（JPG、PNG、WebP）",
+	"only drawings can be tagged with trades":                 "只有圖面可以標工種",
 	"document group does not belong to this case":             "找不到要更新的檔案",
 	"only drawings can be reviewed":                           "只有類別是「圖面」的檔案可以用 AI 檢查",
 	"only the latest drawing version can be reviewed":         "這是舊版圖面，請檢查最新版",

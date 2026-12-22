@@ -74,7 +74,7 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
         </div>
       )}
       <DesignAgreementSheet agreement={agreement} />
-      {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。</p>}
+      {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {awaiting && !expired && (
         <ConfirmForm

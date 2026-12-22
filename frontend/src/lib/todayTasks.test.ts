@@ -45,12 +45,17 @@ describe('todayTasks readiness before a crew starts', () => {
 
   it('gathers everything a crew lacks into one row instead of repeating it in the reminder, drawing and material rows', () => {
     const one = [
-      makeCase(7, '林宅', { ...unready('2026-12-24', [selections, material, drawing]), clientRemindsDue: 2, drawingRemindsDue: 1, selectionRemindsDue: 1, materialOrdersLate: 1, materialOrdersBlocking: 1 }),
+      makeCase(7, '林宅', { ...unready('2026-12-24', [selections, material, drawing]), clientRemindsDue: 2, drawingRemindsDue: 1, drawingRemindsBlocking: 1, selectionRemindsDue: 1, materialOrdersLate: 1, materialOrdersBlocking: 1 }),
       makeCase(8, '陳宅', {}),
     ]
     expect(todayTasks(one, [], '2026-12-21')).toEqual([
       { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 1 項選材、1 項材料、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
     ])
+  })
+
+  it('still lists a waiting drawing that no upcoming crew needs', () => {
+    const tasks = todayTasks([makeCase(7, '林宅', { ...unready('2026-12-24', [drawing]), clientRemindsDue: 2, drawingRemindsDue: 2, drawingRemindsBlocking: 1 })], [], '2026-12-21')
+    expect(tasks.map(({ key, label }) => [key, label])).toContainEqual(['drawings', '圖面等業主確認 1 份'])
   })
 
   it('keeps reminders and material orders that no upcoming crew waits for', () => {
@@ -96,6 +101,13 @@ describe('todayTasks', () => {
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
+  })
+
+  it('counts an unanswered question once and opens the document it is about', () => {
+    const about = (summary: Partial<Case['summary']>) => todayTasks([makeCase(7, '林宅', { openClientRequests: 1, ...summary })], [])
+    expect(about({ openQuoteQuestions: 1 })).toEqual([{ key: 'clientReplies', label: '業主回覆待看 1 件', detail: '林宅', to: '/cases/7?tab=quotes' }])
+    expect(about({ openAgreementQuestions: 1 })).toEqual([{ key: 'clientReplies', label: '業主回覆待看 1 件', detail: '林宅', to: '/cases/7?tab=design-agreement' }])
+    expect(about({})[0].to).toBe('/cases/7?tab=changes')
   })
 
   it('flags client supplied items due soon, filtering by case or linking to the list', () => {

@@ -178,7 +178,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
-	floorPlan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	floorPlan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing", "trades": "水電"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
 	floorPlanToken := tc.requestDrawingApproval(floorPlan.ID, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", floorPlan.ID), nil, http.StatusOK, nil)
 	drawingSignature, _ := signaturePNG(tc.t)

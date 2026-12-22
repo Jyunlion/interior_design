@@ -1,0 +1,42 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+)
+
+type quoteClientInstallment struct {
+	Name            string
+	Amount          int64
+	RetentionMonths int
+}
+
+func (s *Store) quoteClientContent(ctx context.Context, id int64) (string, error) {
+	quote, err := s.loadQuote(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	payments, err := s.ListPaymentsForQuote(ctx, quote)
+	if err != nil {
+		return "", err
+	}
+	installments := make([]quoteClientInstallment, len(payments))
+	for i, payment := range payments {
+		installments[i] = quoteClientInstallment{Name: payment.Name, Amount: payment.Amount, RetentionMonths: payment.RetentionMonths}
+	}
+	encoded, err := json.Marshal(struct {
+		Items        []LineItemView
+		Discount     int64
+		TaxRate      int
+		Terms        string
+		Installments []quoteClientInstallment
+	}{WithoutCosts(quote.Items), quote.Discount, quote.TaxRate, quote.Terms, installments})
+	if err != nil {
+		return "", fmt.Errorf("encode quote content: %w", err)
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
+}

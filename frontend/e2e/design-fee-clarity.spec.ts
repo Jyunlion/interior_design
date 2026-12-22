@@ -20,12 +20,17 @@ test('a client question leads to a withdrawn, edited and resent agreement', asyn
 
   await page.goto(`/cases/${caseId}?tab=changes`)
   await expect(page.getByText('設計委託單的問題')).toBeVisible()
+  await page.goto(`/cases/${caseId}?tab=design-agreement`)
+  await expect(page.getByText('第 1 版設計委託單的問題')).toBeVisible()
   await page.getByRole('button', { name: '回覆業主' }).click()
   await page.getByLabel('回覆業主（會顯示在設計委託單連結）').fill('可以，我改好再傳給您')
   await page.getByRole('button', { name: '送出回覆' }).click()
   await expect(page.getByText('把回覆傳給業主')).toBeVisible()
   await clientPage.reload()
   await expect(clientPage.getByText('設計師回覆：可以，我改好再傳給您')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('第 1 版設計委託單的問題')).toHaveCount(0)
 
   await page.goto(`/design-agreements/${id}`)
   await page.getByRole('button', { name: '撤回修改' }).click()
@@ -40,6 +45,34 @@ test('a client question leads to a withdrawn, edited and resent agreement', asyn
   await clientPage.goto(new URL(resent, page.url()).pathname)
   await expect(clientPage.getByText('NT$ 89,775').first()).toBeVisible()
   await expect(clientPage.getByText('設計師回覆：可以，我改好再傳給您')).toBeVisible()
+  await client.close()
+  expect(designerFailures).toEqual([])
+})
+
+test('deleting a sent newer agreement keeps the older one closed until it is resent', async ({ page, browser }) => {
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 刪新版 ${uniqueSuffix()}`, clientName: '何小姐', clientPhone: '', address: '', startOn: '' })
+  const sendVersion = async () => {
+    const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
+    await apiCall(page, 'PUT', `/design-agreements/${id}`, designAgreementInput)
+    return apiCall<{ id: number; shareToken: string }>(page, 'POST', `/design-agreements/${id}/send`)
+  }
+  const first = await sendVersion()
+  const second = await sendVersion()
+  await page.goto(`/design-agreements/${second.id}`)
+  await page.getByRole('button', { name: '刪除這一版' }).click()
+  await expect(page.getByText(/第 1 版不會自動重新開放簽名/)).toBeVisible()
+  await page.getByRole('button', { name: '確定刪除' }).click()
+  await page.getByRole('link', { name: /第 1 版/ }).click()
+  await expect(page.getByText('這一版的連結已停用，業主現在不能簽。')).toBeVisible()
+  const { client, clientPage } = await openClient(browser)
+  await clientPage.goto(`/s/${first.shareToken}`)
+  await expect(clientPage.getByText(/連結已失效/)).toBeVisible()
+  await page.getByRole('button', { name: '重新傳給業主' }).click()
+  const resent = (await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')) ?? ''
+  await clientPage.goto(new URL(resent, page.url()).pathname)
+  await expect(clientPage.getByRole('button', { name: '我同意並委託設計' })).toBeVisible()
   await client.close()
   expect(designerFailures).toEqual([])
 })

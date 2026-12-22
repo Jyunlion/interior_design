@@ -143,18 +143,22 @@ type ClosedShareLink struct {
 	Kind      ShareKind
 	Withdrawn bool
 	Resent    bool
+	Changed   bool
+	Requested bool
 }
 
 func (s *Store) ClosedShareLink(ctx context.Context, token string) (ClosedShareLink, error) {
 	var link ClosedShareLink
 	err := s.db.QueryRowContext(ctx,
 		`SELECT l.kind, l.revoked_reason = ?, EXISTS (SELECT 1 FROM share_links newer
-		        WHERE newer.kind = l.kind AND newer.target_id = l.target_id AND newer.revoked_at IS NULL)
+		        WHERE newer.kind = l.kind AND newer.target_id = l.target_id AND newer.revoked_at IS NULL),
+		        l.kind <> ? OR EXISTS (SELECT 1 FROM quotes q WHERE q.id = l.target_id AND q.content_changed_at >= l.revoked_at),
+		        l.kind = ? AND EXISTS (SELECT 1 FROM payment_milestones m WHERE m.id = l.target_id AND m.requested_at IS NOT NULL AND m.paid_at IS NULL)
 		 FROM share_links l WHERE l.token = ? AND l.revoked_at IS NOT NULL
 		 UNION ALL
-		 SELECT ?, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
-		 LIMIT 1`, revokedWithdrawn, token, string(ShareClientIntake), token).
-		Scan(&link.Kind, &link.Withdrawn, &link.Resent)
+		 SELECT ?, false, false, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
+		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token).
+		Scan(&link.Kind, &link.Withdrawn, &link.Resent, &link.Changed, &link.Requested)
 	return link, notFoundIfNoRows(err)
 }
 

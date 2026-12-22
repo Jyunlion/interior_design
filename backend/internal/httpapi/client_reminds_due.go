@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -26,7 +27,13 @@ var waitReminderKinds = map[clientTodoKind]bool{
 var expiringKinds = map[clientTodoKind]bool{todoQuote: true, todoDesignAgreement: true}
 
 type remindsDue struct {
-	total, drawings, selections int
+	total, selections int
+	drawings          []int64
+}
+
+func withoutQuestioned(todos []clientTodo, summary store.CaseSummary) []clientTodo {
+	questioned := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0}
+	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return questioned[todo.Kind] })
 }
 
 func countRemindsDue(todos []clientTodo, today string) remindsDue {
@@ -42,7 +49,7 @@ func countRemindsDue(todos []clientTodo, today string) remindsDue {
 		due.total++
 		switch todo.Kind {
 		case todoDrawing:
-			due.drawings++
+			due.drawings = append(due.drawings, todo.targetID)
 		case todoSelections:
 			due.selections++
 		}
