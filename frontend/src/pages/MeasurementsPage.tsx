@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Case, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import MeasurementOpenings from '../components/MeasurementOpenings.tsx'
 import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
+import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { formatShortDateTime } from '../lib/format.ts'
+import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
 import {
   blankMeasurement,
   draftMeasurement,
   formatTenths,
+  matchesSaved,
   measurementDrafts,
   measurementMetrics,
+  measurementsBasis,
   metricsText,
   newOpening,
   nextSpaceName,
@@ -26,11 +31,17 @@ import {
   type OpeningDraft,
   type OpeningKind,
 } from '../lib/measurements.ts'
+import { saveStatusText } from '../lib/saveStatus.ts'
 
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<MeasurementDraft[] | null>(null)
+  const [savedSpaces, setSavedSpaces] = useState<Measurement[]>([])
+  const [conflict, setConflict] = useState<LocalMeasurements | null>(null)
+  const [restoredAt, setRestoredAt] = useState<string | null>(null)
+  const [stashedAt, setStashedAt] = useState<Date | null>(null)
+  const latest = useRef<MeasurementDraft[] | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -39,11 +50,55 @@ function MeasurementsPage() {
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const focusNext = useRef<string | null>(null)
 
+  function showDrafts(next: MeasurementDraft[]) {
+    latest.current = next
+    setDrafts(next)
+  }
+
+  function showSaved(items: Measurement[]) {
+    showDrafts(measurementDrafts(items))
+    setDirty(false)
+    setRestoredAt(null)
+    setStashedAt(null)
+    setConflict(null)
+  }
+
+  function showUnsaved(local: LocalMeasurements) {
+    showDrafts(local.drafts)
+    setDirty(true)
+    setRestoredAt(local.savedAt)
+    setStashedAt(new Date(local.savedAt))
+    setConflict(null)
+  }
+
+  function discardUnsaved() {
+    clearLocalMeasurements(caseId)
+    showSaved(savedSpaces)
+    setError('')
+    setInvalid(null)
+  }
+
+  function continueUnsaved(local: LocalMeasurements) {
+    saveLocalMeasurements(caseId, savedSpaces, local.drafts, new Date(local.savedAt))
+    showUnsaved(local)
+  }
+
   useEffect(() => {
     Promise.all([api.getCase(caseId), api.listMeasurements(caseId)])
       .then(([loadedCase, items]) => {
         setCaseData(loadedCase)
-        setDrafts(measurementDrafts(items))
+        setSavedSpaces(items)
+        const local = loadLocalMeasurements(caseId)
+        if (local && !matchesSaved(local.drafts, items)) {
+          if (local.basis === measurementsBasis(items)) {
+            showUnsaved(local)
+          } else {
+            setConflict(local)
+          }
+          return
+        }
+        clearLocalMeasurements(caseId)
+        showSaved(items)
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
@@ -67,9 +122,11 @@ function MeasurementsPage() {
   }
 
   function change(next: MeasurementDraft[]) {
-    setDrafts(next)
+    showDrafts(next)
     setDirty(true)
     setStatus('')
+    saveLocalMeasurements(caseId, savedSpaces, next)
+    setStashedAt(new Date())
   }
 
   function update(key: string, patch: Partial<MeasurementDraft>) {
@@ -121,8 +178,13 @@ function MeasurementsPage() {
     setError('')
     try {
       const saved = await api.replaceMeasurements(caseId, parsed.items)
-      setDrafts(measurementDrafts(saved))
-      setDirty(false)
+      setSavedSpaces(saved)
+      if (latest.current === drafts) {
+        clearLocalMeasurements(caseId)
+        showSaved(saved)
+      } else if (latest.current) {
+        saveLocalMeasurements(caseId, saved, latest.current)
+      }
       setStatus(`已儲存 ${saved.length} 個空間`)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -138,6 +200,17 @@ function MeasurementsPage() {
     <main className="page page--with-bar">
       <PageHeader title="丈量尺寸" backTo={`/cases/${caseId}`} />
       {caseData && <p className="muted">{caseData.name}</p>}
+      {conflict && (
+        <MeasurementConflict saved={savedSpaces} local={conflict} onUseLocal={() => continueUnsaved(conflict)} onUseSaved={discardUnsaved} />
+      )}
+      {restoredAt && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的丈量。</span>
+          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={discardUnsaved}>
+            放棄修改
+          </button>
+        </div>
+      )}
       {drafts && (
         <form className="stack" onSubmit={handleSubmit}>
           {drafts.length === 0 ? (
@@ -218,7 +291,7 @@ function MeasurementsPage() {
             <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
           </div>
           <ErrorText message={error} reveal />
-          <ActionBar status={status}>
+          <ActionBar status={dirty && !busy ? saveStatusText({ phase: 'idle' }, true, stashedAt) : status}>
             <Link className="button button--secondary" to={`/cases/${caseId}`}>
               回報價
             </Link>

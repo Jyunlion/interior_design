@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -68,6 +67,7 @@ type settlementInputs struct {
 	designFees []domain.SettlementPayment
 	requests   []domain.SettlementPayment
 	advances   []domain.SettlementAdvance
+	refunds    []ClientRefund
 }
 
 func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[int64]computedSettlement, error) {
@@ -102,7 +102,7 @@ func settleInputs(inputs map[int64]*settlementInputs) map[int64]computedSettleme
 	return computed
 }
 
-var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
+var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementContracts, settlementPayments}
 
 func emptySettlementInputs(caseIDs []int64) map[int64]*settlementInputs {
 	inputs := make(map[int64]*settlementInputs, len(caseIDs))
@@ -131,51 +131,15 @@ func (in *settlementInputs) settlement() domain.Settlement {
 }
 
 func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, []ClientRefund, error) {
-	inputs := map[int64]*settlementInputs{caseID: {}}
-	in := inputs[caseID]
-	refunds, err := s.settlementQuoteWithRefunds(ctx, caseID, in)
+	inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
 	if err != nil {
 		return domain.Settlement{}, false, nil, err
 	}
-	for _, load := range []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementChanges, settlementPayments, settlementAdvances} {
-		if err := load(ctx, s.db, []int64{caseID}, inputs); err != nil {
-			return domain.Settlement{}, false, nil, err
-		}
+	in := inputs[caseID]
+	if in.quote == nil || in.refunds == nil {
+		in.refunds = []ClientRefund{}
 	}
-	return in.settlement(), in.quote != nil, refunds, nil
-}
-
-func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement quotes",
-		`SELECT DISTINCT ON (case_id) case_id, version, total, discount, tax FROM quotes WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, version DESC`,
-		[]any{caseIDs, QuoteConfirmed},
-		func(row rowScanner) error {
-			var caseID int64
-			var quote domain.SettlementQuote
-			if err := row.Scan(&caseID, &quote.Version, &quote.Total, &quote.Discount, &quote.Tax); err != nil {
-				return err
-			}
-			quote.Subtotal = quote.Total + quote.Discount - quote.Tax
-			inputs[caseID].quote = &quote
-			return nil
-		})
-}
-
-func settlementChanges(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement changes",
-		`SELECT case_id, number, title, total, decided_at FROM change_orders WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, number`,
-		[]any{caseIDs, ChangeOrderApproved},
-		func(row rowScanner) error {
-			var caseID int64
-			var change domain.SettlementChange
-			var decidedAt sql.NullString
-			if err := row.Scan(&caseID, &change.Number, &change.Title, &change.Total, &decidedAt); err != nil {
-				return err
-			}
-			change.DecidedOn = taipeiDate(parseTime(decidedAt))
-			inputs[caseID].changes = append(inputs[caseID].changes, change)
-			return nil
-		})
+	return in.settlement(), in.quote != nil, in.refunds, nil
 }
 
 func settlementPayments(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
@@ -405,9 +369,9 @@ func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot 
 }
 
 func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return err

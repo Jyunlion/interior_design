@@ -106,21 +106,6 @@ func advanceItemsByMilestone(ctx context.Context, q queryer, caseID int64) (map[
 	return items, rows.Err()
 }
 
-func settlementAdvances(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement advances",
-		`SELECT case_id, spent_on, payee, note, amount FROM case_expenses WHERE case_id = ANY(?) AND reimbursable ORDER BY case_id, spent_on, id`,
-		[]any{caseIDs},
-		func(row rowScanner) error {
-			var caseID int64
-			var advance domain.SettlementAdvance
-			if err := row.Scan(&caseID, &advance.SpentOn, &advance.Payee, &advance.Note, &advance.Amount); err != nil {
-				return err
-			}
-			inputs[caseID].advances = append(inputs[caseID].advances, advance)
-			return nil
-		})
-}
-
 func (s *Store) BillAdvances(ctx context.Context, caseID int64, input AdvanceBillInput) (PaymentMilestone, error) {
 	input, err := input.normalized()
 	if err != nil {

@@ -4,10 +4,11 @@ import { formatTenths, measurementMetrics } from '../lib/measurements.ts'
 type Props = {
   spaces: Measurement[]
   picked: number[]
+  label?: string
   onChange: (picked: number[]) => void
 }
 
-function SpaceChips({ spaces, picked, onChange }: Props) {
+function SpaceChips({ spaces, picked, label = '選空間', onChange }: Props) {
   const all = picked.length === spaces.length
 
   function toggle(index: number) {
@@ -15,7 +16,7 @@ function SpaceChips({ spaces, picked, onChange }: Props) {
   }
 
   return (
-    <div className="space-chips" role="group" aria-label="選空間">
+    <div className="space-chips" role="group" aria-label={label}>
       {spaces.map((space, index) => (
         <button
           key={index}

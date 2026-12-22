@@ -94,6 +94,7 @@ type CaseSummary struct {
 	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
 	ClientItemsDue            int `json:"clientItemsDue,omitempty"`
 	DrawingRemindsDue         int `json:"drawingRemindsDue,omitempty"`
+	SelectionRemindsDue       int `json:"selectionRemindsDue,omitempty"`
 	FeedbackDue               int `json:"feedbackDue,omitempty"`
 	InvoiceReady              int `json:"invoiceReady,omitempty"`
 	UnpaidLabor               int `json:"unpaidLabor,omitempty"`
@@ -102,10 +103,12 @@ type CaseSummary struct {
 	CrewDoneToConfirm         int `json:"crewDoneToConfirm,omitempty"`
 	MaterialOrdersOverdue     int `json:"materialOrdersOverdue,omitempty"`
 	MaterialOrdersLate        int `json:"materialOrdersLate,omitempty"`
+	MaterialOrdersBlocking    int `json:"materialOrdersBlocking,omitempty"`
 	OpenCrewIssues            int `json:"openCrewIssues,omitempty"`
 	WaitingCrewIssues         int `json:"waitingCrewIssues,omitempty"`
 
-	DelayRisks []DelayRisk `json:"delayRisks,omitempty"`
+	DelayRisks    []DelayRisk     `json:"delayRisks,omitempty"`
+	CrewReadiness []CrewReadiness `json:"crewReadiness,omitempty"`
 
 	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
 
@@ -121,6 +124,8 @@ type CaseSummary struct {
 type CaseWithSummary struct {
 	Case
 	Summary CaseSummary `json:"summary"`
+
+	upcoming *upcomingWork
 }
 
 func (input CaseInput) normalized() (CaseInput, error) {
@@ -379,7 +384,7 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + upcomingWorkColumn
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 
@@ -398,6 +403,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also
 			return s.withRefunds(ctx, result)
 		},
 	}
+	openOrders := byCase[MaterialOrder]{}
 	if anyActive(result) {
 		steps = append(steps,
 			func(ctx context.Context) error {
@@ -413,7 +419,9 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also
 				return err
 			},
 			func(ctx context.Context) error {
-				return s.withMaterialOrderWarnings(ctx, scope, result)
+				orders, err := s.withMaterialOrderWarnings(ctx, scope, result)
+				openOrders = orders
+				return err
 			})
 	}
 	for _, enrich := range also {
@@ -422,6 +430,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also
 	if err := s.concurrently(ctx, steps...); err != nil {
 		return nil, err
 	}
+	addCrewReadiness(result, openOrders, now.In(domain.Taipei).Format(time.DateOnly))
 	return result, nil
 }
 
@@ -453,6 +462,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 		formatTime(taipeiDayStart(now, -(FeedbackAskAfterDays - 1))), formatTime(taipeiDayStart(now, -FeedbackAskWithinDays)),
 		crewInsuranceDueBy(now), crewInsuranceDueBy(now), today}
 	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
+	summaryArgs = append(summaryArgs, upcomingWorkArgs(today)...)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -462,14 +472,14 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew, upcoming sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &upcoming)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
@@ -481,7 +491,11 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 		c.Warranty = warrantyOf(c, now)
 		summary.WarrantyCheckinDue = c.warrantyCheckinDue()
 		summary.DelayRisks = delayRisks(c, parseOpenCrewEntries(openCrew), today)
-		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
+		work, err := parseUpcomingWork(upcoming)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary), upcoming: work})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)

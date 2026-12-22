@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView, WorkCalendar } from '../../api/types.ts'
 import { addWorkingDays } from '../../lib/workCalendar.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
@@ -183,11 +183,11 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
             <form ref={rejectForm} className="stack card no-print" onSubmit={handleReject} aria-label="不同意這份變更">
               <label className="field">
                 <span>您的姓名</span>
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
               </label>
               <label className="field">
                 <span>不同意的原因</span>
-                <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <textarea className="input" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <ErrorText message={error} />
               <button type="submit" className="button button--danger">

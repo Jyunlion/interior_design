@@ -652,7 +652,9 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ClientItemsDue = 0
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0
+	summary.MaterialOrdersBlocking = 0
 	summary.DrawingRemindsDue = 0
+	summary.SelectionRemindsDue = 0
 	summary.FeedbackDue = 0
 	summary.InvoiceReady = 0
 	summary.UnpaidLabor = 0
@@ -661,6 +663,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewInsuranceDue = 0
 	summary.CrewInsuranceContactIDs = nil
 	summary.DelayRisks = nil
+	summary.CrewReadiness = nil
 	summary.CrewDoneToConfirm = 0
 	return summary
 }

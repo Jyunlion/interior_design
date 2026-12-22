@@ -25,20 +25,29 @@ var waitReminderKinds = map[clientTodoKind]bool{
 
 var expiringKinds = map[clientTodoKind]bool{todoQuote: true, todoDesignAgreement: true}
 
-func countRemindsDue(todos []clientTodo, today string) (due, drawings int) {
+type remindsDue struct {
+	total, drawings, selections int
+}
+
+func countRemindsDue(todos []clientTodo, today string) remindsDue {
+	due := remindsDue{}
 	day, err := time.Parse(time.DateOnly, today)
 	if err != nil {
-		return 0, 0
+		return due
 	}
 	for _, todo := range todos {
-		if canRemindClient(todo, day) && !remindedRecently(todo, day) {
-			due++
-			if todo.Kind == todoDrawing {
-				drawings++
-			}
+		if !canRemindClient(todo, day) || remindedRecently(todo, day) {
+			continue
+		}
+		due.total++
+		switch todo.Kind {
+		case todoDrawing:
+			due.drawings++
+		case todoSelections:
+			due.selections++
 		}
 	}
-	return due, drawings
+	return due
 }
 
 func canRemindClient(todo clientTodo, today time.Time) bool {

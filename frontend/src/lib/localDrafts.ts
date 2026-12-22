@@ -1,6 +1,7 @@
-import type { MaterialInput, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, Measurement, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
+import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
 
@@ -200,4 +201,37 @@ export function saveLocalMaterial(draft: Omit<LocalMaterial, 'savedAt'>, now = n
 
 export function clearLocalMaterial(): void {
   clear(materialKey)
+}
+
+export type LocalMeasurements = { basis: string; drafts: MeasurementDraft[]; savedAt: string }
+
+const measurementStrings = ['key', 'name', 'length', 'width', 'height', 'note'] as const
+const openingStrings = ['key', 'width', 'height', 'count'] as const
+
+function isMeasurementDraft(value: unknown): value is MeasurementDraft {
+  return (
+    isFields(value) &&
+    measurementStrings.every((field) => typeof value[field] === 'string') &&
+    Array.isArray(value.openings) &&
+    value.openings.every((opening) => isFields(opening) && (opening.kind === 'door' || opening.kind === 'window') && openingStrings.every((field) => typeof opening[field] === 'string'))
+  )
+}
+
+function measurementKey(caseId: number): string {
+  return `measurementDraft:${caseId}`
+}
+
+export function loadLocalMeasurements(caseId: number): LocalMeasurements | null {
+  return load<LocalMeasurements>(
+    measurementKey(caseId),
+    (v) => typeof v.basis === 'string' && typeof v.savedAt === 'string' && Array.isArray(v.drafts) && v.drafts.every(isMeasurementDraft),
+  )
+}
+
+export function saveLocalMeasurements(caseId: number, saved: Measurement[], drafts: MeasurementDraft[], now = new Date()): void {
+  store(measurementKey(caseId), { basis: measurementsBasis(saved), drafts, savedAt: now.toISOString() })
+}
+
+export function clearLocalMeasurements(caseId: number): void {
+  clear(measurementKey(caseId))
 }

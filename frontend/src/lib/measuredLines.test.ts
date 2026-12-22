@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
 import { blankItem, isUnpriced, type DraftItem } from './items.ts'
-import { applyPlans, basisChoices, countPlans, countText, groupWorks, matchesWork, measuredWorks, planWork, type LineMode, type MeasuredWork, type WorkSetting } from './measuredLines.ts'
+import { applyPlans, basisChoices, countPlans, countText, defaultSetting, groupWorks, matchesWork, measuredWorks, planWork, type LineMode, type MeasuredWork, type WorkSetting } from './measuredLines.ts'
 
 const living = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }
 const master = { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 0, note: '' }
@@ -46,14 +46,23 @@ describe('measuredWorks', () => {
       ['平釘天花板', 'ceiling'],
       ['壁面磁磚打除', 'wall'],
       ['地坪磁磚鋪設', 'floor'],
-      ['浴室地壁磁磚', null],
+      ['浴室地壁磁磚', 'floorWall'],
       ['木作隔間牆', null],
       ['踢腳板', 'perimeter'],
     ])
     expect(works.filter((work) => work.name === '平釘天花板')).toHaveLength(1)
     expect(basisChoices(workNamed(works, '踢腳板'))).toEqual(['perimeter'])
-    expect(basisChoices(workNamed(works, '木作隔間牆'))).toEqual(['floor', 'ceiling', 'wall'])
-    expect(groupWorks(works).map((group) => group.label)).toEqual(['地坪', '天花', '牆面', '周長', '其他'])
+    expect(basisChoices(workNamed(works, '木作隔間牆'))).toEqual(['floor', 'ceiling', 'wall', 'floorWall'])
+    expect(groupWorks(works).map((group) => group.label)).toEqual(['地坪', '天花', '牆面', '地坪＋牆面', '周長', '其他'])
+  })
+
+  it.each([
+    ['浴室壁地磚', 'floorWall'],
+    ['地面、牆面打底', 'floorWall'],
+    ['天地壁油漆', null],
+    ['地下室牆面防水', null],
+  ])('guesses the basis of %s', (name, basis) => {
+    expect(workNamed(measuredWorks([catalogItem({ name })]), name).basis).toBe(basis)
   })
 
   it('keeps a common work unpriced when the library only has it by 式', () => {
@@ -100,8 +109,22 @@ describe('planWork and applyPlans', () => {
     expect(plan(tile, [], 'total', { basis: 'floor' }).lines).toEqual([{ room: '', quantity: '36.4' }])
   })
 
+  it('sums floor and wall for 地壁 items, only in the rooms the name says', () => {
+    const bath = { name: '浴室', lengthCm: 200, widthCm: 150, heightCm: 220, note: '', openings: [{ kind: 'door' as const, widthCm: 80, heightCm: 210, count: 1 }] }
+    const rooms = [living, bath, { ...bath, name: '浴室 2' }]
+    const tile = workNamed(measuredWorks([catalogItem({ name: '浴室地壁磁磚', unit: 'm²' })]), '浴室地壁磁磚')
+    const setting = defaultSetting(tile, rooms)
+    expect(setting).toEqual({ basis: 'floorWall', rooms: [1, 2] })
+    expect(planWork(tile, setting, rooms, rooms, 'perRoom', []).lines).toEqual([
+      { room: '浴室', quantity: '16.7' },
+      { room: '浴室 2', quantity: '16.7' },
+    ])
+    expect(planWork(tile, setting, rooms, rooms, 'total', []).lines).toEqual([{ room: '', quantity: '33.4' }])
+    expect(planWork(tile, defaultSetting(tile, spaces), spaces, spaces, 'total', []).problem).toBe('「浴室地壁磁磚」還沒選空間')
+  })
+
   it('blocks a work without a basis or with nothing to measure', () => {
-    expect(plan({ ...ceiling, basis: null }).problem).toBe('「平釘天花板」還沒選用地坪、天花還是牆面算')
+    expect(plan({ ...ceiling, basis: null }).problem).toBe('「平釘天花板」還沒選用哪種面積算')
     const noHeight = plan(paint, [], 'total', {}, [master])
     expect(noHeight.problem).toBe('「壁面乳膠漆」算出來是 0，請檢查丈量或取消勾選')
     expect(noHeight.sum?.withoutHeight).toEqual(['主臥'])

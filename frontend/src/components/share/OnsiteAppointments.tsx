@@ -10,7 +10,7 @@ import {
   upcomingAppointments,
 } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -110,7 +110,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated }: Contr
       {!reply && (
         <label className="field">
           <span>您的姓名</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
         </label>
       )}
       <div className="button-row button-row--split">
@@ -194,7 +194,7 @@ function RescheduleForm({ appointment, today, name, onName, busy, error, onCance
       </label>
       <label className="field">
         <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => onName(e.target.value)} autoComplete="name" />
+        <input className="input" value={name} onChange={(e) => onName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
       </label>
       <ErrorText message={missing || error} />
       <div className="button-row button-row--split">

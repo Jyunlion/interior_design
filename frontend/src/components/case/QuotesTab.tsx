@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CreateQuoteInput, Measurement, Quote, QuoteSource } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { formatTenths, totalPingTenths } from '../../lib/measurements.ts'
+import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
+import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -15,6 +16,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
   const [spaces, setSpaces] = useState<Measurement[] | null>(null)
+  const [unsavedSpaces, setUnsavedSpaces] = useState(false)
   const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
 
@@ -25,7 +27,12 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .listMeasurements(caseData.id)
-      .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+      .then((listed) => {
+        const saved = Array.isArray(listed) ? listed : []
+        const local = loadLocalMeasurements(caseData.id)
+        setSpaces(saved)
+        setUnsavedSpaces(local !== null && !matchesSaved(local.drafts, saved))
+      })
       .catch(() => setSpaces([]))
   }, [caseData.id])
 
@@ -52,6 +59,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
               ? `${spaces.length} 個空間・地坪合計 ${formatTenths(totalPingTenths(spaces))} 坪，報價可帶入數量`
               : '自動算坪數、周長，報價可帶入'}
           </span>
+          {unsavedSpaces && <span className="text-warning">這支手機有還沒儲存的丈量，點進去儲存</span>}
         </span>
         <span aria-hidden="true">›</span>
       </Link>

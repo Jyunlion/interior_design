@@ -21,15 +21,14 @@ const (
 )
 
 const (
-	maxProposalOptions     = 5
-	maxProposalSections    = 12
-	maxProposalColors      = 12
-	maxProposalPhotos      = 150
-	maxProposalNameRunes   = 60
-	maxProposalSpecRunes   = 200
-	maxProposalTextRunes   = 1000
-	maxProposalNoteRunes   = 2000
-	maxProposalSignerRunes = 40
+	maxProposalOptions   = 5
+	maxProposalSections  = 12
+	maxProposalColors    = 12
+	maxProposalPhotos    = 150
+	maxProposalNameRunes = 60
+	maxProposalSpecRunes = 200
+	maxProposalTextRunes = 1000
+	maxProposalNoteRunes = 2000
 )
 
 var proposalColorHex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
@@ -763,9 +762,9 @@ const (
 )
 
 func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReplyInput, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	comment := strings.TrimSpace(input.Comment)
 	if tooLong(comment, maxProposalTextRunes) {
@@ -791,7 +790,7 @@ func (s *Store) ReplyProposal(ctx context.Context, id int64, input ProposalReply
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE design_proposals SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, client_comment = ? WHERE id = ?`,
-			ProposalConfirmed, now, truncateRunes(name, maxProposalSignerRunes), by.IP, by.UserAgent, comment, id); err != nil {
+			ProposalConfirmed, now, name, by.IP, by.UserAgent, comment, id); err != nil {
 			return fmt.Errorf("answer proposal: %w", err)
 		}
 		return touchCase(ctx, tx, state.caseID, now)

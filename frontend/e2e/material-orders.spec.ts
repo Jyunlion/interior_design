@@ -26,10 +26,10 @@ test('designer records a material order that arrives after the crew, sees it on 
     await expect(row.getByRole('link', { name: 'LINE 問廠商' })).toHaveAttribute('href', /line\.me/)
   })
 
-  await test.step('home lists the order under today’s tasks and the case card flags it', async () => {
+  await test.step('home gathers the order with what the tiler still lacks and the case card flags it', async () => {
     await page.goto('/')
     const today = page.getByRole('region', { name: '今天要做的事' })
-    await expect(today.getByText(/材料到貨要追 \d+ 項/)).toBeVisible()
+    await expect(today.getByText(/進場前還缺東西/)).toBeVisible()
     await expect(page.getByRole('listitem').filter({ hasText: caseName }).getByText('材料到貨晚於進場 1 項')).toBeVisible()
   })
 

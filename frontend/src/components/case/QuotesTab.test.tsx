@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
+import { saveLocalMeasurements } from '../../lib/localDrafts.ts'
+import { blankMeasurement } from '../../lib/measurements.ts'
 import QuotesTab from './QuotesTab.tsx'
 
 const caseData = { id: 7, name: '陳先生 新案' } as Case
@@ -30,7 +32,10 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('QuotesTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('shows when the client first opened a sent quote', async () => {
     const quotes = [{ id: 4, caseId: 7, version: 1, status: 'sent', total: 50000, confirmedBy: '', confirmedAt: null }]
@@ -60,6 +65,18 @@ describe('QuotesTab', () => {
     )
     expect(await screen.findByText('1 個空間・地坪合計 6.4 坪，報價可帶入數量')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
+    expect(screen.queryByText(/還沒儲存的丈量/)).toBeNull()
+  })
+
+  it('says when this phone still holds measurements that were not saved', async () => {
+    saveLocalMeasurements(7, [], [{ ...blankMeasurement('客廳'), length: '520', width: '410' }])
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(
+      <MemoryRouter>
+        <QuotesTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('這支手機有還沒儲存的丈量，點進去儲存')).toBeInTheDocument()
   })
 
   it('creates the first quote by copying a past case', async () => {

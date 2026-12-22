@@ -94,10 +94,10 @@ const crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew
 const crewClaimFrom = ` FROM crew_claims k JOIN crew_assignments a ON a.id = k.crew_assignment_id LEFT JOIN case_expenses e ON e.id = k.expense_id`
 
 func normalizedCrewClaim(input CrewClaimInput) (CrewClaimInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxCrewNameRunes)
 	input.Description = strings.TrimSpace(input.Description)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Amount <= 0 || input.Amount > MaxCrewClaimAmount {
 		return input, fmt.Errorf("%w: claim amount must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
