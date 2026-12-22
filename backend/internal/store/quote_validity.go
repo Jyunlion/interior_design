@@ -13,7 +13,7 @@ const (
 	QuoteExpiringSoonDays = 3
 )
 
-type QuoteValidUntilInput struct {
+type ValidUntilInput struct {
 	ValidUntil string `json:"validUntil"`
 }
 
@@ -36,15 +36,29 @@ func (s *Store) ensureQuoteValid(ctx context.Context, tx *Tx, id int64) error {
 	return nil
 }
 
-func (s *Store) SetQuoteValidUntil(ctx context.Context, id int64, input QuoteValidUntilInput) (Quote, error) {
-	if _, err := time.Parse(time.DateOnly, input.ValidUntil); err != nil {
-		return Quote{}, fmt.Errorf("%w: valid until must be YYYY-MM-DD", ErrInvalid)
+func checkValidUntilFormat(validUntil string) error {
+	if _, err := time.Parse(time.DateOnly, validUntil); err != nil {
+		return fmt.Errorf("%w: valid until must be YYYY-MM-DD", ErrInvalid)
 	}
-	if input.ValidUntil < s.today() {
-		return Quote{}, fmt.Errorf("%w: valid until is in the past", ErrInvalid)
+	return nil
+}
+
+func (s *Store) checkValidUntil(validUntil string) error {
+	if err := checkValidUntilFormat(validUntil); err != nil {
+		return err
 	}
-	if input.ValidUntil > s.daysFromToday(maxQuoteValidDaysAway) {
-		return Quote{}, fmt.Errorf("%w: valid until is too far away", ErrInvalid)
+	if validUntil < s.today() {
+		return fmt.Errorf("%w: valid until is in the past", ErrInvalid)
+	}
+	if validUntil > s.daysFromToday(maxQuoteValidDaysAway) {
+		return fmt.Errorf("%w: valid until is too far away", ErrInvalid)
+	}
+	return nil
+}
+
+func (s *Store) SetQuoteValidUntil(ctx context.Context, id int64, input ValidUntilInput) (Quote, error) {
+	if err := s.checkValidUntil(input.ValidUntil); err != nil {
+		return Quote{}, err
 	}
 	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)

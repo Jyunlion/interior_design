@@ -1202,3 +1202,9 @@ ALTER TABLE photos ADD COLUMN IF NOT EXISTS crew_issue_assignment_id BIGINT;
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS crew_issue_id BIGINT;
 CREATE INDEX IF NOT EXISTS photos_crew_issue ON photos (crew_issue_id) WHERE crew_issue_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS photos_crew_issue_assignment ON photos (crew_issue_assignment_id) WHERE crew_issue_assignment_id IS NOT NULL;
+ALTER TABLE case_measurements ADD COLUMN IF NOT EXISTS openings JSONB NOT NULL DEFAULT '[]';
+
+ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL DEFAULT '';
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS extra_revision_no INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS proposal_item_id BIGINT REFERENCES design_proposal_items(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS material_selections_proposal_item ON material_selections (proposal_item_id) WHERE proposal_item_id IS NOT NULL;

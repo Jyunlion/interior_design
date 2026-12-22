@@ -131,6 +131,7 @@ function ExpenseLine({ line, done, actions }: { line: ExpenseMatchLine; done: st
         <AddExpense line={line} actions={actions} onCancel={() => setAdding(false)} />
       ) : (
         <>
+          {line.contested && <p className="hint">摘要的名字對得上不只一位師傅，系統不會自動選，請看清楚是哪一筆。</p>}
           {line.possible.length > 0 && (
             <ul className="expense-matches" aria-label="可能是">
               {line.possible.map((candidate) => (

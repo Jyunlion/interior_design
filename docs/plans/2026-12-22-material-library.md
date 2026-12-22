@@ -53,7 +53,7 @@
 | POST | `/api/cases/{id}/selection-from-material/{materialId}` | 複製照片到案件，回傳可直接放進選材表單的 `SelectionInput`，不建立選材 |
 | POST | `/api/selections/{id}/material` | 存到材料庫，回 `{material, created}` |
 
-- `Store.prefillSelection(案件, 選材內容, 照片來源)` 與材料庫無關，設計提案轉選材（#413）可以直接用；前端對應 `applySelectionPrefill`。
+- `Store.prefillSelection(案件, 選材內容, 照片來源)` 複製照片並回傳選材內容，選材與設計提案（#413）帶入都用它；前端對應 `applySelectionPrefill`。
 - 複製照片檔沿用新客需求調查轉案件的做法，抽成 `store/photo_copies.go`。
 - 每日清理多清一種：上傳 7 天仍沒存進材料的 `material_photos`。
 

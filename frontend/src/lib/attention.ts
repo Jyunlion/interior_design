@@ -28,7 +28,7 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   }
   const expiresIn = summary.quoteExpiresInDays
   if (expiresIn !== undefined && expiresIn !== null) {
-    flags.push({ label: quoteExpiryLabel(expiresIn), tone: 'attention' })
+    flags.push({ label: expiryLabel('報價', expiresIn), tone: 'attention' })
   }
   if (summary.clientRemindsDue) {
     flags.push({ label: `該提醒業主（${summary.clientRemindsDue} 份）`, tone: 'attention' })
@@ -119,8 +119,8 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   return flags
 }
 
-export function quoteExpiryLabel(daysLeft: number): string {
-  return daysLeft <= 0 ? '報價今天到期' : `報價 ${daysLeft} 天後到期`
+export function expiryLabel(document: string, daysLeft: number): string {
+  return daysLeft <= 0 ? `${document}今天到期` : `${document} ${daysLeft} 天後到期`
 }
 
 function permitFlag(c: Case): CaseFlag | null {

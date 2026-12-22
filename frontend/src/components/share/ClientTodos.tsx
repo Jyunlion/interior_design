@@ -39,6 +39,9 @@ function dueText(todo: ClientTodo): string {
   if (todo.kind === 'quote') {
     return `報價有效至 ${formatDay(todo.dueOn)}`
   }
+  if (todo.kind === 'design_agreement') {
+    return `委託單有效至 ${formatDay(todo.dueOn)}`
+  }
   if (todo.kind === 'client_item') {
     return `請於 ${formatDay(todo.dueOn)}前送到工地`
   }

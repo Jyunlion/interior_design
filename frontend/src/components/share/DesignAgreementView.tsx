@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareDesignAgreement } from '../../api/types.ts'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format.ts'
+import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import DesignAgreementSheet from '../DesignAgreementSheet.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -22,8 +23,9 @@ function supersededText({ status, latestVersion, latestSigned }: ShareDesignAgre
 }
 
 function DesignAgreementView({ token, agreement, onUpdated }: Props) {
-  const { status, superseded, latestVersion, latestToken, confirmedBy, billedBefore } = agreement
+  const { status, superseded, validUntil, expired, latestVersion, latestToken, confirmedBy, billedBefore } = agreement
   const [submitted, setSubmitted] = useState(false)
+  const awaiting = status === 'sent' && !superseded
   const signed = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -44,7 +46,7 @@ function DesignAgreementView({ token, agreement, onUpdated }: Props) {
         <span>
           第 {agreement.version} 版・{formatDate(agreement.sentAt ?? agreement.createdAt)}
         </span>
-        <StatusBadge status={status} label={status === 'confirmed' ? '已簽名' : superseded ? '已換新版' : '等您簽名'} />
+        <StatusBadge status={status} label={status === 'confirmed' ? '已簽名' : superseded ? '已換新版' : expired ? '已過期' : '等您簽名'} />
       </p>
       {superseded && (
         <div className="notice notice--warning stack">
@@ -56,6 +58,12 @@ function DesignAgreementView({ token, agreement, onUpdated }: Props) {
           )}
         </div>
       )}
+      {awaiting && validUntil && (
+        <p className={expired ? 'notice notice--warning' : 'muted'}>
+          委託單有效至 {formatValidUntil(validUntil)}
+          {expired && '，已過期，請聯絡設計師更新'}
+        </p>
+      )}
       {status === 'confirmed' && (
         <div ref={signed} className="notice notice--done stack" role="status">
           <p>
@@ -66,7 +74,7 @@ function DesignAgreementView({ token, agreement, onUpdated }: Props) {
       )}
       <DesignAgreementSheet agreement={agreement} />
       {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。</p>}
-      {status === 'sent' && !superseded && (
+      {awaiting && !expired && (
         <ConfirmForm
           label="我同意並委託設計"
           hint="簽名後內容會鎖定；之後要調整，設計師會傳新版請您確認。"

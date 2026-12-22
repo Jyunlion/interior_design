@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { quoteExpiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
+import { expiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
-import { canExtendQuote, canRemindTodo, quoteExpiresIn, recordTodoReminder, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
+import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
-import { extendedValidUntil, formatValidUntil } from '../../lib/quoteValidity.ts'
+import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -87,14 +87,17 @@ function detail(todo: CaseClientTodo): string {
 
 const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 
+const expiringNames: Partial<Record<ClientTodoKind, string>> = { quote: '報價', design_agreement: '委託單' }
+
 function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
     return ''
   }
-  if (todo.kind === 'quote') {
-    const soon = quoteExpiresIn(todo, today)
-    const status = todo.overdue ? '・已過期，業主不能簽' : soon !== null ? `・${quoteExpiryLabel(soon)}` : ''
-    return `報價有效至 ${formatDay(todo.dueOn)}${status}`
+  const document = expiringNames[todo.kind]
+  if (document) {
+    const soon = todoExpiresIn(todo, today)
+    const status = todo.overdue ? '・已過期，業主不能簽' : soon !== null ? `・${expiryLabel(document, soon)}` : ''
+    return `${document}有效至 ${formatDay(todo.dueOn)}${status}`
   }
   const label = dueLabels[todo.kind] ?? '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
@@ -140,11 +143,11 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
   async function extend(todo: CaseClientTodo) {
     setExtending(todo.targetId)
     try {
-      const quote = await api.setQuoteValidUntil(todo.targetId, extendedValidUntil(todo.dueOn ?? '', today))
+      const extended = await extendTodo(todo, today)
       setTodos((current) =>
-        current.map((t) => (t.kind === 'quote' && t.targetId === todo.targetId ? { ...t, dueOn: quote.validUntil, overdue: quote.expired } : t)),
+        current.map((t) => (t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, dueOn: extended.validUntil, overdue: extended.expired } : t)),
       )
-      setNotice(`報價有效期限已延長到 ${formatValidUntil(quote.validUntil)}`)
+      setNotice(`${expiringNames[todo.kind]}有效期限已延長到 ${formatValidUntil(extended.validUntil)}`)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -205,7 +208,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 <span className="group__title">{actions[todo.kind]}</span>
                 <span>{detail(todo)}</span>
                 {todo.dueOn && (
-                  <span className={todo.overdue ? 'text-danger' : quoteExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
+                  <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
@@ -227,7 +230,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 >
                   LINE 提醒業主
                 </a>
-                {canExtendQuote(todo, today) && (
+                {canExtendTodo(todo, today) && (
                   <button
                     type="button"
                     className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}

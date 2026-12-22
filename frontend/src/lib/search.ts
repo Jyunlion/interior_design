@@ -10,6 +10,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   todo: '待辦',
   meeting: '會議紀錄',
   proposal: '設計提案',
+  design_agreement: '設計委託單',
   client_request: '業主需求',
   punch: '驗收缺失',
   repair: '報修',
@@ -29,6 +30,12 @@ const quoteStatusLabels: Record<string, string> = {
   draft: '草稿',
   sent: '等待業主確認',
   confirmed: '業主已確認',
+}
+
+const agreementStatusLabels: Record<string, string> = {
+  draft: '草稿',
+  sent: '等業主簽名',
+  confirmed: '業主已簽名',
 }
 
 const selectionStatusLabels: Record<string, string> = {
@@ -57,6 +64,9 @@ const depositStatusLabels: Record<string, string> = {
 export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'quote_item') {
     return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
+  }
+  if (kind === 'design_agreement') {
+    return agreementStatusLabels[hit.status] ?? hit.status
   }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status
@@ -90,6 +100,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=meetings`
     case 'proposal':
       return `/proposals/${hit.id}`
+    case 'design_agreement':
+      return `/design-agreements/${hit.id}`
     case 'client_request':
       return `/cases/${hit.caseId}?tab=changes`
     case 'punch':

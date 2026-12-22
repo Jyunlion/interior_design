@@ -9,7 +9,7 @@ export const intakeReminderAfterDays = 2
 
 type ReminderQuote = { validUntil: string; expired: boolean }
 
-export function quoteNeedsReminder(quote: ReminderQuote, today: string): boolean {
+export function expiryNeedsReminder(quote: ReminderQuote, today: string): boolean {
   return Boolean(quote.validUntil) && (quote.expired || quoteExpiresInDays(quote.validUntil, today) !== null)
 }
 
@@ -97,6 +97,12 @@ export function proposalReminderMessage(caseData: MessageCase, label: string, li
   return `${clientGreeting(caseData)}，之前傳給您的設計提案「${label}」，不知道您看過了嗎？風格定下來就能開始抓報價，照片可以直接標喜歡或不要；還在考慮或想看別的方向都歡迎跟我說，謝謝！\n${link}`
 }
 
-export function designAgreementReminderMessage(caseData: MessageCase, total: number, link: string): string {
-  return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}），不知道您看過了嗎？服務內容或付款方式想調整都歡迎跟我說；沒問題的話麻煩在連結上簽名，簽好就開始設計，謝謝！\n${link}`
+type ReminderAgreement = ReminderQuote & { total: number }
+
+export function designAgreementReminderMessage(caseData: MessageCase, { total, validUntil, expired }: ReminderAgreement, link: string): string {
+  if (expired) {
+    return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}）有效到 ${formatDay(validUntil)}，已經過期了。想請問您還有在考慮嗎？內容沒問題的話我可以幫您延長期限，想調整服務內容或付款方式也歡迎跟我說，謝謝！`
+  }
+  const deadline = validUntil ? `，有效到 ${formatDay(validUntil)}` : ''
+  return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}${deadline}），不知道您看過了嗎？服務內容或付款方式想調整都歡迎跟我說；沒問題的話麻煩在連結上簽名，簽好就開始設計，謝謝！\n${link}`
 }

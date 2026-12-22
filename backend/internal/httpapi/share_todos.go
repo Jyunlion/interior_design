@@ -127,7 +127,7 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 }
 
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
-	todos := append(designAgreementTodos(sources.DesignAgreements), proposalTodos(sources.Proposals)...)
+	todos := append(designAgreementTodos(today, sources.DesignAgreements), proposalTodos(sources.Proposals)...)
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
@@ -312,10 +312,10 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	return a.clientTodos(ctx, caseID, &clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
 }
 
-func withoutExpiredQuotes(todos []clientTodo) []clientTodo {
+func withoutExpiredDocuments(todos []clientTodo) []clientTodo {
 	kept := make([]clientTodo, 0, len(todos))
 	for _, todo := range todos {
-		if todo.Kind != todoQuote || !todo.Overdue {
+		if !expiringKinds[todo.Kind] || !todo.Overdue {
 			kept = append(kept, todo)
 		}
 	}

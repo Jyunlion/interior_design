@@ -82,8 +82,9 @@ export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: tr
 const intakeLifestyle = only<IntakeLifestyle>({ adults: true, children: true, elders: true, pets: true, cooking: true, storage: true, keepItems: true, keepNote: true, stylesLiked: true, stylesDisliked: true, styleNote: true })
 const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
 export const clientIntakeInput = (input: ClientIntakeInput) => clientIntakeFields({ ...input, lifestyle: intakeLifestyle(input.lifestyle) })
-import type { QuoteValidUntilInput } from './types.ts'
-export const quoteValidUntilInput = only<QuoteValidUntilInput>({ validUntil: true })
+import type { ExtraRevisionInput, ValidUntilInput } from './types.ts'
+export const validUntilInput = only<ValidUntilInput>({ validUntil: true })
+export const extraRevisionInput = only<ExtraRevisionInput>({ number: true })
 import type { CrewNameDismissalInput } from './types.ts'
 export const crewNameDismissalInput = only<CrewNameDismissalInput>({ name: true })
 import type { CrewClaimBatchRecordInput } from './types.ts'
@@ -147,7 +148,7 @@ export const clientRefundInvoiceInput = only<ClientRefundInvoiceInput>({ creditN
 import type { DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
 export const drawingReviewInput = only<DrawingReviewInput>({ focus: true })
 export const drawingReviewTodosInput = only<DrawingReviewTodosInput>({ itemIds: true })
-import type { ProposalColor, ProposalInput, ProposalItemInput, ProposalOptionInput, ProposalReactionInput, ProposalReplyInput, ProposalSectionInput } from './types.ts'
+import type { ProposalColor, ProposalInput, ProposalItemInput, ProposalOptionInput, ProposalReactionInput, ProposalReplyInput, ProposalSectionInput, ProposalSelectionItemInput, ProposalSelectionsInput } from './types.ts'
 const proposalColor = only<ProposalColor>({ name: true, hex: true })
 const proposalItemInput = only<ProposalItemInput>({ photoId: true, title: true, spec: true })
 const proposalSectionFields = only<ProposalSectionInput>({ name: true, description: true, colors: true, items: true })
@@ -155,6 +156,9 @@ const proposalOptionFields = only<ProposalOptionInput>({ name: true, description
 const proposalFields = only<ProposalInput>({ title: true, designerNote: true, options: true })
 const proposalReactionInput = only<ProposalReactionInput>({ itemId: true, reaction: true })
 const proposalReplyFields = only<ProposalReplyInput>({ name: true, optionId: true, comment: true, reactions: true })
+const proposalSelectionItemInput = only<ProposalSelectionItemInput>({ itemId: true, name: true, trade: true })
+const proposalSelectionsFields = only<ProposalSelectionsInput>({ items: true })
+export const proposalSelectionsInput = (input: ProposalSelectionsInput) => proposalSelectionsFields({ items: input.items.map(proposalSelectionItemInput) })
 const proposalSectionInput = (section: ProposalSectionInput) =>
   proposalSectionFields({ ...section, colors: section.colors.map(proposalColor), items: section.items.map(proposalItemInput) })
 const proposalOptionInput = (option: ProposalOptionInput) => proposalOptionFields({ ...option, sections: option.sections.map(proposalSectionInput) })
@@ -163,7 +167,7 @@ export const proposalReplyInput = (input: ProposalReplyInput) => proposalReplyFi
 import type { DesignAgreementInput, DesignDeliverable, DesignInstallmentInput } from './types.ts'
 const designDeliverable = only<DesignDeliverable>({ name: true, count: true, unit: true })
 const designInstallmentInput = only<DesignInstallmentInput>({ name: true, percent: true })
-const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMilli: true, unitPrice: true, lumpSum: true, taxRate: true, deliverables: true, includedRevisions: true, extraRevisionFee: true, expectedDays: true, terms: true, installments: true })
+const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMilli: true, unitPrice: true, lumpSum: true, taxRate: true, deliverables: true, includedRevisions: true, extraRevisionFee: true, expectedDays: true, terms: true, validUntil: true, installments: true })
 export const designAgreementInput = (input: DesignAgreementInput) =>
   designAgreementFields({ ...input, deliverables: input.deliverables.map(designDeliverable), installments: input.installments.map(designInstallmentInput) })
 import type { MaterialInput } from './types.ts'
