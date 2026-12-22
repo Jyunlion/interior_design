@@ -350,14 +350,12 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		if err != nil {
 			return shareView{}, err
 		}
+		view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
 		quote = quote.ForClient()
 		view.Quote = &quote
 		view.Case.AcceptedAt = c.AcceptedAt
 		view.Installments, err = a.quoteInstallments(ctx, c, quote)
 		if err != nil {
-			return view, err
-		}
-		if view.SeparateDesignFee, err = a.separateDesignFee(ctx, c.ID); err != nil {
 			return view, err
 		}
 		view.Questions, err = a.shareQuestions(ctx, c, link, quote.Status == store.QuoteSent)

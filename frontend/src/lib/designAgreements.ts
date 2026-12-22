@@ -1,4 +1,5 @@
-import type { DesignAgreement, DesignAgreementInput, DesignFeeMode, DesignInstallment } from '../api/types.ts'
+import type { DesignAgreement, DesignAgreementInput, DesignCreditMode, DesignFeeMode, DesignInstallment } from '../api/types.ts'
+import { designCreditOf } from './designCredit.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
@@ -39,10 +40,13 @@ export type DesignAgreementDraft = {
   expectedDays: string
   terms: string
   validUntil: string
+  creditMode: DesignCreditMode
+  creditPercent: string
+  creditAmount: string
   installments: DraftInstallment[]
 }
 
-export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments' | 'terms'
+export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments' | 'terms' | 'creditPercent' | 'creditAmount'
 
 export type AgreementProblem = { field: AgreementField; message: string }
 
@@ -83,6 +87,9 @@ export function toAgreementDraft(agreement: DesignAgreement): DesignAgreementDra
     expectedDays: numberText(agreement.expectedDays),
     terms: agreement.terms,
     validUntil: agreement.validUntil,
+    creditMode: agreement.creditMode ?? 'none',
+    creditPercent: numberText(agreement.creditPercent),
+    creditAmount: numberText(agreement.creditAmount),
     installments: agreement.installments.map((line) => ({ key: nextKey(), name: line.name, percent: numberText(line.percent) })),
   }
 }
@@ -112,6 +119,9 @@ export function toAgreementInput(draft: DesignAgreementDraft): DesignAgreementIn
     expectedDays: optionalNumber(draft.expectedDays, maxCount) ?? 0,
     terms: draft.terms,
     validUntil: draft.validUntil,
+    creditMode: draft.creditMode,
+    creditPercent: optionalNumber(draft.creditPercent, 100) ?? 0,
+    creditAmount: optionalNumber(draft.creditAmount, maxLumpSum) ?? 0,
     installments: draft.installments.map(({ name, percent }) => ({ name, percent: optionalNumber(percent, 100) ?? 0 })),
   }
 }
@@ -134,7 +144,7 @@ export function previewAgreement(agreement: DesignAgreement, draft: DesignAgreem
   const amounts = agreementAmounts(input)
   const installments =
     percentLeft(draft.installments) === 0 ? amounts.installments : amounts.installments.map((line) => ({ ...line, amount: amountOfPercent(amounts.total, line.percent) }))
-  return { ...agreement, ...input, ...amounts, installments }
+  return { ...agreement, ...input, ...amounts, credit: designCreditOf(input, amounts.fee), installments }
 }
 
 function feeProblem(draft: DesignAgreementDraft): AgreementProblem | null {
@@ -145,6 +155,21 @@ function feeProblem(draft: DesignAgreementDraft): AgreementProblem | null {
     return { field: 'area', message: '請填坪數，例如 28.5' }
   }
   return optionalNumber(draft.unitPrice, maxUnitPrice) ? null : { field: 'unitPrice', message: '請填每坪單價（整數）' }
+}
+
+function creditProblem(draft: DesignAgreementDraft): AgreementProblem | null {
+  if (draft.creditMode === 'percent') {
+    return optionalNumber(draft.creditPercent, 100) ? null : { field: 'creditPercent', message: '請填 1 到 100 的整數，不折抵就選「不折抵」' }
+  }
+  if (draft.creditMode === 'none') {
+    return null
+  }
+  const amount = optionalNumber(draft.creditAmount, maxLumpSum)
+  if (!amount) {
+    return { field: 'creditAmount', message: '請填折抵金額（整數），不折抵就選「不折抵」' }
+  }
+  const { fee } = agreementAmounts(toAgreementInput(draft))
+  return amount > fee ? { field: 'creditAmount', message: `折抵不能超過未稅設計費 ${formatMoney(fee)}` } : null
 }
 
 function deliverablesProblem(lines: DraftDeliverable[]): AgreementProblem | null {
@@ -193,6 +218,7 @@ export function agreementProblem(draft: DesignAgreementDraft, today: string): Ag
   const wrong = counts.find(([, value]) => value === null)
   return (
     feeProblem(draft) ??
+    creditProblem(draft) ??
     deliverablesProblem(draft.deliverables) ??
     (wrong ? { field: wrong[0], message: wrong[2] } : null) ??
     installmentsProblem(toAgreementInput(draft), draft) ??
@@ -208,11 +234,12 @@ export function revisionText(agreement: Pick<DesignAgreementInput, 'includedRevi
   return `${included}；${extra}`
 }
 
-export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAgreement, 'version' | 'total' | 'tax' | 'taxRate' | 'validUntil'>): string {
+export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAgreement, 'version' | 'total' | 'tax' | 'taxRate' | 'validUntil'> & Partial<Pick<DesignAgreement, 'credit'>>): string {
   const ready = agreement.version > 1 ? `設計委託單更新成第 ${agreement.version} 版了` : '設計委託單整理好了'
   const tax = agreement.tax > 0 ? `（含 ${agreement.taxRate}% 營業稅 ${formatMoney(agreement.tax)}）` : ''
+  const credit = agreement.credit ? `，之後工程也交給我們可折抵 ${formatMoney(agreement.credit)}` : ''
   const validity = agreement.validUntil ? `，有效至 ${formatDay(agreement.validUntil)}` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
+  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${credit}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
 }
 
 export function isOpenAgreement(agreement: Pick<DesignAgreement, 'status' | 'superseded' | 'shareToken'>): boolean {

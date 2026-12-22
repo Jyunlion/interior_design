@@ -168,3 +168,17 @@ func TestSectionNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteListsTheDesignCreditApartFromTheDiscount(t *testing.T) {
+	d := fixture()
+	d.DesignCredit, d.Tax, d.Total = 50000, 5000, 105000
+	rows := readBack(t, d)
+	for label, want := range map[string]string{"小計": "152600", "優惠折讓": "-2600", "設計費折抵": "-50000", "營業稅 5%": "5000", "合計（含稅）": "105000"} {
+		if row := rowWith(rows, label); column(row, 7) != want {
+			t.Errorf("%s row = %q, want %s", label, row, want)
+		}
+	}
+	if rowWith(readBack(t, fixture()), "設計費折抵") != nil {
+		t.Error("a quote without a credit must not list one")
+	}
+}

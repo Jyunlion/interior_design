@@ -6,7 +6,7 @@ import DesignAgreementPage from './DesignAgreementPage.tsx'
 
 const draft: DesignAgreement = {
   id: 5, caseId: 1, version: 1, latestId: 5, status: 'draft', feeMode: 'area', areaMilli: 28500, unitPrice: 0, lumpSum: 0, taxRate: 0,
-  deliverables: [{ name: '施工圖', count: 1, unit: '套' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '範例條款', validUntil: '', expired: false,
+  deliverables: [{ name: '施工圖', count: 1, unit: '套' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '範例條款', validUntil: '', expired: false, creditMode: 'none', creditPercent: 0, creditAmount: 0, credit: 0,
   installments: [{ name: '設計簽約', percent: 30, amount: 0 }, { name: '施工圖交付', percent: 70, amount: 0 }],
   fee: 0, tax: 0, total: 0, billedBefore: 0, createdAt: '2026-12-20T01:00:00Z', updatedAt: '2026-12-20T01:00:00Z', sentAt: null, confirmedAt: null, confirmedBy: '', superseded: false,
 }

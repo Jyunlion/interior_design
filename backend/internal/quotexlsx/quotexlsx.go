@@ -52,6 +52,7 @@ type Document struct {
 	Lines        []Line
 	Subtotal     int64
 	Discount     int64
+	DesignCredit int64
 	TaxRate      int
 	Tax          int64
 	Total        int64
@@ -422,6 +423,9 @@ func TotalRows(d Document) []TotalRow {
 	rows := []TotalRow{{"小計", d.Subtotal}}
 	if d.Discount > 0 {
 		rows = append(rows, TotalRow{"優惠折讓", -d.Discount})
+	}
+	if d.DesignCredit > 0 {
+		rows = append(rows, TotalRow{"設計費折抵", -d.DesignCredit})
 	}
 	label := "合計"
 	if d.Tax != 0 {

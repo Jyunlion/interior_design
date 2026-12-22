@@ -30,10 +30,11 @@ func (s *Store) quoteClientContent(ctx context.Context, id int64) (string, error
 	encoded, err := json.Marshal(struct {
 		Items        []LineItemView
 		Discount     int64
+		DesignCredit int64 `json:",omitempty"`
 		TaxRate      int
 		Terms        string
 		Installments []quoteClientInstallment
-	}{WithoutCosts(quote.Items), quote.Discount, quote.TaxRate, quote.Terms, installments})
+	}{WithoutCosts(quote.Items), quote.Discount, quote.DesignCredit, quote.TaxRate, quote.Terms, installments})
 	if err != nil {
 		return "", fmt.Errorf("encode quote content: %w", err)
 	}

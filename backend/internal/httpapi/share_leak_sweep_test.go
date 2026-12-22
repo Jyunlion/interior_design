@@ -384,7 +384,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	var manualFee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), store.MilestoneInput{Name: value(canaryManualFee), Amount: 3000}, http.StatusCreated, &manualFee)
-	signed := tc.sentAgreement(caseID, agreementInput(func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
+	signed := tc.sentAgreement(caseID, agreementInput(creditPercent(50), func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
 	tc.do(http.MethodPost, fmt.Sprintf("/api/design-agreements/%d/reminded", signed.ID), nil, http.StatusOK, nil)
 	tc.signAgreement(signed.ShareToken, http.StatusOK)
 	seed.tokens[signed.ShareToken] = store.ShareDesignAgreement
@@ -450,7 +450,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)
 	raised := item("水電", "全室配線", "式", 1000, 450000)
 	raised["unitCost"] = 271828
-	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}}, http.StatusOK, &revised)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}, "applyDesignCredit": true}, http.StatusOK, &revised)
+	if revised.DesignCredit != 50000 {
+		tc.t.Fatalf("revised quote credit = %d, want the agreed 50000", revised.DesignCredit)
+	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", revised.ID), nil, http.StatusOK, &revised)
 	seed.tokens[seed.links[store.ShareQuote]] = store.ShareQuote
 	seed.link(store.ShareQuote, revised.ShareToken)

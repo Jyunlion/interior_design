@@ -8,11 +8,11 @@
 
 - `quotes`、`change_orders` 各加 `tax_rate`（0 或 5）與 `tax`（NT$ 整數），預設 0，所以既有資料都是未稅、金額不變。
 - `total` 仍是含稅後的金額，合約總額、分期照比例調整、結算、應收、CSV、LINE 文字都繼續讀 `total`，不用各自加稅。
-- 報價 `Subtotal = total + discount - tax`；變更單 `Subtotal = total - tax`。
+- 報價 `Subtotal = total + discount + design_credit - tax`（折抵見 [design-fee-credit](2026-12-22-design-fee-credit.md)）；變更單 `Subtotal = total - tax`。
 
 ## 規則
 
-- 稅額 = round((小計 − 優惠折讓) × 5%)，四捨五入到元（`domain.Tax`，前端 `lib/tax.ts` 同算法）。只接受 0 或 5，其他回 400。
+- 稅額 = round((小計 − 優惠折讓 − 設計費折抵) × 5%)，四捨五入到元（`domain.Tax`，前端 `lib/tax.ts` 同算法）。只接受 0 或 5，其他回 400。
 - 新報價的稅率：沿用同案件上一版；第一份從別案複製時沿用來源報價；都沒有時，工作室勾了「我會開立發票」就預設 5%，否則 0。
 - 草稿報價可用「加 5% 營業稅（開發票）」切換；`PUT /api/quotes/{id}` 的 `taxRate` 省略時保留原值。已確認的報價不能改，所以舊報價不變。
 - 變更單稅率跟案件最新的已確認報價（沒有就最新一版報價），建立、編輯、送出時重算；淨額為負時稅額也是負的（減項連稅一起扣）。已簽認的變更單不變。
