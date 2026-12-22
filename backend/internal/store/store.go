@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 //go:embed schema.sql
@@ -28,6 +29,16 @@ var (
 	ErrWrongState = errors.New("wrong state")
 	ErrInvalid    = errors.New("invalid input")
 )
+
+const (
+	pgInvalidByteSequence = "22021"
+	pgUntranslatableText  = "22P05"
+)
+
+func IsUnstorableText(err error) bool {
+	var failure *pgconn.PgError
+	return errors.As(err, &failure) && (failure.Code == pgInvalidByteSequence || failure.Code == pgUntranslatableText)
+}
 
 type Store struct {
 	db     conn

@@ -407,9 +407,12 @@ func lockProposal(ctx context.Context, tx *Tx, id int64) (proposalState, error) 
 	if err := tx.QueryRowContext(ctx, `SELECT case_id, group_id FROM design_proposals WHERE id = ?`, id).Scan(&state.caseID, &state.groupID); err != nil {
 		return state, notFoundIfNoRows(err)
 	}
+	if _, err := tx.ExecContext(ctx, `SELECT id FROM design_proposals WHERE group_id = ? ORDER BY version FOR UPDATE`, state.groupID); err != nil {
+		return state, fmt.Errorf("lock proposal versions: %w", err)
+	}
 	found := false
 	err := eachRow(ctx, tx, "proposal versions",
-		`SELECT id, version, status, sent_at IS NOT NULL FROM design_proposals WHERE group_id = ? ORDER BY version FOR UPDATE`, []any{state.groupID},
+		`SELECT id, version, status, sent_at IS NOT NULL FROM design_proposals WHERE group_id = ? ORDER BY version`, []any{state.groupID},
 		func(row rowScanner) error {
 			var versionID int64
 			var version int

@@ -51,6 +51,11 @@ func (a *api) changeOrderVisibleToClient(ctx context.Context, caseID, orderID in
 	return err == nil && order.CaseID == caseID && order.Status != store.ChangeOrderDraft
 }
 
+func (a *api) selectionConfirmed(ctx context.Context, selectionID int64) bool {
+	selection, err := a.store.GetSelection(ctx, selectionID)
+	return err == nil && selection.Status == store.SelectionConfirmed
+}
+
 func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo store.Photo) bool {
 	if photoVisible(link, photo) {
 		return true
@@ -74,6 +79,9 @@ func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo
 		return false
 	}
 	if photo.ExpenseID == nil && photo.ChangeOrderID != nil && a.changeOrderVisibleToClient(ctx, link.CaseID, *photo.ChangeOrderID) {
+		return true
+	}
+	if photo.ExpenseID == nil && photo.SelectionID != nil && a.selectionConfirmed(ctx, *photo.SelectionID) {
 		return true
 	}
 	return a.beforeAfterPhotoVisible(ctx, link, photo)
