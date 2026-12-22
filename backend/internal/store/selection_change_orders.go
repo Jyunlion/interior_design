@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -71,7 +73,7 @@ func (s *Store) CreateSelectionChangeOrder(ctx context.Context, caseID int64, in
 			return err
 		}
 		now := s.timestamp()
-		if orderID, err = insertChangeOrder(ctx, tx, caseID, order, now); err != nil {
+		if orderID, err = fillSelectionDraft(ctx, tx, caseID, selections, order, now); err != nil {
 			return err
 		}
 		if err := billSelectionLines(ctx, tx, orderID, selections, order.Items); err != nil {
@@ -83,6 +85,63 @@ func (s *Store) CreateSelectionChangeOrder(ctx context.Context, caseID int64, in
 		return ChangeOrder{}, err
 	}
 	return s.loadChangeOrder(ctx, orderID)
+}
+
+func fillSelectionDraft(ctx context.Context, tx *Tx, caseID int64, selections []Selection, input ChangeOrderInput, now string) (int64, error) {
+	empty, err := scanChangeOrder(tx.QueryRowContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders
+		WHERE case_id = ? AND from_selections AND status = ? AND NOT EXISTS (SELECT 1 FROM line_items li WHERE li.owner_kind = ? AND li.owner_id = change_orders.id)
+		ORDER BY number LIMIT 1 FOR UPDATE`, caseID, ChangeOrderDraft, ownerChangeOrder))
+	if errors.Is(err, sql.ErrNoRows) {
+		id, err := insertChangeOrder(ctx, tx, caseID, input, now)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET from_selections = TRUE WHERE id = ?`, id); err != nil {
+			return 0, fmt.Errorf("mark change order made from selections: %w", err)
+		}
+		return id, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find empty selection draft: %w", err)
+	}
+	if err := replaceItems(ctx, tx, ownerChangeOrder, empty.ID, input.Items); err != nil {
+		return 0, err
+	}
+	if err := applyChangeOrderAmounts(ctx, tx, caseID, empty.ID, input.Items); err != nil {
+		return 0, err
+	}
+	title, reason := empty.Title, strings.TrimSpace(ownReason(empty.Reason, selections)+"\n"+input.Reason)
+	if empty.hasGeneratedTitle(selections) {
+		title = input.Title
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, parked_at = NULL WHERE id = ?`, title, reason, empty.ID); err != nil {
+		return 0, fmt.Errorf("refill selection draft: %w", err)
+	}
+	return empty.ID, nil
+}
+
+var countedSelectionTitle = regexp.MustCompile(`^選材價差 \d+ 項$`)
+
+func (o ChangeOrder) hasGeneratedTitle(selections []Selection) bool {
+	return countedSelectionTitle.MatchString(o.Title) || slices.ContainsFunc(selections, func(selection Selection) bool {
+		return o.Title == selectionLineTitle(selection.Location, selection.Item)
+	})
+}
+
+func ownReason(reason string, selections []Selection) string {
+	generated := []string{strings.TrimSpace(fmt.Sprintf(selectionChangeReason, ""))}
+	for _, selection := range selections {
+		generated = append(generated, selectionReasonLine(selection))
+	}
+	return strings.TrimSpace(strings.Join(slices.DeleteFunc(strings.Split(reason, "\n"), func(line string) bool { return slices.Contains(generated, line) }), "\n"))
+}
+
+func selectionLineTitle(location, item string) string {
+	return truncateRunes(selectionLineName(location, item), selectionChangeTitleRunes)
+}
+
+func selectionLineName(location, item string) string {
+	return strings.TrimSpace(location+" "+item) + " 選材價差"
 }
 
 func lockSelections(ctx context.Context, tx *Tx, caseID int64) ([]Selection, error) {
@@ -141,17 +200,16 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 	items := make([]domain.LineItem, len(selections))
 	lines := make([]string, len(selections))
 	for i, selection := range selections {
-		label := strings.TrimSpace(selection.Location + " " + selection.Item)
 		quantity, price := int64(1000), *selection.PriceDelta
 		if price < 0 {
 			quantity, price = -quantity, -price
 		}
-		items[i] = domain.LineItem{Trade: selection.Trade, Name: label + " 選材價差", Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
+		items[i] = domain.LineItem{Trade: selection.Trade, Name: selectionLineName(selection.Location, selection.Item), Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
 		lines[i] = selectionReasonLine(selection)
 	}
 	title := fmt.Sprintf("選材價差 %d 項", len(selections))
 	if len(selections) == 1 {
-		title = truncateRunes(items[0].Name, selectionChangeTitleRunes)
+		title = selectionLineTitle(selections[0].Location, selections[0].Item)
 	}
 	return ChangeOrderInput{Title: title, Reason: fmt.Sprintf(selectionChangeReason, strings.Join(lines, "\n")), Items: items, PhotoIDs: []int64{}}
 }
@@ -231,8 +289,29 @@ func (s *Store) dropSelectionFromDraft(ctx context.Context, tx *Tx, orderID int6
 	if reason == strings.TrimSpace(fmt.Sprintf(selectionChangeReason, "")) {
 		reason = ""
 	}
+	if len(items) == 0 && reason == "" {
+		untouched, err := untouchedSelectionDraft(ctx, tx, order, selections)
+		if err != nil {
+			return err
+		}
+		if untouched {
+			return deleteDraftChangeOrder(ctx, tx, dropped.CaseID, orderID, selections)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ? WHERE id = ?`, title, reason, orderID); err != nil {
 		return fmt.Errorf("rewrite draft of taken back selection: %w", err)
 	}
 	return billSelectionLines(ctx, tx, orderID, selections, items)
+}
+
+func untouchedSelectionDraft(ctx context.Context, tx *Tx, order ChangeOrder, selections []Selection) (bool, error) {
+	if !order.hasGeneratedTitle(selections) || order.ExtraDays != 0 || order.ReplyDays != 0 {
+		return false, nil
+	}
+	var untouched bool
+	err := tx.QueryRowContext(ctx, `SELECT from_selections AND NOT EXISTS (SELECT 1 FROM photos WHERE change_order_id = change_orders.id) FROM change_orders WHERE id = ?`, order.ID).Scan(&untouched)
+	if err != nil {
+		return false, fmt.Errorf("check what the designer added to a draft: %w", err)
+	}
+	return untouched, nil
 }

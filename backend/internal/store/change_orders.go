@@ -286,30 +286,37 @@ func (s *Store) DeleteChangeOrder(ctx context.Context, id int64) error {
 		if status != ChangeOrderDraft {
 			return fmt.Errorf("%w: only a draft change order can be deleted", ErrWrongState)
 		}
-		if err := billSelectionLines(ctx, tx, id, selections, nil); err != nil {
+		if err := deleteDraftChangeOrder(ctx, tx, caseID, id, selections); err != nil {
 			return err
-		}
-		if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
-			return err
-		}
-		if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
-			return err
-		}
-		for _, step := range []deleteStep{
-			{`UPDATE crew_issues SET change_order_id = NULL WHERE change_order_id = ?`, []any{id}},
-			{`UPDATE client_requests SET status = ?, change_order_id = NULL, resolved_at = NULL WHERE change_order_id = ?`, []any{ClientRequestReceived, id}},
-			{`UPDATE cases SET last_shown_change_order_number = GREATEST(last_shown_change_order_number, o.number)
-			  FROM change_orders o
-			  WHERE o.id = ? AND cases.id = o.case_id
-			    AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = o.id))`, []any{id, ShareChangeOrder}},
-			{`DELETE FROM change_orders WHERE id = ?`, []any{id}},
-		} {
-			if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-				return fmt.Errorf("delete change order: %w", err)
-			}
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
+}
+
+func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selections []Selection) error {
+	if err := billSelectionLines(ctx, tx, id, selections, nil); err != nil {
+		return err
+	}
+	if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
+		return err
+	}
+	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
+		return err
+	}
+	for _, step := range []deleteStep{
+		{`UPDATE crew_issues SET change_order_id = NULL WHERE change_order_id = ?`, []any{id}},
+		{`UPDATE client_requests SET status = ?, change_order_id = NULL, resolved_at = NULL WHERE change_order_id = ?`, []any{ClientRequestReceived, id}},
+		{`UPDATE cases SET last_shown_change_order_number = GREATEST(last_shown_change_order_number, o.number)
+			  FROM change_orders o
+			  WHERE o.id = ? AND cases.id = o.case_id
+			    AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = o.id))`, []any{id, ShareChangeOrder}},
+		{`DELETE FROM change_orders WHERE id = ?`, []any{id}},
+	} {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return fmt.Errorf("delete change order: %w", err)
+		}
+	}
+	return nil
 }
 
 func reopenIssuesOfUnsentOrder(ctx context.Context, tx *Tx, id int64) error {

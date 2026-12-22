@@ -61,7 +61,7 @@ func (tc *testClient) setNeedStatus(id int64, input store.NeedStatusInput, wantS
 func (tc *testClient) confirmNeeds(token string, reply store.NeedsReply, wantStatus int) *store.ClientNeeds {
 	tc.t.Helper()
 	if reply.Seen == "" {
-		reply.Seen = tc.shareView(token).Needs.Seen
+		reply.Seen = tc.anonymous().shareView(token).Needs.Seen
 	}
 	var view shareView
 	if wantStatus != http.StatusOK {
@@ -216,6 +216,7 @@ func TestNeedsChangedAfterTheClientLookedAreNotConfirmed(t *testing.T) {
 			token := tc.sentNeeds(caseID, needInput("客廳", "大收納櫃", store.NeedMust), needInput("主臥", "更衣室", store.NeedWant))
 			seen := tc.shareView(token).Needs
 			tt.change(tc, caseID, seen.Lines[0].ID)
+			tc.markShareSent(token)
 			reply := store.NeedsReply{Seen: seen.Seen, Added: []store.NeedAddition{{Space: "陽台", Text: "曬衣桿", Priority: store.NeedMust}}}
 			if !tt.refused {
 				tc.confirmNeeds(token, reply, http.StatusOK)
@@ -284,6 +285,7 @@ func TestEditingConfirmedNeedsNeedsAnotherConfirmation(t *testing.T) {
 	if again := tc.shareNeeds(caseID); again != token {
 		t.Fatalf("sending again made a new link %s, want %s", again, token)
 	}
+	tc.markShareSent(token)
 	view := tc.shareView(token).Needs
 	if !view.Awaiting || view.Confirmed.Version != 1 || view.Confirmed.Lines[0].Text != "大收納櫃" || view.Lines[0].Text != "頂天收納櫃" {
 		t.Fatalf("client view of the change = %+v", view)
@@ -358,4 +360,23 @@ func TestNeedsAreExportedAndDeletedWithTheCase(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", caseID), nil, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/needs", caseID), nil, http.StatusNotFound, nil)
+}
+
+func TestFactsAboutTheHomeAreSharedButNeverPlanned(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newNeedsCase(t)
+	token := tc.sentNeeds(caseID, needInput("全室", "家裡有養貓", store.NeedFact), needInput("客廳", "貓跳台", store.NeedMust))
+	cat, tower := tc.needNamed(caseID, "家裡有養貓"), tc.needNamed(caseID, "貓跳台")
+	tc.setNeedStatus(cat.ID, store.NeedStatusInput{Status: store.NeedPlanned}, http.StatusConflict)
+	view := tc.anonymous().shareView(token)
+	if len(view.Needs.Lines) != 2 || view.Needs.Lines[0].Priority != store.NeedFact {
+		t.Fatalf("client sees %+v", view.Needs)
+	}
+	tc.confirmNeeds(token, store.NeedsReply{Seen: view.Needs.Seen, Added: []store.NeedAddition{{Text: "有養狗", Priority: store.NeedFact}}}, http.StatusBadRequest)
+
+	tc.setNeedStatus(tower.ID, store.NeedStatusInput{Status: store.NeedSkipped, Reason: "太佔空間"}, http.StatusOK)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/needs/%d", tower.ID), needInput("客廳", "已經有貓跳台", store.NeedFact), http.StatusOK, nil)
+	if fact := tc.needNamed(caseID, "已經有貓跳台"); fact.Status != store.NeedOpen || fact.SkipReason != "" {
+		t.Fatalf("a need turned into a fact = %+v", fact)
+	}
 }

@@ -20,23 +20,25 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	now := s.Now()
 	stamp := formatTime(now)
 	var opened int
+	var kind ShareKind
+	var caseID int64
 	err := s.db.QueryRowContext(ctx,
 		`WITH opened AS (UPDATE share_links SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ?, sent_at = COALESCE(sent_at, ?)
 		 WHERE token = ? AND revoked_at IS NULL
 		   AND (last_opened_at IS NULL OR last_opened_at <= ?
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM payment_milestones p WHERE p.id = share_links.target_id AND p.paid_recorded_at >= share_links.last_opened_at))
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND (a.dates_seen_at IS NULL OR `+crewContentNotShown+`))))
-		   RETURNING kind, target_id
+		   RETURNING kind, target_id, case_id
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
 		 ), content_shown AS (`+recordCrewContentShown+`)
-		 SELECT COUNT(*) FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened)
+		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(case_id), 0) FROM opened`,
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened, &kind, &caseID)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}
 	if opened > 0 {
-		return true, nil
+		return true, s.sendOpenedList(ctx, kind, caseID)
 	}
 	if recorded, err := s.recordCrewStatementOpen(ctx, token); recorded || err != nil {
 		return recorded, err

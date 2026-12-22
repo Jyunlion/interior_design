@@ -110,6 +110,11 @@ export function taipeiDaysFromToday(days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
+export async function markSent(page: Page, token: string) {
+  const response = await page.request.post(`/api/share-links/${token}/sent`)
+  expect(response.ok()).toBe(true)
+}
+
 export async function sendToLine(link: Locator) {
   const context = link.page().context()
   await context.route('https://line.me/**', (route) => route.abort())

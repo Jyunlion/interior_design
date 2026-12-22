@@ -29,6 +29,12 @@ type SelectionInput struct {
 	PriceDelta *int64 `json:"priceDelta"`
 }
 
+type NewSelectionInput struct {
+	SelectionInput
+	DecideBy *string `json:"decideBy"`
+	LeadDays *int    `json:"leadDays"`
+}
+
 type SelectionTradeInput struct {
 	Trade string `json:"trade"`
 }
@@ -180,9 +186,13 @@ func (s *Store) GetSelection(ctx context.Context, id int64) (Selection, error) {
 	return selection, nil
 }
 
-func (s *Store) CreateSelection(ctx context.Context, caseID int64, input SelectionInput) (Selection, error) {
-	input, err := input.normalized()
+func (s *Store) CreateSelection(ctx context.Context, caseID int64, input NewSelectionInput) (Selection, error) {
+	selection, err := input.normalized()
 	if err != nil {
+		return Selection{}, err
+	}
+	deadline := SelectionDecideByInput{DecideBy: input.DecideBy, LeadDays: input.LeadDays}
+	if err := deadline.validate(); err != nil {
 		return Selection{}, err
 	}
 	var id int64
@@ -192,8 +202,18 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 		}
 		now := s.timestamp()
 		var err error
-		if id, err = insertSelection(ctx, tx, caseID, input, sql.NullInt64{}, now); err != nil {
+		if id, err = insertSelection(ctx, tx, caseID, selection, sql.NullInt64{}, now); err != nil {
 			return err
+		}
+		if input.LeadDays != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET lead_days = ? WHERE id = ?`, *input.LeadDays, id); err != nil {
+				return fmt.Errorf("record how long a new selection takes to arrive: %w", err)
+			}
+		}
+		if input.DecideBy != nil {
+			if err := decidePlaceBy(ctx, tx, id, SelectionDecideByInput{DecideBy: input.DecideBy}); err != nil {
+				return err
+			}
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

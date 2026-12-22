@@ -4,6 +4,7 @@ import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
+import { outletPending } from './outlets.ts'
 import { addDays } from './schedule.ts'
 import { selectionTitle } from './selections.ts'
 
@@ -47,7 +48,19 @@ function drawingHolds(crew: ShareCrew): CrewHold[] {
 }
 
 function outletHold({ outlets }: ShareCrew): CrewHold[] {
+  if (outlets?.revising) {
+    return [{ key: 'outlets', what: '開關插座', why: '設計師正在修改，先不要開槽配線' }]
+  }
   return outlets && outlets.lines.length > 0 && !outlets.confirmedAt ? [{ key: 'outlets', what: '開關插座', why: '還在等業主確認，數量和高度可能會改' }] : []
+}
+
+function pendingOutletHold({ outlets }: ShareCrew): CrewHold[] {
+  const pending = outlets?.confirmedAt ? outlets.lines.filter(outletPending) : []
+  return pending.length > 0 ? [{ key: 'outlets-pending', what: pending.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why: '業主補充的還沒定案，等設計師通知' }] : []
+}
+
+function holdsAfterDone(crew: ShareCrew): CrewHold[] {
+  return crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []
 }
 
 function materialHold(crew: ShareCrew): CrewHold[] {
@@ -57,7 +70,7 @@ function materialHold(crew: ShareCrew): CrewHold[] {
 
 export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false): CrewHold[] {
   if (crew.doneAt && crewReviewState(crew) !== 'rework') {
-    return []
+    return holdsAfterDone(crew)
   }
   const selections = crew.selections ?? []
   return [
@@ -68,6 +81,7 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...selectionHold('selections-waiting', selections.filter((selection) => selection.waiting), '還在等業主確認，先不要施作'),
     ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
     ...outletHold(crew),
+    ...pendingOutletHold(crew),
     ...materialHold(crew),
   ]
 }

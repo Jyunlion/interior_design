@@ -40,7 +40,20 @@ type CrewContentChange struct {
 
 type CrewContentUpdate struct {
 	CrewContentChange
-	Seen string `json:"seen"`
+	Seen      string `json:"seen"`
+	AfterDone bool   `json:"afterDone,omitempty"`
+}
+
+type OutletsWaitingFor string
+
+const (
+	OutletsNotSent      OutletsWaitingFor = "send"
+	OutletsNotConfirmed OutletsWaitingFor = "confirm"
+)
+
+type CrewDoneChange struct {
+	CrewContentChange
+	OutletsWaiting OutletsWaitingFor `json:"outletsWaiting,omitempty"`
 }
 
 type UnseenCrewChange struct {
@@ -52,11 +65,15 @@ type UnseenCrewChange struct {
 }
 
 type crewContentScan struct {
-	Known       CrewContent `json:"known"`
-	Shown       CrewContent `json:"shown"`
-	Now         CrewContent `json:"now"`
-	SeenAt      *time.Time  `json:"seenAt"`
-	Fingerprint string      `json:"fingerprint"`
+	Known       *CrewContent `json:"known"`
+	Shown       *CrewContent `json:"shown"`
+	Now         CrewContent  `json:"now"`
+	SeenAt      *time.Time   `json:"seenAt"`
+	Fingerprint string       `json:"fingerprint"`
+	Done        *CrewContent `json:"done"`
+	Planned     CrewContent  `json:"planned"`
+
+	OutletsWaiting OutletsWaitingFor `json:"outletsWaiting"`
 }
 
 type crewWithUnseenContent struct {
@@ -68,9 +85,18 @@ type crewWithUnseenContent struct {
 }
 
 const (
-	crewContentNow = `(SELECT jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets',
-		CASE WHEN a.trade LIKE '%` + electricalTrade + `%' THEN COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity,
-			'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id) FROM case_outlets o WHERE o.case_id = a.case_id), '[]') ELSE '[]' END)::text)`
+	draftOutlets = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity,
+			'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id) FROM case_outlets o WHERE o.case_id = a.case_id), '[]')`
+
+	sentOutlets = `COALESCE((SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id', line->'id', 'space', line->'space', 'kind', line->'kind', 'quantity', line->'quantity',
+			'heightCm', line->'heightCm', 'purpose', line->'purpose', 'note', line->'note') ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(ol.sent_lines::jsonb) line), '[]')
+		FROM case_outlet_lists ol WHERE ol.case_id = a.case_id AND ol.sent_lines <> ''), ` + draftOutlets + `)`
+
+	crewContentStart = `(SELECT jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets', CASE WHEN a.trade LIKE '%` + electricalTrade + `%' THEN `
+	crewContentEnd   = ` ELSE '[]' END)::text)`
+
+	crewContentNow     = crewContentStart + sentOutlets + crewContentEnd
+	crewContentPlanned = crewContentStart + draftOutlets + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
 
@@ -86,9 +112,11 @@ const (
 )
 
 var (
-	crewContentColumn = `(SELECT json_build_object('known', v.known::json, 'shown', v.shown::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::text
+	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::jsonb
+			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
+				(SELECT CASE WHEN ol.unsent THEN '` + string(OutletsNotSent) + `' WHEN ol.awaiting THEN '` + string(OutletsNotConfirmed) + `' END FROM case_outlet_lists ol WHERE ol.case_id = a.case_id)) END
 		FROM crew_content_views v CROSS JOIN LATERAL (SELECT ` + crewContentNow + ` AS now) content
-		WHERE v.crew_assignment_id = a.id AND v.shown <> '' AND ` + crewWorkOpen + ` AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
+		WHERE v.crew_assignment_id = a.id AND CASE WHEN ` + crewWorkOpen + ` THEN v.shown ELSE v.done END <> '' AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
 
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
@@ -106,7 +134,7 @@ func changeBetween[T any](before, after T) *BeforeAfter[T] {
 	return &BeforeAfter[T]{Before: before, After: after}
 }
 
-func (before CrewContent) changeTo(after CrewContent, trade string) *CrewContentChange {
+func (before *CrewContent) changeTo(after CrewContent, trade string) *CrewContentChange {
 	change := CrewContentChange{Note: changeBetween(before.Note, after.Note)}
 	if !sameLines(before.Standards, after.Standards) {
 		change.Standards = &BeforeAfter[[]string]{Before: before.Standards, After: after.Standards}
@@ -146,10 +174,55 @@ func (a *CrewAssignment) setContentChanges(raw sql.NullString) error {
 	if err := json.Unmarshal([]byte(raw.String), &scan); err != nil {
 		return fmt.Errorf("decode crew content: %w", err)
 	}
+	if scan.Done != nil {
+		a.setChangesAfterDone(scan)
+		return nil
+	}
 	a.ContentChange = scan.Shown.changeTo(scan.Now, a.Trade)
 	a.ContentSeenAt = scan.SeenAt
 	if change := scan.Known.changeTo(scan.Now, a.Trade); change != nil {
 		a.crewUpdate = &CrewContentUpdate{CrewContentChange: *change, Seen: scan.Fingerprint}
+	}
+	return nil
+}
+
+func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
+	if change := scan.Done.changeTo(scan.Planned, a.Trade); change != nil {
+		a.DoneChange = &CrewDoneChange{CrewContentChange: *change}
+		if change.Outlets != nil {
+			a.DoneChange.OutletsWaiting = scan.OutletsWaiting
+		}
+	}
+	if scan.OutletsWaiting == OutletsNotSent {
+		scan.Now.Outlets = scan.Done.Outlets
+	}
+	change := scan.Done.changeTo(scan.Now, a.Trade)
+	if change == nil {
+		return
+	}
+	a.crewUpdate = &CrewContentUpdate{CrewContentChange: *change, AfterDone: true}
+	if scan.Known == nil || scan.Known.changeTo(scan.Now, a.Trade) != nil {
+		a.crewUpdate.Seen = scan.Fingerprint
+	}
+}
+
+type doneContent string
+
+const (
+	doneAsShownToCrew doneContent = `CASE WHEN v.shown = '' THEN excluded.done ELSE v.shown END`
+	doneAsPlanned     doneContent = `excluded.done`
+)
+
+func rememberDoneContent(ctx context.Context, tx *Tx, assignmentID int64, content doneContent) error {
+	current := crewContentNow
+	if content == doneAsPlanned {
+		current = crewContentPlanned
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
+		 SELECT a.id, a.case_id, '', '', `+current+` FROM crew_assignments a WHERE a.id = ?
+		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = `+string(content), assignmentID); err != nil {
+		return fmt.Errorf("remember content at completion: %w", err)
 	}
 	return nil
 }
@@ -191,6 +264,13 @@ func fillCrewContentViews(ctx context.Context, db *DB) error {
 		 ON CONFLICT (crew_assignment_id) DO NOTHING`, ShareCrew)
 	if err != nil {
 		return fmt.Errorf("fill crew content views: %w", err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown, done)
+		 SELECT a.id, a.case_id, '', '', `+crewContentPlanned+` FROM crew_assignments a
+		 WHERE a.done_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM crew_content_views filled WHERE filled.crew_assignment_id = a.id AND filled.done <> '')
+		 ON CONFLICT (crew_assignment_id) DO UPDATE SET done = excluded.done`); err != nil {
+		return fmt.Errorf("fill content at completion: %w", err)
 	}
 	return nil
 }

@@ -47,6 +47,7 @@ type CrewAssignment struct {
 	DatesSeenAt    *time.Time             `json:"datesSeenAt"`
 	ContentChange  *CrewContentChange     `json:"contentChange,omitempty"`
 	ContentSeenAt  *time.Time             `json:"contentSeenAt,omitempty"`
+	DoneChange     *CrewDoneChange        `json:"doneChange,omitempty"`
 	ClaimedPay     int64                  `json:"claimedPay"`
 	PayAck         *CrewPayAck            `json:"payAck"`
 	LaborDays      []CrewLaborDay         `json:"laborDays"`
@@ -586,6 +587,9 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 			now, input.Name, input.Note, unfinished, input.HandoffNote, reason, id).Scan(&caseID)
 		if err != nil {
 			return notFoundIfNoRows(err)
+		}
+		if err := rememberDoneContent(ctx, tx, id, doneAsShownToCrew); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

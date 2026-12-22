@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Need, NeedInput, NeedStatusInput } from '../api/types.ts'
-import { needStatuses, needTitle, maxNeedText } from '../lib/needs.ts'
+import { needKinds, needStatuses, needTitle, maxNeedText } from '../lib/needs.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
@@ -51,7 +51,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
           void run(() => onSave({ ...draft, text: draft.text.trim() }))
         }}
       >
-        <NeedFields value={draft} spaces={spaces} textLabel="需求" onChange={(value) => setDraft({ ...draft, ...value })} />
+        <NeedFields value={draft} spaces={spaces} textLabel="需求" priorities={needKinds} onChange={(value) => setDraft({ ...draft, ...value })} />
         {confirmed && <p className="hint">業主確認過這一項，改了內容要再請業主確認。</p>}
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setMode('actions')}>
@@ -83,23 +83,25 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
 
   return (
     <div className="need-panel stack">
-      <div className="segmented segmented--4" role="group" aria-label={`處理狀態：${needTitle(need)}`}>
-        {needStatuses.map(({ key, label }) => {
-          const active = mode === 'skip' ? key === 'skipped' : key === need.status
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`segmented__option${active ? ' segmented__option--active' : ''}`}
-              aria-pressed={active}
-              disabled={busy}
-              onClick={() => (key === 'skipped' ? setMode('skip') : void run(() => onStatus({ status: key, reason: '' })))}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
+      {need.priority !== 'fact' && (
+        <div className="segmented segmented--4" role="group" aria-label={`處理狀態：${needTitle(need)}`}>
+          {needStatuses.map(({ key, label }) => {
+            const active = mode === 'skip' ? key === 'skipped' : key === need.status
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`segmented__option${active ? ' segmented__option--active' : ''}`}
+                aria-pressed={active}
+                disabled={busy}
+                onClick={() => (key === 'skipped' ? setMode('skip') : void run(() => onStatus({ status: key, reason: '' })))}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {mode === 'skip' ? (
         <>
           <label className="field">
@@ -159,7 +161,7 @@ function NeedRow(props: Props) {
           {need.clientNote && <span className="muted">業主備註：{need.clientNote}</span>}
           {need.status === 'skipped' && <span className="muted">這次不做：{need.skipReason}</span>}
         </button>
-        {need.status !== 'skipped' && (
+        {need.status !== 'skipped' && need.priority !== 'fact' && (
           <label className="need__check">
             <input type="checkbox" checked={planned} disabled={busy} aria-label={`已排進設計：${needTitle(need)}`} onChange={() => void toggle()} />
             <span aria-hidden="true">{planned ? '已排進' : '排進設計'}</span>

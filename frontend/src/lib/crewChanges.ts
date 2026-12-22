@@ -118,6 +118,33 @@ function contentLines(change: CrewContentChange): string[] {
   return changeSections(change).flatMap(({ key, name, lines }) => (key === 'note' && change.note?.after ? [`${name}：${shortened(`「${change.note.after}」`)}`] : lines.map((line) => `${name}：${shortened(line)}`)))
 }
 
+const reworkIntro = '完工後有修改，麻煩回來補做：'
+const reworkRest = '・其他修改請看連結'
+
+export function doneChangeTitle(change: CrewContentChange): string {
+  return `師傅回報完工後，又改了${changeSections(change).map(({ name }) => name).join('、')}`
+}
+
+export function doneChangeLines(change: CrewContentChange): string[] {
+  return contentLines(change)
+}
+
+export function doneChangeReworkNote(change: CrewContentChange, limit: number): string {
+  const lines = contentLines(change).map((line) => `・${line}`)
+  const whole = [reworkIntro, ...lines].join('\n')
+  if (whole.length <= limit) {
+    return whole
+  }
+  let note = reworkIntro
+  for (const line of lines) {
+    if (note.length + line.length + reworkRest.length + 2 > limit) {
+      break
+    }
+    note += `\n${line}`
+  }
+  return `${note}\n${reworkRest}`
+}
+
 export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignment' | 'before'>, link: string, withPay = false): string {
   const { contentChange, drawingUpdates = [] } = assignment
   const payLine = withPay ? payMessageLine(assignment) : ''

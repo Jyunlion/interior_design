@@ -69,6 +69,10 @@ export function requestListed(listed: Pick<OutletInput, 'space' | 'purpose'>[], 
   return listed.some((line) => foldText(line.space) === foldText(space.trim() || wholeHome) && foldText(line.purpose) === foldText(purpose))
 }
 
+export function outletPending({ kind, checking }: { kind: string; checking?: boolean }): boolean {
+  return Boolean(checking) || kind === requestedKind
+}
+
 export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
   const totals = new Map<string, number>()
   for (const { kind, quantity } of lines.filter((line) => line.kind !== requestedKind)) {
@@ -89,7 +93,8 @@ export function outletsEntry(from: string | null): OutletsEntry {
 
 export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
   const totals = outletTotals(lines)
-  return `共 ${lines.length} 項${totals && `：${totals}`}`
+  const pending = lines.filter(outletPending).length
+  return `共 ${lines.length} 項${totals && `：${totals}`}${pending > 0 ? `，${pending} 項業主想加的還沒填規格` : ''}`
 }
 
 function centimeters(heightCm: number | null): string {

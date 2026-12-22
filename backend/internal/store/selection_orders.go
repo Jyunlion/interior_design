@@ -48,6 +48,7 @@ type SelectionToOrder struct {
 	Trade          string `json:"trade"`
 	Vendor         string `json:"vendor"`
 	LeadDays       int    `json:"leadDays"`
+	InStock        bool   `json:"inStock"`
 	CrewStartsOn   string `json:"crewStartsOn"`
 	OrderBy        string `json:"orderBy"`
 	PriceUnsigned  bool   `json:"priceUnsigned"`
@@ -73,6 +74,7 @@ type unorderedSelection struct {
 	Item           string `json:"item"`
 	Spec           string `json:"spec"`
 	Trade          string `json:"trade"`
+	LeadDays       *int   `json:"leadDays"`
 	PriceUnsigned  bool   `json:"priceUnsigned"`
 	CrewSupplied   bool   `json:"crewSupplied"`
 	PreviouslyItem string `json:"previouslyItem"`
@@ -123,7 +125,7 @@ const orderingWorkQuery = `WITH open_orders AS (
 	SELECT mo.id, mo.case_id, mo.item, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
 ), unordered AS (
-	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade,
+	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days,
 		s.price_delta IS NOT NULL AND s.price_delta <> 0 AND s.price_settled_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM change_orders o WHERE o.id = s.change_order_id AND o.status = '` + string(ChangeOrderApproved) + `') AS price_unsigned,
 		` + selectionCrewSupplied + ` AS crew_supplied,
@@ -135,7 +137,7 @@ const orderingWorkQuery = `WITH open_orders AS (
 	SELECT CAST(json_build_object(
 		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'trade', oo.trade, 'expectedOn', oo.expected_on)
 			ORDER BY oo.expected_on = '', oo.expected_on, oo.id) FROM open_orders oo),
-		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade,
+		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade, 'leadDays', u.lead_days,
 			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item) ORDER BY u.id) FROM unordered u),
 		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ka.starts_on))
 			FROM crew_assignments ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
@@ -183,8 +185,14 @@ func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder 
 			order.Trade = material.Trade
 		}
 	}
+	if order.LeadDays == 0 && selection.LeadDays != nil {
+		order.LeadDays, order.InStock = *selection.LeadDays, *selection.LeadDays == 0
+	}
 	order.CrewStartsOn = work.firstStart(selection.CaseID, order.Trade)
 	order.OrderBy = domain.LatestOrderDay(order.CrewStartsOn, order.LeadDays)
+	if order.InStock {
+		order.OrderBy = order.CrewStartsOn
+	}
 	return order
 }
 

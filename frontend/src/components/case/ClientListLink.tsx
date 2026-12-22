@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listStatus, type SharedListState } from '../../lib/clientList.ts'
+import { editedSinceSent, listStatus, type SharedListState } from '../../lib/clientList.ts'
 import StatusBadge from '../StatusBadge.tsx'
 
 export type ListOverview = { list: SharedListState; items: { needsReview: boolean }[]; summary: string }
@@ -20,7 +20,7 @@ function ClientListLink({ caseId, to, title, about, load }: Props) {
     }
   }, [caseId, load])
 
-  const started = found && found.items.length > 0
+  const started = found && (found.items.length > 0 || editedSinceSent(found.list))
   const toReview = found?.items.filter((item) => item.needsReview).length ?? 0
   return (
     <Link className="group__link measure-link" to={to}>

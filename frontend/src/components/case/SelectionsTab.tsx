@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, CaseClientTodo, Selection, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
+import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { canRemindTodo } from '../../lib/clientTodoReminders.ts'
@@ -9,7 +9,7 @@ import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
-import { dueDecisionText } from '../../lib/selectionDecisions.ts'
+import { dueDecisionText, groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { draftGroups, openItemsAt, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -22,10 +22,12 @@ import SelectionPriceField from '../SelectionPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SaveToLibrary from './SaveToLibrary.tsx'
+import NewSelectionDeadline from './NewSelectionDeadline.tsx'
 import SelectionDecideBy from './SelectionDecideBy.tsx'
 import SelectionPriceDraft from './SelectionPriceDraft.tsx'
 import SelectionsToRedo from './SelectionsToRedo.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
+import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
@@ -85,6 +87,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const today = todayInTaipei()
   const waitingGroups = draftGroups(selections)
   const drafts = waitingGroups.length
+  const undated = groupsWithoutDay(waitingGroups)
   const leading = new Set(waitingGroups.map((group) => group.options[0].id))
   const labels = optionLabels(selections)
   const removed = takeBacks.filter((entry) => entry.selectionId === null)
@@ -150,6 +153,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           title="選材確認連結"
           message={selectionsMessage(caseData)}
           onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
+          extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
         />
       )}
       {!adding && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
@@ -162,6 +166,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           taxRate={taxRate}
           openItems={(location) => openItemsAt(selections, location)}
           submitLabel="加入選材"
+          setsDeadline
           scheduled={scheduled}
           suggest={suggest}
           onCancel={() => setAdding(null)}
@@ -217,11 +222,12 @@ type FormProps = TradeProps & {
   openItems?: (location: string) => string[]
   initial?: SelectionInput
   submitLabel: string
-  onSubmit: (input: SelectionInput) => Promise<void>
+  setsDeadline?: boolean
+  onSubmit: (input: NewSelectionInput) => Promise<void>
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, scheduled, suggest, onSubmit, onCancel }: FormProps) {
+function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, setsDeadline = false, scheduled, suggest, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
@@ -230,6 +236,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   const [prefill, setPrefill] = useState<SelectionInput | null>(null)
   const [separateAt, setSeparateAt] = useState('')
   const [price, setPrice] = useState(() => toPriceForm(initial.priceDelta))
+  const [deadline, setDeadline] = useState<SelectionDeadline>({})
   const priceField = useFieldError<'amount'>()
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
 
@@ -243,7 +250,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
       return
     }
     setBusy(true)
-    await onSubmit({ ...input, trade, priceDelta: priced.delta })
+    await onSubmit({ ...input, trade, priceDelta: priced.delta, ...deadline, decideBy: deadline.decideBy || undefined })
     setBusy(false)
   }
 
@@ -307,6 +314,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
             set({ trade: next })
           }}
         />
+        {setsDeadline && <NewSelectionDeadline caseId={caseId} planned={{ ...input, trade }} value={deadline} onChange={setDeadline} />}
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={onCancel}>
@@ -453,7 +461,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           </button>
         </div>
       )}
-      {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day) => run(() => api.setSelectionDecideBy(selection.id, day))} />}
+      {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(selection.id, day, leadDays))} />}
       {draft && (
         <div className="button-row">
           {missingTrade && (

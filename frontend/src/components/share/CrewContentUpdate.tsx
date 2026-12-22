@@ -26,9 +26,11 @@ function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update:
     setBusy(false)
   }
 
+  const title = update.afterDone ? '您回報完工後，設計師又改了' : '設計師改了內容，和你上次看的不同'
+
   return (
     <section className="crew-changes" aria-labelledby="crew-changes-title">
-      <h2 id="crew-changes-title">設計師改了內容，和你上次看的不同</h2>
+      <h2 id="crew-changes-title">{title}</h2>
       {changeSections(update).map(({ key, name, lines }) => (
         <div key={key}>
           <h3>{name}</h3>
@@ -39,10 +41,13 @@ function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update:
           </ul>
         </div>
       ))}
+      {update.afterDone && <p>{update.outlets ? '牆還沒封的話先不要封。要不要回來補做，等設計師通知，或直接 LINE 問設計師。' : '要不要回來補做，等設計師通知，或直接 LINE 問設計師。'}</p>}
       <ErrorText message={error} />
-      <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => void markSeen()}>
-        {changesSeenLabel}
-      </button>
+      {update.seen && (
+        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => void markSeen()}>
+          {changesSeenLabel}
+        </button>
+      )}
     </section>
   )
 }

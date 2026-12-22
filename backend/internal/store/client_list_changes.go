@@ -1,70 +1,133 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
-func (list clientList[I, L]) change(ctx context.Context, s *Store, caseID int64, change func(tx *Tx, before clientListState[I, L], now string) error) error {
+func (list clientList[I, L]) change(ctx context.Context, s *Store, caseID int64, change func(tx *Tx, state *clientListState[I, L], now string) error) error {
 	return s.inTx(ctx, func(tx *Tx) error {
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
-			return notFoundIfNoRows(err)
-		}
-		before, err := list.load(ctx, tx, caseID)
-		if err != nil {
-			return err
-		}
-		now := s.timestamp()
-		if err := change(tx, before, now); err != nil {
-			return err
-		}
-		after, err := list.load(ctx, tx, caseID)
-		if err != nil {
-			return err
-		}
-		if err := list.saveAwaiting(ctx, tx, caseID, before.awaiting(), after.awaiting(), now); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, now)
+		return list.changeIn(ctx, tx, caseID, s.timestamp(), change)
 	})
 }
 
-func (list clientList[I, L]) saveAwaiting(ctx context.Context, tx *Tx, caseID int64, before, after bool, now string) error {
-	if before == after {
-		return nil
+func (list clientList[I, L]) changeIn(ctx context.Context, tx *Tx, caseID int64, now string, change func(tx *Tx, state *clientListState[I, L], now string) error) error {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	before, err := list.load(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	changed := before
+	changed.sent = slices.Clone(before.sent)
+	if err := change(tx, &changed, now); err != nil {
+		return err
+	}
+	after, err := list.load(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	after.sent, after.everSent = changed.sent, changed.everSent
+	slices.SortStableFunc(after.sent, func(a, b L) int { return cmp.Compare(a.lineID(), b.lineID()) })
+	newRound := before.clientAwaited() != after.clientAwaited() || before.everSent != after.everSent || !sameAgreement(before.sent, after.sent)
+	if err := list.saveState(ctx, tx, caseID, after, newRound, now); err != nil {
+		return err
+	}
+	return touchCase(ctx, tx, caseID, now)
+}
+
+func (list clientList[I, L]) saveState(ctx context.Context, tx *Tx, caseID int64, state clientListState[I, L], newRound bool, now string) error {
+	sent := ""
+	if state.everSent {
+		lines, err := json.Marshal(append([]L{}, state.sent...))
+		if err != nil {
+			return fmt.Errorf("encode sent list: %w", err)
+		}
+		sent = string(lines)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO `+list.states+` (case_id, awaiting, changed_at) VALUES (?, ?, ?)
-		 ON CONFLICT (case_id) DO UPDATE SET awaiting = excluded.awaiting, changed_at = excluded.changed_at, reminded_at = NULL, remind_count = 0`,
-		caseID, after, now); err != nil {
+		`INSERT INTO `+list.states+` AS st (case_id, awaiting, unsent, sent_lines, changed_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (case_id) DO UPDATE SET awaiting = excluded.awaiting, unsent = excluded.unsent, sent_lines = excluded.sent_lines,
+			changed_at = CASE WHEN ? THEN excluded.changed_at ELSE st.changed_at END,
+			reminded_at = CASE WHEN ? THEN NULL ELSE st.reminded_at END,
+			remind_count = CASE WHEN ? THEN 0 ELSE st.remind_count END`,
+		caseID, state.clientAwaited(), state.unsent(), sent, now, newRound, newRound, newRound); err != nil {
 		return fmt.Errorf("save list state: %w", err)
-	}
-	if !after {
-		return nil
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = NULL WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, list.share, caseID); err != nil {
-		return fmt.Errorf("mark list link unsent: %w", err)
 	}
 	return nil
 }
 
-func (list clientList[I, L]) changeItem(ctx context.Context, s *Store, id int64, change func(tx *Tx, before clientListState[I, L]) error) (int64, error) {
+func (state *clientListState[I, L]) send() {
+	state.sent, state.everSent = state.draft(), true
+}
+
+func (list clientList[I, L]) markSent(ctx context.Context, tx *Tx, caseID int64, now string) error {
+	return list.changeIn(ctx, tx, caseID, now, func(_ *Tx, state *clientListState[I, L], _ string) error {
+		if len(state.items) > 0 || state.everSent {
+			state.send()
+		}
+		return nil
+	})
+}
+
+func (list clientList[I, L]) sendIfNeverSent(ctx context.Context, s *Store, caseID int64) error {
+	var sent bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+list.states+` WHERE case_id = ? AND sent_lines <> '')`, caseID).Scan(&sent); err != nil {
+		return fmt.Errorf("read list state: %w", err)
+	}
+	if sent {
+		return nil
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		return list.changeIn(ctx, tx, caseID, s.timestamp(), func(_ *Tx, state *clientListState[I, L], _ string) error {
+			if len(state.items) > 0 && !state.everSent {
+				state.send()
+			}
+			return nil
+		})
+	})
+}
+
+func markListSent(ctx context.Context, tx *Tx, kind ShareKind, caseID int64, now string) error {
+	switch kind {
+	case ShareNeeds:
+		return needList.markSent(ctx, tx, caseID, now)
+	case ShareOutlets:
+		return outletList.markSent(ctx, tx, caseID, now)
+	}
+	return nil
+}
+
+func (s *Store) sendOpenedList(ctx context.Context, kind ShareKind, caseID int64) error {
+	switch kind {
+	case ShareNeeds:
+		return needList.sendIfNeverSent(ctx, s, caseID)
+	case ShareOutlets:
+		return outletList.sendIfNeverSent(ctx, s, caseID)
+	}
+	return nil
+}
+
+func (list clientList[I, L]) changeItem(ctx context.Context, s *Store, id int64, change func(tx *Tx, state *clientListState[I, L]) error) (int64, error) {
 	var caseID int64
 	if err := s.db.QueryRowContext(ctx, `SELECT case_id FROM `+list.items+` WHERE id = ?`, id).Scan(&caseID); err != nil {
 		return 0, notFoundIfNoRows(err)
 	}
-	return caseID, list.change(ctx, s, caseID, func(tx *Tx, before clientListState[I, L], _ string) error {
-		if before.index(id) < 0 {
+	return caseID, list.change(ctx, s, caseID, func(tx *Tx, state *clientListState[I, L], _ string) error {
+		if state.index(id) < 0 {
 			return ErrNotFound
 		}
-		return change(tx, before)
+		return change(tx, state)
 	})
 }
 
 func (list clientList[I, L]) deleteItem(ctx context.Context, s *Store, id int64) (int64, error) {
-	return list.changeItem(ctx, s, id, func(tx *Tx, _ clientListState[I, L]) error {
+	return list.changeItem(ctx, s, id, func(tx *Tx, _ *clientListState[I, L]) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+list.items+` WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete list item: %w", err)
 		}
@@ -80,8 +143,8 @@ func (list clientList[I, L]) markReviewed(ctx context.Context, s *Store, caseID 
 }
 
 func (list clientList[I, L]) shareWithClient(ctx context.Context, s *Store, caseID int64) error {
-	return list.change(ctx, s, caseID, func(tx *Tx, before clientListState[I, L], now string) error {
-		if len(before.items) == 0 {
+	return list.change(ctx, s, caseID, func(tx *Tx, state *clientListState[I, L], now string) error {
+		if len(state.items) == 0 && len(state.sent) == 0 {
 			return fmt.Errorf("%w: add at least one list item", ErrInvalid)
 		}
 		_, err := ensureShareLink(ctx, tx, caseID, list.share, caseID, now)
@@ -107,7 +170,9 @@ type listReply struct {
 	added int
 }
 
-func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64, by Requester, reply listReply, add func(tx *Tx, before []I, now string) (int, error)) error {
+type listAdditions[I clientListItem[L], L clientListLine[L]] func(tx *Tx, state *clientListState[I, L], now string) (int, error)
+
+func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64, by Requester, reply listReply, add listAdditions[I, L]) error {
 	name, err := signerName(by.Name)
 	if err != nil {
 		return err
@@ -118,38 +183,38 @@ func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64
 	if reply.added > maxListAdditions || len(reply.notes) > maxListItems {
 		return fmt.Errorf("%w: too many list items", ErrInvalid)
 	}
-	return list.change(ctx, s, caseID, func(tx *Tx, before clientListState[I, L], now string) error {
-		if len(before.items) == 0 || reply.seen != before.fingerprint() {
+	return list.change(ctx, s, caseID, func(tx *Tx, state *clientListState[I, L], now string) error {
+		if len(state.shown()) == 0 || reply.seen != state.fingerprint() {
 			return fmt.Errorf("%w: the list changed since the client opened it", ErrWrongState)
 		}
-		changed, err := list.saveNotes(ctx, tx, before, reply.notes)
+		if !state.everSent {
+			state.send()
+		}
+		awaited := state.awaiting()
+		changed, err := list.saveNotes(ctx, tx, caseID, state, reply.notes, now)
 		if err != nil {
 			return err
 		}
-		added, err := add(tx, before.items, now)
+		added, err := add(tx, state, now)
 		if err != nil {
 			return err
 		}
-		if !before.awaiting() && changed+added == 0 {
+		if !awaited && changed+added == 0 {
 			return fmt.Errorf("%w: this list is already confirmed", ErrWrongState)
 		}
-		return list.saveConfirmation(ctx, tx, caseID, before.confirmed, by, name, now)
+		return list.saveConfirmation(ctx, tx, caseID, *state, by, name, now)
 	})
 }
 
-func (list clientList[I, L]) saveConfirmation(ctx context.Context, tx *Tx, caseID int64, previous *ListConfirmation[L], by Requester, name, now string) error {
+func (list clientList[I, L]) saveConfirmation(ctx context.Context, tx *Tx, caseID int64, state clientListState[I, L], by Requester, name, now string) error {
 	version := 1
-	if previous != nil {
-		version = previous.Version + 1
+	if state.confirmed != nil {
+		version = state.confirmed.Version + 1
 	}
 	if version > maxListConfirmations {
 		return fmt.Errorf("%w: this list was confirmed too many times", ErrWrongState)
 	}
-	confirmed, err := list.load(ctx, tx, caseID)
-	if err != nil {
-		return err
-	}
-	lines, err := json.Marshal(confirmed.lines())
+	lines, err := json.Marshal(state.sent)
 	if err != nil {
 		return fmt.Errorf("encode list confirmation: %w", err)
 	}
@@ -161,24 +226,42 @@ func (list clientList[I, L]) saveConfirmation(ctx context.Context, tx *Tx, caseI
 	return nil
 }
 
-func (list clientList[I, L]) saveNotes(ctx context.Context, tx *Tx, before clientListState[I, L], notes []ListNoteInput) (int, error) {
+func (list clientList[I, L]) saveNotes(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], notes []ListNoteInput, now string) (int, error) {
 	changed := 0
 	for _, input := range notes {
 		note := strings.TrimSpace(input.Note)
 		if tooLong(note, maxListNoteRunes) {
 			return 0, fmt.Errorf("%w: list note is too long", ErrInvalid)
 		}
-		index := before.index(input.ID)
+		index := slices.IndexFunc(state.sent, func(line L) bool { return line.lineID() == input.ID })
 		if index < 0 {
 			return 0, fmt.Errorf("%w: the list changed since the client opened it", ErrWrongState)
 		}
-		if before.items[index].noteFromClient() == note {
+		if state.sent[index].noteFromClient() == note {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE `+list.items+` SET client_note = ?, needs_review = TRUE WHERE id = ?`, note, input.ID); err != nil {
-			return 0, fmt.Errorf("save list note: %w", err)
+		state.sent[index] = state.sent[index].withNote(note)
+		if err := list.saveNote(ctx, tx, caseID, *state, state.sent[index], now); err != nil {
+			return 0, err
 		}
 		changed++
 	}
 	return changed, nil
+}
+
+func (list clientList[I, L]) saveNote(ctx context.Context, tx *Tx, caseID int64, state clientListState[I, L], line L, now string) error {
+	if state.index(line.lineID()) < 0 && line.noteFromClient() != "" {
+		return list.restore(ctx, tx, caseID, line, now)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE `+list.items+` SET client_note = ?, needs_review = TRUE WHERE id = ?`, line.noteFromClient(), line.lineID()); err != nil {
+		return fmt.Errorf("save list note: %w", err)
+	}
+	return nil
+}
+
+func (list clientList[I, L]) flagForReview(ctx context.Context, tx *Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE `+list.items+` SET needs_review = TRUE WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("flag list item: %w", err)
+	}
+	return nil
 }

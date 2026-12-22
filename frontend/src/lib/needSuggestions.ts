@@ -39,9 +39,9 @@ function lifestyleNeeds(lifestyle: IntakeLifestyle): NeedInput[] {
   const styles = (keys: string[]) => keys.map((key) => labelOf(styleOptions, key)).filter(Boolean).join('、')
   const together = householdOptions.filter(({ key }) => key !== 'adults' && lifestyle[key] > 0)
   return [
-    ...together.map(({ key, label }) => suggestion(key, wholeHome, `${label} ${lifestyle[key]} 位同住`, 'must')),
-    ...pets.map((key) => suggestion(`pets:${key}`, wholeHome, `家裡有養${labelOf(petOptions, key)}`, 'must')),
-    ...(cooking ? [suggestion('cooking', '廚房', `下廚：${labelOf(cookingOptions, cooking)}`, cooking === 'daily' ? 'must' : 'want')] : []),
+    ...together.map(({ key, label }) => suggestion(key, wholeHome, `${label} ${lifestyle[key]} 位同住`, 'fact')),
+    ...pets.map((key) => suggestion(`pets:${key}`, wholeHome, `家裡有養${labelOf(petOptions, key)}`, 'fact')),
+    ...(cooking ? [suggestion('cooking', '廚房', `下廚：${labelOf(cookingOptions, cooking)}`, 'fact')] : []),
     ...storage.map((key) => suggestion(`storage:${key}`, storageSpaces[key] ?? wholeHome, `收納：${labelOf(storageOptions, key)}`, 'want')),
     ...keepItems.map((key) => suggestion(`keep:${key}`, keepSpaces[key] ?? wholeHome, `保留或沿用${labelOf(keepOptions, key)}`, 'must')),
     ...sentences(keepNote).map((text) => suggestion(`keepNote:${text}`, wholeHome, `保留或沿用：${text}`, 'must')),
