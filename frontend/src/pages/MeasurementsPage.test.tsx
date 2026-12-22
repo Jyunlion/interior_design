@@ -80,6 +80,42 @@ describe('MeasurementsPage', () => {
     }
   })
 
+  it('deducts doors and windows from the wall and saves them', async () => {
+    const room = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }
+    const openings = [
+      { kind: 'door', widthCm: 90, heightCm: 210, count: 1 },
+      { kind: 'window', widthCm: 180, heightCm: 120, count: 2 },
+    ]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/measurements')) {
+        return Promise.resolve(jsonResponse(init?.method === 'PUT' ? [{ ...room, openings }] : [{ ...room, openings: [] }]))
+      }
+      return Promise.resolve(jsonResponse({ id: 7, name: '王宅', areaPing: 30 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    expect(await screen.findByText('6.4 坪・21.3 m²・周長 61.4 尺・牆面 52.1 m²')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '＋ 門' }))
+    expect(screen.getByLabelText('門寬 cm')).toHaveValue('90')
+    expect(screen.getByText('6.4 坪・21.3 m²・周長 61.4 尺・牆面 50.2 m²（已扣門窗 1.9）')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '＋ 窗' }))
+    expect(screen.getByLabelText('窗寬 cm')).toHaveFocus()
+    fireEvent.change(screen.getByLabelText('窗寬 cm'), { target: { value: '180' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存丈量' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('「客廳」的窗高請填 1 到 1000 的整數公分')
+    expect(screen.getByLabelText('窗高 cm')).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(screen.getByLabelText('窗高 cm'), { target: { value: '120' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.change(within(screen.getByRole('group', { name: '客廳的窗' })).getByLabelText('數量'), { target: { value: '2' } })
+    expect(screen.getByText('6.4 坪・21.3 m²・周長 61.4 尺・牆面 45.9 m²（已扣門窗 6.2）')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '儲存丈量' }))
+    expect(await screen.findByText('已儲存 1 個空間')).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ items: [{ ...room, openings }] })
+  })
+
   it('stops on a missing width and marks the field', async () => {
     vi.stubGlobal(
       'fetch',

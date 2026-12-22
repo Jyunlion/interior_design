@@ -1818,12 +1818,20 @@ export type CrewRequestInput = {
 export type CrewRequestHandleInput = {
   reply: string
 }
+export type MeasurementOpeningInput = {
+  kind: 'door' | 'window'
+  widthCm: number
+  heightCm: number
+  count: number
+}
+
 export type MeasurementInput = {
   name: string
   lengthCm: number
   widthCm: number
   heightCm: number
   note: string
+  openings?: MeasurementOpeningInput[]
 }
 
 export type Measurement = MeasurementInput

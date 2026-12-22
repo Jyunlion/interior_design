@@ -3,7 +3,7 @@ import type { CatalogItem } from '../api/types.ts'
 export const suggestionMinLength = 2
 export const suggestionLimit = 5
 
-function normalized(text: string): string {
+export function normalizedName(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase()
 }
 
@@ -24,7 +24,7 @@ function matchRank(name: string, query: string): number {
 }
 
 export function suggestionQuery(typed: string): string {
-  const query = normalized(typed)
+  const query = normalizedName(typed)
   return query.length < suggestionMinLength ? '' : query
 }
 
@@ -35,7 +35,7 @@ export function catalogSuggestions(catalog: CatalogItem[], typed: string, trade:
   }
   const currentTrade = trade.trim()
   return catalog
-    .map((item, order) => ({ item, order, rank: matchRank(normalized(item.name), query) }))
+    .map((item, order) => ({ item, order, rank: matchRank(normalizedName(item.name), query) }))
     .filter((entry) => entry.rank >= 0)
     .sort((a, b) => {
       const tradeA = currentTrade !== '' && a.item.trade.trim() === currentTrade ? 0 : 1

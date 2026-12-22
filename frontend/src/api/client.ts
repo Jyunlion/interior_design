@@ -154,7 +154,7 @@ import { handoverItemInput } from './inputs.ts'
 import type { CaseHandover, HandoverItem, HandoverItemInput } from './types.ts'
 import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
-import { measurementInput } from './inputs.ts'
+import { measurementInput, measurementOpeningInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
@@ -395,7 +395,7 @@ export const api = {
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),
   listMeasurements: (caseId: number) => request<Measurement[]>('GET', `/cases/${caseId}/measurements`),
   replaceMeasurements: (caseId: number, items: MeasurementInput[]) =>
-    request<Measurement[]>('PUT', `/cases/${caseId}/measurements`, { items: items.map(measurementInput) }),
+    request<Measurement[]>('PUT', `/cases/${caseId}/measurements`, { items: items.map((item) => measurementInput({ ...item, openings: item.openings?.map(measurementOpeningInput) })) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
   withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
   recordPaymentReminder: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/reminded`),
