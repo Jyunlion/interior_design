@@ -1,7 +1,7 @@
 # 確認的選材一鍵下訂
 
 - 日期：2026-12-22
-- 狀態：完成，待合併
+- 狀態：完成
 - 需求：#450
 - PR：[#519](https://github.com/Jyunlion/interior_design/pull/519)
 
@@ -14,13 +14,9 @@
 - 做：還沒下訂的清單、一次建立、師傅自備、材料交期與最晚下訂日、首頁與案件頁提醒、傳給廠商的下訂文字、業主改選或重選時下訂上的提示。
 - 不做：數量計算、廠商報價、自動傳送、扣掉假日的交期。
 
-## 文件整理
-
-`material-order-tracking` 計畫裡「不需要關聯選材」的說法已不成立，改成連到本計畫。
-
 ## 設計方向
 
-見 [design.md](../design.md)「選材一次下訂」。選材分頁最上方一張卡，點一下展開清單；建立後捲到「材料下訂」，最上面是今天下訂的各家廠商與 LINE 按鈕。
+卡片（`SelectionsToOrder`）平常只有「還沒下訂 N 項」、最早哪天前要訂與「一次下訂」，從提醒點進來直接展開；依廠商分組，最急的在前。選材分頁最上方一張卡，點一下展開清單；建立後捲到「材料下訂」，最上面是今天下訂的各家廠商與 LINE 按鈕。
 
 ## 業務規則
 
@@ -54,7 +50,3 @@
 | PUT | `/api/selections/{id}/lead-days` | `{leadDays, vendor}` → `Material`；廠商只補空白的 |
 
 `MaterialOrderInput` 多 `selectionId`，`MaterialInput` 多 `leadDays`。
-
-## 驗證方式
-
-`selection_orders_test.go`（清單、並發連點、提醒、改選、師傅自備）、分享外洩掃描、備份還原、前端 `lib` 與元件測試、`e2e/selection-orders.spec.ts`；390×844、360×640 截圖。

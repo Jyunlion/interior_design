@@ -215,3 +215,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [case-page-alerts](2026-12-22-case-page-alerts.md) | 案件頁提醒收成一張清單 | #443 |
 | [concealed-work-photos](2026-12-22-concealed-work-photos.md) | 隱蔽工程封起來前的照片清單 | #447 |
 | [design-schedule](2026-12-22-design-schedule.md) | 設計時程：開工前各步驟的日期 | #445 |
+| [selections-to-orders](2026-12-22-selections-to-orders.md) | 確認的選材一鍵下訂、最晚下訂日提醒 | #450 |
+| [drawing-revision-notes](2026-12-22-drawing-revision-notes.md) | 圖面改版說明，師傅按「我看過新版」 | #451 |
