@@ -116,6 +116,7 @@ func xlsxLines(items []store.LineItemView) []quotexlsx.Line {
 	for i, item := range items {
 		lines[i] = quotexlsx.Line{
 			Trade:         item.Trade,
+			Space:         item.Space,
 			Name:          item.Name,
 			Spec:          item.BrandModel,
 			Unit:          item.Unit,

@@ -2,6 +2,7 @@ package domain
 
 type QuoteDiffItem struct {
 	Trade         string `json:"trade"`
+	Space         string `json:"space,omitempty"`
 	Name          string `json:"name"`
 	Unit          string `json:"unit"`
 	QuantityMilli int64  `json:"quantityMilli"`
@@ -84,7 +85,10 @@ func matchQuoteItems(previous, current []LineItem) map[int]int {
 	used := make([]bool, len(previous))
 	sameKey := func(a, b LineItem) bool { return a.Trade == b.Trade && a.Name == b.Name && a.Unit == b.Unit }
 	sameName := func(a, b LineItem) bool { return a.Name == b.Name }
-	for _, same := range []func(a, b LineItem) bool{sameKey, sameName} {
+	inSameSpace := func(same func(a, b LineItem) bool) func(a, b LineItem) bool {
+		return func(a, b LineItem) bool { return a.Space == b.Space && same(a, b) }
+	}
+	for _, same := range []func(a, b LineItem) bool{inSameSpace(sameKey), sameKey, inSameSpace(sameName), sameName} {
 		for i, item := range current {
 			if _, done := matches[i]; done {
 				continue
@@ -108,6 +112,10 @@ func itemChange(before, after LineItem) (QuoteDiffChange, bool) {
 		change.Before.Amount != change.After.Amount ||
 		change.Before.Trade != change.After.Trade ||
 		change.Before.Unit != change.After.Unit
+	if !differs && before.Space != after.Space {
+		change.Before.Space, change.After.Space = before.Space, after.Space
+		return change, true
+	}
 	return change, differs
 }
 

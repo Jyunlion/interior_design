@@ -15,6 +15,7 @@ export type DraftItem = {
   deduction: boolean
   unitCost?: string
   selectionId?: number
+  space?: string
   outlet?: OutletSource
 }
 
@@ -38,6 +39,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
+    ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: { kind: item.outletKind, count: item.outletCount ?? 0 } } : {}),
   }))
 }
@@ -120,6 +122,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
       ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
+      ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
     })
   }

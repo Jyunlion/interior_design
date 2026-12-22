@@ -95,11 +95,11 @@ describe('planWork and applyPlans', () => {
     ])
   })
 
-  it('adds one line per room with only the room name as the note', () => {
+  it('adds one line per room and puts it in that room', () => {
     const added = applyPlans([], [plan(ceiling, [], 'perRoom')])
-    expect(added.map((item) => [item.name, item.note, item.quantity])).toEqual([
-      ['平釘天花板', '客廳', '6.4'],
-      ['平釘天花板', '主臥', '4.6'],
+    expect(added.map((item) => [item.name, item.space, item.note, item.quantity])).toEqual([
+      ['平釘天花板', '客廳', '', '6.4'],
+      ['平釘天花板', '主臥', '', '4.6'],
     ])
   })
 
@@ -149,11 +149,21 @@ describe('planWork and applyPlans', () => {
     const old = existing({ quantity: '6', note: '客廳' })
     const perRoom = plan(ceiling, [old], 'perRoom')
     expect(countPlans([perRoom])).toEqual({ added: 1, updated: 1 })
-    expect(applyPlans([old], [perRoom]).map((item) => [item.note, item.quantity])).toEqual([
+    expect(applyPlans([old], [perRoom]).map((item) => [item.space || item.note, item.quantity])).toEqual([
       ['客廳', '6.4'],
       ['主臥', '4.6'],
     ])
     expect(plan(ceiling, [old]).choices).toEqual(['add', 'skip'])
+  })
+
+  it('puts a total of one room in that room, and updates that line the next time', () => {
+    const added = applyPlans([], [plan(ceiling, [], 'total', {}, [living])])
+    expect(added.map((item) => [item.space, item.quantity])).toEqual([['客廳', '6.4']])
+    const outdated = [{ ...added[0], quantity: '6' }]
+    const again = plan(ceiling, outdated, 'total', {}, [living])
+    expect(again).toMatchObject({ choice: 'update', existingText: '客廳 6 坪' })
+    expect(applyPlans(outdated, [again]).map((item) => [item.space, item.quantity])).toEqual([['客廳', '6.4']])
+    expect(plan(ceiling, outdated).choices).toEqual(['add', 'skip'])
   })
 
   it('keeps both rooms when two share a name', () => {

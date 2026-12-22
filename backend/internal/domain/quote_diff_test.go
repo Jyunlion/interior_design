@@ -74,3 +74,38 @@ func TestDiffQuotesUnchanged(t *testing.T) {
 		t.Fatalf("diff = %+v, want no changes", diff)
 	}
 }
+
+func inRoom(space string, line LineItem) LineItem {
+	line.Space = space
+	return line
+}
+
+func TestDiffQuotesMentionsTheRoomOnlyWhenNothingElseChanged(t *testing.T) {
+	previous := QuoteSide{Version: 1, Items: []LineItem{
+		diffLine("木作", "平釘天花板", "坪", 6000, 3800),
+		inRoom("客廳", diffLine("油漆", "乳膠漆", "坪", 14000, 1200)),
+		inRoom("主臥", diffLine("油漆", "乳膠漆", "坪", 12000, 1200)),
+	}}
+	current := QuoteSide{Version: 2, Items: []LineItem{
+		inRoom("客廳", diffLine("木作", "平釘天花板", "坪", 6000, 3800)),
+		inRoom("主臥", diffLine("油漆", "乳膠漆", "坪", 13000, 1200)),
+		inRoom("次臥", diffLine("油漆", "乳膠漆", "坪", 15000, 1200)),
+	}}
+	diff := DiffQuotes(previous, current)
+	if len(diff.Added)+len(diff.Removed) != 0 || len(diff.Changed) != 3 {
+		t.Fatalf("diff = %+v, want three changed lines", diff)
+	}
+	moved, sameRoom, otherRoom := diff.Changed[0], diff.Changed[1], diff.Changed[2]
+	if moved.Before.Space != "" || moved.After.Space != "客廳" {
+		t.Errorf("moved line = %+v, want the room it went to", moved)
+	}
+	if sameRoom.Before.QuantityMilli != 12000 || sameRoom.After.QuantityMilli != 13000 {
+		t.Errorf("主臥 compared with %+v, want its own line in the previous version", sameRoom.Before)
+	}
+	if otherRoom.Before.Space != "" || otherRoom.After.Space != "" {
+		t.Errorf("line with another change = %+v, want no room", otherRoom)
+	}
+	if diff.TotalDelta != 1200*2 {
+		t.Errorf("total delta = %d, want 2400", diff.TotalDelta)
+	}
+}

@@ -10,6 +10,13 @@ describe('items', () => {
     expect(draftAmount(draft)).toBe(-30000)
   })
 
+  it('keeps the room of an item through saving, loading and duplicating', () => {
+    const draft = { ...blankItem('油漆'), name: '乳膠漆', unitPrice: '1200', space: ' 主臥 ' }
+    const { items } = toLineItems([draft, { ...draft, space: '' }])
+    expect(items.map((item) => item.space)).toEqual(['主臥', undefined])
+    expect(duplicateItem(toDraftItems(items)[0]).space).toBe('主臥')
+  })
+
   it('reports the first invalid item', () => {
     const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
     const bad = { ...blankItem(), name: '天花板', quantity: '0', unitPrice: '3800' }
