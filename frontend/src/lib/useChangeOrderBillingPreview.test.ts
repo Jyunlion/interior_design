@@ -28,7 +28,7 @@ describe('useChangeOrderBillingPreview', () => {
     rerender({ amount: -5000 })
     expect(result.current).toBe('')
     await act(() => vi.advanceTimersByTimeAsync(400))
-    expect(result.current).toBe('同意後這筆減少會從第 3 期（尾款）扣除')
+    expect(result.current).toBe('同意後這筆減少會從工程款第 3 期（尾款）扣除')
 
     rerender({ amount: 0 })
     expect(result.current).toBe('')

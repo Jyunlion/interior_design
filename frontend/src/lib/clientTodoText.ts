@@ -35,7 +35,7 @@ export function clientTodoDetail(todo: CaseClientTodo): string {
     case 'client_item':
       return `${todo.title}${quantityText(todo.count ?? 1)}`
     default:
-      return todo.title
+      return todo.label ?? todo.title
   }
 }
 

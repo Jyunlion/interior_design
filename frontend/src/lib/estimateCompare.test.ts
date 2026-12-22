@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Estimate } from '../api/types.ts'
-import { compareWithEstimate, estimateToCompare } from './estimateCompare.ts'
+import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from './estimateCompare.ts'
 
 const line = (name: string, low: number, high: number, included = true) => ({ name, included, low, high, basis: 'manual' as const, cases: 0 })
 
@@ -38,6 +38,16 @@ describe('compareWithEstimate', () => {
   it('has nothing to compare before the quote is priced and reports a low total', () => {
     expect(compareWithEstimate(estimate, { items: [item('水電', 0)], discount: 0, taxRate: 5 })).toBeNull()
     expect(compareWithEstimate(estimate, { items: [item('水電', 300000)], discount: 0, taxRate: 5 })).toMatchObject({ under: 483000, over: 0 })
+  })
+})
+
+describe('estimateSeenBefore', () => {
+  it('only counts an estimate that was sent before the quote and whose link still works', () => {
+    const first = { ...estimate, shareToken: 'v1' }
+    const later = { ...first, version: 2, sentAt: '2026-12-20T00:00:00Z', shareToken: 'v2' }
+    expect(estimateSeenBefore([later, first], '2026-12-10T00:00:00Z')).toBe(first)
+    expect(estimateSeenBefore([later, first], null)).toBe(later)
+    expect(estimateSeenBefore([{ ...first, sentAt: null }, { ...first, shareToken: '' }], null)).toBeNull()
   })
 })
 

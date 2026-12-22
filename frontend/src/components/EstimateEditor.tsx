@@ -10,11 +10,15 @@ import {
   clientEstimate,
   estimateLevels,
   estimateProblem,
+  firstLineProblem,
+  leftOutText,
   maxEstimateTextLength,
   sourceText,
   toEstimateDraft,
   toEstimateInput,
+  unusableLines,
   withoutBlankLines,
+  type EditedAmount,
   type EstimateDraft,
   type EstimateField,
 } from '../lib/estimates.ts'
@@ -43,6 +47,7 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
   const [preview, setPreview] = useState(false)
   const [suggestion, setSuggestion] = useState<EstimateSuggestion | null>(null)
   const [basisChanged, setBasisChanged] = useState(false)
+  const [edited, setEdited] = useState<EditedAmount | null>(null)
   const [askBlank, setAskBlank] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -129,6 +134,15 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
     studioGate.guard(() => void send())
   }
 
+  function togglePreview() {
+    const problem = preview ? null : firstLineProblem(unusableLines(draft.lines))
+    if (problem) {
+      field.fail(problem.field, problem.message)
+      return
+    }
+    setPreview(!preview)
+  }
+
   async function remove() {
     stop()
     await estimatesApi.remove(estimate.id)
@@ -136,6 +150,7 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
   }
 
   const shown = clientEstimate(toEstimateInput(draft))
+  const leftOut = leftOutText(draft.lines, edited)
   const hasManual = draft.lines.some((line) => line.included && line.basis === 'manual')
 
   return (
@@ -191,6 +206,8 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
           hasArea={Boolean(areaMilli)}
           suggestion={suggestion}
           field={field}
+          edited={edited}
+          onEdited={setEdited}
           onChange={(lines, removedName) => {
             if (removedName) {
               removed.current = [...removed.current, removedName]
@@ -229,13 +246,18 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
           }}
         />
       )}
-      <ActionBar status={autosaveStatusText(saveState)} notice={<ErrorText message={error || saveError} />}>
+      <ActionBar status={autosaveStatusText(saveState)} notice={
+          <>
+            <ErrorText message={error || saveError} />
+            {leftOut && <p className="action-bar__status action-bar__status--due">{leftOut}</p>}
+          </>
+        }>
         <span className="action-bar__total estimate-bar">
           概算{draft.taxRate > 0 ? '（含稅）' : '（未稅）'}
           <span className="money">{shown.total.low.toLocaleString('en-US')}</span>
           <span className="money">～{shown.total.high.toLocaleString('en-US')}</span>
         </span>
-        <button type="button" className="button button--secondary" onClick={() => setPreview(!preview)}>
+        <button type="button" className="button button--secondary" onClick={togglePreview}>
           {preview ? '編輯' : '預覽'}
         </button>
         <button type="button" className="button button--primary" disabled={busy} onClick={requestSend}>

@@ -29,7 +29,7 @@ test('client fills invoice info on the payment link and the designer copies the 
       await page.goto(`/cases/${caseId}?tab=payments`)
       await page.getByRole('button', { name: '3 期 30/40/30' }).click()
       await page.getByRole('button', { name: '儲存節點' }).click()
-      await page.getByRole('button', { name: '請款：簽約 NT$ 24,000' }).click()
+      await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 24,000' }).click()
       const milestone = page.getByRole('listitem').filter({ hasText: '簽約' })
       const requested = milestone.filter({ hasText: '已請款' })
       await skipStudioGateIfShown(page, requested)

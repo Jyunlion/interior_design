@@ -135,6 +135,20 @@ func clientEstimate(estimate store.Estimate) *shareEstimate {
 	return view
 }
 
+type sharePriorEstimate struct {
+	Total   domain.EstimateRange `json:"total"`
+	TaxRate int                  `json:"taxRate"`
+	Token   string               `json:"token"`
+}
+
+func (a *api) priorEstimate(ctx context.Context, quote store.Quote) (*sharePriorEstimate, error) {
+	estimate, err := a.store.EstimateBeforeQuote(ctx, quote)
+	if err != nil || estimate == nil {
+		return nil, err
+	}
+	return &sharePriorEstimate{Total: estimate.Total, TaxRate: estimate.TaxRate, Token: estimate.ShareToken}, nil
+}
+
 func (a *api) buildShareEstimate(ctx context.Context, link store.ShareLink) (*shareEstimate, error) {
 	estimate, err := a.store.GetEstimate(ctx, link.TargetID)
 	if err != nil {

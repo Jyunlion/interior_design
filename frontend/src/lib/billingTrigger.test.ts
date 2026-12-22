@@ -18,6 +18,14 @@ const milestone: PaymentMilestone = {
   adjustments: [],
 }
 
+describe('billing names of two contracts', () => {
+  it('keeps the design fee and the construction instalment apart', () => {
+    const signing = { name: '簽約', trigger: { kind: 'quote_confirmed', ready: true, metOn: '2026-12-02' } } as PaymentMilestone
+    expect(billingReadyLabel({ ...signing, label: '工程款（簽約）' })).toBe('可以請款：工程款（簽約）（業主確認報價 12/2）')
+    expect(billingReadyLabel({ ...signing, label: '設計費（簽約）' })).toMatch(/^可以請款：設計費（簽約）/)
+  })
+})
+
 describe('earlyRequestText', () => {
   const retention = { ...milestone, retentionMonths: 12, retentionDueOn: '2027-12-01', retentionDue: false }
 

@@ -92,12 +92,16 @@ export function toEstimateInput(draft: EstimateDraft): EstimateInput {
   }
 }
 
+function isPriced({ low, high }: EstimateRange): boolean {
+  return low > 0 && high >= low
+}
+
 function sum(ranges: EstimateRange[]): EstimateRange {
   return ranges.reduce((total, range) => ({ low: total.low + range.low, high: total.high + range.high }), { low: 0, high: 0 })
 }
 
 export function estimateAmounts(lines: Pick<EstimateLineInput, 'included' | 'low' | 'high'>[], taxRate: number): { subtotal: EstimateRange; tax: EstimateRange; total: EstimateRange } {
-  const subtotal = sum(lines.filter((line) => line.included))
+  const subtotal = sum(lines.filter((line) => line.included && isPriced(line)))
   const tax = { low: businessTax(subtotal.low, taxRate), high: businessTax(subtotal.high, taxRate) }
   return { subtotal, tax, total: sum([subtotal, tax]) }
 }
@@ -141,6 +145,28 @@ function lineProblem(line: DraftEstimateLine): string {
   return high < low ? `「${line.name}」的最高金額不能比最低少` : ''
 }
 
+export function unusableLines(lines: DraftEstimateLine[]): DraftEstimateLine[] {
+  return lines.filter((line) => line.included && !isBlank(line) && lineProblem(line) !== '')
+}
+
+export type EditedAmount = { key: number; typing: boolean }
+
+export function lineWarning(line: DraftEstimateLine, edited: EditedAmount | null): string {
+  if (isBlank(line)) {
+    return ''
+  }
+  if (edited?.key !== line.key) {
+    return lineProblem(line)
+  }
+  const halfFilled = line.low.trim() === '' || line.high.trim() === ''
+  return edited.typing || halfFilled ? '' : lineProblem(line)
+}
+
+export function leftOutText(lines: DraftEstimateLine[], edited: EditedAmount | null): string {
+  const names = lines.filter((line) => line.included && lineWarning(line, edited) !== '').map((line) => `「${line.name}」`)
+  return names.length > 0 ? `${names.join('')}金額還沒填對，沒有算進去` : ''
+}
+
 export function estimateProblem(draft: EstimateDraft): EstimateProblem | null {
   if (!areaMilliOf(draft.area)) {
     return { field: 'area', message: '請填坪數，例如 28.5' }
@@ -152,7 +178,11 @@ export function estimateProblem(draft: EstimateDraft): EstimateProblem | null {
   if (included.length === 0) {
     return { field: 'lines', message: '至少要有一個包含的項目' }
   }
-  const wrong = included.find((line) => lineProblem(line) !== '')
+  return firstLineProblem(included)
+}
+
+export function firstLineProblem(lines: DraftEstimateLine[]): EstimateProblem | null {
+  const wrong = lines.find((line) => lineProblem(line) !== '')
   return wrong ? { field: `line-${wrong.key}`, message: lineProblem(wrong) } : null
 }
 
