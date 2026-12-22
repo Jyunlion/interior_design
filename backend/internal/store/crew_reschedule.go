@@ -28,11 +28,11 @@ type CrewRescheduleRequest struct {
 const maxRescheduleReasonRunes = 300
 
 func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment, input CrewRescheduleInput) (CrewRescheduleInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), 40)
 	input.Reason = strings.TrimSpace(input.Reason)
 	input.EndsOn = strings.TrimSpace(input.EndsOn)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Reason == "" {
 		return input, fmt.Errorf("%w: reschedule reason is required", ErrInvalid)

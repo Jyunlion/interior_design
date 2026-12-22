@@ -227,11 +227,11 @@ func (s *Store) SendMeeting(ctx context.Context, id int64) (MeetingNote, error) 
 }
 
 func (s *Store) ConfirmMeeting(ctx context.Context, id int64, by Requester) (MeetingNote, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return MeetingNote{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return MeetingNote{}, err
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := meetingState(ctx, tx, id)
 		if err != nil {
 			return err

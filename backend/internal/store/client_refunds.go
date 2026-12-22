@@ -2,9 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -274,30 +271,6 @@ func listClientRefunds(ctx context.Context, q queryer, scope caseScope) (byCase[
 
 func (s *Store) listClientRefunds(ctx context.Context, scope caseScope) (byCase[ClientRefund], error) {
 	return listClientRefunds(ctx, s.db, scope)
-}
-
-func (s *Store) settlementQuoteWithRefunds(ctx context.Context, caseID int64, in *settlementInputs) ([]ClientRefund, error) {
-	var quote domain.SettlementQuote
-	var refundsJSON string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT version, total, discount, tax,
-		   COALESCE((SELECT CAST(json_agg(json_build_object('refundedOn', r.refunded_on, 'amount', r.amount, 'method', r.method, 'accountLast5', r.account_last5)
-		     ORDER BY r.refunded_on, r.id) AS TEXT) FROM client_refunds r WHERE r.case_id = quotes.case_id), '[]')
-		 FROM quotes WHERE case_id = ? AND status = ? ORDER BY version DESC LIMIT 1`, caseID, QuoteConfirmed).
-		Scan(&quote.Version, &quote.Total, &quote.Discount, &quote.Tax, &refundsJSON)
-	if errors.Is(err, sql.ErrNoRows) {
-		return []ClientRefund{}, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("settlement quote with refunds: %w", err)
-	}
-	quote.Subtotal = quote.Total + quote.Discount - quote.Tax
-	in.quote = &quote
-	refunds := []ClientRefund{}
-	if err := json.Unmarshal([]byte(refundsJSON), &refunds); err != nil {
-		return nil, fmt.Errorf("decode client refunds: %w", err)
-	}
-	return refunds, nil
 }
 
 func (s *Store) deletedClientRefunds(ctx context.Context, caseID int64) ([]DeletedClientRefund, error) {

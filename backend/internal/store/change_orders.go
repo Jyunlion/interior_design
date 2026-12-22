@@ -352,18 +352,22 @@ func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder,
 }
 
 func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, rejectReason string, by Requester) (ChangeOrder, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return ChangeOrder{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return ChangeOrder{}, err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return ChangeOrder{}, err
+	}
+	rejectReason = strings.TrimSpace(rejectReason)
+	if tooLong(rejectReason, maxRejectReasonRunes) {
+		return ChangeOrder{}, fmt.Errorf("%w: reject reason is too long", ErrInvalid)
 	}
 	next := ChangeOrderApproved
 	if !approve {
 		next = ChangeOrderRejected
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -375,7 +379,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 		_, err = tx.ExecContext(ctx,
 			`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?
 			 WHERE id = ?`,
-			next, now, name, by.IP, by.UserAgent, strings.TrimSpace(rejectReason), id)
+			next, now, name, by.IP, by.UserAgent, rejectReason, id)
 		if err != nil {
 			return fmt.Errorf("decide change order: %w", err)
 		}

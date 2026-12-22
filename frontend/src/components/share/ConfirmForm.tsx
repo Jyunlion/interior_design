@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
-import { missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
@@ -84,6 +84,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
                 onNameChange?.(e.target.value)
                 nameField.clear('name')
               }}
+              maxLength={maxSignerNameLength}
               autoComplete="name"
               {...nameField.control('name')}
             />

@@ -58,3 +58,36 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 		t.Fatalf("list summary = %+v", list)
 	}
 }
+
+func TestCaseSummaryStaysWithinQueryBudgetAsTheCaseGrows(t *testing.T) {
+	t.Parallel()
+	const budget = 30
+	tc, counter := newQueryCountingTestClient(t)
+	tc.login()
+	caseID, _ := tc.caseWithEveryPaymentKind()
+	queries := func() int64 {
+		before := counter.count.Load()
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, nil)
+		return counter.count.Load() - before
+	}
+	grow := func(round string) {
+		crew := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電" + round, CrewName: round + "師傅", StartsOn: "2026-11-30", EndsOn: "2026-12-03", DayRate: agreedPay(2500)})
+		tc.setLaborDay(crew, "2026-12-01", 2)
+		tc.assignmentLink(crew)
+		tc.sentChangeOrder(caseID, round+"追加插座", 1)
+		tc.addSelection(caseID, store.SelectionInput{Item: round + "地磚", Spec: "霧面灰"})
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: round + "門關不緊"}, http.StatusCreated, nil)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: round + "挑燈具", ForClient: true}, http.StatusCreated, nil)
+		tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-11-21", Payee: round + "電子", Amount: 1000, Paid: true, Reimbursable: true})
+		tc.sentProposal(caseID, proposalInput(proposalOption(round, tc.uploadPhoto(caseID).ID)))
+	}
+	grow("甲")
+	few := queries()
+	grow("乙")
+	grow("丙")
+	many := queries()
+	t.Logf("GET /api/cases/{id}: %d queries", many)
+	if many != few || many > budget {
+		t.Fatalf("GET /api/cases/{id} ran %d queries with one of each record and %d with three, budget %d", few, many, budget)
+	}
+}

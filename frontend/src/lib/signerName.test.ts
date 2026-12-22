@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadLastClientName, loadSignerName, saveLastClientName, saveSignerName, signerMemory, signerScope } from './signerName.ts'
+import { loadLastClientName, loadSignerName, maxSignerNameLength, saveLastClientName, saveSignerName, signerMemory, signerScope } from './signerName.ts'
 
 describe('signer name memory', () => {
   afterEach(() => localStorage.clear())
@@ -22,6 +22,13 @@ describe('signer name memory', () => {
     expect(loadSignerName(signerScope({ name: '林宅', address: '台中市西區' }))).toBe('林小姐')
     saveLastClientName('  ')
     expect(loadLastClientName()).toBe('林美華')
+  })
+
+  it('never prefills a name longer than the server accepts, even one stored earlier', () => {
+    localStorage.setItem('shareSignerName:x', '名'.repeat(50))
+    expect(loadSignerName('x')).toHaveLength(maxSignerNameLength)
+    saveSignerName('y', '名'.repeat(60))
+    expect(loadSignerName('y')).toHaveLength(maxSignerNameLength)
   })
 
   it('ignores blank names', () => {

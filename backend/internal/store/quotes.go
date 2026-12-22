@@ -356,14 +356,14 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 }
 
 func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return Quote{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return Quote{}, err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return Quote{}, err
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err

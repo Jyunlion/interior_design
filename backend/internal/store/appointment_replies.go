@@ -17,7 +17,6 @@ const (
 	AppointmentReplyReschedule AppointmentReplyStatus = "reschedule"
 
 	maxAppointmentReplyMessageRunes = 100
-	maxAppointmentReplyNameRunes    = 40
 )
 
 type AppointmentReplyInput struct {
@@ -38,12 +37,12 @@ type AppointmentReply struct {
 }
 
 func (s *Store) normalizedAppointmentReply(input AppointmentReplyInput) (AppointmentReplyInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxAppointmentReplyNameRunes)
 	input.StartsOn = strings.TrimSpace(input.StartsOn)
 	input.StartsAt = strings.TrimSpace(input.StartsAt)
 	input.Message = strings.TrimSpace(input.Message)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if utf8.RuneCountInString(input.Message) > maxAppointmentReplyMessageRunes {
 		return input, fmt.Errorf("%w: appointment reply message is too long", ErrInvalid)
