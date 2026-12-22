@@ -32,7 +32,7 @@ describe('IntakeNotice', () => {
         <IntakeNotice />
       </MemoryRouter>,
     )
-    expect(await screen.findByText('王美麗 填好需求調查了')).toBeInTheDocument()
+    expect(await screen.findByText(/^王美麗 填好需求調查了/)).toHaveTextContent('王美麗 填好需求調查了，已等 1 天')
     const opened = screen.getByText(/^林小姐 .* 看過需求調查，還沒填$/)
     expect(opened.parentElement?.querySelector('a')).toHaveAttribute('href', '/intakes?open=1')
   })
@@ -45,8 +45,36 @@ describe('IntakeNotice', () => {
         <IntakeNotice />
       </MemoryRouter>,
     )
-    const notice = await screen.findByText('王美麗 填好需求調查了')
-    expect(notice.parentElement?.querySelector('a')).toHaveAttribute('href', '/intakes?open=2')
+    expect(await screen.findByText(/^王美麗 填好需求調查了/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看' })).toHaveAttribute('href', '/intakes?open=2')
+  })
+
+  it('shows how long a filled intake has waited in Taipei days and offers a LINE text to arrange the first meeting', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T01:00:00Z') })
+    stubIntakes([{ ...base, id: 2, status: 'submitted', contactName: '王美麗', submittedAt: '2026-12-10T17:00:00Z', updatedAt: '2026-12-14T00:00:00Z' }])
+    render(
+      <MemoryRouter>
+        <IntakeNotice />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('，已等 4 天')).toBeInTheDocument()
+    const line = screen.getByRole('link', { name: 'LINE 約見面：王美麗' })
+    const text = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(text).toContain('https://line.me/R/share?text=王美麗您好')
+    expect(text).toContain('想跟您約時間見面')
+  })
+
+  it('names the longest wait when several prospects are waiting, and does not count the day it was filled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T01:00:00Z') })
+    const filled: ClientIntake = { ...base, id: 2, status: 'submitted', contactName: '王美麗', submittedAt: '2026-12-15T00:00:00Z' }
+    stubIntakes([filled, { ...filled, id: 3, contactName: '張先生', submittedAt: '2026-12-12T00:00:00Z' }])
+    render(
+      <MemoryRouter>
+        <IntakeNotice />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('，最久已等 3 天')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看' })).toHaveAttribute('href', '/intakes')
   })
 
   it('stays quiet when nobody opened or filled an intake', async () => {

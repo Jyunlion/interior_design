@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, ReadinessGap, StopNotice } from '../api/types.ts'
-import { todayTaskOrder, todayTasks } from './todayTasks.ts'
+import { focusLabels, focusPath, focusReason, todayTaskOrder, todayTasks, type TodayFocus } from './todayTasks.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
   return {
@@ -100,7 +100,32 @@ describe('todayTasks', () => {
 
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
-    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
+    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=schedule'])
+  })
+
+  it.each([
+    ['crewIssuesWaiting', { openCrewIssues: 2, waitingCrewIssues: 2 }, '師傅停下來等你回覆 2 件'],
+    ['unsentShares', { unsentShares: 1 }, '連結做好了，還沒傳給業主 1 份'],
+    ['remind', { clientRemindsDue: 3, clientRemindsExpired: 1, drawingRemindsDue: 1 }, '該提醒業主 2 份，1 份已過期'],
+    ['drawings', { clientRemindsDue: 1, drawingRemindsDue: 1 }, '圖面等業主確認 1 份'],
+    ['clientReplies', { pendingTransferReports: 1, openClientRequests: 2 }, '業主已回報匯款 1 筆、業主提問或調整 2 項'],
+    ['materialOrders', { materialOrdersOverdue: 1, materialOrdersLate: 2 }, '材料逾期未到 1 項、材料到貨晚於進場 2 項'],
+    ['unpaidLabor', { unpaidLabor: 1, unpaidLaborAmount: 5000 }, '點工還沒記工資 1 位・NT$ 5,000'],
+    ['delayRisk', { delayRisks: [{ kind: 'finishSoon', finishOn: '2026-12-25', workdaysLeft: 3, unfinished: 2 }] }, '完工日 12/25（五） 剩 3 個工作天，還有 2 組工班沒完工'],
+    ['crewReadiness', { crewReadiness: [{ assignmentId: 1, trade: '木作', crewName: '阿德', startsOn: '2026-12-20', gaps: [{ kind: 'selections', names: ['客廳地板'] }] }] }, '木作 12/20（日）進場，還缺 1 項選材'],
+    ['feedback', { feedbackDue: 1 }, '驗收滿 7 天還沒留回饋'],
+  ] as [TodayFocus, Partial<Case['summary']>, string][])('says why a case is listed under %s', (focus, summary, reason) => {
+    expect(focusReason(makeCase(7, '林宅', summary), focus, '2026-12-18')).toBe(reason)
+  })
+
+  it('has a reason and a place to open for every kind of row that lists cases', () => {
+    const c = makeCase(7, '林宅', {})
+    for (const focus of Object.keys(focusLabels) as TodayFocus[]) {
+      if (focus !== 'crewReadiness') {
+        expect(typeof focusReason(c, focus)).toBe('string')
+      }
+      expect(focusPath(c, focus)).toMatch(/^\/cases\/7/)
+    }
   })
 
   it('counts an unanswered question once and opens the document it is about', () => {

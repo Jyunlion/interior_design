@@ -3,6 +3,8 @@ import { formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { addDays, formatDay } from './schedule.ts'
 
+export const crewRequestsAnchor = 'crew-requests'
+
 export const crewRequestPicks = ['材料不夠', '需要業主確認', '需要先清場', '需要先送料'] as const
 
 export type CrewRequestPick = (typeof crewRequestPicks)[number] | ''

@@ -4,6 +4,8 @@ import { crewPayRemaining } from './crewPay.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
+export const crewClaimsAnchor = 'crew-claims'
+
 export const maxClaimAmount = 99_999_999
 export const maxClaimDescription = 200
 export const maxClaimPhotos = 3

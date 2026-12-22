@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { dueTodoAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { bulkResultMessage } from '../../lib/todoTemplates.ts'
 import { ackLabel, caseTodosAnchor, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
@@ -16,9 +18,17 @@ const dueClass: Record<DueState, string> = {
   none: 'muted',
 }
 
-type Props = { caseId: number; startOn?: string; finishOn?: string; onChanged?: () => void }
+type Props = {
+  caseId: number
+  startOn?: string
+  finishOn?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  onChanged?: () => void
+  onAlerts?: ReportCaseAlerts
+}
 
-function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
+function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, onOpenChange, onChanged, onAlerts }: Props) {
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
@@ -45,6 +55,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
   }, [caseId, startRequest])
 
   useEffect(load, [load])
+  useEffect(() => onAlerts?.(caseTodosAnchor, dueTodoAlerts(todos, today)), [todos, today, onAlerts])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -61,13 +72,21 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
 
   const open = todos.filter((todo) => !todo.doneAt)
   const done = todos.filter((todo) => todo.doneAt)
-  const shown = showDone ? [...open, ...done] : open
+  const shown = !listed ? [] : showDone ? [...open, ...done] : open
+  const count = open.length > 0 && <span className="muted">{open.length} 項</span>
 
   return (
     <section id={caseTodosAnchor} className="todos stack" aria-label="待辦">
       <div className="row">
         <h2 className="section-title todos__title">
-          待辦{open.length > 0 && <span className="muted">{open.length} 項</span>}
+          {onOpenChange && todos.length > 0 ? (
+            <button type="button" className="todos__toggle" aria-expanded={listed} onClick={() => onOpenChange(!listed)}>
+              待辦{count}
+              <span aria-hidden="true">{listed ? '▴' : '▾'}</span>
+            </button>
+          ) : (
+            <>待辦{count}</>
+          )}
         </h2>
         {loaded && !adding && (
           <span className="todos__actions">
@@ -76,12 +95,20 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
               className="button button--quiet button--small"
               onClick={() => {
                 setNotice('')
+                onOpenChange?.(true)
                 setApplying(true)
               }}
             >
               套用範本
             </button>
-            <button type="button" className="button button--quiet button--small" onClick={() => setAdding(true)}>
+            <button
+              type="button"
+              className="button button--quiet button--small"
+              onClick={() => {
+                onOpenChange?.(true)
+                setAdding(true)
+              }}
+            >
               ＋ 新增待辦
             </button>
           </span>
@@ -185,7 +212,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
           }}
         />
       )}
-      {done.length > 0 && (
+      {listed && done.length > 0 && (
         <button type="button" className="button button--quiet button--small" onClick={() => setShowDone(!showDone)}>
           {showDone ? '隱藏已完成' : `顯示已完成（${done.length}）`}
         </button>

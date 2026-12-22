@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewClaim } from '../../api/types.ts'
+import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import {
   claimPayee,
   claimStatusBadge,
   claimStatusLabel,
   crewClaimReply,
+  crewClaimsAnchor,
   designerClaimStatus,
   parseClaimAmount,
 } from '../../lib/crewClaims.ts'
@@ -231,7 +234,9 @@ function ClaimItem({ claim: listed, resolved, onResolved, onChanged }: ClaimItem
   )
 }
 
-function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+type Props = { caseId: number; open?: boolean; onChanged?: () => void; onAlerts?: ReportCaseAlerts }
+
+function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   const [claims, setClaims] = useState<CrewClaim[]>([])
   const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim>>(new Map())
   const [error, setError] = useState('')
@@ -247,8 +252,12 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
   }, [caseId])
 
   useEffect(load, [load])
+  useEffect(
+    () => onAlerts?.(crewClaimsAnchor, crewClaimAlerts(claims.filter((claim) => claim.status === 'pending' && !resolved.has(claim.id)))),
+    [claims, resolved, onAlerts],
+  )
 
-  if (claims.length === 0) {
+  if (claims.length === 0 || (!open && claims.some((claim) => claim.status === 'pending'))) {
     return <ErrorText message={error} />
   }
   const pending = claims.filter((claim) => claim.status === 'pending')
@@ -263,10 +272,12 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
     onChanged?.()
   }
   return (
-    <section className="stack" aria-label="師傅請款">
-      <h2 className="section-title">
-        師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
-      </h2>
+    <section id={crewClaimsAnchor} className="stack" aria-label="師傅請款">
+      {open && (
+        <h2 className="section-title">
+          師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
+        </h2>
+      )}
       <ErrorText message={error} />
       {pending.length > 0 && (
         <ul className="group">
@@ -277,7 +288,7 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
       )}
       {done.length > 0 && (
         <details>
-          <summary className="muted">已處理 {done.length} 筆</summary>
+          <summary className="muted">{open ? '' : '師傅請款・'}已處理 {done.length} 筆</summary>
           <ul className="group">
             {done.map((claim) => (
               <ClaimItem key={claim.id} claim={claim} onResolved={markResolved} onChanged={changed} />

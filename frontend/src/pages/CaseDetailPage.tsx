@@ -19,13 +19,21 @@ import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseStopDays from '../components/case/CaseStopDays.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
 import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
+import CaseAlerts from '../components/case/CaseAlerts.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
 import CaseRefundLine from '../components/case/CaseRefundLine.tsx'
 import { netReceived } from '../lib/settlement.ts'
 import TapeMeasure from '../components/TapeMeasure.tsx'
-import { caseStage } from '../lib/attention.ts'
+import { caseStage, waitingClientAnchor } from '../lib/attention.ts'
+import { crewClaimsAnchor } from '../lib/crewClaims.ts'
+import { crewRequestsAnchor } from '../lib/crewRequests.ts'
+import type { CaseSection } from '../lib/caseAlerts.ts'
+import { useCaseAlerts } from '../lib/useCaseAlerts.ts'
+import { useCaseSection } from '../lib/useCaseSection.ts'
+import { caseTodosAnchor } from '../lib/todos.ts'
+import { warrantyCheckinAnchor } from '../lib/warranty.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
@@ -43,6 +51,14 @@ const tabLoading = <p className="muted">載入中…</p>
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+}
+
+const sectionNames: Record<CaseSection, string> = {
+  'waiting-client': '等業主處理',
+  'case-todos': '待辦',
+  'crew-requests': '師傅要的東西',
+  'crew-claims': '師傅請款',
+  'warranty-checkin': '保固',
 }
 
 type TabDot = { className: string; label: string }
@@ -93,29 +109,29 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   return null
 }
 
-function WarrantyLine({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
-  const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
-  if (warranty.status === 'expired') {
-    return <p className="muted">{period}，已到期</p>
-  }
-  if (warranty.status === 'expiring') {
-    return (
-      <div className="notice notice--warning stack">
-        <p>
-          {period}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
-        </p>
-        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
-      </div>
-    )
-  }
-  return <p className="muted">{period}</p>
+function warrantyPeriod(warranty: Warranty): string {
+  return `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
+}
+
+function ExpiringWarranty({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
+  return (
+    <div className="notice notice--warning stack">
+      <p>
+        {warrantyPeriod(warranty)}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
+      </p>
+      <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
+    </div>
+  )
 }
 
 function PermitLine({ caseData }: { caseData: Case }) {
   const stage = caseStage(caseData)
   const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
+  if (notice.warning) {
+    return null
+  }
   return (
-    <p className={notice.warning ? 'notice notice--warning' : 'notice'}>
+    <p className="muted">
       {notice.text}
       {caseData.permitStage !== 'certified' && (
         <>
@@ -136,6 +152,8 @@ function CaseDetailPage() {
   const tabsAnchor = useRef<HTMLDivElement>(null)
   const [todosVersion, setTodosVersion] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
+  const { alerts, report, hasContent } = useCaseAlerts(caseData)
+  const { section, openSection, toggleInPlace, closeSection } = useCaseSection(alerts)
   const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
   useEffect(() => {
@@ -172,6 +190,7 @@ function CaseDetailPage() {
   const { summary } = caseData
   const changeTotal = summary.approvedChangeTotal + summary.pendingChangeTotal
   const plan = planStatus(caseData, todayInTaipei())
+  const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
   return (
     <main className="page page--with-bar">
       <PageHeader
@@ -203,6 +222,25 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
+      </section>
+      <CaseAlerts alerts={shownAlerts} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />
+      {!caseData.archivedAt && (
+        <>
+          <SettlementPrompt caseData={caseData} onAlerts={report} />
+          <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
+          <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
+          <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
+        </>
+      )}
+      {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
+        <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
+      )}
+      {section && section !== caseTodosAnchor && hasContent(section) && (
+        <button type="button" className="button button--quiet button--small" onClick={closeSection}>
+          收起{sectionNames[section]}
+        </button>
+      )}
+      <section className="case-head">
         {caseData.stage && caseData.stage.phase !== 'accepted' && (
           <p className="case-head__stage" role="group" aria-label="工程階段">
             {stageSummaryLine(caseData.stage)}
@@ -214,7 +252,7 @@ function CaseDetailPage() {
         <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
         <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={netReceived(summary)} />}
-        <CaseRefundLine caseId={caseData.id} summary={summary} showRefunded={summary.contractTotal > 0 && tab !== 'payments'} />
+        {summary.contractTotal > 0 && tab !== 'payments' && <CaseRefundLine summary={summary} />}
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示工程款收款進度。</p>}
         {(summary.designPaidTotal ?? 0) > 0 && (
           <p className="muted">
@@ -226,27 +264,27 @@ function CaseDetailPage() {
             {summary.pendingChangeTotal !== 0 ? '追加減（含待簽）' : '追加減'} <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
           </p>
         )}
-        {(summary.pendingTransferReports ?? 0) > 0 && tab !== 'payments' && (
-          <p className="notice notice--action" role="status">
-            <span>業主已回報匯款，待確認{(summary.pendingTransferReports ?? 0) > 1 ? `（${summary.pendingTransferReports} 筆）` : ''}</span>
-            <button type="button" className="button button--secondary button--small" onClick={() => showTab(caseTabParam('payments'))}>
-              到帳務確認收款
-            </button>
+        {caseData.warranty && caseData.warranty.status !== 'expiring' && (
+          <p className="muted">
+            {warrantyPeriod(caseData.warranty)}
+            {caseData.warranty.status === 'expired' ? '，已到期' : ''}
           </p>
         )}
-        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}
-        {summary.changeOrderWarning && (
-          <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
-        )}
-        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} onSent={reload} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
       <CaseNeeds notes={caseData.notes} />
-      {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
-      {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
-      {!caseData.archivedAt && <CaseTodos key={`todos-${todosVersion}`} caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}
-      {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
-      {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && (
+        <CaseTodos
+          key={`todos-${todosVersion}`}
+          caseId={caseData.id}
+          startOn={caseData.startOn}
+          finishOn={caseData.finishOn}
+          open={section === caseTodosAnchor}
+          onOpenChange={(open) => toggleInPlace(caseTodosAnchor, open)}
+          onChanged={reload}
+          onAlerts={report}
+        />
+      )}
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {

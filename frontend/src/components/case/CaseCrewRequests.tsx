@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
-import { crewRequestReply, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
+import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
+import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -213,7 +215,9 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
   )
 }
 
-function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+type Props = { caseId: number; open?: boolean; onChanged?: () => void; onAlerts?: ReportCaseAlerts }
+
+function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: Props) {
   const [requests, setRequests] = useState<CrewRequest[]>([])
   const [error, setError] = useState('')
 
@@ -225,8 +229,10 @@ function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: (
   }, [caseId])
 
   useEffect(load, [load])
+  useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
-  if (requests.length === 0) {
+  const waiting = openCount(requests)
+  if (requests.length === 0 || (!shown && waiting > 0)) {
     return <ErrorText message={error} />
   }
   const open = requests.filter((request) => request.status === 'open')
@@ -236,10 +242,12 @@ function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: (
     onChanged?.()
   }
   return (
-    <section className="stack" aria-label="師傅要的東西">
-      <h2 className="section-title">
-        師傅要的東西{openCount(requests) > 0 && <span className="muted">（{open.length} 項待處理）</span>}
-      </h2>
+    <section id={crewRequestsAnchor} className="stack" aria-label="師傅要的東西">
+      {shown && (
+        <h2 className="section-title">
+          師傅要的東西{waiting > 0 && <span className="muted">（{waiting} 項待處理）</span>}
+        </h2>
+      )}
       <ErrorText message={error} />
       {open.length > 0 && (
         <ul className="group">
@@ -250,7 +258,7 @@ function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: (
       )}
       {handled.length > 0 && (
         <details>
-          <summary className="muted">已處理 {handled.length} 項</summary>
+          <summary className="muted">{shown ? '' : '師傅要的東西・'}已處理 {handled.length} 項</summary>
           <ul className="group">
             {handled.map((request) => (
               <RequestItem key={request.id} request={request} onChanged={changed} />

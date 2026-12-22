@@ -128,6 +128,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   })
 
   await test.step('designer handles the material request with a reply', async () => {
+    await page.getByRole('button', { name: /^4 分 PVC 管（20 支）/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })
     const request = requests.getByRole('listitem').filter({ hasText: '4 分 PVC 管（20 支）' })
     await expect(request.getByText('待處理')).toBeVisible()

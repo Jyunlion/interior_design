@@ -81,6 +81,7 @@ describe('ClientIntakesPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows intakes and unsigned cases in one list with the step, the wait and the next action', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
     stubApi([{ ...emptyBoard, leads: [quoteLead, submittedLead], year: { came: 18, design: 7, construction: 5 } }], [submitted])
     renderPage('/intakes?open=4')
 
@@ -93,7 +94,10 @@ describe('ClientIntakesPage', () => {
     expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('林太太您好，之前傳給您的報價有效到 12/31')
 
     expect(intake).toHaveTextContent('換你處理')
-    expect(intake).toHaveTextContent('問卷已填・1 天沒動')
+    expect(intake).toHaveTextContent('問卷已填・已等你 6 天')
+    const meet = within(intake as HTMLElement).getByRole('link', { name: 'LINE 約見面：王美麗' })
+    expect(decodeURIComponent(meet.getAttribute('href') ?? '')).toContain('王美麗您好，謝謝您填了需求調查')
+    expect(within(quote as HTMLElement).queryByRole('link', { name: /約見面/ })).toBeNull()
     expect(within(intake as HTMLElement).getByRole('link', { name: '建立案件' })).toHaveAttribute('href', '/cases/new?intake=4')
     expect(screen.getByText('同住成員：大人 2 位')).toBeInTheDocument()
     expect(screen.getByText('喜歡的風格：北歐')).toBeInTheDocument()

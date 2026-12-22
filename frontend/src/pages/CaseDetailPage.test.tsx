@@ -50,6 +50,27 @@ describe('CaseDetailPage', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
+  it('offers no close button when the linked section has nothing left in it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? caseData : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1#crew-requests']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByRole('heading', { name: '王宅' })
+    await settleEffects()
+    expect(screen.queryByRole('button', { name: /^收起/ })).not.toBeInTheDocument()
+  })
+
   it('compares the client budget with the latest quote and links to it', async () => {
     const budgeted = { ...caseData, budget: 1_000_000, budgetQuote: { quoteId: 8, version: 2, status: 'sent', total: 1_150_000, taxRate: 5 } }
     vi.stubGlobal(
@@ -297,9 +318,99 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByText('業主已回報匯款，待確認（2 筆）')).toBeInTheDocument()
     const paymentsTab = screen.getByRole('tab', { name: /帳務/ })
     expect(paymentsTab).toContainElement(screen.getByLabelText('業主已回報匯款，待確認'))
-    fireEvent.click(screen.getByRole('button', { name: '到帳務確認收款' }))
+    fireEvent.click(screen.getByRole('button', { name: /^業主已回報匯款/ }))
     expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
+  })
+
+  it('folds a busy case down to the most urgent alerts, never hiding money or a waiting crew, and opens the rest on demand', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') })
+    const busy = {
+      ...caseData,
+      needsPermit: true,
+      acceptedAt: null,
+      warranty: null,
+      summary: { ...caseData.summary, confirmedQuoteTotal: 500000, contractTotal: 500000, waitingCrewIssues: 1, openCrewIssues: 1, overduePaymentsCount: 1, pendingTransferReports: 1, overpaymentDue: 3000, changeOrderWarning: true },
+    }
+    const bodies: Record<string, unknown> = {
+      '/api/cases/1': busy,
+      '/client-todos': [
+        { kind: 'quote', targetId: 2, title: '報價單 第 2 版', amount: 500000, dueOn: '2026-12-20', overdue: false, waitingDays: 4 },
+        { kind: 'payment', targetId: 3, title: '第 1 期', amount: 90000, dueOn: '2026-12-10', overdue: true, waitingDays: 12 },
+        { kind: 'change_order', targetId: 4, title: '#1 插座', amount: 3000, dueOn: '2026-12-05', overdue: true, waitingDays: 12 },
+      ],
+      '/crew-requests': [
+        { id: 7, caseId: 1, crewAssignmentId: 1, trade: '水電', crewName: '阿明', requester: '阿明', item: 'PVC 管', quantity: '20 支', neededOn: '2026-12-16', status: 'open', reply: '', photoIds: [], createdAt: '2026-12-14T02:00:00Z' },
+      ],
+      '/crew-claims': [
+        { id: 8, caseId: 1, crewAssignmentId: 1, trade: '水電', crewName: '阿明', claimant: '阿明', amount: 6000, description: '第一期', status: 'pending', photoIds: [], createdAt: '2026-12-14T02:00:00Z', returnReason: '' },
+      ],
+      '/todos': [{ id: 5, caseId: 1, caseName: '王宅', title: '問磁磚', dueOn: '2026-12-15', forClient: false, createdAt: '', doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = Object.keys(bodies).find((suffix) => String(input).endsWith(suffix))
+        return Promise.resolve(new Response(JSON.stringify(path ? bodies[path] : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/cases/1']}>
+          <Routes>
+            <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const alerts = await screen.findByRole('region', { name: '這個案件要處理的事' })
+      const more = await within(alerts).findByRole('button', { name: /^還有 5 件/ })
+      const titles = () => [...alerts.querySelectorAll('.case-alert__title')].map((title) => title.textContent)
+      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '等業主簽變更單', '請款逾期未付 1 筆', '業主已回報匯款，待確認', '溢收 NT$ 3,000 待退', '師傅請款 1 筆'])
+      expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()
+
+      fireEvent.click(more)
+      expect(titles()).toHaveLength(11)
+      expect(titles().slice(6)).toEqual(['問磁磚', 'PVC 管（20 支）', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'].map((title, index) => (index === 0 ? `待辦：${title}` : title)))
+
+      fireEvent.click(within(alerts).getByRole('button', { name: /^PVC 管/ }))
+      const requests = screen.getByRole('region', { name: '師傅要的東西' })
+      expect(within(requests).getByRole('button', { name: '已處理' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '收起師傅要的東西' }))
+      expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['crew-requests', '師傅要的東西'],
+    ['crew-claims', '師傅請款'],
+  ])('opens the folded section named in the link (#%s)', async (anchor, name) => {
+    const records = {
+      '/crew-requests': [{ id: 7, caseId: 1, crewAssignmentId: 1, trade: '水電', crewName: '阿明', requester: '阿明', item: 'PVC 管', quantity: '', neededOn: '', status: 'open', reply: '', photoIds: [], createdAt: '2026-12-14T02:00:00Z' }],
+      '/crew-claims': [{ id: 8, caseId: 1, crewAssignmentId: 1, trade: '水電', crewName: '阿明', claimant: '阿明', amount: 6000, description: '第一期', status: 'pending', photoIds: [], createdAt: '2026-12-14T02:00:00Z', returnReason: '' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const found = Object.entries(records).find(([suffix]) => String(input).endsWith(suffix))
+        return Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : (found?.[1] ?? [])), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const scrolled: string[] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id)
+    }
+    render(
+      <MemoryRouter initialEntries={[`/cases/1#${anchor}`]}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('region', { name })).toBeInTheDocument()
+    await settleEffects()
+    expect(scrolled).toContain(anchor)
   })
 
   it.each(['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch'])(
@@ -383,8 +494,10 @@ describe('CaseDetailPage', () => {
     )
 
     const todos = await screen.findByRole('region', { name: '待辦' })
-    fireEvent.click(await within(todos).findByRole('button', { name: '給業主：請挑選浴室磁磚花色' }))
+    fireEvent.click(await within(todos).findByRole('button', { name: /^待辦/ }))
+    fireEvent.click(within(todos).getByRole('button', { name: '給業主：請挑選浴室磁磚花色' }))
 
+    fireEvent.click(await screen.findByRole('button', { name: /^等業主：請挑選浴室磁磚花色/ }))
     const waiting = await screen.findByRole('region', { name: /等業主處理/ })
     expect(within(waiting).getByText('設計師交辦')).toBeInTheDocument()
     expect(caseLoads).toHaveLength(2)

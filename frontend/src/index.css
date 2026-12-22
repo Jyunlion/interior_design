@@ -759,8 +759,7 @@ textarea.input {
 .case-head {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
+  gap: 8px;
 }
 
 .case-head__contact {
@@ -814,13 +813,22 @@ button.chip-link {
   color: #fff;
 }
 
-.todos {
-  margin-top: 8px;
-}
-
 .todos__title {
   justify-content: flex-start;
   gap: 8px;
+}
+
+.todos__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .todo-list {
@@ -966,6 +974,41 @@ button.chip-link {
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
+}
+
+.case-card__stage {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.case-card__stage--building {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.case-card__stage--quoting {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.case-card__reason {
+  padding-left: 8px;
+  border-left: 4px solid var(--tape);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.case-card__more {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .case-card__flags {
@@ -2230,6 +2273,22 @@ details > summary {
 
 .advance-pick .checkbox input {
   flex-shrink: 0;
+}
+
+.activity-case {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 0.9375rem;
+}
+
+.activity-case__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-case__rows > li + li {
+  border-top: 1px dashed var(--rule);
 }
 
 .activity-next {
@@ -3632,6 +3691,9 @@ html {
 
 #waiting-client,
 #case-todos,
+#crew-requests,
+#crew-claims,
+#warranty-checkin,
 #crew-issues,
 [id^='schedule-'] {
   scroll-margin-top: calc(var(--header-height) + 8px);

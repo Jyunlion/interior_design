@@ -173,6 +173,28 @@ describe('CaseListPage today tasks', () => {
     expect(screen.getByText('溢收 NT$ 109,998 待退', { selector: '.badge' })).toBeInTheDocument()
   })
 
+  it('says on each card why it is listed, opens that place and does not repeat the reason as a tag', async () => {
+    const withSummary = (id: number, name: string, summary: Partial<Case['summary']>) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, ...summary } })
+    stubApi([
+      withSummary(1, '林宅', { pendingCrewClaims: 2, openPunchItems: 1 }),
+      withSummary(2, '陳宅', { pendingCrewClaims: 1, confirmedQuoteTotal: 100000, contractTotal: 100000 }),
+    ], {})
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    const card = () => screen.getByRole('link', { name: /^林宅/ })
+    expect(card()).toHaveTextContent('報價中')
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toHaveTextContent('施工中')
+    expect(within(card()).getByText('師傅請款待核對 2 筆')).toHaveClass('badge')
+
+    fireEvent.click(within(today).getByRole('button', { name: /^師傅請款待核對 3 筆/ }))
+
+    expect(within(card()).getByText('師傅請款待核對 2 筆')).toHaveClass('case-card__reason')
+    expect(within(card()).getByText('驗收缺失 1 項')).toHaveClass('badge')
+    expect(card()).toHaveAttribute('href', '/cases/1?tab=expenses#crew-claims')
+    expect(card()).toHaveTextContent('報價中')
+    expect(screen.getByRole('heading', { name: '師傅請款待核對 2 案' })).toBeInTheDocument()
+  })
+
   it('hides the card when nothing is due', async () => {
     stubApi([makeCase(1, '林宅', 0)], {})
     renderPage()

@@ -1,5 +1,5 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice } from '../api/types.ts'
-import { waitingClientAnchor } from './attention.ts'
+import { designStepsText, waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
 import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
@@ -11,6 +11,7 @@ import { daysBetween } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
+import { crewClaimsAnchor } from './crewClaims.ts'
 import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
@@ -25,7 +26,7 @@ export type TodayTask = {
   focus?: TodayFocus
 }
 
-type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'stopNotice' | 'resume' | TodayFocus
+export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
@@ -164,7 +165,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
   remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   drawings: (c) => `/cases/${c.id}?tab=documents`,
-  crewClaims: (c) => `/cases/${c.id}?tab=expenses`,
+  crewClaims: (c) => `/cases/${c.id}?tab=expenses#${crewClaimsAnchor}`,
   unpaidLabor: unpaidLaborPath,
   feedback: (c) => `/cases/${c.id}?tab=punch#${caseFeedbackAnchor}`,
   clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
@@ -173,6 +174,10 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
   crewDone: (c) => `/cases/${c.id}?tab=schedule`,
   designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
+}
+
+export function focusPath(c: Case, focus: TodayFocus): string {
+  return singleCasePaths[focus](c)
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
@@ -231,16 +236,68 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail, focus: key }
 }
 
-const countedTasks: readonly [TodayFocus, string][] = [
-  ['crewIssuesWaiting', '件'],
-  ['crewChangeDrafts', '張'],
-  ['crewResults', '件'],
-  ['crewIssues', '件'],
-  ['unsentShares', '份'],
-  ['selectionsToRedo', '項'],
-  ['selectionsToPrice', '項'],
-  ['changeDrafts', '張'],
-]
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'] as const
+
+const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps'>, string> = {
+  crewIssuesWaiting: '件',
+  crewIssues: '件',
+  crewChangeDrafts: '張',
+  crewResults: '件',
+  unsentShares: '份',
+  selectionsToRedo: '項',
+  selectionsToPrice: '項',
+  changeDrafts: '張',
+  drawings: '份',
+  crewClaims: '筆',
+  unpaidLabor: '位',
+  clientItems: '項',
+  crewInsurance: '位',
+  crewDone: '項',
+}
+
+export function warrantyLeftText(daysLeft: number): string {
+  return daysLeft === 0 ? '保固今天到期' : `保固 ${daysLeft} 天後到期`
+}
+
+function joinCounts(parts: [number | undefined, string, string][]): string {
+  return parts
+    .filter(([count]) => count)
+    .map(([count, label, unit]) => `${label} ${count} ${unit}`)
+    .join('、')
+}
+
+export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei()): string {
+  const { summary } = c
+  switch (focus) {
+    case 'delayRisk':
+      return delayRiskSummary(summary.delayRisks ?? [])
+    case 'crewReadiness':
+      return readinessDetail(homeReadiness(summary, today))
+    case 'warrantyCheckin':
+      return warrantyLeftText(c.warranty?.daysLeft ?? 0)
+    case 'remind':
+      return `${focusLabels.remind} ${remindCount(summary)} 份${summary.clientRemindsExpired ? `，${summary.clientRemindsExpired} 份已過期` : ''}`
+    case 'clientReplies':
+      return joinCounts([
+        [summary.pendingTransferReports, '業主已回報匯款', '筆'],
+        [summary.openClientRequests, '業主提問或調整', '項'],
+        [summary.appointmentRequests, '業主想改到場時間', '個'],
+      ])
+    case 'materialOrders':
+      return joinCounts([
+        [summary.materialOrdersOverdue, '材料逾期未到', '項'],
+        [summary.materialOrdersLate, '材料到貨晚於進場', '項'],
+      ])
+    case 'feedback':
+      return focusLabels.feedback
+    case 'designSteps':
+      return designStepsText(summary.designStepsDue ?? [])
+    case 'unpaidLabor':
+      return `${focusLabels.unpaidLabor} ${unpaidLaborCount(summary)} 位・${formatMoney(summary.unpaidLaborAmount ?? 0)}`
+    default:
+      return `${focusLabels[focus]} ${focusCounts[focus](summary)} ${focusUnits[focus]}`
+  }
+}
 
 function lateText(dueOn: string | undefined, today: string): string {
   const late = dueOn ? daysBetween(dueOn, today) : 0
@@ -340,10 +397,10 @@ export function todayTasks(
   }
   tasks.push(...stopNoticeTasks(notices, today))
   tasks.push(...resumeTasks(notices))
-  for (const [key, unit] of countedTasks) {
+  for (const key of countedTasks) {
     const counted = countsBy(cases, focusCounts[key])
     if (counted.length > 0) {
-      tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${unit}`))
+      tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${focusUnits[key]}`))
     }
   }
   const delayed = countsBy(cases, delayRiskCount)
@@ -359,7 +416,7 @@ export function todayTasks(
     const daysLeft = c.warranty?.daysLeft ?? 0
     tasks.push({
       key: 'warrantyCheckin',
-      label: `${daysLeft === 0 ? '保固今天到期' : `保固 ${daysLeft} 天後到期`}：${c.name}`,
+      label: `${warrantyLeftText(daysLeft)}：${c.name}`,
       detail: '傳 LINE 邀業主檢查並報修',
       to: singleCasePaths.warrantyCheckin(c),
     })

@@ -29,6 +29,30 @@ describe('RecentActivity', () => {
     expect(screen.getByText('林美玲（林小姐） 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })
 
+  it('groups replies by case, newest first, each still opening its own place, and folds the older ones without losing them', async () => {
+    const reply = (kind: Activity['kind'], caseId: number, caseName: string, title: string, hour: string): Activity => ({ kind, caseId, caseName, title, by: '某人', at: `2026-12-10T${hour}:00:00Z`, detail: '', nextTrade: null })
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify([
+      reply('crew_claim', 3, '王宅', '水電 NT$ 6,000', '09'),
+      reply('quote_confirmed', 4, '林宅', '第 1 版報價', '08'),
+      reply('crew_request', 3, '王宅', '矽利康', '07'),
+      reply('change_order_rejected', 3, '王宅', '#2 冷氣', '06'),
+      reply('meeting_confirmed', 3, '王宅', '廚房討論', '05'),
+      { ...reply('crew_insurance', 0, '師傅意外險', '意外險到 2027/3/1', '04'), crewContactId: 8 },
+      { ...reply('crew_insurance', 0, '師傅意外險', '意外險到 2027/5/1', '03'), crewContactId: 9 },
+    ]), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const heading = await screen.findByRole('heading', { name: '王宅 4 則' })
+    expect(screen.getAllByRole('heading', { level: 3 })).toEqual([heading])
+    const hrefs = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(hrefs()).toEqual(['/cases/3#crew-claims', '/cases/3#crew-requests', '/cases/4?tab=quotes', '/crews/8', '/crews/9'])
+    fireEvent.click(screen.getByRole('button', { name: '還有 2 則：王宅' }))
+    expect(hrefs().slice(0, 4)).toEqual(['/cases/3#crew-claims', '/cases/3#crew-requests', '/cases/3?tab=changes', '/cases/3?tab=meetings'])
+  })
+
   it('shows a crew agreeing to the pay and links to the schedule', async () => {
     const activities: Activity[] = [
       { kind: 'crew_pay_ack', caseId: 3, caseName: '王宅', title: '水電工錢 NT$ 65,000', by: '阿明', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null },
@@ -254,7 +278,7 @@ describe('RecentActivity', () => {
         <RecentActivity />
       </MemoryRouter>,
     )
-    expect((await screen.findByText('王太太 完成了 請挑選浴室磁磚花色')).closest('a')).toHaveAttribute('href', '/cases/3')
+    expect((await screen.findByText('王太太 完成了 請挑選浴室磁磚花色')).closest('a')).toHaveAttribute('href', '/cases/3#case-todos')
     expect(screen.getByText('留言：選 B 款')).toBeInTheDocument()
     expect(screen.queryByText(/張照片/)).toBeNull()
   })

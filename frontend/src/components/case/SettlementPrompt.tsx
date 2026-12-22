@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { api } from '../../api/client.ts'
 import type { Case } from '../../api/types.ts'
+import { settlementAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 
-function SettlementPrompt({ caseData }: { caseData: Case }) {
+function SettlementPrompt({ caseData, onAlerts }: { caseData: Case; onAlerts: ReportCaseAlerts }) {
   const [needed, setNeeded] = useState(false)
   const eligible = caseData.acceptedAt !== null && caseData.summary.confirmedQuoteTotal > 0
   const [wasEligible, setWasEligible] = useState(eligible)
@@ -36,17 +37,9 @@ function SettlementPrompt({ caseData }: { caseData: Case }) {
     }
   }, [caseData, eligible])
 
-  if (!eligible || !needed) {
-    return null
-  }
-  return (
-    <div className="notice notice--action" role="status">
-      <span>驗收已簽，可以產生結算單了</span>
-      <Link className="button button--primary button--small" to={`/cases/${caseData.id}/settlement`}>
-        產生結算單
-      </Link>
-    </div>
-  )
+  useEffect(() => onAlerts('settlement', settlementAlerts(caseData.id, eligible && needed)), [caseData.id, eligible, needed, onAlerts])
+
+  return null
 }
 
 export default SettlementPrompt

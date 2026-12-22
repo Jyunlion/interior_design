@@ -11,7 +11,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
+}
+
+.lead-row__actions {
+  flex-wrap: wrap;
+}
+
+.lead-row__actions > .button {
+  white-space: nowrap;
+}
+
+.lead-row__actions > .button:last-child {
+  margin-left: auto;
+  padding: 0;
 }
 
 .lead-row__head > .badge,
