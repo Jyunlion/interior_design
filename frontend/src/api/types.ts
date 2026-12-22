@@ -79,6 +79,8 @@ export type CaseSummary = {
   overdueDeposits?: number
   depositsMissingRefundDate?: number
   openCrewRequests?: number
+  openCrewIssues?: number
+  waitingCrewIssues?: number
   appointmentRequests?: number
   paymentOverdueDays?: number
   paymentOverdueCount?: number
@@ -367,6 +369,7 @@ export type PaymentMilestone = {
   retentionDueOn?: string
   retentionDue?: boolean
   kind?: MilestoneKind
+  designAgreementId?: number
   advanceItems?: AdvanceItem[]
   trigger?: MilestoneTrigger
   transferReports?: TransferReport[]
@@ -419,7 +422,10 @@ export type Payments = {
   unbilledAdvances: Expense[]
   triggerTrades?: string[]
   splitBase?: MilestoneSplitBase
+  extraRevision?: ExtraRevision
 }
+
+export type ExtraRevision = { number: number; name: string; amount: number; tax: number; includedRevisions: number }
 
 export type SiteLog = {
   id: number
@@ -743,6 +749,7 @@ export type ShareCrew = {
   work: CrewWork
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
+  issues?: ShareCrewIssue[]
   materials?: ShareCrewMaterial[]
   selections?: ShareCrewSelection[]
   claims?: ShareCrewClaim[]
@@ -1057,7 +1064,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
 
 export type Activity = {
   kind: ActivityKind
@@ -1492,7 +1499,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal' | 'material'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement'
 
 export type SearchHit = {
   id: number
@@ -1837,6 +1844,48 @@ export type CrewRequestInput = {
 export type CrewRequestHandleInput = {
   reply: string
 }
+
+export type CrewIssueProgress = 'waiting' | 'replied' | 'arranging' | 'dismissed' | 'client_pending' | 'client_approved' | 'client_rejected'
+
+export type ShareCrewIssue = {
+  id: number
+  description: string
+  waiting: boolean
+  reporter: string
+  progress: CrewIssueProgress
+  reply: string
+  createdAt: string
+  photoIds: number[]
+}
+
+export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
+
+export type CrewIssue = Omit<ShareCrewIssue, 'progress'> & {
+  caseId: number
+  crewAssignmentId: number
+  trade: string
+  crewName: string
+  status: CrewIssueStatus
+  todoId: number | null
+  todoDone: boolean
+  changeOrderId: number | null
+  changeOrderNumber: number
+  changeOrderStatus: ChangeOrder['status'] | ''
+  handledAt: string | null
+  lineSentAt: string | null
+}
+
+export type CrewIssueInput = {
+  name: string
+  description: string
+  waiting: boolean
+  photoIds: number[]
+}
+
+export type CrewIssueReplyInput = {
+  reply: string
+}
+
 export type MeasurementOpeningInput = {
   kind: 'door' | 'window'
   widthCm: number
@@ -2004,7 +2053,11 @@ export type ClientIntakeShare = {
   intake: ClientIntakeForm
 }
 
-export type QuoteValidUntilInput = {
+export type ExtraRevisionInput = {
+  number: number
+}
+
+export type ValidUntilInput = {
   validUntil: string
 }
 
@@ -2498,6 +2551,7 @@ export type ExpenseMatchCandidate = {
   paidOn: string
   expectedPayOn: string
   dayGap: number
+  crewName?: string
 }
 
 export type ExpenseMatchLine = {
@@ -2509,6 +2563,7 @@ export type ExpenseMatchLine = {
   status: ExpenseMatchStatus
   recorded: ExpenseMatchCandidate | null
   possible: ExpenseMatchCandidate[]
+  contested?: boolean
 }
 
 export type ExpenseStatementMatch = { lines: ExpenseMatchLine[]; ignoredLines: number }
@@ -2627,6 +2682,12 @@ export type ShareAgreedProposal = { id: number; title: string; confirmedAt: stri
 
 export type ProposalReactionInput = { itemId: number; reaction: ProposalReaction }
 
+export type ProposalSelectionItemInput = { itemId: number; name: string; trade: string }
+
+export type ProposalSelectionsInput = { items: ProposalSelectionItemInput[] }
+
+export type ProposalSelection = { itemId: number; selectionId: number }
+
 export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }
 
 export type DesignFeeMode = 'area' | 'lump'
@@ -2648,6 +2709,7 @@ export type DesignAgreementInput = {
   extraRevisionFee: number
   expectedDays: number
   terms: string
+  validUntil: string
   installments: DesignInstallmentInput[]
 }
 
@@ -2667,6 +2729,7 @@ export type DesignAgreement = Omit<DesignAgreementInput, 'installments'> & {
   confirmedAt: string | null
   confirmedBy: string
   superseded: boolean
+  expired: boolean
   shareToken?: string
   latestId?: number
   manualFees?: { name: string; amount: number }[]

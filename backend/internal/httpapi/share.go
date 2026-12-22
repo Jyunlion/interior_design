@@ -153,6 +153,7 @@ type shareCrew struct {
 	Work         store.CrewWork               `json:"work"`
 	PunchItems   []sharePunchItem             `json:"punchItems"`
 	Requests     []shareCrewRequest           `json:"requests"`
+	Issues       []shareCrewIssue             `json:"issues"`
 	Materials    []shareCrewMaterial          `json:"materials"`
 	Selections   []shareCrewSelection         `json:"selections"`
 	Claims       []shareCrewClaim             `json:"claims"`
@@ -476,6 +477,10 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	issues, err := a.shareCrewIssues(ctx, assignment)
+	if err != nil {
+		return nil, err
+	}
 	claims, err := a.shareCrewClaims(ctx, assignment)
 	if err != nil {
 		return nil, err
@@ -497,7 +502,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Materials: materials, Selections: selections, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
+		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
@@ -581,7 +586,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos = withoutExpiredQuotes(todos)
+	todos = withoutExpiredDocuments(todos)
 	warrantyItems, err := a.store.ListWarrantyItems(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -635,6 +640,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ClientRemindsDue = 0
 	summary.OpenClientRequests = 0
 	summary.OpenCrewRequests = 0
+	summary.OpenCrewIssues = 0
+	summary.WaitingCrewIssues = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0
@@ -827,7 +834,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return (photo.CrewID != nil && *photo.CrewID == link.TargetID) ||
 			(photo.CrewRequestAssignmentID != nil && *photo.CrewRequestAssignmentID == link.TargetID) ||
 			(photo.CrewHandoffID != nil && *photo.CrewHandoffID == link.TargetID) ||
-			(photo.CrewReworkID != nil && *photo.CrewReworkID == link.TargetID)
+			(photo.CrewReworkID != nil && *photo.CrewReworkID == link.TargetID) ||
+			(photo.CrewIssueAssignmentID != nil && *photo.CrewIssueAssignmentID == link.TargetID)
 	default:
 		return false
 	}

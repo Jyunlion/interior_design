@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,7 @@ type paymentsResponse struct {
 	Advances         []store.PaymentMilestone `json:"advances"`
 	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
 	TriggerTrades    []string                 `json:"triggerTrades"`
+	ExtraRevision    *store.ExtraRevision     `json:"extraRevision,omitempty"`
 
 	SplitBase store.MilestoneSplitBase `json:"splitBase"`
 }
@@ -153,6 +155,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerRepairs(mux)
 	a.registerClientRequests(mux)
 	a.registerCrewRequests(mux)
+	a.registerCrewIssues(mux)
 	a.registerCrewClaims(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
@@ -436,7 +439,7 @@ func (a *api) setQuoteValidUntil(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.QuoteValidUntilInput
+	var input store.ValidUntilInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -584,6 +587,12 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 	if response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return
+	}
+	if slices.ContainsFunc(all.DesignFees, func(fee store.PaymentMilestone) bool { return fee.AgreementID != 0 }) {
+		if response.ExtraRevision, err = a.store.NextExtraRevision(r.Context(), caseID); err != nil {
+			writeStoreError(w, err)
+			return
+		}
 	}
 	deleted, err := a.store.DeletedPayments(r.Context(), caseID)
 	if len(deleted) > 0 {

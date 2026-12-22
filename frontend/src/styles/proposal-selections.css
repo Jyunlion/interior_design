@@ -1,0 +1,30 @@
+.proposal-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.proposal-pick > input {
+  flex: none;
+}
+
+.proposal-pick__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.proposal-pick__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.proposal-picks-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}

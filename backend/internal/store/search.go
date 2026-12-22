@@ -29,9 +29,12 @@ const (
 	SearchExpense       SearchKind = "expense"
 	SearchDeposit       SearchKind = "deposit"
 	SearchCrewRequest   SearchKind = "crew_request"
+	SearchCrewIssue     SearchKind = "crew_issue"
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
 	SearchMaterial      SearchKind = "material"
+
+	SearchDesignAgreement SearchKind = "design_agreement"
 )
 
 const (
@@ -142,6 +145,16 @@ var searchSources = []searchSource{
 		body: `concat_ws(E'\n', m.body, m.attendees)`, sortAt: `m.held_on || m.created_at`,
 	},
 	{
+		kind: SearchDesignAgreement, id: `a.id`, title: `'設計委託單 第 ' || a.version || ' 版'`, cased: true,
+		from: `design_agreements a
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.confirmed_at IS NOT NULL) AS confirmed
+		             FROM design_agreements v GROUP BY v.case_id) av ON av.case_id = a.case_id AND a.version IN (av.latest, av.confirmed)
+		       JOIN cases c ON c.id = a.case_id`,
+		body: `concat_ws(E'\n', (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.deliverables::jsonb) line),
+		         (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.installments::jsonb) line), NULLIF(a.confirmed_by, ''))`,
+		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
+	},
+	{
 		kind: SearchProposal, id: `p.id`, title: `p.title`, cased: true,
 		from: `design_proposals p JOIN (SELECT v.group_id, MAX(v.version) AS latest FROM design_proposals v GROUP BY v.group_id) pv
 		       ON pv.group_id = p.group_id AND pv.latest = p.version JOIN cases c ON c.id = p.case_id`,
@@ -184,6 +197,12 @@ var searchSources = []searchSource{
 		title:  `concat_ws(' ', q.item, NULLIF(q.quantity, ''))`,
 		body:   `concat_ws(E'\n', q.reply, q.requester)`,
 		sortAt: `q.created_at`, status: `q.status`,
+	},
+	{
+		kind: SearchCrewIssue, from: `crew_issues i JOIN cases c ON c.id = i.case_id JOIN crew_assignments a ON a.id = i.crew_assignment_id`, id: `i.id`, cased: true,
+		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), i.reporter)`,
+		body:   `concat_ws(E'\n', i.description, i.reply)`,
+		sortAt: `i.created_at`, status: `i.status`,
 	},
 	{
 		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,

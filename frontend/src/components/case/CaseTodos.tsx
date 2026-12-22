@@ -4,7 +4,7 @@ import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { bulkResultMessage } from '../../lib/todoTemplates.ts'
-import { ackLabel, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
+import { ackLabel, caseTodosAnchor, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import TodoTemplateSheet from './TodoTemplateSheet.tsx'
@@ -64,7 +64,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
   const shown = showDone ? [...open, ...done] : open
 
   return (
-    <section className="todos stack" aria-label="待辦">
+    <section id={caseTodosAnchor} className="todos stack" aria-label="待辦">
       <div className="row">
         <h2 className="section-title todos__title">
           待辦{open.length > 0 && <span className="muted">{open.length} 項</span>}

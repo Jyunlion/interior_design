@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { quotePath } from './quoteLinks.ts'
 
@@ -9,6 +10,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   todo: '待辦',
   meeting: '會議紀錄',
   proposal: '設計提案',
+  design_agreement: '設計委託單',
   client_request: '業主需求',
   punch: '驗收缺失',
   repair: '報修',
@@ -18,6 +20,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   expense: '支出',
   deposit: '押金',
   crew_request: '師傅叫料',
+  crew_issue: '現場問題',
   appointment: '業主到場行程',
   measurement: '丈量尺寸',
   material: '材料庫',
@@ -29,11 +32,19 @@ const quoteStatusLabels: Record<string, string> = {
   confirmed: '業主已確認',
 }
 
+const agreementStatusLabels: Record<string, string> = {
+  draft: '草稿',
+  sent: '等業主簽名',
+  confirmed: '業主已簽名',
+}
+
 const selectionStatusLabels: Record<string, string> = {
   draft: '待確認',
   confirmed: '業主已確認',
   declined: '業主沒選',
 }
+
+const crewIssueLabels: Record<string, string> = crewIssueStatusLabels
 
 const crewRequestStatusLabels: Record<string, string> = {
   open: '待處理',
@@ -54,11 +65,17 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'quote_item') {
     return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
   }
+  if (kind === 'design_agreement') {
+    return agreementStatusLabels[hit.status] ?? hit.status
+  }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status
   }
   if (kind === 'crew_request') {
     return crewRequestStatusLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'crew_issue') {
+    return crewIssueLabels[hit.status] ?? hit.status
   }
   if (kind === 'appointment') {
     return appointmentReplyLabels[hit.status] ?? hit.status
@@ -83,6 +100,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=meetings`
     case 'proposal':
       return `/proposals/${hit.id}`
+    case 'design_agreement':
+      return `/design-agreements/${hit.id}`
     case 'client_request':
       return `/cases/${hit.caseId}?tab=changes`
     case 'punch':
@@ -100,6 +119,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=deposits`
     case 'crew_request':
       return `/cases/${hit.caseId}?tab=logs`
+    case 'crew_issue':
+      return crewIssuesPath(hit.caseId)
     case 'appointment':
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':

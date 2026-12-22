@@ -9,7 +9,7 @@ import {
   meetingWaitingDays,
   intakeNeedsReminder,
   intakeReminderMessage,
-  quoteNeedsReminder,
+  expiryNeedsReminder,
   quoteReminderMessage,
   remindedOnText,
   selectionsReminderMessage,
@@ -19,11 +19,11 @@ import {
 
 describe('quote reminders', () => {
   it('only reminds about sent quotes expiring within three days or already expired', () => {
-    expect(quoteNeedsReminder({ validUntil: '2026-12-18', expired: false }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-15', expired: false }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-19', expired: false }, '2026-12-15')).toBe(false)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-10', expired: true }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '', expired: false }, '2026-12-15')).toBe(false)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-18', expired: false }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-15', expired: false }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-19', expired: false }, '2026-12-15')).toBe(false)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-10', expired: true }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '', expired: false }, '2026-12-15')).toBe(false)
   })
 
   it('greets by client name unless the case name already has it', () => {

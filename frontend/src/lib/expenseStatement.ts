@@ -9,7 +9,8 @@ export const expenseStatusLabels: Record<ExpenseMatchStatus, string> = {
 
 export function expenseCandidateTitle(candidate: ExpenseMatchCandidate): string {
   const trade = candidate.trade ? ` ${candidate.trade}` : ''
-  return `${candidate.caseName}・${candidate.payee}${trade}`
+  const crew = candidate.crewName ? `（${candidate.crewName}）` : ''
+  return `${candidate.caseName}・${candidate.payee}${crew}${trade}`
 }
 
 function gapText(gap: number): string {

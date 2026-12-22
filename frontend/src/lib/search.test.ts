@@ -36,6 +36,8 @@ describe('searchHitPath', () => {
     expect(searchHitPath('todo', hit)).toBe('/cases/3')
     expect(searchHitPath('meeting', hit)).toBe('/cases/3?tab=meetings')
     expect(searchHitPath('client_request', hit)).toBe('/cases/3?tab=changes')
+    expect(searchHitPath('design_agreement', hit)).toBe('/design-agreements/7')
+    expect(searchHitPath('proposal', hit)).toBe('/proposals/7')
     expect(searchHitPath('punch', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('repair', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('crew', hit)).toBe('/crews/7')
@@ -50,10 +52,17 @@ describe('searchHitPath', () => {
 })
 
 describe('searchHitStatus', () => {
+  it('opens a site issue in the schedule tab and names its state', () => {
+    expect(searchHitPath('crew_issue', hit)).toBe('/cases/3?tab=schedule#crew-issues')
+    expect(searchHitStatus('crew_issue', { ...hit, status: 'open' })).toBe('待處理')
+    expect(searchHitStatus('crew_issue', { ...hit, status: 'withdrawn' })).toBe('師傅已撤回')
+  })
+
   it('describes the quote version and the selection state', () => {
     expect(searchHitStatus('quote_item', hit)).toBe('報價第 2 版・業主已確認')
     expect(searchHitStatus('quote_item', { ...hit, version: 3, status: 'draft' })).toBe('報價第 3 版・草稿')
     expect(searchHitStatus('selection', { ...hit, status: 'declined' })).toBe('業主沒選')
+    expect(searchHitStatus('design_agreement', { ...hit, status: 'sent' })).toBe('等業主簽名')
     expect(searchHitStatus('site_log', hit)).toBe('')
     expect(searchHitStatus('crew_request', { ...hit, status: 'handled' })).toBe('已處理')
     expect(searchHitStatus('appointment', { ...hit, status: 'ok' })).toBe('業主可以到')

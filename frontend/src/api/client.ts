@@ -45,7 +45,10 @@ import type {
   DesignAgreementInput,
   Proposal,
   ProposalInput,
+  ProposalItemInput,
   ProposalReplyInput,
+  ProposalSelection,
+  ProposalSelectionsInput,
   DocumentUpload,
   Photo,
   PunchItem,
@@ -118,6 +121,8 @@ import { crewAgreedPayInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
+import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
+import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
@@ -161,14 +166,14 @@ import type { CaseHandover, HandoverItem, HandoverItemInput } from './types.ts'
 import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput, measurementOpeningInput } from './inputs.ts'
-import { quoteValidUntilInput } from './inputs.ts'
+import { extraRevisionInput, validUntilInput } from './inputs.ts'
 import type { Material, MaterialInput, SavedMaterial } from './types.ts'
 import { materialInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionsReminder } from './types.ts'
-import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -361,7 +366,7 @@ export const api = {
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
-    request<Quote>('PUT', `/quotes/${id}/valid-until`, quoteValidUntilInput({ validUntil })),
+    request<Quote>('PUT', `/quotes/${id}/valid-until`, validUntilInput({ validUntil })),
   recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),
   dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
 
@@ -382,6 +387,8 @@ export const api = {
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
   addDesignFee: (caseId: number, input: MilestoneInput) =>
     request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
+  addExtraRevision: (caseId: number, number: number) =>
+    request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees/extra-revision`, extraRevisionInput({ number })),
   deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
   billAdvances: (caseId: number, input: AdvanceBillInput) => request<PaymentMilestone>('POST', `/cases/${caseId}/advances`, advanceBillInput(input)),
   deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
@@ -447,6 +454,12 @@ export const api = {
     request<CrewRequest>('POST', `/crew-requests/${id}/handle`, crewRequestHandleInput({ reply })),
   reopenCrewRequest: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/reopen`),
   recordCrewRequestLineSent: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/line-sent`),
+  listCrewIssues: (caseId: number) => request<CrewIssue[]>('GET', `/cases/${caseId}/crew-issues`),
+  replyCrewIssue: (id: number, reply: string) => request<CrewIssue>('POST', `/crew-issues/${id}/reply`, crewIssueReplyInput({ reply })),
+  convertCrewIssueToTodo: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/todo`),
+  convertCrewIssueToChangeOrder: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/change-order`),
+  dismissCrewIssue: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss`),
+  recordCrewIssueLineSent: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/line-sent`),
   listCrewClaims: (caseId: number) => request<CrewClaim[]>('GET', `/cases/${caseId}/crew-claims`),
   recordCrewClaim: (id: number, input: CrewClaimRecordInput) => request<CrewClaim>('POST', `/crew-claims/${id}/record`, crewClaimRecordInput(input)),
   recordCrewContactClaims: (contactId: number, input: CrewClaimBatchRecordInput) =>
@@ -489,6 +502,8 @@ export const api = {
   deleteProposal: (id: number) => request<void>('DELETE', `/proposals/${id}`),
   sendProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/send`),
   reviseProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/revise`),
+  listProposalSelections: (id: number) => request<ProposalSelection[]>('GET', `/proposals/${id}/selections`),
+  createProposalSelections: (id: number, input: ProposalSelectionsInput) => request<ProposalSelection[]>('POST', `/proposals/${id}/selections`, proposalSelectionsInput(input)),
   recordProposalReminder: (id: number) => request<Proposal>('POST', `/proposals/${id}/reminded`),
   listDesignAgreements: (caseId: number) => request<DesignAgreement[]>('GET', `/cases/${caseId}/design-agreements`),
   startDesignAgreement: (caseId: number) => request<DesignAgreement>('POST', `/cases/${caseId}/design-agreements`),
@@ -497,6 +512,8 @@ export const api = {
     request<DesignAgreement>('PUT', `/design-agreements/${id}`, designAgreementInput(input)),
   deleteDesignAgreement: (id: number) => request<void>('DELETE', `/design-agreements/${id}`),
   sendDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/send`),
+  setDesignAgreementValidUntil: (id: number, validUntil: string) =>
+    request<DesignAgreement>('PUT', `/design-agreements/${id}/valid-until`, validUntilInput({ validUntil })),
   recordDesignAgreementReminder: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/reminded`),
   replyProposal: (token: string, input: ProposalReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/proposal-reply`, proposalReplyInput(input)),
@@ -690,6 +707,15 @@ export const api = {
   },
   submitCrewRequest: (token: string, input: CrewRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-requests`, crewRequestInput(input)),
+  uploadCrewIssuePhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-issue-photos`, form)
+  },
+  submitCrewIssue: (token: string, input: CrewIssueInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues`, crewIssueInput(input)),
+  withdrawCrewIssue: (token: string, id: number) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues/${id}/withdraw`),
   uploadCrewClaimPhoto: (token: string, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -846,6 +872,8 @@ export const materialsApi = {
   update: (id: number, input: MaterialInput) => request<Material>('PUT', `/materials/${id}`, materialInput(input)),
   delete: (id: number) => request<void>('DELETE', `/materials/${id}`),
   toSelection: (caseId: number, materialId: number) => request<SelectionInput>('POST', `/cases/${caseId}/selection-from-material/${materialId}`),
+  toProposalItem: (caseId: number, materialId: number) => request<ProposalItemInput>('POST', `/cases/${caseId}/proposal-item-from-material/${materialId}`),
+  saveProposalItem: (itemId: number, input: SelectionTradeInput) => request<SavedMaterial>('POST', `/proposal-items/${itemId}/material`, selectionTradeInput(input)),
   saveSelection: (selectionId: number) => request<SavedMaterial>('POST', `/selections/${selectionId}/material`),
   uploadPhoto: (file: File) => {
     const form = new FormData()

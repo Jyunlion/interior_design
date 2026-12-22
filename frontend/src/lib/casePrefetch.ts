@@ -32,6 +32,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.getStudio()
   } else if (tab === 'site' && siteView === 'schedule') {
     api.listCaseSchedule(caseId)
+    api.listCrewIssues(caseId)
     api.listCaseAppointments(caseId)
     api.listLinkOpens(caseId)
     api.listCrews()

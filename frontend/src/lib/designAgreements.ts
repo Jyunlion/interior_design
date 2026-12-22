@@ -2,6 +2,8 @@ import type { DesignAgreement, DesignAgreementInput, DesignFeeMode, DesignInstal
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
+import { maxQuoteValidDaysAway } from './quoteValidity.ts'
+import { addDays, formatDay } from './schedule.ts'
 import { quoteAmounts } from './tax.ts'
 
 export const maxDeliverables = 15
@@ -36,10 +38,11 @@ export type DesignAgreementDraft = {
   extraRevisionFee: string
   expectedDays: string
   terms: string
+  validUntil: string
   installments: DraftInstallment[]
 }
 
-export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'installments'
+export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments'
 
 export type AgreementProblem = { field: AgreementField; message: string }
 
@@ -79,6 +82,7 @@ export function toAgreementDraft(agreement: DesignAgreement): DesignAgreementDra
     extraRevisionFee: numberText(agreement.extraRevisionFee),
     expectedDays: numberText(agreement.expectedDays),
     terms: agreement.terms,
+    validUntil: agreement.validUntil,
     installments: agreement.installments.map((line) => ({ key: nextKey(), name: line.name, percent: numberText(line.percent) })),
   }
 }
@@ -107,6 +111,7 @@ export function toAgreementInput(draft: DesignAgreementDraft): DesignAgreementIn
     extraRevisionFee: optionalNumber(draft.extraRevisionFee, maxUnitPrice) ?? 0,
     expectedDays: optionalNumber(draft.expectedDays, maxCount) ?? 0,
     terms: draft.terms,
+    validUntil: draft.validUntil,
     installments: draft.installments.map(({ name, percent }) => ({ name, percent: optionalNumber(percent, 100) ?? 0 })),
   }
 }
@@ -166,7 +171,14 @@ function installmentsProblem(input: DesignAgreementInput, draft: DesignAgreement
   return empty < 0 ? null : { field: 'installments', message: `第 ${empty + 1} 期金額是 0，請調整比例或刪除` }
 }
 
-export function agreementProblem(draft: DesignAgreementDraft): AgreementProblem | null {
+function validUntilProblem(validUntil: string, today: string): AgreementProblem | null {
+  if (!validUntil || (validUntil >= today && validUntil <= addDays(today, maxQuoteValidDaysAway))) {
+    return null
+  }
+  return { field: 'validUntil', message: validUntil < today ? '這個日期已經過了，請改日期或清除' : '有效期限最多一年' }
+}
+
+export function agreementProblem(draft: DesignAgreementDraft, today: string): AgreementProblem | null {
   const counts: [AgreementField, number | null, string][] = [
     ['includedRevisions', optionalNumber(draft.includedRevisions, maxCount), '請填 0 到 999 的整數'],
     ['extraRevisionFee', optionalNumber(draft.extraRevisionFee, maxUnitPrice), '請填整數金額'],
@@ -177,7 +189,8 @@ export function agreementProblem(draft: DesignAgreementDraft): AgreementProblem 
     feeProblem(draft) ??
     deliverablesProblem(draft.deliverables) ??
     (wrong ? { field: wrong[0], message: wrong[2] } : null) ??
-    installmentsProblem(toAgreementInput(draft), draft)
+    installmentsProblem(toAgreementInput(draft), draft) ??
+    validUntilProblem(draft.validUntil, today)
   )
 }
 
@@ -188,8 +201,9 @@ export function revisionText(agreement: Pick<DesignAgreementInput, 'includedRevi
   return `${included}；${extra}`
 }
 
-export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAgreement, 'version' | 'total' | 'tax' | 'taxRate'>): string {
+export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAgreement, 'version' | 'total' | 'tax' | 'taxRate' | 'validUntil'>): string {
   const ready = agreement.version > 1 ? `設計委託單更新成第 ${agreement.version} 版了` : '設計委託單整理好了'
   const tax = agreement.tax > 0 ? `（含 ${agreement.taxRate}% 營業稅 ${formatMoney(agreement.tax)}）` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
+  const validity = agreement.validUntil ? `，有效至 ${formatDay(agreement.validUntil)}` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
 }

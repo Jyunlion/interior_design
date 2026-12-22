@@ -16,7 +16,7 @@ import table from './designFee.cases.json'
 
 const agreement: DesignAgreement = {
   id: 1, caseId: 1, version: 1, status: 'draft', feeMode: 'area', areaMilli: 28500, unitPrice: 3500, lumpSum: 0, taxRate: 5,
-  deliverables: [{ name: '平面配置圖', count: 1, unit: '張' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '',
+  deliverables: [{ name: '平面配置圖', count: 1, unit: '張' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '', validUntil: '', expired: false,
   installments: [{ name: '設計簽約', percent: 30, amount: 0 }, { name: '施工圖交付', percent: 70, amount: 0 }],
   fee: 0, tax: 0, total: 0, billedBefore: 0, createdAt: '', updatedAt: '', sentAt: null, confirmedAt: null, confirmedBy: '', superseded: false,
 }
@@ -24,7 +24,7 @@ const agreement: DesignAgreement = {
 const draft = toAgreementDraft(agreement)
 
 function problemOf(change: Partial<DesignAgreementDraft>) {
-  return agreementProblem({ ...draft, ...change })
+  return agreementProblem({ ...draft, ...change }, '2026-12-22')
 }
 
 describe('design agreements', () => {
@@ -58,6 +58,15 @@ describe('design agreements', () => {
     expect(problemOf({ installments: [...draft.installments, { key: 98, name: '尾款', percent: '0' }] })?.message).toContain('第 3 期金額是 0')
   })
 
+  it('takes a valid-until date from today to one year away, or none', () => {
+    expect(problemOf({ validUntil: '' })).toBeNull()
+    expect(problemOf({ validUntil: '2026-12-22' })).toBeNull()
+    expect(problemOf({ validUntil: '2027-12-22' })).toBeNull()
+    expect(problemOf({ validUntil: '2026-12-21' })).toEqual({ field: 'validUntil', message: '這個日期已經過了，請改日期或清除' })
+    expect(problemOf({ validUntil: '2027-12-23' })?.field).toBe('validUntil')
+    expect(toAgreementInput({ ...draft, validUntil: '2027-01-05' }).validUntil).toBe('2027-01-05')
+  })
+
   it('counts the percent still to split', () => {
     expect(percentLeft([{ percent: '30' }, { percent: '' }, { percent: 'x' }])).toBe(70)
   })
@@ -82,6 +91,7 @@ describe('design agreements', () => {
   it('writes the total with tax into the LINE message', () => {
     const shown = previewAgreement(agreement, draft)
     expect(agreementMessage({ name: '王宅', clientName: '林小姐' }, shown)).toContain('林小姐您好，「王宅」的設計委託單整理好了，設計費共 NT$ 104,738（含 5% 營業稅 NT$ 4,988）')
+    expect(agreementMessage({ name: '王宅', clientName: '' }, { ...shown, validUntil: '2027-01-05' })).toContain('NT$ 4,988），有效至 1/5（二）。')
     expect(agreementMessage({ name: '王宅', clientName: '' }, { ...shown, version: 2, tax: 0 })).toContain('設計委託單更新成第 2 版了，設計費共 NT$ 104,738。')
   })
 })

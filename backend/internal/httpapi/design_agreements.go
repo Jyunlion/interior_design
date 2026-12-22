@@ -11,13 +11,15 @@ import (
 
 func (a *api) registerDesignAgreements(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/design-agreements":     a.listDesignAgreements,
-		"POST /api/cases/{id}/design-agreements":    a.startDesignAgreement,
-		"GET /api/design-agreements/{id}":           a.designAgreementAction(a.store.GetDesignAgreement),
-		"PUT /api/design-agreements/{id}":           a.updateDesignAgreement,
-		"DELETE /api/design-agreements/{id}":        a.deleteDesignAgreement,
-		"POST /api/design-agreements/{id}/send":     a.designAgreementAction(a.store.SendDesignAgreement),
-		"POST /api/design-agreements/{id}/reminded": a.designAgreementAction(a.store.RecordDesignAgreementReminder),
+		"GET /api/cases/{id}/design-agreements":           a.listDesignAgreements,
+		"POST /api/cases/{id}/design-agreements":          a.startDesignAgreement,
+		"GET /api/design-agreements/{id}":                 a.designAgreementAction(a.store.GetDesignAgreement),
+		"PUT /api/design-agreements/{id}":                 a.updateDesignAgreement,
+		"DELETE /api/design-agreements/{id}":              a.deleteDesignAgreement,
+		"POST /api/design-agreements/{id}/send":           a.designAgreementAction(a.store.SendDesignAgreement),
+		"PUT /api/design-agreements/{id}/valid-until":     a.setDesignAgreementValidUntil,
+		"POST /api/cases/{id}/design-fees/extra-revision": a.addExtraRevision,
+		"POST /api/design-agreements/{id}/reminded":       a.designAgreementAction(a.store.RecordDesignAgreementReminder),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -64,6 +66,32 @@ func (a *api) updateDesignAgreement(w http.ResponseWriter, r *http.Request) {
 	}
 	agreement, err := a.store.UpdateDesignAgreement(r.Context(), id, input)
 	respond(w, http.StatusOK, agreement, err)
+}
+
+func (a *api) setDesignAgreementValidUntil(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ValidUntilInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	agreement, err := a.store.SetDesignAgreementValidUntil(r.Context(), id, input)
+	respond(w, http.StatusOK, agreement, err)
+}
+
+func (a *api) addExtraRevision(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ExtraRevisionInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	fee, err := a.store.AddExtraRevision(r.Context(), id, input)
+	respond(w, http.StatusCreated, fee, err)
 }
 
 func (a *api) deleteDesignAgreement(w http.ResponseWriter, r *http.Request) {
@@ -117,12 +145,12 @@ func signedAgreement(agreements []store.DesignAgreementBrief) *shareSignedAgreem
 	return nil
 }
 
-func designAgreementTodos(agreements []store.DesignAgreementBrief) []clientTodo {
+func designAgreementTodos(today string, agreements []store.DesignAgreementBrief) []clientTodo {
 	todos := []clientTodo{}
 	for _, agreement := range agreements {
 		if agreement.Status == store.DesignAgreementSent {
 			todos = append(todos, clientTodo{Kind: todoDesignAgreement, Title: fmt.Sprintf("設計委託單 第 %d 版", agreement.Version), Amount: agreement.Total, Token: agreement.ShareToken,
-				targetID: agreement.ID, since: agreement.SentAt, remindedAt: agreement.LastRemindedAt, remindCount: agreement.RemindCount})
+				DueOn: agreement.ValidUntil, Overdue: agreement.ExpiredOn(today), targetID: agreement.ID, since: agreement.SentAt, remindedAt: agreement.LastRemindedAt, remindCount: agreement.RemindCount})
 		}
 	}
 	return todos

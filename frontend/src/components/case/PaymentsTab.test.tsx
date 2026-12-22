@@ -25,6 +25,36 @@ describe('PaymentsTab milestone editor', () => {
     forgetIssuesInvoices()
   })
 
+  it('locks agreement installments and adds an extra revision in one tap', async () => {
+    const fee = (id: number, name: string, amount: number, extra: Partial<PaymentMilestone> = {}) =>
+      ({ id, caseId: 4, position: id, name, amount, requestedAt: null, paidAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [], kind: 'design', ...extra }) as PaymentMilestone
+    const designFees = [fee(1, '丈量費', 3000), fee(2, '設計簽約', 30000, { designAgreementId: 9 })]
+    let number = 1
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const name = `超過次數的修改費（第 ${number} 次）`
+      if (init?.method === 'POST') {
+        posts.push([String(input), JSON.parse(String(init.body))])
+        designFees.push(fee(10 + number, name, 3150))
+        number += 1
+        return Promise.resolve(jsonResponse(designFees.at(-1), 201))
+      }
+      const extraRevision = { number, name, amount: 3150, tax: 150, includedRevisions: 2 }
+      return Promise.resolve(jsonResponse(String(input).endsWith('/payments') ? { milestones: [], suggested: [], designFees, advances: [], unbilledAdvances: [], extraRevision } : []))
+    }))
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText(/委託單的各期不能在這裡刪除或改金額/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '刪除' })).toHaveLength(1)
+    expect(screen.getByText('委託單包含 2 次修改，超過的每次加收這個金額（含 5% 營業稅 NT$ 150）。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '加收一次修改 NT$ 3,150' }))
+    expect(await screen.findByText(/已加「超過次數的修改費（第 1 次）」/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getAllByRole('button', { name: '刪除' })).toHaveLength(2))
+    fireEvent.click(screen.getByRole('button', { name: '加收一次修改 NT$ 3,150' }))
+    expect(await screen.findByText(/已加「超過次數的修改費（第 2 次）」/)).toBeInTheDocument()
+    expect(posts).toEqual([1, 2].map((n) => ['/api/cases/4/design-fees/extra-revision', { number: n }]))
+  })
+
   it('removes a milestone and puts the balance on the last one', async () => {
     let saved: unknown = null
     vi.stubGlobal(

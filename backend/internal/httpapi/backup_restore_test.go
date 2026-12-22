@@ -157,6 +157,12 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", requestView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
+	issuePhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-issue-photos")
+	var issueView shareView
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-issues", store.CrewIssueInput{Name: "阿明", Description: "浴室牆內漏水", Waiting: true, PhotoIDs: []int64{issuePhoto}}, http.StatusCreated, &issueView)
+	for _, action := range []string{"todo", "change-order", "line-sent"} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/%s", issueView.Crew.Issues[0].ID, action), nil, http.StatusOK, nil)
+	}
 	claimPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-claim-photos")
 	var claimView shareView
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 36000, Description: "配管第一期", PhotoIDs: []int64{claimPhoto}}, http.StatusCreated, &claimView)
@@ -227,6 +233,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
 		Reactions: []store.ProposalReactionInput{{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Reaction: store.ProposalLiked}}}, http.StatusOK, nil)
+	tc.selectionsFromProposal(proposal.ID, http.StatusOK, store.ProposalSelectionItemInput{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Name: "木地板"})
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃", "openings": []map[string]any{{"kind": "door", "widthCm": 90, "heightCm": 210, "count": 1}}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
@@ -336,6 +343,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["crew_assignments"], "pay_acked_at") || !anyRowHas(t, tables["crew_assignments"], "pay_acked_amount") {
 		t.Fatal("seed data must include a crew pay acknowledgment")
 	}
+	if !anyRowIsTrue(t, tables["crew_issues"], "waiting") || !anyRowHas(t, tables["crew_issues"], "todo_id") || !anyRowHas(t, tables["crew_issues"], "change_order_id") || !anyRowHas(t, tables["photos"], "crew_issue_id") {
+		t.Fatal("seed data must include a crew site issue with a photo turned into a todo and a change order")
+	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
 	}
@@ -394,6 +404,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["design_proposal_options"], "chosen") || !anyRowContains(t, tables["design_proposal_items"], "reaction", store.ProposalLiked) ||
 		!anyRowContains(t, tables["design_proposals"], "client_comment", "喜歡深一點") {
 		t.Fatal("seed data must include a design proposal the client answered")
+	}
+	if !anyRowHas(t, tables["material_selections"], "proposal_item_id") {
+		t.Fatal("seed data must include a selection made from a design proposal")
 	}
 	if !anyRowHas(t, tables["design_agreements"], "confirmed_at") || !anyRowHas(t, tables["payment_milestones"], "design_agreement_id") {
 		t.Fatal("seed data must include a signed design agreement with its billing milestones")

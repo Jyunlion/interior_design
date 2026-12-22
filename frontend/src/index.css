@@ -3626,7 +3626,9 @@ html {
   font-weight: 700;
 }
 
-#waiting-client {
+#waiting-client,
+#case-todos,
+#crew-issues {
   scroll-margin-top: calc(var(--header-height) + 8px);
 }
 

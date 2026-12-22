@@ -63,6 +63,7 @@ type designAgreementContent struct {
 	ExtraRevisionFee  int64                `json:"extraRevisionFee"`
 	ExpectedDays      int64                `json:"expectedDays"`
 	Terms             string               `json:"terms"`
+	ValidUntil        string               `json:"validUntil"`
 }
 
 type DesignAgreementInput struct {
@@ -92,6 +93,7 @@ type DesignAgreement struct {
 	ConfirmedAt  *time.Time          `json:"confirmedAt"`
 	ConfirmedBy  string              `json:"confirmedBy"`
 	Superseded   bool                `json:"superseded"`
+	Expired      bool                `json:"expired"`
 	ShareToken   string              `json:"shareToken,omitempty"`
 	LatestID     int64               `json:"latestId,omitempty"`
 	ManualFees   []ManualDesignFee   `json:"manualFees,omitempty"`
@@ -110,6 +112,19 @@ type DesignAgreementBrief struct {
 	LastRemindedAt *time.Time            `json:"lastRemindedAt"`
 	RemindCount    int                   `json:"remindCount"`
 	ShareToken     string                `json:"shareToken"`
+	ValidUntil     string                `json:"validUntil"`
+}
+
+func designAgreementExpired(status DesignAgreementStatus, validUntil, today string) bool {
+	return status == DesignAgreementSent && validUntil != "" && validUntil < today
+}
+
+func (agreement DesignAgreement) ExpiredOn(today string) bool {
+	return designAgreementExpired(agreement.Status, agreement.ValidUntil, today)
+}
+
+func (agreement DesignAgreementBrief) ExpiredOn(today string) bool {
+	return designAgreementExpired(agreement.Status, agreement.ValidUntil, today)
 }
 
 func (agreement DesignAgreement) ForClient() DesignAgreement {
@@ -126,6 +141,7 @@ func (agreement DesignAgreement) asInput() DesignAgreementInput {
 	for i, installment := range agreement.Installments {
 		input.Installments[i] = installment.DesignInstallmentInput
 	}
+	input.ValidUntil = ""
 	return input
 }
 
@@ -170,6 +186,11 @@ func (input DesignAgreementInput) normalized() (DesignAgreementInput, error) {
 	input.Terms = strings.TrimSpace(input.Terms)
 	if tooLong(input.Terms, domain.MaxQuoteTermsLength) {
 		return input, fmt.Errorf("%w: terms are too long", ErrInvalid)
+	}
+	if input.ValidUntil != "" {
+		if err := checkValidUntilFormat(input.ValidUntil); err != nil {
+			return input, err
+		}
 	}
 	if len(input.Deliverables) > maxDesignDeliverables || len(input.Installments) > maxDesignInstallments {
 		return input, fmt.Errorf("%w: too many design agreement lines", ErrInvalid)
@@ -245,13 +266,13 @@ func (agreement DesignAgreement) readyToSend() error {
 
 const newerSentAgreement = `EXISTS (SELECT 1 FROM design_agreements newer WHERE newer.case_id = a.case_id AND newer.version > a.version AND newer.sent_at IS NOT NULL)`
 
-const replaceableDesignFee = `(m.requested_at IS NULL AND m.paid_at IS NULL AND m.paid_amount = 0 AND m.request_withdrawn_at IS NULL AND NOT m.design_agreement_matched
+const replaceableDesignFee = `(m.requested_at IS NULL AND m.paid_at IS NULL AND m.paid_amount = 0
 	AND NOT EXISTS (SELECT 1 FROM deleted_milestone_payments d WHERE d.milestone_id = m.id))`
 
 const billedDesignFeeTotal = `COALESCE((SELECT SUM(m.amount) FROM payment_milestones m WHERE m.case_id = a.case_id AND m.design_agreement_id IS NOT NULL AND NOT ` + replaceableDesignFee + `), 0)`
 
 const designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode, a.area_milli, a.unit_price, a.lump_sum, a.tax_rate, a.deliverables, a.included_revisions,
-	a.extra_revision_fee, a.expected_days, a.terms, a.installments, a.fee, a.tax, a.total,
+	a.extra_revision_fee, a.expected_days, a.terms, a.valid_until, a.installments, a.fee, a.tax, a.total,
 	CASE WHEN a.confirmed_at IS NULL THEN ` + billedDesignFeeTotal + ` ELSE a.billed_before END,
 	a.created_at, a.updated_at, a.sent_at, a.confirmed_at, a.confirmed_by, a.last_reminded_at, a.remind_count, ` + newerSentAgreement + `,
 	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareDesignAgreement) + `' AND l.target_id = a.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
@@ -260,7 +281,7 @@ const designAgreementColumns = `a.id, a.case_id, a.version, a.status, a.fee_mode
 	  FROM payment_milestones m WHERE m.case_id = a.case_id AND m.kind = '` + string(MilestoneDesign) + `' AND m.design_agreement_id IS NULL) END`
 
 const clientDesignAgreementBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', a.id, 'version', a.version, 'status', a.status, 'total', a.total, 'sentAt', a.sent_at,
-	'confirmedAt', a.confirmed_at, 'lastRemindedAt', a.last_reminded_at, 'remindCount', a.remind_count, 'shareToken', al.token) ORDER BY a.version), '[]')::text
+	'confirmedAt', a.confirmed_at, 'lastRemindedAt', a.last_reminded_at, 'remindCount', a.remind_count, 'shareToken', al.token, 'validUntil', a.valid_until) ORDER BY a.version), '[]')::text
 	FROM design_agreements a
 	JOIN LATERAL (SELECT token FROM share_links WHERE kind = '` + string(ShareDesignAgreement) + `' AND target_id = a.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) al ON true
 	WHERE a.case_id = c.id AND ((a.status = '` + string(DesignAgreementSent) + `' AND NOT ` + newerSentAgreement + `)
@@ -272,7 +293,7 @@ func scanDesignAgreement(row rowScanner) (DesignAgreement, error) {
 	var deliverables, installments, manualFees, createdAt, updatedAt string
 	var sentAt, confirmedAt, remindedAt sql.NullString
 	err := row.Scan(&agreement.ID, &agreement.CaseID, &agreement.Version, &agreement.Status, &agreement.FeeMode, &agreement.AreaMilli, &agreement.UnitPrice,
-		&agreement.LumpSum, &agreement.TaxRate, &deliverables, &agreement.IncludedRevisions, &agreement.ExtraRevisionFee, &agreement.ExpectedDays, &agreement.Terms,
+		&agreement.LumpSum, &agreement.TaxRate, &deliverables, &agreement.IncludedRevisions, &agreement.ExtraRevisionFee, &agreement.ExpectedDays, &agreement.Terms, &agreement.ValidUntil,
 		&installments, &agreement.Fee, &agreement.Tax, &agreement.Total, &agreement.BilledBefore, &createdAt, &updatedAt, &sentAt, &confirmedAt, &agreement.ConfirmedBy,
 		&remindedAt, &agreement.RemindCount, &agreement.Superseded, &agreement.ShareToken, &agreement.LatestID, &manualFees)
 	if err != nil {
@@ -319,7 +340,9 @@ func getDesignAgreement(ctx context.Context, q queryer, id int64) (DesignAgreeme
 }
 
 func (s *Store) GetDesignAgreement(ctx context.Context, id int64) (DesignAgreement, error) {
-	return getDesignAgreement(ctx, s.db, id)
+	agreement, err := getDesignAgreement(ctx, s.db, id)
+	agreement.Expired = agreement.ExpiredOn(s.today())
+	return agreement, err
 }
 
 func (s *Store) ListDesignAgreements(ctx context.Context, caseID int64) ([]DesignAgreement, error) {
@@ -333,6 +356,10 @@ func (s *Store) ListDesignAgreements(ctx context.Context, caseID int64) ([]Desig
 func (s *Store) listDesignAgreements(ctx context.Context, scope caseScope) (byCase[DesignAgreement], error) {
 	where, args := scope.filter("a.case_id")
 	agreements, err := queryDesignAgreements(ctx, s.db, where+` ORDER BY a.case_id, a.version DESC`, args...)
+	today := s.today()
+	for i := range agreements {
+		agreements[i].Expired = agreements[i].ExpiredOn(today)
+	}
 	return groupByCase(agreements, func(agreement DesignAgreement) int64 { return agreement.CaseID }), err
 }
 
@@ -416,9 +443,9 @@ func saveDesignAgreementContent(ctx context.Context, tx *Tx, id int64, input Des
 	}
 	_, err = tx.ExecContext(ctx,
 		`UPDATE design_agreements SET fee_mode = ?, area_milli = ?, unit_price = ?, lump_sum = ?, tax_rate = ?, fee = ?, tax = ?, total = ?, deliverables = ?,
-		   included_revisions = ?, extra_revision_fee = ?, expected_days = ?, terms = ?, installments = ?, updated_at = ? WHERE id = ?`,
+		   included_revisions = ?, extra_revision_fee = ?, expected_days = ?, terms = ?, valid_until = ?, installments = ?, updated_at = ? WHERE id = ?`,
 		input.FeeMode, input.AreaMilli, input.UnitPrice, input.LumpSum, input.TaxRate, amounts.Fee, amounts.Tax, amounts.Total, string(deliverables),
-		input.IncludedRevisions, input.ExtraRevisionFee, input.ExpectedDays, input.Terms, string(encodedInstallments), now, id)
+		input.IncludedRevisions, input.ExtraRevisionFee, input.ExpectedDays, input.Terms, input.ValidUntil, string(encodedInstallments), now, id)
 	if err != nil {
 		return fmt.Errorf("save design agreement: %w", err)
 	}
@@ -476,12 +503,36 @@ func (s *Store) SendDesignAgreement(ctx context.Context, id int64) (DesignAgreem
 			if err := agreement.readyToSend(); err != nil {
 				return err
 			}
+			if agreement.ValidUntil != "" {
+				if err := s.checkValidUntil(agreement.ValidUntil); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.ExecContext(ctx, `UPDATE design_agreements SET status = ?, sent_at = ?, updated_at = ? WHERE id = ?`, DesignAgreementSent, now, now, id); err != nil {
 				return fmt.Errorf("send design agreement: %w", err)
 			}
 		}
 		_, err := ensureShareLink(ctx, tx, agreement.CaseID, ShareDesignAgreement, id, now)
 		return err
+	})
+	if err != nil {
+		return DesignAgreement{}, err
+	}
+	return s.GetDesignAgreement(ctx, id)
+}
+
+func (s *Store) SetDesignAgreementValidUntil(ctx context.Context, id int64, input ValidUntilInput) (DesignAgreement, error) {
+	if err := s.checkValidUntil(input.ValidUntil); err != nil {
+		return DesignAgreement{}, err
+	}
+	err := s.changeDesignAgreement(ctx, id, func(tx *Tx, agreement DesignAgreement, now string) error {
+		if agreement.Status != DesignAgreementSent || agreement.Superseded {
+			return fmt.Errorf("%w: only an unsigned agreement has a valid-until date", ErrWrongState)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE design_agreements SET valid_until = ?, updated_at = ? WHERE id = ?`, input.ValidUntil, now, id); err != nil {
+			return fmt.Errorf("update design agreement valid until: %w", err)
+		}
+		return nil
 	})
 	if err != nil {
 		return DesignAgreement{}, err
@@ -541,6 +592,9 @@ func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester)
 		if agreement.Status != DesignAgreementSent {
 			return fmt.Errorf("%w: design agreement is already signed", ErrWrongState)
 		}
+		if agreement.ExpiredOn(s.today()) {
+			return fmt.Errorf("%w: design agreement has expired", ErrWrongState)
+		}
 		billedBefore, err := billDesignAgreement(ctx, tx, agreement)
 		if err != nil {
 			return err
@@ -592,7 +646,7 @@ func adoptManualDesignFee(ctx context.Context, tx *Tx, agreement DesignAgreement
 	var id int64
 	err := tx.QueryRowContext(ctx,
 		`UPDATE payment_milestones SET design_agreement_id = ?, design_agreement_matched = TRUE
-		 WHERE id = (SELECT id FROM payment_milestones WHERE case_id = ? AND kind = ? AND design_agreement_id IS NULL AND name = ? AND amount = ? ORDER BY position, id LIMIT 1)
+		 WHERE id = (SELECT id FROM payment_milestones WHERE case_id = ? AND kind = ? AND design_agreement_id IS NULL AND extra_revision_no = 0 AND name = ? AND amount = ? ORDER BY position, id LIMIT 1)
 		 RETURNING id`,
 		agreement.ID, agreement.CaseID, MilestoneDesign, installment.Name, installment.Amount).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
