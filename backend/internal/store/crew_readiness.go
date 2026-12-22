@@ -11,6 +11,7 @@ import (
 
 const (
 	CrewReadinessWithinDays    = 7
+	crewReadinessNoLimit       = "9999-12-31"
 	materialDueBeforeCrewDays  = 1
 	precedingTradeWithinDays   = 30
 	upcomingIssueSnippetLength = 30
@@ -111,8 +112,14 @@ const upcomingWorkColumn = `
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting))
 	END`
 
-func upcomingWorkArgs(today string) []any {
-	until := shiftDate(today, CrewReadinessWithinDays)
+func crewReadinessUntil(scope caseScope, today string) string {
+	if scope.all {
+		return shiftDate(today, CrewReadinessWithinDays)
+	}
+	return crewReadinessNoLimit
+}
+
+func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
 		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
@@ -129,20 +136,31 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 	return work, nil
 }
 
-func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today string) {
+func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
+	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
 		if cases[i].upcoming == nil {
 			continue
 		}
 		orders := openOrders[cases[i].ID]
-		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today)
-		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(cases[i].Summary.CrewReadiness, orders)
-		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(cases[i].Summary.CrewReadiness, cases[i].Summary.DrawingRemindsDueIDs)
+		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today, until)
+		shownOnHome := startingBy(cases[i].Summary.CrewReadiness, soon)
+		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(shownOnHome, orders)
+		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(shownOnHome, cases[i].Summary.DrawingRemindsDueIDs)
 	}
 }
 
-func crewReadiness(work upcomingWork, orders []MaterialOrder, today string) []CrewReadiness {
-	until := shiftDate(today, CrewReadinessWithinDays)
+func startingBy(readiness []CrewReadiness, until string) []CrewReadiness {
+	starting := []CrewReadiness{}
+	for _, crew := range readiness {
+		if crew.StartsOn <= until {
+			starting = append(starting, crew)
+		}
+	}
+	return starting
+}
+
+func crewReadiness(work upcomingWork, orders []MaterialOrder, today, until string) []CrewReadiness {
 	readiness := []CrewReadiness{}
 	for _, crew := range work.Crews {
 		if crew.ReworkOpen || crew.StartsOn < today || crew.StartsOn > until {

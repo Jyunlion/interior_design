@@ -399,7 +399,7 @@ type CaseEnricher func(context.Context, []CaseWithSummary) error
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also []CaseEnricher, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
-	result, err := s.scanCasesWithSummary(ctx, now, where, args...)
+	result, err := s.scanCasesWithSummary(ctx, now, scope, where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -439,13 +439,14 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also
 	if err := s.concurrently(ctx, steps...); err != nil {
 		return nil, err
 	}
-	addCrewReadiness(result, openOrders, now.In(domain.Taipei).Format(time.DateOnly))
+	today := now.In(domain.Taipei).Format(time.DateOnly)
+	addCrewReadiness(result, openOrders, today, crewReadinessUntil(scope, today))
 	return result, nil
 }
 
 func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
 	now := s.Now()
-	cases, err := s.scanCasesWithSummary(ctx, now, `id = ?`, caseID)
+	cases, err := s.scanCasesWithSummary(ctx, now, oneCase(caseID), `id = ?`, caseID)
 	if err != nil {
 		return CaseSummary{}, err
 	}
@@ -460,7 +461,7 @@ func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummar
 	return cases[0].Summary, nil
 }
 
-func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where string, args ...any) ([]CaseWithSummary, error) {
+func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
@@ -471,7 +472,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 		formatTime(taipeiDayStart(now, -(FeedbackAskAfterDays - 1))), formatTime(taipeiDayStart(now, -FeedbackAskWithinDays)),
 		crewInsuranceDueBy(now), crewInsuranceDueBy(now), today}
 	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
-	summaryArgs = append(summaryArgs, upcomingWorkArgs(today)...)
+	summaryArgs = append(summaryArgs, upcomingWorkArgs(today, crewReadinessUntil(scope, today))...)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {

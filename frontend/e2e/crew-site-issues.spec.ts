@@ -32,8 +32,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
 
   await test.step('crew reports the leak with a photo and stops to wait', async () => {
     await crewPage.goto(crewPath)
-    await issues.getByText('現場問題', { exact: true }).click()
-    await issues.getByRole('button', { name: '回報現場問題' }).click()
+    await crewPage.getByRole('button', { name: '回報現場問題' }).click()
     const form = crewPage.getByRole('form', { name: '回報現場問題' })
     await form.getByLabel('發生什麼事').fill(leak)
     await form.locator('input[type="file"]').setInputFiles(photo)
@@ -96,6 +95,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await client.close()
     await crewPage.reload()
     await expect(issues.getByText('業主同意變更', { exact: true })).toBeVisible()
+    await expect(issues.getByText('這段工錢還沒談好，先跟設計師確認')).toBeVisible()
   })
 
   await crew.close()
@@ -115,17 +115,16 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
   const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
 
   async function report(description: string, button: string) {
-    await issues.getByRole('button', { name: button }).click()
-    await issues.getByLabel('發生什麼事').fill(description)
-    await issues.getByRole('button', { name: '送給設計師' }).click()
+    await crewPage.getByRole('button', { name: button }).click()
+    await crewPage.getByLabel('發生什麼事').fill(description)
+    await crewPage.getByRole('button', { name: '送給設計師' }).click()
     await expect(issues.getByRole('listitem').filter({ hasText: description })).toBeVisible()
   }
 
   await test.step('crew sends two reports and withdraws the first', async () => {
     await crewPage.goto(crewPath)
-    await issues.getByText('現場問題', { exact: true }).click()
     await report(mistake, '回報現場問題')
-    await report(mismatch, '再回報一個問題')
+    await report(mismatch, '回報現場問題')
     const wrong = issues.getByRole('listitem').filter({ hasText: mistake })
     await wrong.getByRole('button', { name: '撤回' }).click()
     await wrong.getByRole('button', { name: '確定撤回' }).click()

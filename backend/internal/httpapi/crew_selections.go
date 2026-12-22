@@ -13,6 +13,8 @@ type shareCrewSelection struct {
 	Note     string  `json:"note,omitempty"`
 	PhotoIDs []int64 `json:"photoIds"`
 	Waiting  bool    `json:"waiting"`
+
+	PriceUnsigned bool `json:"priceUnsigned,omitempty"`
 }
 
 func (a *api) shareCrewSelections(ctx context.Context, assignment store.CrewAssignment) ([]shareCrewSelection, error) {

@@ -1,4 +1,4 @@
-import type { CaseSummary, CrewIssue, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
+import type { CaseSummary, CrewIssue, CrewIssuePay, CrewIssueProgress, CrewIssueStatus, ShareCrewIssue } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
 
 export const crewIssuesAnchor = 'crew-issues'
@@ -36,6 +36,12 @@ export const crewIssueProgressHints: Partial<Record<CrewIssueProgress, string>> 
   client_pending: '業主同意前先不要做這一項。',
   client_approved: '可以照變更後的內容做。',
   client_rejected: '怎麼做請先問設計師。',
+}
+
+export const crewIssuePayTexts: Record<CrewIssuePay, { text: string; settled: boolean }> = {
+  open: { text: '這段工錢還沒談好，先跟設計師確認', settled: false },
+  agreed: { text: '工錢已談好，以上面的議定工錢為準', settled: true },
+  by_day: { text: '工錢照點工算，做幾天記幾天', settled: true },
 }
 
 export const crewIssueStatusLabels: Record<CrewIssueStatus, string> = {

@@ -29,6 +29,8 @@ type shareCrewIssue struct {
 	Reply       string            `json:"reply"`
 	CreatedAt   time.Time         `json:"createdAt"`
 	PhotoIDs    []int64           `json:"photoIds"`
+
+	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
 }
 
 func (a *api) registerCrewIssues(mux *http.ServeMux) {
@@ -75,7 +77,7 @@ func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignme
 	shared := make([]shareCrewIssue, 0, len(issues))
 	for _, issue := range issues {
 		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
-			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs})
+			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
 	}
 	return shared, nil
 }
