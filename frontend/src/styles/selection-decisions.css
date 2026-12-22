@@ -26,3 +26,18 @@
 .decide-by__edit {
   flex: none;
 }
+
+.decide-by__change--set {
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.decide-by__lead {
+  gap: 6px;
+}
+
+.decide-by__together {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}

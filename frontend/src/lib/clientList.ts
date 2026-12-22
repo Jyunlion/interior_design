@@ -21,7 +21,7 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
 }
 
 export function spaceChoices(used: string[], rooms: string[] = []): string[] {
-  return [...new Set([...used, ...rooms, ...spaceNames, wholeHome])]
+  return [...new Set([...rooms, ...spaceNames, wholeHome, ...used])]
 }
 
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -13,6 +14,15 @@ import (
 
 type SelectionDecideByInput struct {
 	DecideBy *string `json:"decideBy"`
+	LeadDays *int    `json:"leadDays"`
+}
+
+type SelectionDecisionQuery struct {
+	Location string
+	Item     string
+	Spec     string
+	Trade    string
+	LeadDays *int
 }
 
 type DecideBySource string
@@ -48,15 +58,18 @@ type ShownDecideDay struct {
 	Day         string
 }
 
-const selectionDecisionColumns = `, decide_by_set, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL,
+const openCrewStarts = `SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT)
+	FROM crew_assignments ka JOIN cases c ON c.id = ka.case_id
+	WHERE ka.done_at IS NULL AND c.accepted_at IS NULL AND ka.case_id = `
+
+const selectionDecisionColumns = `, decide_by_set, lead_days, decide_seen_on, decide_seen_from, crew_supplied_at IS NOT NULL,
 	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (PARTITION BY case_id ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN
-		(SELECT CAST(json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT)
-			FROM crew_assignments ka JOIN cases c ON c.id = ka.case_id
-			WHERE ka.case_id = material_selections.case_id AND ka.done_at IS NULL AND c.accepted_at IS NULL) END,
+		(` + openCrewStarts + `material_selections.case_id) END,
 	CASE WHEN status = '` + string(SelectionDraft) + `' AND ROW_NUMBER() OVER (ORDER BY status <> '` + string(SelectionDraft) + `', id) = 1 THEN CAST(` + libraryLeadTimes + ` AS TEXT) END`
 
 type decideRow struct {
 	set              sql.NullString
+	leadDays         *int
 	seenOn, seenFrom string
 	crewSupplied     bool
 }
@@ -73,25 +86,32 @@ func newSelectionDecisions() *selectionDecisions {
 func (d *selectionDecisions) scan(row rowScanner) (Selection, error) {
 	var decide decideRow
 	var starts, materials sql.NullString
-	selection, err := scanSelection(row, &decide.set, &decide.seenOn, &decide.seenFrom, &decide.crewSupplied, &starts, &materials)
+	selection, err := scanSelection(row, &decide.set, &decide.leadDays, &decide.seenOn, &decide.seenFrom, &decide.crewSupplied, &starts, &materials)
 	if err != nil {
 		return Selection{}, err
 	}
+	if err := d.addWork(starts, materials); err != nil {
+		return Selection{}, err
+	}
+	selection.decideSeenOn = decide.seenOn
+	d.rows[selection.ID] = decide
+	return selection, nil
+}
+
+func (d *selectionDecisions) addWork(starts, materials sql.NullString) error {
 	if starts.Valid {
 		var open []caseCrewStart
 		if err := json.Unmarshal([]byte(starts.String), &open); err != nil {
-			return Selection{}, fmt.Errorf("decode crew starts of selections: %w", err)
+			return fmt.Errorf("decode crew starts of selections: %w", err)
 		}
 		d.work.Starts = append(d.work.Starts, open...)
 	}
 	if materials.Valid {
 		if err := json.Unmarshal([]byte(materials.String), &d.work.Materials); err != nil {
-			return Selection{}, fmt.Errorf("decode material lead times: %w", err)
+			return fmt.Errorf("decode material lead times: %w", err)
 		}
 	}
-	selection.decideSeenOn = decide.seenOn
-	d.rows[selection.ID] = decide
-	return selection, nil
+	return nil
 }
 
 func (d *selectionDecisions) addTo(selections []Selection) {
@@ -110,7 +130,8 @@ func (d *selectionDecisions) addTo(selections []Selection) {
 			decision = &SelectionDecision{Source: DecideByRule, CrewSupplied: supplied[selection.place()]}
 			places[selection.place()] = decision
 		}
-		decision.addOption(d.rows[selection.ID], d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade}))
+		row := d.rows[selection.ID]
+		decision.addOption(row, d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays}))
 		selection.Decision = decision
 	}
 	for _, decision := range places {
@@ -202,24 +223,83 @@ func (s *Store) RecordDecideDaysSeen(ctx context.Context, shown []ShownDecideDay
 	return nil
 }
 
-func (s *Store) SetSelectionDecideBy(ctx context.Context, selectionID int64, input SelectionDecideByInput) error {
-	var set sql.NullString
-	if input.DecideBy != nil {
-		set = sql.NullString{String: *input.DecideBy, Valid: true}
-		if _, err := time.Parse(time.DateOnly, set.String); set.String != "" && err != nil {
+func (input SelectionDecideByInput) validate() error {
+	if input.DecideBy != nil && *input.DecideBy != "" {
+		if _, err := time.Parse(time.DateOnly, *input.DecideBy); err != nil {
 			return fmt.Errorf("%w: decide-by date must be a date", ErrInvalid)
 		}
+	}
+	if input.LeadDays != nil && (*input.LeadDays < 0 || *input.LeadDays > maxMaterialLeadDays) {
+		return fmt.Errorf("%w: selection lead days are out of range", ErrInvalid)
+	}
+	return nil
+}
+
+func (s *Store) SetSelectionDecideBy(ctx context.Context, selectionID int64, input SelectionDecideByInput) error {
+	if err := input.validate(); err != nil {
+		return err
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		caseID, err := unansweredSelectionCase(ctx, tx, selectionID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_selections s SET decide_by_set = ? WHERE s.status = ? AND EXISTS (SELECT 1 FROM material_selections other WHERE `+selectionSamePlace+` AND other.id = ?)`,
-			set, SelectionDraft, selectionID); err != nil {
-			return fmt.Errorf("set when a selection must be decided: %w", err)
+		if err := decidePlaceBy(ctx, tx, selectionID, input); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
+}
+
+func decidePlaceBy(ctx context.Context, tx *Tx, selectionID int64, input SelectionDecideByInput) error {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE material_selections s SET decide_by_set = ?, lead_days = COALESCE(CAST(? AS INTEGER), s.lead_days)
+		 WHERE s.status = ? AND EXISTS (SELECT 1 FROM material_selections other WHERE `+selectionSamePlace+` AND other.id = ?)`,
+		input.DecideBy, input.LeadDays, SelectionDraft, selectionID); err != nil {
+		return fmt.Errorf("set when a selection must be decided: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) PreviewSelectionDecision(ctx context.Context, caseID int64, query SelectionDecisionQuery) (SelectionDecision, error) {
+	if err := (SelectionDecideByInput{LeadDays: query.LeadDays}).validate(); err != nil {
+		return SelectionDecision{}, err
+	}
+	planned := Selection{CaseID: caseID, Location: strings.TrimSpace(query.Location), Item: strings.TrimSpace(query.Item), Spec: strings.TrimSpace(query.Spec),
+		Trade: strings.TrimSpace(query.Trade), Status: SelectionDraft}
+	selections, err := s.ListSelections(ctx, caseID)
+	if err != nil {
+		return SelectionDecision{}, err
+	}
+	decisions := newSelectionDecisions()
+	var starts, materials sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT (`+openCrewStarts+`?), CAST(`+libraryLeadTimes+` AS TEXT)`, caseID).Scan(&starts, &materials); err != nil {
+		return SelectionDecision{}, fmt.Errorf("load what a selection waits for: %w", err)
+	}
+	if err := decisions.addWork(starts, materials); err != nil {
+		return SelectionDecision{}, err
+	}
+	decisions.rows[planned.ID] = decideRow{leadDays: query.LeadDays}
+	place := []Selection{planned}
+	err = eachRow(ctx, s.db, "options of a planned selection",
+		`SELECT id, decide_by_set, lead_days, crew_supplied_at IS NOT NULL FROM material_selections WHERE case_id = ? AND location = ? AND item = ?`,
+		[]any{caseID, planned.Location, planned.Item}, func(row rowScanner) error {
+			var id int64
+			var option decideRow
+			if err := row.Scan(&id, &option.set, &option.leadDays, &option.crewSupplied); err != nil {
+				return err
+			}
+			decisions.rows[id] = option
+			return nil
+		})
+	if err != nil {
+		return SelectionDecision{}, err
+	}
+	for _, selection := range selections {
+		if selection.place() == planned.place() {
+			place = append(place, selection)
+		}
+	}
+	decisions.addTo(place)
+	return *place[0].Decision, nil
 }

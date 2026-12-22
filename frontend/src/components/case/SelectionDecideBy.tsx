@@ -2,10 +2,11 @@ import { useState } from 'react'
 import type { SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
-import { whyNoDecideDay } from '../../lib/selectionDecisions.ts'
+import { missesOnlyLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
+import LeadTimePicks from './LeadTimePicks.tsx'
 import '../../styles/selection-decisions.css'
 
-type Props = { title: string; decision: SelectionDecision; onSave: (day: string | null) => Promise<boolean> }
+type Props = { title: string; decision: SelectionDecision; onSave: (day: string | null, leadDays?: number) => Promise<boolean> }
 
 function SelectionDecideBy({ title, decision, onSave }: Props) {
   const today = todayInTaipei()
@@ -13,9 +14,9 @@ function SelectionDecideBy({ title, decision, onSave }: Props) {
   const [saving, setSaving] = useState(false)
   const { by, ruleDay, source } = decision
 
-  async function save(day: string | null) {
+  async function save(day: string | null, leadDays?: number) {
     setSaving(true)
-    if (await onSave(day)) {
+    if (await onSave(day, leadDays)) {
       setPicked(null)
     }
     setSaving(false)
@@ -25,7 +26,7 @@ function SelectionDecideBy({ title, decision, onSave }: Props) {
     return (
       <div className="row decide-by">
         <span className={by ? undefined : 'muted'}>{by ? `請業主 ${formatDay(by)}前決定` : `沒有決定期限（${whyNoDecideDay(decision)}）`}</span>
-        <button type="button" className="button button--quiet button--small decide-by__edit" aria-label={`${by ? '改期限' : '訂期限'}：${title}`} onClick={() => setPicked(by < today ? today : by)}>
+        <button type="button" className="button button--quiet button--small decide-by__edit" aria-label={`${by ? '改期限' : '訂期限'}：${title}`} onClick={() => setPicked(by >= today ? by : suggestedDecideDay(decision, today))}>
           {by ? '改期限' : '訂期限'}
         </button>
       </div>
@@ -33,8 +34,9 @@ function SelectionDecideBy({ title, decision, onSave }: Props) {
   }
   return (
     <div className="stack" role="group" aria-label={`決定期限：${title}`}>
+      {missesOnlyLeadTime(decision) && <LeadTimePicks decision={decision} disabled={saving} onPick={(days) => void save(null, days)} />}
       <label className="field">
-        <span>請業主在哪天前決定</span>
+        <span>{missesOnlyLeadTime(decision) ? '或直接選哪天前決定' : '請業主在哪天前決定'}</span>
         <input className="input" type="date" min={today} value={picked} onChange={(event) => setPicked(event.target.value)} />
       </label>
       {(by || source !== 'rule') && (

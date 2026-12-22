@@ -3,6 +3,8 @@ import type { CaseClientTodo } from '../api/types.ts'
 import { alertTiming } from './caseAlerts.ts'
 import { clientTodoAlerts } from './caseAlertSources.ts'
 import { canRemindTodo, remindersDue } from './clientTodoReminders.ts'
+import { groupsWithoutDay, missesOnlyLeadTime, sharedDecideDay, suggestedDecideDay } from './selectionDecisions.ts'
+import type { Selection, SelectionDecision } from '../api/types.ts'
 
 const todo: CaseClientTodo = {
   kind: 'selections',
@@ -36,5 +38,38 @@ describe('a selection with a day to decide', () => {
     const [alert] = clientTodoAlerts([todo])
     expect(alert).toMatchObject({ key: 'client-selections-7', dueOn: '2027-01-10', note: '2 項待選，客浴・地磚要先決定' })
     expect(alertTiming(alert, '2027-01-07')).toBe('1/10（日）前')
+  })
+})
+
+describe('the day the picker starts from', () => {
+  const today = '2026-12-22'
+
+  it('follows the schedule when it can', () => {
+    expect(suggestedDecideDay({ ruleDay: '2027-01-10', crewStartsOn: '2027-01-27' }, today)).toBe('2027-01-10')
+  })
+
+  it('is a week from now, but three days before the crew comes and never in the past', () => {
+    expect(suggestedDecideDay(null, today)).toBe('2026-12-29')
+    expect(suggestedDecideDay({ crewStartsOn: '2027-02-01' }, today)).toBe('2026-12-29')
+    expect(suggestedDecideDay({ crewStartsOn: '2026-12-28' }, today)).toBe('2026-12-25')
+    expect(suggestedDecideDay({ ruleDay: '2026-12-10', crewStartsOn: '2026-12-23' }, today)).toBe(today)
+  })
+
+  it('takes the earliest day when several items are set at once', () => {
+    const group = (decision: SelectionDecision) => ({ key: decision.trade ?? '', title: '', options: [{ decision } as Selection] })
+    const open = group({ by: '', source: 'rule' })
+    const tiles = group({ by: '', source: 'rule', trade: '泥作', crewStartsOn: '2026-12-28' })
+    const left = groupsWithoutDay([open, tiles, group({ by: '', source: 'cleared' }), group({ by: '', source: 'rule', crewSupplied: true }), group({ by: '2027-01-02', source: 'rule' })])
+    expect(left).toEqual([open, tiles])
+    expect(sharedDecideDay(left, today)).toBe('2026-12-25')
+  })
+
+  it('asks for the lead time only when that is all that is missing', () => {
+    const waiting: SelectionDecision = { by: '', source: 'rule', trade: '泥作', crewStartsOn: '2027-01-05' }
+    expect(missesOnlyLeadTime(waiting)).toBe(true)
+    expect(missesOnlyLeadTime({ ...waiting, crewStartsOn: undefined })).toBe(false)
+    expect(missesOnlyLeadTime({ ...waiting, ruleDay: '2027-01-01' })).toBe(false)
+    expect(missesOnlyLeadTime({ ...waiting, source: 'cleared' })).toBe(false)
+    expect(missesOnlyLeadTime({ ...waiting, crewSupplied: true })).toBe(false)
   })
 })

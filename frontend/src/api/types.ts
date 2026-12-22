@@ -1412,6 +1412,10 @@ export type SelectionInput = {
   priceDelta?: number | null
 }
 
+export type SelectionDeadline = { decideBy?: string; leadDays?: number }
+
+export type NewSelectionInput = SelectionInput & SelectionDeadline
+
 export type SelectionReplyInput = { selectionId: number; none: boolean; comment: string }
 
 export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput[]; seen: string[] }
@@ -1473,7 +1477,7 @@ export type SelectionDecision = {
 
 export type OpenDecision = Pick<Selection, 'location' | 'item'> & Pick<SelectionDecision, 'by' | 'changedFrom'>
 
-export type SelectionDecideByInput = { decideBy: string | null }
+export type SelectionDecideByInput = { decideBy: string | null; leadDays?: number }
 
 export type ExpenseInput = {
   spentOn: string
@@ -3035,6 +3039,7 @@ export type SelectionToOrder = {
   trade: string
   vendor: string
   leadDays: number
+  inStock?: boolean
   crewStartsOn: string
   orderBy: string
   priceUnsigned: boolean
@@ -3299,7 +3304,7 @@ export type ShareEstimate = ClientEstimate & {
   latestToken?: string
 }
 
-export type NeedPriority = 'must' | 'want' | 'budget'
+export type NeedPriority = 'must' | 'want' | 'budget' | 'fact'
 
 export type NeedStatus = 'open' | 'planned' | 'skipped'
 

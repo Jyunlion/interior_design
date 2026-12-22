@@ -47,8 +47,20 @@ describe('usesSpaces', () => {
 })
 
 describe('itemSpaceChoices', () => {
-  it('lists the rooms used in this quote first, once each, without the whole home', () => {
-    expect(itemSpaceChoices(['書房', undefined, '主臥', ''], ['客廳', '主臥', '全室', ' 主臥 '])).toEqual(['書房', '主臥', '客廳'])
+  const items = ['書房', undefined, '主臥', '', '更衣室', '書房'].map((space, index) => ({ key: String(index), space }))
+
+  it('lists the known rooms, then others used in this quote, once each, without the whole home', () => {
+    expect(itemSpaceChoices(items, '1', ['客廳', '主臥', '全室', ' 主臥 '])).toEqual(['客廳', '主臥', '書房', '更衣室'])
+  })
+
+  it('keeps one order whichever item is open and whatever was used last', () => {
+    expect(itemSpaceChoices(items, '0', [])).toEqual(['書房', '主臥', '更衣室'])
+    expect(itemSpaceChoices(items, '5', [])).toEqual(['書房', '主臥', '更衣室'])
+    expect(itemSpaceChoices([...items, { key: '6', space: '更衣室' }], '0', [])).toEqual(['書房', '主臥', '更衣室'])
+  })
+
+  it('leaves out a room only the open item uses, so it stays editable', () => {
+    expect(itemSpaceChoices(items, '4', [])).toEqual(['書房', '主臥'])
   })
 })
 
