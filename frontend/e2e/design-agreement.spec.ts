@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, designAgreementInput, failedApiCalls, openClient, signOnPad, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, failedApiCalls, openClient, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const installments = [
   { name: '設計簽約', percent: 30 },
@@ -28,6 +28,8 @@ test('client signs the design agreement, installments become design fees once, a
     await page.getByLabel('每坪單價').fill('3500')
     await page.getByLabel('加 5% 營業稅').uncheck()
     await expect(page.getByRole('listitem').filter({ hasText: 'NT$ 39,900' })).toHaveCount(1)
+    await page.getByRole('button', { name: '設為 30 天' }).click()
+    await expect(page.getByLabel('有效至（可不填）')).toHaveValue(taipeiDaysFromToday(30))
     await page.getByRole('button', { name: '傳給業主' }).click()
     await skipStudioGateIfShown(page, page.getByRole('region', { name: '業主連結' }))
   })
@@ -46,6 +48,7 @@ test('client signs the design agreement, installments become design fees once, a
 
   await test.step('client reads it and signs by hand', async () => {
     await expect(clientPage.getByText('NT$ 99,750').first()).toBeVisible()
+    await expect(clientPage.getByText(`委託單有效至 ${taipeiDaysFromToday(30).replaceAll('-', '/')}`)).toBeVisible()
     await expect(clientPage.getByText('丈量費')).toHaveCount(0)
     await clientPage.getByLabel('您的姓名').fill('何小姐')
     await signOnPad(clientPage)
@@ -72,8 +75,25 @@ test('client signs the design agreement, installments become design fees once, a
     await page.getByRole('link', { name: /第 1 版/ }).click()
     await page.getByRole('link', { name: '去帳務請款' }).click()
     await expect(page.getByText('設計簽約')).toBeVisible()
+    await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(1)
     const first = (await fees()).find((fee) => fee.name === '設計簽約')
     await apiCall(page, 'POST', `/payments/${first?.id}/request`)
+  })
+
+  await test.step('an extra revision is billed at the agreed price in one tap and can be taken back', async () => {
+    await page.goto(`/cases/${caseId}?tab=payments`)
+    await page.getByRole('button', { name: '加收一次修改 NT$ 3,000' }).click()
+    await expect(page.getByText('已加「超過次數的修改費（第 1 次）」')).toBeVisible()
+    await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(2)
+    await page.getByRole('button', { name: '刪除', exact: true }).last().click()
+    await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(1)
+    expect(await fees()).toHaveLength(4)
+  })
+
+  await test.step('site search finds the agreement', async () => {
+    await page.goto(`/search?q=${encodeURIComponent(`${caseName} 委託單`)}`)
+    await page.getByRole('region', { name: '設計委託單' }).getByRole('link', { name: /第 1 版/ }).click()
+    await expect(page.getByRole('heading', { name: '設計委託單（第 1 版）' })).toBeVisible()
   })
 
   await test.step('a signed new version deducts what was billed', async () => {

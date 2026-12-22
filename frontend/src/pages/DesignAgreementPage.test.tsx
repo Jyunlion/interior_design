@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesignAgreement, DesignAgreementInput } from '../api/types.ts'
@@ -6,7 +6,7 @@ import DesignAgreementPage from './DesignAgreementPage.tsx'
 
 const draft: DesignAgreement = {
   id: 5, caseId: 1, version: 1, latestId: 5, status: 'draft', feeMode: 'area', areaMilli: 28500, unitPrice: 0, lumpSum: 0, taxRate: 0,
-  deliverables: [{ name: '施工圖', count: 1, unit: '套' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '範例條款',
+  deliverables: [{ name: '施工圖', count: 1, unit: '套' }], includedRevisions: 2, extraRevisionFee: 0, expectedDays: 30, terms: '範例條款', validUntil: '', expired: false,
   installments: [{ name: '設計簽約', percent: 30, amount: 0 }, { name: '施工圖交付', percent: 70, amount: 0 }],
   fee: 0, tax: 0, total: 0, billedBefore: 0, createdAt: '2026-12-20T01:00:00Z', updatedAt: '2026-12-20T01:00:00Z', sentAt: null, confirmedAt: null, confirmedBy: '', superseded: false,
 }
@@ -25,6 +25,7 @@ function serve(agreement: DesignAgreement) {
     const sent = { ...agreement, status: 'sent', sentAt: '2026-12-22T01:00:00Z', shareToken: 'tok' }
     const answers: [boolean, unknown][] = [
       [url.endsWith('/send'), sent],
+      [url.endsWith('/valid-until'), { ...agreement, validUntil: '2027-01-21', expired: false }],
       [url.includes('/design-agreements/'), agreement],
       [url.endsWith('/cases/1'), { id: 1, name: '王宅', clientName: '林小姐' }],
       [url.endsWith('/studio'), { name: '木與光設計', phone: '0912345678', bankAccount: '123' }],
@@ -83,6 +84,40 @@ describe('DesignAgreementPage', () => {
     serve({ ...draft, manualFees: [{ name: '丈量費', amount: 3000 }] })
     renderPage()
     expect(await screen.findByText(/帳務已有手動加的：丈量費 NT\$ 3,000/)).toBeInTheDocument()
+  })
+
+  it('saves an optional valid-until date with the draft', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T02:00:00Z') })
+    try {
+      serve({ ...draft, unitPrice: 3500, validUntil: '2026-12-20' })
+      renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: '傳給業主' }))
+      expect(screen.getByLabelText('有效至（可不填）')).toHaveAccessibleDescription('這個日期已經過了，請改日期或清除')
+      expect(sends()).toHaveLength(0)
+      fireEvent.click(screen.getByRole('button', { name: '清除' }))
+      fireEvent.click(screen.getByRole('button', { name: '設為 30 天' }))
+      fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
+      await waitFor(() => expect(sends()).toHaveLength(1))
+      expect(updates().at(-1)?.body).toMatchObject({ validUntil: '2027-01-21' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('extends an expired agreement and reminds with a message that says so', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T02:00:00Z') })
+    try {
+      serve({ ...draft, status: 'sent', total: 50000, sentAt: '2026-12-10T01:00:00Z', shareToken: 'tok', validUntil: '2026-12-20', expired: true })
+      renderPage()
+      const box = await screen.findByRole('region', { name: '委託單有效期限' })
+      expect(box).toHaveTextContent('委託單有效至 2026/12/20已過期')
+      expect(decodeURIComponent(within(box).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')).toContain('已經過期了')
+      fireEvent.click(within(box).getByRole('button', { name: '延長 30 天' }))
+      expect(await within(box).findByText('委託單有效至 2027/01/21')).toBeInTheDocument()
+      expect(updates()).toMatchObject([{ url: '/api/design-agreements/5/valid-until', body: { validUntil: '2027-01-21' } }])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('deletes a draft without saving it again', async () => {

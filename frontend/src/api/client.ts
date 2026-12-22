@@ -164,7 +164,7 @@ import type { CaseHandover, HandoverItem, HandoverItemInput } from './types.ts'
 import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput, measurementOpeningInput } from './inputs.ts'
-import { quoteValidUntilInput } from './inputs.ts'
+import { extraRevisionInput, validUntilInput } from './inputs.ts'
 import type { Material, MaterialInput, SavedMaterial } from './types.ts'
 import { materialInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
@@ -364,7 +364,7 @@ export const api = {
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
-    request<Quote>('PUT', `/quotes/${id}/valid-until`, quoteValidUntilInput({ validUntil })),
+    request<Quote>('PUT', `/quotes/${id}/valid-until`, validUntilInput({ validUntil })),
   recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),
   dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
 
@@ -385,6 +385,8 @@ export const api = {
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
   addDesignFee: (caseId: number, input: MilestoneInput) =>
     request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
+  addExtraRevision: (caseId: number, number: number) =>
+    request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees/extra-revision`, extraRevisionInput({ number })),
   deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
   billAdvances: (caseId: number, input: AdvanceBillInput) => request<PaymentMilestone>('POST', `/cases/${caseId}/advances`, advanceBillInput(input)),
   deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
@@ -502,6 +504,8 @@ export const api = {
     request<DesignAgreement>('PUT', `/design-agreements/${id}`, designAgreementInput(input)),
   deleteDesignAgreement: (id: number) => request<void>('DELETE', `/design-agreements/${id}`),
   sendDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/send`),
+  setDesignAgreementValidUntil: (id: number, validUntil: string) =>
+    request<DesignAgreement>('PUT', `/design-agreements/${id}/valid-until`, validUntilInput({ validUntil })),
   recordDesignAgreementReminder: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/reminded`),
   replyProposal: (token: string, input: ProposalReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/proposal-reply`, proposalReplyInput(input)),

@@ -20,7 +20,10 @@ function statusLabel(agreement: DesignAgreement): string | undefined {
   if (agreement.status === 'confirmed') {
     return '業主已簽名'
   }
-  return agreement.superseded ? '已換新版' : undefined
+  if (agreement.superseded) {
+    return '已換新版'
+  }
+  return agreement.expired ? '已過期' : undefined
 }
 
 function DesignAgreementsTab({ caseData }: { caseData: Case }) {

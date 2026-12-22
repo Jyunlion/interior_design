@@ -77,6 +77,29 @@ describe('WaitingOnClient', () => {
     expect(within(section).getByText('報價有效至 12/31（四）・已過期，業主不能簽').className).toBe('text-danger')
   })
 
+  it('extends an expired design agreement on its own endpoint', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') })
+    const puts: { url: string; body: unknown }[] = []
+    const todo: CaseClientTodo = { kind: 'design_agreement', title: '設計委託單 第 1 版', amount: 99750, dueOn: '2026-12-14', overdue: true, token: 'a', targetId: 61, since: '2026-12-14T02:00:00Z', waitingDays: 1 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        puts.push({ url: String(input), body: JSON.parse(String(init.body)) })
+        return Promise.resolve(new Response(JSON.stringify({ id: 61, validUntil: '2027-01-14', expired: false }), { status: 200 }))
+      }
+      return Promise.resolve(new Response(JSON.stringify([todo]), { status: 200 }))
+    }))
+    try {
+      renderCard()
+      const section = await screen.findByRole('region', { name: /等業主處理/ })
+      expect(within(section).getByText('委託單有效至 12/14（一）・已過期，業主不能簽').className).toBe('text-danger')
+      fireEvent.click(within(section).getByRole('button', { name: '延長 30 天' }))
+      expect(await within(section).findByRole('status')).toHaveTextContent('委託單有效期限已延長到 2027/01/14')
+      expect(puts).toEqual([{ url: '/api/design-agreements/61/valid-until', body: { validUntil: '2027-01-14' } }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('warns about a quote expiring soon and extends it 30 days in one tap', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))

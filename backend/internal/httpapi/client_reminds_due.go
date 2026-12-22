@@ -23,6 +23,8 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoDesignAgreement: true,
 }
 
+var expiringKinds = map[clientTodoKind]bool{todoQuote: true, todoDesignAgreement: true}
+
 func countRemindsDue(todos []clientTodo, today string) (due, drawings int) {
 	day, err := time.Parse(time.DateOnly, today)
 	if err != nil {
@@ -40,11 +42,12 @@ func countRemindsDue(todos []clientTodo, today string) (due, drawings int) {
 }
 
 func canRemindClient(todo clientTodo, today time.Time) bool {
+	if expiringKinds[todo.Kind] && todo.DueOn != "" && (todo.Overdue || expiresWithinDays(todo.DueOn, today)) {
+		return true
+	}
 	switch {
 	case waitReminderKinds[todo.Kind]:
 		return todo.since != nil && taipeiDaysBetween(*todo.since, today) >= clientWaitReminderDays
-	case todo.Kind == todoQuote:
-		return todo.DueOn != "" && (todo.Overdue || quoteExpiresWithin(todo.DueOn, today))
 	case todo.Kind == todoChangeOrder:
 		return todo.Overdue
 	default:
@@ -56,7 +59,7 @@ func remindedRecently(todo clientTodo, today time.Time) bool {
 	return todo.remindedAt != nil && taipeiDaysBetween(*todo.remindedAt, today) < clientRemindAgainDays
 }
 
-func quoteExpiresWithin(validUntil string, today time.Time) bool {
+func expiresWithinDays(validUntil string, today time.Time) bool {
 	until, err := time.Parse(time.DateOnly, validUntil)
 	if err != nil {
 		return false

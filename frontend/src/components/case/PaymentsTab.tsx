@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type For
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
+import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -239,6 +239,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         <DesignFees
           caseData={caseData}
           fees={payments.designFees}
+          extraRevision={payments.extraRevision}
           findOpen={findOpen}
           requesting={requesting}
           onRequest={guardedRequest}
@@ -469,6 +470,7 @@ function NextInstallmentButton({ name, disabled, onClick }: { name: string; disa
 type DesignFeesProps = {
   caseData: Case
   fees: PaymentMilestone[]
+  extraRevision?: ExtraRevision
   findOpen: FindOpen
   requesting: boolean
   onRequest: (id: number) => void
@@ -478,8 +480,10 @@ type DesignFeesProps = {
 
 const designFeeNames = ['丈量費', '設計費訂金', '設計費第二期', '設計費尾款']
 
-function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged, onError }: DesignFeesProps) {
+function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, onRequest, onChanged, onError }: DesignFeesProps) {
   const [adding, setAdding] = useState(false)
+  const [addingRevision, setAddingRevision] = useState(false)
+  const [addedRevision, setAddedRevision] = useState('')
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
 
@@ -493,6 +497,16 @@ function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged
       onError(errorMessage(failure))
       return false
     }
+  }
+
+  async function addRevision({ number, name: revisionName }: ExtraRevision) {
+    setAddingRevision(true)
+    if (await run(() => api.addExtraRevision(caseData.id, number))) {
+      setAddedRevision(revisionName)
+    } else {
+      onChanged()
+    }
+    setAddingRevision(false)
   }
 
   async function handleAdd(event: FormEvent) {
@@ -569,10 +583,30 @@ function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged
               onError={onError}
               requesting={requesting}
               onRequest={() => onRequest(fee.id)}
-              onDelete={() => run(() => api.deleteDesignFee(fee.id))}
+              onDelete={fee.designAgreementId ? undefined : () => run(() => api.deleteDesignFee(fee.id))}
             />
           ))}
         </ol>
+      )}
+      {fees.some((fee) => fee.designAgreementId) && (
+        <p className="hint">
+          委託單的各期不能在這裡刪除或改金額；要改請到<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>改成新版，業主簽名後，還沒請款的各期會換成新版的。
+        </p>
+      )}
+      {extraRevision && (
+        <div className="stack">
+          <button type="button" className="button button--secondary button--block" disabled={addingRevision} onClick={() => void addRevision(extraRevision)}>
+            加收一次修改 {formatMoney(extraRevision.amount)}
+          </button>
+          <p className="hint">
+            委託單包含 {extraRevision.includedRevisions} 次修改，超過的每次加收這個金額{extraRevision.tax > 0 && `（含 5% 營業稅 ${formatMoney(extraRevision.tax)}）`}。
+          </p>
+          {addedRevision && (
+            <p className="muted" role="status">
+              已加「{addedRevision}」，可以請款了；加錯可以刪除。
+            </p>
+          )}
+        </div>
       )}
     </>
   )

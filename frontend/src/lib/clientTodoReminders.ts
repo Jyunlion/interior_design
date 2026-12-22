@@ -16,26 +16,36 @@ import {
 } from './clientReminders.ts'
 import type { MessageCase } from './clientMessages.ts'
 import { handoverReminderMessage } from './handover.ts'
-import { quoteExpiresInDays } from './quoteValidity.ts'
+import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
 
 const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement']
 
-export function quoteExpiresIn(todo: CaseClientTodo, today: string): number | null {
-  return todo.kind === 'quote' && todo.dueOn && !todo.overdue ? quoteExpiresInDays(todo.dueOn, today) : null
+const expiringKinds: ClientTodoKind[] = ['quote', 'design_agreement']
+
+export function todoExpiresIn(todo: CaseClientTodo, today: string): number | null {
+  return expiringKinds.includes(todo.kind) && todo.dueOn && !todo.overdue ? quoteExpiresInDays(todo.dueOn, today) : null
 }
 
-export function canExtendQuote(todo: CaseClientTodo, today: string): boolean {
-  return todo.kind === 'quote' && Boolean(todo.dueOn) && (todo.overdue || quoteExpiresIn(todo, today) !== null)
+export function canExtendTodo(todo: CaseClientTodo, today: string): boolean {
+  return expiringKinds.includes(todo.kind) && Boolean(todo.dueOn) && (todo.overdue || todoExpiresIn(todo, today) !== null)
+}
+
+export async function extendTodo(todo: CaseClientTodo, today: string): Promise<{ validUntil: string; expired: boolean }> {
+  const validUntil = extendedValidUntil(todo.dueOn ?? '', today)
+  return todo.kind === 'design_agreement' ? api.setDesignAgreementValidUntil(todo.targetId, validUntil) : api.setQuoteValidUntil(todo.targetId, validUntil)
 }
 
 export function canRemindTodo(todo: CaseClientTodo, today: string): boolean {
+  if (canExtendTodo(todo, today)) {
+    return true
+  }
   if (waitReminderKinds.includes(todo.kind)) {
     return Boolean(todo.since) && waitedTooLong(todo.waitingDays)
   }
-  return canExtendQuote(todo, today) || (todo.kind === 'change_order' && todo.overdue)
+  return todo.kind === 'change_order' && todo.overdue
 }
 
 export function remindedRecently(todo: CaseClientTodo, today: string): boolean {
@@ -64,7 +74,7 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
     case 'proposal':
       return proposalReminderMessage(caseData, todo.title, link)
     case 'design_agreement':
-      return designAgreementReminderMessage(caseData, todo.amount ?? 0, link)
+      return designAgreementReminderMessage(caseData, { total: todo.amount ?? 0, validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
     case 'change_order':
       return changeOrderReminderMessage(
         caseData,

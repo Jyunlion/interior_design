@@ -42,6 +42,7 @@ type PaymentMilestone struct {
 	RetentionDue    bool   `json:"retentionDue"`
 
 	Kind         MilestoneKind              `json:"kind"`
+	AgreementID  int64                      `json:"designAgreementId,omitempty"`
 	AdvanceItems []domain.SettlementAdvance `json:"advanceItems,omitempty"`
 
 	Trigger *MilestoneTrigger `json:"trigger,omitempty"`
@@ -98,7 +99,7 @@ type RetentionInput struct {
 	RetentionMonths int `json:"retentionMonths"`
 }
 
-const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount, m.last_reminded_at, m.remind_count`
+const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount, m.last_reminded_at, m.remind_count, COALESCE(m.design_agreement_id, 0)`
 
 const milestoneFrom = ` FROM payment_milestones m JOIN cases c ON c.id = m.case_id`
 
@@ -219,7 +220,7 @@ func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentM
 	var requestedAt, paidAt, paidRecordedAt, acceptedAt, withdrawnAt, remindedAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
 		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind, &withdrawnAt, &milestone.WaivedAmount,
-		&remindedAt, &milestone.RemindCount)
+		&remindedAt, &milestone.RemindCount, &milestone.AgreementID)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
