@@ -5,7 +5,7 @@ import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
-import { readinessGapText } from '../../lib/crewReadiness.ts'
+import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { vendorDeliveryMessage } from '../../lib/materialOrders.ts'
@@ -129,7 +129,7 @@ function GapRow({ caseData, gap, startsOn, onChanged }: { caseData: Case; gap: R
 
 function CrewReadinessGaps({ caseData, readiness, crewStatus, onSendToCrew, onChanged }: Props) {
   return (
-    <section className="crew-readiness notice notice--warning stack" aria-label={`${readiness.trade}進場前還缺`}>
+    <section className={`crew-readiness notice stack${startsSoon(readiness.startsOn, todayInTaipei()) ? ' notice--warning' : ''}`} aria-label={`${readiness.trade}進場前還缺`}>
       <strong>進場前還缺 {readiness.gaps.length} 項</strong>
       <ul className="crew-readiness__gaps">
         {readiness.gaps.map((gap) =>

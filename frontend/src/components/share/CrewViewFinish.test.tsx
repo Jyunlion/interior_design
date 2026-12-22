@@ -63,7 +63,12 @@ describe('CrewView finish and claim', () => {
     try {
       stubDone({ ...base, doneAt: '2026-12-13T08:00:00Z', doneBy: '阿明' })
       render(<Harness />)
-      fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+      const early = screen.getByRole('button', { name: '已經做完了？回報完工' })
+      expect(early).toHaveClass('button--quiet')
+      const report = screen.getByRole('button', { name: '回報現場問題' })
+      expect(report.closest('details')).toBeNull()
+      expect(report.compareDocumentPosition(early) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.click(early)
       fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
       expect(screen.getByText('還沒到進場日，確定要回報完工嗎？')).toBeInTheDocument()
       expect(vi.mocked(fetch)).not.toHaveBeenCalled()
@@ -127,6 +132,14 @@ describe('CrewView finish and claim', () => {
     for (const section of later) {
       expect(note.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+  })
+
+  it('puts the drawings of this trade right under the entry confirmation', () => {
+    const drawing = { id: 9, caseId: 1, groupId: 9, title: '配電圖', category: 'drawing' as const, version: 2, contentType: 'image/png', size: 1, note: '', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true, trades: ['水電'] }
+    render(<CrewView token="abc" crew={{ ...base, siteRules: '電梯要鋪保護板', drawings: [drawing] }} address="" onUpdated={vi.fn()} />)
+    const drawings = screen.getByRole('region', { name: '你要看的施工圖' })
+    expect(screen.getByText(/確認可以進場/).compareDocumentPosition(drawings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(drawings.compareDocumentPosition(screen.getByRole('region', { name: '工地須知' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('hides claims when no pay was agreed and nothing was claimed', () => {

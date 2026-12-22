@@ -295,8 +295,10 @@ func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if err := s.photos.Delete(ctx, fileName); err != nil {
-		return fmt.Errorf("delete document file: %w", err)
+	for _, file := range withThumbs([]string{fileName}) {
+		if err := s.photos.Delete(ctx, file); err != nil {
+			return fmt.Errorf("delete document file: %w", err)
+		}
 	}
 	return nil
 }

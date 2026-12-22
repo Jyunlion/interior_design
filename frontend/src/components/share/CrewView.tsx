@@ -8,7 +8,7 @@ import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
-import CrewDrawings from './CrewDrawings.tsx'
+import CrewDrawings, { OwnDrawings } from './CrewDrawings.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
 import { crewReviewState } from '../../lib/crewDoneReview.ts'
@@ -20,7 +20,7 @@ import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
-import CrewIssues from './CrewIssues.tsx'
+import CrewIssues, { CrewIssueEntry } from './CrewIssues.tsx'
 import CrewRequests from './CrewRequests.tsx'
 import CrewMaterials from './CrewMaterials.tsx'
 import CrewSelections from './CrewSelections.tsx'
@@ -117,12 +117,15 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
       </>
     )
   }
+  const working = stage === 'confirmed' && crew.startsOn <= todayInTaipei()
+  const finish = <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={working} onFinished={onFinished} />
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
-      {stage === 'pending' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
-      <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={stage === 'confirmed'} onFinished={onFinished} />
-      {stage === 'confirmed' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
+      {working && finish}
+      <CrewIssueEntry key="issue" token={token} crew={crew} onUpdated={onUpdated} />
+      <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />
+      {!working && finish}
     </section>
   )
 }
@@ -194,6 +197,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
       <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
+      <OwnDrawings token={token} crew={crew} />
       <SiteRules crew={crew} />
       <DesignerNote note={crew.note} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
