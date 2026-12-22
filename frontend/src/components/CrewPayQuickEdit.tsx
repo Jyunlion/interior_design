@@ -6,6 +6,7 @@ import { parseDayRate } from '../lib/crewLabor.ts'
 import { applyLastPay, hasAgreedPay, lastPayHint, lastPayPerDay, type AgreedPayCrew, type PayField } from '../lib/crewPay.ts'
 import AgreedPayConfirm from './AgreedPayConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
+import MoneyReading from './MoneyReading.tsx'
 
 type Props = {
   crew: AgreedPayCrew & Pick<CrewAssignment, 'id' | 'caseId'>
@@ -97,6 +98,7 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
           onChange={(event) => setField({ text: event.target.value, auto: false })}
         />
       </label>
+      <MoneyReading text={field.text} />
       {hint && <p className="muted">{hint.text}</p>}
       <ErrorText message={error} />
       <div className="button-row button-row--split">

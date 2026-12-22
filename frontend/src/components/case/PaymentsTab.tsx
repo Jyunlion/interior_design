@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
-import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { formatDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -21,6 +21,7 @@ import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -145,7 +146,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     for (const draft of drafts) {
       const amount = parseMoney(draft.amount)
       if (!draft.name.trim() || amount === null || amount < 0) {
-        setError('每個節點都要有名稱與整數金額')
+        setError(`每個節點都要有名稱與金額，${moneyExample}`)
         return
       }
       inputs.push({ name: draft.name.trim(), amount, percentMilli: draft.percentMilli })
@@ -389,6 +390,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               >
                 刪除
               </button>
+              <MoneyReading text={draft.amount} />
             </div>
           ))}
           <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
@@ -639,6 +641,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, planD
               <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </label>
           </div>
+          <MoneyReading text={amount} />
           <div className="button-row button-row--split">
             <button type="button" className="button button--secondary" onClick={() => setAdding(false)}>
               取消
@@ -986,7 +989,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
     return null
   }
   return (
-    <div className="row">
+    <div className="row milestone-trigger">
       <span className={trigger.ready ? 'badge badge--attention' : 'muted'}>{triggerSettingLabel(trigger)}</span>
       <button
         type="button"
@@ -1026,7 +1029,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   async function handlePaid() {
     const paidAmount = parseMoney(amount)
     if (paidAmount === null || paidAmount <= 0) {
-      onError('收款金額要是正整數')
+      onError(`收款金額要大於 0，${moneyExample}`)
       return
     }
     const last5 = method === 'transfer' ? accountLast5 : ''
@@ -1452,6 +1455,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 <input className="input" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </label>
             </div>
+            <MoneyReading text={amount} />
             <PaymentMethodFields method={method} accountLast5={accountLast5} onMethod={setMethod} onAccountLast5={setAccountLast5} />
             <label className="field">
               <span>發票／收據號碼（選填）</span>

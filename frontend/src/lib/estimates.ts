@@ -1,6 +1,6 @@
 import type { ClientEstimate, Estimate, EstimateInput, EstimateLevel, EstimateLineBasis, EstimateLineInput, EstimateRange, EstimateSource, EstimateSuggestion, IntakeHouseType } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
-import { formatQuantity, parseMoney, parseQuantity, unbrokenMoney } from './format.ts'
+import { formatQuantity, moneyExample, parseMoney, parseQuantity, unbrokenMoney } from './format.ts'
 import { businessTax } from './tax.ts'
 import { tradeKey } from './tradeKey.ts'
 
@@ -27,7 +27,7 @@ export function levelLabel(level: EstimateLevel): string {
   return estimateLevels.find((option) => option.key === level)?.label ?? ''
 }
 
-export type DraftEstimateLine = { key: number; name: string; included: boolean; low: string; high: string; basis: EstimateLineBasis; cases: number }
+export type DraftEstimateLine = { key: number; name: string; included: boolean; low: string; high: string; kept: EstimateRange; basis: EstimateLineBasis; cases: number }
 
 export type EstimateDraft = {
   area: string
@@ -47,7 +47,7 @@ let lastKey = 0
 
 export function newEstimateLine(name: string, included: boolean): DraftEstimateLine {
   lastKey += 1
-  return { key: lastKey, name: name.trim(), included, low: '', high: '', basis: '', cases: 0 }
+  return { key: lastKey, name: name.trim(), included, low: '', high: '', kept: { low: 0, high: 0 }, basis: '', cases: 0 }
 }
 
 function amountText(amount: number): string {
@@ -55,7 +55,7 @@ function amountText(amount: number): string {
 }
 
 function toDraftLine(line: EstimateLineInput): DraftEstimateLine {
-  return { ...newEstimateLine(line.name, line.included), low: amountText(line.low), high: amountText(line.high), basis: line.basis, cases: line.cases }
+  return { ...newEstimateLine(line.name, line.included), low: amountText(line.low), high: amountText(line.high), kept: { low: line.low, high: line.high }, basis: line.basis, cases: line.cases }
 }
 
 export function toEstimateDraft(estimate: EstimateInput): EstimateDraft {
@@ -86,10 +86,14 @@ export function toEstimateInput(draft: EstimateDraft): EstimateInput {
     houseType: draft.houseType,
     level: draft.level,
     taxRate: draft.taxRate,
-    lines: draft.lines.map(({ name, included, low, high, basis, cases }) => ({ name, included, low: amountOf(low) ?? 0, high: amountOf(high) ?? 0, basis, cases })),
+    lines: draft.lines.map(({ name, included, low, high, kept, basis, cases }) => ({ name, included, low: amountOf(low) ?? kept.low, high: amountOf(high) ?? kept.high, basis, cases })),
     raises: draft.raises,
     lowers: draft.lowers,
   }
+}
+
+export function withoutUnreadable(draft: EstimateDraft): EstimateDraft {
+  return { ...draft, lines: draft.lines.map((line) => ({ ...line, kept: { low: 0, high: 0 } })) }
 }
 
 function isPriced({ low, high }: EstimateRange): boolean {
@@ -137,7 +141,7 @@ function lineProblem(line: DraftEstimateLine): string {
   const low = amountOf(line.low)
   const high = amountOf(line.high)
   if (low === null || high === null) {
-    return `「${line.name}」的金額請填整數`
+    return `「${line.name}」的金額看不懂，${moneyExample}`
   }
   if (low === 0 || high === 0) {
     return `「${line.name}」要填最低和最高金額`
@@ -201,8 +205,9 @@ export function unusedExclusions(lines: Pick<DraftEstimateLine, 'name'>[]): stri
   return excludedPresets.filter((preset) => !lines.some((line) => tradeKey(line.name) === tradeKey(preset)))
 }
 
-function suggested(line: EstimateLineInput | undefined): Pick<DraftEstimateLine, 'low' | 'high' | 'basis' | 'cases'> {
-  return line ? { low: amountText(line.low), high: amountText(line.high), basis: line.basis, cases: line.cases } : { low: '', high: '', basis: '', cases: 0 }
+function suggested(line: EstimateLineInput | undefined): Pick<DraftEstimateLine, 'low' | 'high' | 'kept' | 'basis' | 'cases'> {
+  const { low, high, kept, basis, cases } = line ? toDraftLine(line) : newEstimateLine('', true)
+  return { low, high, kept, basis, cases }
 }
 
 export function suggestedLine(suggestion: EstimateSuggestion | null, name: string): EstimateLineInput | undefined {
@@ -276,7 +281,7 @@ export function estimateMessage(caseData: MessageCase, estimate: Pick<Estimate, 
   return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，大概 ${rangeText(estimate.total)}（${tax}）。這是概算，不是報價；點連結看包含哪些、哪些要另外算：`
 }
 
-export function tidyAmount(text: string): string {
-  const amount = amountOf(text)
-  return amount === null ? text : amountText(amount)
+export function settleAmount(line: DraftEstimateLine, side: 'low' | 'high'): DraftEstimateLine {
+  const amount = amountOf(line[side])
+  return amount === null ? line : { ...line, [side]: amountText(amount), kept: { ...line.kept, [side]: amount } }
 }
