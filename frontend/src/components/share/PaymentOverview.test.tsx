@@ -34,6 +34,16 @@ function definition(container: HTMLElement, term: string): string {
 }
 
 describe('PaymentOverview', () => {
+  it('says how much of the heading total is the separate design fee and advances', () => {
+    const section = (remaining: number) => ({ ...empty, total: remaining, remaining, lines: [{ name: '款', amount: remaining, status: 'pending' as const }] })
+    const { rerender } = render(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: empty }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,527,501，含設計費 NT$ 100,000')).toBeInTheDocument()
+    rerender(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: section(500) }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,528,001，含設計費 NT$ 100,000，含代墊款 NT$ 500')).toBeInTheDocument()
+    rerender(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: empty, advances: empty }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,427,501')).toBeInTheDocument()
+  })
+
   it('leads with what is due now, then shows each total once', () => {
     render(<PaymentOverview money={money} today="2026-12-10" />)
     const card = screen.getByRole('region', { name: '款項' })

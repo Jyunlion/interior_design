@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
+import type { CrewFinishedVisit, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import CrewScheduleView from './CrewScheduleView.tsx'
 
 const lineHint = 'LINE 裡無法直接加入行事曆，請點右上角「⋯」選「以預設瀏覽器開啟」'
@@ -48,6 +48,25 @@ describe('CrewScheduleView', () => {
     fireEvent.click(within(card).getByRole('button', { name: '回報今天出工 3 人' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
     expect(sent).toEqual([{ url: '/api/share/tok/visits/7/labor', body: { name: '阿明', workers: 3 } }])
+  })
+
+  it('keeps finished visits that still need the crew on top, says why in one line and folds the rest', () => {
+    const finished: CrewFinishedVisit[] = [
+      { id: 1, trade: '木作', caseName: '林宅', doneOn: '2026-12-10', crewToken: 'redo', needs: [{ kind: 'rework' }, { kind: 'punch', count: 2 }, { kind: 'content', sections: ['standards', 'drawings'] }, { kind: 'returned', count: 1 }, { kind: 'claim' }] },
+      { id: 2, trade: '木作', caseName: '王宅', doneOn: '2026-12-09', crewToken: 'pay', needs: [{ kind: 'claim' }] },
+      { id: 3, trade: '木作', caseName: '張宅', doneOn: '2026-12-08', crewToken: 'calm' },
+    ]
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿木', visits: [{ ...visit, needs: [{ kind: 'content', sections: ['note'] }] }], finished }} onUpdated={() => {}} />)
+    const urgent = within(screen.getByRole('region', { name: '做完了，還有事要處理' }))
+    expect(urgent.getAllByRole('listitem')).toHaveLength(1)
+    expect(urgent.getByText('設計師請您補做；2 項缺失要改善；設計師改了施工要求、圖面；1 筆請款被退回')).toBeInTheDocument()
+    expect(urgent.getByRole('link', { name: '打開進場連結' })).toHaveAttribute('href', '/s/redo')
+    for (const [title, path] of [['還可以請款', '/s/pay'], ['最近完工', '/s/calm']]) {
+      const fold = screen.getByRole('region', { name: title })
+      expect(fold.querySelector('details')).not.toHaveAttribute('open')
+      expect(fold.querySelector('a')).toHaveAttribute('href', path)
+    }
+    expect(screen.getByText('設計師改了交代事項，請打開進場連結看')).toBeInTheDocument()
   })
 
   it('shows what was already reported today and what the designer set', () => {

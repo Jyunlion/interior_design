@@ -37,7 +37,17 @@ describe('earlyRequestText', () => {
   it('stays quiet once the retention is due, requested or not a retention', () => {
     expect(earlyRequestText({ ...retention, retentionDue: true }, '2027-12-01')).toBe('')
     expect(earlyRequestText({ ...retention, status: 'requested' }, '2026-12-22')).toBe('')
-    expect(earlyRequestText(milestone, '2026-12-22')).toBe('')
+  })
+
+  it('asks to check the work itself when no billing condition is set', () => {
+    const text = '沒有設定請款時機，請先確認「木作完成」到了再請款。'
+    expect(earlyRequestText(milestone, '2026-12-22')).toBe(text)
+    expect(earlyRequestText({ ...milestone, trigger: { kind: '', ready: false } }, '2026-12-22')).toBe(text)
+    expect(earlyRequestText({ ...milestone, kind: 'design', designAgreementId: 5 }, '2026-12-22')).toBe(text)
+    expect(earlyRequestText({ ...milestone, kind: 'design' }, '2026-12-22')).toBe('')
+    expect(earlyRequestText({ ...milestone, kind: 'advance' }, '2026-12-22')).toBe('')
+    expect(earlyRequestText({ ...milestone, status: 'requested' }, '2026-12-22')).toBe('')
+    expect(earlyRequestText({ ...milestone, trigger: { kind: 'accepted', metOn: '2026-12-10', ready: true } }, '2026-12-22')).toBe('')
   })
 })
 

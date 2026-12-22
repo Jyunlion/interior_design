@@ -21,6 +21,7 @@ type designerClientTodo struct {
 	ExtraDays      int        `json:"extraDays,omitempty"`
 	FixedCount     int        `json:"fixedCount,omitempty"`
 	Unsent         bool       `json:"unsent,omitempty"`
+	Edited         bool       `json:"edited,omitempty"`
 }
 
 var todoShareKinds = map[clientTodoKind]store.ShareKind{
@@ -88,7 +89,7 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 
 func designerTodo(todo clientTodo, today time.Time) designerClientTodo {
 	entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
-		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount, Unsent: todo.unsent}
+		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount, Unsent: todo.unsent, Edited: todo.edited}
 	if todo.since != nil {
 		entry.WaitingDays = taipeiDaysBetween(*todo.since, today)
 	}
@@ -113,6 +114,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	for i := range cases {
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		noteUnsentShares(&cases[i].Summary, todos)
+		cases[i].Summary.DrawingsWaiting = countWaitingDrawings(todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
 		reminds := countRemindsDue(withoutBlocked(todos, &cases[i].Summary), today)
 		cases[i].Summary.ClientRemindsDue = reminds.total
@@ -138,8 +140,12 @@ func sentDecisions(todos []clientTodo) []store.OpenDecision {
 
 func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 	for _, todo := range todos {
+		if todo.edited {
+			summary.UnsentEdits++
+			summary.OutletsEdited = summary.OutletsEdited || todo.Kind == todoOutlets
+		}
 		switch {
-		case !todo.unsent:
+		case !todo.unsent && !todo.edited:
 		case todo.Kind == todoDrawing:
 			summary.UnsentDrawingIDs = append(summary.UnsentDrawingIDs, todo.targetID)
 		case todo.Kind == todoSelections:
@@ -150,6 +156,16 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.OtherUnsentShares++
 		}
 	}
+}
+
+func countWaitingDrawings(todos []clientTodo) int {
+	waiting := 0
+	for _, todo := range todos {
+		if todo.Kind == todoDrawing && !todo.unsent {
+			waiting++
+		}
+	}
+	return waiting
 }
 
 func countTodos(todos []clientTodo) (total, overdue int) {

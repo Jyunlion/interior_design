@@ -42,6 +42,9 @@ export async function extendTodo(todo: CaseClientTodo, today: string): Promise<{
 }
 
 export function canRemindTodo(todo: CaseClientTodo, today: string): boolean {
+  if (todo.edited) {
+    return false
+  }
   if (canExtendTodo(todo, today)) {
     return true
   }

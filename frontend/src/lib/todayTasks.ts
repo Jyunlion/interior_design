@@ -6,9 +6,11 @@ import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { addDays, formatDay, formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
+import { unsentDetail, unsentInSummaries, unsentTitle } from './unsentShares.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
+import { billingDuePath } from './billingTrigger.ts'
 import { quotePath } from './quoteLinks.ts'
 import { listPath } from './clientList.ts'
 import { needsPath } from './needs.ts'
@@ -167,6 +169,11 @@ function decisionsToRemind(summary: CaseSummary, today: string): string {
   return summary.selectionRemindsDue && !readinessCovers(summary, 'selections') ? dueDecisionText(summary.selectionDecisions, today) : ''
 }
 
+function drawingsWaitingText(drawings: CaseCount[]): string {
+  const waiting = drawings.reduce((sum, { c }) => sum + (c.summary.drawingsWaiting ?? 0), 0)
+  return waiting > total(drawings) ? `・共 ${waiting} 份在等業主` : ''
+}
+
 export function drawingRemindCount(summary: CaseSummary): number {
   return Math.max(0, (summary.drawingRemindsDue ?? 0) - (summary.drawingRemindsBlocking ?? 0))
 }
@@ -308,7 +315,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   drawingUpdates: '圖面或施工內容改了，師傅還沒看過',
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
   crewResults: '業主已回覆，還沒告訴師傅',
-  unsentShares: '連結做好了，還沒傳給業主',
+  unsentShares: '連結或修改還沒傳給業主',
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒開變更單',
   changeDrafts: '變更單草稿還沒傳給業主',
@@ -317,7 +324,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewReadiness: '進場前還缺東西',
   warrantyCheckin: '保固快到期',
   remind: '該提醒業主',
-  drawings: '圖面等業主確認',
+  drawings: '圖面該提醒業主確認',
   crewClaims: '師傅請款待核對',
   unpaidLabor: '點工還沒記工資',
   feedback: '驗收滿 7 天還沒留回饋',
@@ -346,7 +353,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
 
 const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal'>, string> = {
   crewIssuesWaiting: '件',
@@ -435,6 +442,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.materialOrdersOverdue, '材料逾期未到', '項'],
         [summary.materialOrdersLate, '材料到貨晚於進場', '項'],
       ])
+    case 'unsentShares':
+      return unsentTitle(unsentInSummaries([summary]))
     case 'feedback':
       return focusLabels.feedback
     case 'designSteps':
@@ -589,7 +598,7 @@ export function todayTasks(
       key: 'billing',
       label: `可以請款 ${total(billing)} 期`,
       detail: caseNames(billing.map((entry) => entry.c)),
-      to: only ? `/cases/${only.id}?tab=payments` : '/money',
+      to: only ? billingDuePath(only.id) : '/money',
     })
   }
   if (due.length > 0) {
@@ -614,6 +623,12 @@ export function todayTasks(
     if (counted.length > 0) {
       tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${focusUnits[key]}`))
     }
+  }
+  const unsent = countsBy(cases, focusCounts.unsentShares)
+  if (unsent.length > 0) {
+    const summaries = unsent.map(({ c }) => c.summary)
+    const detail = unsentDetail(summaries)
+    tasks.push(caseTask('unsentShares', unsent, unsentTitle(unsentInSummaries(summaries)), detail && `・${detail}`))
   }
   const unseen = countsBy(cases, unseenCrewCount)
   if (unseen.length > 0) {
@@ -660,7 +675,7 @@ export function todayTasks(
   }
   const drawings = countsBy(cases, drawingRemindCount)
   if (drawings.length > 0) {
-    tasks.push(caseTask('drawings', drawings, `${focusLabels.drawings} ${total(drawings)} 份`))
+    tasks.push(caseTask('drawings', drawings, `${focusLabels.drawings} ${total(drawings)} 份`, drawingsWaitingText(drawings)))
   }
   const designSteps = countsBy(cases, designStepsDueCount)
   if (designSteps.length > 0) {

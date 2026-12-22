@@ -59,6 +59,7 @@ type clientTodo struct {
 	extraDays   int
 	fixedCount  int
 	unsent      bool
+	edited      bool
 	hidden      bool
 }
 

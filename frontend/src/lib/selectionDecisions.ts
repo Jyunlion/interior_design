@@ -7,6 +7,14 @@ export function datedDecisions(decisions: OpenDecision[] = []): OpenDecision[] {
   return decisions.filter((decision) => decision.by)
 }
 
+export function undatedDecisionsText(decisions: OpenDecision[] = []): string {
+  const undated = decisions.filter((decision) => !decision.by)
+  if (undated.length === 0 || undated.length === decisions.length) {
+    return ''
+  }
+  return `另外 ${undated.length} 項沒寫決定期限：${undated.map(selectionTitle).join('、')}`
+}
+
 export function dueDecisions(decisions: OpenDecision[] | undefined, today: string): OpenDecision[] {
   return datedDecisions(decisions).filter((decision) => decision.by <= addDays(today, soonDays))
 }

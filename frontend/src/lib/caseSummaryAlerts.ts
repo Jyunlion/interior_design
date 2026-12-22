@@ -1,5 +1,6 @@
 import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
+import { billingDuePath } from './billingTrigger.ts'
 import type { CaseAlert } from './caseAlerts.ts'
 import type { CaseTabKey, QuoteView } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -17,6 +18,7 @@ import { dueSelectionTitle } from './selectionOrders.ts'
 import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
 import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
+import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 
 type AlertSource = (caseData: Case, today: string) => CaseAlert[]
@@ -47,14 +49,14 @@ function countedAlert(focus: TodayFocus, extra: Partial<CaseAlert> = {}): AlertS
     }))
 }
 
-function billingReadyAlert({ summary }: Case): CaseAlert[] {
+function billingReadyAlert({ id, summary }: Case): CaseAlert[] {
   const retention = summary.retentionDue ?? 0
   const count = (summary.billingReady ?? 0) + retention
   return onlyWhen(count, () => ({
     key: 'billingReady',
     title: count === retention ? `保留款可以請款了 ${count} 筆` : `可以請款 ${count} 期`,
     note: count > retention && retention > 0 ? `含保留款 ${retention} 筆` : undefined,
-    opens: { tab: 'payments' },
+    opens: { to: billingDuePath(id) },
     like: 'billing',
     money: true,
   }))
@@ -291,13 +293,14 @@ function waitingClientAlert(focus: TodayFocus): AlertSource {
 
 function waitingClientRow(summary: CaseSummary): CaseAlert {
   const waiting = clientTodosWaiting(summary)
-  const unsent = summary.unsentShares ?? 0
+  const unsent = unsentInSummaries([summary])
+  const unsentNotes = unsentParts(unsent)
   const reminds = remindCount(summary) + drawingRemindCount(summary)
   const overdue = summary.overdueClientTodos ?? 0
   return {
     key: 'waitingClient',
-    title: waiting > 0 || unsent === 0 ? `等業主處理 ${Math.max(waiting, reminds)} 件` : `連結還沒傳給業主 ${unsent} 份`,
-    note: [reminds > 0 && `該提醒 ${reminds} 件`, waiting > 0 && unsent > 0 && `${unsent} 份連結還沒傳`].filter(Boolean).join('・') || undefined,
+    title: waiting > 0 || unsentNotes.length === 0 ? `等業主處理 ${Math.max(waiting, reminds)} 件` : unsentTitle(unsent),
+    note: [reminds > 0 && `該提醒 ${reminds} 件`, ...(waiting > 0 ? unsentNotes : [])].filter(Boolean).join('・') || undefined,
     opens: { section: waitingClientAnchor },
     overdue: overdue > 0,
     timing: overdue > 0 ? `${overdue} 件逾期` : undefined,

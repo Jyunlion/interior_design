@@ -118,6 +118,15 @@ function contentLines(change: CrewContentChange): string[] {
   return changeSections(change).flatMap(({ key, name, lines }) => (key === 'note' && change.note?.after ? [`${name}：${shortened(`「${change.note.after}」`)}`] : lines.map((line) => `${name}：${shortened(line)}`)))
 }
 
+export function changesBeyondNote(change: CrewContentChange, note: string): ChangeSection[] {
+  const written = note.replace(/\s+/g, ' ')
+  const unmentioned = ({ note: instruction, ...rest }: CrewContentChange): CrewContentChange =>
+    instruction && contentLines({ note: instruction }).every((line) => written.includes(line)) ? rest : { ...rest, note: instruction }
+  return changeSections(unmentioned(change))
+    .map((section) => ({ ...section, lines: section.lines.filter((line) => !written.includes(`${section.name}：${shortened(line)}`)) }))
+    .filter(({ lines }) => lines.length > 0)
+}
+
 const reworkIntro = '完工後有修改，麻煩回來補做：'
 const reworkRest = '・其他修改請看連結'
 

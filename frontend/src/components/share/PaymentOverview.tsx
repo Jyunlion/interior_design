@@ -221,7 +221,14 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
 function moneySummary(money: ShareMoney): string {
   const others = money.designFees.remaining + money.advances.remaining
   const remaining = others + (money.contractReady ? money.construction.remaining : 0)
-  return remaining > 0 ? `尚未付 ${formatMoney(remaining)}` : ''
+  if (remaining === 0) {
+    return ''
+  }
+  const included = [
+    { name: '設計費', amount: money.designFees.remaining },
+    { name: '代墊款', amount: money.advances.remaining },
+  ].filter(({ amount }) => amount > 0 && amount < remaining)
+  return [`尚未付 ${formatMoney(remaining)}`, ...included.map(({ name, amount }) => `含${name} ${formatMoney(amount)}`)].join('，')
 }
 
 const noTokens: ReadonlySet<string> = new Set()

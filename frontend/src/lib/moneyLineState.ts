@@ -166,6 +166,15 @@ export function agreedBreakdowns(lines: AgreedLine[]): string[] {
   return lines.map((line, index) => agreedBreakdown(line, shares[index]))
 }
 
+export function signedChangesText({ planned, lines, signedChanges = 0 }: ShareInstallments, quoteTotal: number): string {
+  const sum = lines.reduce((total, line) => total + line.amount, 0)
+  if (planned || signedChanges === 0 || sum - quoteTotal !== signedChanges) {
+    return ''
+  }
+  const change = signedChanges > 0 ? `＋已簽的變更單 ${formatMoney(signedChanges)}` : `－已簽的變更單減少 ${formatMoney(-signedChanges)}`
+  return `各期合計 ${formatMoney(sum)}＝這份報價 ${formatMoney(quoteTotal)}${change}`
+}
+
 export function installmentSummary(plan: ShareInstallments): string {
   if (plan.planned) {
     return `共 ${plan.lines.length} 期，合計 ${formatMoney(plan.lines.reduce((sum, line) => sum + line.amount, 0))}`

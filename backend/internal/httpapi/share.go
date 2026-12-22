@@ -701,6 +701,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.SelectionsToOrder = nil
 	summary.SelectionDecisions = nil
 	summary.UnsentShares = 0
+	summary.UnsentEdits = 0
+	summary.UnsentSharesBlocking = 0
 	summary.NeedsToReview = 0
 	summary.OutletsToReview = 0
 	summary.OutletRemindsDue = 0
@@ -719,6 +721,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0
 	summary.MaterialOrdersBlocking = 0
+	summary.DrawingsWaiting = 0
 	summary.DrawingRemindsDue = 0
 	summary.DrawingRemindsBlocking = 0
 	summary.SelectionRemindsDue = 0

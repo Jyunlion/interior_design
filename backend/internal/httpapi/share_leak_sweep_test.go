@@ -78,6 +78,7 @@ const (
 	canaryCrewCHandoff  leakCanary = "crew C handoff note"
 	canaryOtherHandoff  leakCanary = "other case handoff note"
 	canaryCrewCRework   leakCanary = "crew C rework note"
+	canaryCrewARework   leakCanary = "crew A rework note"
 	canaryLibraryVendor leakCanary = "library material vendor"
 	canaryLibraryPhone  leakCanary = "library material vendor contact"
 	canaryLibraryPrice  leakCanary = "library material price"
@@ -168,7 +169,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAIssue, canaryCrewBIssue, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
-			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
+			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryCrewARework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
 			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB, canaryStandardA, canaryStandardB, canaryRoom,
 		},
@@ -194,6 +195,7 @@ type leakSweepSeed struct {
 	crewBVisit          int64
 	crewADayLabor       int64
 	crewCVisit          int64
+	crewAFinished       int64
 	handoffPhoto        int64
 	reworkPhoto         int64
 	proposalPhoto       int64
@@ -270,8 +272,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY",
-			canaryCrewCRework: "CREWCREWORKCANARY",
-			canaryProposal:    "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
+			canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
+			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
 			canaryNeed: "NEEDCANARY", canaryNeedSource: "NEEDSOURCECANARY",
 			canaryOutlet: "OUTLETCANARY", canaryOutletNote: "OUTLETNOTECANARY",
@@ -414,6 +416,11 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var crewADayLabor store.CrewAssignment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "泥作", CrewName: "甲師傅", StartsOn: "2026-11-30", EndsOn: "2026-12-03", DayRate: canaryAmount(value(canaryCrewADayRate))}, http.StatusCreated, &crewADayLabor)
 	seed.crewADayLabor, seed.crewCVisit = crewADayLabor.ID, crewC.ID
+	seed.crewAFinished = tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", CrewName: "甲師傅", StartsOn: "2026-11-28", EndsOn: "2026-11-29"})
+	finishedToken := tc.assignmentLink(seed.crewAFinished)
+	seed.tokens[finishedToken] = store.ShareCrew
+	tc.anonymous().do(http.MethodPost, "/api/share/"+finishedToken+"/done", map[string]any{"name": "甲師傅"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", seed.crewAFinished), store.CrewReworkInput{Note: value(canaryCrewARework)}, http.StatusOK, nil)
 
 	outlet := tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
 	paint := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})
@@ -698,6 +705,9 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		confirmPath := fmt.Sprintf("%s/visits/%d/confirm", base, seed.crewAVisit)
 		var page crewScheduleView
 		client.do(http.MethodGet, base, nil, http.StatusOK, &page)
+		if finished := page.Schedule.Finished; len(finished) != 1 || finished[0].ID != seed.crewAFinished || finished[0].Needs[0].Kind != store.CrewNeedsRework {
+			t.Fatalf("my schedule must list only this crew's own unfinished business: %+v", finished)
+		}
 		visits := page.Schedule.Visits
 		visit := visits[slices.IndexFunc(visits, func(visit store.CrewScheduleVisit) bool { return visit.ID == seed.crewAVisit })]
 		var confirmed json.RawMessage
