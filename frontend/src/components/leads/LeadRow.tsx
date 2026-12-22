@@ -122,6 +122,11 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
           <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
           {answered && meeting === 'none' && <FirstMeetingLink intake={answered} />}
           {answered && (
+            <Link className="button button--secondary button--small" to={`/cases/new?intake=${lead.id}&then=estimate`} aria-label={`建案抓概算：${title}`}>
+              建案抓概算
+            </Link>
+          )}
+          {answered && (
             <button type="button" className="button button--secondary button--small" aria-label={`${meeting === 'none' ? '約好了' : '改見面時間'}：${title}`} onClick={() => setArranging(true)}>
               {meeting === 'none' ? '約好了' : '改見面時間'}
             </button>

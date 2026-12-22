@@ -50,6 +50,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareHandover:        {title: "交屋點交清單", description: "打開逐項點收，完成後線上簽名。"},
 	store.ShareProposal:        {title: "設計提案", description: "打開查看設計方案，選出喜歡的並留言。"},
 	store.ShareDesignAgreement: {title: "設計委託單", description: "打開查看委託內容，有疑問可以先提問，確認後線上簽名。"},
+	store.ShareEstimate:        {title: "裝修概算", description: "打開查看大概的費用範圍。這是概算，不是報價。"},
 	store.ShareClientIntake:    {title: "裝修需求調查", description: "打開填寫裝修需求，幾分鐘就能完成。"},
 }
 

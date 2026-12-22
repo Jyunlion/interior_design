@@ -736,7 +736,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate'
 
 export type PeerCase = {
   case: Case
@@ -846,6 +846,7 @@ export type ShareView = {
   meeting?: MeetingNote
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
+  estimate?: ShareEstimate
   separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
   crew?: ShareCrew
@@ -2286,6 +2287,7 @@ export type LeadStep =
   | 'intake_waiting'
   | 'intake_submitted'
   | 'case_created'
+  | 'estimate_sent'
   | 'measured'
   | 'agreement_sent'
   | 'agreement_signed'
@@ -2298,6 +2300,8 @@ export type LeadActionKind =
   | 'remind_intake'
   | 'create_case'
   | 'measure'
+  | 'edit_estimate'
+  | 'open_estimate'
   | 'start_agreement'
   | 'edit_agreement'
   | 'open_agreement'
@@ -2325,6 +2329,7 @@ export type Lead = {
   expired?: boolean
   budget?: number
   budgetText?: string
+  estimate?: EstimateRange
   action: { kind: LeadActionKind; targetId?: number }
   reminder?: CaseClientTodo
   lastRemindedAt?: string
@@ -3153,3 +3158,57 @@ export type DesignStepInput = { name: string; dueOn: string; kind: DesignStepKin
 export type DesignStepUpdateInput = { name: string; dueOn: string; shiftLater: boolean }
 
 export type DesignStepsDoneInput = { stepIds: number[]; done: boolean }
+
+export type EstimateLevel = 'basic' | 'standard' | 'premium'
+
+export type EstimateRange = { low: number; high: number }
+
+export type EstimateLineBasis = '' | 'cases' | 'remembered' | 'manual'
+
+export type EstimateLineInput = { name: string; included: boolean; low: number; high: number; basis: EstimateLineBasis; cases: number }
+
+export type EstimateInput = {
+  areaMilli: number
+  houseType: IntakeHouseType
+  level: EstimateLevel
+  taxRate: number
+  lines: EstimateLineInput[]
+  raises: string
+  lowers: string
+}
+
+export type Estimate = EstimateInput & {
+  id: number
+  caseId: number
+  version: number
+  status: 'draft' | 'sent'
+  subtotal: EstimateRange
+  tax: EstimateRange
+  total: EstimateRange
+  createdAt: string
+  updatedAt: string
+  sentAt: string | null
+  superseded: boolean
+  latestId: number
+  shareToken?: string
+}
+
+export type CaseEstimates = { budget: number; budgetText: string; estimates: Estimate[] }
+
+export type EstimateSource = { cases: number; sameHouseType: boolean; missingArea: number; needed: number; from: string; to: string }
+
+export type EstimateSuggestion = { source: EstimateSource; lines: EstimateLineInput[]; raises: string; lowers: string }
+
+export type ClientEstimate = Pick<EstimateInput, 'areaMilli' | 'houseType' | 'level' | 'taxRate' | 'raises' | 'lowers'> &
+  Pick<Estimate, 'subtotal' | 'tax' | 'total'> & {
+    included: ({ name: string } & EstimateRange)[]
+    excluded: string[]
+  }
+
+export type ShareEstimate = ClientEstimate & {
+  version: number
+  sentAt: string | null
+  quoteSent: boolean
+  latestVersion: number
+  latestToken?: string
+}

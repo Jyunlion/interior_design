@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CreateQuoteInput, Measurement, Quote, QuoteSource } from '../../api/types.ts'
+import { api, errorMessage, estimatesApi } from '../../api/client.ts'
+import type { Case, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
+import { estimatePath, rangeText } from '../../lib/estimates.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
@@ -13,11 +14,16 @@ import StatusBadge from '../StatusBadge.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
+function estimateSummary({ version, total, taxRate }: Estimate): string {
+  return `第 ${version} 版・${total.high > 0 ? `${rangeText(total)}${taxRate > 0 ? '（含稅）' : '（未稅）'}` : '還沒填金額'}`
+}
+
 function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
   const [spaces, setSpaces] = useState<Measurement[] | null>(null)
   const [unsavedSpaces, setUnsavedSpaces] = useState(false)
+  const [estimate, setEstimate] = useState<Estimate | null>(null)
   const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
 
@@ -35,6 +41,10 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
         setUnsavedSpaces(local !== null && !matchesSaved(local.drafts, saved))
       })
       .catch(() => setSpaces([]))
+    estimatesApi
+      .list(caseData.id)
+      .then((listed) => setEstimate(listed.estimates?.[0] ?? null))
+      .catch(() => setEstimate(null))
   }, [caseData.id])
 
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
@@ -52,6 +62,14 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
+        <span className="group__main">
+          <span className="group__title">概算{estimate && <> <StatusBadge status={estimate.status} label={estimate.status === 'sent' ? '已傳給業主' : undefined} /></>}</span>
+          <span className="muted">{estimate ? estimateSummary(estimate) : '第一次見面先給價格範圍，不是報價'}</span>
+          {estimate?.status === 'sent' && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
       <Link className="group__link measure-link" to={`/cases/${caseData.id}/measurements`}>
         <span className="group__main">
           <span className="group__title">丈量尺寸</span>

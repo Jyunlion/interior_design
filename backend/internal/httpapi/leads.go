@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -21,6 +22,7 @@ const (
 	leadIntakeWaiting   leadStep = "intake_waiting"
 	leadIntakeSubmitted leadStep = "intake_submitted"
 	leadCaseCreated     leadStep = "case_created"
+	leadEstimateSent    leadStep = "estimate_sent"
 	leadMeasured        leadStep = "measured"
 	leadAgreementSent   leadStep = "agreement_sent"
 	leadAgreementSigned leadStep = "agreement_signed"
@@ -43,6 +45,8 @@ const (
 	leadRemindIntake   leadActionKind = "remind_intake"
 	leadCreateCase     leadActionKind = "create_case"
 	leadMeasure        leadActionKind = "measure"
+	leadEditEstimate   leadActionKind = "edit_estimate"
+	leadOpenEstimate   leadActionKind = "open_estimate"
 	leadStartAgreement leadActionKind = "start_agreement"
 	leadEditAgreement  leadActionKind = "edit_agreement"
 	leadOpenAgreement  leadActionKind = "open_agreement"
@@ -75,6 +79,8 @@ type lead struct {
 	Budget     int64          `json:"budget,omitempty"`
 	BudgetText string         `json:"budgetText,omitempty"`
 	Action     leadAction     `json:"action"`
+
+	Estimate *domain.EstimateRange `json:"estimate,omitempty"`
 
 	Reminder        *designerClientTodo    `json:"reminder,omitempty"`
 	LastRemindedAt  *time.Time             `json:"lastRemindedAt,omitempty"`
@@ -220,9 +226,14 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 		IdleDays: idleDays(c.MovedAt, c.MovedOn, today), NextAppointment: c.NextAppointment,
 		planned: c.NextDesignStepOn >= today.Format(time.DateOnly),
 	}
-	step, waiting := caseLeadStep(c, today.Format(time.DateOnly))
+	if c.Estimate != nil {
+		result.Estimate = &domain.EstimateRange{Low: c.Estimate.Low, High: c.Estimate.High}
+	}
+	step, waiting := caseLeadStep(c, today)
 	result.Step = step
-	if waiting == nil {
+	if step == leadEstimateSent && clientReadsEstimate(c, today) {
+		result.WaitingFor, result.Action = leadWaitsForClient, leadAction{Kind: leadOpenEstimate, TargetID: c.Estimate.ID}
+	} else if waiting == nil {
 		result.WaitingFor, result.Action = leadWaitsForDesigner, designerLeadAction(c, step)
 	} else {
 		result = result.waitingOnClient(*waiting, today)
@@ -236,7 +247,12 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	return result.ranked(result.Reminder != nil, today)
 }
 
-func caseLeadStep(c store.CaseLead, today string) (leadStep, *clientTodo) {
+func clientReadsEstimate(c store.CaseLead, today time.Time) bool {
+	return c.Estimate != nil && c.DraftEstimateID == 0 && taipeiDaysBetween(c.Estimate.SentAt, today) < clientWaitReminderDays
+}
+
+func caseLeadStep(c store.CaseLead, day time.Time) (leadStep, *clientTodo) {
+	today := day.Format(time.DateOnly)
 	if c.OpenQuote != nil {
 		if sent := lastTodo(quoteTodos(today, []store.Quote{*c.OpenQuote})); sent != nil {
 			return leadQuoteSent, sent
@@ -253,6 +269,9 @@ func caseLeadStep(c store.CaseLead, today string) (leadStep, *clientTodo) {
 	}
 	if len(c.Agreements) > 0 {
 		return leadAgreementSigned, nil
+	}
+	if c.Estimate != nil && (!c.Measured || clientReadsEstimate(c, day)) {
+		return leadEstimateSent, nil
 	}
 	if c.Measured {
 		return leadMeasured, nil
@@ -288,6 +307,9 @@ func designerLeadAction(c store.CaseLead, step leadStep) leadAction {
 	}
 	if c.DraftAgreementID != 0 {
 		return leadAction{Kind: leadEditAgreement, TargetID: c.DraftAgreementID}
+	}
+	if c.DraftEstimateID != 0 {
+		return leadAction{Kind: leadEditEstimate}
 	}
 	if step == leadMeasured {
 		return leadAction{Kind: leadStartAgreement}

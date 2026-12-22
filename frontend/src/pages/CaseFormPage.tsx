@@ -12,6 +12,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
+import { estimatePath } from '../lib/estimates.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
@@ -76,6 +77,7 @@ function CaseFormPage() {
   const intakeParam = searchParams.get('intake')
   const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
+  const estimateNext = id === null && searchParams.get('then') === 'estimate'
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
   const [intakeReferenceCount, setIntakeReferenceCount] = useState(0)
   const [intakeMeeting, setIntakeMeeting] = useState('')
@@ -205,6 +207,10 @@ function CaseFormPage() {
             : await api.createCase(input)
       if (invoiceInfoChanged) {
         await api.setCaseInvoiceInfo(saved.id, normalizeInvoiceInfo(invoiceInfo))
+      }
+      if (estimateNext) {
+        navigate(estimatePath(saved.id), { replace: true, state: { startEstimate: true } })
+        return
       }
       navigate(`/cases/${saved.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
     } catch (failure) {

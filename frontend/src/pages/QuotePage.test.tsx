@@ -525,7 +525,7 @@ describe('QuotePage case hint', () => {
     await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
     release()
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
-    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/client-requests', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/payments'])
+    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/client-requests', '/api/cases/7/estimates', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/payments'])
     expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
   })
 

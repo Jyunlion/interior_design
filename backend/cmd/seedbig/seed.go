@@ -197,7 +197,7 @@ var seedStatements = []string{
 	        CASE WHEN n % 4 >= 2 THEN '0933' || lpad(n::text, 6, '0') ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN '新北市某路 ' || n || ' 號' ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN 25 ELSE 0 END, CASE WHEN n % 4 >= 2 THEN 1500000 ELSE 0 END,
-	        CASE WHEN n % 4 >= 2 THEN '電梯大樓' ELSE '' END, CASE WHEN n % 4 >= 2 THEN '客廳,主臥' ELSE '' END, '',
+	        CASE WHEN n % 4 >= 2 THEN 'resale' ELSE '' END, CASE WHEN n % 4 >= 2 THEN '客廳,主臥' ELSE '' END, '',
 	        to_char(:day::date - n, 'YYYY-MM-DD') || 'T01:00:00Z',
 	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
 	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
@@ -263,6 +263,15 @@ var seedStatements = []string{
 
 	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
 	 SELECT md5('design-agreement-' || a.id), a.case_id, 'design_agreement', a.id, a.created_at FROM design_agreements a`,
+
+	`INSERT INTO case_estimates (case_id, version, status, area_milli, house_type, level, lines, raises, lowers, low_total, high_total, created_at, updated_at, sent_at)
+	 SELECT c.id, 1, 'sent', 28500, 'resale', 'standard',
+	        '[{"name":"水電","included":true,"low":310000,"high":400000,"basis":"manual","cases":0},{"name":"木作","included":true,"low":400000,"high":550000,"basis":"manual","cases":0},{"name":"冷氣","included":false,"low":0,"high":0,"basis":"","cases":0}]',
+	        '增加訂製櫃體', '保留還能用的地板', 710000, 950000, c.created_at, c.created_at, c.created_at
+	 FROM cases c WHERE c.archived_at IS NULL`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('estimate-' || e.id), e.case_id, 'estimate', e.id, e.created_at FROM case_estimates e`,
 
 	`INSERT INTO change_orders (case_id, number, title, reason, status, created_at)
 	 SELECT c.id, 5 + k, '現場追加 ' || k, '現場問題', 'draft', :now
