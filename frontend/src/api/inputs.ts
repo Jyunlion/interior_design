@@ -213,3 +213,13 @@ import type { EstimateInput, EstimateLineInput } from './types.ts'
 const estimateLineInput = only<EstimateLineInput>({ name: true, included: true, low: true, high: true, basis: true, cases: true })
 const estimateFields = only<EstimateInput>({ areaMilli: true, houseType: true, level: true, taxRate: true, lines: true, raises: true, lowers: true })
 export const estimateInput = (input: EstimateInput) => estimateFields({ ...input, lines: input.lines.map(estimateLineInput) })
+import type { ConfirmNeedsInput, NeedAdditionInput, NeedInput, NeedNoteInput, NeedsInput, NeedStatusInput } from './types.ts'
+export const needInput = only<NeedInput>({ space: true, text: true, priority: true, sourceKey: true })
+const needsFields = only<NeedsInput>({ needs: true })
+export const needsInput = (input: NeedsInput) => needsFields({ needs: input.needs.map(needInput) })
+export const needStatusInput = only<NeedStatusInput>({ status: true, reason: true })
+const needNoteInput = only<NeedNoteInput>({ id: true, note: true })
+const needAdditionInput = only<NeedAdditionInput>({ space: true, text: true, priority: true })
+const confirmNeedsFields = only<ConfirmNeedsInput>({ name: true, seen: true, notes: true, added: true })
+export const confirmNeedsInput = (input: ConfirmNeedsInput) =>
+  confirmNeedsFields({ ...input, notes: input.notes.map(needNoteInput), added: input.added.map(needAdditionInput) })

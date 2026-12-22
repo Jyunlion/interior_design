@@ -8,6 +8,7 @@ import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskSummary } from './delayRisk.ts'
 import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
+import { needsPath } from './needs.ts'
 import { permitNotice } from './permit.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 import { addDays, formatDay } from './schedule.ts'
@@ -106,7 +107,7 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
     .map(([label, count, tab]) => ({ key: `clientRequests-${tab}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
 }
 
-function clientReplyAlerts({ summary }: Case): CaseAlert[] {
+function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
   const transfers = summary.pendingTransferReports ?? 0
   return [
     ...onlyWhen(transfers, () => ({
@@ -123,6 +124,13 @@ function clientReplyAlerts({ summary }: Case): CaseAlert[] {
       opens: { tab: 'schedule' },
       like: 'clientReplies',
       timing: '等你回覆',
+    })),
+    ...onlyWhen(summary.needsToReview, () => ({
+      key: 'needsToReview',
+      title: `業主補充了需求清單 ${summary.needsToReview} 項`,
+      opens: { to: needsPath(id) },
+      like: 'clientReplies',
+      timing: '等你看過',
     })),
   ]
 }

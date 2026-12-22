@@ -40,6 +40,9 @@ type CaseRecords struct {
 	DesignSteps      []DesignStep      `json:"designSteps"`
 	Estimates        []Estimate        `json:"estimates"`
 
+	Needs             []Need             `json:"needs"`
+	NeedConfirmations []NeedConfirmation `json:"needConfirmations"`
+
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
 	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
 
@@ -83,8 +86,11 @@ type caseRecordSets struct {
 	designAgreements byCase[DesignAgreement]
 	designSteps      byCase[DesignStep]
 	estimates        byCase[Estimate]
-	crewPhotoItems   byCase[CaseCrewPhotoItem]
-	drawingViews     byCase[CrewDrawingView]
+
+	needs             byCase[Need]
+	needConfirmations byCase[NeedConfirmation]
+	crewPhotoItems    byCase[CaseCrewPhotoItem]
+	drawingViews      byCase[CrewDrawingView]
 
 	selectionTakeBacks byCase[SelectionTakeBack]
 }
@@ -163,6 +169,8 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.designAgreements, err = s.listDesignAgreements(ctx, scope); return err },
 		func() (err error) { sets.designSteps, err = s.listDesignSteps(ctx, scope); return err },
 		func() (err error) { sets.estimates, err = s.listEstimates(ctx, scope); return err },
+		func() (err error) { sets.needs, err = s.listNeeds(ctx, scope); return err },
+		func() (err error) { sets.needConfirmations, err = s.listNeedConfirmations(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
 		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
 		func() (err error) { sets.selectionTakeBacks, err = s.listSelectionTakeBacks(ctx, scope); return err },
@@ -213,8 +221,11 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		DesignAgreements: sets.designAgreements.of(caseID),
 		DesignSteps:      sets.designSteps.of(caseID),
 		Estimates:        sets.estimates.of(caseID),
-		CrewPhotoItems:   sets.crewPhotoItems.of(caseID),
-		DrawingViews:     sets.drawingViews.of(caseID),
+
+		Needs:             sets.needs.of(caseID),
+		NeedConfirmations: sets.needConfirmations.of(caseID),
+		CrewPhotoItems:    sets.crewPhotoItems.of(caseID),
+		DrawingViews:      sets.drawingViews.of(caseID),
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 	}

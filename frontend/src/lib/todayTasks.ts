@@ -10,6 +10,7 @@ import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
 import { quotePath } from './quoteLinks.ts'
+import { needsPath } from './needs.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -97,7 +98,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.pendingTransferReports ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0)
+  return (summary.pendingTransferReports ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -154,11 +155,14 @@ function unpaidLaborPath(c: Case): string {
   return c.summary.unpaidLabor === 1 && c.summary.unpaidLaborScheduleId ? `${path}#${scheduleAnchor(c.summary.unpaidLaborScheduleId)}` : path
 }
 
-function clientReplyTab(summary: CaseSummary): string {
+function clientReplyPath({ id, summary }: Case): string {
   if (summary.pendingTransferReports) {
-    return 'payments'
+    return `/cases/${id}?tab=payments`
   }
-  return summary.appointmentRequests ? 'schedule' : openRequestTab(summary)
+  if (summary.appointmentRequests) {
+    return `/cases/${id}?tab=schedule`
+  }
+  return summary.needsToReview && !summary.openClientRequests ? needsPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
 }
 
 function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
@@ -184,7 +188,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewClaims: (c) => `/cases/${c.id}?tab=expenses#${crewClaimsAnchor}`,
   unpaidLabor: unpaidLaborPath,
   feedback: (c) => `/cases/${c.id}?tab=punch#${caseFeedbackAnchor}`,
-  clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
+  clientReplies: clientReplyPath,
   clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
   materialOrders: (c) => `/cases/${c.id}?tab=selections#${materialOrdersAnchor}`,
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
@@ -307,6 +311,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.pendingTransferReports, '業主已回報匯款', '筆'],
         [summary.openClientRequests, '業主提問或調整', '項'],
         [summary.appointmentRequests, '業主想改到場時間', '個'],
+        [summary.needsToReview, '需求清單的補充', '項'],
       ])
     case 'materialOrders':
       return joinCounts([

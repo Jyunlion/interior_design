@@ -120,6 +120,7 @@ type CaseSummary struct {
 	SelectionsToRedo  int     `json:"selectionsToRedo,omitempty"`
 	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int     `json:"unsentShares,omitempty"`
+	NeedsToReview     int     `json:"needsToReview,omitempty"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes,omitempty"`
 
@@ -383,6 +384,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = cases.id AND mn.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(*) FROM design_agreements da WHERE da.case_id = cases.id AND da.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(*) FROM design_proposals dp WHERE dp.case_id = cases.id AND dp.confirmed_at IS NOT NULL) +
+	(SELECT COUNT(*) FROM client_need_confirmations nc WHERE nc.case_id = cases.id) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),

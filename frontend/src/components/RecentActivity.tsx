@@ -8,6 +8,7 @@ import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatDateTime } from '../lib/format.ts'
+import { needsPath } from '../lib/needs.ts'
 import { groupActivities, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
@@ -44,6 +45,7 @@ const verbs: Record<ActivityKind, string> = {
   proposal_replied: '回覆了提案',
   design_agreement_signed: '簽了',
   selection_taken_back: '收回了',
+  needs_confirmed: '確認了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -77,6 +79,7 @@ const tabs: Record<ActivityKind, string> = {
   proposal_replied: 'proposals',
   design_agreement_signed: 'design-agreement',
   selection_taken_back: 'selections',
+  needs_confirmed: '',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -91,6 +94,9 @@ function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'intake_submitted') {
     return `/intakes?open=${activity.intakeId}`
+  }
+  if (activity.kind === 'needs_confirmed') {
+    return needsPath(activity.caseId)
   }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)

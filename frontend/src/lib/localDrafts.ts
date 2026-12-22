@@ -1,7 +1,9 @@
-import type { MaterialInput, Measurement, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, Measurement, NeedAdditionInput, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
+import type { NeedReply } from './needReply.ts'
+import { needPriorities } from './needs.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
 
@@ -235,4 +237,27 @@ export function saveLocalMeasurements(caseId: number, saved: Measurement[], draf
 
 export function clearLocalMeasurements(caseId: number): void {
   clear(measurementKey(caseId))
+}
+
+function needReplyKey(token: string): string {
+  return `needReply:${token}`
+}
+
+function isNeedAddition(value: unknown): value is NeedAdditionInput {
+  return isFields(value) && typeof value.space === 'string' && typeof value.text === 'string' && needPriorities.some(({ key }) => key === value.priority)
+}
+
+export function loadLocalNeedReply(token: string): NeedReply | null {
+  return load<NeedReply>(
+    needReplyKey(token),
+    (v) => isFields(v.notes) && Object.values(v.notes).every((note) => typeof note === 'string') && Array.isArray(v.added) && v.added.every(isNeedAddition) && isNeedAddition(v.draft),
+  )
+}
+
+export function saveLocalNeedReply(token: string, reply: NeedReply): void {
+  if (reply.added.length === 0 && !reply.draft.text && Object.keys(reply.notes).length === 0) {
+    clear(needReplyKey(token))
+    return
+  }
+  store(needReplyKey(token), reply)
 }

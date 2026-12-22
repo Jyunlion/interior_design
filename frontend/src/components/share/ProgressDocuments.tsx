@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { shareProgressSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, Quote, ShareAgreedProposal, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
+import type { ChangeOrder, Quote, ShareAgreedProposal, ShareConfirmedNeeds, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
@@ -20,6 +20,7 @@ function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareVie
 }
 
 type DocumentListProps = {
+  needs?: ShareConfirmedNeeds
   designAgreement?: ShareSignedDesignAgreement
   proposals?: ShareAgreedProposal[]
   quote: Quote | null
@@ -27,8 +28,8 @@ type DocumentListProps = {
   onOpen: (document: OpenedDocument) => void
 }
 
-export function ClientDocumentList({ designAgreement, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
-  const hasDesign = proposals.length > 0 || Boolean(designAgreement)
+export function ClientDocumentList({ needs, designAgreement, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
+  const hasDesign = proposals.length > 0 || Boolean(designAgreement) || Boolean(needs)
   if (!hasDesign && !quote && changeOrders.length === 0) {
     return null
   }
@@ -36,6 +37,19 @@ export function ClientDocumentList({ designAgreement, proposals = [], quote, cha
     <>
       <h2 id={clientDocumentListId}>{hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'}</h2>
       <ul className="group">
+        {needs && (
+          <li>
+            <Link className="group__link" to={`/s/${needs.token}`}>
+              <span className="group__main">
+                <span className="group__title">{needs.title}</span>
+                <span className="muted">{formatDate(needs.confirmedAt)} 確認</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        )}
         {designAgreement && (
           <li>
             <Link className="group__link" to={`/s/${designAgreement.token}`}>
