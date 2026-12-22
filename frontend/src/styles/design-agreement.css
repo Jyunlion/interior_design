@@ -1,0 +1,58 @@
+.agreement-fee {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.agreement-fee > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.agreement-fee dd {
+  margin-left: auto;
+}
+
+.agreement-fee__total {
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+  font-weight: 700;
+}
+
+.agreement-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agreement-line {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 3.5rem 3.5rem auto;
+}
+
+.agreement-line--installment {
+  grid-template-columns: minmax(0, 1fr) 3.5rem auto;
+}
+
+.agreement-line .input {
+  min-width: 0;
+  padding: 10px 8px;
+}
+
+.agreement-line .button {
+  min-width: 44px;
+  padding: 0 8px;
+}
+
+.agreement-line__amount {
+  grid-column: 1 / -1;
+  margin: 0;
+}

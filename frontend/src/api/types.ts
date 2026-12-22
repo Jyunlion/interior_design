@@ -609,7 +609,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement'
 
 export type PeerCase = {
   case: Case
@@ -626,7 +626,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -696,6 +696,7 @@ export type ShareView = {
     acceptedAt?: string | null
     acceptedBy?: string
     proposals?: ShareAgreedProposal[]
+    designAgreement?: ShareSignedDesignAgreement
   }
   handover?: Handover
   acceptance?: {
@@ -709,6 +710,7 @@ export type ShareView = {
   document?: CaseDocument
   meeting?: MeetingNote
   proposal?: ShareProposal
+  designAgreement?: ShareDesignAgreement
   crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
@@ -1043,7 +1045,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
 
 export type Activity = {
   kind: ActivityKind
@@ -2594,3 +2596,52 @@ export type ShareAgreedProposal = { id: number; title: string; confirmedAt: stri
 export type ProposalReactionInput = { itemId: number; reaction: ProposalReaction }
 
 export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }
+
+export type DesignFeeMode = 'area' | 'lump'
+
+export type DesignDeliverable = { name: string; count: number; unit: string }
+
+export type DesignInstallmentInput = { name: string; percent: number }
+
+export type DesignInstallment = DesignInstallmentInput & { amount: number }
+
+export type DesignAgreementInput = {
+  feeMode: DesignFeeMode
+  areaMilli: number
+  unitPrice: number
+  lumpSum: number
+  taxRate: number
+  deliverables: DesignDeliverable[]
+  includedRevisions: number
+  extraRevisionFee: number
+  expectedDays: number
+  terms: string
+  installments: DesignInstallmentInput[]
+}
+
+export type DesignAgreement = Omit<DesignAgreementInput, 'installments'> & {
+  id: number
+  caseId: number
+  version: number
+  status: 'draft' | 'sent' | 'confirmed'
+  installments: DesignInstallment[]
+  fee: number
+  tax: number
+  total: number
+  billedBefore: number
+  createdAt: string
+  updatedAt: string
+  sentAt: string | null
+  confirmedAt: string | null
+  confirmedBy: string
+  superseded: boolean
+  shareToken?: string
+  latestId?: number
+  manualFees?: { name: string; amount: number }[]
+  lastRemindedAt?: string
+  remindCount?: number
+}
+
+export type ShareDesignAgreement = DesignAgreement & { latestVersion: number; latestSigned: boolean; latestToken?: string }
+
+export type ShareSignedDesignAgreement = { version: number; total: number; confirmedAt: string; token: string }

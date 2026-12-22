@@ -67,6 +67,26 @@ export async function seedConfirmedQuote(page: Page, caseName: string, items: Se
   return caseId
 }
 
+export const designAgreementInput = {
+  feeMode: 'area',
+  areaMilli: 28500,
+  unitPrice: 3500,
+  lumpSum: 0,
+  taxRate: 5,
+  deliverables: [
+    { name: '平面配置圖', count: 1, unit: '張' },
+    { name: '3D 透視圖（客廳、餐廳、主臥）', count: 3, unit: '張' },
+  ],
+  includedRevisions: 2,
+  extraRevisionFee: 3000,
+  expectedDays: 30,
+  terms: '工程施工另外報價與簽約。',
+  installments: [
+    { name: '設計簽約', percent: 30 },
+    { name: '施工圖交付', percent: 70 },
+  ],
+}
+
 export function taipeiToday(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
 }

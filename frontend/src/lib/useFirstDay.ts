@@ -10,8 +10,10 @@ async function noQuoteYet(cases: Case[]): Promise<boolean> {
     const archived = await api.listCases(true)
     return archived.length === 0
   }
-  const quoteLists = await Promise.all(cases.map((c) => api.listQuotes(c.id)))
-  return quoteLists.every((quotes) => quotes.length === 0)
+  const paperwork = await Promise.all(
+    cases.flatMap((c) => [api.listQuotes(c.id), api.listDesignAgreements(c.id).catch(() => [])]),
+  )
+  return paperwork.every((documents) => documents.length === 0)
 }
 
 export function useFirstDay(cases: Case[] | null, enabled: boolean): FirstDayState {

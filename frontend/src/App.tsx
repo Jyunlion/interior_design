@@ -31,6 +31,7 @@ const SettlementPage = lazyPage(() => import('./pages/SettlementPage.tsx'))
 const MeasurementsPage = lazyPage(() => import('./pages/MeasurementsPage.tsx'))
 const QuotePage = lazyPage(() => import('./pages/QuotePage.tsx'))
 const ProposalPage = lazyPage(() => import('./pages/ProposalPage.tsx'))
+const DesignAgreementPage = lazyPage(() => import('./pages/DesignAgreementPage.tsx'))
 const SiteLogFormPage = lazyPage(() => import('./pages/SiteLogFormPage.tsx'))
 const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
@@ -39,7 +40,7 @@ const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
 const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -73,6 +74,7 @@ function App() {
             <Route path="/cases/:caseId/measurements" element={<MeasurementsPage />} />
             <Route path="/quotes/:quoteId" element={<QuotePage />} />
             <Route path="/proposals/:proposalId" element={<ProposalPage />} />
+            <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />
             <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/money" element={<ReceivablesPage />} />

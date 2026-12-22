@@ -34,6 +34,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_insurance: '填了',
   crew_rework_done: '回報',
   proposal_replied: '回覆了提案',
+  design_agreement_signed: '簽了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -63,6 +64,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_insurance: '',
   crew_rework_done: 'schedule',
   proposal_replied: 'proposals',
+  design_agreement_signed: 'design-agreement',
 }
 
 function activityPath(activity: Activity): string {

@@ -41,6 +41,8 @@ import type {
   LinkOpen,
   MeetingInput,
   MeetingNote,
+  DesignAgreement,
+  DesignAgreementInput,
   Proposal,
   ProposalInput,
   ProposalReplyInput,
@@ -163,7 +165,7 @@ import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionsReminder } from './types.ts'
-import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -485,6 +487,14 @@ export const api = {
   sendProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/send`),
   reviseProposal: (id: number) => request<Proposal>('POST', `/proposals/${id}/revise`),
   recordProposalReminder: (id: number) => request<Proposal>('POST', `/proposals/${id}/reminded`),
+  listDesignAgreements: (caseId: number) => request<DesignAgreement[]>('GET', `/cases/${caseId}/design-agreements`),
+  startDesignAgreement: (caseId: number) => request<DesignAgreement>('POST', `/cases/${caseId}/design-agreements`),
+  getDesignAgreement: (id: number) => request<DesignAgreement>('GET', `/design-agreements/${id}`),
+  updateDesignAgreement: (id: number, input: DesignAgreementInput) =>
+    request<DesignAgreement>('PUT', `/design-agreements/${id}`, designAgreementInput(input)),
+  deleteDesignAgreement: (id: number) => request<void>('DELETE', `/design-agreements/${id}`),
+  sendDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/send`),
+  recordDesignAgreementReminder: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/reminded`),
   replyProposal: (token: string, input: ProposalReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/proposal-reply`, proposalReplyInput(input)),
   listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
@@ -758,7 +768,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover' | 'design_agreement'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

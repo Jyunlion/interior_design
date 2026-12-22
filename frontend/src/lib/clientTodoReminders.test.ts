@@ -37,3 +37,14 @@ describe('drawing approval reminders', () => {
     expect(message).toContain('/s/d')
   })
 })
+
+describe('design agreement reminders', () => {
+  const agreement: CaseClientTodo = { kind: 'design_agreement', title: '設計委託單 第 1 版', amount: 99750, overdue: false, token: 'a', targetId: 61, since: '2026-12-11T02:00:00Z', waitingDays: 4 }
+
+  it('waits 3 days, then asks for the signature with the total and link', () => {
+    expect(remindersDue([agreement, { ...agreement, targetId: 62, waitingDays: 2 }], today).map((todo) => todo.targetId)).toEqual([61])
+    const message = todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, agreement)
+    expect(message).toContain('設計費共 NT$ 99,750')
+    expect(message).toContain('/s/a')
+  })
+})

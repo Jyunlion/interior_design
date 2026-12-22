@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DocumentsTab from '../components/case/DocumentsTab.tsx'
+import DesignAgreementsTab from '../components/case/DesignAgreementsTab.tsx'
 import ProposalsTab from '../components/case/ProposalsTab.tsx'
 import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
@@ -258,7 +259,7 @@ function CaseDetailPage() {
       <div className="case-tab-panel">
         {tab === 'quotes' && (
           <>
-            <div className="segmented" role="group" aria-label="報價與提案">
+            <div className="segmented" role="group" aria-label="報價、設計委託與提案">
               {quoteViews.map((v) => (
                 <button
                   key={v.key}
@@ -271,7 +272,9 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {quoteView === 'quotes' ? <QuotesTab caseData={caseData} /> : <ProposalsTab caseData={caseData} />}
+            {quoteView === 'quotes' && <QuotesTab caseData={caseData} />}
+            {quoteView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} />}
+            {quoteView === 'proposals' && <ProposalsTab caseData={caseData} />}
           </>
         )}
         {tab === 'changes' && (

@@ -91,7 +91,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
       )}
       <PaymentOverview money={progress.money} listedTokens={todoTokens} />
-      <ClientDocumentList proposals={progress.proposals ?? []} quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
+      <ClientDocumentList designAgreement={progress.designAgreement} proposals={progress.proposals ?? []} quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
         <>
           <h2>已確認的選材</h2>

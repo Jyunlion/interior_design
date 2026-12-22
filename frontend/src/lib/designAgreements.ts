@@ -1,0 +1,195 @@
+import type { DesignAgreement, DesignAgreementInput, DesignFeeMode, DesignInstallment } from '../api/types.ts'
+import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
+import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
+import { quoteAmounts } from './tax.ts'
+
+export const maxDeliverables = 15
+export const maxInstallments = 8
+
+const maxAreaMilli = 10_000_000
+const maxUnitPrice = 1_000_000
+const maxLumpSum = 1_000_000_000
+const maxCount = 999
+
+const deliverablePresets = [
+  { name: '平面配置圖', unit: '張' },
+  { name: '3D 透視圖', unit: '張' },
+  { name: '施工圖', unit: '套' },
+  { name: '水電燈具圖', unit: '張' },
+  { name: '材料板', unit: '份' },
+  { name: '工地訪視', unit: '次' },
+] as const
+
+export type DraftDeliverable = { key: number; name: string; count: string; unit: string }
+
+export type DraftInstallment = { key: number; name: string; percent: string }
+
+export type DesignAgreementDraft = {
+  feeMode: DesignFeeMode
+  area: string
+  unitPrice: string
+  lumpSum: string
+  taxRate: number
+  deliverables: DraftDeliverable[]
+  includedRevisions: string
+  extraRevisionFee: string
+  expectedDays: string
+  terms: string
+  installments: DraftInstallment[]
+}
+
+export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'installments'
+
+export type AgreementProblem = { field: AgreementField; message: string }
+
+let lastKey = 0
+
+function nextKey(): number {
+  lastKey += 1
+  return lastKey
+}
+
+export function newDeliverable(name = '', unit = ''): DraftDeliverable {
+  return { key: nextKey(), name, count: '1', unit }
+}
+
+export function unusedDeliverables(lines: Pick<DraftDeliverable, 'name'>[]): { label: string; name: string; unit: string }[] {
+  const unused = deliverablePresets.filter((preset) => !lines.some((line) => line.name.trim() === preset.name))
+  return [...unused.map((preset) => ({ ...preset, label: preset.name })), { label: '其他', name: '', unit: '' }]
+}
+
+export function newInstallment(percent: number): DraftInstallment {
+  return { key: nextKey(), name: '', percent: percent > 0 ? String(percent) : '' }
+}
+
+function numberText(value: number): string {
+  return value > 0 ? String(value) : ''
+}
+
+export function toAgreementDraft(agreement: DesignAgreement): DesignAgreementDraft {
+  return {
+    feeMode: agreement.feeMode,
+    area: agreement.areaMilli > 0 ? formatQuantity(agreement.areaMilli) : '',
+    unitPrice: numberText(agreement.unitPrice),
+    lumpSum: numberText(agreement.lumpSum),
+    taxRate: agreement.taxRate,
+    deliverables: agreement.deliverables.map((line) => ({ key: nextKey(), name: line.name, count: numberText(line.count), unit: line.unit })),
+    includedRevisions: String(agreement.includedRevisions),
+    extraRevisionFee: numberText(agreement.extraRevisionFee),
+    expectedDays: numberText(agreement.expectedDays),
+    terms: agreement.terms,
+    installments: agreement.installments.map((line) => ({ key: nextKey(), name: line.name, percent: numberText(line.percent) })),
+  }
+}
+
+function within(value: number | null, highest: number): number | null {
+  return value !== null && value >= 0 && value <= highest ? value : null
+}
+
+function optionalNumber(text: string, highest: number): number | null {
+  return text.trim() === '' ? 0 : within(parseMoney(text), highest)
+}
+
+function areaOf(text: string): number | null {
+  return text.trim() === '' ? 0 : within(parseQuantity(text), maxAreaMilli)
+}
+
+export function toAgreementInput(draft: DesignAgreementDraft): DesignAgreementInput {
+  return {
+    feeMode: draft.feeMode,
+    areaMilli: areaOf(draft.area) ?? 0,
+    unitPrice: optionalNumber(draft.unitPrice, maxUnitPrice) ?? 0,
+    lumpSum: optionalNumber(draft.lumpSum, maxLumpSum) ?? 0,
+    taxRate: draft.taxRate,
+    deliverables: draft.deliverables.map(({ name, count, unit }) => ({ name, count: optionalNumber(count, maxCount) ?? 0, unit })),
+    includedRevisions: optionalNumber(draft.includedRevisions, maxCount) ?? 0,
+    extraRevisionFee: optionalNumber(draft.extraRevisionFee, maxUnitPrice) ?? 0,
+    expectedDays: optionalNumber(draft.expectedDays, maxCount) ?? 0,
+    terms: draft.terms,
+    installments: draft.installments.map(({ name, percent }) => ({ name, percent: optionalNumber(percent, 100) ?? 0 })),
+  }
+}
+
+type FeeInput = Pick<DesignAgreementInput, 'feeMode' | 'areaMilli' | 'unitPrice' | 'lumpSum' | 'taxRate' | 'installments'>
+
+export function agreementAmounts(input: FeeInput): { fee: number; tax: number; total: number; installments: DesignInstallment[] } {
+  const fee = input.feeMode === 'area' ? lineAmount(input.areaMilli, input.unitPrice) : input.lumpSum
+  const { tax, total } = quoteAmounts(fee, 0, input.taxRate)
+  const amounts = splitByPercents(total, input.installments)
+  return { fee, tax, total, installments: input.installments.map((line, index) => ({ ...line, amount: amounts[index].amount })) }
+}
+
+export function percentLeft(installments: Pick<DraftInstallment, 'percent'>[]): number {
+  return 100 - installments.reduce((sum, line) => sum + (optionalNumber(line.percent, 100) ?? 0), 0)
+}
+
+export function previewAgreement(agreement: DesignAgreement, draft: DesignAgreementDraft): DesignAgreement {
+  const input = toAgreementInput(draft)
+  const amounts = agreementAmounts(input)
+  const installments =
+    percentLeft(draft.installments) === 0 ? amounts.installments : amounts.installments.map((line) => ({ ...line, amount: amountOfPercent(amounts.total, line.percent) }))
+  return { ...agreement, ...input, ...amounts, installments }
+}
+
+function feeProblem(draft: DesignAgreementDraft): AgreementProblem | null {
+  if (draft.feeMode === 'lump') {
+    return optionalNumber(draft.lumpSum, maxLumpSum) ? null : { field: 'lumpSum', message: '請填設計費總價（整數）' }
+  }
+  if (!areaOf(draft.area)) {
+    return { field: 'area', message: '請填坪數，例如 28.5' }
+  }
+  return optionalNumber(draft.unitPrice, maxUnitPrice) ? null : { field: 'unitPrice', message: '請填每坪單價（整數）' }
+}
+
+function deliverablesProblem(lines: DraftDeliverable[]): AgreementProblem | null {
+  if (lines.length === 0) {
+    return { field: 'deliverables', message: '至少列一項交付項目' }
+  }
+  const index = lines.findIndex((line) => !line.name.trim() || !optionalNumber(line.count, maxCount))
+  return index < 0 ? null : { field: 'deliverables', message: `第 ${index + 1} 項要填名稱和數量，不需要就刪除` }
+}
+
+function installmentsProblem(input: DesignAgreementInput, draft: DesignAgreementDraft): AgreementProblem | null {
+  if (draft.installments.length === 0) {
+    return { field: 'installments', message: '至少列一期付款' }
+  }
+  const nameless = draft.installments.findIndex((line) => !line.name.trim())
+  if (nameless >= 0) {
+    return { field: 'installments', message: `第 ${nameless + 1} 期要填名稱` }
+  }
+  const left = percentLeft(draft.installments)
+  if (left !== 0) {
+    return { field: 'installments', message: `各期加起來要 100%，現在是 ${100 - left}%` }
+  }
+  const empty = agreementAmounts(input).installments.findIndex((line) => line.amount <= 0)
+  return empty < 0 ? null : { field: 'installments', message: `第 ${empty + 1} 期金額是 0，請調整比例或刪除` }
+}
+
+export function agreementProblem(draft: DesignAgreementDraft): AgreementProblem | null {
+  const counts: [AgreementField, number | null, string][] = [
+    ['includedRevisions', optionalNumber(draft.includedRevisions, maxCount), '請填 0 到 999 的整數'],
+    ['extraRevisionFee', optionalNumber(draft.extraRevisionFee, maxUnitPrice), '請填整數金額'],
+    ['expectedDays', optionalNumber(draft.expectedDays, maxCount), '請填 0 到 999 的整數'],
+  ]
+  const wrong = counts.find(([, value]) => value === null)
+  return (
+    feeProblem(draft) ??
+    deliverablesProblem(draft.deliverables) ??
+    (wrong ? { field: wrong[0], message: wrong[2] } : null) ??
+    installmentsProblem(toAgreementInput(draft), draft)
+  )
+}
+
+export function revisionText(agreement: Pick<DesignAgreementInput, 'includedRevisions' | 'extraRevisionFee' | 'taxRate'>): string {
+  const included = agreement.includedRevisions > 0 ? `包含 ${agreement.includedRevisions} 次` : '不含修改'
+  const extra =
+    agreement.extraRevisionFee > 0 ? `每多一次 ${formatMoney(agreement.extraRevisionFee)}${agreement.taxRate > 0 ? `，另加 ${agreement.taxRate}% 營業稅` : ''}` : '再多的次數另行討論'
+  return `${included}；${extra}`
+}
+
+export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAgreement, 'version' | 'total' | 'tax' | 'taxRate'>): string {
+  const ready = agreement.version > 1 ? `設計委託單更新成第 ${agreement.version} 版了` : '設計委託單整理好了'
+  const tax = agreement.tax > 0 ? `（含 ${agreement.taxRate}% 營業稅 ${formatMoney(agreement.tax)}）` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
+}

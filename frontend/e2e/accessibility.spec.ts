@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { apiCall, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -72,9 +72,16 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   const { token: acceptanceToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/acceptance-link`)
   const { token: intakeToken } = await apiCall<Link>(page, 'POST', '/client-intakes', { label: `陳小姐${suffix}`, note: '' })
 
+  const agreement = await apiCall<Id>(page, 'POST', `/cases/${caseId}/design-agreements`)
+  await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, designAgreementInput)
+  await test.step('design agreement draft', async () => {
+    await designer.open('設計委託單編輯', `/design-agreements/${agreement.id}`)
+  })
+  const { shareToken: agreementToken } = await apiCall<Shared>(page, 'POST', `/design-agreements/${agreement.id}/send`)
+
   await test.step('designer pages', async () => {
     await designer.open('首頁', '/')
-    for (const tab of ['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
+    for (const tab of ['quotes', 'design-agreement', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }
     await designer.open('新增案件', '/cases/new')
@@ -96,6 +103,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
 
   await test.step('share pages', async () => {
     await openShared('變更單分享頁', orderToken)
+    await openShared('設計委託單分享頁', agreementToken)
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')
