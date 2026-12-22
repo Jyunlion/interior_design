@@ -59,7 +59,7 @@ type Selection struct {
 }
 
 func (s Selection) priceUnsigned() bool {
-	return s.PriceDelta != nil && *s.PriceDelta != 0 && s.ChangeOrderStatus != ChangeOrderApproved
+	return s.PriceDelta != nil && *s.PriceDelta != 0 && s.ChangeOrderStatus != ChangeOrderApproved && !s.PriceSettled
 }
 
 func SelectionsForClient(selections []Selection) []Selection {
