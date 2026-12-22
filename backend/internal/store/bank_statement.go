@@ -43,6 +43,18 @@ type BankMatchLine struct {
 	Suggestion   *BankMatchCandidate      `json:"suggestion"`
 	NameMatch    bool                     `json:"nameMatch"`
 	Alternatives []BankMatchCandidate     `json:"alternatives"`
+	Recorded     *RecordedPayment         `json:"recorded"`
+}
+
+type RecordedPayment struct {
+	CaseID     int64  `json:"caseId"`
+	CaseName   string `json:"caseName"`
+	ClientName string `json:"clientName"`
+	Name       string `json:"name"`
+
+	paidOn string
+	amount int64
+	tail   string
 }
 
 type BankStatementMatch struct {
@@ -77,11 +89,18 @@ func (s *Store) MatchBankStatement(ctx context.Context, input BankStatementInput
 			CaseID: c.CaseID, ClientName: c.ClientName, CaseName: c.CaseName, Reported: c.Kind != BankMatchMilestone,
 		}
 	}
-	for i, match := range domain.MatchDeposits(statement.Deposits, pool, recorded) {
+	records := make([]domain.RecordedDeposit, len(recorded))
+	for i, r := range recorded {
+		records[i] = domain.RecordedDeposit{Date: r.paidOn, Amount: r.amount, Tail: r.tail, ClientName: r.ClientName, CaseName: r.CaseName}
+	}
+	for i, match := range domain.MatchDeposits(statement.Deposits, pool, records) {
 		line := BankMatchLine{BankDeposit: statement.Deposits[i], Confidence: match.Confidence, NameMatch: match.NameMatch, Alternatives: []BankMatchCandidate{}}
 		if match.Candidate >= 0 {
 			suggestion := candidates[match.Candidate]
 			line.Suggestion = &suggestion
+		}
+		if match.Recorded != nil {
+			line.Recorded = &recorded[*match.Recorded]
 		}
 		for _, j := range match.Alternatives {
 			line.Alternatives = append(line.Alternatives, candidates[j])
@@ -184,7 +203,7 @@ func (s *Store) pendingReportCandidates(ctx context.Context, caseTails map[int64
 	return candidates, nil
 }
 
-func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDeposit) ([]domain.RecordedDeposit, error) {
+func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDeposit) ([]RecordedPayment, error) {
 	dates := make([]string, len(deposits))
 	for i, d := range deposits {
 		dates[i] = d.Date
@@ -195,21 +214,23 @@ func (s *Store) recordedDeposits(ctx context.Context, deposits []domain.BankDepo
 		return nil, fmt.Errorf("recorded deposits range: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT paid_at, amount, account_last5 FROM milestone_payments WHERE paid_at >= ? AND paid_at < ? ORDER BY paid_at, id`,
+		`SELECT p.paid_at, p.amount, p.account_last5, m.case_id, c.name, c.client_name, m.name
+		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
+		 WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at, p.id`,
 		dates[0], last.AddDate(0, 0, 1).Format(time.DateOnly))
 	if err != nil {
 		return nil, fmt.Errorf("list recorded deposits: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	recorded := []domain.RecordedDeposit{}
+	recorded := []RecordedPayment{}
 	for rows.Next() {
 		var paidAt string
-		var r domain.RecordedDeposit
-		if err := rows.Scan(&paidAt, &r.Amount, &r.Tail); err != nil {
+		var r RecordedPayment
+		if err := rows.Scan(&paidAt, &r.amount, &r.tail, &r.CaseID, &r.CaseName, &r.ClientName, &r.Name); err != nil {
 			return nil, fmt.Errorf("scan recorded deposit: %w", err)
 		}
 		if parsed, err := time.Parse(time.RFC3339, paidAt); err == nil {
-			r.Date = parsed.In(domain.Taipei).Format(time.DateOnly)
+			r.paidOn = parsed.In(domain.Taipei).Format(time.DateOnly)
 		}
 		recorded = append(recorded, r)
 	}

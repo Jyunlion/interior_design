@@ -59,6 +59,20 @@ func TestExpenseStatementMatchesRecordedExpensesAndUnpaidPayables(t *testing.T) 
 	}
 }
 
+func TestExpenseStatementListsThePayeeNamedInTheMemoFirst(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 16, 2, 0, 0, 0, time.UTC)
+	caseID := tc.newCase("王宅")
+	closer := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-16", Payee: "大華木作", Trade: "木作", Amount: 35000})
+	named := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-02", Payee: "阿明水電", Trade: "水電", Amount: 35000})
+	line := tc.matchExpenseStatement("2026/12/16 跨行轉出 35,000 1,315,000 非常非常非常長的銀行摘要文字會被截短顯示所以姓名要從整列原文找才行 網路銀行約定轉帳交易序號 阿明水電").Lines[0]
+	if line.Status != domain.ExpensePossible || len(line.Possible) != 2 || line.Possible[0].ID != named.ID || line.Possible[1].ID != closer.ID {
+		t.Fatalf("line = %+v", line)
+	}
+}
+
 func TestExpenseStatementRejectsEmptyAndOversizedText(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
