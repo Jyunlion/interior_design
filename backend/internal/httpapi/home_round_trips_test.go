@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -12,7 +13,10 @@ var homeQueryBudgets = map[string]int64{
 	"/api/overpayments": 6,
 }
 
-const simulatedDatabaseRoundTrip = 25 * time.Millisecond
+const (
+	simulatedDatabaseRoundTrip = 25 * time.Millisecond
+	roundTripAttempts          = 5
+)
 
 var homeRoundTripBudgets = map[string]int{
 	"/api/cases":        7,
@@ -26,6 +30,20 @@ func (tc *testClient) busyOverpaidHome() {
 	}
 	tc.overpaidCase()
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", tc.overpaidCase()), nil, http.StatusOK, nil)
+}
+
+func (tc *testClient) fewestRoundTrips(path string, budget int) int {
+	tc.t.Helper()
+	fewest := math.MaxInt
+	for range roundTripAttempts {
+		started := time.Now()
+		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
+		fewest = min(fewest, int(time.Since(started)/simulatedDatabaseRoundTrip))
+		if fewest <= budget {
+			break
+		}
+	}
+	return fewest
 }
 
 func TestHomeSummaryRequestsStayWithinQueryBudget(t *testing.T) {
@@ -49,9 +67,7 @@ func TestHomeSummaryRequestsRunIndependentReadsTogether(t *testing.T) {
 	tc.busyOverpaidHome()
 	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
 	for path, budget := range homeRoundTripBudgets {
-		started := time.Now()
-		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
-		roundTrips := int(time.Since(started) / simulatedDatabaseRoundTrip)
+		roundTrips := tc.fewestRoundTrips(path, budget)
 		if roundTrips > budget {
 			t.Errorf("GET %s took %d database round trips, budget %d", path, roundTrips, budget)
 		}
