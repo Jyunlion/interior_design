@@ -3317,6 +3317,27 @@ html {
   font-weight: 800;
 }
 
+.statement-totals__pending {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.statement-totals .statement-totals__pending .muted {
+  flex-basis: 100%;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.statement-totals__pending dt,
+.statement-totals__pending dd {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
 .peer-facts {
   display: grid;
   grid-template-columns: auto 1fr;

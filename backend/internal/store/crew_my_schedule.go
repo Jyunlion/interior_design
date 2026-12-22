@@ -29,6 +29,7 @@ type CrewScheduleVisit struct {
 	ScheduleOffDays []domain.OffDay    `json:"-"`
 	Labor           *CrewScheduleLabor `json:"labor,omitempty"`
 	Fingerprint     string             `json:"fingerprint"`
+	Needs           []CrewNeed         `json:"needs,omitempty"`
 }
 
 type CrewScheduleLabor struct {
@@ -45,6 +46,8 @@ type CrewSchedule struct {
 	CrewName  string              `json:"crewName"`
 	Visits    []CrewScheduleVisit `json:"visits"`
 	Insurance CrewInsuranceInput  `json:"insurance"`
+
+	Finished []CrewFinishedVisit `json:"finished,omitempty"`
 }
 
 func (s *Store) CrewScheduleToken(ctx context.Context, contactID int64) (string, error) {

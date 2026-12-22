@@ -36,7 +36,10 @@ function stubDone(after: ShareCrew) {
 }
 
 describe('CrewView finish and claim', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   it('prompts for the remaining amount after a full finish report', async () => {
     const after = { ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' }
@@ -45,6 +48,34 @@ describe('CrewView finish and claim', () => {
     fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     expect(await screen.findByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
+  })
+
+  it('moves to the result after reporting done, and not when the page opens', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    stubDone({ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' })
+    const { container } = render(<Harness />)
+    expect(scrolled).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    await screen.findByText(/已於 .* 回報完工/)
+    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+    expect(container.querySelector('.crew-share')).toHaveFocus()
+  })
+
+  it('says a change once, inside the rework request, without repeating what its note already lists', () => {
+    const crew: ShareCrew = {
+      ...base,
+      doneAt: '2026-12-16T08:00:00Z',
+      doneBy: '阿明',
+      rework: { requestedAt: '2026-12-17T02:00:00Z', note: '完工後有修改，麻煩回來補做：\n・施工要求：新增「管線走天花」\n・設計師交代：「先斷電」', photoIds: [], doneAt: null, doneBy: '', doneNote: '' },
+      contentUpdate: { seen: 'f', standards: { before: [], after: ['管線走天花', '拍照'] }, note: { before: '小心', after: '先斷電' } },
+    }
+    const { container } = render(<CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />)
+    const box = screen.getByRole('region', { name: '設計師請您補做' })
+    expect(container.querySelector('.crew-changes')).toBeNull()
+    expect([...box.querySelectorAll('li')].map((line) => line.textContent)).toEqual(['新增「拍照」'])
+    expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()
   })
 
   it('does not prompt when items were left unfinished', async () => {
