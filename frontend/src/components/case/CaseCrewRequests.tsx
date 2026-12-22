@@ -27,7 +27,7 @@ function ReplyToCrew({ request, label, className, onSent }: ReplyProps) {
   }
 
   if (token) {
-    return <ShareActions token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" onShared={onSent} />
+    return <ShareActions reveal token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" onShared={onSent} />
   }
   return (
     <>
@@ -46,6 +46,7 @@ function HandledConfirm({ handled, onDone, onSent }: { handled: Handled; onDone:
     <div className="stack" role="status">
       {handled.token ? (
         <ShareActions
+          reveal
           token={handled.token}
           message={crewRequestReply(handled.request)}
           title="已標記處理，傳 LINE 告訴師傅"

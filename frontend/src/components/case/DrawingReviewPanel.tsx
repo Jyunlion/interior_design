@@ -187,8 +187,8 @@ function ReviewResult({ caseData, review, onReviewed, onTodosAdded }: ResultProp
           )}
         </div>
       )}
-      {sharing && forClient.length > 0 && <ShareActions title={`傳給業主（${forClient.length} 項）`} lineLabel="LINE 問業主" message={reviewClientMessage(caseData, forClient)} />}
-      {sharing && forCrew.length > 0 && <ShareActions title={`傳給師傅（${forCrew.length} 項）`} lineLabel="LINE 問師傅" message={reviewCrewMessage(caseData, forCrew)} />}
+      {sharing && forClient.length > 0 && <ShareActions reveal title={`傳給業主（${forClient.length} 項）`} lineLabel="LINE 問業主" message={reviewClientMessage(caseData, forClient)} />}
+      {sharing && forCrew.length > 0 && <ShareActions reveal={forClient.length === 0} title={`傳給師傅（${forCrew.length} 項）`} lineLabel="LINE 問師傅" message={reviewCrewMessage(caseData, forCrew)} />}
     </div>
   )
 }

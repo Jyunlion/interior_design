@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewLabor } from '../../api/types.ts'
 import { laborDayLabel, laborReportDates, laborTotals, maxLaborNote } from '../../lib/crewLabor.ts'
-import { formatMoney, todayInTaipei } from '../../lib/format.ts'
+import { unbrokenMoney, todayInTaipei } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -64,10 +64,10 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
     <section className="stack card crew-labor no-print" aria-label="出工回報">
       <div className="row">
         <h2>出工回報</h2>
-        <span className="muted">點工 每工 {formatMoney(labor.dayRate)}</span>
+        <span className="muted">點工 每工 {unbrokenMoney(labor.dayRate)}</span>
       </div>
       <p className="crew-labor__total">
-        已出工 {totals.days} 天・共 <strong>{totals.workerDays}</strong> 工・應計 <strong>{formatMoney(totals.payable)}</strong>
+        已出工 {totals.days} 天・共 <strong>{totals.workerDays}</strong> 工・應計 <strong>{unbrokenMoney(totals.payable)}</strong>
       </p>
       {reportDates.length === 0 ? (
         !reportedDone && <p className="hint">進場日 {monthDay(crew.startsOn)} 起才能回報出工。</p>

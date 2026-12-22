@@ -132,6 +132,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       )}
       {linkToken && (
         <ShareActions
+          reveal
           token={linkToken}
           title="選材確認連結"
           message={selectionsMessage(caseData)}

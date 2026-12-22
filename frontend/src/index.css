@@ -1187,6 +1187,7 @@ button.chip-link {
 }
 
 .share-actions {
+  scroll-margin: calc(var(--header-height) + 8px) 0 calc(var(--bar-height) + 16px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2778,7 +2779,7 @@ html {
 
 .money-due__amount {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 8vw);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -3263,6 +3264,7 @@ html {
 
 .statement-totals {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
@@ -4616,7 +4618,61 @@ html.share-large .input {
 }
 
 html.share-large .share-page {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+html.share-large .share-page :is(.group__link, .row) {
+  flex-wrap: wrap;
+}
+
+html.share-large .share-page :is(.group__link, .row) > .group__main {
+  flex: 1 1 7.5rem;
+}
+
+html.share-large .share-page :is(.group__link, .row) > :is(.group__aside, .client-doc__aside, .money) {
+  margin-left: auto;
+}
+
+html.share-large .money-card__summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+html.share-large .items-table,
+html.share-large .items-table :is(thead, tbody, tfoot) {
+  display: block;
+}
+
+html.share-large .items-table thead {
+  display: none;
+}
+
+html.share-large .items-table tr {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+}
+
+html.share-large .items-table :is(th, td) {
+  flex: 1 1 auto;
+  border-bottom: none;
+}
+
+html.share-large .items-table :is(th, td):last-child:not(:first-child) {
+  flex-grow: 0;
+  margin-left: auto;
+}
+
+html.share-large .items-table :is(.items-table__group, tfoot tr) > :first-child {
+  flex-basis: 7.5rem;
+}
+
+html.share-large .items-table tbody tr:not(.items-table__group) td:first-child {
+  flex-basis: 100%;
+  padding-bottom: 0;
+}
+
+html.share-large .items-table tfoot tr {
+  border-bottom: none;
 }
 
 .no-break {

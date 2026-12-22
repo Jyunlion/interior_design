@@ -186,7 +186,7 @@ var seedStatements = []string{
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
 
 	`INSERT INTO design_steps (case_id, kind, name, due_on, done_at, created_at)
-	 SELECT c.id, (ARRAY['measure','layout','proposal','revision','drawings','quote'])[i], (ARRAY['丈量','平面配置','提案與風格','修改','施工圖','報價與簽約'])[i],
+	 SELECT c.id, (ARRAY['measure','layout','proposal','revision','drawings','quote'])[i], (ARRAY['丈量','平面配置','提案與風格','依意見修圖','施工圖','報價與簽約'])[i],
 	        to_char(:day::date + i * 5 - 12, 'YYYY-MM-DD'), CASE WHEN i < 3 THEN :now END, :now
 	 FROM cases c CROSS JOIN generate_series(1, 6) i`,
 

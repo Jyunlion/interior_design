@@ -78,7 +78,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 78 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
 
 - **報價與金流**：`quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`settlements`、`client_refunds`／`deleted_client_refunds`（溢收退款與刪除稽核）。
-- **設計階段**：`design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）、`design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日）、`design_proposals`（每版一列，`group_id`＋`version`）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片）。
+- **設計階段**：`design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）、`design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日，`client_due_on` 是業主按「知道了」的日期）、`design_proposals`（每版一列，`group_id`＋`version`）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片）。
 - **選材與材料**：`material_selections`（`proposal_item_id` 指回提案、`change_order_id` 指向價差做成的變更單，`crew_supplied_at` 是師傅自備，記在同位置同項目的每一筆）、`client_supplied_items`、`material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
 - **工地**：`site_logs` → `photos`；`crew_assignments` → `crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
 - **圖面**：`case_documents` → `document_approvals`（業主簽名確認某一版）、`crew_drawing_views`（師傅按「我看過新版」的紀錄，工種與師傅名另存，刪除排程後仍留著）、`drawing_reviews` → `drawing_review_items`（AI 檢查，每版只留最近一次）。

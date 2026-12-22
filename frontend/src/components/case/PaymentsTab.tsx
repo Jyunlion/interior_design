@@ -1274,6 +1274,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {dismissed?.dismissedReport && dismissed.shareToken && (
           <div className="stack">
             <ShareActions
+              reveal
               token={dismissed.shareToken}
               message={dismissedReportMessage(caseData, dismissed, dismissed.dismissedReport)}
               title="回報已刪除，傳 LINE 告訴業主"
@@ -1361,7 +1362,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           </div>
         )}
         {received && receiptToken && (
-          <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
+          <ShareActions reveal token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
         {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
           <div className="button-row">

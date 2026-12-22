@@ -256,7 +256,7 @@ function CrewDoneReview({ assignment, run }: Props) {
         />
       )}
       {reply && (
-        <ShareActions token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
+        <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
       )}
     </section>
   )

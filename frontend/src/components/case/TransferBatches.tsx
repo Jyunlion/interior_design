@@ -19,6 +19,7 @@ function TransferBatches({ caseData, milestones, onChanged, onError }: Props) {
       {receipts.length > 0 && (
         <div className="transfer-report stack" role="group" aria-label="合併收款確認">
           <ShareActions
+            reveal
             message={batchReceiptMessage(caseData, receipts)}
             title={`已記 ${receipts.length} 期收款，傳一則收款確認給業主（含各期收據連結）`}
           />

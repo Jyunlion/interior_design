@@ -13,7 +13,7 @@ const proposalTodo = { kind: 'proposal', title: '客廳風格', token: 'prop-1' 
 
 describe('DesignProgress', () => {
   it('shows the current step, the changed date and what comes next', () => {
-    render(<DesignProgress steps={steps} todos={[]} today="2026-12-08" />)
+    render(<DesignProgress token="prog-1" changes={[]} onUpdated={() => undefined} steps={steps} todos={[]} today="2026-12-08" />)
     expect(screen.getByText('目前：平面配置')).toBeInTheDocument()
     const items = screen.getAllByRole('listitem')
     expect(items[1]).toHaveAttribute('aria-current', 'step')
@@ -23,17 +23,17 @@ describe('DesignProgress', () => {
   })
 
   it('links straight to the one thing the client must answer', () => {
-    render(<DesignProgress steps={steps} todos={[proposalTodo]} today="2026-12-08" />)
+    render(<DesignProgress token="prog-1" changes={[]} onUpdated={() => undefined} steps={steps} todos={[proposalTodo]} today="2026-12-08" />)
     expect(screen.getByRole('link', { name: '需要您：看設計提案、選方案' })).toHaveAttribute('href', '/s/prop-1')
   })
 
   it('leads to the list when several things wait', () => {
-    render(<DesignProgress steps={steps} todos={[proposalTodo, { kind: 'task', title: '選插座位置' } as ClientTodo]} today="2026-12-08" />)
+    render(<DesignProgress token="prog-1" changes={[]} onUpdated={() => undefined} steps={steps} todos={[proposalTodo, { kind: 'task', title: '選插座位置' } as ClientTodo]} today="2026-12-08" />)
     expect(screen.getByRole('link', { name: '需要您：看設計提案、選方案，另有 1 件' })).toHaveAttribute('href', '#client-todos-title')
   })
 
   it('says the design is finished when every step is done', () => {
-    render(<DesignProgress steps={steps.map((step) => ({ ...step, done: true }))} todos={[]} today="2026-12-08" />)
+    render(<DesignProgress token="prog-1" changes={[]} onUpdated={() => undefined} steps={steps.map((step) => ({ ...step, done: true }))} todos={[]} today="2026-12-08" />)
     expect(screen.getByText('設計都完成了，接著準備開工')).toBeInTheDocument()
   })
 })

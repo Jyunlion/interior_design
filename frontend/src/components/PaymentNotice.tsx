@@ -7,7 +7,7 @@ function PaymentNotice({ batch, title, onDone, doneLabel = '收起' }: Props) {
   const message = paymentNotice(batch)
   return (
     <div className="stack">
-      <ShareActions message={message} title={title ?? `傳付款通知給${batch.payee}`} />
+      <ShareActions reveal message={message} title={title ?? `傳付款通知給${batch.payee}`} />
       <p className="payment-notice__preview pre-wrap">{message}</p>
       {onDone && (
         <button type="button" className="button button--quiet button--small" onClick={onDone}>

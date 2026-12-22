@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { PaymentMilestone, ShareView } from '../../api/types.ts'
-import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { unbrokenMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { paymentShortfall, suggestedTransferAmount } from '../../lib/payments.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -28,7 +28,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
     event.preventDefault()
     const value = parseMoney(amount)
     if (value === null || value <= 0 || value > shortfall) {
-      setError(`匯款金額請填 1 元到 ${formatMoney(shortfall)}`)
+      setError(`匯款金額請填 1 元到 ${unbrokenMoney(shortfall)}`)
       return
     }
     if (accountLast5 !== '' && accountLast5.length !== 5) {

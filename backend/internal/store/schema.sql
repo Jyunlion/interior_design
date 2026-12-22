@@ -1321,3 +1321,6 @@ BEGIN
     END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS material_orders_selection ON material_orders (selection_id) WHERE selection_id IS NOT NULL;
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS skipped_at TEXT;
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS client_due_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE design_steps ADD COLUMN IF NOT EXISTS change_seen_at TEXT;

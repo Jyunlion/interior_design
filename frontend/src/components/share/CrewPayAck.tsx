@@ -1,7 +1,7 @@
 import { api } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
 import { ackedPayText, crewPayTerms, payAckDay, payAckState, payTermsText } from '../../lib/crewPay.ts'
-import { formatMoney } from '../../lib/format.ts'
+import { unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -15,7 +15,7 @@ function CrewPayAck({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   return (
     <section id="crew-pay-ack" className="stack crew-pay-ack" aria-label={terms.perDay ? '點工單價' : '議定工錢'}>
       <p className="crew-pay-ack__amount">
-        {terms.perDay ? '點工 每工' : '議定工錢'} <strong>{formatMoney(terms.amount)}</strong>
+        {terms.perDay ? '點工 每工' : '議定工錢'} <strong>{unbrokenMoney(terms.amount)}</strong>
       </p>
       {state.kind === 'agreed' ? (
         <p className="notice notice--done">
@@ -25,7 +25,7 @@ function CrewPayAck({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
         <>
           {state.kind === 'changed' && (
             <p className="notice notice--warning" role="status">
-              工錢已改為 {payTermsText(terms)}，請再確認（之前同意的是 {ackedPayText(state.ack)}）
+              工錢已改為 {wholeAmounts(payTermsText(terms))}，請再確認（之前同意的是 {wholeAmounts(ackedPayText(state.ack))}）
             </p>
           )}
           <ConfirmForm

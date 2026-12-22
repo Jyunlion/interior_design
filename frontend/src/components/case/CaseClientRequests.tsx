@@ -79,7 +79,7 @@ function ConvertedOutcome({ request, context }: { request: ClientRequest; contex
         </span>
       )}
       {sharing && order?.shareToken && outcome === 'awaiting' ? (
-        <ShareActions token={order.shareToken} message={convertedRequestMessage(context.clientName, request, order)} title="通知業主簽認" />
+        <ShareActions reveal token={order.shareToken} message={convertedRequestMessage(context.clientName, request, order)} title="通知業主簽認" />
       ) : (
         <div className="button-row">
           {outcome === 'awaiting' && order?.shareToken && (

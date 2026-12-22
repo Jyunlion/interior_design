@@ -94,8 +94,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { designStepInput, designStepsDoneInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
-import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput } from './types.ts'
+import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
@@ -969,7 +969,10 @@ export const designStepsApi = {
   setDone: (caseId: number, stepIds: number[], done: boolean) =>
     request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/done`, designStepsDoneInput({ stepIds, done })),
   update: (id: number, input: DesignStepUpdateInput) => request<DesignSchedule>('PUT', `/design-steps/${id}`, designStepUpdateInput(input)),
+  skip: (id: number, skipped: boolean) => request<DesignSchedule>('POST', `/design-steps/${id}/skip`, designStepSkipInput({ skipped })),
   remove: (id: number) => request<DesignSchedule>('DELETE', `/design-steps/${id}`),
+  acknowledgeDates: (token: string, dates: SeenDesignDate[]) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/design-dates-seen`, designDatesSeenInput({ dates })),
 }
 
 export function materialPhotoUrl(id: number): string {

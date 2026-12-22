@@ -452,6 +452,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["design_steps"], "done_at") || !anyRowHas(t, tables["design_steps"], "first_due_on") {
 		t.Fatal("seed data must include a finished design step and one whose date changed")
 	}
+	if !anyRowHas(t, tables["design_steps"], "change_seen_at") || !anyRowHas(t, tables["design_steps"], "skipped_at") {
+		t.Fatal("seed data must include a changed design date the client acknowledged and a step that is not needed")
+	}
 	if !anyRowContains(t, tables["design_agreements"], "credit_mode", string(domain.DesignCreditPercent)) || !anyRowIsTrue(t, tables["quotes"], "design_credit_applied") {
 		t.Fatal("seed data must include a quote that deducts the agreed design credit")
 	}
@@ -586,4 +589,6 @@ func (tc *testClient) seedChangedDesignStep(caseID int64, progressToken string) 
 	if changed := tc.changeDesignStep(steps[1], "2026-12-09", true); changed.Steps[1].ChangedFrom == "" {
 		tc.t.Fatal("seed needs a design step whose date changed after the client could see it")
 	}
+	tc.anonymous().do(http.MethodPost, "/api/share/"+progressToken+"/design-dates-seen", store.DesignDatesSeenInput{Dates: []store.SeenDesignDate{{StepID: steps[1].ID, DueOn: "2026-12-09"}}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/design-steps/%d/skip", steps[3].ID), store.DesignStepSkipInput{Skipped: true}, http.StatusOK, nil)
 }

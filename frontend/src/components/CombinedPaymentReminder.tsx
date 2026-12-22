@@ -50,6 +50,7 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded 
     <div className="stack">
       <ErrorText message={error} />
       <ShareActions
+        reveal
         message={combinedReminderMessage({ name: caseName, clientName }, milestones)}
         title={`一起提醒 ${milestones.length} 期，共 ${total}，傳一則給業主`}
         lineLabel={`傳到 LINE：${milestones.length} 期提醒`}

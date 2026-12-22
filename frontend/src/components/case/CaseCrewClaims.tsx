@@ -164,7 +164,7 @@ function TellCrew({ claim, onDone }: { claim: CrewClaim; onDone: () => void }) {
   return (
     <div className="stack" role="status">
       <ErrorText message={error} />
-      {token && <ShareActions token={token} message={crewClaimReply(claim)} title="傳 LINE 告訴師傅" previewLabel="預覽師傅畫面" />}
+      {token && <ShareActions reveal token={token} message={crewClaimReply(claim)} title="傳 LINE 告訴師傅" previewLabel="預覽師傅畫面" />}
       <button type="button" className="button button--quiet button--small" onClick={onDone}>
         完成
       </button>

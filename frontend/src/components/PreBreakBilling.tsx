@@ -72,6 +72,7 @@ function PreBreakBilling({ notice }: Props) {
               </div>
               {milestone && togetherIds.includes(item.milestoneId) ? null : milestone ? (
                 <ShareActions
+                  reveal
                   token={milestone.shareToken}
                   message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone)}
                   title="請款通知連結"

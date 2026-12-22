@@ -40,6 +40,7 @@ function CreateIntake({ onCreated, onClose }: Props) {
     return (
       <section className="card stack" aria-label="需求調查連結已產生">
         <ShareActions
+          reveal
           token={created.token}
           title={`${intakeTitle(created)}的連結已產生，傳給對方填寫`}
           message={intakeMessage(created.label, shareUrl(created.token))}

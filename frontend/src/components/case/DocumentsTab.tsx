@@ -242,7 +242,7 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
           }}
         />
       )}
-      {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
+      {linkToken && <ShareActions reveal token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
       {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} />}
       {reviewPanel}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
@@ -381,6 +381,7 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
       )}
       {shareToken ? (
         <ShareActions
+          reveal={Boolean(token)}
           token={shareToken}
           title="簽名確認連結：傳給業主簽名確認這一版"
           lineLabel="LINE 傳確認連結"

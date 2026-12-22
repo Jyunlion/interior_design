@@ -184,11 +184,15 @@ import type { SelectionChangeOrderInput, SelectionPriceSettledInput, SelectionRe
 export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
 export const selectionChangeOrderInput = only<SelectionChangeOrderInput>({ selectionIds: true })
 export const selectionPriceSettledInput = only<SelectionPriceSettledInput>({ selectionIds: true, settled: true })
-import type { DesignStepInput, DesignStepsDoneInput, DesignStepsStartInput, DesignStepUpdateInput } from './types.ts'
+import type { DesignDatesSeenInput, DesignStepInput, DesignStepsDoneInput, DesignStepSkipInput, DesignStepsStartInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 export const designStepsStartInput = only<DesignStepsStartInput>({ startOn: true })
 export const designStepInput = only<DesignStepInput>({ name: true, dueOn: true, kind: true, done: true })
 export const designStepUpdateInput = only<DesignStepUpdateInput>({ name: true, dueOn: true, shiftLater: true })
 export const designStepsDoneInput = only<DesignStepsDoneInput>({ stepIds: true, done: true })
+export const designStepSkipInput = only<DesignStepSkipInput>({ skipped: true })
+const seenDesignDate = only<SeenDesignDate>({ stepId: true, dueOn: true })
+const designDatesSeenFields = only<DesignDatesSeenInput>({ dates: true })
+export const designDatesSeenInput = (input: DesignDatesSeenInput) => designDatesSeenFields({ dates: input.dates.map(seenDesignDate) })
 import type { CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, PhotoListInput } from './types.ts'
 export const photoListInput = only<PhotoListInput>({ trade: true, names: true })
 export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoIds: true })

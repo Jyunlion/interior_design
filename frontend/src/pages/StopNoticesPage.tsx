@@ -112,7 +112,7 @@ function NoticeCaseRow({
         ))}
       </div>
       {linked.crews.length === 0 && <p className="hint">這案沒有還沒做完的排程，不用通知師傅。</p>}
-      {target && <ShareActions key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" onShared={() => handleShared(target)} />}
+      {target && <ShareActions reveal key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" onShared={() => handleShared(target)} />}
       <ErrorText message={error} />
     </li>
   )

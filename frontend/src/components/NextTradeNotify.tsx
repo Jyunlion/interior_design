@@ -40,6 +40,7 @@ function NextTradeNotify({ caseId, caseName, notice, onChanged }: Props) {
   if (token) {
     return (
       <ShareActions
+        reveal
         token={token}
         title={`傳給下一個工種：${crewLabel(notice)}`}
         previewLabel="預覽師傅畫面"

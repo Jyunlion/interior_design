@@ -192,7 +192,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 		   COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
 		   (SELECT jsonb_build_object('startsOn', ap.starts_on, 'startsAt', ap.starts_at, 'title', ap.title)::text
 		    FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1),
-		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND ds.done_at IS NULL), '')
+		   COALESCE((SELECT MIN(ds.due_on) FROM design_steps ds WHERE ds.case_id = c.id AND `+openDesignStep+`), '')
 		 FROM cases c WHERE c.archived_at IS NULL AND `+unsignedCase+` ORDER BY c.id DESC`,
 		[]any{clientLeadLinks, today, today, ClientRequestReceived, ProposalDraft, DesignAgreementDraft, today},
 		func(row rowScanner) error {

@@ -40,6 +40,7 @@ describe('DesignScheduleTab', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it('fills the default steps from the suggested start date with one tap', async () => {
@@ -94,9 +95,12 @@ describe('DesignScheduleTab', () => {
 
   it('creates the progress link and shares the timeline text, then records it as sent', async () => {
     const requests = stubApi(planned)
+    const revealed = vi.fn()
+    Element.prototype.scrollIntoView = revealed
     render(<DesignScheduleTab caseData={caseData} />)
     fireEvent.click(await screen.findByRole('button', { name: '傳設計時程給業主' }))
     const link = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(revealed).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }))
     const text = decodeURIComponent(link.getAttribute('href') ?? '')
     expect(text).toContain('▶ 丈量：預計 12/9（三）')
     expect(text).toContain('/s/tok123')
@@ -105,10 +109,36 @@ describe('DesignScheduleTab', () => {
     await vi.waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'POST', url: '/api/share-links/tok123/sent' }))
   })
 
-  it('says the client no longer sees the steps once construction started', async () => {
+  it('keeps unfinished steps going after construction started, until acceptance', async () => {
     stubApi({ ...planned, started: true })
+    const { rerender } = render(<DesignScheduleTab caseData={caseData} />)
+    expect(await screen.findByText(/已經開工，沒做完的步驟仍會顯示/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '傳設計時程給業主' }))
+    const text = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    expect(text).toContain('還在進行的設計：\n・平面配置')
+    expect(text).not.toContain('丈量')
+    rerender(<DesignScheduleTab caseData={{ ...caseData, acceptedAt: '2026-12-08T00:00:00Z' }} />)
+    expect(screen.getByText(/已經驗收/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+  })
+
+  it('marks a step as not needed and restores it', async () => {
+    const skipped = { ...planned.steps[1], skippedAt: '2026-12-08T00:00:00Z' }
+    const requests = stubApi(planned, { ...planned, steps: [planned.steps[0], skipped] })
     render(<DesignScheduleTab caseData={caseData} />)
-    expect(await screen.findByText(/已經開工/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '傳設計時程給業主' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^平面配置.*修改$/ }))
+    fireEvent.click(screen.getByRole('button', { name: '不需要' }))
+    fireEvent.click(await screen.findByRole('button', { name: '恢復平面配置' }))
+    await vi.waitFor(() => expect(writes(requests).map(({ url, body }) => ({ url, body }))).toEqual([
+      { url: '/api/design-steps/2/skip', body: { skipped: true } },
+      { url: '/api/design-steps/2/skip', body: { skipped: false } },
+    ]))
+  })
+
+  it('shows per step whether the client acknowledged the new date', async () => {
+    stubApi({ ...planned, steps: [step(1, '平面配置', '2026-12-14', { unseenChangeFrom: '2026-12-10' }), step(2, '施工圖', '2026-12-20', { changeSeenAt: '2026-12-22T03:00:00Z' })] })
+    render(<DesignScheduleTab caseData={caseData} />)
+    expect(await screen.findByRole('button', { name: /^平面配置.*業主還沒按「知道了」/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^施工圖.*業主知道了 12\/22/ })).toBeInTheDocument()
   })
 })

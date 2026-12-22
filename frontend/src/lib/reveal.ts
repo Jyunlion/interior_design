@@ -23,6 +23,10 @@ export function revealMessage(element: HTMLElement | null | undefined) {
   element?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
 }
 
+export function revealPanel(element: HTMLElement | null | undefined) {
+  element?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
+}
+
 export function tabsOutOfView(anchorTop: number, viewportHeight: number, headerHeight: number): boolean {
   return anchorTop < headerHeight || anchorTop > viewportHeight / 2
 }

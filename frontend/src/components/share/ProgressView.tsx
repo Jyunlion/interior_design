@@ -13,6 +13,7 @@ import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
 import ClientFeedbackCard from './ClientFeedbackCard.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DesignProgress from './DesignProgress.tsx'
+import OpenDesignSteps from './OpenDesignSteps.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
@@ -46,10 +47,12 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
     return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} calendar={calendar} onClose={closeDocument} />
   }
   const designSteps = progress.designSteps ?? []
+  const openDesignSteps = progress.openDesignSteps ?? []
+  const designChanges = progress.designDateChanges ?? []
   const showsSiteLogs = designSteps.length === 0 || progress.siteLogs.length > 0
   return (
     <section className="stack">
-      {designSteps.length > 0 && <DesignProgress steps={designSteps} todos={progress.todos} today={todayInTaipei()} />}
+      {designSteps.length > 0 && <DesignProgress token={token} steps={designSteps} changes={designChanges} todos={progress.todos} today={todayInTaipei()} onUpdated={onUpdated} />}
       {progress.stage && <StageCard stage={progress.stage} />}
       {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
       {progress.acceptedAt && (
@@ -58,6 +61,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         </Link>
       )}
       <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
+      {openDesignSteps.length > 0 && <OpenDesignSteps token={token} steps={openDesignSteps} changes={designChanges} today={todayInTaipei()} onUpdated={onUpdated} />}
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
       <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={Boolean(progress.acceptedAt)} onUpdated={onUpdated} />

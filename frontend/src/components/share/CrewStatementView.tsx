@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CrewStatementClaim, CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
 import { claimMonthDay, statementClaimStatus } from '../../lib/crewClaims.ts'
-import { formatDate, formatMoney } from '../../lib/format.ts'
+import { formatDate, unbrokenMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -77,8 +77,8 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
           <h2 className="section-title">
             {item.caseName}{' '}
             <span className="muted">
-              已付 {formatMoney(item.paid)}
-              {item.unpaid > 0 && `・未付 ${formatMoney(item.unpaid)}`}
+              已付 {unbrokenMoney(item.paid)}
+              {item.unpaid > 0 && `・未付 ${unbrokenMoney(item.unpaid)}`}
             </span>
           </h2>
           <ul className="group">
