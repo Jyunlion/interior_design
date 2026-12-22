@@ -18,6 +18,11 @@ describe('ItemsTable', () => {
     expect(within(footer).getByText('NT$ 26,000')).toBeInTheDocument()
   })
 
+  it('keeps NT$ and the unit price on one line', () => {
+    render(<ItemsTable items={[added]} total={30000} />)
+    expect(screen.getByText('1 式 × NT$ 30,000').textContent).toContain('NT$\u00a030,000')
+  })
+
   it('labels a change order total as 追加 when it adds money', () => {
     render(<ItemsTable items={[added, removed]} total={4000} change />)
     const footer = screen.getByText('合計追加').closest('tr') as HTMLElement

@@ -19,7 +19,7 @@ type ReportExtras = { todos?: ClientTodo[]; progressUrl?: string }
 export function logsThisWeek(logs: SiteLog[], today: string): SiteLog[] {
   const from = addDays(today, 1 - reportDays)
   return logs
-    .filter((log) => from <= log.logDate && log.logDate <= today)
+    .filter((log) => !log.fromIntake && from <= log.logDate && log.logDate <= today)
     .sort((a, b) => a.logDate.localeCompare(b.logDate) || a.id - b.id)
 }
 

@@ -3,12 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Case, Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import CaseNeeds from '../components/CaseNeeds.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProposalBoard from '../components/ProposalBoard.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
 import ProposalRevisionNotice from '../components/ProposalRevisionNotice.tsx'
+import ProposalPreviousReply from '../components/ProposalPreviousReply.tsx'
 import ProposalSelections from '../components/ProposalSelections.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -80,7 +82,10 @@ function ProposalPage() {
         </p>
         {proposal.version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
         <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />
-        <ProposalEditor key={proposal.id} proposal={proposal} onSent={setLoaded} onDeleted={backToList} />
+        <ProposalEditor key={proposal.id} proposal={proposal} onSent={setLoaded} onDeleted={backToList}>
+          {proposal.version > 1 && <ProposalPreviousReply proposal={proposal} />}
+          <CaseNeeds notes={caseData?.notes} />
+        </ProposalEditor>
       </main>
     )
   }

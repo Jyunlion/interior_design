@@ -41,12 +41,16 @@ type Quote struct {
 	ValidUntil  string                   `json:"validUntil"`
 	Expired     bool                     `json:"expired"`
 	VersionDiff *domain.QuoteVersionDiff `json:"versionDiff,omitempty"`
+	ResentAt    *time.Time               `json:"resentAt,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count, tax_rate, tax, ` + quoteResent
+
+const quoteResent = `(status <> '` + string(QuoteDraft) + `' AND EXISTS (SELECT 1 FROM share_links l
+	WHERE l.kind = '` + string(ShareQuote) + `' AND l.target_id = quotes.id AND l.created_at < quotes.sent_at))`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
@@ -54,12 +58,16 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount, &quote.TaxRate, &quote.Tax)
+	var resent bool
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount, &quote.TaxRate, &quote.Tax, &resent)
 	if err != nil {
 		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.SentAt = parseTime(sentAt)
+	if resent {
+		quote.ResentAt = quote.SentAt
+	}
 	quote.LastRemindedAt = parseTime(remindedAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount - quote.Tax
@@ -356,14 +364,14 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 }
 
 func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return Quote{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return Quote{}, err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return Quote{}, err
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err

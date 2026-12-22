@@ -1,0 +1,107 @@
+import type { Case, CaseSummary, CrewReadiness, ReadinessGap } from '../api/types.ts'
+import { followUpDays } from './attention.ts'
+import { todayInTaipei } from './format.ts'
+import { addDays, formatDay, scheduleAnchor } from './schedule.ts'
+
+const listedNames = 3
+
+type GapKind = ReadinessGap['kind']
+
+export function readinessOf(summary: CaseSummary | undefined, assignmentId: number): CrewReadiness | undefined {
+  return summary?.crewReadiness?.find((crew) => crew.assignmentId === assignmentId)
+}
+
+export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), remindedElsewhere: ReadonlySet<number> = new Set()): CrewReadiness[] {
+  const unreported = new Set((summary.delayRisks ?? []).filter((risk) => risk.kind === 'unreported').map((risk) => risk.assignmentId))
+  function shownOnHome(crew: CrewReadiness, gap: ReadinessGap): boolean {
+    switch (gap.kind) {
+      case 'issue':
+        return false
+      case 'unreported':
+        return !unreported.has(gap.id)
+      case 'crew':
+        return Boolean(gap.sent) && !remindedElsewhere.has(crew.assignmentId) && crew.startsOn > addDays(today, 1) && crew.startsOn <= addDays(today, followUpDays)
+      default:
+        return true
+    }
+  }
+  return (summary.crewReadiness ?? [])
+    .map((crew) => ({ ...crew, gaps: crew.gaps.filter((gap) => shownOnHome(crew, gap)) }))
+    .filter((crew) => crew.gaps.length > 0)
+}
+
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'drawing'): boolean {
+  return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
+}
+
+function countOf(gaps: ReadinessGap[], kind: GapKind): number {
+  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' ? (gap.names?.length ?? 0) : 1), 0)
+}
+
+function gapsInShort(gaps: ReadinessGap[]): string {
+  const counted: [number, string][] = [
+    [countOf(gaps, 'selections'), '項選材'],
+    [countOf(gaps, 'material'), '項材料'],
+    [countOf(gaps, 'drawing'), '份圖面簽名'],
+  ]
+  return [
+    ...counted.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`),
+    ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
+    ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
+    ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
+  ].join('、')
+}
+
+export function readinessDetail(crews: CrewReadiness[]): string {
+  const [first] = crews
+  const others = crews.length > 1 ? `（另有 ${crews.length - 1} 組）` : ''
+  return `${first.trade} ${formatDay(first.startsOn)}進場，還缺 ${gapsInShort(first.gaps)}${others}`
+}
+
+export type UnreadyCase = { c: Pick<Case, 'id' | 'name'>; crews: CrewReadiness[] }
+
+export function readinessCaseList(cases: UnreadyCase[]): string {
+  const soonest = cases.map(({ c, crews }) => ({ name: c.name, first: crews[0] })).sort((a, b) => a.first.startsOn.localeCompare(b.first.startsOn))
+  const shown = soonest.slice(0, 2).map(({ name, first }) => `${name} ${first.trade} ${formatDay(first.startsOn)}`)
+  return `${shown.join('、')}${soonest.length > shown.length ? ` 等 ${soonest.length} 案` : ''}`
+}
+
+export function readinessPath(caseId: number, crews: CrewReadiness[]): string {
+  const path = `/cases/${caseId}?tab=schedule`
+  return crews.length > 0 ? `${path}#${scheduleAnchor(crews[0].assignmentId)}` : path
+}
+
+function nameList(names: string[]): string {
+  return names.length > listedNames ? `${names.slice(0, listedNames).join('、')}等` : names.join('、')
+}
+
+function materialText(gap: ReadinessGap, startsOn: string, today: string): string {
+  const item = gap.names?.[0] ?? '材料'
+  if (!gap.dueOn) {
+    return `${item}還沒有到貨日`
+  }
+  if (gap.dueOn < today) {
+    return `${item}原訂 ${formatDay(gap.dueOn)}到，還沒到`
+  }
+  return gap.dueOn > startsOn ? `${item} ${formatDay(gap.dueOn)}才到` : `${item}預計 ${formatDay(gap.dueOn)}到，還沒到`
+}
+
+export function readinessGapText(gap: ReadinessGap, startsOn: string, today: string): string {
+  const names = gap.names ?? []
+  switch (gap.kind) {
+    case 'selections':
+      return gap.sent ? `業主還沒確認 ${names.length} 項選材：${nameList(names)}` : `${names.length} 項選材還沒傳給業主確認：${nameList(names)}`
+    case 'material':
+      return materialText(gap, startsOn, today)
+    case 'drawing':
+      return `業主還沒簽圖面：${nameList(names)}`
+    case 'rework':
+      return `前面的${gap.trade}補做還沒完成`
+    case 'unreported':
+      return `前面的${gap.trade} ${formatDay(gap.dueOn ?? '')}該完工，還沒回報`
+    case 'issue':
+      return `${gap.trade}師傅停下來等你回覆：${nameList(names)}`
+    case 'crew':
+      return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
+  }
+}

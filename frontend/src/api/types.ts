@@ -91,10 +91,12 @@ export type CaseSummary = {
   clientItemsDue?: number
   materialOrdersOverdue?: number
   materialOrdersLate?: number
+  materialOrdersBlocking?: number
   quoteExpiresInDays?: number | null
   refundedTotal?: number
   overpaymentDue?: number
   drawingRemindsDue?: number
+  selectionRemindsDue?: number
   feedbackDue?: number
   invoiceReady?: number
   unpaidLabor?: number
@@ -105,6 +107,7 @@ export type CaseSummary = {
   crewDoneToConfirm?: number
   crewInsuranceContactIds?: number[]
   delayRisks?: DelayRisk[]
+  crewReadiness?: CrewReadiness[]
 }
 
 export type DelayRisk = {
@@ -116,6 +119,23 @@ export type DelayRisk = {
   finishOn?: string
   workdaysLeft?: number
   unfinished?: number
+}
+
+export type ReadinessGap = {
+  kind: 'selections' | 'material' | 'drawing' | 'rework' | 'unreported' | 'issue' | 'crew'
+  id?: number
+  trade?: string
+  names?: string[]
+  dueOn?: string
+  sent?: boolean
+}
+
+export type CrewReadiness = {
+  assignmentId: number
+  trade: string
+  crewName?: string
+  startsOn: string
+  gaps: ReadinessGap[]
 }
 
 export type Case = CaseInput & {
@@ -143,6 +163,7 @@ export type BudgetQuote = {
   total: number
   taxRate: number
   pendingChangeCount?: number
+  budgetText?: string
 }
 
 export type CatalogInput = {
@@ -185,6 +206,7 @@ export type Quote = {
   lastRemindedAt?: string
   remindCount?: number
   versionDiff?: QuoteVersionDiff
+  resentAt?: string
 }
 
 export type QuoteDiffItem = {
@@ -435,6 +457,7 @@ export type SiteLog = {
   concealedWork: boolean
   photoIds: number[]
   stopReason?: StopReason | ''
+  fromIntake?: boolean
   createdAt: string
 }
 
@@ -2004,6 +2027,7 @@ export type ClientIntakeAnswers = {
   address: string
   areaPing: number
   budget: number
+  budgetText?: string
   houseType: IntakeHouseType
   spaces: string
   finishBy: string

@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { errorMessage, intakeApi, shareIntakePhotoUrl } from '../../api/client.ts'
 import type { ClientIntakeForm, ClientIntakeShare, IntakeHouseType } from '../../api/types.ts'
-import { houseTypes, intakeSummary, parseAreaPing, parseBudget, wanFromBudget } from '../../lib/clientIntakes.ts'
-import { formatMoney, formatShortDateTime } from '../../lib/format.ts'
+import { houseTypes, intakeSummary, parseAreaPing } from '../../lib/clientIntakes.ts'
+import { formatShortDateTime } from '../../lib/format.ts'
+import { intakeBudgetPreview, maxBudgetTextLength, readIntakeBudget, wanFromBudget } from '../../lib/intakeBudget.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { loadLastClientName, saveLastClientName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -26,15 +27,10 @@ function validate(contactName: string, area: string, budget: string): FieldError
   if (parseAreaPing(area) === null) {
     errors.area = '坪數請填數字，例如 28 或 28.5 坪'
   }
-  if (parseBudget(budget) === null) {
-    errors.budget = '預算請填數字，例如 120 萬或 1,200,000'
+  if (readIntakeBudget(budget) === null) {
+    errors.budget = '這個金額太大了，請檢查有沒有多打 0'
   }
   return errors
-}
-
-function budgetPreview(text: string): string {
-  const amount = parseBudget(text)
-  return amount ? `約 ${formatMoney(amount)}` : ''
 }
 
 type Props = { token: string; intake: ClientIntakeForm; onUpdated: (view: ClientIntakeShare) => void }
@@ -60,7 +56,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
   const [phone, setPhone] = useState(intake.phone)
   const [address, setAddress] = useState(intake.address)
   const [area, setArea] = useState(intake.areaPing > 0 ? String(intake.areaPing) : '')
-  const [budget, setBudget] = useState(wanFromBudget(intake.budget))
+  const [budget, setBudget] = useState(intake.budgetText || wanFromBudget(intake.budget))
   const [houseType, setHouseType] = useState<IntakeHouseType>(intake.houseType)
   const [spaces, setSpaces] = useState(intake.spaces)
   const [finishBy, setFinishBy] = useState(intake.finishBy)
@@ -102,8 +98,8 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
     setFieldErrors(errors)
     const firstInvalid = fieldOrder.find((field) => errors[field])
     const areaPing = parseAreaPing(area)
-    const budgetAmount = parseBudget(budget)
-    if (firstInvalid || areaPing === null || budgetAmount === null) {
+    const budgetAnswer = readIntakeBudget(budget)
+    if (firstInvalid || areaPing === null || budgetAnswer === null) {
       setError('')
       revealField(firstInvalid ? fieldElements.current[firstInvalid] : null)
       return
@@ -115,7 +111,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         phone: phone.trim(),
         address: address.trim(),
         areaPing,
-        budget: budgetAmount,
+        ...budgetAnswer,
         houseType,
         spaces: spaces.trim(),
         finishBy,
@@ -220,7 +216,8 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
           <input
             className="input"
             value={budget}
-            placeholder="例：120 萬"
+            maxLength={maxBudgetTextLength}
+            placeholder="例：120-150 萬"
             {...fieldProps('budget')}
             onChange={(e) => {
               setBudget(e.target.value)
@@ -230,7 +227,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
           {fieldErrors.budget ? (
             <ErrorText id="intake-budget-error" message={fieldErrors.budget} />
           ) : (
-            budgetPreview(budget) && <span className="hint">{budgetPreview(budget)}</span>
+            intakeBudgetPreview(budget) && <span className="hint">{intakeBudgetPreview(budget)}</span>
           )}
         </label>
       </div>

@@ -5,7 +5,7 @@ import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
 import QuoteVersionDiff from '../QuoteVersionDiff.tsx'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
@@ -29,10 +29,11 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
     <section className="stack">
       <p className="row">
         <span>
-          第 {quote.version} 版・報價日期 {formatDate(quote.sentAt ?? quote.createdAt)}
+          第 {quote.version} 版・{quote.resentAt ? '更新日期' : '報價日期'} {formatDate(quote.sentAt ?? quote.createdAt)}
         </span>
-        <StatusBadge status={quote.status} />
+        <ClientStatusBadge status={quote.status} />
       </p>
+      {quote.status === 'sent' && quote.resentAt && <p className="notice">設計師已在 {formatDate(quote.resentAt)} 更新這份報價，請以這裡的內容和金額為準。</p>}
       {quote.status === 'sent' && quote.validUntil && (
         <p className={quote.expired ? 'notice notice--warning' : 'muted'}>
           報價有效至 {formatValidUntil(quote.validUntil)}

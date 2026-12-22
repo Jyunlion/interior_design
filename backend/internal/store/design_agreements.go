@@ -22,18 +22,17 @@ const (
 )
 
 const (
-	maxDesignAreaMilli       = 10_000 * 1000
-	maxDesignUnitPrice       = 1_000_000
-	maxDesignLumpSum         = 1_000_000_000
-	maxDesignDeliverables    = 15
-	maxDesignInstallments    = 8
-	maxDesignLineNameRunes   = 40
-	maxDesignUnitRunes       = 10
-	maxDesignCount           = 999
-	maxDesignDays            = 999
-	maxDesignSignerNameRunes = 40
-	defaultDesignRevisions   = 2
-	defaultDesignDays        = 30
+	maxDesignAreaMilli     = 10_000 * 1000
+	maxDesignUnitPrice     = 1_000_000
+	maxDesignLumpSum       = 1_000_000_000
+	maxDesignDeliverables  = 15
+	maxDesignInstallments  = 8
+	maxDesignLineNameRunes = 40
+	maxDesignUnitRunes     = 10
+	maxDesignCount         = 999
+	maxDesignDays          = 999
+	defaultDesignRevisions = 2
+	defaultDesignDays      = 30
 )
 
 type DesignDeliverable struct {
@@ -630,9 +629,9 @@ func (s *Store) RecordDesignAgreementReminder(ctx context.Context, id int64) (De
 }
 
 func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if by.Signature == "" {
 		return fmt.Errorf("%w: signature is required", ErrInvalid)
@@ -659,7 +658,7 @@ func (s *Store) SignDesignAgreement(ctx context.Context, id int64, by Requester)
 		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE design_agreements SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, billed_before = ? WHERE id = ?`,
-			DesignAgreementConfirmed, now, truncateRunes(name, maxDesignSignerNameRunes), by.IP, by.UserAgent, billedBefore, id); err != nil {
+			DesignAgreementConfirmed, now, name, by.IP, by.UserAgent, billedBefore, id); err != nil {
 			return fmt.Errorf("sign design agreement: %w", err)
 		}
 		return saveSignature(ctx, tx, SignDesignAgreement, id, agreement.CaseID, by.Signature, now)

@@ -1,5 +1,5 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
 
 export const houseTypes: { key: Exclude<IntakeHouseType, ''>; label: string }[] = [
@@ -32,39 +32,7 @@ export function intakeMessage(label: string, link: string): string {
   ].join('\n')
 }
 
-export function formatBudget(budget: number): string {
-  if (budget <= 0) {
-    return ''
-  }
-  const wan = budget / 10000
-  return Number.isInteger(wan) ? `${formatMoney(budget)}（${wan} 萬）` : formatMoney(budget)
-}
-
-const maxBudget = 1_000_000_000
 const maxAreaPing = 10000
-const yuanThreshold = 10000
-
-function normalizedNumberText(text: string): string {
-  return text
-    .replace(/[\uFF10-\uFF19\uFF0E\uFF0C]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
-    .replace(/^\s*(大約|約)/, '')
-    .replace(/NT\$|\$|,|\s/gi, '')
-}
-
-export function parseBudget(text: string): number | null {
-  const normalized = normalizedNumberText(text)
-  if (normalized === '') {
-    return 0
-  }
-  const match = /^(\d+(?:\.\d+)?)(萬元|萬|元)?$/.exec(normalized)
-  if (!match) {
-    return null
-  }
-  const value = Number(match[1])
-  const inYuan = match[2] === '元' || (match[2] === undefined && value > yuanThreshold)
-  const amount = Math.round(inYuan ? value : value * 10000)
-  return amount <= maxBudget ? amount : null
-}
 
 export function parseAreaPing(text: string): number | null {
   const normalized = normalizedNumberText(text)
@@ -79,13 +47,9 @@ export function parseAreaPing(text: string): number | null {
   return area <= maxAreaPing ? area : null
 }
 
-export function wanFromBudget(budget: number): string {
-  return budget > 0 ? String(budget / 10000) : ''
-}
-
 export function intakeSummary(answers: ClientIntakeAnswers): string[] {
   return [
-    answers.budget > 0 ? `預算：約 ${formatBudget(answers.budget)}` : '',
+    intakeBudgetText(answers),
     answers.houseType ? `屋況：${houseTypeLabel(answers.houseType)}` : '',
     answers.areaPing > 0 ? `坪數：${answers.areaPing} 坪` : '',
     answers.finishBy ? `希望完工：${answers.finishBy.replace('-', ' 年 ')} 月` : '',

@@ -245,12 +245,8 @@ func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	link, err := a.store.ResolveShareLink(r.Context(), r.PathValue("token"))
-	if err != nil && a.store.WithdrawnShareLink(r.Context(), r.PathValue("token")) {
-		writeError(w, http.StatusGone, "payment_withdrawn", "此請款已撤回，目前不需要付款。如有疑問請聯絡設計師。")
-		return store.ShareLink{}, false
-	}
 	if err != nil {
-		writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
+		a.writeClosedLink(w, r)
 		return store.ShareLink{}, false
 	}
 	return link, true
@@ -538,7 +534,7 @@ func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*sha
 
 func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, error) {
 	caseID := c.ID
-	logs, err := a.store.ListSiteLogs(ctx, caseID)
+	logs, err := a.store.ListProgressSiteLogs(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -670,7 +666,9 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ClientItemsDue = 0
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0
+	summary.MaterialOrdersBlocking = 0
 	summary.DrawingRemindsDue = 0
+	summary.SelectionRemindsDue = 0
 	summary.FeedbackDue = 0
 	summary.InvoiceReady = 0
 	summary.UnpaidLabor = 0
@@ -679,6 +677,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewInsuranceDue = 0
 	summary.CrewInsuranceContactIDs = nil
 	summary.DelayRisks = nil
+	summary.CrewReadiness = nil
 	summary.CrewDoneToConfirm = 0
 	return summary
 }
@@ -839,7 +838,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return photo.SiteLogID != nil || photo.ClientUpload
+		return (photo.SiteLogID != nil && !photo.FromIntake) || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
 	case store.ShareSelections:

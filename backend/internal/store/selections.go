@@ -217,9 +217,9 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 }
 
 func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester, choices []int64) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {

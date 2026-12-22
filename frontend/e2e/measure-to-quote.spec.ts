@@ -83,3 +83,33 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   await client.close()
   expect(failures).toEqual([])
 })
+
+test('measurements typed but not saved survive leaving the page, and 地壁 items only count the bathroom', async ({ page }) => {
+  const suffix = uniqueSuffix()
+  const tileName = `浴室地壁磁磚${suffix}`
+  await logIn(page)
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 丈量暫存 ${suffix}`, clientName: '林小姐' })
+  await apiCall(page, 'POST', '/catalog', { trade: '泥作', name: tileName, unit: '坪', unitPrice: 5000, brandModel: '', unitCost: 0 })
+  const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/quotes`)
+
+  await page.goto(`/cases/${created.id}/measurements`)
+  await addRoom(page, '客廳', ['520', '410', '280'])
+  await addRoom(page, '浴室', ['240', '180', '240'])
+  await page.getByRole('link', { name: '回報價' }).click()
+  await page.getByRole('link', { name: /還沒儲存的丈量/ }).click()
+  await expect(page.getByRole('group', { name: '浴室', exact: true }).getByLabel('長 cm')).toHaveValue('240')
+  await page.reload()
+  await expect(page.getByText(/已還原 .+ 還沒儲存的丈量/)).toBeVisible()
+  await page.getByRole('button', { name: '儲存丈量' }).click()
+  await expect(page.getByText('已儲存 2 個空間')).toBeVisible()
+
+  await page.goto(`/quotes/${quote.id}`)
+  await page.getByRole('button', { name: '從丈量一次加入多項' }).click()
+  const sheet = page.getByRole('dialog', { name: '從丈量加入項目' })
+  await sheet.getByRole('searchbox', { name: '搜尋項目' }).fill(suffix)
+  await sheet.getByRole('checkbox', { name: new RegExp(tileName) }).check()
+  await expect(sheet.getByRole('button', { name: '地坪＋牆面' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet.getByText('浴室：7.4 坪')).toBeVisible()
+  await sheet.getByRole('button', { name: '加入 1 項' }).click()
+  await expect(page.getByText('7.4 坪 × NT$ 5,000')).toBeVisible()
+})

@@ -119,7 +119,7 @@ func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 func intakeLinkGone(w http.ResponseWriter) {
-	writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
+	writeError(w, http.StatusNotFound, "link_not_found", unknownLinkMessage)
 }
 
 func shareNoStore(w http.ResponseWriter) {

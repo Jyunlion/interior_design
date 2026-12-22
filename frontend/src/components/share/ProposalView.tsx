@@ -107,7 +107,7 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
           </nav>
         </>
       )}
-      <ProposalBoard options={options} photoSrc={(id) => sharePhotoUrl(token, id)} marks={marks} onMark={answering ? mark : undefined} />
+      <ProposalBoard options={options} photoSrc={(id) => sharePhotoUrl(token, id)} marks={marks} onMark={answering ? mark : undefined} chosenLabel="您選這個" />
       {answering && (
         <div className="stack no-print">
           <div className="card stack">

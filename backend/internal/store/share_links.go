@@ -139,12 +139,23 @@ func (s *Store) ResolveShareLink(ctx context.Context, token string) (ShareLink, 
 
 const revokedWithdrawn = "withdrawn"
 
-func (s *Store) WithdrawnShareLink(ctx context.Context, token string) bool {
-	var withdrawn bool
+type ClosedShareLink struct {
+	Kind      ShareKind
+	Withdrawn bool
+	Resent    bool
+}
+
+func (s *Store) ClosedShareLink(ctx context.Context, token string) (ClosedShareLink, error) {
+	var link ClosedShareLink
 	err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM share_links WHERE token = ? AND kind = ? AND revoked_at IS NOT NULL AND revoked_reason = ?)`,
-		token, SharePayment, revokedWithdrawn).Scan(&withdrawn)
-	return err == nil && withdrawn
+		`SELECT l.kind, l.revoked_reason = ?, EXISTS (SELECT 1 FROM share_links newer
+		        WHERE newer.kind = l.kind AND newer.target_id = l.target_id AND newer.revoked_at IS NULL)
+		 FROM share_links l WHERE l.token = ? AND l.revoked_at IS NOT NULL
+		 UNION ALL
+		 SELECT ?, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
+		 LIMIT 1`, revokedWithdrawn, token, string(ShareClientIntake), token).
+		Scan(&link.Kind, &link.Withdrawn, &link.Resent)
+	return link, notFoundIfNoRows(err)
 }
 
 func (s *Store) RevokeShareLink(ctx context.Context, token string) error {

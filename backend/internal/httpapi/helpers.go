@@ -20,6 +20,8 @@ const (
 type errorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
+
+	Studio *store.Studio `json:"studio,omitempty"`
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
@@ -151,6 +153,19 @@ var messages = map[string]string{
 	"valid until is in the past":                              "有效期限不能早於今天",
 	"valid until is too far away":                             "有效期限最多一年",
 	"name is required":                                        "請輸入姓名",
+	"name is too long":                                        "姓名請在 40 字以內",
+	"reject reason is too long":                               "不同意的原因請在 500 字以內",
+	"reply is too long":                                       "回覆請在 200 字以內",
+	"claim description is too long":                           "請款說明請在 200 字以內",
+	"crew request text is too long":                           "材料請在 100 字以內，數量請在 30 字以內",
+	"feedback comment is too long":                            "回饋請在 500 字以內",
+	"feedback display name is too long":                       "顯示名稱請在 30 字以內",
+	"handoff note is too long":                                "交接說明請在 500 字以內",
+	"insurance note is too long":                              "保險備註請在 100 字以內",
+	"needed-by date must be YYYY-MM-DD":                       "請選擇需要的日期",
+	"work date must be YYYY-MM-DD":                            "請選擇施工日期",
+	"insurance expiry must be a YYYY-MM-DD date":              "請選擇保險到期日",
+	"labor note is too long":                                  "備註請在 100 字以內",
 	"signature must be a PNG data URL":                        "簽名格式錯誤，請重新簽名",
 	"repair description is required":                          "請說明要修理的狀況",
 	"repair text is too long":                                 "內容太長，請精簡到 1000 字以內",

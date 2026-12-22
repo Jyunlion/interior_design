@@ -4,11 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 )
-
-const maxApprovalSignerRunes = 40
 
 type DocumentApproval struct {
 	RequestedAt time.Time  `json:"requestedAt"`
@@ -78,9 +75,9 @@ func (s *Store) RequestDocumentApproval(ctx context.Context, id int64) (string, 
 }
 
 func (s *Store) ConfirmDocumentApproval(ctx context.Context, id int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if by.Signature == "" {
 		return fmt.Errorf("%w: signature is required", ErrInvalid)
@@ -107,7 +104,7 @@ func (s *Store) ConfirmDocumentApproval(ctx context.Context, id int64, by Reques
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE document_approvals SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE document_id = ?`,
-			now, truncateRunes(name, maxApprovalSignerRunes), by.IP, by.UserAgent, id)
+			now, name, by.IP, by.UserAgent, id)
 		if err != nil {
 			return fmt.Errorf("confirm document approval: %w", err)
 		}

@@ -1,0 +1,29 @@
+.crew-readiness__gaps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-readiness__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.crew-readiness__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crew-readiness__line > .button {
+  flex: none;
+}
+
+.crew-readiness__gap > .share-actions {
+  margin-top: 8px;
+}

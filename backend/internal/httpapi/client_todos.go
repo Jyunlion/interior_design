@@ -104,7 +104,10 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	for i := range cases {
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
-		cases[i].Summary.ClientRemindsDue, cases[i].Summary.DrawingRemindsDue = countRemindsDue(todos, today)
+		reminds := countRemindsDue(todos, today)
+		cases[i].Summary.ClientRemindsDue = reminds.total
+		cases[i].Summary.DrawingRemindsDue = reminds.drawings
+		cases[i].Summary.SelectionRemindsDue = reminds.selections
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}
 	return nil

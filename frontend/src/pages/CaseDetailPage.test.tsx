@@ -426,4 +426,32 @@ describe('CaseDetailPage', () => {
 
     expect(await screen.findByLabelText('有待業主確認的選材')).toBeInTheDocument()
   })
+
+  it.each([
+    ['新客需求調查\n同住成員：大人 2 位\n喜歡的風格：日式無印', true],
+    ['', false],
+  ])('keeps the client needs folded on the case page (%j)', async (notes, shown) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? { ...caseData, notes } : []), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+      ),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: '王宅' })
+    await settleEffects()
+    const fold = screen.queryByText('業主需求與備註')?.closest('details')
+    if (shown) {
+      expect(fold).not.toHaveAttribute('open')
+      expect(fold).toHaveTextContent('喜歡的風格：日式無印')
+    } else {
+      expect(fold).toBeUndefined()
+    }
+  })
 })

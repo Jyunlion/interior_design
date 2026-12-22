@@ -15,7 +15,6 @@ import (
 const (
 	maxTodoTitleRunes       = 200
 	maxClientTodoReplyRunes = 200
-	maxClientTodoNameRunes  = 40
 	maxTodoAckNoteRunes     = 100
 	maxTodoBulkTitles       = 30
 	MaxClientTodoPhotos     = 3
@@ -371,10 +370,10 @@ func (s *Store) ListShareClientTodos(ctx context.Context, caseID int64) (open, r
 }
 
 func (input ClientTodoDoneInput) normalized() (ClientTodoDoneInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxClientTodoNameRunes)
 	input.Reply = strings.TrimSpace(input.Reply)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if utf8.RuneCountInString(input.Reply) > maxClientTodoReplyRunes {
 		return input, fmt.Errorf("%w: reply is too long", ErrInvalid)

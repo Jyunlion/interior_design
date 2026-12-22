@@ -77,12 +77,12 @@ func ClientRequestsForClient(requests []ClientRequest) []ClientRequest {
 func (input ClientRequestInput) normalized() (ClientRequestInput, error) {
 	input.Location = strings.TrimSpace(input.Location)
 	input.Description = strings.TrimSpace(input.Description)
-	input.Name = strings.TrimSpace(input.Name)
 	if input.Description == "" {
 		return input, fmt.Errorf("%w: client request description is required", ErrInvalid)
 	}
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if len([]rune(input.Description)) > maxClientRequestText || len([]rune(input.Location)) > maxClientRequestLocation {
 		return input, fmt.Errorf("%w: client request text is too long", ErrInvalid)

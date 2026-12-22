@@ -7,18 +7,19 @@ type Props = {
   photoSrc: (id: number) => string
   marks?: Record<string, ProposalReaction>
   onMark?: (itemId: number, reaction: ProposalReaction) => void
+  chosenLabel?: string
 }
 
 const reactionLabels: Record<ProposalReaction, string> = { like: '喜歡', dislike: '不要' }
 
 const reactions: ProposalReaction[] = ['like', 'dislike']
 
-function ProposalBoard({ options, photoSrc, marks = {}, onMark }: Props) {
+function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '業主選這個' }: Props) {
   return options.map((option) => (
     <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name}>
       <div className="row">
         <h2>{option.name}</h2>
-        {option.chosen && <span className="badge badge--confirmed">業主選這個</span>}
+        {option.chosen && <span className="badge badge--confirmed">{chosenLabel}</span>}
       </div>
       {option.description && <p className="pre-wrap">{option.description}</p>}
       {option.sections.map((section) => (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
-import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../api/types.ts'
+import { api, ApiError, errorMessage } from '../api/client.ts'
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import HandoverView from '../components/share/HandoverView.tsx'
@@ -20,6 +20,7 @@ import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
 import StopNoticeBanners from '../components/share/StopNoticeBanners.tsx'
 import QuoteView from '../components/share/QuoteView.tsx'
+import ClosedLink from '../components/share/ClosedLink.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
 import SettlementView from '../components/share/SettlementView.tsx'
 import PunchView from '../components/share/PunchView.tsx'
@@ -58,16 +59,24 @@ function printWithFoldsOpen() {
 function SharedDocument({ token }: { token: string }) {
   const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | null>(null)
   const [error, setError] = useState('')
+  const [closedBy, setClosedBy] = useState<Studio>()
 
   useEffect(() => {
     api
       .getShare(token)
       .then(setView)
-      .catch((failure) => setError(errorMessage(failure)))
+      .catch((failure) => {
+        setError(errorMessage(failure))
+        setClosedBy(failure instanceof ApiError ? failure.studio : undefined)
+      })
   }, [token])
 
   const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
+
+  if (!view && closedBy) {
+    return <ClosedLink message={error} studio={closedBy} />
+  }
 
   if (!view) {
     return (

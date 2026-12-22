@@ -3,7 +3,7 @@ import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -94,7 +94,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
       )}
       <label className="field">
         <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
       </label>
       <ErrorText message={error} />
       <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>

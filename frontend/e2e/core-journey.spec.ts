@@ -72,7 +72,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await clientPage.getByLabel('您的姓名').fill('林美華')
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認這份報價' }).click()
-    await expect(clientPage.getByText('業主已確認')).toBeVisible()
+    await expect(clientPage.getByText('您已確認')).toBeVisible()
   })
 
   await test.step('designer sees the confirmation', async () => {
