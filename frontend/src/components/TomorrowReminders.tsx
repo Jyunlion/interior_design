@@ -156,10 +156,10 @@ function TomorrowReminders() {
         to={`/cases/${appointment.caseId}?tab=schedule`}
         title={`業主到場：${appointment.title}`}
         detail={[appointment.caseName, appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
-        status={<AppointmentReplyBadge reply={appointment.reply} />}
+        status={<AppointmentReplyBadge appointment={appointment} />}
         reminded={reminded.includes(key)}
         who={`業主${appointment.title}`}
-        message={token ? appointmentReminderMessage(appointment, token) : null}
+        message={token || appointment.agreed ? appointmentReminderMessage(appointment, token) : null}
         busy={busy === key}
         phone={appointment.clientPhone}
         onCreateLink={() =>
