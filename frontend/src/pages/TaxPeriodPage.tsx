@@ -87,53 +87,55 @@ function InputsTable({ report }: { report: TaxPeriodReport }) {
     return <p className="empty">這一期沒有填了進項發票號碼的支出。</p>
   }
   return (
-    <table className="report-table">
-      <thead>
-        <tr>
-          <th>支出日・案件・發票</th>
-          <th className="num">含稅</th>
-          <th className="num">未稅</th>
-          <th className="num">稅額</th>
-        </tr>
-      </thead>
-      <tbody>
-        {report.inputs.map((input) => (
-          <tr key={input.expenseId}>
-            <td>
-              {shortDate(input.spentOn)} {input.caseName}
-              <span className="report-table__sub">
-                {input.payee}
-                {input.advance && '（代墊）'}
-              </span>
-              <span className="report-table__sub report-table__receipt">{input.invoiceNo}</span>
+    <div className="report-table-scroll">
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>支出日・案件・發票</th>
+            <th className="num">含稅</th>
+            <th className="num">未稅</th>
+            <th className="num">稅額</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.inputs.map((input) => (
+            <tr key={input.expenseId}>
+              <td>
+                {shortDate(input.spentOn)} {input.caseName}
+                <span className="report-table__sub">
+                  {input.payee}
+                  {input.advance && '（代墊）'}
+                </span>
+                <span className="report-table__sub report-table__receipt">{input.invoiceNo}</span>
+              </td>
+              <td className="num">
+                <Amount value={input.amount} />
+              </td>
+              <td className="num">
+                <Amount value={input.net} />
+              </td>
+              <td className="num">
+                <Amount value={input.tax} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>合計 {report.inputTotals.count} 筆</th>
+            <td className="num">
+              <Amount value={report.inputTotals.amount} />
             </td>
             <td className="num">
-              <Amount value={input.amount} />
+              <Amount value={report.inputTotals.net} />
             </td>
             <td className="num">
-              <Amount value={input.net} />
-            </td>
-            <td className="num">
-              <Amount value={input.tax} />
+              <Amount value={report.inputTotals.tax} />
             </td>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th>合計 {report.inputTotals.count} 筆</th>
-          <td className="num">
-            <Amount value={report.inputTotals.amount} />
-          </td>
-          <td className="num">
-            <Amount value={report.inputTotals.net} />
-          </td>
-          <td className="num">
-            <Amount value={report.inputTotals.tax} />
-          </td>
-        </tr>
-      </tfoot>
-    </table>
+        </tfoot>
+      </table>
+    </div>
   )
 }
 
@@ -142,53 +144,55 @@ function InvoicedTable({ report }: { report: TaxPeriodReport }) {
     return <p className="empty">這一期沒有填了發票號碼的收款。</p>
   }
   return (
-    <table className="report-table">
-      <thead>
-        <tr>
-          <th>收款日・案件・發票</th>
-          <th className="num">含稅</th>
-          <th className="num">未稅</th>
-          <th className="num">稅額</th>
-        </tr>
-      </thead>
-      <tbody>
-        {report.invoiced.map((payment) => (
-          <tr key={payment.paymentId}>
-            <td>
-              {shortDate(payment.paidOn)} {payment.caseName}
-              <span className="report-table__sub">
-                {payment.name}
-                {payment.kind === 'advance' && '（代墊款）'}
-              </span>
-              <span className="report-table__sub report-table__receipt">{payment.receiptNo}</span>
+    <div className="report-table-scroll">
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>收款日・案件・發票</th>
+            <th className="num">含稅</th>
+            <th className="num">未稅</th>
+            <th className="num">稅額</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.invoiced.map((payment) => (
+            <tr key={payment.paymentId}>
+              <td>
+                {shortDate(payment.paidOn)} {payment.caseName}
+                <span className="report-table__sub">
+                  {payment.name}
+                  {payment.kind === 'advance' && '（代墊款）'}
+                </span>
+                <span className="report-table__sub report-table__receipt">{payment.receiptNo}</span>
+              </td>
+              <td className="num">
+                <Amount value={payment.amount} />
+              </td>
+              <td className="num">
+                <Amount value={payment.net} />
+              </td>
+              <td className="num">
+                <Amount value={payment.tax} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>合計 {report.totals.count} 筆</th>
+            <td className="num">
+              <Amount value={report.totals.amount} />
             </td>
             <td className="num">
-              <Amount value={payment.amount} />
+              <Amount value={report.totals.net} />
             </td>
             <td className="num">
-              <Amount value={payment.net} />
-            </td>
-            <td className="num">
-              <Amount value={payment.tax} />
+              <Amount value={report.totals.tax} />
             </td>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th>合計 {report.totals.count} 筆</th>
-          <td className="num">
-            <Amount value={report.totals.amount} />
-          </td>
-          <td className="num">
-            <Amount value={report.totals.net} />
-          </td>
-          <td className="num">
-            <Amount value={report.totals.tax} />
-          </td>
-        </tr>
-      </tfoot>
-    </table>
+        </tfoot>
+      </table>
+    </div>
   )
 }
 
@@ -198,54 +202,56 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
       <h2 className="section-title">
         銷貨退回及折讓 <span className="muted">退給業主的款項，已從銷項扣掉</span>
       </h2>
-      <table className="report-table">
-        <thead>
-          <tr>
-            <th>退款日・案件</th>
-            <th className="num">含稅</th>
-            <th className="num">未稅</th>
-            <th className="num">稅額</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.refunds.map((refund) => (
-            <tr key={refund.refundId}>
-              <td>
-                {shortDate(refund.refundedOn)} {refund.caseName}
-                {refund.creditNoteNo ? (
-                  <span className="report-table__sub">折讓證明單號 {refund.creditNoteNo}</span>
-                ) : (
-                  <span className="report-table__sub">記得開立折讓證明單</span>
-                )}
-                {refund.originalInvoiceNo && <span className="report-table__sub">原發票 {refund.originalInvoiceNo}</span>}
+      <div className="report-table-scroll">
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>退款日・案件</th>
+              <th className="num">含稅</th>
+              <th className="num">未稅</th>
+              <th className="num">稅額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.refunds.map((refund) => (
+              <tr key={refund.refundId}>
+                <td>
+                  {shortDate(refund.refundedOn)} {refund.caseName}
+                  {refund.creditNoteNo ? (
+                    <span className="report-table__sub">折讓證明單號 {refund.creditNoteNo}</span>
+                  ) : (
+                    <span className="report-table__sub">記得開立折讓證明單</span>
+                  )}
+                  {refund.originalInvoiceNo && <span className="report-table__sub">原發票 {refund.originalInvoiceNo}</span>}
+                </td>
+                <td className="num">
+                  <Amount value={refund.amount} />
+                </td>
+                <td className="num">
+                  <Amount value={refund.net} />
+                </td>
+                <td className="num">
+                  <Amount value={refund.tax} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>合計 {report.refundTotals.count} 筆</th>
+              <td className="num">
+                <Amount value={report.refundTotals.amount} />
               </td>
               <td className="num">
-                <Amount value={refund.amount} />
+                <Amount value={report.refundTotals.net} />
               </td>
               <td className="num">
-                <Amount value={refund.net} />
-              </td>
-              <td className="num">
-                <Amount value={refund.tax} />
+                <Amount value={report.refundTotals.tax} />
               </td>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th>合計 {report.refundTotals.count} 筆</th>
-            <td className="num">
-              <Amount value={report.refundTotals.amount} />
-            </td>
-            <td className="num">
-              <Amount value={report.refundTotals.net} />
-            </td>
-            <td className="num">
-              <Amount value={report.refundTotals.tax} />
-            </td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
       <p className="hint">銷項淨額 = 已開發票收款 − 銷貨退回及折讓。</p>
     </section>
   )
