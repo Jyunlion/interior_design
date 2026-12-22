@@ -179,15 +179,21 @@ func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
 }
 
 func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE share_links SET sent_at = ? WHERE token = ? AND revoked_at IS NULL`, s.timestamp(), token)
-	if err != nil {
-		return fmt.Errorf("record share link sent: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		var kind ShareKind
+		var caseID int64
+		if err := tx.QueryRowContext(ctx, `SELECT kind, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &caseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ?`, now, token); err != nil {
+			return fmt.Errorf("record share link sent: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *Store) ActiveShareToken(ctx context.Context, kind ShareKind, targetID int64) string {

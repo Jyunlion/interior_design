@@ -254,8 +254,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.seedConfirmedNeeds(caseID)
 	tc.seedConfirmedOutlets(caseID)
 	client.shareView(tc.assignmentLink(electrician))
-	tc.addOutlets(caseID, outletSpec("陽台", "雙插", 1, 110, "洗衣機"))
+	tc.markShareSent(tc.addOutlets(caseID, outletSpec("陽台", "雙插", 1, 110, "洗衣機")).ShareToken)
 	client.shareView(tc.assignmentLink(electrician))
+	tc.addOutlets(caseID, outletSpec("陽台", "單插", 1, 110, "烘衣機"))
 	client.shareView(waterproofToken)
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
 	tc.quoteWithOutlets(tc.newCase("插座報價"), 12, 9)
@@ -475,6 +476,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_content_views"], "changes_seen_at") {
 		t.Fatal("seed data must include outlets with a height, one the client asked for, and a list the electrician reopened after a change")
+	}
+	filled := func(value any) bool { return value != nil && value != "" }
+	if !anyRowMatches(t, tables["case_outlet_lists"], "sent_lines", filled) || !anyRowIsTrue(t, tables["case_outlet_lists"], "unsent") || !anyRowMatches(t, tables["crew_content_views"], "done", filled) {
+		t.Fatal("seed data must include an outlet list edited after it was sent, and the content a crew finished with")
 	}
 	if !anyRowContains(t, tables["line_items"], "outlet_kind", "雙插") {
 		t.Fatal("seed data must include a quote line counted from the outlet list")

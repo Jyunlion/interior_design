@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListConfirmation } from '../api/types.ts'
-import { groupBySpace, type SharedListState } from '../lib/clientList.ts'
+import { editedSinceSent, groupBySpace, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
 import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
@@ -39,6 +39,7 @@ type Props<S, I, L> = {
   composer: (list: S, run: RunChange<S>) => ReactNode
   addLabel: string
   foldsComposer?: boolean
+  editedHint?: string
   row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
   version: (lines: L[]) => ReactNode
   onListed?: (list: S) => void
@@ -46,7 +47,7 @@ type Props<S, I, L> = {
   extraAction?: ReactNode
 }
 
-function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: Props<S, I, L>) {
+function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[] }>(props: Props<S, I, L>) {
   const { kind, name, calls } = props
   const caseId = Number(useParams().caseId)
   const [list, setList] = useState<S | null>(null)
@@ -59,6 +60,7 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseId)
   const awaiting = list?.awaiting ?? false
+  const unsent = list?.unsent ?? false
 
   const listed = useEffectEvent((found: S) => props.onListed?.(found))
 
@@ -100,7 +102,7 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
     return () => {
       active = false
     }
-  }, [caseId, kind, awaiting])
+  }, [caseId, kind, awaiting, unsent])
 
   useEffect(() => {
     if (list && linkedItem.current) {
@@ -172,10 +174,10 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
         onReviewed={() => void run(() => calls.markReviewed(caseId))}
         onRemind={() => void remind()}
       />
-      {props.itemsOf(list).length > 0 && (
+      {(props.itemsOf(list).length > 0 || editedSinceSent(list)) && (
         <ActionBar>
           <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => void share()}>
-            {list.awaiting ? (list.sentAt ? '再傳一次給業主' : '傳給業主確認') : '開啟業主連結'}
+            {sendLabel(list)}
           </button>
           {props.extraAction}
         </ActionBar>
@@ -200,17 +202,19 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   onRemind: () => void
 }
 
-function ListBody<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: BodyProps<S, I, L>) {
+function ListBody<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[] }>(props: BodyProps<S, I, L>) {
   const { name, list, messageCase, waiting, openId, run, onOpen } = props
   const items = props.itemsOf(list)
   const [latest] = list.confirmations
+  const edited = editedSinceSent(list)
+  const clientSees = edited ? list.sentLines : latest?.lines
   const toReview = items.filter((item) => item.needsReview).length
   return (
     <>
-      {items.length === 0 ? (
+      {items.length === 0 && !edited ? (
         <p className="empty">{props.empty}</p>
       ) : (
-        <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && latest ? props.changesSince(latest.lines, items) : []} opened={props.opened} />
+        <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && clientSees ? props.changesSince(clientSees, items) : []} editedHint={props.editedHint} opened={props.opened} />
       )}
       {props.notice}
       {toReview > 0 && (
@@ -232,7 +236,21 @@ function ListBody<L extends { id: number }, I extends Item, S extends SharedList
         />
       )}
       {props.sharing && list.shareToken && (
-        <ShareActions reveal token={list.shareToken} title={list.awaiting ? '傳給業主確認' : `${name}連結`} message={props.message(messageCase, list.confirmations.length > 0)} onShared={props.onSent} />
+        <ShareActions
+          reveal
+          token={list.shareToken}
+          title={edited ? '把修改傳給業主' : list.awaiting ? '傳給業主確認' : `${name}連結`}
+          message={props.message(messageCase, edited || list.confirmations.length > 0)}
+          previewLabel={list.unsent ? '預覽這一版' : undefined}
+          onShared={props.onSent}
+          after={
+            edited && (
+              <button type="button" className="button button--quiet button--small" onClick={props.onSent}>
+                不傳訊息，直接給業主看新版
+              </button>
+            )
+          }
+        />
       )}
       {props.imports(list, run)}
       {props.adding ? (

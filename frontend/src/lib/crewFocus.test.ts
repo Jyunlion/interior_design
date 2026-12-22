@@ -64,6 +64,11 @@ describe('crewLayout', () => {
     expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
   })
 
+  it('puts what changed after completion before everything else a finished crew reads', () => {
+    expect(crewLayout('wait', { ...options, contentChanged: true, changedAfterDone: true, claim: 'claimNow' }).slice(2, 5)).toEqual(['contentUpdate', 'done', 'claimNow'])
+    expect(doneWaitText({ ...done, contentUpdate: { seen: '', afterDone: true } })).toBe('')
+  })
+
   it('asks for the name before the action only when it is unknown', () => {
     expect(crewLayout('confirm', { ...options, nameKnown: false }).slice(2, 4)).toEqual(['signer', 'confirm'])
     expect(crewLayout('confirm', options).slice(2, 5)).toEqual(['confirm', 'reschedule', 'signer'])

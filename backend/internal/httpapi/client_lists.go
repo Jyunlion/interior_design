@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -57,11 +58,33 @@ func confirmSharedList[T any](a *api, w http.ResponseWriter, r *http.Request, ki
 }
 
 func listTodo(kind clientTodoKind, title string, share store.ListShare, caseID int64) []clientTodo {
-	if !share.Awaiting || share.Token == "" {
+	if share.Token == "" || (!share.Awaiting && !share.Unsent) {
 		return nil
 	}
-	return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID,
+	return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID, hidden: !share.Awaiting,
 		since: sentSince(share.SharedAt, share.ChangedAt), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+}
+
+func shownToClient(todos []clientTodo) []clientTodo {
+	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return todo.hidden })
+}
+
+func (view shareView) hasUnsentList() bool {
+	return (view.Needs != nil && view.Needs.Drafting) || (view.Outlets != nil && view.Outlets.Drafting)
+}
+
+func (a *api) previewList(ctx context.Context, link store.ShareLink, view *shareView) error {
+	switch link.Kind {
+	case store.ShareNeeds:
+		needs, err := a.store.PreviewNeeds(ctx, link.CaseID)
+		view.Needs = &needs
+		return err
+	case store.ShareOutlets:
+		outlets, err := a.store.PreviewOutlets(ctx, link.CaseID)
+		view.Outlets = &outlets
+		return err
+	}
+	return nil
 }
 
 type shareConfirmedList struct {

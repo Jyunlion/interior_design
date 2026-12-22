@@ -30,10 +30,13 @@ const (
 	maxNeedSourceKeyRunes = 240
 )
 
+var _ clientListItem[NeedLine] = Need{}
+
 var needList = clientList[Need, NeedLine]{
 	items: "client_needs", states: "case_need_lists", confirmations: "client_need_confirmations", share: ShareNeeds,
 	columns: `id, case_id, space, text, priority, client_note, added_by_client, status, skip_reason, source_key, needs_review, created_at`,
 	scan:    scanNeed,
+	restore: restoreNeed,
 }
 
 type NeedInput struct {
@@ -90,6 +93,7 @@ type NeedList struct {
 	Confirmations []NeedConfirmation `json:"confirmations"`
 	Rooms         []string           `json:"rooms"`
 	Intake        NeedIntake         `json:"intake"`
+	SentLines     []NeedLine         `json:"sentLines,omitempty"`
 	ListLink
 }
 
@@ -121,12 +125,21 @@ func (need Need) itemID() int64 {
 	return need.ID
 }
 
-func (need Need) noteFromClient() string {
-	return need.ClientNote
-}
-
 func (need Need) line() NeedLine {
 	return NeedLine{ID: need.ID, Space: need.Space, Text: need.Text, Priority: need.Priority, Note: need.ClientNote, AddedByClient: need.AddedByClient, SkipReason: need.SkipReason}
+}
+
+func (line NeedLine) lineID() int64 {
+	return line.ID
+}
+
+func (line NeedLine) noteFromClient() string {
+	return line.Note
+}
+
+func (line NeedLine) withNote(note string) NeedLine {
+	line.Note = note
+	return line
 }
 
 func (line NeedLine) agreedContent() string {
@@ -159,7 +172,8 @@ func (s *Store) listNeedConfirmations(ctx context.Context, scope caseScope) (byC
 
 func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	var list NeedList
-	err := s.Together(ctx, append(needList.reads(s, caseID, &list.ListLink, &list.Needs, &list.Confirmations),
+	var state clientListState[Need, NeedLine]
+	err := s.Together(ctx, append(needList.reads(s, caseID, &list.ListLink, &list.Needs, &list.Confirmations, &state),
 		func(ctx context.Context) (err error) {
 			list.Intake, err = s.needIntake(ctx, caseID)
 			return err
@@ -171,7 +185,8 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	if err != nil {
 		return NeedList{}, err
 	}
-	list.Awaiting = clientListState[Need, NeedLine]{items: list.Needs, confirmed: latestConfirmation(list.Confirmations)}.awaiting()
+	state.items, state.confirmed = list.Needs, latestConfirmation(list.Confirmations)
+	list.Awaiting, list.SentLines = state.designerView()
 	return list, nil
 }
 
@@ -191,4 +206,9 @@ func (s *Store) needIntake(ctx context.Context, caseID int64) (NeedIntake, error
 func (s *Store) ClientNeeds(ctx context.Context, caseID int64) (ClientNeeds, error) {
 	state, err := needList.load(ctx, s.db, caseID)
 	return state.clientView(), err
+}
+
+func (s *Store) PreviewNeeds(ctx context.Context, caseID int64) (ClientNeeds, error) {
+	state, err := needList.load(ctx, s.db, caseID)
+	return state.preview(), err
 }

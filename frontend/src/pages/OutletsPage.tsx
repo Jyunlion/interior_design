@@ -43,6 +43,7 @@ function OutletsPage() {
       composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
       addLabel="加開關或插座"
       foldsComposer
+      editedHint="水電的連結會先寫「設計師正在修改，先不要開槽配線」，等業主確認新版才拿掉。"
       row={(outlet, list, controls, run) => (
         <OutletRow
           key={outlet.id}
@@ -56,7 +57,7 @@ function OutletsPage() {
       )}
       version={(lines) => <OutletVersion lines={lines} />}
       onListed={setListed}
-      notice={<OutletCrewNews {...crewNews} />}
+      notice={<OutletCrewNews {...crewNews} caseId={caseId} />}
       extraAction={
         waiting &&
         others.length === 0 &&

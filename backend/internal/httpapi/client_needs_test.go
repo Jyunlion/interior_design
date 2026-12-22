@@ -61,7 +61,7 @@ func (tc *testClient) setNeedStatus(id int64, input store.NeedStatusInput, wantS
 func (tc *testClient) confirmNeeds(token string, reply store.NeedsReply, wantStatus int) *store.ClientNeeds {
 	tc.t.Helper()
 	if reply.Seen == "" {
-		reply.Seen = tc.shareView(token).Needs.Seen
+		reply.Seen = tc.anonymous().shareView(token).Needs.Seen
 	}
 	var view shareView
 	if wantStatus != http.StatusOK {
@@ -216,6 +216,7 @@ func TestNeedsChangedAfterTheClientLookedAreNotConfirmed(t *testing.T) {
 			token := tc.sentNeeds(caseID, needInput("客廳", "大收納櫃", store.NeedMust), needInput("主臥", "更衣室", store.NeedWant))
 			seen := tc.shareView(token).Needs
 			tt.change(tc, caseID, seen.Lines[0].ID)
+			tc.markShareSent(token)
 			reply := store.NeedsReply{Seen: seen.Seen, Added: []store.NeedAddition{{Space: "陽台", Text: "曬衣桿", Priority: store.NeedMust}}}
 			if !tt.refused {
 				tc.confirmNeeds(token, reply, http.StatusOK)
@@ -284,6 +285,7 @@ func TestEditingConfirmedNeedsNeedsAnotherConfirmation(t *testing.T) {
 	if again := tc.shareNeeds(caseID); again != token {
 		t.Fatalf("sending again made a new link %s, want %s", again, token)
 	}
+	tc.markShareSent(token)
 	view := tc.shareView(token).Needs
 	if !view.Awaiting || view.Confirmed.Version != 1 || view.Confirmed.Lines[0].Text != "大收納櫃" || view.Lines[0].Text != "頂天收納櫃" {
 		t.Fatalf("client view of the change = %+v", view)

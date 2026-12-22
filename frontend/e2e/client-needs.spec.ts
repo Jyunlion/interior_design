@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, sendToLine, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, markSent, openClient, sendToLine, uniqueSuffix } from './journey.ts'
 
 type NeedList = { needs: { id: number; text: string }[] }
 
@@ -62,6 +62,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await clientPage.getByLabel('還想要什麼').fill('曬衣桿')
     await clientPage.getByRole('button', { name: '加進清單' }).click()
     await apiCall(page, 'PUT', `/needs/${idOf('洗碗機')}`, { space: '廚房', text: '六人份洗碗機', priority: 'must', sourceKey: '' })
+    await markSent(page, href.split('/').at(-1) ?? '')
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: '確認清單，並送出補充 2 項' }).click()
     const refused = clientPage.getByRole('alert').filter({ hasText: '設計師剛改過清單，所以還沒送出' })
@@ -117,7 +118,13 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await page.getByRole('button', { name: '修改內容' }).click()
     await page.getByRole('textbox', { name: '需求', exact: true }).fill('嵌入式洗碗機')
     await page.getByRole('button', { name: '儲存' }).click()
-    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('還沒傳給業主')
+    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('有修改還沒傳')
+    await clientPage.reload()
+    await expect(clientPage.getByRole('heading', { name: '需求清單（第 1 版）' })).toBeVisible()
+    await expect(clientPage.getByText('嵌入式洗碗機')).toHaveCount(0)
+    await page.getByRole('button', { name: '把修改傳給業主' }).click()
+    await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
+    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('等業主確認')
     await clientPage.reload()
     await expect(clientPage.getByText('「廚房：六人份洗碗機」改成「嵌入式洗碗機」')).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
