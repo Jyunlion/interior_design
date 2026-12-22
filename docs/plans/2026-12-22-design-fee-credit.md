@@ -1,7 +1,7 @@
 # 設計費折抵工程款
 
 - 日期：2026-12-22
-- 狀態：完成，待合併
+- 狀態：完成，待合併（[PR #514](https://github.com/Jyunlion/interior_design/pull/514)）
 - 需求：#446
 
 ## 目標
