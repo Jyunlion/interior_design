@@ -37,6 +37,18 @@ describe('IntakeNotice', () => {
     expect(opened.parentElement?.querySelector('a')).toHaveAttribute('href', '/intakes?open=1')
   })
 
+  it('links a single answered intake to its answers and skips paused prospects', async () => {
+    const answered: ClientIntake = { ...base, id: 2, status: 'submitted', contactName: '王美麗', submittedAt: '2026-12-14T00:00:00Z', updatedAt: '2026-12-14T00:00:00Z' }
+    stubIntakes([answered, { ...answered, id: 3, contactName: '張先生', pausedAt: '2026-12-15T00:00:00Z' }])
+    render(
+      <MemoryRouter>
+        <IntakeNotice />
+      </MemoryRouter>,
+    )
+    const notice = await screen.findByText('王美麗 填好需求調查了')
+    expect(notice.parentElement?.querySelector('a')).toHaveAttribute('href', '/intakes?open=2')
+  })
+
   it('stays quiet when nobody opened or filled an intake', async () => {
     stubIntakes([base])
     const { container } = render(

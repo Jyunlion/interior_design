@@ -50,7 +50,7 @@ const (
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle, budget_text`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle, budget_text, paused_at, pause_reason`
 	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at, lifestyle, budget_text`
 )
 
@@ -103,6 +103,9 @@ type ClientIntake struct {
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 	RemindCount    int        `json:"remindCount"`
+
+	PausedAt    *time.Time `json:"pausedAt"`
+	PauseReason string     `json:"pauseReason,omitempty"`
 }
 
 type ClientIntakeForm struct {
@@ -177,12 +180,12 @@ func (intake *ClientIntake) refreshStatus() {
 func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error) {
 	var intake ClientIntake
 	var createdAt string
-	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt sql.NullString
+	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt, pausedAt sql.NullString
 	var caseID sql.NullInt64
 	var lifestyle []byte
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount, &lifestyle, &intake.BudgetText)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount, &lifestyle, &intake.BudgetText, &pausedAt, &intake.PauseReason)
 	if err != nil {
 		return ClientIntake{}, err
 	}
@@ -196,6 +199,7 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	intake.ConvertedAt = parseTime(convertedAt)
 	intake.LastOpenedAt = parseTime(lastOpenedAt)
 	intake.LastRemindedAt = parseTime(remindedAt)
+	intake.PausedAt = parseTime(pausedAt)
 	if caseID.Valid {
 		intake.CaseID = &caseID.Int64
 	}
@@ -402,7 +406,7 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?, budget_text = ?,
-			        submitted_at = COALESCE(submitted_at, ?), updated_at = ? WHERE id = ?`,
+			        submitted_at = COALESCE(submitted_at, ?), updated_at = ?, paused_at = NULL, pause_reason = '' WHERE id = ?`,
 			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, string(lifestyle), input.BudgetText, now, now, id)
 		if err != nil {
 			return fmt.Errorf("update client intake: %w", err)
@@ -569,7 +573,7 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE client_intakes SET case_id = ?, converted_at = ? WHERE id = ?`, caseID, now, intakeID)
+		_, err = tx.ExecContext(ctx, `UPDATE client_intakes SET case_id = ?, converted_at = ?, paused_at = NULL, pause_reason = '' WHERE id = ?`, caseID, now, intakeID)
 		if err != nil {
 			return fmt.Errorf("link intake case: %w", err)
 		}

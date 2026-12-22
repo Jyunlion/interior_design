@@ -1,0 +1,33 @@
+.lead-row {
+  border-left: 4px solid var(--rule);
+}
+
+.lead-row--designer {
+  border-left-color: var(--tape);
+}
+
+.lead-row__head,
+.lead-row__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.lead-row__head > .badge,
+.lead-row__head > .button {
+  flex: none;
+}
+
+.lead-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lead-row__stale {
+  font-weight: 700;
+}
+
+.lead-row__pause {
+  padding-top: 4px;
+}

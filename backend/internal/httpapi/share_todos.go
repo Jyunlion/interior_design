@@ -126,14 +126,20 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	return todos
 }
 
-func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
-	todos := append(designAgreementTodos(today, sources.DesignAgreements), proposalTodos(sources.Proposals)...)
-	for _, quote := range sources.Quotes {
+func quoteTodos(today string, quotes []store.Quote) []clientTodo {
+	todos := []clientTodo{}
+	for _, quote := range quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
 				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt, remindedAt: quote.LastRemindedAt, remindCount: quote.RemindCount})
 		}
 	}
+	return todos
+}
+
+func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := append(designAgreementTodos(today, sources.DesignAgreements), proposalTodos(sources.Proposals)...)
+	todos = append(todos, quoteTodos(today, sources.Quotes)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {

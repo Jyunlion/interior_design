@@ -38,6 +38,7 @@ type Case struct {
 	CreatedAt             time.Time            `json:"createdAt"`
 	UpdatedAt             time.Time            `json:"updatedAt"`
 	ArchivedAt            *time.Time           `json:"archivedAt"`
+	ArchiveReason         string               `json:"archiveReason,omitempty"`
 	AcceptedAt            *time.Time           `json:"acceptedAt"`
 	AcceptedBy            string               `json:"acceptedBy"`
 	AcceptanceSigned      bool                 `json:"acceptanceSigned"`
@@ -195,7 +196,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, warranty_checkin_sent_at, ` + invoiceInfoColumns + `, ` + workCalendarColumns
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, warranty_checkin_sent_at, archive_reason, ` + invoiceInfoColumns + `, ` + workCalendarColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -205,7 +206,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var invoice invoiceInfoScan
 	var calendar workCalendarScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt, &checkinSentAt}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt, &checkinSentAt, &c.ArchiveReason}
 	targets = append(targets, invoice.targets()...)
 	targets = append(targets, calendar.targets(&c)...)
 	err := row.Scan(append(targets, extra...)...)

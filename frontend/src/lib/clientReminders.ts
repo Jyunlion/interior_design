@@ -1,11 +1,9 @@
-import type { ClientIntake, MeetingNote } from '../api/types.ts'
+import type { MeetingNote } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
 import { formatMoney } from './format.ts'
-
-export const intakeReminderAfterDays = 2
 
 type ReminderQuote = { validUntil: string; expired: boolean }
 
@@ -18,12 +16,8 @@ export function quoteReminderMessage(caseData: MessageCase, quote: ReminderQuote
   if (quote.expired) {
     return `${greeting}，之前傳給您的報價有效期限到 ${formatDay(quote.validUntil)}，已經過期了。想請問您還有在考慮嗎？如果需要，我可以依現在的材料與工資幫您更新一份報價；內容沒問題的話也可以幫您延長期限，有任何想調整的地方都歡迎跟我說，謝謝！`
   }
-  return `${greeting}，之前傳給您的報價有效到 ${formatDay(quote.validUntil)}，如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
-}
-
-export function intakeNeedsReminder(intake: Pick<ClientIntake, 'status' | 'createdAt'>, now: Date): boolean {
-  const since = now.getTime() - intakeReminderAfterDays * 24 * 60 * 60 * 1000
-  return intake.status === 'waiting' && new Date(intake.createdAt).getTime() <= since
+  const deadline = quote.validUntil ? `有效到 ${formatDay(quote.validUntil)}` : '不知道您看過了嗎'
+  return `${greeting}，之前傳給您的報價${deadline}，如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
 }
 
 export function intakeReminderMessage(label: string, link: string): string {

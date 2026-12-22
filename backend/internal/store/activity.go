@@ -174,7 +174,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          CASE WHEN ci.updated_at = ci.submitted_at THEN '填好需求調查' ELSE '修改了需求調查' END,
 		          ci.contact_name, ci.updated_at, '', ci.id
 		   FROM client_intakes ci
-		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL
+		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL AND ci.paused_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, t.title, t.client_done_by, t.done_at, t.client_reply, t.id
 		   FROM case_todos t JOIN cases c ON c.id = t.case_id

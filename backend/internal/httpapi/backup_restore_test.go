@@ -114,6 +114,10 @@ func seedEveryBackupTable(tc *testClient) {
 	intakeReference := uploadedPhotoID(tc.anonymous(), "/api/share/"+intake.Token+"/intake-photos")
 	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswersWithReference(intakePhoto["id"], intakeReference), http.StatusOK, nil)
 
+	pausedIntake := tc.newIntake("張先生", "")
+	tc.pause(fmt.Sprintf("/api/client-intakes/%d", pausedIntake.ID), "預算差太多", http.StatusNoContent)
+	tc.pause(fmt.Sprintf("/api/cases/%d", tc.newCase("張宅")), "改找統包", http.StatusNoContent)
+
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)

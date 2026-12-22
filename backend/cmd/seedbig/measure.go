@@ -234,6 +234,8 @@ func benchPaths(t benchTargets) []string {
 		"/api/stop-notices",
 		"/api/payables/due",
 		"/api/overpayments",
+		"/api/leads",
+		"/api/leads/stale",
 		"/api/material-orders",
 		"/api/materials",
 		"/api/task-snoozes",
@@ -380,7 +382,7 @@ func homePaths(now time.Time) []string {
 		"/api/auth/me", "/api/studio", "/api/todos/due", "/api/client-intakes",
 		"/api/appointments?from=" + today + "&to=" + today, "/api/schedule?from=" + today + "&to=" + today,
 		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
-		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/task-snoozes",
+		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads/stale", "/api/task-snoozes",
 	}
 }
 

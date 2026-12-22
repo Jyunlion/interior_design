@@ -11,6 +11,7 @@ import (
 var homeQueryBudgets = map[string]int64{
 	"/api/cases":        24,
 	"/api/overpayments": 6,
+	"/api/leads/stale":  3,
 }
 
 const (
@@ -21,6 +22,7 @@ const (
 var homeRoundTripBudgets = map[string]int{
 	"/api/cases":        7,
 	"/api/overpayments": 5,
+	"/api/leads/stale":  2,
 }
 
 func (tc *testClient) busyOverpaidHome() {

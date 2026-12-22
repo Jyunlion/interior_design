@@ -32,7 +32,7 @@ function IntakeNotice() {
           <span>
             {waiting.length === 1 ? `${intakeTitle(waiting[0])} 填好需求調查了` : `${waiting.length} 位新客填好需求調查了`}
           </span>
-          <Link className="button button--secondary button--small" to="/intakes">
+          <Link className="button button--secondary button--small" to={waiting.length === 1 ? `/intakes?open=${waiting[0].id}` : '/intakes'}>
             查看
           </Link>
         </p>

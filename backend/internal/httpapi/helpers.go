@@ -382,6 +382,8 @@ var messages = map[string]string{
 	"too many intake uploads":                 "上傳的照片太多了，其他照片請直接 LINE 傳給設計師",
 	"intake is already a case":                "設計師已經依這份需求建立案件，要修改請直接 LINE 告訴設計師",
 	"intake is not submitted yet":             "對方還沒填好需求調查",
+	"pause reason is too long":                "原因請在 100 字以內",
+	"this lead can no longer change":          "這位客人的狀態已經改變，請重新整理頁面",
 	"only an unfilled intake can be reminded": "對方已經填好或連結已停用，不用再提醒",
 	"agreed pay changed":                      "工錢剛改過，請重新整理後再確認",
 	"no agreed pay to acknowledge":            "設計師還沒填工錢，有問題請直接 LINE 設計師",

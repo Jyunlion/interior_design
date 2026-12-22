@@ -1215,3 +1215,7 @@ ALTER TABLE client_requests ADD COLUMN IF NOT EXISTS source_id BIGINT NOT NULL D
 ALTER TABLE site_logs ADD COLUMN IF NOT EXISTS from_intake BOOLEAN NOT NULL DEFAULT false;
 UPDATE site_logs SET from_intake = true WHERE NOT from_intake AND summary ~ '^新客需求調查附的(現況照片|喜歡風格參考照片)（[0-9]+ 張）$';
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS budget_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS paused_at TEXT;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS pause_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS resumed_at TEXT;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS archive_reason TEXT NOT NULL DEFAULT '';
