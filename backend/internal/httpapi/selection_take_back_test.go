@@ -157,6 +157,7 @@ func TestAnAnswerSomeoneReliesOnCannotBeTakenBack(t *testing.T) {
 		message string
 
 		explained bool
+		expired   bool
 	}{
 		"nothing built":       {before: nothing, after: func(selectionCase, store.Selection) {}},
 		"another trade works": {before: func(sc selectionCase) { confirmCrew(sc, sc.assign(sc.caseID, crew("木作", "2026-12-20"))) }, after: func(selectionCase, store.Selection) {}},
@@ -177,7 +178,7 @@ func TestAnAnswerSomeoneReliesOnCannotBeTakenBack(t *testing.T) {
 		"new option offered": {before: nothing, message: "直接跟設計師說", after: func(sc selectionCase, tile store.Selection) {
 			sc.addSelection(sc.caseID, store.SelectionInput{Location: tile.Location, Item: tile.Item, Spec: "再一款"})
 		}},
-		"a day later": {before: nothing, message: "超過 24 小時", after: func(sc selectionCase, _ store.Selection) {
+		"a day later": {before: nothing, expired: true, message: "超過 24 小時", after: func(sc selectionCase, _ store.Selection) {
 			*sc.clock = sc.clock.Add(24 * time.Hour)
 			sc.login()
 		}},
@@ -201,6 +202,9 @@ func TestAnAnswerSomeoneReliesOnCannotBeTakenBack(t *testing.T) {
 			}
 			if index := slices.IndexFunc(view.Selections, func(s store.Selection) bool { return s.ID == tile.ID }); index >= 0 && (view.Selections[index].TakeBackBlocked == store.TakeBackBlockedByWork) != tt.explained {
 				t.Fatalf("reason = %q", view.Selections[index].TakeBackBlocked)
+			}
+			if index := slices.IndexFunc(view.Selections, func(s store.Selection) bool { return s.ID == tile.ID }); index >= 0 && (view.Selections[index].TakeBackBlocked == "expired") != tt.expired {
+				t.Fatalf("expired reason = %q", view.Selections[index].TakeBackBlocked)
 			}
 			if tt.message == "" {
 				sc.takeBack(tile.ID)

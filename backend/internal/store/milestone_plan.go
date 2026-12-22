@@ -205,7 +205,7 @@ func (s *Store) PreviewChangeOrderBilling(ctx context.Context, caseID, changeOrd
 	if changeOrderID > 0 {
 		err = s.db.QueryRowContext(ctx, `SELECT number FROM change_orders WHERE id = ? AND case_id = ?`, changeOrderID, caseID).Scan(&number)
 	} else {
-		err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number)
+		number, err = nextChangeOrderNumber(ctx, s.db, caseID)
 	}
 	if err != nil {
 		return ChangeOrderBillingPreview{}, fmt.Errorf("change order number: %w", notFoundIfNoRows(err))

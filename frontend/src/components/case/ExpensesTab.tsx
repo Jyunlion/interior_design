@@ -9,6 +9,7 @@ import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
 import PaidOnField from '../PaidOnField.tsx'
@@ -381,6 +382,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
           <input className="input" inputMode="numeric" placeholder="例：45000" value={amount} disabled={billed} onChange={(e) => setAmount(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} explained />
       <div className="grid-2">
         <label className="field">
           <span>付給誰</span>

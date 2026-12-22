@@ -2708,6 +2708,19 @@ html {
   min-width: 0;
 }
 
+.milestone-split > :is(.money-reading, .error-text) {
+  grid-column: 1 / -1;
+}
+
+.milestone-trigger > span {
+  min-width: 0;
+  white-space: normal;
+}
+
+.milestone-trigger > .button {
+  flex-shrink: 0;
+}
+
 .sent-card {
   display: flex;
   flex-direction: column;

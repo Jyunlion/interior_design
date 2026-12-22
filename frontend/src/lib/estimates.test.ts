@@ -14,10 +14,12 @@ import {
   newLineProblem,
   rangeText,
   sourceText,
+  settleAmount,
   toEstimateDraft,
   toEstimateInput,
   unusedExclusions,
   withoutBlankLines,
+  withoutUnreadable,
 } from './estimates.ts'
 
 const input: EstimateInput = {
@@ -66,7 +68,8 @@ describe('estimate problems', () => {
     expect(estimateProblem({ ...draft, lines: draft.lines.filter((line) => !line.included) })?.field).toBe('lines')
     expect(estimateProblem(withElectric('', '400,000'))?.message).toBe('「水電」要填最低和最高金額')
     expect(estimateProblem(withElectric('500,000', '400,000'))?.message).toBe('「水電」的最高金額不能比最低少')
-    expect(estimateProblem(withElectric('30萬', '400,000'))?.message).toBe('「水電」的金額請填整數')
+    expect(estimateProblem(withElectric('30萬', '400,000'))).toBeNull()
+    expect(estimateProblem(withElectric('30k', '400,000'))?.message).toBe('「水電」的金額看不懂，請填整數金額，例如 300,000 或 30 萬')
   })
 
   it('leaves a range that is upside down or half filled out of the total', () => {
@@ -75,6 +78,15 @@ describe('estimate problems', () => {
     expect(clientEstimate(toEstimateInput(withElectric('500,000', ''))).total).toEqual({ low: 420000, high: 577500 })
     expect(leftOutText(upsideDown.lines, null)).toBe('「水電」金額還沒填對，沒有算進去')
     expect(leftOutText(draft.lines, null)).toBe('')
+  })
+
+  it('saves the earlier amount while the text is unreadable and leaves it out of the shown total', () => {
+    const unreadable = withElectric('30k', '45萬')
+    expect(toEstimateInput(unreadable).lines[0]).toMatchObject({ low: 310000, high: 450000 })
+    expect(clientEstimate(toEstimateInput(withoutUnreadable(unreadable))).total).toEqual({ low: 420000, high: 577500 })
+    const settled = settleAmount({ ...draft.lines[0], low: '32萬' }, 'low')
+    expect(settled).toMatchObject({ low: '320,000', kept: { low: 320000, high: 400000 } })
+    expect(toEstimateInput({ ...draft, lines: [{ ...settled, low: '' }] }).lines[0].low).toBe(0)
   })
 
   it('warns at the line once the designer pauses, not while typing', () => {

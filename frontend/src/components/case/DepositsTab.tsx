@@ -5,6 +5,7 @@ import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } fr
 import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
 
@@ -275,6 +276,7 @@ function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
           <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} explained />
       {validAmount !== null && validAmount < deposit.amount && (
         <p className="hint">
           少退 <Money amount={deposit.amount - validAmount} />（例如被扣清潔費或修繕費）
@@ -372,6 +374,7 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
           <input className="input" type="date" value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
         </label>
       </div>
+      <MoneyReading text={amount} explained />
       <label className="field">
         <span>預計退還日（選填）</span>
         <input className="input" type="date" min={input.paidOn} value={input.expectedRefundOn} onChange={(e) => set({ expectedRefundOn: e.target.value })} />

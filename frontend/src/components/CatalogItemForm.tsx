@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { CatalogInput } from '../api/types.ts'
 import { parseMoney } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
+import MoneyReading from './MoneyReading.tsx'
 
 type Props = {
   initial?: CatalogInput
@@ -58,10 +59,12 @@ function CatalogItemForm({ initial, submitLabel, onSubmit, onCancel, onDelete, f
         <span>單價（NT$）</span>
         <input className="input" inputMode="numeric" placeholder="例：3800" value={price} onChange={(e) => setPrice(e.target.value)} />
       </label>
+      <MoneyReading text={price} explained />
       <label className="field">
         <span>成本單價（選填，只有你看得到）</span>
         <input className="input" inputMode="numeric" placeholder="工班或材料報價" value={cost} onChange={(e) => setCost(e.target.value)} />
       </label>
+      <MoneyReading text={cost} explained />
       <label className="field">
         <span>品牌型號（選填）</span>
         <input className="input" placeholder="例：日本麗仕矽酸鈣板 6mm" value={input.brandModel} onChange={(e) => set({ brandModel: e.target.value })} />

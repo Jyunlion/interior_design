@@ -4,11 +4,13 @@ import type { DesignAgreement, DesignCreditMode, DesignFeeMode } from '../api/ty
 import { autosaveStatusText } from '../lib/autosave.ts'
 import {
   agreementProblem,
+  isAgreementMoney,
   maxDeliverables,
   maxInstallments,
   newDeliverable,
   newInstallment,
   percentLeft,
+  settleAgreementMoney,
   previewAgreement,
   toAgreementDraft,
   toAgreementInput,
@@ -29,6 +31,7 @@ import ActionBar from './ActionBar.tsx'
 import DesignAgreementSheet from './DesignAgreementSheet.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import MoneyReading from './MoneyReading.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import StudioGateNotice from './StudioGateNotice.tsx'
 import '../styles/design-agreement.css'
@@ -96,10 +99,12 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
             placeholder={options.placeholder}
             value={draft[name]}
             onChange={(event) => change({ [name]: event.target.value }, name)}
+            onBlur={() => isAgreementMoney(name) && setDraft((current) => settleAgreementMoney(current, name))}
             {...field.control(name)}
           />
         </label>
         <ErrorText message={field.message(name)} id={field.errorId(name)} />
+        {isAgreementMoney(name) && <MoneyReading text={draft[name]} explained={field.message(name) !== ''} />}
       </div>
     )
   }

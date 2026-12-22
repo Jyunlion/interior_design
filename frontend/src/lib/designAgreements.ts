@@ -1,7 +1,7 @@
 import type { DesignAgreement, DesignAgreementInput, DesignCreditMode, DesignFeeMode, DesignInstallment } from '../api/types.ts'
 import { designCreditOf } from './designCredit.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
-import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
+import { formatMoney, formatQuantity, lineAmount, moneyExample, parseMoney, parseQuantity, parseWholeNumber } from './format.ts'
 import { amountOfPercent, splitByPercents } from './milestoneSplit.ts'
 import { maxQuoteValidDaysAway } from './quoteValidity.ts'
 import { addDays, formatDay } from './schedule.ts'
@@ -44,7 +44,10 @@ export type DesignAgreementDraft = {
   creditPercent: string
   creditAmount: string
   installments: DraftInstallment[]
+  kept: Record<AgreementMoneyField, number>
 }
+
+export type AgreementMoneyField = 'unitPrice' | 'lumpSum' | 'extraRevisionFee' | 'creditAmount'
 
 export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments' | 'terms' | 'creditPercent' | 'creditAmount'
 
@@ -91,6 +94,7 @@ export function toAgreementDraft(agreement: DesignAgreement): DesignAgreementDra
     creditPercent: numberText(agreement.creditPercent),
     creditAmount: numberText(agreement.creditAmount),
     installments: agreement.installments.map((line) => ({ key: nextKey(), name: line.name, percent: numberText(line.percent) })),
+    kept: { unitPrice: agreement.unitPrice, lumpSum: agreement.lumpSum, extraRevisionFee: agreement.extraRevisionFee, creditAmount: agreement.creditAmount ?? 0 },
   }
 }
 
@@ -99,7 +103,22 @@ function within(value: number | null, highest: number): number | null {
 }
 
 function optionalNumber(text: string, highest: number): number | null {
-  return text.trim() === '' ? 0 : within(parseMoney(text), highest)
+  return text.trim() === '' ? 0 : within(parseWholeNumber(text), highest)
+}
+
+const moneyLimits: Record<AgreementMoneyField, number> = { unitPrice: maxUnitPrice, lumpSum: maxLumpSum, extraRevisionFee: maxUnitPrice, creditAmount: maxLumpSum }
+
+export function isAgreementMoney(field: AgreementField): field is AgreementMoneyField {
+  return field in moneyLimits
+}
+
+function moneyOf(draft: DesignAgreementDraft, field: AgreementMoneyField): number | null {
+  return draft[field].trim() === '' ? 0 : within(parseMoney(draft[field]), moneyLimits[field])
+}
+
+export function settleAgreementMoney(draft: DesignAgreementDraft, field: AgreementMoneyField): DesignAgreementDraft {
+  const amount = moneyOf(draft, field)
+  return amount === null || amount === draft.kept[field] ? draft : { ...draft, kept: { ...draft.kept, [field]: amount } }
 }
 
 function areaOf(text: string): number | null {
@@ -110,18 +129,18 @@ export function toAgreementInput(draft: DesignAgreementDraft): DesignAgreementIn
   return {
     feeMode: draft.feeMode,
     areaMilli: areaOf(draft.area) ?? 0,
-    unitPrice: optionalNumber(draft.unitPrice, maxUnitPrice) ?? 0,
-    lumpSum: optionalNumber(draft.lumpSum, maxLumpSum) ?? 0,
+    unitPrice: moneyOf(draft, 'unitPrice') ?? draft.kept.unitPrice,
+    lumpSum: moneyOf(draft, 'lumpSum') ?? draft.kept.lumpSum,
     taxRate: draft.taxRate,
     deliverables: draft.deliverables.map(({ name, count, unit }) => ({ name, count: optionalNumber(count, maxCount) ?? 0, unit })),
     includedRevisions: optionalNumber(draft.includedRevisions, maxCount) ?? 0,
-    extraRevisionFee: optionalNumber(draft.extraRevisionFee, maxUnitPrice) ?? 0,
+    extraRevisionFee: moneyOf(draft, 'extraRevisionFee') ?? draft.kept.extraRevisionFee,
     expectedDays: optionalNumber(draft.expectedDays, maxCount) ?? 0,
     terms: draft.terms,
     validUntil: draft.validUntil,
     creditMode: draft.creditMode,
     creditPercent: optionalNumber(draft.creditPercent, 100) ?? 0,
-    creditAmount: optionalNumber(draft.creditAmount, maxLumpSum) ?? 0,
+    creditAmount: moneyOf(draft, 'creditAmount') ?? draft.kept.creditAmount,
     installments: draft.installments.map(({ name, percent }) => ({ name, percent: optionalNumber(percent, 100) ?? 0 })),
   }
 }
@@ -149,12 +168,12 @@ export function previewAgreement(agreement: DesignAgreement, draft: DesignAgreem
 
 function feeProblem(draft: DesignAgreementDraft): AgreementProblem | null {
   if (draft.feeMode === 'lump') {
-    return optionalNumber(draft.lumpSum, maxLumpSum) ? null : { field: 'lumpSum', message: '請填設計費總價（整數）' }
+    return moneyOf(draft, 'lumpSum') ? null : { field: 'lumpSum', message: '請填設計費總價（整數）' }
   }
   if (!areaOf(draft.area)) {
     return { field: 'area', message: '請填坪數，例如 28.5' }
   }
-  return optionalNumber(draft.unitPrice, maxUnitPrice) ? null : { field: 'unitPrice', message: '請填每坪單價（整數）' }
+  return moneyOf(draft, 'unitPrice') ? null : { field: 'unitPrice', message: '請填每坪單價（整數）' }
 }
 
 function creditProblem(draft: DesignAgreementDraft): AgreementProblem | null {
@@ -164,7 +183,7 @@ function creditProblem(draft: DesignAgreementDraft): AgreementProblem | null {
   if (draft.creditMode === 'none') {
     return null
   }
-  const amount = optionalNumber(draft.creditAmount, maxLumpSum)
+  const amount = moneyOf(draft, 'creditAmount')
   if (!amount) {
     return { field: 'creditAmount', message: '請填折抵金額（整數），不折抵就選「不折抵」' }
   }
@@ -212,7 +231,7 @@ function termsProblem(terms: string): AgreementProblem | null {
 export function agreementProblem(draft: DesignAgreementDraft, today: string): AgreementProblem | null {
   const counts: [AgreementField, number | null, string][] = [
     ['includedRevisions', optionalNumber(draft.includedRevisions, maxCount), '請填 0 到 999 的整數'],
-    ['extraRevisionFee', optionalNumber(draft.extraRevisionFee, maxUnitPrice), '請填整數金額'],
+    ['extraRevisionFee', moneyOf(draft, 'extraRevisionFee'), moneyExample],
     ['expectedDays', optionalNumber(draft.expectedDays, maxCount), '請填 0 到 999 的整數'],
   ]
   const wrong = counts.find(([, value]) => value === null)
