@@ -48,6 +48,7 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
       <strong>業主決定好了，還沒告訴{crew || '師傅'}</strong>
       {token ? (
         <ShareActions
+          reveal
           token={token}
           message={crewIssueMessage(issue)}
           title="傳 LINE 告訴師傅"

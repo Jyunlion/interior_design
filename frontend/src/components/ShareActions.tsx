@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { revealPanel } from '../lib/reveal.ts'
 import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
 
 type Props = {
@@ -10,12 +11,20 @@ type Props = {
   onShared?: () => void
   extra?: ReactNode
   lineLabel?: string
+  reveal?: boolean
 }
 
-function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, lineLabel = '傳到 LINE' }: Props) {
+function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, lineLabel = '傳到 LINE', reveal = false }: Props) {
   const [copied, setCopied] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const url = token ? shareUrl(token) : ''
   const fullMessage = token ? messageWithLink(message, token) : message
+
+  useEffect(() => {
+    if (reveal) {
+      revealPanel(panel.current)
+    }
+  }, [reveal])
 
   async function handleCopy() {
     const done = await copyText(fullMessage)
@@ -26,7 +35,7 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
   }
 
   return (
-    <div className="share-actions">
+    <div ref={panel} className="share-actions">
       <p className="share-actions__title">{title}</p>
       {extra}
       <a className="button button--line button--block" href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={onShared}>

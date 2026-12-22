@@ -56,7 +56,9 @@ type shareProgress struct {
 
 	DesignAgreement *shareSignedAgreement `json:"designAgreement,omitempty"`
 
-	DesignSteps []shareDesignStep `json:"designSteps,omitempty"`
+	DesignSteps       []shareDesignStep       `json:"designSteps,omitempty"`
+	OpenDesignSteps   []shareDesignStep       `json:"openDesignSteps,omitempty"`
+	DesignDateChanges []shareDesignDateChange `json:"designDateChanges,omitempty"`
 
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
@@ -652,9 +654,13 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	todos = withFeedbackTodo(todos, feedback)
-	designSteps, err := a.store.ClientDesignSteps(ctx, caseID)
+	design, err := a.store.ClientDesignSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
+	}
+	designSteps, openDesignSteps := shareDesignSteps(design.Steps), []shareDesignStep(nil)
+	if design.Started {
+		designSteps, openDesignSteps = nil, designSteps
 	}
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {
@@ -662,7 +668,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: shareDesignSteps(designSteps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

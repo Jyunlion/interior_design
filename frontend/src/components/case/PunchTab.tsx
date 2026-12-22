@@ -131,6 +131,7 @@ function PunchTab({ caseData, onChanged }: Props) {
       )}
       {linkToken && (
         <ShareActions
+          reveal
           token={linkToken}
           title="驗收連結"
           message={acceptanceMessage(caseData)}
@@ -151,6 +152,8 @@ function PunchTab({ caseData, onChanged }: Props) {
       )}
       {dispatched && (
         <ShareActions
+          key={dispatched.dispatch.token}
+          reveal
           token={dispatched.dispatch.token}
           title={`傳給${dispatched.dispatch.crewName || (dispatched.group.tradeKey ? `${dispatched.group.trade}師傅` : '師傅')}`}
           message={punchMessage(caseData.name, caseData.address, dispatched.group, dispatched.dispatch.crewName)}

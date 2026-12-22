@@ -4,7 +4,7 @@ import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimable, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
-import { formatDateTime, formatMoney } from '../../lib/format.ts'
+import { formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -64,7 +64,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
-  const overAgreed = claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount))
+  const overAgreed = wholeAmounts(claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount)))
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -99,8 +99,8 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
       </label>
-      {crew.pay && <p className="hint">{crewPayLine(crew.pay)}</p>}
-      {crew.labor && <p className="hint">{crewLaborLine(crew.labor)}</p>}
+      {crew.pay && <p className="hint">{wholeAmounts(crewPayLine(crew.pay))}</p>}
+      {crew.labor && <p className="hint">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
       {overAgreed && (
         <p className="notice notice--warning" role="status">
           {overAgreed}
@@ -157,7 +157,7 @@ export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & 
   }
   return (
     <section className="notice stack claim-offer no-print" aria-label="完工順便請款">
-      <strong>要一起請款嗎？還可請 {formatMoney(claimable)}</strong>
+      <strong>要一起請款嗎？還可請 {unbrokenMoney(claimable)}</strong>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onDismiss}>
           先不用
@@ -216,8 +216,8 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       className="crew-claims"
     >
       <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
-      {crew.pay && <p className="notice">{crewPayLine(crew.pay)}</p>}
-      {crew.labor && <p className="notice">{crewLaborLine(crew.labor)}</p>}
+      {crew.pay && <p className="notice">{wholeAmounts(crewPayLine(crew.pay))}</p>}
+      {crew.labor && <p className="notice">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
       {open ? (
         <ClaimForm token={token} crew={crew} initialAmount={crewClaimable(crew)} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (

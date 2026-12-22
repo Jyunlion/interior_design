@@ -148,7 +148,7 @@ function GapRow({ caseData, assignmentId, gap, startsOn, onChanged }: GapRowProp
         )}
       </div>
       <ErrorText message={error} />
-      {share && <ShareActions token={share.token} title={share.title} message={share.message} previewLabel={share.previewLabel} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
+      {share && <ShareActions reveal token={share.token} title={share.title} message={share.message} previewLabel={share.previewLabel} onShared={share.onShared && (() => recordShared(share.onShared!))} />}
     </li>
   )
 }

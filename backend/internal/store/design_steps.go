@@ -1,10 +1,12 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -47,6 +49,19 @@ type DesignStepUpdateInput struct {
 	ShiftLater bool   `json:"shiftLater"`
 }
 
+type DesignStepSkipInput struct {
+	Skipped bool `json:"skipped"`
+}
+
+type SeenDesignDate struct {
+	StepID int64  `json:"stepId"`
+	DueOn  string `json:"dueOn"`
+}
+
+type DesignDatesSeenInput struct {
+	Dates []SeenDesignDate `json:"dates"`
+}
+
 type DesignStepsDoneInput struct {
 	StepIDs []int64 `json:"stepIds"`
 	Done    bool    `json:"done"`
@@ -60,8 +75,21 @@ type DesignStep struct {
 	DueOn       string                `json:"dueOn"`
 	ChangedFrom string                `json:"changedFrom,omitempty"`
 	DoneAt      *time.Time            `json:"doneAt"`
+	SkippedAt   *time.Time            `json:"skippedAt,omitempty"`
 	Proof       DesignStepProof       `json:"proof,omitempty"`
 	CreatedAt   time.Time             `json:"createdAt"`
+
+	UnseenChangeFrom string     `json:"unseenChangeFrom,omitempty"`
+	ChangeSeenAt     *time.Time `json:"changeSeenAt,omitempty"`
+}
+
+func (step DesignStep) open() bool {
+	return step.DoneAt == nil && step.SkippedAt == nil
+}
+
+type ClientDesignSchedule struct {
+	Steps   []DesignStep
+	Started bool
 }
 
 type DesignSchedule struct {
@@ -83,7 +111,10 @@ type DueDesignStep struct {
 	DueOn string `json:"dueOn"`
 }
 
-const designStepColumns = `ds.id, ds.case_id, ds.kind, ds.name, ds.due_on, ds.first_due_on, ds.done_at, ds.created_at`
+const designStepColumns = `ds.id, ds.case_id, ds.kind, ds.name, ds.due_on, ds.first_due_on, ds.done_at, ds.created_at,
+	ds.skipped_at, ds.client_due_on, ds.change_seen_at`
+
+const openDesignStep = `ds.done_at IS NULL AND ds.skipped_at IS NULL`
 
 const designStepOrder = ` ORDER BY ds.case_id, ds.due_on, ds.id`
 
@@ -93,15 +124,14 @@ func constructionStarted(caseTable string) string {
 		OR (@.start_on <> '' AND @.start_on <= ? AND EXISTS (SELECT 1 FROM quotes sq WHERE sq.case_id = @.id AND sq.status = '`+string(QuoteConfirmed)+`')))`, "@", caseTable)
 }
 
-var designStepsDueColumn = `
-	CASE WHEN archived_at IS NULL AND NOT ` + constructionStarted("cases") + ` THEN
+const designStepsDueColumn = `
+	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN
 		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on) ORDER BY ds.due_on, ds.id)
-		FROM design_steps ds WHERE ds.case_id = cases.id AND ds.done_at IS NULL AND ds.due_on <= ?)
+		FROM design_steps ds WHERE ds.case_id = cases.id AND ` + openDesignStep + ` AND ds.due_on <= ?)
 	END`
 
 func (s *Store) designStepsDueArgs() []any {
-	today := s.today()
-	return []any{today, today, s.daysFromToday(DesignStepSoonDays)}
+	return []any{s.daysFromToday(DesignStepSoonDays)}
 }
 
 func parseDueDesignSteps(raw sql.NullString) ([]DueDesignStep, error) {
@@ -138,12 +168,21 @@ func designStepName(name string) (string, error) {
 
 func scanDesignStep(row rowScanner) (DesignStep, error) {
 	var step DesignStep
-	var doneAt sql.NullString
-	var createdAt string
-	if err := row.Scan(&step.ID, &step.CaseID, &step.Kind, &step.Name, &step.DueOn, &step.ChangedFrom, &doneAt, &createdAt); err != nil {
+	var doneAt, skippedAt, changeSeenAt sql.NullString
+	var createdAt, clientDueOn string
+	if err := row.Scan(&step.ID, &step.CaseID, &step.Kind, &step.Name, &step.DueOn, &step.ChangedFrom, &doneAt, &createdAt, &skippedAt, &clientDueOn, &changeSeenAt); err != nil {
 		return DesignStep{}, err
 	}
 	step.DoneAt = parseTime(doneAt)
+	step.SkippedAt = parseTime(skippedAt)
+	knownDueOn := cmp.Or(clientDueOn, step.ChangedFrom, step.DueOn)
+	switch {
+	case !step.open():
+	case knownDueOn != step.DueOn:
+		step.UnseenChangeFrom = knownDueOn
+	default:
+		step.ChangeSeenAt = parseTime(changeSeenAt)
+	}
 	step.CreatedAt = mustParseTime(createdAt)
 	return step, nil
 }
@@ -165,19 +204,25 @@ func (s *Store) listDesignSteps(ctx context.Context, scope caseScope) (byCase[De
 	return groupByCase(steps, func(step DesignStep) int64 { return step.CaseID }), err
 }
 
-func (s *Store) ClientDesignSteps(ctx context.Context, caseID int64) ([]DesignStep, error) {
-	today := s.today()
-	return queryDesignSteps(ctx, s.db,
-		`ds.case_id = ? AND EXISTS (SELECT 1 FROM cases c WHERE c.id = ds.case_id AND NOT `+constructionStarted("c")+`)`+designStepOrder, caseID, today, today)
+func (s *Store) ClientDesignSchedule(ctx context.Context, caseID int64) (ClientDesignSchedule, error) {
+	steps, err := queryDesignSteps(ctx, s.db, `ds.case_id = ? AND ds.skipped_at IS NULL`+designStepOrder, caseID)
+	if err != nil || len(steps) == 0 {
+		return ClientDesignSchedule{}, err
+	}
+	facts, err := s.designFacts(ctx, caseID)
+	if err != nil {
+		return ClientDesignSchedule{}, err
+	}
+	steps = slices.DeleteFunc(steps, func(step DesignStep) bool { return facts.hiddenFromClient(step) })
+	return ClientDesignSchedule{Steps: steps, Started: facts.started}, nil
 }
 
 func (s *Store) designStepsBetween(ctx context.Context, from, to string) ([]DatedDesignStep, error) {
 	steps := []DatedDesignStep{}
-	today := s.today()
 	err := eachRow(ctx, s.db, "dated design steps",
 		`SELECT ds.id, c.name, ds.name, ds.due_on FROM design_steps ds JOIN cases c ON c.id = ds.case_id
-		 WHERE c.archived_at IS NULL AND ds.done_at IS NULL AND ds.due_on >= ? AND ds.due_on <= ? AND NOT `+constructionStarted("c")+` ORDER BY ds.due_on, ds.id`,
-		[]any{from, to, today, today},
+		 WHERE c.archived_at IS NULL AND c.accepted_at IS NULL AND `+openDesignStep+` AND ds.due_on >= ? AND ds.due_on <= ? ORDER BY ds.due_on, ds.id`,
+		[]any{from, to},
 		func(row rowScanner) error {
 			var step DatedDesignStep
 			err := row.Scan(&step.ID, &step.CaseName, &step.Name, &step.DueOn)
@@ -188,15 +233,15 @@ func (s *Store) designStepsBetween(ctx context.Context, from, to string) ([]Date
 }
 
 type designFacts struct {
-	started, measured, proposalSent, revisionChosen, quoteConfirmed bool
-	measureOn                                                       string
+	started, accepted, measured, proposalSent, revisionChosen, quoteConfirmed bool
+	measureOn                                                                 string
 }
 
 func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, error) {
 	var facts designFacts
 	today := s.today()
 	err := s.db.QueryRowContext(ctx,
-		`SELECT `+constructionStarted("c")+`,
+		`SELECT `+constructionStarted("c")+`, c.accepted_at IS NOT NULL,
 		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status IN (?, ?)),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status = ? AND p.version > 1
@@ -205,7 +250,7 @@ func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, err
 		   COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ?)
 		 FROM cases c WHERE c.id = ?`,
 		today, today, ProposalSent, ProposalConfirmed, ProposalConfirmed, QuoteConfirmed, today, today, caseID).
-		Scan(&facts.started, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
+		Scan(&facts.started, &facts.accepted, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
 	return facts, notFoundIfNoRows(err)
 }
 
@@ -223,6 +268,10 @@ func (facts designFacts) proof(kind domain.DesignStepKind) DesignStepProof {
 	return ""
 }
 
+func (facts designFacts) hiddenFromClient(step DesignStep) bool {
+	return step.SkippedAt != nil || facts.accepted || facts.started && (step.DoneAt != nil || facts.proof(step.Kind) != "")
+}
+
 func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedule, error) {
 	facts, err := s.designFacts(ctx, caseID)
 	if err != nil {
@@ -234,8 +283,11 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 	}
 	schedule := DesignSchedule{Steps: steps.of(caseID), StartOn: facts.measureOn, Started: facts.started, ProgressToken: s.ActiveShareToken(ctx, ShareProgress, caseID)}
 	for i, step := range schedule.Steps {
-		if step.DoneAt == nil {
+		if step.open() {
 			schedule.Steps[i].Proof = facts.proof(step.Kind)
+		}
+		if facts.hiddenFromClient(step) {
+			schedule.Steps[i].UnseenChangeFrom = ""
 		}
 	}
 	return schedule, nil
@@ -397,7 +449,7 @@ func (s *Store) shiftDesignSteps(ctx context.Context, tx *Tx, later []DesignStep
 		return err
 	}
 	for _, step := range later {
-		if step.DoneAt != nil {
+		if !step.open() {
 			continue
 		}
 		dueOn, err := calendar.ShiftLike(step.DueOn, movedFrom, movedTo)
@@ -431,7 +483,7 @@ func (s *Store) SetDesignStepsDone(ctx context.Context, caseID int64, input Desi
 	}
 	query, args := `UPDATE design_steps SET done_at = NULL WHERE case_id = ? AND id = ANY(?)`, []any{caseID, input.StepIDs}
 	if input.Done {
-		query, args = `UPDATE design_steps SET done_at = COALESCE(done_at, ?) WHERE case_id = ? AND id = ANY(?)`, []any{s.timestamp(), caseID, input.StepIDs}
+		query, args = `UPDATE design_steps SET done_at = COALESCE(done_at, ?), skipped_at = NULL WHERE case_id = ? AND id = ANY(?)`, []any{s.timestamp(), caseID, input.StepIDs}
 	}
 	return s.changeDesignSteps(ctx, caseID, func(tx *Tx) error {
 		result, err := tx.ExecContext(ctx, query, args...)
@@ -440,6 +492,52 @@ func (s *Store) SetDesignStepsDone(ctx context.Context, caseID int64, input Desi
 		}
 		if affected, _ := result.RowsAffected(); affected != int64(len(input.StepIDs)) {
 			return ErrNotFound
+		}
+		return nil
+	})
+}
+
+func (s *Store) SetDesignStepSkipped(ctx context.Context, id int64, input DesignStepSkipInput) (DesignSchedule, error) {
+	caseID, err := s.designStepCase(ctx, id)
+	if err != nil {
+		return DesignSchedule{}, err
+	}
+	query, args := `UPDATE design_steps SET skipped_at = NULL WHERE id = ?`, []any{id}
+	if input.Skipped {
+		query, args = `UPDATE design_steps SET skipped_at = COALESCE(skipped_at, ?), done_at = NULL WHERE id = ?`, []any{s.timestamp(), id}
+	}
+	return s.changeDesignSteps(ctx, caseID, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return fmt.Errorf("skip design step: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s *Store) AcknowledgeDesignDates(ctx context.Context, caseID int64, input DesignDatesSeenInput) error {
+	if len(input.Dates) == 0 || len(input.Dates) > maxDesignSteps {
+		return fmt.Errorf("%w: choose the design dates the client saw", ErrInvalid)
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		if err := lockDesignSchedule(ctx, tx, caseID); err != nil {
+			return err
+		}
+		steps, err := queryDesignSteps(ctx, tx, `ds.case_id = ?`+designStepOrder, caseID)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		for _, seen := range input.Dates {
+			index := designStepIndex(steps, seen.StepID)
+			if index < 0 || steps[index].UnseenChangeFrom == "" {
+				continue
+			}
+			if steps[index].DueOn != seen.DueOn {
+				return fmt.Errorf("%w: the design dates changed again", ErrWrongState)
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE design_steps SET client_due_on = due_on, change_seen_at = ? WHERE id = ?`, now, seen.StepID); err != nil {
+				return fmt.Errorf("acknowledge design dates: %w", err)
+			}
 		}
 		return nil
 	})

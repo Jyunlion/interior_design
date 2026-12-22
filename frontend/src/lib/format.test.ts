@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals } from './format.ts'
+import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals, unbrokenMoney, wholeAmounts } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -37,5 +37,12 @@ describe('formatShortDateTime', () => {
   it('shows month, day and 24-hour time in Taipei', () => {
     expect(formatShortDateTime('2026-12-10T14:02:45Z')).toBe('12/10 22:02')
     expect(formatShortDateTime('2026-12-31T16:05:00Z')).toBe('1/1 00:05')
+  })
+})
+
+describe('wholeAmounts', () => {
+  it('ties every amount in a sentence to its currency sign', () => {
+    expect(wholeAmounts('已付 NT$ 1,000・尚待付款 NT$ 12,345,678')).toBe('已付 NT$\u00a01,000・尚待付款 NT$\u00a012,345,678')
+    expect(unbrokenMoney(-85333)).toBe('-NT$\u00a085,333')
   })
 })

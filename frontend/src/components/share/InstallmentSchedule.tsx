@@ -1,5 +1,5 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
-import { todayInTaipei } from '../../lib/format.ts'
+import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { agreedBreakdown, agreedLine, agreedShares, expectedLabel, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
 import Money from '../Money.tsx'
 
@@ -20,7 +20,7 @@ function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: b
   return (
     <span className="money-card__status">
       <span className={`badge badge--${state.badge}`}>{state.label}</span>
-      {state.detail && <span className="muted">{state.detail}</span>}
+      {state.detail && <span className="muted">{wholeAmounts(state.detail)}</span>}
     </span>
   )
 }
@@ -39,11 +39,11 @@ function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei()
           <p className="muted">金額會隨報價調整，以確認後為準。</p>
         </>
       )}
-      {showSummary && <p className="installments__summary">{installmentSummary(plan)}</p>}
+      {showSummary && <p className="installments__summary">{wholeAmounts(installmentSummary(plan))}</p>}
       <ol className="group">
         {plan.lines.map((line, index) => {
           const current = index === plan.current
-          const breakdown = agreedBreakdown(agreed[index], shares[index])
+          const breakdown = wholeAmounts(agreedBreakdown(agreed[index], shares[index]))
           return (
             <li key={`${line.name}-${index}`} className={current ? 'installments__current' : undefined} aria-current={current ? 'step' : undefined}>
               <div className="group__link">

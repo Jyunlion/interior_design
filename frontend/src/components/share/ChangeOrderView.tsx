@@ -11,7 +11,7 @@ import SignatureImage from '../SignatureImage.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
-import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { formatDate, formatDateTime, wholeAmounts } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -115,7 +115,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
   const rejectForm = useRef<HTMLFormElement>(null)
   const top = useRef<HTMLElement>(null)
   const [submitted, setSubmitted] = useState(false)
-  const billingText = changeOrderBillingText(order.total, order.status, order.billing)
+  const billingText = wholeAmounts(changeOrderBillingText(order.total, order.status, order.billing))
 
   function handleDecided(view: ShareView) {
     setSubmitted(true)
@@ -154,7 +154,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
         <ClientStatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
-      {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
+      {order.items.length > 0 && <p className="change-summary">{wholeAmounts(changeOrderSummary(order.items, order.total))}</p>}
       <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       {billingText && <p className="notice">{billingText}</p>}

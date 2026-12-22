@@ -146,6 +146,7 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
       {token && (
         <div className="stack" role="status">
           <ShareActions
+            reveal
             key={crewIssueMessage(issue)}
             token={token}
             message={crewIssueMessage(issue)}

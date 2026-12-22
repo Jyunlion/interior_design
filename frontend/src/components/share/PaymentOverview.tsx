@@ -1,5 +1,5 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
-import { todayInTaipei } from '../../lib/format.ts'
+import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, lineState, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
@@ -21,12 +21,12 @@ function LineBody({ line, today, share }: { line: ShareMoneyLine; today: string;
         <span className="group__title">{line.name}</span>
         <span className="money-card__status">
           <span className={`badge badge--${state.badge}`}>{state.label}</span>
-          {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{state.detail}</span>}
+          {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{wholeAmounts(state.detail)}</span>}
         </span>
         {share && <span className="muted">{share}</span>}
         {changeOrderNotes(line.changeOrders).map((note) => (
           <span key={note} className="muted">
-            {note}
+            {wholeAmounts(note)}
           </span>
         ))}
         {line.token && <span className="muted">{linkHint(line)}</span>}
@@ -92,9 +92,9 @@ const billedStatuses = new Set(['requested', 'partial', 'overdue'])
 
 function dueLineDetail(line: ShareMoneyLine): string {
   if (fullyReported(line)) {
-    return transferPendingText(line.reportedAmount || outstanding(line))
+    return wholeAmounts(transferPendingText(line.reportedAmount || outstanding(line)))
   }
-  return line.transferReported ? transferReportedDetail(line) : deadlineText(line)
+  return line.transferReported ? wholeAmounts(transferReportedDetail(line)) : deadlineText(line)
 }
 
 function DueLine({ line }: { line: ShareMoneyLine }) {
@@ -104,7 +104,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
       <span className="group__main">
         <span className="group__title">{line.name}</span>
         <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{dueLineDetail(line)}</span>
-        {line.dismissedReport && <span className="text-warning">{dismissedReportBrief(line.dismissedReport)}{line.token && '，可打開重新回報'}</span>}
+        {line.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(line.dismissedReport))}{line.token && '，可打開重新回報'}</span>}
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>
       <span className="group__aside">
@@ -144,7 +144,7 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
           {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款{due[0].dueChangedFrom && `，原訂 ${fullDate(due[0].dueChangedFrom)}`}</p>}
         </>
       ) : (
-        <p className="money-due__none">{reported > 0 ? transferPendingText(reported) : '目前沒有待付款'}</p>
+        <p className="money-due__none">{reported > 0 ? wholeAmounts(transferPendingText(reported)) : '目前沒有待付款'}</p>
       )}
       {listed.length > 0 && (
         <ul className="group">
@@ -180,13 +180,13 @@ function Construction({ money, today }: { money: ShareMoney; today: string }) {
         <>
           {(money.refunds ?? []).map((refund, index) => (
             <p key={`${refund.refundedOn}-${index}`} className="hint">
-              {refundedLine(refund)}
+              {wholeAmounts(refundedLine(refund))}
             </p>
           ))}
           <p className="hint">已付已扣掉退還給您的金額。</p>
         </>
       )}
-      {money.contractReady && reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${transferPendingText(reportedPending(section.lines))}`}</p>}
+      {money.contractReady && reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${wholeAmounts(transferPendingText(reportedPending(section.lines)))}`}</p>}
       {money.retentionHeld > 0 && (
         <p className="hint">
           保留款 <Money amount={money.retentionHeld} /> 保固期滿後才需支付，未計入尚未付。
@@ -204,9 +204,9 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
   return (
     <section className="stack money-card__section" aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
-      <p className="hint">{note}</p>
+      <p className="hint">{wholeAmounts(note)}</p>
       <Totals section={section} totalLabel="總額" />
-      {reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${transferPendingText(reportedPending(section.lines))}`}</p>}
+      {reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${wholeAmounts(transferPendingText(reportedPending(section.lines)))}`}</p>}
       <MoneyLines lines={section.lines} today={today} />
     </section>
   )

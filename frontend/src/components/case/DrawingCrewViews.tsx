@@ -39,7 +39,7 @@ function UnseenCrew({ caseData, crew }: { caseData: Case; crew: CrewDrawingStatu
         )}
       </div>
       <ErrorText message={error} />
-      {token && <ShareActions token={token} title={`告訴${name}圖面更新了`} message={drawingUpdateMessage(caseData, crew)} previewLabel="預覽師傅畫面" />}
+      {token && <ShareActions reveal token={token} title={`告訴${name}圖面更新了`} message={drawingUpdateMessage(caseData, crew)} previewLabel="預覽師傅畫面" />}
     </li>
   )
 }

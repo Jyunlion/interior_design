@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SettlementTransfer as Transfer, ShareView } from '../../api/types.ts'
-import { formatMoney } from '../../lib/format.ts'
+import { unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { dismissedReportNotice, transferReportedLabel } from '../../lib/payments.ts'
 import { TransferForm } from './TransferReport.tsx'
 
@@ -36,19 +36,19 @@ function SettlementTransfer({ token, transfer, onUpdated }: Props) {
               <span>{line.name}</span>
             </dt>
             <dd>
-              <span className="money">{formatMoney(line.due)}</span>
+              <span className="money">{unbrokenMoney(line.due)}</span>
             </dd>
           </div>
         ))}
       </dl>
       {transfer.reported > 0 && (
         <p className="notice" role="status">
-          {transferReportedLabel}：您已回報匯款 {formatMoney(transfer.reported)}
+          {transferReportedLabel}：您已回報匯款 {unbrokenMoney(transfer.reported)}
         </p>
       )}
       {transfer.dismissedReport && transfer.reported === 0 && (
         <p className="notice notice--warning" role="status">
-          {dismissedReportNotice(transfer.dismissedReport)}
+          {wholeAmounts(dismissedReportNotice(transfer.dismissedReport))}
         </p>
       )}
       {transfer.reportable > 0 &&

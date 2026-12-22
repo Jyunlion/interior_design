@@ -4,7 +4,7 @@ import { clientTodoActions } from '../../lib/clientTodoActions.ts'
 import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
 import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
-import { formatMoney } from '../../lib/format.ts'
+import { unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
 import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -63,7 +63,7 @@ function deadline(todo: ClientTodo): string {
     return ''
   }
   const due = dueText(todo)
-  return due ? `尚差 ${formatMoney(remaining)}・${due}` : `尚差 ${formatMoney(remaining)}`
+  return due ? `尚差 ${unbrokenMoney(remaining)}・${due}` : `尚差 ${unbrokenMoney(remaining)}`
 }
 
 function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) {
@@ -78,8 +78,8 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
       <span className="group__main">
         <span className="group__title">{clientTodoActions[todo.kind]}</span>
         <span>{detail(todo)}</span>
-        {todo.transferReported && <span className="muted">{transferPendingText(todo.reportedAmount)}</span>}
-        {todo.dismissedReport && <span className="text-warning">{dismissedReportBrief(todo.dismissedReport)}{todo.token && '，可打開重新回報'}</span>}
+        {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
+        {todo.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(todo.dismissedReport))}{todo.token && '，可打開重新回報'}</span>}
         {due && (
           <span className={todo.overdue ? 'text-danger' : 'muted'}>
             {due}

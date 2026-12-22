@@ -822,6 +822,8 @@ export type ShareView = {
     proposals?: ShareAgreedProposal[]
     designAgreement?: ShareSignedDesignAgreement
     designSteps?: ShareDesignStep[]
+    openDesignSteps?: ShareDesignStep[]
+    designDateChanges?: DesignDateChange[]
   }
   handover?: Handover
   acceptance?: {
@@ -3073,7 +3075,10 @@ export type DesignStep = {
   dueOn: string
   changedFrom?: string
   doneAt: string | null
+  skippedAt?: string
   proof?: DesignStepProof
+  unseenChangeFrom?: string
+  changeSeenAt?: string
   createdAt: string
 }
 
@@ -3087,6 +3092,14 @@ export type DesignSchedule = {
 export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>
 
 export type ShareDesignStep = { name: string; dueOn: string; changedFrom?: string; done: boolean }
+
+export type DesignDateChange = { stepId: number; name: string; from: string; dueOn: string }
+
+export type SeenDesignDate = { stepId: number; dueOn: string }
+
+export type DesignDatesSeenInput = { dates: SeenDesignDate[] }
+
+export type DesignStepSkipInput = { skipped: boolean }
 
 export type DesignStepsStartInput = { startOn: string }
 

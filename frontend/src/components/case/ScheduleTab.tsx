@@ -719,6 +719,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
       {assignment.nextTrade && <NextTradeNotify caseName={assignment.caseName} notice={assignment.nextTrade} />}
       {reply && (
         <ShareActions
+          reveal
           token={reply.token}
           title={reply.accepted ? '已改日期，回覆師傅' : '已維持原日期，回覆師傅'}
           previewLabel="預覽師傅畫面"
@@ -727,6 +728,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
       )}
       {linkToken && !reply && (
         <ShareActions
+          reveal
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"

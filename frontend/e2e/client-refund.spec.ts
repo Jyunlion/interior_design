@@ -62,7 +62,7 @@ test('designer refunds an overpayment in two steps, both share views follow, and
   await test.step('progress link shows paid net of the first refund', async () => {
     await progressPage.goto(`/s/${progress.token}`)
     await expect(paidTotal).toContainText('NT$ 96,000')
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
     await expect(money.getByText('已付已扣掉退還給您的金額。', { exact: true })).toBeVisible()
   })
 
@@ -88,8 +88,8 @@ test('designer refunds an overpayment in two steps, both share views follow, and
   await test.step('progress link lists both refunds and a lower paid total', async () => {
     await progressPage.goto(`/s/${progress.token}`)
     await expect(paidTotal).toContainText('NT$ 90,000')
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
-    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s6,000（/)).toHaveCount(1)
   })
 
   await test.step('delete one refund with confirmation and the overpayment returns', async () => {
@@ -107,8 +107,8 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toHaveCount(0)
     await progressPage.goto(`/s/${progress.token}`)
     await expect(paidTotal).toContainText('NT$ 96,000')
-    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(0)
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s6,000（/)).toHaveCount(0)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
   })
 
   await client.close()

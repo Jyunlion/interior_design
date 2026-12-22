@@ -1,9 +1,11 @@
-import type { ClientTodo, ShareDesignStep } from '../../api/types.ts'
+import type { ClientTodo, DesignDateChange, ShareDesignStep } from '../../api/types.ts'
 import { clientTodoActions } from '../../lib/clientTodoActions.ts'
 import { clientStepDate, currentStepIndex } from '../../lib/designSchedule.ts'
+import DesignDateChanges from './DesignDateChanges.tsx'
+import type { UpdateProps } from './updateProps.ts'
 import '../../styles/design-schedule.css'
 
-type Props = { steps: ShareDesignStep[]; todos: ClientTodo[]; today: string }
+type Props = UpdateProps & { steps: ShareDesignStep[]; changes: DesignDateChange[]; todos: ClientTodo[]; today: string }
 
 function NeededFromClient({ todos }: { todos: ClientTodo[] }) {
   if (todos.length === 0) {
@@ -24,12 +26,13 @@ function NeededFromClient({ todos }: { todos: ClientTodo[] }) {
   )
 }
 
-function DesignProgress({ steps, todos, today }: Props) {
+function DesignProgress({ token, steps, changes, todos, today, onUpdated }: Props) {
   const current = currentStepIndex(steps)
   return (
     <section className="card design-progress" aria-labelledby="design-progress-title">
       <h2 id="design-progress-title">設計進度</h2>
       <p className="design-progress__headline">{current < 0 ? '設計都完成了，接著準備開工' : `目前：${steps[current].name}`}</p>
+      <DesignDateChanges token={token} changes={changes} onUpdated={onUpdated} />
       <NeededFromClient todos={todos} />
       <ol className="design-progress__steps">
         {steps.map((step, index) => (

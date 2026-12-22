@@ -203,7 +203,7 @@ function DelayRiskRow({ caseData, risk }: { caseData: Case; risk: DelayRisk }) {
       )}
       <ErrorText message={error} />
       {token && (
-        <ShareActions token={token} title="提醒師傅回報完工" previewLabel="預覽師傅畫面" message={crewDoneReminder(caseData.name, risk, shareUrl(token))} />
+        <ShareActions reveal token={token} title="提醒師傅回報完工" previewLabel="預覽師傅畫面" message={crewDoneReminder(caseData.name, risk, shareUrl(token))} />
       )}
     </li>
   )
