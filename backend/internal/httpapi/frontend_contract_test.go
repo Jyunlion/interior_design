@@ -109,6 +109,7 @@ var frontendInputTypes = map[string]any{
 	"InvoiceInfoInput":           store.InvoiceInfoInput{},
 	"ClientIntakeCreateInput":    store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":          store.ClientIntakeInput{},
+	"IntakeMeetingInput":         store.IntakeMeetingInput{},
 	"LeadPauseInput":             store.LeadPauseInput{},
 	"IntakeLifestyle":            store.IntakeLifestyle{},
 	"ValidUntilInput":            store.ValidUntilInput{},

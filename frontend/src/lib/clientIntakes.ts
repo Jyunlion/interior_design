@@ -3,6 +3,7 @@ import { daysWaitingSince } from './clientReminders.ts'
 import { formatShortDateTime } from './format.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
+import { formatDay } from './schedule.ts'
 
 export const houseTypes: { key: Exclude<IntakeHouseType, ''>; label: string }[] = [
   { key: 'new', label: '新成屋' },
@@ -94,6 +95,19 @@ export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, 
 
 export function longestWaiting(intakes: ClientIntake[], today: string): number {
   return Math.max(0, ...intakes.map((intake) => daysAwaitingDesigner(intake, today)))
+}
+
+export type MeetingStage = 'none' | 'ahead' | 'passed'
+
+export function meetingStage(intake: Pick<ClientIntake, 'meetingOn'>, today: string): MeetingStage {
+  if (!intake.meetingOn) {
+    return 'none'
+  }
+  return intake.meetingOn >= today ? 'ahead' : 'passed'
+}
+
+export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt'>): string {
+  return `${formatDay(intake.meetingOn ?? '')}${intake.meetingAt ? ` ${intake.meetingAt} ` : ''}見面`
 }
 
 export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contactName'>): string {

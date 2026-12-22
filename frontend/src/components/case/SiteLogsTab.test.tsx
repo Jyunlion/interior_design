@@ -63,6 +63,21 @@ describe('SiteLogsTab', () => {
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
+  it('brings the progress link it just opened into view', async () => {
+    const revealed = vi.fn()
+    Element.prototype.scrollIntoView = revealed
+    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? { token: 'tok' } : []))))
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '業主進度連結' }))
+    await screen.findByText('業主進度連結', { selector: 'p' })
+    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
   it('offers all photos as a zip once logs have photos', async () => {
     const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [3], createdAt: '' }
     vi.stubGlobal(

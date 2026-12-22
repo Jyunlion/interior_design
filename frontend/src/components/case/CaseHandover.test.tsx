@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem } from '../../api/types.ts'
@@ -45,7 +45,10 @@ function renderCard() {
 }
 
 describe('CaseHandover', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
 
   it('adds a common item in one tap and links to the warranty card and care guides', async () => {
     const requests = stubApi(empty)
@@ -57,6 +60,22 @@ describe('CaseHandover', () => {
     fireEvent.click(within(card).getByRole('button', { name: '＋ 大門鑰匙' }))
     await vi.waitFor(() => expect(requests.some((r) => r.method === 'POST' && r.url === '/api/cases/3/handover-items')).toBe(true))
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ name: '大門鑰匙', quantity: 1, note: '', photoId: null })
+  })
+
+  it('scrolls to the link it just made, not to one that was already there', async () => {
+    const revealed = vi.fn()
+    Element.prototype.scrollIntoView = revealed
+    stubApi({ ...empty, items: [item(1, '大門鑰匙')], token: 'old' })
+    renderCard()
+    await screen.findByText('點交連結')
+    expect(revealed).not.toHaveBeenCalled()
+    cleanup()
+
+    stubApi({ ...empty, items: [item(1, '大門鑰匙')] })
+    renderCard()
+    fireEvent.click(await screen.findByRole('button', { name: '點交連結給業主' }))
+    await screen.findByText('點交連結')
+    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
   })
 
   it('creates the link once there are items and shows how many the client ticked', async () => {

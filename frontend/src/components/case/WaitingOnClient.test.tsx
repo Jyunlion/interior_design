@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo } from '../../api/types.ts'
 import WaitingOnClient from './WaitingOnClient.tsx'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
 
 const caseData = { id: 7, name: '林宅', clientName: '', summary: {} } as Case
@@ -34,6 +36,18 @@ describe('WaitingOnClient', () => {
     renderCard()
     expect((await screen.findByText('連結還沒傳給業主')).className).toBe('text-warning')
     expect(screen.queryByText(/業主還沒開連結/)).toBeNull()
+  })
+
+  it('asks to update a quote the client cannot sign instead of reminding them', async () => {
+    stubTodos([{ kind: 'quote', title: '報價單 第 1 版', amount: 500000, dueOn: addDays(todayInTaipei(), 1), overdue: false, token: 'q', targetId: 11, waitingDays: 9 }])
+    const onAlerts = vi.fn()
+    const { rerender } = render(<WaitingOnClient caseData={caseData} onAlerts={onAlerts} />, { wrapper: MemoryRouter })
+    expect(await screen.findByRole('link', { name: 'LINE 提醒業主' })).toBeInTheDocument()
+    rerender(<WaitingOnClient caseData={{ ...caseData, summary: { ...caseData.summary, outdatedCreditQuotes: [11] } }} onAlerts={onAlerts} />)
+    expect(await screen.findByText('設計費折抵變了，要先更新報價，業主才能簽')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+    expect(onAlerts).toHaveBeenLastCalledWith('waiting-client', [])
+    await settleEffects()
   })
 
   it('lists what the client still has to do, overdue first, linking to designer screens', async () => {

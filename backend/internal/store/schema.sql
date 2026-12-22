@@ -1351,3 +1351,5 @@ CREATE TABLE IF NOT EXISTS selection_take_backs (
 );
 CREATE INDEX IF NOT EXISTS selection_take_backs_case ON selection_take_backs (case_id, id);
 CREATE INDEX IF NOT EXISTS selection_take_backs_selection ON selection_take_backs (selection_id) WHERE selection_id IS NOT NULL;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS meeting_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS meeting_at TEXT NOT NULL DEFAULT '';

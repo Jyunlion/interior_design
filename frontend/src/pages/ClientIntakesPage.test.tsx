@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntake, Lead, LeadBoard } from '../api/types.ts'
@@ -105,6 +105,24 @@ describe('ClientIntakesPage', () => {
     expect(screen.getByRole('img', { name: '參考照片' }).closest('a')).toHaveAttribute('href', '/api/client-intake-photos/12')
     expect(screen.getByText('看填寫的需求與連結').closest('details')).toHaveAttribute('open')
     expect(screen.getByText('近 12 個月來了 18 位新客，其中 7 位簽了設計委託單，5 位簽了工程報價。')).toBeInTheDocument()
+  })
+
+  it('shows the arranged meeting instead of the wait, and asks for the next step after it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
+    const meeting = { startsOn: '2026-12-10', startsAt: '', title: '見面' }
+    stubApi([{ ...emptyBoard, leads: [{ ...submittedLead, waitingFor: 'client', nextAppointment: meeting }] }], [{ ...submitted, meetingOn: '2026-12-10' }])
+    renderPage()
+    const row = (await screen.findByText('王美麗')).closest('li')
+    expect(row).toHaveTextContent('約好了')
+    expect(row).toHaveTextContent('問卷已填・12/10（四）見面')
+    expect(row).not.toHaveTextContent('已等你')
+    expect(screen.queryByRole('link', { name: /約見面/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '改見面時間：王美麗' })).toBeInTheDocument()
+    cleanup()
+
+    vi.setSystemTime(new Date('2026-12-11T02:00:00Z'))
+    renderPage()
+    expect((await screen.findByText('王美麗')).closest('li')).toHaveTextContent('問卷已填・12/10（四）見面，見過了嗎？選下一步')
   })
 
   it('records the reminder and shows when it was sent', async () => {

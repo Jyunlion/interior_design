@@ -6,12 +6,12 @@ function AppointmentList({ appointments }: { appointments: Appointment[] }) {
   return (
     <ul className="group">
       {appointments.map((appointment) => (
-        <li key={appointment.id}>
-          <Link className="group__link" to={`/cases/${appointment.caseId}?tab=schedule`}>
+        <li key={appointment.intakeId ? `intake-${appointment.intakeId}` : appointment.id}>
+          <Link className="group__link" to={appointment.intakeId ? `/intakes?open=${appointment.intakeId}` : `/cases/${appointment.caseId}?tab=schedule`}>
             <span className="group__main">
-              <span className="group__title">業主到場：{appointment.title}</span>
+              <span className="group__title">{appointment.intakeId ? '新客見面' : `業主到場：${appointment.title}`}</span>
               <span className="muted">
-                {appointment.caseName}・{appointmentWhen(appointment)}
+                {appointment.caseName || '未命名的新客'}・{appointmentWhen(appointment)}
                 {appointment.place && `・${appointment.place}`}
               </span>
             </span>

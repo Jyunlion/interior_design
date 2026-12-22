@@ -40,3 +40,26 @@ describe('PeerShareCard', () => {
     ])
   })
 })
+
+describe('PeerShareCard scrolling', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  it('brings a new link into view but leaves the page alone when the link was already there', async () => {
+    const revealed = vi.fn()
+    Element.prototype.scrollIntoView = revealed
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ token: 'existing' }))))
+    const { unmount } = render(<PeerShareCard caseId={7} caseName="林宅" />)
+    await screen.findByRole('link', { name: '預覽同業畫面' })
+    expect(revealed).not.toHaveBeenCalled()
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse({ token: init?.method === 'POST' ? 'new' : '' }))))
+    render(<PeerShareCard caseId={7} caseName="林宅" />)
+    fireEvent.click(await screen.findByRole('button', { name: '產生同業唯讀連結' }))
+    await screen.findByRole('link', { name: '預覽同業畫面' })
+    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
+  })
+})
