@@ -80,7 +80,7 @@ export const crewClaimReturnInput = only<CrewClaimReturnInput>({ reason: true })
 import type { ClientIntakeCreateInput, ClientIntakeInput, IntakeLifestyle } from './types.ts'
 export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: true, note: true })
 const intakeLifestyle = only<IntakeLifestyle>({ adults: true, children: true, elders: true, pets: true, cooking: true, storage: true, keepItems: true, keepNote: true, stylesLiked: true, stylesDisliked: true, styleNote: true })
-const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
+const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, budgetText: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
 export const clientIntakeInput = (input: ClientIntakeInput) => clientIntakeFields({ ...input, lifestyle: intakeLifestyle(input.lifestyle) })
 import type { ExtraRevisionInput, ValidUntilInput } from './types.ts'
 export const validUntilInput = only<ValidUntilInput>({ validUntil: true })

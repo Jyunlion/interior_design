@@ -20,6 +20,8 @@ const (
 type errorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
+
+	Studio *store.Studio `json:"studio,omitempty"`
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {

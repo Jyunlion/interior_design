@@ -2,7 +2,7 @@ import { api } from '../../api/client.ts'
 import type { MeetingNote } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -15,7 +15,7 @@ function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: Mee
           {formatPlanDay(meeting.heldOn)}
           {meeting.attendees && `・${meeting.attendees}`}
         </span>
-        <StatusBadge status={meeting.status} />
+        <ClientStatusBadge status={meeting.status} />
       </p>
       <div className="card">
         <p className="pre-wrap">{meeting.body}</p>

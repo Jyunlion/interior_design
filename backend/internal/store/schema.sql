@@ -1209,3 +1209,7 @@ ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS extra_revision_no INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS proposal_item_id BIGINT REFERENCES design_proposal_items(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS material_selections_proposal_item ON material_selections (proposal_item_id) WHERE proposal_item_id IS NOT NULL;
+
+ALTER TABLE site_logs ADD COLUMN IF NOT EXISTS from_intake BOOLEAN NOT NULL DEFAULT false;
+UPDATE site_logs SET from_intake = true WHERE NOT from_intake AND summary ~ '^新客需求調查附的(現況照片|喜歡風格參考照片)（[0-9]+ 張）$';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS budget_text TEXT NOT NULL DEFAULT '';

@@ -32,6 +32,19 @@ describe('SiteLogsTab', () => {
     expect(screen.queryByRole('link', { name: '下載全部照片（zip）' })).toBeNull()
   })
 
+  it('shows intake photos to the designer without offering them as progress', async () => {
+    const copied = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '新客需求調查附的現況照片（1 張）', concealedWork: false, photoIds: [3], fromIntake: true, createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [copied] : []))))
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(copied.summary)).toBeInTheDocument()
+    expect(screen.getByText('需求調查附件，不列入業主看的進度')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /本週進度傳 LINE/ })).toBeNull()
+  })
+
   it('scrolls to the log that was just saved', async () => {
     const log = { id: 1, caseId: 7, logDate: '2026-12-21', summary: '泥作打底', concealedWork: false, photoIds: [], createdAt: '' }
     const logs = [log, { ...log, id: 2, logDate: '2026-12-01', summary: '補寫拆除' }]

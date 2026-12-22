@@ -5,6 +5,10 @@ export function formatMoney(amount: number): string {
   return `${sign}NT$ ${moneyFormat.format(Math.abs(amount))}`
 }
 
+export function unbrokenMoney(amount: number): string {
+  return formatMoney(amount).replaceAll(' ', '\u00a0')
+}
+
 export function formatQuantity(quantityMilli: number): string {
   const value = quantityMilli / 1000
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
@@ -50,6 +54,10 @@ export function formatShortDateTime(iso: string): string {
   }).formatToParts(new Date(iso))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
   return `${Number(part('month'))}/${Number(part('day'))} ${part('hour')}:${part('minute')}`
+}
+
+export function formatShortDate(iso: string): string {
+  return formatShortDateTime(iso).split(' ')[0]
 }
 
 export function formatDate(iso: string | null): string {

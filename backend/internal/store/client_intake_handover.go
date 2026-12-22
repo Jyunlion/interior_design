@@ -82,7 +82,7 @@ func (s *Store) insertIntakePhotoLog(ctx context.Context, tx *Tx, caseID int64, 
 	if len(photoIDs) == 0 {
 		return nil
 	}
-	_, err := s.insertSiteLog(ctx, tx, caseID, SiteLogInput{LogDate: s.today(), Summary: summary, PhotoIDs: photoIDs})
+	_, err := s.insertSiteLog(ctx, tx, caseID, SiteLogInput{LogDate: s.today(), Summary: summary, PhotoIDs: photoIDs, fromIntake: true})
 	return err
 }
 

@@ -92,7 +92,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - 路由：Go 1.22 `ServeMux` 樣式 `"METHOD /api/<資源複數>/{id}/<子資源>"`；設計師 API 在 `/api/...`（cookie 登入），分享連結在 `/api/share/{token}/...`，排程工作在 `/api/jobs/...`（`X-Job-Token`）。
 - JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
-- 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`，內部錯誤只寫日誌、不回傳細節。
+- 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單與提案的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
 - 分頁：單一設計師資料量小，列表多數不分頁；大量資料的地方（搜尋、活動）用 `LIMIT`。
 - 相容性：只做加法；改形狀時前後端同一個 PR 一起改（同一次部署）。
 

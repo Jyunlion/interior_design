@@ -178,11 +178,13 @@ import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, cr
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly studio: Studio | undefined
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, studio?: Studio) {
     super(message)
     this.status = status
     this.code = code
+    this.studio = studio
   }
 
   get retryable(): boolean {
@@ -280,9 +282,9 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    const failure = (data ?? {}) as { error?: string; message?: string }
+    const failure = (data ?? {}) as { error?: string; message?: string; studio?: Studio }
     const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
-    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback)
+    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback, failure.studio)
   }
   return data as T
 }

@@ -1,0 +1,44 @@
+package httpapi
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+const unknownLinkMessage = "連結已失效，請向設計師索取新連結"
+
+var closedDocumentNames = map[store.ShareKind]string{
+	store.ShareQuote:       "報價",
+	store.ShareChangeOrder: "變更單",
+}
+
+func closedLinkMessage(link store.ClosedShareLink) string {
+	name, ok := closedDocumentNames[link.Kind]
+	switch {
+	case !ok:
+		return unknownLinkMessage
+	case link.Resent:
+		return "這是舊的" + name + "連結，設計師已更新並重新傳送，請打開 LINE 對話裡最新的" + name + "連結。"
+	default:
+		return "這份" + name + "的連結已停用，設計師更新後會再傳新的連結給您。"
+	}
+}
+
+func (a *api) writeClosedLink(w http.ResponseWriter, r *http.Request) {
+	link, err := a.store.ClosedShareLink(r.Context(), r.PathValue("token"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "link_not_found", unknownLinkMessage)
+		return
+	}
+	studio, err := a.crewStudio(r.Context())
+	if err != nil {
+		slog.Error("load studio for closed link", "error", err)
+	}
+	if link.Kind == store.SharePayment && link.Withdrawn {
+		writeJSON(w, http.StatusGone, errorResponse{Error: "payment_withdrawn", Message: "此請款已撤回，目前不需要付款。如有疑問請聯絡設計師。", Studio: studio})
+		return
+	}
+	writeJSON(w, http.StatusNotFound, errorResponse{Error: "link_not_found", Message: closedLinkMessage(link), Studio: studio})
+}

@@ -1,5 +1,5 @@
 import type { LineItemView } from '../api/types.ts'
-import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { formatMoney, formatQuantity, unbrokenMoney } from '../lib/format.ts'
 import { groupByTrade, sectionNumber, tradeHeading } from '../lib/items.ts'
 import Money from './Money.tsx'
 
@@ -51,7 +51,7 @@ function ItemsTable({ items, total, discount = 0, tax = 0, change = false }: Ite
               </td>
               <td>
                 {item.quantityMilli < 0 ? '減 ' : ''}
-                {formatQuantity(Math.abs(item.quantityMilli))} {item.unit} × {formatMoney(item.unitPrice)}
+                {formatQuantity(Math.abs(item.quantityMilli))} {item.unit} × {unbrokenMoney(item.unitPrice)}
               </td>
               <td>
                 <SignedMoney amount={item.amount} />

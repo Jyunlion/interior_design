@@ -387,6 +387,7 @@ function QuotePage() {
       )}
       <QuoteBudget
         budget={caseData?.budget}
+        budgetText={caseData?.budgetQuote?.budgetText}
         total={quote.status === 'draft' ? draftTotal(drafts, discount, taxRate) : quote.total}
         quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
         items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}

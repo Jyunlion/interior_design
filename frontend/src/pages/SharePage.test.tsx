@@ -274,7 +274,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('設計師已收到，會再跟您確認。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '查看並簽認變更單 #2' })).toHaveAttribute('href', '/s/co-token')
     expect(screen.getByText('等您簽認')).toBeInTheDocument()
-    expect(screen.getByText('您已同意')).toBeInTheDocument()
+    expect(screen.getAllByText('您已同意')).toHaveLength(2)
     expect(screen.getByRole('link', { name: '查看變更單 #3' })).toHaveAttribute('href', '/s/co-approved')
     expect(screen.getByText('設計師回覆：樑下高度不夠')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
@@ -550,6 +550,21 @@ describe('SharePage', () => {
     )
     renderShare()
     expect(await screen.findByText('連結已失效，請向設計師索取新連結')).toBeInTheDocument()
+  })
+
+  it('shows who to contact when a withdrawn quote was replaced', async () => {
+    const message = '這是舊的報價連結，設計師已更新並重新傳送，請打開 LINE 對話裡最新的報價連結。'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ error: 'link_not_found', message, studio: { name: '林設計', phone: '02-2555-0000', lineId: 'linstudio' } }, 404)),
+    )
+    renderShare()
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('heading', { name: '這個連結已停用' })).toBeInTheDocument()
+    const contact = screen.getByRole('contentinfo', { name: '設計師聯絡資料' })
+    expect(contact).toHaveTextContent('林設計')
+    expect(within(contact).getByRole('link', { name: '02-2555-0000' })).toHaveAttribute('href', 'tel:0225550000')
+    expect(contact).toHaveTextContent('linstudio')
   })
 
   it('only offers acceptance sign-off once every punch item is fixed', async () => {

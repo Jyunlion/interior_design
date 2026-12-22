@@ -8,7 +8,7 @@ import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
@@ -151,7 +151,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
       </h2>
       <p className="row">
         <span className="muted">開立日期 {formatDate(order.sentAt ?? order.createdAt)}</span>
-        <StatusBadge status={order.status} />
+        <ClientStatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
       {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
