@@ -753,6 +753,7 @@ export type ShareView = {
   questions?: ShareQuestions
   crew?: ShareCrew
   studio?: Studio
+  logo?: StudioLogo
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
@@ -912,6 +913,8 @@ export type Studio = {
   issuesInvoices?: boolean
   quoteValidDays?: number
 }
+
+export type StudioLogo = { version: string; width: number; height: number }
 
 export type ChangeCandidate = { title: string; reason: string }
 
@@ -2165,6 +2168,7 @@ export type ClientIntakeForm = ClientIntakeAnswers & {
 export type ClientIntakeShare = {
   kind: 'client_intake'
   studio?: Studio
+  logo?: StudioLogo
   intake: ClientIntakeForm
 }
 

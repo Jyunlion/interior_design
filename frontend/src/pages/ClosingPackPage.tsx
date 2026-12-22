@@ -7,7 +7,7 @@ import Money from '../components/Money.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import DocumentList from '../components/share/DocumentList.tsx'
-import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
+import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { formatDate } from '../lib/format.ts'
 import { longestWarranty } from '../lib/warranty.ts'
 
@@ -179,7 +179,7 @@ function ClosingPackPage() {
   return (
     <main className="page share-page closing-pack">
       <header className="doc-header">
-        <LargeTextToggle />
+        <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
         <p className="doc-header__kind">
           {view.studio?.name && `${view.studio.name}・`}結案資料
         </p>

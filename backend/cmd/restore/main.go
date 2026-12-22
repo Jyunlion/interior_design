@@ -37,6 +37,7 @@ var tableLabels = map[string]string{
 	"case_documents":             "文件紀錄",
 	"catalog_items":              "項目庫",
 	"studio_profile":             "工作室資料",
+	"studio_logo":                "工作室標誌",
 	"crew_contacts":              "師傅通訊錄",
 	"crew_assignments":           "排程",
 	"share_links":                "分享連結",

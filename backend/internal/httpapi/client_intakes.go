@@ -12,6 +12,7 @@ import (
 type clientIntakeView struct {
 	Kind   store.ShareKind        `json:"kind"`
 	Studio *store.Studio          `json:"studio,omitempty"`
+	Logo   *store.StudioLogo      `json:"logo,omitempty"`
 	Intake store.ClientIntakeForm `json:"intake"`
 }
 
@@ -133,7 +134,10 @@ func (a *api) buildClientIntakeView(ctx context.Context, token string) (clientIn
 		return clientIntakeView{}, err
 	}
 	view := clientIntakeView{Kind: store.ShareClientIntake, Intake: form}
-	view.Studio, err = a.crewStudio(ctx)
+	if view.Studio, err = a.crewStudio(ctx); err != nil {
+		return clientIntakeView{}, err
+	}
+	view.Logo, err = a.store.GetStudioLogo(ctx)
 	return view, err
 }
 

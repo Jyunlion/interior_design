@@ -1,0 +1,31 @@
+.studio-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  max-width: min(100%, 11rem);
+  max-height: 2.75rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.share-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.share-top-bar .large-text-toggle {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+
+.studio-logo-preview {
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
