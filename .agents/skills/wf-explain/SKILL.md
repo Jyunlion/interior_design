@@ -11,9 +11,9 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 
 1. **Gather facts** from the actual code, tests, plan and `wf-verify` / `wf-review` results. Do not describe intended behavior that the code does not implement; if code and plan differ, say so.
 2. **Write the briefing** in zh-TW (Taiwan usage) using the template below. Reference code as `path:line`. Keep identifiers, routes and commands in their original form.
-3. **Save it**: if this change has a plan in `docs/plans/`, append the briefing to that file under `## 交付說明` (replace an older one). Otherwise only post it in chat.
+3. **Post it** in chat, and reuse the same text for the PR. Do not append it to the plan in `docs/plans/`; decisions worth keeping go into the plan through `wf-docs` mode B.
 4. **Involved mode — stop.** Ask the owner to confirm. Do not commit, push or open a PR until they approve; once they do, `wf-ship` merges into `develop` without asking again. If they correct a business rule, fix the code, re-run `wf-verify`, and brief again on what changed.
-   **Otherwise — continue** to `wf-ship`. Post the briefing in chat and reuse the same text for the PR.
+   **Otherwise — continue** to `wf-ship`.
 
 ## Template
 
