@@ -118,6 +118,8 @@ import { crewAgreedPayInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
+import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
+import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
@@ -447,6 +449,12 @@ export const api = {
     request<CrewRequest>('POST', `/crew-requests/${id}/handle`, crewRequestHandleInput({ reply })),
   reopenCrewRequest: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/reopen`),
   recordCrewRequestLineSent: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/line-sent`),
+  listCrewIssues: (caseId: number) => request<CrewIssue[]>('GET', `/cases/${caseId}/crew-issues`),
+  replyCrewIssue: (id: number, reply: string) => request<CrewIssue>('POST', `/crew-issues/${id}/reply`, crewIssueReplyInput({ reply })),
+  convertCrewIssueToTodo: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/todo`),
+  convertCrewIssueToChangeOrder: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/change-order`),
+  dismissCrewIssue: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss`),
+  recordCrewIssueLineSent: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/line-sent`),
   listCrewClaims: (caseId: number) => request<CrewClaim[]>('GET', `/cases/${caseId}/crew-claims`),
   recordCrewClaim: (id: number, input: CrewClaimRecordInput) => request<CrewClaim>('POST', `/crew-claims/${id}/record`, crewClaimRecordInput(input)),
   recordCrewContactClaims: (contactId: number, input: CrewClaimBatchRecordInput) =>
@@ -690,6 +698,15 @@ export const api = {
   },
   submitCrewRequest: (token: string, input: CrewRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-requests`, crewRequestInput(input)),
+  uploadCrewIssuePhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-issue-photos`, form)
+  },
+  submitCrewIssue: (token: string, input: CrewIssueInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues`, crewIssueInput(input)),
+  withdrawCrewIssue: (token: string, id: number) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues/${id}/withdraw`),
   uploadCrewClaimPhoto: (token: string, file: File) => {
     const form = new FormData()
     form.append('photo', file)

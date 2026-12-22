@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { quotePath } from './quoteLinks.ts'
 
@@ -18,6 +19,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   expense: '支出',
   deposit: '押金',
   crew_request: '師傅叫料',
+  crew_issue: '現場問題',
   appointment: '業主到場行程',
   measurement: '丈量尺寸',
   material: '材料庫',
@@ -34,6 +36,8 @@ const selectionStatusLabels: Record<string, string> = {
   confirmed: '業主已確認',
   declined: '業主沒選',
 }
+
+const crewIssueLabels: Record<string, string> = crewIssueStatusLabels
 
 const crewRequestStatusLabels: Record<string, string> = {
   open: '待處理',
@@ -59,6 +63,9 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   }
   if (kind === 'crew_request') {
     return crewRequestStatusLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'crew_issue') {
+    return crewIssueLabels[hit.status] ?? hit.status
   }
   if (kind === 'appointment') {
     return appointmentReplyLabels[hit.status] ?? hit.status
@@ -100,6 +107,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=deposits`
     case 'crew_request':
       return `/cases/${hit.caseId}?tab=logs`
+    case 'crew_issue':
+      return crewIssuesPath(hit.caseId)
     case 'appointment':
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':

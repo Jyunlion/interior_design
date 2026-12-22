@@ -50,6 +50,12 @@ describe('searchHitPath', () => {
 })
 
 describe('searchHitStatus', () => {
+  it('opens a site issue in the schedule tab and names its state', () => {
+    expect(searchHitPath('crew_issue', hit)).toBe('/cases/3?tab=schedule#crew-issues')
+    expect(searchHitStatus('crew_issue', { ...hit, status: 'open' })).toBe('待處理')
+    expect(searchHitStatus('crew_issue', { ...hit, status: 'withdrawn' })).toBe('師傅已撤回')
+  })
+
   it('describes the quote version and the selection state', () => {
     expect(searchHitStatus('quote_item', hit)).toBe('報價第 2 版・業主已確認')
     expect(searchHitStatus('quote_item', { ...hit, version: 3, status: 'draft' })).toBe('報價第 3 版・草稿')

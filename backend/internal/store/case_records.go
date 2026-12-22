@@ -24,6 +24,7 @@ type CaseRecords struct {
 	Deposits       []Deposit          `json:"deposits"`
 	Appointments   []Appointment      `json:"appointments"`
 	CrewRequests   []CrewRequest      `json:"crewRequests"`
+	CrewIssues     []CrewIssue        `json:"crewIssues"`
 	Measurements   []Measurement      `json:"measurements"`
 	CrewClaims     []CrewClaim        `json:"crewClaims"`
 	ClientItems    []ClientItem       `json:"clientItems"`
@@ -60,6 +61,7 @@ type caseRecordSets struct {
 	deposits       byCase[Deposit]
 	appointments   byCase[Appointment]
 	crewRequests   byCase[CrewRequest]
+	crewIssues     byCase[CrewIssue]
 	measurements   byCase[Measurement]
 	crewClaims     byCase[CrewClaim]
 	clientItems    byCase[ClientItem]
@@ -134,6 +136,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.deposits, err = s.listDeposits(ctx, scope); return err },
 		func() (err error) { sets.appointments, err = s.listAppointments(ctx, scope); return err },
 		func() (err error) { sets.crewRequests, err = s.listCrewRequests(ctx, scope); return err },
+		func() (err error) { sets.crewIssues, err = s.listCrewIssues(ctx, scope); return err },
 		func() (err error) { sets.measurements, err = s.listMeasurements(ctx, scope); return err },
 		func() (err error) { sets.crewClaims, err = s.listCrewClaims(ctx, scope); return err },
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
@@ -177,6 +180,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Deposits:       sets.deposits.of(caseID),
 		Appointments:   sets.appointments.of(caseID),
 		CrewRequests:   sets.crewRequests.of(caseID),
+		CrewIssues:     sets.crewIssues.of(caseID),
 		Measurements:   sets.measurements.of(caseID),
 		CrewClaims:     sets.crewClaims.of(caseID),
 		ClientItems:    sets.clientItems.of(caseID),

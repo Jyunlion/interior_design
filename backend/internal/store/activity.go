@@ -25,6 +25,7 @@ const (
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
 	ActivityCrewRequest         ActivityKind = "crew_request"
+	ActivityCrewIssue           ActivityKind = "crew_issue"
 	ActivityAppointmentOK       ActivityKind = "appointment_ok"
 	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
 	ActivityCrewClaim           ActivityKind = "crew_claim"
@@ -151,6 +152,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_requests kr JOIN crew_assignments a ON a.id = kr.crew_assignment_id JOIN cases c ON c.id = kr.case_id
 		   WHERE kr.created_at > ? AND kr.status = ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '現場問題', ki.reporter, ki.created_at,
+		          CASE WHEN ki.waiting THEN '停下來等你回覆：' ELSE '' END || ki.description, ki.id
+		   FROM crew_issues ki JOIN crew_assignments a ON a.id = ki.crew_assignment_id JOIN cases c ON c.id = ki.case_id
+		   WHERE ki.created_at > ? AND ki.status = ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CASE WHEN ap.reply_status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
 		          CASE WHEN ap.reply_status = ? THEN ap.title || ' ' || to_char(CAST(ap.starts_on AS DATE), 'FMMM/FMDD')
 		               ELSE ap.title || '改到 ' || to_char(CAST(ap.reply_starts_on AS DATE), 'FMMM/FMDD') ||
@@ -223,6 +229,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewStatementReply, CrewStatementOK, since,
 		ActivityPunchFixReported, since,
 		ActivityCrewRequest, since, CrewRequestOpen,
+		ActivityCrewIssue, since, CrewIssueOpen,
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		ActivityCrewClaim, since, CrewClaimPending,
 		ActivityIntakeSubmitted, since,

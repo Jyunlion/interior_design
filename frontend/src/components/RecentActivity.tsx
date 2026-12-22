@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
+import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { formatDateTime } from '../lib/format.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
@@ -23,6 +24,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_statement_reply: '',
   punch_fix_reported: '回報',
   crew_request: '要',
+  crew_issue: '回報',
   appointment_ok: '回覆可以到',
   appointment_reschedule: '想把',
   crew_claim: '請款',
@@ -53,6 +55,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_statement_reply: '',
   punch_fix_reported: 'punch',
   crew_request: '',
+  crew_issue: 'schedule',
   appointment_ok: 'schedule',
   appointment_reschedule: 'schedule',
   crew_claim: '',
@@ -74,6 +77,9 @@ function activityPath(activity: Activity): string {
   if (activity.kind === 'intake_submitted') {
     return `/intakes?open=${activity.intakeId}`
   }
+  if (activity.kind === 'crew_issue') {
+    return crewIssuesPath(activity.caseId)
+  }
   if (activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'client_todo_done') {
     return `/cases/${activity.caseId}`
   }
@@ -84,6 +90,7 @@ function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
     activity.kind === 'crew_reschedule' ||
+    (activity.kind === 'crew_issue' && activity.detail.startsWith('停下來等你回覆')) ||
     activity.kind === 'appointment_reschedule' ||
     (activity.kind === 'crew_statement_reply' && activity.title !== '對帳無誤')
   )
@@ -112,7 +119,7 @@ function detailLabel(kind: ActivityKind): string {
 }
 
 function activityDetail(activity: Activity): string {
-  return activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
+  return activity.kind === 'crew_issue' || activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
 const shownCount = 5

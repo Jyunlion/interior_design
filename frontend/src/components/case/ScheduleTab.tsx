@@ -35,6 +35,7 @@ import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
+import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
@@ -61,7 +62,7 @@ function emptyInput(calendar?: WorkCalendar): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: nextWorkingDay(calendar, todayInTaipei()), endsOn: '', note: '', agreedPay: null, dayRate: null, sundayWork: false }
 }
 
-function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
+function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; onChanged?: () => void; onTodosAdded?: () => void }) {
   const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
   const [pastCrews, setPastCrews] = useState<Crew[]>([])
   const [contacts, setContacts] = useState<CrewContact[]>([])
@@ -128,6 +129,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
 
   return (
     <section className="stack">
+      <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
       <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>

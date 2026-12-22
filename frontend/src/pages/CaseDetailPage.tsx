@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, Warranty } from '../api/types.ts'
+import type { Case, CaseSummary, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DocumentsTab from '../components/case/DocumentsTab.tsx'
 import DesignAgreementsTab from '../components/case/DesignAgreementsTab.tsx'
@@ -46,6 +46,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { waitingCrewIssues } from '../lib/crewIssues.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
 
@@ -54,6 +55,10 @@ function mapUrl(address: string): string {
 }
 
 type TabDot = { className: string; label: string }
+
+function siteIssueDot(summary: CaseSummary): string {
+  return waitingCrewIssues(summary) > 0 ? 'tabs__dot tabs__dot--danger' : 'tabs__dot'
+}
 
 function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   const { summary } = caseData
@@ -74,6 +79,9 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   }
   if (key === 'punch' && summary.openPunchItems > 0) {
     return { className: 'tabs__dot', label: '需要處理' }
+  }
+  if (key === 'site' && (summary.openCrewIssues ?? 0) > 0) {
+    return { className: siteIssueDot(summary), label: `師傅回報現場問題 ${summary.openCrewIssues} 件待處理` }
   }
   if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
     return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
@@ -328,6 +336,7 @@ function CaseDetailPage() {
                   onClick={() => showTab(v.key)}
                 >
                   {v.label}
+                  {v.key === 'schedule' && (caseData.summary.openCrewIssues ?? 0) > 0 && <span className={siteIssueDot(caseData.summary)} aria-label="有待處理的現場問題" />}
                   {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
                     <span className="tabs__dot" aria-label="業主自備品快到期" />
@@ -339,7 +348,7 @@ function CaseDetailPage() {
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
-            {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} />}
+            {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
             {siteView === 'selections' && (
               <>
                 <SelectionsTab caseData={caseData} onChanged={reload} />

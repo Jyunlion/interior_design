@@ -1,5 +1,6 @@
 import type { Case, CaseSummary } from '../api/types.ts'
 import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
+import { otherOpenCrewIssues } from './crewIssues.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 import { overpaymentLabel } from './settlement.ts'
@@ -11,6 +12,9 @@ export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const flags: CaseFlag[] = []
   const { summary } = c
+  if (summary.waitingCrewIssues) {
+    flags.push({ label: `師傅停下來等你回覆 ${summary.waitingCrewIssues} 件`, tone: 'danger' })
+  }
   if (summary.clientTodos) {
     const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
     flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
@@ -58,6 +62,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   }
   if (summary.appointmentRequests) {
     flags.push({ label: `業主想改到場時間 ${summary.appointmentRequests} 個`, tone: 'attention' })
+  }
+  if (otherOpenCrewIssues(summary) > 0) {
+    flags.push({ label: `師傅回報現場問題 ${otherOpenCrewIssues(summary)} 件`, tone: 'attention' })
   }
   if (summary.openCrewRequests) {
     flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
@@ -140,12 +147,13 @@ export const waitingClientAnchor = 'waiting-client'
 type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | typeof waitingClientAnchor
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
+  { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues) },
   { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
   { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
-  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
+  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
   { tab: 'selections', when: (s) => Boolean(s.clientItemsDue) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },

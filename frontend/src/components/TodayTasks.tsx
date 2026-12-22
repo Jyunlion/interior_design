@@ -28,6 +28,10 @@ function TaskBody({ task }: { task: TodayTask }) {
 
 function SnoozeControl({ task, today, onSnooze }: { task: TodayTask; today: string; onSnooze: (until: string) => void }) {
   const [open, setOpen] = useState(false)
+  const options = snoozeOptions(task, today)
+  if (options.length === 0) {
+    return null
+  }
   if (!open) {
     return (
       <button type="button" className="today-tasks__snooze" aria-label={`稍後再提醒：${task.label}`} onClick={() => setOpen(true)}>
@@ -37,7 +41,7 @@ function SnoozeControl({ task, today, onSnooze }: { task: TodayTask; today: stri
   }
   return (
     <span className="today-tasks__snooze-options" role="group" aria-label="延後到">
-      {snoozeOptions(task, today).map((option) => (
+      {options.map((option) => (
         <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label} ${option.date} 再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
           {option.label} {option.date}
         </button>

@@ -29,6 +29,7 @@ const (
 	SearchExpense       SearchKind = "expense"
 	SearchDeposit       SearchKind = "deposit"
 	SearchCrewRequest   SearchKind = "crew_request"
+	SearchCrewIssue     SearchKind = "crew_issue"
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
 	SearchMaterial      SearchKind = "material"
@@ -184,6 +185,12 @@ var searchSources = []searchSource{
 		title:  `concat_ws(' ', q.item, NULLIF(q.quantity, ''))`,
 		body:   `concat_ws(E'\n', q.reply, q.requester)`,
 		sortAt: `q.created_at`, status: `q.status`,
+	},
+	{
+		kind: SearchCrewIssue, from: `crew_issues i JOIN cases c ON c.id = i.case_id JOIN crew_assignments a ON a.id = i.crew_assignment_id`, id: `i.id`, cased: true,
+		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), i.reporter)`,
+		body:   `concat_ws(E'\n', i.description, i.reply)`,
+		sortAt: `i.created_at`, status: `i.status`,
 	},
 	{
 		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,

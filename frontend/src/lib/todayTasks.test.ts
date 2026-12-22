@@ -243,8 +243,23 @@ describe('todayTasks order', () => {
   })
 
   it('defines the order once with happening problems first and preparation last', () => {
-    expect(todayTaskOrder.slice(0, 3)).toEqual(['delayRisk', 'payables', 'billing'])
+    expect(todayTaskOrder.slice(0, 4)).toEqual(['crewIssuesWaiting', 'delayRisk', 'payables', 'billing'])
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
+  })
+})
+
+describe('todayTasks crew site issues', () => {
+  it('puts a crew that stopped to wait first and other reports after money already late', () => {
+    const cases = [makeCase(7, '林宅', { openCrewIssues: 3, waitingCrewIssues: 1, billingReady: 1, delayRisks: [{ kind: 'unreported', assignmentId: 3, trade: '水電', endsOn: '2026-12-18' }] })]
+    const tasks = todayTasks(cases, [], '2026-12-19')
+    expect(tasks.map((task) => task.key)).toEqual(['crewIssuesWaiting', 'delayRisk', 'billing', 'crewIssues'])
+    expect(tasks[0]).toMatchObject({ label: '師傅停下來等你回覆 1 件', detail: '林宅', to: '/cases/7?tab=schedule#crew-issues' })
+    expect(tasks[3]).toMatchObject({ label: '師傅回報現場問題 2 件', to: '/cases/7?tab=schedule#crew-issues' })
+  })
+
+  it('filters the case list when several cases have a waiting crew', () => {
+    const cases = [makeCase(7, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1 }), makeCase(8, '陳宅', { openCrewIssues: 1, waitingCrewIssues: 1 })]
+    expect(todayTasks(cases, [], '2026-12-19')).toEqual([expect.objectContaining({ key: 'crewIssuesWaiting', focus: 'crewIssuesWaiting' })])
   })
 })
 

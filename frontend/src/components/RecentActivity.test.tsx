@@ -54,6 +54,24 @@ describe('RecentActivity', () => {
     expect(screen.getByText('備註：加一個小工')).toBeInTheDocument()
   })
 
+  it('marks only a waiting site issue as a warning and opens the issue list', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_issue', caseId: 3, caseName: '王宅', title: '水電現場問題', by: '阿明', at: '2026-12-10T09:00:00Z', detail: '停下來等你回覆：牆內漏水', nextTrade: null },
+      { kind: 'crew_issue', caseId: 3, caseName: '王宅', title: '木作現場問題', by: '阿德', at: '2026-12-10T08:00:00Z', detail: '門洞少 3 公分', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const waiting = (await screen.findByText('阿明 回報 水電現場問題')).closest('a')
+    expect(waiting).toHaveAttribute('href', '/cases/3?tab=schedule#crew-issues')
+    expect(waiting?.querySelector('.text-danger')).not.toBeNull()
+    expect(screen.getByText('停下來等你回覆：牆內漏水')).toBeInTheDocument()
+    expect(screen.getByText('阿德 回報 木作現場問題').closest('a')?.querySelector('.text-danger')).toBeNull()
+  })
+
   it('shows the client signing the handover and a crew filling insurance', async () => {
     const activities: Activity[] = [
       { kind: 'handover_signed', caseId: 3, caseName: '王宅', title: '交屋清單', by: '王太太', at: '2026-12-10T09:00:00Z', detail: '', nextTrade: null },

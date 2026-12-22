@@ -78,6 +78,10 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	visitor.do(http.MethodPost, "/api/share/"+progress.Token+"/requests",
 		store.ClientRequestInput{Description: "想加插座", Name: "陳先生", PhotoIDs: []int64{clientAttached}}, http.StatusCreated, nil)
 	crewRequestPending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-request-photos")
+	crewIssuePending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-issue-photos")
+	crewIssueReported := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-issue-photos")
+	visitor.do(http.MethodPost, "/api/share/"+crewToken+"/crew-issues",
+		store.CrewIssueInput{Name: "李師傅", Description: "牆內漏水", PhotoIDs: []int64{crewIssueReported}}, http.StatusCreated, nil)
 	crewClaimPending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-claim-photos")
 	crewKept := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	crewDropped := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
@@ -93,6 +97,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("client pending", "photos", clientPending),
 		env.track("crew request pending", "photos", crewRequestPending),
 		env.track("crew claim pending", "photos", crewClaimPending),
+		env.track("crew issue pending", "photos", crewIssuePending),
 		env.track("crew photo dropped at done", "photos", crewDropped),
 		env.track("intake photo never submitted", "client_intake_photos", intakeUnkept),
 		env.track("library photo never saved", "material_photos", materialUnsaved),
@@ -102,6 +107,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("client photo attached to request", "photos", clientAttached),
 		env.track("crew photo kept at done", "photos", crewKept),
 		env.track("crew handoff photo", "photos", crewHandoff),
+		env.track("crew issue photo", "photos", crewIssueReported),
 		env.track("library material photo", "material_photos", material.PhotoIDs[0]),
 	}
 
@@ -114,7 +120,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 
 	*env.clock = env.clock.Add(24*time.Hour + time.Minute)
 	result := env.runBackupJob(testJobToken, http.StatusOK)
-	want := store.ShareUploadCleanup{Photos: 4, IntakePhotos: 1, MaterialPhotos: 1}
+	want := store.ShareUploadCleanup{Photos: 5, IntakePhotos: 1, MaterialPhotos: 1}
 	if result.ShareUploads == nil || *result.ShareUploads != want {
 		t.Fatalf("cleanup summary: %+v, want %+v", result.ShareUploads, want)
 	}
