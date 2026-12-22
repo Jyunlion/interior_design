@@ -31,9 +31,9 @@ type remindsDue struct {
 	drawings                   []int64
 }
 
-func withoutQuestioned(todos []clientTodo, summary store.CaseSummary) []clientTodo {
-	questioned := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0}
-	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return questioned[todo.Kind] })
+func withoutBlocked(todos []clientTodo, summary store.CaseSummary) []clientTodo {
+	blocked := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0 || len(summary.OutdatedCreditQuotes) > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0}
+	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return blocked[todo.Kind] })
 }
 
 func countRemindsDue(todos []clientTodo, today string) remindsDue {

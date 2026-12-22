@@ -49,6 +49,7 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>,
   selectionsToRedo: { selectionsToRedo: 1 },
   selectionsToPrice: { selectionsToPrice: 1 },
   changeDrafts: { changeDrafts: [5] },
+  quoteCredit: { outdatedCreditQuotes: [6], clientTodos: 1 },
   designSteps: { designStepsDue: [{ name: '施工圖', dueOn: today }] },
   clientItems: { clientTodos: 1, clientItemsDue: 1 },
   materialOrders: { materialOrdersOverdue: 1 },
@@ -113,6 +114,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   unseenDrawings: homeSamples.drawingUpdates,
   crewChangeDrafts: homeSamples.crewChangeDrafts,
   changeDrafts: homeSamples.changeDrafts,
+  outdatedCreditQuotes: homeSamples.quoteCredit,
   crewResultsToTell: homeSamples.crewResults,
   selectionsToRedo: homeSamples.selectionsToRedo,
   selectionsToPrice: homeSamples.selectionsToPrice,
@@ -149,6 +151,14 @@ describe('the case page lists everything home counts', () => {
 
   it.each(['payables', 'billing', 'overpayments', 'invoiceReady'] as const)('%s, which home shows outside the case filter', (group) => {
     expect(likes(caseSummaryAlerts(sampleCase(group), today))).toEqual([group])
+  })
+
+  it('opens the quote whose design fee credit changed and no longer says it waits for the client', () => {
+    expect(likes(caseSummaryAlerts(sampleCase('quoteCredit'), today))).toEqual(['quoteCredit'])
+    expect(caseFlags(sampleCase('quoteCredit'), today).map(({ label }) => label)).toEqual(['設計費折抵變了，報價不能簽'])
+    expect(caseSummaryAlerts(sampleCase('quoteCredit'), today)).toContainEqual(
+      expect.objectContaining({ title: '設計費折抵變了，報價要更新才能簽 1 份', opens: { to: '/quotes/6?case=7' } }),
+    )
   })
 
   it('has at least as many rows as home for a case where everything happens at once', () => {

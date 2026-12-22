@@ -71,6 +71,10 @@ function dueText(todo: CaseClientTodo, today: string): string {
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }
 
+function isBlockedQuote({ summary }: Case, todo: CaseClientTodo): boolean {
+  return todo.kind === 'quote' && Boolean(summary?.outdatedCreditQuotes?.includes(todo.targetId))
+}
+
 function todoKey(todo: CaseClientTodo): string {
   return `${todo.kind}-${todo.targetId}`
 }
@@ -119,6 +123,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${waitingClientAnchor}`
   const hasTodos = todos.length > 0
+  const cannotSign = (todo: CaseClientTodo) => isBlockedQuote(caseData, todo)
 
   async function extend(todo: CaseClientTodo) {
     setExtending(todo.targetId)
@@ -169,7 +174,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
     }
   }, [targeted, hasTodos])
 
-  useEffect(() => onAlerts?.(waitingClientAnchor, clientTodoAlerts(todos)), [todos, onAlerts])
+  useEffect(() => onAlerts?.(waitingClientAnchor, clientTodoAlerts(todos.filter((todo) => !isBlockedQuote(caseData, todo)))), [caseData, todos, onAlerts])
 
   if (error && (todos.length === 0 || !open)) {
     return <ErrorText message={error} />
@@ -193,6 +198,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
                 {todo.dueOn && (
                   <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
+                {cannotSign(todo) && <span className="text-warning">設計費折抵變了，要先更新報價，業主才能簽</span>}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
                 {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
@@ -202,7 +208,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
                 {todo.kind !== 'task' && <span className="chevron" aria-hidden="true">›</span>}
               </span>
             </TodoRow>
-            {(canRemindTodo(todo, today) || extendedKeys.includes(todoKey(todo))) && (
+            {!cannotSign(todo) && (canRemindTodo(todo, today) || extendedKeys.includes(todoKey(todo))) && (
               <TodoActions
                 todo={todo}
                 extendable={canExtendTodo(todo, today)}

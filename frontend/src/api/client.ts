@@ -148,8 +148,8 @@ import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
-import { leadPauseInput } from './inputs.ts'
-import type { LeadBoard, LeadKind, StaleLead } from './types.ts'
+import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
+import type { IntakeMeetingInput, LeadBoard, LeadKind, StaleLead } from './types.ts'
 import type { TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentDueInput, paymentInput } from './inputs.ts'
@@ -927,6 +927,7 @@ export const intakeApi = {
   disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
   enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
   recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),
+  setMeeting: (id: number, input: IntakeMeetingInput) => request<ClientIntake>('PUT', `/client-intakes/${id}/meeting`, intakeMeetingInput(input)),
   createCase: (id: number, input: CaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, caseInput(input)),
   submit: (token: string, input: ClientIntakeInput) =>
     request<ClientIntakeShare>('PUT', `/share/${encodeURIComponent(token)}/intake`, clientIntakeInput(input)),

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { createIntakeLink, leadRow, logIn } from './designer.ts'
-import { failedApiCalls, openClient, taipeiToday, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
   name: 'living-room.png',
@@ -75,6 +75,12 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(item.getByText('換你處理')).toBeVisible()
     await expect(item.getByText('問卷已填・今天有動靜')).toBeVisible()
     await expect(item.getByText('預算：約 NT$ 1,800,000（180 萬）').first()).toBeVisible()
+    await item.getByRole('button', { name: `約好了：${contactName}` }).click()
+    await item.getByLabel('見面日期').fill(taipeiDaysFromToday(3))
+    await item.getByLabel('時間（選填）').fill('14:00')
+    await item.getByRole('button', { name: '記下見面時間' }).click()
+    await expect(item.getByText(/^問卷已填・.*14:00 見面$/)).toBeVisible()
+    await expect(item.getByText('約好了', { exact: true })).toBeVisible()
     if (!(await item.locator('details').first().evaluate((details) => (details as HTMLDetailsElement).open))) {
       await item.getByText('看填寫的需求與連結').click()
     }

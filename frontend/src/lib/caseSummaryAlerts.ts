@@ -1,5 +1,5 @@
 import type { Case, CaseSummary } from '../api/types.ts'
-import { caseStage, waitingClientAnchor } from './attention.ts'
+import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
 import type { CaseAlert } from './caseAlerts.ts'
 import type { CaseTabKey, QuoteView } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -272,7 +272,7 @@ function waitingClientAlert(focus: TodayFocus): AlertSource {
 }
 
 function waitingClientRow(summary: CaseSummary): CaseAlert {
-  const waiting = summary.clientTodos ?? 0
+  const waiting = clientTodosWaiting(summary)
   const unsent = summary.unsentShares ?? 0
   const reminds = remindCount(summary) + drawingRemindCount(summary)
   const overdue = summary.overdueClientTodos ?? 0
@@ -305,6 +305,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   selectionsToRedo: countedAlert('selectionsToRedo'),
   selectionsToPrice: countedAlert('selectionsToPrice'),
   changeDrafts: countedAlert('changeDrafts'),
+  quoteCredit: countedAlert('quoteCredit'),
   designSteps: designStepAlerts,
   leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },
   clientItems: waitingClientAlert('clientItems'),
@@ -322,7 +323,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
 }
 
 function otherWaitingAlert({ summary }: Case): CaseAlert[] {
-  return onlyWhen(summary.clientTodos, () => waitingClientRow(summary))
+  return onlyWhen(clientTodosWaiting(summary), () => waitingClientRow(summary))
 }
 
 function crewRequestsAlert({ summary }: Case): CaseAlert[] {

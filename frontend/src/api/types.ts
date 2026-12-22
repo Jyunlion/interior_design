@@ -115,6 +115,7 @@ export type CaseSummary = {
   unseenDrawings?: UnseenDrawing[]
   crewChangeDrafts?: number[]
   changeDrafts?: number[]
+  outdatedCreditQuotes?: number[]
   crewResultsToTell?: number[]
   selectionsToRedo?: number
   selectionsToPrice?: number
@@ -2012,6 +2013,7 @@ export type Appointment = AppointmentInput & {
   id: number
   caseId: number
   caseName: string
+  intakeId?: number
   reply: AppointmentReply | null
   createdAt: string
 }
@@ -2253,7 +2255,11 @@ export type ClientIntake = ClientIntakeAnswers & {
   remindCount: number
   pausedAt?: string | null
   pauseReason?: string
+  meetingOn?: string
+  meetingAt?: string
 }
+
+export type IntakeMeetingInput = { meetingOn: string; meetingAt: string }
 
 export type LeadStep =
   | 'intake_waiting'

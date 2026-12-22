@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -203,13 +204,27 @@ func TestOnlyTheLatestSignedAgreementGivesACredit(t *testing.T) {
 	if view := client.shareView(quote.ShareToken).Quote; view.DesignCreditOutdated {
 		t.Fatal("an unsigned replacement must not touch the sent quote")
 	}
+	tc.passDays(29)
+	if summary := tc.listedCases()[caseID]; len(summary.OutdatedCreditQuotes) != 0 || summary.ClientRemindsDue == 0 {
+		t.Fatalf("before the new agreement is signed the quote only needs a reminder: %+v", summary)
+	}
 	tc.signAgreement(replacement.ShareToken, http.StatusOK)
 	if view := client.shareView(quote.ShareToken).Quote; !view.DesignCreditOutdated || view.DesignCredit != 50000 {
 		t.Fatalf("client quote after the agreement changed = %+v", view)
 	}
+	if summary := tc.listedCases()[caseID]; !slices.Equal(summary.OutdatedCreditQuotes, []int64{quote.ID}) || summary.ClientRemindsDue != 0 {
+		t.Fatalf("the designer must update the quote before reminding the client: %+v", summary)
+	}
+	tc.wantLead("周宅", leadQuoteSent, leadWaitsForDesigner, leadOpenQuote)
+	if summary := tc.progressView(caseID).Progress.Summary; len(summary.OutdatedCreditQuotes) != 0 {
+		t.Fatalf("the client sees a designer reminder: %+v", summary)
+	}
 	tc.confirmQuoteLink(quote.ShareToken, http.StatusConflict)
 	quote = tc.quoteAction(quote.ID, "withdraw", http.StatusOK)
 	tc.quoteAction(quote.ID, "send", http.StatusConflict)
+	if summary := tc.listedCases()[caseID]; len(summary.OutdatedCreditQuotes) != 0 {
+		t.Fatalf("a withdrawn quote is no longer waiting for a signature: %+v", summary)
+	}
 	wantCredit(t, tc.editQuote(quote.ID, 500000, nil), 20000, 480000)
 	quote = tc.quoteAction(quote.ID, "send", http.StatusOK)
 	tc.confirmQuoteLink(quote.ShareToken, http.StatusOK)

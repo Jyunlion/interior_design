@@ -92,7 +92,7 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 	if entries.DesignSteps, err = s.designStepsBetween(ctx, from, to); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Appointments, err = s.ListAppointmentsBetween(ctx, from, to); err != nil {
+	if entries.Appointments, err = s.ListVisitsBetween(ctx, from, to); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	return entries, nil

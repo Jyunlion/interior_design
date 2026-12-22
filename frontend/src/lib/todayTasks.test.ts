@@ -329,7 +329,7 @@ describe('todayTasks order', () => {
   it('defines the order once with happening problems first and preparation last', () => {
     expect(todayTaskOrder.slice(0, 6)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'delayRisk', 'payables', 'billing'])
     expect(todayTaskOrder.slice(6, 11)).toEqual(['overpayments', 'crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder'])
-    expect(todayTaskOrder.slice(11, 17)).toEqual(['unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
+    expect(todayTaskOrder.slice(11, 18)).toEqual(['quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })
@@ -359,6 +359,15 @@ describe('todayTasks unfinished next steps', () => {
       { key: 'selectionsToRedo', label: '業主都不喜歡，要補新選項 2 項', detail: '林宅', to: '/cases/7?tab=selections' },
       { key: 'selectionsToPrice', label: '業主選的有價差，還沒開變更單 1 項', detail: '林宅', to: '/cases/7?tab=selections' },
       { key: 'changeDrafts', label: '變更單草稿還沒傳給業主 1 張', detail: '林宅', to: '/change-orders/23' },
+    ])
+  })
+
+  it('leads to the quote that cannot be signed since the design fee credit changed', () => {
+    const [task, ...others] = todayTasks([makeCase(7, '林宅', { outdatedCreditQuotes: [31], clientTodos: 1 })], [], '2026-12-19')
+    expect(others).toEqual([])
+    expect(task).toEqual({ key: 'quoteCredit', label: '設計費折抵變了，報價要更新才能簽 1 份', detail: '林宅', to: '/quotes/31?case=7' })
+    expect(todayTasks([makeCase(7, '林宅', { outdatedCreditQuotes: [31] }), makeCase(8, '陳宅', { outdatedCreditQuotes: [32] })], [], '2026-12-19')).toEqual([
+      expect.objectContaining({ key: 'quoteCredit', focus: 'quoteCredit', detail: '林宅、陳宅' }),
     ])
   })
 

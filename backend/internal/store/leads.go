@@ -55,6 +55,7 @@ type IntakeLead struct {
 	MovedAt        time.Time
 	LastRemindedAt *time.Time
 	RemindCount    int
+	Meeting        *LeadAppointment
 }
 
 type CaseLead struct {
@@ -107,7 +108,7 @@ const (
 )
 
 const openQuoteBrief = `(SELECT jsonb_build_object('id', q.id, 'caseId', q.case_id, 'version', q.version, 'status', q.status, 'total', q.total, 'sentAt', q.sent_at,
-	'validUntil', q.valid_until, 'lastRemindedAt', q.last_reminded_at, 'remindCount', q.remind_count, 'shareToken',
+	'validUntil', q.valid_until, 'designCreditOutdated', ` + quoteCreditOutdated + `, 'lastRemindedAt', q.last_reminded_at, 'remindCount', q.remind_count, 'shareToken',
 	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareQuote) + `' AND l.target_id = q.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''))::text
 	FROM quotes q WHERE q.case_id = c.id AND q.status IN ('` + string(QuoteDraft) + `', '` + string(QuoteSent) + `') ORDER BY q.version DESC LIMIT 1)`
 
@@ -153,20 +154,24 @@ func (s *Store) intakeLeads(ctx context.Context) ([]IntakeLead, error) {
 	leads := []IntakeLead{}
 	err := eachRow(ctx, s.db, "intake leads",
 		`SELECT id, token, label, contact_name, budget, budget_text, created_at, submitted_at,
-		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count
+		   GREATEST(created_at, updated_at, last_opened_at, resumed_at), last_reminded_at, remind_count, meeting_on, meeting_at
 		 FROM client_intakes WHERE `+openIntakeLead+` ORDER BY id DESC`, nil,
 		func(row rowScanner) error {
 			var lead IntakeLead
 			var createdAt, movedAt string
 			var submittedAt, remindedAt sql.NullString
+			meeting := LeadAppointment{Title: intakeMeetingTitle}
 			if err := row.Scan(&lead.ID, &lead.Token, &lead.Label, &lead.ContactName, &lead.Budget, &lead.BudgetText, &createdAt, &submittedAt,
-				&movedAt, &remindedAt, &lead.RemindCount); err != nil {
+				&movedAt, &remindedAt, &lead.RemindCount, &meeting.StartsOn, &meeting.StartsAt); err != nil {
 				return err
 			}
 			lead.CreatedAt = mustParseTime(createdAt)
 			lead.SubmittedAt = parseTime(submittedAt)
 			lead.MovedAt = mustParseTime(movedAt)
 			lead.LastRemindedAt = parseTime(remindedAt)
+			if meeting.StartsOn != "" {
+				lead.Meeting = &meeting
+			}
 			leads = append(leads, lead)
 			return nil
 		})
