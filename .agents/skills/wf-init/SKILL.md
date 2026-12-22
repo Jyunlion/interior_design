@@ -35,6 +35,6 @@ Goal: a runnable skeleton that follows the Tech stack in `AGENTS.md`, with comma
 
 ## Rules
 
-- Never introduce a language outside the Tech stack; React UIs are the only non-Rust/Go code.
+- Stay within the Tech stack; React UIs are the only non-Rust/Go code. If a need has no compliant option, follow the rule-conflict line in `AGENTS.md` (proceed and record it as a major decision).
 - Commit lockfiles; do not commit generated build output.
 - No sample business features: the skeleton only proves that every command works.

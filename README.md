@@ -72,7 +72,7 @@
 
 ## AI 協作
 
-本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（[project-template](https://github.com/Jyunlion/project-template) 是套好同一份範本的空專案，內容相同），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。範本更新後，在 ai-workflow 執行 `./scripts/bootstrap.sh <本專案路徑>` 同步（只更新共用區塊與 skills），再執行 `.agents/doctor.sh` 檢查。
+本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（[project-template](https://github.com/Jyunlion/project-template) 是套好同一份範本的空專案，內容相同），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。範本更新後，跟 AI 說「更新 AI 工作流程」，就會同步共用規則與 skills 並合併到 `develop`，專案自己的內容不會被蓋掉。
 
 | 模式 | 怎麼啟動 | AI 會做到哪 |
 |------|----------|-------------|
