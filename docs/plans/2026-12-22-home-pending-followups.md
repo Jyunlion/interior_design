@@ -6,13 +6,11 @@
 - PR：[#512](https://github.com/Jyunlion/interior_design/pull/512)
 
 ## 目標
-試用發現：東西一變成草稿或等下一步就從首頁消失，設計師以為做完了，師傅卻還停在現場。首頁要一直提醒到真的傳出去為止。
+東西一變成草稿或等下一步就從首頁消失，設計師以為做完了，師傅卻還停在現場。首頁要一直提醒到真的傳出去為止。
 
-## 範圍
-- 包含：由師傅回報、業主提問或選材轉出的變更單草稿；業主都不喜歡、有價差還沒開變更單的選材；業主決定後告訴師傅；選材、圖面簽名、驗收、點交連結「真的傳出」才算傳。
-- 不包含：首頁與案件頁改版；設計師自己開的草稿（不是回應別人，不提醒）；報價、變更單、會議紀錄、提案、委託單、結算單（有各自的「送出」狀態）；師傅連結的「已傳」。
+不做：設計師自己開的草稿（不是回應別人，不提醒）；報價、變更單、會議紀錄、提案、委託單、結算單（有各自的「送出」狀態）；師傅連結的「已傳」。
 
-## 業務規則
+## 規則
 首頁每種一列，順序在 `todayTaskOrder`：
 
 | 列 | 何時出現 | 何時消失 |
@@ -33,9 +31,6 @@
 - `share_links.sent_at`（既有連結補成建立時間）、`change_orders.parked_at`、`material_selections.price_settled_at`、`crew_issues.result_dismissed_at`。
 - `POST /api/share-links/{token}/sent`、`POST /api/change-orders/{id}/park`、`PUT /api/cases/{id}/selection-price-settled`、`POST /api/crew-issues/{id}/dismiss-result`。
 - 案件摘要的新欄位併在原本那一次查詢（`store/pending_follow_ups.go`），查詢次數不變。
-
-## 驗證方式
-`pending_follow_ups_test.go`、相關 Vitest、`e2e/crew-site-issues`、`crew-entry-readiness`、`drawing-approval`、`crew-selections`；390×844 與 360×640 截圖。
 
 ## 風險
 - 還原這次以前的備份時沒有傳出時間，還在等業主的舊連結會顯示「還沒傳」，再傳一次即可。

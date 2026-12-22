@@ -8,7 +8,7 @@
 
 ## 規則
 
-- 付款期限沿用 `domain.PaymentDueOn`：請款日（台北日期）+ 7 天。逾期天數 = 台北今天 − 付款期限（`domain.PaymentDaysOverdue`，到期當天為 0）。
+- 付款期限用 `domain.PaymentDeadline`：預設請款日（台北日期）+ 7 天，設計師可改（[payment-request-clarity](2026-12-22-payment-request-clarity.md)）。逾期天數 = 台北今天 − 付款期限（`domain.PaymentDaysOverdue`，到期當天為 0）。
 - 只列已請款、未收清的期數（施工款、設計費、代墊款都算）；部分收款以「尚差」金額計。封存案件不列。
 - 業主已回報匯款（#160）且還沒確認的期數不催款：收支頁顯示「業主已回報匯款，待確認」，首頁旗標也改成同一句，不算進「請款逾期」。
 - 首頁案件旗標：「請款逾期 N 天」（N 取該案最久的那筆，多筆時加「（M 筆）」），取代原本的「逾期未付 N 筆」。資料在案件列表時一次查完（`withOverduePayments`，不隨案件數增加查詢）。

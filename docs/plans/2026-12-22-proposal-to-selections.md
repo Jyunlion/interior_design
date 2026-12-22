@@ -1,7 +1,7 @@
 # 設計提案轉成選材
 
 - 日期：2026-12-22
-- 狀態：完成，待合併
+- 狀態：完成
 - 需求：#413
 - PR：[#492](https://github.com/Jyunlion/interior_design/pull/492)
 
@@ -9,16 +9,13 @@
 
 業主選定方案後，設計師不用重打，就能把喜歡的材料變成選材請業主確認；做提案時也能直接從材料庫加照片。
 
-## 範圍
+不做：自動傳給業主（沿用選材確認連結）、改動已鎖定的提案。
 
-- 做：已選定的提案一次轉多項選材、標示已轉過的、存到材料庫、編輯提案時從材料庫加入。
-- 不做：自動傳給業主（沿用選材確認連結）、改動已鎖定的提案。
+## 畫面
 
-## 設計方向
+- 業主選定後，設計師頁最上面是「轉成選材」（`ProposalSelections`）：業主喜歡且有品名的先勾好，不要的與沒寫品名的收在 `<details>`，轉過的只顯示「已轉選材」。
 
-見 [design.md](../design.md)「設計提案」。
-
-## 業務規則
+## 規則
 
 1. 只有業主選定、且沒有更新版本送出的提案可以轉，只列業主選的那個方案。
 2. 業主喜歡且有品名的先勾好；不要的不勾，但設計師可以自己勾。沒寫品名的要補品名才能轉，補的品名只寫進選材。
@@ -40,7 +37,3 @@
 | POST | `/api/proposals/{id}/selections` | `items[]`：`itemId`、`name`、`trade`；回傳同上 |
 | POST | `/api/proposal-items/{id}/material` | `trade`；存到材料庫，回 `{material, created}` |
 | POST | `/api/cases/{id}/proposal-item-from-material/{materialId}` | 複製照片到案件，回傳可放進草稿的項目 |
-
-## 驗證方式
-
-`proposal_selections_test.go`（重複、連點、改版、刪除案件、廠商與價格不外流）、備份還原、`ProposalPage.test.tsx`、`e2e/design-proposal.spec.ts`；390×844、360×640 截圖。
