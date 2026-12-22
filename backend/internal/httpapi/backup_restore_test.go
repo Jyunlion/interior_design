@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
+	"github.com/Jyunlion/interior_design/backend/internal/drawingreview"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 	"github.com/Jyunlion/interior_design/backend/internal/storetest"
 )
@@ -170,6 +171,14 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", floorPlan.ID), nil, http.StatusOK, nil)
 	drawingSignature, _ := signaturePNG(tc.t)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+floorPlanToken+"/confirm", map[string]string{"name": "王太太", "signature": drawingSignature}, http.StatusOK, nil)
+	if _, err := tc.store.SaveDrawingReview(tc.t.Context(), floorPlan.ID, "收納", "claude-opus-5-6", drawingreview.Review{Summary: "兩房平面圖", Items: []drawingreview.Item{
+		{Audience: drawingreview.AudienceSelf, Kind: drawingreview.KindImprove, Area: "玄關", Title: "玄關加一座鞋櫃", Reason: "圖上沒有鞋櫃"},
+	}}); err != nil {
+		tc.t.Fatalf("save drawing review: %v", err)
+	}
+	var planReviews caseDrawingReviews
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/drawing-reviews", caseID), nil, http.StatusOK, &planReviews)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/review/todos", floorPlan.ID), store.DrawingReviewTodosInput{ItemIDs: []int64{planReviews.Reviews[0].Items[0].ID}}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	var schedule []store.CrewAssignment

@@ -4905,3 +4905,51 @@ html.share-large .share-page {
 .first-day__step--done .group__title {
   color: var(--muted);
 }
+
+.drawing-review {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+
+.drawing-review summary .muted {
+  margin-left: 8px;
+}
+
+.drawing-review__heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.drawing-review__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drawing-review__items > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.drawing-review__item {
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+.drawing-review__item input {
+  flex-shrink: 0;
+}
+
+.drawing-review__item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drawing-review__title {
+  font-weight: 700;
+}
+
+.drawing-review__reason {
+  font-size: 0.875rem;
+}

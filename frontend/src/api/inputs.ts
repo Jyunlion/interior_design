@@ -140,3 +140,6 @@ import type { TodoTemplateItemInput } from './types.ts'
 export const todoTemplateItemInput = only<TodoTemplateItemInput>({ title: true, anchor: true, daysBefore: true })
 import type { ClientRefundInvoiceInput } from './types.ts'
 export const clientRefundInvoiceInput = only<ClientRefundInvoiceInput>({ creditNoteNo: true, originalInvoiceNo: true })
+import type { DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
+export const drawingReviewInput = only<DrawingReviewInput>({ focus: true })
+export const drawingReviewTodosInput = only<DrawingReviewTodosInput>({ itemIds: true })

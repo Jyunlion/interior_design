@@ -4,7 +4,7 @@
 
 ## 概觀
 
-一個 Go 程式同時提供 JSON API 與前端靜態檔，部署在 Cloud Run（最多 1 個 instance）。資料在 Neon PostgreSQL，照片與文件在 Google Cloud Storage。設計師登入後操作；業主與師傅只開分享連結。LINE 對話整理呼叫 Gemini 或 Claude API（沒設金鑰就用不靠 AI 的整理）。部署與環境變數見 [deploy.md](deploy.md)。
+一個 Go 程式同時提供 JSON API 與前端靜態檔，部署在 Cloud Run（最多 1 個 instance）。資料在 Neon PostgreSQL，照片與文件在 Google Cloud Storage。設計師登入後操作；業主與師傅只開分享連結。LINE 對話整理呼叫 Gemini 或 Claude API（沒設金鑰就用不靠 AI 的整理）；圖面檢查只用 Claude API（沒設金鑰就不出現）。部署與環境變數見 [deploy.md](deploy.md)。
 
 ```mermaid
 flowchart LR
@@ -40,6 +40,7 @@ backend/
   internal/store    資料存取與用例：每個功能一個檔案，schema.sql 內嵌
   internal/httpapi  路由、輸入解析、權限、分享頁組裝、快取與限流
   internal/linechat LINE 匯出檔解析與每日整理（Gemini／Claude／純文字）
+  internal/drawingreview AI 檢查圖面：提示詞、輸出格式與 Claude 呼叫；testdata 是準確度測試的範例圖
   internal/blob     照片儲存介面（本機目錄、GCS、加前綴）
   internal/ical     行事曆 .ics 輸出（日期事件可跳過不施工日，拆成連續可施工日事件）
   internal/quotexlsx 報價單／變更單 Excel（.xlsx）版面輸出（excelize）
@@ -62,17 +63,18 @@ frontend/
 | `blob`、`ical`、`applog` | 基礎設施（GCS 走 REST，不用 SDK） | 標準函式庫 | `store`、`httpapi` |
 | `quotexlsx` | 報價單 Excel 版面（只收業主看得到的欄位，沒有成本） | 標準函式庫、excelize | `store`、`httpapi` |
 | `linechat` | 對話解析與摘要 | 標準函式庫、外部 AI API（REST／anthropic-sdk-go） | `store`、`httpapi` |
-| `store` | 資料表與用例、交易 | `domain`、`blob`、`linechat` | `httpapi` |
-| `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`ical`、`quotexlsx` | — |
+| `drawingreview` | 圖面檢查的請求與結果型別、Claude 呼叫 | 標準函式庫、anthropic-sdk-go | `store`、`httpapi` |
+| `store` | 資料表與用例、交易 | `domain`、`blob`、`linechat`、`drawingreview` | `httpapi` |
+| `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`drawingreview`、`ical`、`quotexlsx` | — |
 | `cmd/*` | 組裝 | 全部 | — |
 
-Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
+Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx`、`drawingreview` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
 
 前端：`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。
 
 ## 資料模型
 
-63 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`client_supplied_items`、`material_orders`（設計師向廠商下訂與到貨）、`punch_items`、`before_after_pairs`（完工前後對照）、`client_feedback`（業主完工回饋與作品授權）、`handover_items`（交屋點交清單，業主逐項勾收到後簽收）、`settlements`、`client_refunds`／`deleted_client_refunds`（業主溢收退款與刪除稽核）、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`、`task_snoozes`（首頁待辦延後）、`studio_todo_templates`（待辦範本，單列 JSON；沒有資料列就用內建預設）、`stop_notices`（停工公告，經 `stop_notice_cases` 套到多個案件，日期在讀取案件時併入可施工日；`stop_notice_sends` 記業主與各師傅的 LINE 文字傳送時間）。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
+65 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`client_supplied_items`、`material_orders`（設計師向廠商下訂與到貨）、`punch_items`、`before_after_pairs`（完工前後對照）、`client_feedback`（業主完工回饋與作品授權）、`handover_items`（交屋點交清單，業主逐項勾收到後簽收）、`settlements`、`client_refunds`／`deleted_client_refunds`（業主溢收退款與刪除稽核）、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）與 `drawing_reviews` → `drawing_review_items`（AI 檢查結果，每版只留最近一次）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`、`task_snoozes`（首頁待辦延後）、`studio_todo_templates`（待辦範本，單列 JSON；沒有資料列就用內建預設）、`stop_notices`（停工公告，經 `stop_notice_cases` 套到多個案件，日期在讀取案件時併入可施工日；`stop_notice_sends` 記業主與各師傅的 LINE 文字傳送時間）。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
 
 ## 資料庫規範
 
@@ -105,6 +107,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest` 每個測試建立獨立 schema，所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
+- 真的 AI 呼叫不進一般測試；`drawing-eval.yml` 在 `develop` 上 `drawingreview` 有改時用範例圖跑 `TestLiveSampleDrawings`（要金鑰、會花 API 額度）。
 - 新的分享種類要加進分享頁資料外洩掃描測試。
 
 ## 本專案的架構規則
@@ -132,3 +135,4 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 | 2026-12-10 | AI 摘要優先用 Gemini 免費額度 | 只用 Claude API | 擁有者要免費 | 內容可能被 Google 使用（擁有者已接受） |
 | 2026-12-18 | 記錄現況架構，不做結構重構 | 依功能重排套件、導入 goose | 沒有實際痛點，重構風險高 | 偏離處列在上方 |
 | 2026-12-19 | 報價單 Excel 在後端用 excelize（BSD-3）產生，獨立 `quotexlsx` 套件 | 前端 SheetJS、CSV | 不加前端 bundle、可設格式與列印設定；輸入結構沒有成本欄位 | 新增 Go 依賴 excelize v2 |
+| 2026-12-22 | 圖面檢查只走 Claude（Opus 5.6，擁有者指定），獨立 `drawingreview` 套件 | 沿用 LINE 整理的 Gemini 優先順序、併進 `linechat` | 業主圖面不進 Gemini 免費層；兩個功能的模型與提示詞各自調整 | 測試站也要帶 `ANTHROPIC_API_KEY` |
