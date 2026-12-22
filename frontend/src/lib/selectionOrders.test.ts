@@ -13,6 +13,10 @@ describe('selectionOrders', () => {
     expect(defaultChoice({ ...tile, previouslyItem: '地磚 米白' })).toBe('later')
   })
 
+  it('says a material is in stock instead of a lead time of 0 days', () => {
+    expect(orderDay({ ...tile, leadDays: 0, inStock: true, orderBy: '2027-01-08' }, '2026-12-22').text).toBe('最晚 1/8（五）訂（泥作 1/8（五）進場，現貨）')
+  })
+
   it('keeps the most urgent vendor first', () => {
     const orders = [tile, { ...tile, selectionId: 2, vendor: '' }, { ...tile, selectionId: 3, vendor: '大同建材 ' }]
     expect(groupByVendor(orders).map((group) => [group.vendor, group.orders.map((order) => order.selectionId)])).toEqual([['大同建材', [1, 3]], ['', [2]]])

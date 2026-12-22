@@ -35,6 +35,16 @@ describe('CrewContentUpdate', () => {
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ seen: 'v2' })
   })
 
+  it('tells a finished crew what came later, and keeps saying so after they read it', () => {
+    const later = { outlets: update.outlets, seen: 'v3', afterDone: true }
+    const { rerender } = render(<CrewContentUpdate token="tok" update={later} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('region', { name: '您回報完工後，設計師又改了' })).toHaveTextContent('牆還沒封的話先不要封')
+    expect(screen.getByRole('button', { name: '知道改了哪裡' })).toBeInTheDocument()
+    rerender(<CrewContentUpdate token="tok" update={{ ...later, seen: '' }} onUpdated={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()
+    expect(screen.getByText('「廚房：專用迴路（電鍋）」高度 90 cm 改成 110 cm')).toBeInTheDocument()
+  })
+
   it('loads the newest content when the designer changed it again meanwhile', async () => {
     stubReply(409, { error: 'content_changed', message: '內容已更新' })
     const reload = vi.fn(() => Promise.resolve())

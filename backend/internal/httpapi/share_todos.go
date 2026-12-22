@@ -59,6 +59,7 @@ type clientTodo struct {
 	extraDays   int
 	fixedCount  int
 	unsent      bool
+	hidden      bool
 }
 
 type clientTodoSources = store.ClientTodoSources

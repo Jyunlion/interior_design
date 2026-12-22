@@ -180,7 +180,7 @@ func TestFinishedAndArchivedSchedulesStayQuiet(t *testing.T) {
 	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/done", map[string]any{"name": "阿明"}, http.StatusOK, nil)
 	f.save(func(input *store.CrewAssignmentInput) { input.Note = "收尾要拍照" })
 	f.assertQuiet("done")
-	if update := f.open().ContentUpdate; update != nil {
+	if update := f.open().ContentUpdate; update == nil || !update.AfterDone || update.Note.After != "收尾要拍照" {
 		t.Fatalf("a finished crew sees %+v", update)
 	}
 	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", f.id), store.CrewReworkInput{Note: "插座歪了"}, http.StatusOK, nil)
@@ -242,5 +242,95 @@ func TestScheduleListsDrawingsTheCrewHasNotConfirmed(t *testing.T) {
 	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: next.ID}, http.StatusOK, nil)
 	if updates := f.row().DrawingUpdates; len(updates) != 0 {
 		t.Fatalf("confirmed drawing still listed: %+v", updates)
+	}
+}
+
+func (f *crewContentFixture) finish() {
+	f.tc.t.Helper()
+	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/done", map[string]any{"name": "阿明"}, http.StatusOK, nil)
+}
+
+func (f *crewContentFixture) confirmDone(confirmed bool) {
+	f.tc.t.Helper()
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", f.id), store.CrewDoneConfirmInput{Confirmed: confirmed}, http.StatusOK, nil)
+}
+
+func TestOutletsAddedAfterTheCrewFinishedAreShownToBothSides(t *testing.T) {
+	t.Parallel()
+	f := newCrewContentFixture(t)
+	token := f.tc.sentOutlets(f.caseID, outletSpec("主臥", "雙插", 2, 60, "床頭"))
+	f.tc.confirmOutlets(token, store.OutletsReply{}, http.StatusOK)
+	f.open()
+	f.finish()
+	if row := f.row(); row.DoneChange != nil || f.open().ContentUpdate != nil {
+		t.Fatalf("nothing changed, but the designer is told %+v", row.DoneChange)
+	}
+
+	f.tc.addOutlets(f.caseID, outletSpec("廚房", "專用迴路", 1, 110, "電鍋"))
+	if change := f.row().DoneChange; change == nil || change.Outlets == nil || len(change.Outlets.After) != 2 || change.OutletsWaiting != store.OutletsNotSent {
+		t.Fatalf("an unsent outlet: the designer is told %+v", change)
+	}
+	if crew := f.open(); crew.ContentUpdate != nil || !crew.Outlets.Revising {
+		t.Fatalf("an unsent outlet: the crew sees %+v, %+v", crew.ContentUpdate, crew.Outlets)
+	}
+	f.tc.markShareSent(token)
+	if change := f.row().DoneChange; change.OutletsWaiting != store.OutletsNotConfirmed {
+		t.Fatalf("sent, but the designer is told %+v", change)
+	}
+	f.tc.confirmOutlets(token, store.OutletsReply{}, http.StatusOK)
+	if change := f.row().DoneChange; change == nil || change.OutletsWaiting != "" {
+		t.Fatalf("confirmed, but the designer is told %+v", change)
+	}
+	update := f.open().ContentUpdate
+	if update == nil || !update.AfterDone || len(update.Outlets.Before) != 1 || len(update.Outlets.After) != 2 || update.Seen == "" {
+		t.Fatalf("the crew sees %+v", update)
+	}
+	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/changes-seen", crewChangesSeenRequest{Seen: update.Seen}, http.StatusOK, nil)
+	if again := f.open().ContentUpdate; again == nil || again.Seen != "" || f.row().DoneChange == nil {
+		t.Fatalf("read, but not done yet: the crew sees %+v", again)
+	}
+
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", f.id), store.CrewReworkInput{Note: "廚房多一個專用迴路"}, http.StatusOK, nil)
+	if row := f.row(); row.DoneChange != nil {
+		t.Fatalf("already asked for rework, but still warned about %+v", row.DoneChange)
+	}
+	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/rework-done", store.CrewReworkDoneInput{Name: "阿明"}, http.StatusOK, nil)
+	if row := f.row(); row.DoneChange != nil || f.open().ContentUpdate != nil {
+		t.Fatalf("the rework is done, but the designer is told %+v", row.DoneChange)
+	}
+}
+
+func TestConfirmingTheWorkAcceptsWhatChangedSoFar(t *testing.T) {
+	t.Parallel()
+	f := newCrewContentFixture(t)
+	f.finish()
+	f.save(func(input *store.CrewAssignmentInput) {
+		input.Note, input.Standards = "收尾要拍照", append(input.Standards, "線盒加蓋")
+	})
+	if change := f.row().DoneChange; change == nil || change.Note.After != "收尾要拍照" || len(change.Standards.After) != 3 {
+		t.Fatalf("the designer is told %+v", change)
+	}
+	f.confirmDone(true)
+	if row := f.row(); row.DoneChange != nil || f.open().ContentUpdate != nil {
+		t.Fatalf("accepted, but the designer is told %+v", row.DoneChange)
+	}
+	outlets := f.tc.addOutlets(f.caseID, outletSpec("廚房", "專用迴路", 1, 110, "電鍋"))
+	if change := f.row().DoneChange; change == nil || change.Outlets == nil {
+		t.Fatal("an outlet added after the work was confirmed goes unnoticed")
+	}
+	f.tc.do(http.MethodDelete, fmt.Sprintf("/api/outlets/%d", outlets.Outlets[0].ID), nil, http.StatusOK, nil)
+	if change := f.row().DoneChange; change != nil {
+		t.Fatalf("taken back, but the designer is told %+v", change)
+	}
+}
+
+func TestAChangeTheCrewHadNotLoadedCountsAsAfterDone(t *testing.T) {
+	t.Parallel()
+	f := newCrewContentFixture(t)
+	f.open()
+	f.save(func(input *store.CrewAssignmentInput) { input.Note = "先配主臥" })
+	f.finish()
+	if change := f.row().DoneChange; change == nil || change.Note.Before != "先配廚房" {
+		t.Fatalf("the crew reported done from an old page, but the designer is told %+v", change)
 	}
 }

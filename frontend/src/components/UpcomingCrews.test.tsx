@@ -81,7 +81,7 @@ describe('UpcomingCrews', () => {
     expect(text).toBe(`阿明師傅您好，王宅 水電 12/16–12/18 工錢講好 NT$ 65,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
     fireEvent.click(line)
     expect(screen.getByRole('link', { name: '再傳一次：阿明' })).toHaveTextContent('再傳一次')
-    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
     expect(screen.queryByRole('status', { name: '阿明的工錢已存' })).toBeNull()
     expect(screen.queryByText('還沒講好工錢')).toBeNull()
   })

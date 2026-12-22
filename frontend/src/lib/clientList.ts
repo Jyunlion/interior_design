@@ -6,7 +6,7 @@ export const maxListSpace = 20
 export const maxListNote = 200
 export const maxClientAdditions = 20
 
-export type SharedListState = { awaiting: boolean; sentAt: string | null; shareToken: string; confirmations: Pick<ListConfirmation<unknown>, 'version' | 'confirmedBy' | 'confirmedAt'>[] }
+export type SharedListState = { awaiting: boolean; unsent?: boolean; sentLines?: unknown[]; sentAt: string | null; shareToken: string; confirmations: Pick<ListConfirmation<unknown>, 'version' | 'confirmedBy' | 'confirmedAt'>[] }
 
 export function foldText(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase()
@@ -21,7 +21,7 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
 }
 
 export function spaceChoices(used: string[], rooms: string[] = []): string[] {
-  return [...new Set([...used, ...rooms, ...spaceNames, wholeHome])]
+  return [...new Set([...rooms, ...spaceNames, wholeHome, ...used])]
 }
 
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {
@@ -61,7 +61,24 @@ export function reviewRefusal<L extends { id: number }>(shown: ClientList<L>, la
   }
 }
 
-export function listStatus({ awaiting, sentAt }: Pick<SharedListState, 'awaiting' | 'sentAt'>): { status: string; label: string } {
+export function editedSinceSent({ unsent, sentLines }: Pick<SharedListState, 'unsent' | 'sentLines'>): boolean {
+  return Boolean(unsent && sentLines)
+}
+
+export function sendLabel(list: Pick<SharedListState, 'awaiting' | 'sentAt' | 'unsent' | 'sentLines'>): string {
+  if (editedSinceSent(list)) {
+    return '把修改傳給業主'
+  }
+  if (!list.awaiting) {
+    return '開啟業主連結'
+  }
+  return list.sentAt ? '再傳一次給業主' : '傳給業主確認'
+}
+
+export function listStatus({ awaiting, sentAt, unsent, sentLines }: Pick<SharedListState, 'awaiting' | 'sentAt' | 'unsent' | 'sentLines'>): { status: string; label: string } {
+  if (editedSinceSent({ unsent, sentLines })) {
+    return { status: 'draft', label: '有修改還沒傳' }
+  }
   if (!awaiting) {
     return { status: 'confirmed', label: '業主已確認' }
   }

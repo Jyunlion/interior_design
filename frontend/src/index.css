@@ -921,10 +921,6 @@ button.chip-link {
   background: var(--tape);
 }
 
-.tabs__dot--danger {
-  background: var(--danger);
-}
-
 .segmented {
   display: grid;
   grid-auto-flow: column;
@@ -1207,6 +1203,15 @@ button.chip-link {
 .share-actions__title {
   margin: 0;
   font-weight: 700;
+}
+
+.share-actions__end {
+  display: flex;
+  justify-content: space-between;
+}
+
+.share-actions__close {
+  margin-left: auto;
 }
 
 .photo-grid {

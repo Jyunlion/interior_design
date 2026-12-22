@@ -19,7 +19,6 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listMeasurements(caseId)
     api.listLinkOpens(caseId)
     estimatesApi.list(caseId)
-    needsApi.list(caseId)
   } else if (tab === 'changes' && changeView === 'meetings') {
     api.listMeetings(caseId)
   } else if (tab === 'changes') {
@@ -40,6 +39,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.getStudio()
   } else if (tab === 'site' && siteView === 'schedule') {
     api.listCaseSchedule(caseId)
+    outletsApi.list(caseId)
     api.listCrewIssues(caseId)
     api.listCaseAppointments(caseId)
     api.listLinkOpens(caseId)
@@ -55,7 +55,9 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listMaterialOrders(caseId)
   } else if (tab === 'site' && siteView === 'documents') {
     api.listDocuments(caseId)
+    outletsApi.list(caseId)
     api.listDrawingReviews(caseId)
+    api.listDrawingViews(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)

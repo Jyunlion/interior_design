@@ -37,11 +37,11 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, versions
   if (shown.length === 0) {
     return <ErrorText message={error} />
   }
-  const waiting = shown.filter((question) => question.status === 'received').length
+  const answered = shown.every((question) => question.status !== 'received')
   return (
     <section className="stack" aria-label="業主簽名前的提問">
       <h2>
-        業主簽名前的提問<span className="muted">{waiting > 0 ? `（${waiting} 則待回覆）` : '（已回覆）'}</span>
+        業主簽名前的提問{answered && <span className="muted">（已回覆）</span>}
       </h2>
       <ErrorText message={error} />
       <ul className="group">

@@ -459,6 +459,8 @@ describe('ReceivablesPage', () => {
     fireEvent.click(within(notice).getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('region', { name: '付款通知' })).toBeNull()
     const recent = screen.getByRole('region', { name: '最近已付' })
+    expect(recent.querySelector('details')).not.toHaveAttribute('open')
+    fireEvent.click(within(recent).getByRole('heading', { name: '最近已付' }))
     fireEvent.click(within(recent).getByRole('button', { name: '傳付款通知' }))
     expect(decodeURIComponent(within(recent).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('以下款項已於 12/11 匯出')
   })
@@ -814,11 +816,11 @@ describe('ReceivablesPage uninvoiced payments', () => {
   })
 
   it('lists received payments without an invoice number, oldest first, and fills one inline', async () => {
-    const fetchMock = stubMoney(true)
+    const fetchMock = stubMoney(true, '/money#uninvoiced')
     const section = await screen.findByRole('region', { name: '還沒開發票' })
     await within(section).findByText('王宅・第 1 期')
-    expect(within(section).getByText('2 筆')).toBeInTheDocument()
-    const titles = within(section).getAllByText(/・/).map((node) => node.textContent)
+    expect(within(section).getByText(/^2 筆・/)).toBeInTheDocument()
+    const titles = within(section).getAllByText(/^(王|林)宅・/).map((node) => node.textContent)
     expect(titles).toEqual(['王宅・第 1 期', '林宅・設計費'])
     expect(within(section).getByText('2026/11/28 收款')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: /王宅・第 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
@@ -832,11 +834,11 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: 'transfer', accountLast5: '54321', receiptNo: 'AB-12345678', invoiceNotNeeded: false })
-    expect(within(section).getByText('1 筆')).toBeInTheDocument()
+    expect(within(section).getByText(/^1 筆・/)).toBeInTheDocument()
   })
 
   it('marks a payment as needing no invoice so it leaves the list', async () => {
-    const fetchMock = stubMoney(true)
+    const fetchMock = stubMoney(true, '/money#uninvoiced')
     const section = await screen.findByRole('region', { name: '還沒開發票' })
     await within(section).findByText('林宅・設計費')
     fireEvent.change(within(section).getByRole('textbox', { name: '林宅・設計費 發票號碼' }), { target: { value: '打一半' } })
@@ -844,13 +846,13 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(within(section).queryByText('林宅・設計費')).not.toBeInTheDocument())
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/32') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: '', accountLast5: '', receiptNo: '', invoiceNotNeeded: true })
-    expect(within(section).getByText('1 筆')).toBeInTheDocument()
+    expect(within(section).getByText(/^1 筆・/)).toBeInTheDocument()
   })
 
   it('says how many uninvoiced payments already have the client invoice info', async () => {
     uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: { buyerType: 'personal', buyerName: '王小明', taxId: '', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
     try {
-      stubMoney(true)
+      stubMoney(true, '/money#uninvoiced')
       expect(await screen.findByText('2 筆收款還沒開發票，其中 1 筆已有業主發票資訊')).toBeInTheDocument()
     } finally {
       uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: undefined } as (typeof uninvoiced)[0]
@@ -862,7 +864,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     uninvoiced[0] = { ...uninvoiced[0], amount: 105000, clientName: '王小明', invoiceInfo: { buyerType: 'company', buyerName: 'XX股份有限公司', taxId: '22099131', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
     try {
-      stubMoney(true)
+      stubMoney(true, '/money#uninvoiced')
       const section = await screen.findByRole('region', { name: '還沒開發票' })
       expect(await within(section).findByText(/統編 22099131（業主填寫）/)).toBeInTheDocument()
       expect(within(section).getByText('還沒填發票資訊')).toBeInTheDocument()
@@ -875,12 +877,21 @@ describe('ReceivablesPage uninvoiced payments', () => {
   })
 
   it('filters uninvoiced payments by month', async () => {
-    stubMoney(true)
+    stubMoney(true, '/money#uninvoiced')
     const section = await screen.findByRole('region', { name: '還沒開發票' })
     await within(section).findByText('王宅・第 1 期')
     fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     expect(within(section).getByText('林宅・設計費')).toBeInTheDocument()
+  })
+
+  it('folds the uninvoiced list with its count and total until it is opened', async () => {
+    stubMoney(true)
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    expect(await within(section).findByText(/^2 筆・/)).toHaveTextContent(/2 筆・NT\$ [\d,]+/)
+    expect(section.querySelector('details')).not.toHaveAttribute('open')
+    fireEvent.click(within(section).getByRole('heading', { name: '還沒開發票' }))
+    await waitFor(() => expect(section.querySelector('details')).toHaveAttribute('open'))
   })
 
   it('puts a jump to the uninvoiced list at the top that counts down as numbers are filled', async () => {
@@ -904,7 +915,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
   })
 
   it('normalizes a typed uniform invoice number and hints when the format is off', async () => {
-    const fetchMock = stubMoney(true)
+    const fetchMock = stubMoney(true, '/money#uninvoiced')
     const section = await screen.findByRole('region', { name: '還沒開發票' })
     const field = await within(section).findByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
     fireEvent.focus(field)

@@ -22,10 +22,13 @@ const (
 	electricalTrade       = "水電"
 )
 
+var _ clientListItem[OutletLine] = Outlet{}
+
 var outletList = clientList[Outlet, OutletLine]{
 	items: "case_outlets", states: "case_outlet_lists", confirmations: "case_outlet_confirmations", share: ShareOutlets,
 	columns: `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
 	scan:    scanOutlet,
+	restore: restoreOutlet,
 }
 
 type OutletSpec struct {
@@ -65,6 +68,7 @@ type OutletList struct {
 	Awaiting      bool                 `json:"awaiting"`
 	Confirmations []OutletConfirmation `json:"confirmations"`
 	Rooms         []string             `json:"rooms"`
+	SentLines     []OutletLine         `json:"sentLines,omitempty"`
 	ListLink
 }
 
@@ -108,12 +112,21 @@ func (outlet Outlet) itemID() int64 {
 	return outlet.ID
 }
 
-func (outlet Outlet) noteFromClient() string {
-	return outlet.ClientNote
-}
-
 func (outlet Outlet) line() OutletLine {
 	return OutletLine{ID: outlet.ID, OutletSpec: outlet.OutletSpec, ClientNote: outlet.ClientNote, AddedByClient: outlet.AddedByClient}
+}
+
+func (line OutletLine) lineID() int64 {
+	return line.ID
+}
+
+func (line OutletLine) noteFromClient() string {
+	return line.ClientNote
+}
+
+func (line OutletLine) withNote(note string) OutletLine {
+	line.ClientNote = note
+	return line
 }
 
 func (line OutletLine) agreedContent() string {
@@ -151,7 +164,8 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
 	var list OutletList
 	var fromNeeds []string
-	err := s.Together(ctx, append(outletList.reads(s, caseID, &list.ListLink, &list.Outlets, &list.Confirmations),
+	var state clientListState[Outlet, OutletLine]
+	err := s.Together(ctx, append(outletList.reads(s, caseID, &list.ListLink, &list.Outlets, &list.Confirmations, &state),
 		func(ctx context.Context) (err error) {
 			list.Rooms, err = s.measuredRooms(ctx, caseID)
 			return err
@@ -163,7 +177,8 @@ func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, erro
 	if err != nil {
 		return OutletList{}, err
 	}
-	list.Awaiting = clientListState[Outlet, OutletLine]{items: list.Outlets, confirmed: latestConfirmation(list.Confirmations)}.awaiting()
+	state.items, state.confirmed = list.Outlets, latestConfirmation(list.Confirmations)
+	list.Awaiting, list.SentLines = state.designerView()
 	for _, space := range fromNeeds {
 		if !slices.Contains(list.Rooms, space) {
 			list.Rooms = append(list.Rooms, space)
@@ -189,6 +204,11 @@ func (s *Store) ClientOutlets(ctx context.Context, caseID int64) (ClientOutlets,
 	return state.clientView(), err
 }
 
+func (s *Store) PreviewOutlets(ctx context.Context, caseID int64) (ClientOutlets, error) {
+	state, err := outletList.load(ctx, s.db, caseID)
+	return state.preview(), err
+}
+
 func (s *Store) outletsAfter(ctx context.Context, caseID int64, err error) (OutletList, error) {
 	if err != nil {
 		return OutletList{}, err
@@ -200,34 +220,50 @@ func (s *Store) AddOutlets(ctx context.Context, caseID int64, input OutletsInput
 	if len(input.Outlets) == 0 {
 		return OutletList{}, fmt.Errorf("%w: add at least one list item", ErrInvalid)
 	}
-	err := outletList.change(ctx, s, caseID, func(tx *Tx, before clientListState[Outlet, OutletLine], now string) error {
-		_, err := insertOutlets(ctx, tx, caseID, before.items, input.Outlets, false, now)
-		return err
+	err := outletList.change(ctx, s, caseID, func(tx *Tx, state *clientListState[Outlet, OutletLine], now string) error {
+		return insertOutlets(ctx, tx, caseID, state.items, input.Outlets, now)
 	})
 	return s.outletsAfter(ctx, caseID, err)
 }
 
-func insertOutlets(ctx context.Context, tx *Tx, caseID int64, existing []Outlet, specs []OutletSpec, byClient bool, now string) (int, error) {
+func insertOutlets(ctx context.Context, tx *Tx, caseID int64, existing []Outlet, specs []OutletSpec, now string) error {
 	known := slices.Clone(existing)
 	for _, spec := range specs {
 		spec, err := spec.normalized()
 		if err != nil {
-			return 0, err
+			return err
 		}
 		if slices.ContainsFunc(known, func(outlet Outlet) bool { return spec.samePlace(outlet.OutletSpec) }) {
 			continue
 		}
-		if len(known) >= maxListItems {
-			return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, added_by_client, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			caseID, spec.Space, spec.Kind, spec.Quantity, spec.HeightCm, spec.Purpose, spec.Note, byClient, byClient, now); err != nil {
-			return 0, fmt.Errorf("insert outlet: %w", err)
+		if _, err := insertOutlet(ctx, tx, caseID, len(known), spec, false, now); err != nil {
+			return err
 		}
 		known = append(known, Outlet{OutletSpec: spec})
 	}
-	return len(known) - len(existing), nil
+	return nil
+}
+
+func insertOutlet(ctx context.Context, tx *Tx, caseID int64, listed int, spec OutletSpec, byClient bool, now string) (int64, error) {
+	if listed >= maxListItems {
+		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
+	}
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, added_by_client, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, spec.Space, spec.Kind, spec.Quantity, spec.HeightCm, spec.Purpose, spec.Note, byClient, byClient, now).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert outlet: %w", err)
+	}
+	return id, nil
+}
+
+func restoreOutlet(ctx context.Context, tx *Tx, caseID int64, line OutletLine, now string) error {
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO case_outlets (id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)`,
+		line.ID, caseID, line.Space, line.Kind, line.Quantity, line.HeightCm, line.Purpose, line.Note, line.ClientNote, line.AddedByClient, now); err != nil {
+		return fmt.Errorf("restore outlet: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) UpdateOutlet(ctx context.Context, id int64, spec OutletSpec) (OutletList, error) {
@@ -235,8 +271,8 @@ func (s *Store) UpdateOutlet(ctx context.Context, id int64, spec OutletSpec) (Ou
 	if err != nil {
 		return OutletList{}, err
 	}
-	caseID, err := outletList.changeItem(ctx, s, id, func(tx *Tx, before clientListState[Outlet, OutletLine]) error {
-		if slices.ContainsFunc(before.items, func(outlet Outlet) bool { return outlet.ID != id && spec.samePlace(outlet.OutletSpec) }) {
+	caseID, err := outletList.changeItem(ctx, s, id, func(tx *Tx, state *clientListState[Outlet, OutletLine]) error {
+		if slices.ContainsFunc(state.items, func(outlet Outlet) bool { return outlet.ID != id && spec.samePlace(outlet.OutletSpec) }) {
 			return fmt.Errorf("%w: this space already lists the same outlet", ErrInvalid)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE case_outlets SET space = ?, kind = ?, quantity = ?, height_cm = ?, purpose = ?, note = ?, needs_review = FALSE WHERE id = ?`,
@@ -277,16 +313,38 @@ type OutletsReply struct {
 }
 
 func (s *Store) ConfirmOutlets(ctx context.Context, caseID int64, by Requester, reply OutletsReply) error {
-	added := make([]OutletSpec, len(reply.Added))
-	for i, addition := range reply.Added {
-		if strings.TrimSpace(addition.Purpose) == "" {
-			return fmt.Errorf("%w: outlet purpose is required", ErrInvalid)
-		}
-		added[i] = OutletSpec{Space: addition.Space, Kind: clientOutletKind, Quantity: 1, Purpose: addition.Purpose}
+	add := func(tx *Tx, state *clientListState[Outlet, OutletLine], now string) (int, error) {
+		return addRequestedOutlets(ctx, tx, caseID, state, reply.Added, now)
 	}
-	return outletList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(added)}, func(tx *Tx, before []Outlet, now string) (int, error) {
-		return insertOutlets(ctx, tx, caseID, before, added, true, now)
-	})
+	return outletList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, add)
+}
+
+func addRequestedOutlets(ctx context.Context, tx *Tx, caseID int64, state *clientListState[Outlet, OutletLine], additions []OutletAddition, now string) (int, error) {
+	before := len(state.sent)
+	for _, addition := range additions {
+		if strings.TrimSpace(addition.Purpose) == "" {
+			return 0, fmt.Errorf("%w: outlet purpose is required", ErrInvalid)
+		}
+		spec, err := OutletSpec{Space: addition.Space, Kind: clientOutletKind, Quantity: 1, Purpose: addition.Purpose}.normalized()
+		if err != nil {
+			return 0, err
+		}
+		if slices.ContainsFunc(state.sent, func(line OutletLine) bool { return spec.samePlace(line.OutletSpec) }) {
+			continue
+		}
+		line := OutletLine{OutletSpec: spec, AddedByClient: true}
+		if index := slices.IndexFunc(state.items, func(outlet Outlet) bool { return spec.samePlace(outlet.OutletSpec) }); index >= 0 {
+			line.ID, line.AddedByClient = state.items[index].ID, state.items[index].AddedByClient
+			err = outletList.flagForReview(ctx, tx, line.ID)
+		} else {
+			line.ID, err = insertOutlet(ctx, tx, caseID, max(len(state.items), len(state.sent)), spec, true, now)
+		}
+		if err != nil {
+			return 0, err
+		}
+		state.sent = append(state.sent, line)
+	}
+	return len(state.sent) - before, nil
 }
 
 type CrewOutletLine struct {
@@ -302,6 +360,7 @@ type CrewOutlet struct {
 type CrewOutlets struct {
 	Lines       []CrewOutlet `json:"lines"`
 	ConfirmedAt *time.Time   `json:"confirmedAt"`
+	Revising    bool         `json:"revising,omitempty"`
 }
 
 func (s *Store) CrewOutlets(ctx context.Context, assignment CrewAssignment) (*CrewOutlets, error) {
@@ -312,15 +371,18 @@ func (s *Store) CrewOutlets(ctx context.Context, assignment CrewAssignment) (*Cr
 	if err != nil {
 		return nil, err
 	}
+	lines := state.shown()
+	revising := state.everSent && state.unsent()
 	emptied := assignment.crewUpdate != nil && assignment.crewUpdate.Outlets != nil
-	if len(state.items) == 0 && !emptied {
+	if len(lines) == 0 && !emptied && !revising {
 		return nil, nil
 	}
-	shown := &CrewOutlets{Lines: make([]CrewOutlet, len(state.items))}
-	for i, outlet := range state.items {
-		shown.Lines[i] = CrewOutlet{CrewOutletLine: CrewOutletLine{ID: outlet.ID, OutletSpec: outlet.OutletSpec}, Checking: outlet.NeedsReview}
+	shown := &CrewOutlets{Lines: make([]CrewOutlet, len(lines)), Revising: revising}
+	for i, line := range lines {
+		index := state.index(line.ID)
+		shown.Lines[i] = CrewOutlet{CrewOutletLine: CrewOutletLine{ID: line.ID, OutletSpec: line.OutletSpec}, Checking: index >= 0 && state.items[index].NeedsReview}
 	}
-	if state.confirmed != nil && !state.awaiting() {
+	if state.confirmed != nil && !revising && !state.awaiting() {
 		shown.ConfirmedAt = &state.confirmed.ConfirmedAt
 	}
 	return shown, nil

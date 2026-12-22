@@ -33,10 +33,11 @@ export function groupItemsBySpace<T extends Placed & { amount: number }>(items: 
   return [...groups.values(), ...(unassigned ? [unassigned] : [])]
 }
 
-export function itemSpaceChoices(used: (string | undefined)[], rooms: string[]): string[] {
+export function itemSpaceChoices(items: { key: string; space?: string }[], current: string, rooms: string[]): string[] {
+  const listed = [...rooms, ...items.filter((item) => item.key !== current).map((item) => item.space)].map((name) => foldText(name ?? ''))
   const choices = new Map<string, string>()
-  for (const space of [...used, ...rooms].map((name) => name?.trim() ?? '')) {
-    if (space && space !== wholeHome && !choices.has(foldText(space))) {
+  for (const space of [...rooms, ...items.map((item) => item.space)].map((name) => name?.trim() ?? '')) {
+    if (space && space !== wholeHome && listed.includes(foldText(space)) && !choices.has(foldText(space))) {
       choices.set(foldText(space), space)
     }
   }

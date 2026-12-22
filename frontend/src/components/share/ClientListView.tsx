@@ -75,7 +75,7 @@ function RefusedNotice({ refused }: { refused: RefusedList }) {
 }
 
 function ClientListView<L extends ListLine, A extends { space: string }>({ token, list, desk, onUpdated }: UpdateProps & { list: ClientList<L>; desk: ClientListDesk<L, A> }) {
-  const { lines, awaiting, confirmed } = list
+  const { lines, awaiting, confirmed, unsent } = list
   const [saved] = useState(() => loadLocalListReply(desk.storage, token, desk.blank))
   const [notes, setNotes] = useState<Record<string, string>>(saved?.notes ?? {})
   const [added, setAdded] = useState<A[]>(saved?.added ?? [])
@@ -91,7 +91,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
     return desk.isBlank(typing) ? listed : [...listed, desk.tidied(typing)]
   }
 
-  const editing = awaiting || amending
+  const editing = !unsent && (awaiting || amending)
   const additions = withDraft(added, draft)
   const noteInputs = changedNotes(lines, notes, desk.noteOf)
   const changes = awaiting && confirmed ? desk.changes(confirmed.lines, lines) : []
@@ -156,6 +156,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       <h2 ref={top} tabIndex={-1}>
         {confirmed && !awaiting ? `${desk.name}（第 ${confirmed.version} 版）` : `請確認${desk.name}`}
       </h2>
+      {unsent && <p className="notice notice--warning">預覽：這一版還沒傳給業主，只有您登入時看得到。傳出去以後，業主才會看到並可以確認。</p>}
       {refused && <RefusedNotice refused={refused} />}
       {confirmed && !awaiting && (
         <p className="notice notice--done" role="status">
@@ -244,7 +245,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           onUpdated={onUpdated}
         />
       )}
-      {!editing && lines.length > 0 && (
+      {!editing && !unsent && lines.length > 0 && (
         <button type="button" className="button button--secondary no-print" onClick={() => setAmending(true)}>
           想再補充或寫備註
         </button>

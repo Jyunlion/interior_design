@@ -306,11 +306,15 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		a.serveOtherShare(w, r, token, stamp)
 		return
 	}
+	designer := a.authenticated(r)
 	var openRecordedAt time.Time
-	if !a.authenticated(r) && a.recordShareOpen(r.Context(), link.Token) {
+	if !designer && a.recordShareOpen(r.Context(), link.Token) {
 		openRecordedAt = a.store.Now()
 	}
 	view, err := a.buildShareView(r.Context(), link)
+	if err == nil && designer {
+		err = a.previewList(r.Context(), link, &view)
+	}
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -321,10 +325,12 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body = append(body, '\n')
-	if !a.authenticated(r) {
+	if !designer {
 		a.recordDecideDaysSeen(r.Context(), view.unseenDecideDays)
 	}
-	a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
+	if !view.hasUnsentList() {
+		a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
+	}
 	writeShareBody(w, body)
 }
 
@@ -642,7 +648,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	payments, designFees, advances := milestones.Payments, milestones.DesignFees, milestones.Advances
 	sources.Quotes, sources.Selections, sources.ChangeOrders, sources.ClientTasks, sources.ClientItems = quotes, selections, visible, openTasks, clientItems
 	sources.Payments, sources.DesignFees, sources.Advances = payments, designFees, advances
-	todos := buildClientTodos(a.todayInTaipei(), sources)
+	todos := shownToClient(buildClientTodos(a.todayInTaipei(), sources))
 	if c.AcceptedAt != nil {
 		todos = withoutExpiredDocuments(todos)
 	}

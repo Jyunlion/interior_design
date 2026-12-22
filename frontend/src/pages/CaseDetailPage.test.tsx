@@ -71,6 +71,45 @@ describe('CaseDetailPage', () => {
     expect(screen.queryByRole('button', { name: /^收起/ })).not.toBeInTheDocument()
   })
 
+  it('opens the client progress link from the top of the case in the design stage and from the site logs', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const body = init?.method === 'POST' ? { token: 'tok' } : String(input).endsWith('/api/cases/1') ? caseData : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '業主進度連結' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('目前進度和要您確認的項目都在這裡')
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: /工地/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '傳進度連結' }))
+    expect(await screen.findByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /進度連結/ })).toBeNull()
+  })
+
+  it.each(['schedule', 'documents'])('leads from %s to the outlet list and back', async (view) => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter initialEntries={[`/cases/1?tab=${view}`]}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: /開關插座表/ })).toHaveAttribute('href', `/cases/1/outlets?from=${view}`)
+  })
+
   it('compares the client budget with the latest quote and links to it', async () => {
     const budgeted = { ...caseData, budget: 1_000_000, budgetQuote: { quoteId: 8, version: 2, status: 'sent', total: 1_150_000, taxRate: 5 } }
     vi.stubGlobal(

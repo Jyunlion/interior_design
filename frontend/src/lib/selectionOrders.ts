@@ -32,8 +32,8 @@ export function groupByVendor<T extends { vendor: string }>(orders: T[]): Vendor
 
 export type OrderDay = { text: string; urgent: boolean }
 
-export function orderDay(selection: Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy' | 'leadDays'>, today: string): OrderDay {
-  const { trade, crewStartsOn, orderBy, leadDays } = selection
+export function orderDay(selection: Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy' | 'leadDays' | 'inStock'>, today: string): OrderDay {
+  const { trade, crewStartsOn, orderBy, leadDays, inStock } = selection
   if (!trade) {
     return { text: '沒設工種，算不出哪天要訂', urgent: false }
   }
@@ -45,7 +45,7 @@ export function orderDay(selection: Pick<SelectionToOrder, 'trade' | 'crewStarts
     return { text: starts, urgent: false }
   }
   const late = orderBy < today ? `，已晚 ${daysBetween(orderBy, today)} 天` : ''
-  return { text: `最晚 ${formatDay(orderBy)}訂${late}（${starts}，交期 ${leadDays} 天）`, urgent: orderBy <= addDays(today, soonDays) }
+  return { text: `最晚 ${formatDay(orderBy)}訂${late}（${starts}，${inStock ? '現貨' : `交期 ${leadDays} 天`}）`, urgent: orderBy <= addDays(today, soonDays) }
 }
 
 export function earliestOrderDay(orderBy: string, today: string): string {

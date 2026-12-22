@@ -11,12 +11,14 @@ import {
   openPunchConfirmText,
   pastReworkRequest,
 } from '../../lib/crewDoneReview.ts'
+import { doneChangeReworkNote } from '../../lib/crewChanges.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
 import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -28,7 +30,7 @@ type Props = { assignment: CrewAssignment; run: Run }
 type Reply = { title: string; message: (link: string) => string; token: string }
 
 function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string) => void }) {
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(() => (assignment.doneChange ? doneChangeReworkNote(assignment.doneChange, maxReworkNote) : ''))
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [pending, setPending] = useState(0)
   const [error, setError] = useState('')
@@ -55,7 +57,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
         <span>要補做的地方</span>
         <textarea
           className="input"
-          rows={3}
+          rows={assignment.doneChange ? 6 : 3}
           maxLength={maxReworkNote}
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -183,6 +185,19 @@ function CrewDoneReview({ assignment, run }: Props) {
     await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
   }
 
+  async function reopenForRework() {
+    setReply(null)
+    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
+      setReworking(true)
+    }
+  }
+
+  async function acceptChange() {
+    setReply(null)
+    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
+  }
+
+  const change = assignment.doneChange
   const rework = assignment.rework
   const pastRequest = pastReworkRequest(assignment)
   return (
@@ -214,6 +229,17 @@ function CrewDoneReview({ assignment, run }: Props) {
           <p className="crew-status crew-status--overdue">完工待確認</p>
         </>
       )}
+      {change && <CrewDoneChangeNotice caseId={assignment.caseId} change={change} />}
+      {change && state === 'confirmed' && (
+        <div className="button-row">
+          <button type="button" className="button button--primary button--small" onClick={() => void reopenForRework()}>
+            取消確認，請師傅補做
+          </button>
+          <button type="button" className="button button--secondary button--small" onClick={() => void acceptChange()}>
+            不用補做
+          </button>
+        </div>
+      )}
       {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
       {state !== 'confirmed' && <StandardsReminder standards={assignment.standards} />}
       {askingPhotos && state !== 'confirmed' && (
@@ -232,11 +258,11 @@ function CrewDoneReview({ assignment, run }: Props) {
       )}
       {state !== 'confirmed' && !askingPhotos && !askingPunch && (
         <div className="button-row">
-          <button type="button" className="button button--primary button--small" onClick={askConfirm}>
-            確認完工
+          <button type="button" className={`button button--small ${change ? 'button--secondary' : 'button--primary'}`} onClick={askConfirm}>
+            {change ? '不用補做，確認完工' : '確認完工'}
           </button>
           {state === 'pending' && !reworking && (
-            <button type="button" className="button button--secondary button--small" onClick={() => { setReply(null); setReworking(true) }}>
+            <button type="button" className={`button button--small ${change ? 'button--primary' : 'button--secondary'}`} onClick={() => { setReply(null); setReworking(true) }}>
               請師傅補做
             </button>
           )}

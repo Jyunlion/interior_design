@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, CaseSummary, Warranty } from '../api/types.ts'
+import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DesignAgreementsTab from '../components/case/DesignAgreementsTab.tsx'
 import ProposalsTab from '../components/case/ProposalsTab.tsx'
@@ -13,6 +13,8 @@ import { DepositsTab, DesignScheduleTab, DocumentsTab, ExpensesTab, preloadCaseT
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ShareActions from '../components/ShareActions.tsx'
+import OutletsLink from '../components/case/OutletsLink.tsx'
 import CaseBudget from '../components/CaseBudget.tsx'
 import CaseNeeds from '../components/CaseNeeds.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
@@ -44,7 +46,8 @@ import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
-import { waitingCrewIssues } from '../lib/crewIssues.ts'
+import { progressMessage } from '../lib/clientMessages.ts'
+import { useProgressLink } from '../lib/useProgressLink.ts'
 import { selectionsToOrderCount } from '../lib/todayTasks.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
@@ -62,52 +65,46 @@ const sectionNames: Record<CaseSection, string> = {
   'warranty-checkin': '保固',
 }
 
-type TabDot = { className: string; label: string }
-
-function siteIssueDot(summary: CaseSummary): string {
-  return waitingCrewIssues(summary) > 0 ? 'tabs__dot tabs__dot--danger' : 'tabs__dot'
-}
-
-function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
+function tabDotLabel(caseData: Case, key: CaseTabKey): string {
   const { summary } = caseData
   const questions = (summary.openQuoteQuestions ?? 0) + (summary.openAgreementQuestions ?? 0)
   if (key === 'quotes' && questions > 0) {
-    return { className: 'tabs__dot', label: `業主簽名前的提問 ${questions} 則待回覆` }
+    return `業主簽名前的提問 ${questions} 則待回覆`
   }
   if (key === 'changes' && summary.pendingChangeTotal !== 0) {
-    return { className: 'tabs__dot', label: '需要處理' }
+    return '需要處理'
   }
   if (key === 'payments' && (summary.pendingTransferReports ?? 0) > 0) {
-    return { className: 'tabs__dot', label: '業主已回報匯款，待確認' }
+    return '業主已回報匯款，待確認'
   }
   if (key === 'payments' && (summary.pendingCrewClaims ?? 0) > 0) {
-    return { className: 'tabs__dot', label: `師傅請款 ${summary.pendingCrewClaims} 筆待核對` }
+    return `師傅請款 ${summary.pendingCrewClaims} 筆待核對`
   }
   if (key === 'payments' && summary.overduePaymentsCount > 0) {
-    return { className: 'tabs__dot tabs__dot--danger', label: '需要處理' }
+    return '需要處理'
   }
   if (key === 'payments' && (summary.overdueDeposits ?? 0) > 0) {
-    return { className: 'tabs__dot', label: '需要處理' }
+    return '需要處理'
   }
   if (key === 'punch' && summary.openPunchItems > 0) {
-    return { className: 'tabs__dot', label: '需要處理' }
+    return '需要處理'
   }
   if (key === 'site' && (summary.openCrewIssues ?? 0) > 0) {
-    return { className: siteIssueDot(summary), label: `師傅回報現場問題 ${summary.openCrewIssues} 件待處理` }
+    return `師傅回報現場問題 ${summary.openCrewIssues} 件待處理`
   }
   if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
-    return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
+    return `師傅要的東西 ${summary.openCrewRequests} 項待處理`
   }
   if (key === 'site' && (summary.clientItemsDue ?? 0) > 0) {
-    return { className: 'tabs__dot', label: `業主自備品 ${summary.clientItemsDue} 項快到期` }
+    return `業主自備品 ${summary.clientItemsDue} 項快到期`
   }
   if (key === 'site' && materialOrderAlertCount(summary) > 0) {
-    return { className: 'tabs__dot', label: `材料到貨要追 ${materialOrderAlertCount(summary)} 項` }
+    return `材料到貨要追 ${materialOrderAlertCount(summary)} 項`
   }
   if (key === 'site' && summary.pendingSelections > 0) {
-    return { className: 'tabs__dot', label: '需要處理' }
+    return '需要處理'
   }
-  return null
+  return ''
 }
 
 function warrantyPeriod(warranty: Warranty): string {
@@ -156,6 +153,7 @@ function CaseDetailPage() {
   const [tabSwitches, setTabSwitches] = useState(0)
   const { alerts, report, hasContent } = useCaseAlerts(caseData)
   const { section, openSection, toggleInPlace, closeSection } = useCaseSection(alerts)
+  const progressLink = useProgressLink(caseId)
   const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
   useEffect(() => {
@@ -215,15 +213,31 @@ function CaseDetailPage() {
           {caseData.clientName && <strong className="case-head__client">{caseData.clientName}</strong>}
           {caseData.clientPhone && (
             <a className="chip-link" href={`tel:${caseData.clientPhone.replace(/[^\d+]/g, '')}`}>
-              撥打電話
+              電話
             </a>
           )}
           {caseData.address && (
             <a className="chip-link" href={mapUrl(caseData.address)} target="_blank" rel="noreferrer">
-              開啟地圖
+              地圖
             </a>
           )}
+          {!progressLink.shown && (
+            <button type="button" className="chip-link" onClick={() => void progressLink.show()}>
+              業主進度連結
+            </button>
+          )}
         </div>
+        <ErrorText reveal message={progressLink.error} />
+        {progressLink.shown && (
+          <ShareActions
+            reveal
+            token={progressLink.token}
+            title="業主進度連結"
+            message={progressMessage(caseData, caseStage(caseData) === 'quoting')}
+            onRevoke={() => void progressLink.revoke()}
+            onClose={progressLink.hide}
+          />
+        )}
       </section>
       <CaseAlerts alerts={shownAlerts} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />
       {!caseData.archivedAt && (
@@ -290,7 +304,7 @@ function CaseDetailPage() {
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
-          const dot = tabDot(caseData, t.key)
+          const dot = tabDotLabel(caseData, t.key)
           return (
             <button
               key={t.key}
@@ -301,7 +315,7 @@ function CaseDetailPage() {
               onClick={() => showTab(caseTabParam(t.key))}
             >
               {t.label}
-              {dot && <span className={dot.className} aria-label={dot.label} />}
+              {dot && <span className="tabs__dot" role="img" aria-label={dot} />}
             </button>
           )
         })}
@@ -362,7 +376,7 @@ function CaseDetailPage() {
                   onClick={() => showTab(v.key)}
                 >
                   {v.label}
-                  {v.key === 'deposits' && (caseData.summary.overdueDeposits ?? 0) > 0 && <span className="tabs__dot" aria-label="有到期未退的押金" />}
+                  {v.key === 'deposits' && (caseData.summary.overdueDeposits ?? 0) > 0 && <span className="tabs__dot" role="img" aria-label="有到期未退的押金" />}
                 </button>
               ))}
             </div>
@@ -385,18 +399,19 @@ function CaseDetailPage() {
                   onClick={() => showTab(v.key)}
                 >
                   {v.label}
-                  {v.key === 'schedule' && (caseData.summary.openCrewIssues ?? 0) > 0 && <span className={siteIssueDot(caseData.summary)} aria-label="有待處理的現場問題" />}
-                  {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
+                  {v.key === 'schedule' && (caseData.summary.openCrewIssues ?? 0) > 0 && <span className="tabs__dot" role="img" aria-label="有待處理的現場問題" />}
+                  {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" role="img" aria-label="有待業主確認的選材" />}
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
-                    <span className="tabs__dot" aria-label="業主自備品快到期" />
+                    <span className="tabs__dot" role="img" aria-label="業主自備品快到期" />
                   )}
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && (selectionsToOrderCount(caseData.summary) > 0 || materialOrderAlertCount(caseData.summary) > 0) && (
-                    <span className="tabs__dot" aria-label={selectionsToOrderCount(caseData.summary) > 0 ? '選材該下訂' : '材料到貨要追'} />
+                    <span className="tabs__dot" role="img" aria-label={selectionsToOrderCount(caseData.summary) > 0 ? '選材該下訂' : '材料到貨要追'} />
                   )}
                 </button>
               ))}
             </div>
-            {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
+            {(siteView === 'schedule' || siteView === 'documents') && <OutletsLink caseId={caseData.id} from={siteView} />}
+            {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
             <Suspense fallback={tabLoading}>
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
               {siteView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}

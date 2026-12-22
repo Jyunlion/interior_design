@@ -207,3 +207,8 @@
 .need-note__input {
   min-height: 72px;
 }
+
+.segmented--pairs {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: row;
+}

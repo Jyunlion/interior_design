@@ -56,8 +56,9 @@ export function acceptanceMessage(caseData: MessageCase): string {
   return `${clientGreeting(caseData)}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`
 }
 
-export function progressMessage(caseData: MessageCase): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」施工進度與付款紀錄都在這裡：`
+export function progressMessage(caseData: MessageCase, beforeSiteWork = false): string {
+  const contents = beforeSiteWork ? '目前進度和要您確認的項目' : '施工進度與付款紀錄'
+  return `${clientGreeting(caseData)}，「${caseData.name}」${contents}都在這裡：`
 }
 
 export function selectionsMessage(caseData: MessageCase): string {

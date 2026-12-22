@@ -31,7 +31,7 @@ import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
@@ -78,6 +78,7 @@ function ChangeOrderPage() {
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [removing, setRemoving] = useState(false)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const editor = useRef<LineItemsEditorHandle>(null)
@@ -87,10 +88,12 @@ function ChangeOrderPage() {
   const backTo = `/cases/${caseId}?tab=changes`
   const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
+  const noLines = editable && drafts.every(isUntouchedBlank)
+  const emptyDraft = noLines && order !== null && order.items.length === 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
   const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
-  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
+  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && !removing && (orderId === null || order !== null))
 
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
@@ -267,9 +270,16 @@ function ChangeOrderPage() {
   }
 
   async function remove() {
-    if (order) {
+    if (!order) {
+      return
+    }
+    setRemoving(true)
+    try {
       await api.deleteChangeOrder(order.id)
       navigate(backTo, { replace: true })
+    } catch (failure) {
+      setRemoving(false)
+      throw failure
     }
   }
 
@@ -307,6 +317,10 @@ function ChangeOrderPage() {
   const stopsCrew = order !== null && Boolean(caseData?.summary?.crewChangeDrafts?.includes(order.id))
   const remindedAtHome = order?.status === 'draft' && (stopsCrew || Boolean(caseData?.summary?.changeDrafts?.includes(order.id)))
   const crewResultUntold = order !== null && Boolean(caseData?.summary?.crewResultsToTell?.includes(order.id))
+  const deleteDraft = (action: string) =>
+    order?.status === 'draft' && (
+      <ProposalDelete label={`變更單 #${order.number}`} action={action} consequence={deleteConsequence(pickedSelections, origin !== undefined, stopsCrew)} onDelete={remove} />
+    )
   const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
 
   return (
@@ -339,9 +353,9 @@ function ChangeOrderPage() {
       {order && takenBack.length > 0 && (
         <p className="notice notice--warning">
           業主收回了「{[...new Set(takenBack.map(selectionTitle))].join('、')}」的確認，草稿已拿掉這一行。
-          {order.items.length === 0 && '草稿沒有項目了，不需要的話可以在最下面刪除。'}
         </p>
       )}
+      {emptyDraft && deleteDraft('刪除這張空草稿')}
       {pickedSelections.length > 0 && (
         <p>
           來自業主確認的選材：<Link to={`/cases/${caseId}?tab=selections`}>{pickedSelections.map(selectionTitle).join('、')}</Link>
@@ -444,16 +458,17 @@ function ChangeOrderPage() {
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
       {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
-      {order?.status === 'draft' && (
-        <ProposalDelete
-          label={`變更單 #${order.number}`}
-          action="刪除這張草稿"
-          consequence={deleteConsequence(pickedSelections, origin !== undefined, stopsCrew)}
-          onDelete={remove}
-        />
-      )}
+      {!emptyDraft && deleteDraft('刪除這張草稿')}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
+      <ActionBar status={notice} notice={
+          noLines ? (
+            <p id="no-lines" className="action-bar__status action-bar__status--due">
+              還沒有項目，加了才能送給業主
+            </p>
+          ) : (
+            editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+          )
+        }>
         <span className="action-bar__total">
           {(editable ? taxRate : (order?.taxRate ?? 0)) > 0 ? '淨額（含稅）' : '淨額'}
           <Money amount={total} />
@@ -463,7 +478,7 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0 || unitGuard.checking}
+            <button type="button" className="button button--primary" disabled={noLines || photosPending > 0 || unitGuard.checking} aria-describedby={noLines ? 'no-lines' : undefined}
               onClick={() => blockUnpriced() || studioGate.guard(() => void unitGuard.guard(drafts, () => void send()))}
             >
               送給業主簽認

@@ -694,7 +694,9 @@ export type BeforeAfter<T> = { before: T; after: T }
 
 export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]> }
 
-export type ShareCrewContentUpdate = CrewContentChange & { seen: string }
+export type ShareCrewContentUpdate = CrewContentChange & { seen: string; afterDone?: boolean }
+
+export type CrewDoneChange = CrewContentChange & { outletsWaiting?: 'send' | 'confirm' }
 
 export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
 
@@ -1266,6 +1268,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   datesSeenAt?: string | null
   contentChange?: CrewContentChange
   contentSeenAt?: string
+  doneChange?: CrewDoneChange
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
@@ -1412,6 +1415,10 @@ export type SelectionInput = {
   priceDelta?: number | null
 }
 
+export type SelectionDeadline = { decideBy?: string; leadDays?: number }
+
+export type NewSelectionInput = SelectionInput & SelectionDeadline
+
 export type SelectionReplyInput = { selectionId: number; none: boolean; comment: string }
 
 export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput[]; seen: string[] }
@@ -1473,7 +1480,7 @@ export type SelectionDecision = {
 
 export type OpenDecision = Pick<Selection, 'location' | 'item'> & Pick<SelectionDecision, 'by' | 'changedFrom'>
 
-export type SelectionDecideByInput = { decideBy: string | null }
+export type SelectionDecideByInput = { decideBy: string | null; leadDays?: number }
 
 export type ExpenseInput = {
   spentOn: string
@@ -3036,6 +3043,7 @@ export type SelectionToOrder = {
   trade: string
   vendor: string
   leadDays: number
+  inStock?: boolean
   crewStartsOn: string
   orderBy: string
   priceUnsigned: boolean
@@ -3300,7 +3308,7 @@ export type ShareEstimate = ClientEstimate & {
   latestToken?: string
 }
 
-export type NeedPriority = 'must' | 'want' | 'budget'
+export type NeedPriority = 'must' | 'want' | 'budget' | 'fact'
 
 export type NeedStatus = 'open' | 'planned' | 'skipped'
 
@@ -3356,6 +3364,7 @@ export type ListConfirmation<L> = {
 export type ClientList<L> = {
   lines: L[]
   awaiting: boolean
+  unsent?: boolean
   seen: string
   confirmed: ListConfirmation<L> | null
 }
@@ -3365,6 +3374,8 @@ export type NeedConfirmation = ListConfirmation<NeedLine>
 export type NeedList = {
   needs: Need[]
   awaiting: boolean
+  unsent?: boolean
+  sentLines?: NeedLine[]
   confirmations: NeedConfirmation[]
   shareToken: string
   sentAt: string | null
@@ -3405,6 +3416,8 @@ export type Outlet = OutletLine & { needsReview: boolean; createdAt: string }
 export type OutletList = {
   outlets: Outlet[]
   awaiting: boolean
+  unsent?: boolean
+  sentLines?: OutletLine[]
   confirmations: ListConfirmation<OutletLine>[]
   shareToken: string
   sentAt: string | null
@@ -3420,4 +3433,5 @@ export type CrewOutletLine = OutletInput & { id: number; checking?: boolean }
 export type ShareCrewOutlets = {
   lines: CrewOutletLine[]
   confirmedAt: string | null
+  revising?: boolean
 }
