@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntakeForm } from '../../api/types.ts'
+import { emptyLifestyle } from '../../lib/intakeLifestyle.ts'
 import ClientIntakeView from './ClientIntakeView.tsx'
 
 const blank: ClientIntakeForm = {
@@ -13,7 +14,9 @@ const blank: ClientIntakeForm = {
   houseType: '',
   spaces: '',
   finishBy: '',
+  lifestyle: emptyLifestyle,
   photoIds: [],
+  referencePhotoIds: [],
   submittedAt: null,
   locked: false,
 }
@@ -62,9 +65,51 @@ describe('ClientIntakeView', () => {
       houseType: 'old',
       spaces: '',
       finishBy: '',
+      lifestyle: emptyLifestyle,
       photoIds: [],
+      referencePhotoIds: [],
     })
     expect(await screen.findByText(/已送給設計師/)).toBeInTheDocument()
+  })
+
+  it('sends the tapped household, habits and styles from the optional part', async () => {
+    const bodies: { lifestyle: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse({ kind: 'client_intake', intake: { ...blank, submittedAt: '2026-12-02T01:00:00Z' } })
+      }),
+    )
+    render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
+    const optional = screen.getByText('生活習慣與喜歡的風格（選填）').closest('details')
+    expect(optional).not.toHaveAttribute('open')
+    optional?.setAttribute('open', '')
+    fireEvent.click(screen.getByRole('button', { name: '大人多一位' }))
+    fireEvent.click(screen.getByRole('button', { name: '大人多一位' }))
+    fireEvent.click(screen.getByRole('button', { name: '大人少一位' }))
+    fireEvent.click(screen.getByRole('button', { name: '貓' }))
+    fireEvent.click(screen.getByRole('button', { name: '偶爾' }))
+    const liked = within(screen.getByRole('group', { name: '喜歡的風格' }))
+    const disliked = within(screen.getByRole('group', { name: '不喜歡的風格' }))
+    fireEvent.click(liked.getByRole('button', { name: '北歐' }))
+    fireEvent.click(liked.getByRole('button', { name: '美式' }))
+    fireEvent.click(disliked.getByRole('button', { name: '美式' }))
+    expect(liked.getByRole('button', { name: '美式' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.change(screen.getByLabelText('風格補充'), { target: { value: ' 木頭色 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0].lifestyle).toEqual({ ...emptyLifestyle, adults: 1, pets: ['cat'], cooking: 'sometimes', stylesLiked: ['nordic'], stylesDisliked: ['american'], styleNote: '木頭色' })
+  })
+
+  it('opens the optional part when it already has answers and lets a full photo group be trimmed', () => {
+    const intake = { ...blank, lifestyle: { ...emptyLifestyle, adults: 2 }, referencePhotoIds: [1, 2, 3, 4, 5, 6] }
+    render(<ClientIntakeView token="tok" intake={intake} onUpdated={vi.fn()} />)
+    expect(screen.getByText('生活習慣與喜歡的風格（選填）').closest('details')).toHaveAttribute('open')
+    expect(screen.queryByLabelText(/參考照片（最多 6 張）/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: '移除' })[0])
+    expect(screen.getAllByRole('img', { name: '參考照片' })).toHaveLength(5)
+    expect(screen.getByLabelText(/參考照片（最多 6 張）/)).toBeInTheDocument()
   })
 
   it('shows every invalid field at once beside the field', () => {

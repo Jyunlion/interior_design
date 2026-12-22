@@ -1934,9 +1934,24 @@ export type ClientIntakeAnswers = {
   houseType: IntakeHouseType
   spaces: string
   finishBy: string
+  lifestyle: IntakeLifestyle
 }
 
-export type ClientIntakeInput = ClientIntakeAnswers & { photoIds: number[] }
+export type IntakeLifestyle = {
+  adults: number
+  children: number
+  elders: number
+  pets: string[]
+  cooking: string
+  storage: string[]
+  keepItems: string[]
+  keepNote: string
+  stylesLiked: string[]
+  stylesDisliked: string[]
+  styleNote: string
+}
+
+export type ClientIntakeInput = ClientIntakeAnswers & { photoIds: number[]; referencePhotoIds: number[] }
 
 export type ClientIntake = ClientIntakeAnswers & {
   id: number
@@ -1945,6 +1960,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   note: string
   status: ClientIntakeStatus
   photoIds: number[]
+  referencePhotoIds: number[]
   createdAt: string
   submittedAt: string | null
   updatedAt: string | null
@@ -1960,6 +1976,7 @@ export type ClientIntake = ClientIntakeAnswers & {
 export type ClientIntakeForm = ClientIntakeAnswers & {
   label: string
   photoIds: number[]
+  referencePhotoIds: number[]
   submittedAt: string | null
   locked: boolean
 }

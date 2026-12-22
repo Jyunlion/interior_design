@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
+import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import ClientIntakesPage from './ClientIntakesPage.tsx'
 
 const submitted: ClientIntake = {
@@ -18,7 +19,9 @@ const submitted: ClientIntake = {
   houseType: 'resale',
   spaces: '三房兩廳',
   finishBy: '2027-06',
-  photoIds: [],
+  lifestyle: { ...emptyLifestyle, adults: 2, pets: ['cat'], stylesLiked: ['nordic'] },
+  photoIds: [11],
+  referencePhotoIds: [12],
   createdAt: '2026-12-01T00:00:00Z',
   submittedAt: '2026-12-02T00:00:00Z',
   updatedAt: '2026-12-02T00:00:00Z',
@@ -57,6 +60,10 @@ describe('ClientIntakesPage', () => {
     expect(await screen.findByText('王美麗')).toBeInTheDocument()
     expect(screen.getByText('已填')).toBeInTheDocument()
     expect(screen.getByText('預算：約 NT$ 1,500,000（150 萬）')).toBeInTheDocument()
+    expect(screen.getByText('同住成員：大人 2 位')).toBeInTheDocument()
+    expect(screen.getByText('喜歡的風格：北歐')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '現況照片' }).closest('a')).toHaveAttribute('href', '/api/client-intake-photos/11')
+    expect(screen.getByRole('img', { name: '參考照片' }).closest('a')).toHaveAttribute('href', '/api/client-intake-photos/12')
     expect(screen.getByRole('link', { name: '建立案件' })).toHaveAttribute('href', '/cases/new?intake=4')
 
     fireEvent.change(screen.getByLabelText(/^稱呼/), { target: { value: '陳先生' } })

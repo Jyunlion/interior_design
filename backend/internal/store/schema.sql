@@ -1121,3 +1121,6 @@ CREATE INDEX IF NOT EXISTS design_proposal_items_section ON design_proposal_item
 CREATE INDEX IF NOT EXISTS design_proposal_items_photo ON design_proposal_items (photo_id);
 
 ALTER TABLE case_measurements ADD COLUMN IF NOT EXISTS openings JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS lifestyle JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE client_intake_photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN NOT NULL DEFAULT false;

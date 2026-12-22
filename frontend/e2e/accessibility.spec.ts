@@ -108,6 +108,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('選材分享頁', selectionsToken)
     await openShared('驗收分享頁', acceptanceToken)
     await openShared('需求調查', intakeToken)
+    await clientPage.getByText('生活習慣與喜歡的風格（選填）').click()
+    await clientPage.getByRole('button', { name: '北歐' }).first().click()
+    await shared.check('需求調查的選填部分')
     await openShared('已確認的報價分享頁', quoteToken)
   })
 
