@@ -12,6 +12,7 @@ import ClientSuppliedItems from './ClientSuppliedItems.tsx'
 import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
 import ClientFeedbackCard from './ClientFeedbackCard.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
+import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
@@ -44,8 +45,11 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
   if (opened) {
     return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} calendar={calendar} onClose={closeDocument} />
   }
+  const designSteps = progress.designSteps ?? []
+  const showsSiteLogs = designSteps.length === 0 || progress.siteLogs.length > 0
   return (
     <section className="stack">
+      {designSteps.length > 0 && <DesignProgress steps={designSteps} todos={progress.todos} today={todayInTaipei()} />}
       {progress.stage && <StageCard stage={progress.stage} />}
       {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
       {progress.acceptedAt && (
@@ -117,8 +121,8 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           </ul>
         </>
       )}
-      <h2>施工日誌</h2>
-      {progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
+      {showsSiteLogs && <h2>施工日誌</h2>}
+      {showsSiteLogs && progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
       {progress.siteLogs.length > 0 && (
         <ul className="group">
           {progress.siteLogs.map((log) => (

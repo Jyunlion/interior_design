@@ -21,6 +21,7 @@ export const quoteViews = [
   { key: 'quotes', label: '報價單' },
   { key: 'design-agreement', label: '設計委託' },
   { key: 'proposals', label: '設計提案' },
+  { key: 'design-steps', label: '設計時程' },
 ] as const
 
 export type QuoteView = (typeof quoteViews)[number]['key']
@@ -55,7 +56,7 @@ export function resolveCaseTab(param: string | null): CaseTabState {
   if (param === 'meetings') {
     return { ...defaultViews, tab: 'changes', changeView: param }
   }
-  if (param === 'proposals' || param === 'design-agreement') {
+  if (param === 'proposals' || param === 'design-agreement' || param === 'design-steps') {
     return { ...defaultViews, tab: 'quotes', quoteView: param }
   }
   return { ...defaultViews, tab: caseTabs.find((t) => t.key === param)?.key ?? 'quotes' }

@@ -81,6 +81,11 @@ describe('case alert sources', () => {
     expect(row.amount).toBe(5)
   })
 
+  it('lists every design step that is due with its own date', () => {
+    const c = { id: 1, needsPermit: false, warranty: null, summary: { overduePaymentsCount: 0, designStepsDue: [{ name: '平面配置', dueOn: '2026-12-14' }, { name: '修改', dueOn: '2026-12-16' }] } } as Case
+    expect(caseSummaryAlerts(c).map((row) => [row.title, alertTiming(row, today)])).toEqual([['設計時程：平面配置', '逾期 1 天'], ['設計時程：修改', '明天']])
+  })
+
   it('names the document, its deadline or how long it has waited', () => {
     const [quote, proposal, unsent, task] = clientTodoAlerts([
       clientTodo('quote', 1, { dueOn: '2026-12-10', overdue: true, waitingDays: 40 }),

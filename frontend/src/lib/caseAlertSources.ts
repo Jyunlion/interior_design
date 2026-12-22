@@ -75,11 +75,22 @@ function warrantyAlerts(warranty: Warranty | null): CaseAlert[] {
     : []
 }
 
+function designStepAlerts({ summary }: Case): CaseAlert[] {
+  return (summary.designStepsDue ?? []).map((step) => ({
+    key: `design-step-${step.dueOn}-${step.name}`,
+    title: `設計時程：${step.name}`,
+    opens: { tab: 'design-steps' },
+    like: 'designSteps',
+    dueOn: step.dueOn,
+  }))
+}
+
 const summaryAlertSources: readonly ((caseData: Case) => CaseAlert[])[] = [
   standstillAlerts,
   moneyAlerts,
   permitAlert,
   changeTotalAlert,
+  designStepAlerts,
   (caseData) => warrantyAlerts(caseData.warranty),
 ]
 

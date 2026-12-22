@@ -33,7 +33,7 @@ README 功能、design.md（師傅連結順序、「稍後」例外）、archite
 ## 技術設計
 - 資料表 `crew_issues`；`photos.crew_issue_assignment_id`（哪個連結上傳）與 `photos.crew_issue_id`（屬於哪筆回報）。轉變更單時照片另掛 `change_order_id`，原本的歸屬不變。
 - 狀態：`open`、`handled`、`dismissed`、`withdrawn`。
-- 分享連結：`POST /api/share/{token}/crew-issue-photos`、`POST …/crew-issues`、`POST …/crew-issues/{id}/withdraw`（沿用 `limitShareWrite`；每筆最多 5 張、未送出最多 10 張、每個連結最多 40 張、未處理最多 20 筆）。
+- 分享連結：`POST /api/share/{token}/crew-issue-photos`、`POST …/crew-issues`、`POST …/crew-issues/{id}/withdraw`（沿用 `limitShareWrite`；每筆最多 5 張、未送出最多 10 張、每個連結最多 40 張、未處理最多 20 筆、每個連結連撤回的算在內最多 60 筆）。
 - 設計師：`GET /api/cases/{id}/crew-issues`；`POST /api/crew-issues/{id}/reply`、`/todo`、`/change-order`、`/dismiss`、`/line-sent`。
 - 案件摘要加 `openCrewIssues`、`waitingCrewIssues`，併在原本的摘要查詢，不增加查詢次數。
 

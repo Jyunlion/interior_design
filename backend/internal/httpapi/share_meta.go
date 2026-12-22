@@ -35,7 +35,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareQuote:           {title: "報價單", description: "打開查看報價內容，有疑問可以先提問，確認後線上簽名。"},
 	store.ShareChangeOrder:     {title: "變更單", description: "打開查看追加減內容，確認後線上簽名。"},
 	store.SharePayment:         {title: "請款與收據", description: "打開查看這期款項與付款狀態。"},
-	store.ShareProgress:        {title: "施工進度", description: "打開查看最新進度、照片與待您處理的事項。"},
+	store.ShareProgress:        {title: "案件進度", description: "打開查看最新進度、照片與待您處理的事項。"},
 	store.ShareAcceptance:      {title: "驗收與改善進度", description: "打開查看驗收項目與改善情況，確認後線上簽名。"},
 	store.ShareSelections:      {title: "選材確認單", description: "打開查看選好的材料，逐項確認。"},
 	store.ShareDocument:        {title: "圖面與文件", description: "打開查看最新版本的文件。"},

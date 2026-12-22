@@ -1,4 +1,4 @@
-import { api, prefetch } from '../api/client.ts'
+import { api, designStepsApi, prefetch } from '../api/client.ts'
 import type { CaseTabState } from './caseTabs.ts'
 
 function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
@@ -9,6 +9,8 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listDesignAgreements(caseId)
     api.listClientRequests(caseId)
     api.listLinkOpens(caseId)
+  } else if (tab === 'quotes' && quoteView === 'design-steps') {
+    designStepsApi.schedule(caseId)
   } else if (tab === 'quotes') {
     api.listQuotes(caseId)
     api.listClientRequests(caseId)
@@ -40,6 +42,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listCrews()
     api.listCrewContacts()
     api.listCrewNameDismissals()
+    api.listPhotoLists()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
     api.listClientItems(caseId)
@@ -52,9 +55,11 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
+    api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
+    api.concealedPhotos(caseId)
     api.listBeforeAfter(caseId)
     api.caseFeedback(caseId)
     api.caseHandover(caseId)

@@ -72,4 +72,11 @@ describe('SettlementStatement refunds', () => {
     expect(screen.queryByText(overpaidNote)).not.toBeInTheDocument()
     expect(screen.queryByText('尚未退還')).not.toBeInTheDocument()
   })
+
+  it('lists the design credit inside the construction contract', () => {
+    const quote = { version: 1, subtotal: 1000000, discount: 20000, designCredit: 50000, tax: 46500, total: 976500 }
+    render(<SettlementStatement settlement={{ ...overpaid, quote }} />)
+    expect(screen.getByText('設計費折抵').closest('.statement__row')).toHaveTextContent('-NT$ 50,000')
+    expect(screen.getByText('優惠折扣').closest('.statement__row')).toHaveTextContent('-NT$ 20,000')
+  })
 })

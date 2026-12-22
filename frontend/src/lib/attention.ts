@@ -1,16 +1,21 @@
-import type { Case, CaseSummary } from '../api/types.ts'
+import type { Case, CaseSummary, DueDesignStep } from '../api/types.ts'
 import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
 import { otherOpenCrewIssues } from './crewIssues.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
+import { formatDay } from './schedule.ts'
 import { overpaymentLabel } from './settlement.ts'
 import type { TodayFocus } from './todayTasks.ts'
 
 export const followUpDays = 3
 
 export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info'; like?: TodayFocus; keep?: boolean }
+
+export function designStepsText([first, ...others]: DueDesignStep[]): string {
+  return first ? `設計：${first.name} ${formatDay(first.dueOn)}${others.length > 0 ? `，另有 ${others.length} 步` : ''}` : ''
+}
 
 function readText(opened: boolean | undefined): string {
   return opened ? '，業主已讀' : '，業主還沒開'
@@ -129,6 +134,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.overpaymentDue) {
     flags.push({ label: overpaymentLabel(summary.overpaymentDue), tone: 'attention', keep: true })
   }
+  if (summary.designStepsDue?.length) {
+    flags.push({ label: designStepsText(summary.designStepsDue), tone: 'attention', like: 'designSteps' })
+  }
   if (summary.overdueDeposits) {
     flags.push({ label: `押金到期未退 ${summary.overdueDeposits} 筆`, tone: 'attention', keep: true })
   }
@@ -214,6 +222,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'punch', when: (s) => s.openPunchItems > 0 },
   { tab: 'selections', when: (s) => s.pendingSelections > 0 },
   { tab: 'schedule', when: (s) => Boolean(s.overdueCrewReports) },
+  { tab: 'design-steps', when: (s) => Boolean(s.designStepsDue?.length) },
 ]
 
 export function caseCardPath(c: Case): string {

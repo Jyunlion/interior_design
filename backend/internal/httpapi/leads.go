@@ -81,6 +81,7 @@ type lead struct {
 	RemindCount     int                    `json:"remindCount,omitempty"`
 	NextAppointment *store.LeadAppointment `json:"nextAppointment,omitempty"`
 
+	planned        bool
 	needsAttention bool
 }
 
@@ -207,6 +208,7 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	result := lead{
 		Kind: store.LeadCase, ID: c.ID, Name: c.Name, ClientName: c.ClientName, Budget: c.Budget, BudgetText: c.BudgetText,
 		IdleDays: idleDays(c.MovedAt, c.MovedOn, today), NextAppointment: c.NextAppointment,
+		planned: c.NextDesignStepOn >= today.Format(time.DateOnly),
 	}
 	step, waiting := caseLeadStep(c, today.Format(time.DateOnly))
 	result.Step = step
@@ -308,7 +310,7 @@ func (l lead) ranked(remindable bool, today time.Time) lead {
 	if l.LastRemindedAt != nil {
 		sinceReminder = min(sinceReminder, taipeiDaysBetween(*l.LastRemindedAt, today))
 	}
-	scheduled := l.NextAppointment != nil
+	scheduled := l.NextAppointment != nil || l.planned
 	l.Stale = !scheduled && sinceReminder > leadIdleDays
 	remindDue := remindable && (l.LastRemindedAt == nil || taipeiDaysBetween(*l.LastRemindedAt, today) >= clientRemindAgainDays)
 	designerTurn := l.WaitingFor == leadWaitsForDesigner && (!scheduled || l.Action.Kind == leadAnswerClient)

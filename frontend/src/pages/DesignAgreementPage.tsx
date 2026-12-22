@@ -84,6 +84,7 @@ function DesignAgreementPage() {
 
   if (status === 'draft') {
     const open = older.find(isOpenAgreement)
+    const signed = older.find((other) => other.status === 'confirmed')
     return (
       <main className="page page--with-bar">
         <PageHeader title={title} backTo={backTo} />
@@ -92,7 +93,10 @@ function DesignAgreementPage() {
           <span className="muted">{caseData?.name}</span>
         </p>
         {open && <OpenAgreementNotice key={open.id} agreement={open} />}
-        {!open && older.some((other) => other.status === 'confirmed') && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+        {!open && signed && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+        {signed && signed.credit > 0 && (
+          <p className="hint">第 {signed.version} 版約定折抵工程款 {formatMoney(signed.credit)}。改了折抵，業主簽過的報價不變；還沒簽的報價要更新後重新傳。</p>
+        )}
         <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
         <DesignAgreementEditor key={agreement.id} agreement={agreement} onSent={setLoaded} onDeleted={backToList} />
       </main>

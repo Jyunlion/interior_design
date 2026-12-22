@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { ShareCrew, ShareView } from '../../api/types.ts'
+import type { ShareCrew, ShareCrewPhotoItem, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { doneWarning } from '../../lib/crewDoneWarning.ts'
@@ -8,6 +8,8 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
+import CrewMissingPhotos from './CrewMissingPhotos.tsx'
+import { openCrewPhotoList } from './crewPhotoListId.ts'
 import { OwnHandoff } from './CrewHandoffs.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
@@ -15,9 +17,11 @@ import SignerNameField from './SignerNameField.tsx'
 const maxPhotos = 10
 const maxHandoffPhotos = 3
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void }
+type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void; missingPhotos?: ShareCrewPhotoItem[]; photosUploading?: boolean }
 
-function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Props) {
+const noItems: ShareCrewPhotoItem[] = []
+
+function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missingPhotos = noItems, photosUploading = false }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
@@ -25,7 +29,8 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [warning, setWarning] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [missingReason, setMissingReason] = useState('')
   const [photosPending, setPhotosPending] = useState(0)
   const [handoffNote, setHandoffNote] = useState('')
   const [handoffPhotoIds, setHandoffPhotoIds] = useState<number[]>(crew.handoff?.photoIds ?? [])
@@ -80,19 +85,28 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
     )
   }
 
+  const caution = doneWarning(crew, todayInTaipei())
+  const photosMissing = missingPhotos.length > 0
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
       setError(missingNameError(signer))
       return
     }
-    const caution = doneWarning(crew, todayInTaipei())
-    if (caution && !warning) {
+    if (caution || missingPhotos.length > 0) {
       setError('')
-      setWarning(caution)
+      setAsking(true)
       return
     }
     void submit()
+  }
+
+  function stepBack() {
+    setAsking(false)
+    if (photosMissing) {
+      openCrewPhotoList()
+    }
   }
 
   async function submit() {
@@ -105,9 +119,10 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
           handoffNote: handoffNote.trim(),
           handoffPhotoIds,
+          ...(photosMissing && { photosMissingReason: missingReason.trim() }),
         }),)
       signer.remember(name)
-      setWarning('')
+      setAsking(false)
       if (unfinished.size === 0) {
         onFinished?.()
       }
@@ -179,14 +194,15 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
       </fieldset>
       <SignerNameField field={signer} />
       <ErrorText message={error} />
-      {warning ? (
+      {asking ? (
         <div className="notice notice--warning stack" role="alertdialog" aria-label="確認回報完工">
-          <strong>{warning}</strong>
+          {caution && <strong>{caution}</strong>}
+          {photosMissing && <CrewMissingPhotos items={missingPhotos} reason={missingReason} onReason={setMissingReason} />}
           <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={() => setWarning('')}>
-              先不要
+            <button type="button" className="button button--secondary" onClick={stepBack}>
+              {photosMissing ? '先去拍' : '先不要'}
             </button>
-            <button type="button" className="button button--primary button--large" disabled={busy} onClick={() => void submit()}>
+            <button type="button" className="button button--primary button--large" disabled={busy || (photosMissing && !missingReason.trim())} onClick={() => void submit()}>
               確定回報
             </button>
           </div>
@@ -196,7 +212,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
             取消
           </button>
-          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0}>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0 || photosUploading}>
             送出完工回報
           </button>
         </div>

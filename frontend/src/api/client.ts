@@ -93,6 +93,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
+import { designStepInput, designStepsDoneInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
@@ -125,6 +127,8 @@ import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
+import { crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
+import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
@@ -368,8 +372,8 @@ export const api = {
     request<Quote>('POST', `/cases/${caseId}/quotes`, copy ? createQuoteInput(copy) : undefined),
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
-  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number) =>
-    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate }),
+  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean) =>
+    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
@@ -405,6 +409,13 @@ export const api = {
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
+  listPhotoLists: () => request<PhotoList[]>('GET', '/photo-lists'),
+  replacePhotoLists: (lists: PhotoListInput[]) => request<PhotoList[]>('PUT', '/photo-lists', { lists: lists.map(photoListInput) }),
+  resetPhotoLists: () => request<PhotoList[]>('DELETE', '/photo-lists'),
+  concealedPhotos: (caseId: number) => request<ConcealedPhotoGroup[]>('GET', `/cases/${caseId}/concealed-photos`),
+  addPhotoItemPhotos: (itemId: number, photoIds: number[]) => request<CrewPhotoItem>('POST', `/photo-items/${itemId}/photos`, crewPhotoItemPhotosInput({ photoIds })),
+  removePhotoItemPhoto: (itemId: number, photoId: number) => request<CrewPhotoItem>('DELETE', `/photo-items/${itemId}/photos/${photoId}`),
+  setPhotoItemWaived: (itemId: number, waived: boolean) => request<CrewPhotoItem>('PUT', `/photo-items/${itemId}/waived`, crewPhotoItemWaivedInput({ waived })),
   listTodoTemplates: () => request<TodoTemplate[]>('GET', '/todo-templates'),
   replaceTodoTemplates: (templates: TodoTemplateInput[]) => request<TodoTemplate[]>('PUT', '/todo-templates', { templates: templates.map((template) => todoTemplateInput({ ...template, items: template.items.map(todoTemplateItemInput) })) }),
   resetTodoTemplates: () => request<TodoTemplate[]>('DELETE', '/todo-templates'),
@@ -733,6 +744,13 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-issue-photos`, form)
   },
+  uploadCrewPhotoItemPhoto: (token: string, itemId: number, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos`, form)
+  },
+  removeCrewPhotoItemPhoto: (token: string, itemId: number, photoId: number) =>
+    request<void>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos/${photoId}/remove`),
   submitCrewIssue: (token: string, input: CrewIssueInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues`, crewIssueInput(input)),
   withdrawCrewIssue: (token: string, id: number) =>
@@ -927,6 +945,16 @@ export const materialsApi = {
     form.append('photo', file)
     return request<{ id: number }>('POST', '/material-photos', form)
   },
+}
+
+export const designStepsApi = {
+  schedule: (caseId: number) => request<DesignSchedule>('GET', `/cases/${caseId}/design-steps`),
+  start: (caseId: number, startOn: string) => request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/defaults`, designStepsStartInput({ startOn })),
+  add: (caseId: number, input: DesignStepInput) => request<DesignSchedule>('POST', `/cases/${caseId}/design-steps`, designStepInput(input)),
+  setDone: (caseId: number, stepIds: number[], done: boolean) =>
+    request<DesignSchedule>('POST', `/cases/${caseId}/design-steps/done`, designStepsDoneInput({ stepIds, done })),
+  update: (id: number, input: DesignStepUpdateInput) => request<DesignSchedule>('PUT', `/design-steps/${id}`, designStepUpdateInput(input)),
+  remove: (id: number) => request<DesignSchedule>('DELETE', `/design-steps/${id}`),
 }
 
 export function materialPhotoUrl(id: number): string {

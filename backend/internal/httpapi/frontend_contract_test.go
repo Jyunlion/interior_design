@@ -15,6 +15,10 @@ import (
 )
 
 var frontendInputTypes = map[string]any{
+	"DesignStepsStartInput":      store.DesignStepsStartInput{},
+	"DesignStepInput":            store.DesignStepInput{},
+	"DesignStepUpdateInput":      store.DesignStepUpdateInput{},
+	"DesignStepsDoneInput":       store.DesignStepsDoneInput{},
 	"CatalogInput":               store.CatalogInput{},
 	"CatalogPriceAdjustInput":    store.CatalogPriceAdjustInput{},
 	"QuoteBundleInput":           store.QuoteBundleInput{},
@@ -25,6 +29,9 @@ var frontendInputTypes = map[string]any{
 	"CrewRequestInput":           store.CrewRequestInput{},
 	"CrewRequestHandleInput":     store.CrewRequestHandleInput{},
 	"CrewIssueInput":             store.CrewIssueInput{},
+	"CrewPhotoItemPhotosInput":   store.CrewPhotoItemPhotosInput{},
+	"CrewPhotoItemWaivedInput":   store.CrewPhotoItemWaivedInput{},
+	"PhotoListInput":             store.PhotoListInput{},
 	"CrewIssueReplyInput":        store.CrewIssueReplyInput{},
 	"CrewClaimInput":             store.CrewClaimInput{},
 	"CrewClaimRecordInput":       store.CrewClaimRecordInput{},

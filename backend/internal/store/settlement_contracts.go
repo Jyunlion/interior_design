@@ -9,7 +9,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
-const settlementContractsQuery = `SELECT target.id, q.version, q.total, q.discount, q.tax,
+const settlementContractsQuery = `SELECT target.id, q.version, q.total, q.discount, q.design_credit, q.tax,
 	(SELECT CAST(json_agg(json_build_object('number', o.number, 'title', o.title, 'total', o.total, 'decidedAt', o.decided_at) ORDER BY o.number) AS TEXT)
 	   FROM change_orders o WHERE o.case_id = target.id AND o.status = ?),
 	(SELECT CAST(json_agg(json_build_object('spentOn', e.spent_on, 'payee', e.payee, 'note', e.note, 'amount', e.amount) ORDER BY e.spent_on, e.id) AS TEXT)
@@ -17,7 +17,7 @@ const settlementContractsQuery = `SELECT target.id, q.version, q.total, q.discou
 	(SELECT CAST(json_agg(json_build_object('refundedOn', r.refunded_on, 'amount', r.amount, 'method', r.method, 'accountLast5', r.account_last5) ORDER BY r.refunded_on, r.id) AS TEXT)
 	   FROM client_refunds r WHERE r.case_id = target.id)
  FROM cases target
- LEFT JOIN LATERAL (SELECT version, total, discount, tax FROM quotes WHERE case_id = target.id AND status = ? ORDER BY version DESC LIMIT 1) q ON TRUE
+ LEFT JOIN LATERAL (SELECT version, total, discount, design_credit, tax FROM quotes WHERE case_id = target.id AND status = ? ORDER BY version DESC LIMIT 1) q ON TRUE
  WHERE target.id = ANY(?)`
 
 type settlementChangeRow struct {
@@ -29,15 +29,15 @@ func settlementContracts(ctx context.Context, q queryer, caseIDs []int64, inputs
 	return eachRow(ctx, q, "settlement contracts", settlementContractsQuery, []any{ChangeOrderApproved, QuoteConfirmed, caseIDs},
 		func(row rowScanner) error {
 			var caseID int64
-			var version, total, discount, tax sql.NullInt64
+			var version, total, discount, credit, tax sql.NullInt64
 			var changesJSON, advancesJSON, refundsJSON sql.NullString
-			if err := row.Scan(&caseID, &version, &total, &discount, &tax, &changesJSON, &advancesJSON, &refundsJSON); err != nil {
+			if err := row.Scan(&caseID, &version, &total, &discount, &credit, &tax, &changesJSON, &advancesJSON, &refundsJSON); err != nil {
 				return err
 			}
 			in := inputs[caseID]
 			if version.Valid {
-				in.quote = &domain.SettlementQuote{Version: version.Int64, Subtotal: total.Int64 + discount.Int64 - tax.Int64,
-					Total: total.Int64, Discount: discount.Int64, Tax: tax.Int64}
+				in.quote = &domain.SettlementQuote{Version: version.Int64, Subtotal: total.Int64 + discount.Int64 + credit.Int64 - tax.Int64,
+					Total: total.Int64, Discount: discount.Int64, Credit: credit.Int64, Tax: tax.Int64}
 			}
 			var changes []settlementChangeRow
 			if err := decodeJSONColumn(changesJSON, &changes); err != nil {

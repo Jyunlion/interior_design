@@ -1,0 +1,96 @@
+import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router'
+import { api, photoUrl, thumbUrl } from '../../api/client.ts'
+import type { CrewAssignment, CrewPhotoItem } from '../../api/types.ts'
+import { maxPhotosPerItem, missingPhotoItems, photoListAnchor } from '../../lib/photoLists.ts'
+import PhotoUploader from '../PhotoUploader.tsx'
+import '../../styles/crew-photo-list.css'
+
+type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
+
+type RowProps = { caseId: number; item: CrewPhotoItem; run: RunAction }
+
+function stateText(item: CrewPhotoItem): string {
+  if (item.photoIds.length > 0) {
+    return `✓ ${item.photoIds.length} 張`
+  }
+  return item.waived ? '這次不用拍' : '還沒拍'
+}
+
+function ChecklistRow({ caseId, item, run }: RowProps) {
+  const taken = item.photoIds.length
+
+  async function upload(file: File) {
+    const photo = await api.uploadPhoto(caseId, file)
+    await api.addPhotoItemPhotos(item.id, [photo.id])
+    return photo
+  }
+
+  return (
+    <li className={`crew-photo-item crew-photo-item--editable${item.waived ? ' crew-photo-item--waived' : ''}`}>
+      <span className="crew-photo-item__name">
+        {item.name}
+        <span className={`crew-photo-item__state${taken > 0 ? ' crew-photo-item__state--taken' : ''}`}>{stateText(item)}</span>
+      </span>
+      {!item.waived && (
+        <PhotoUploader upload={upload} onUploaded={() => void run(() => Promise.resolve())} disabled={taken >= maxPhotosPerItem} addLabel="加照片" inputLabel={`加照片：${item.name}`} waitingAction="離開" />
+      )}
+      {taken > 0 && (
+        <div className="photo-grid">
+          {item.photoIds.map((id) => (
+            <figure key={id} className="photo-grid__item">
+              <a href={photoUrl(id)} target="_blank" rel="noreferrer">
+                <img src={thumbUrl(photoUrl(id))} alt={`${item.name}照片`} loading="lazy" />
+              </a>
+              <button type="button" className="button button--small button--danger-text" aria-label={`移除${item.name}照片`} onClick={() => void run(() => api.removePhotoItemPhoto(item.id, id))}>
+                移除
+              </button>
+            </figure>
+          ))}
+        </div>
+      )}
+      {taken === 0 && (
+        <button type="button" className="button button--quiet button--small crew-photo-item__waive" aria-label={`${item.waived ? '改回要拍' : '不用拍'}：${item.name}`} onClick={() => void run(() => api.setPhotoItemWaived(item.id, !item.waived))}>
+          {item.waived ? '改回要拍' : '不用拍'}
+        </button>
+      )}
+    </li>
+  )
+}
+
+function CrewPhotoChecklist({ assignment, run }: { assignment: CrewAssignment; run: RunAction }) {
+  const items = assignment.photoItems ?? []
+  const fold = useRef<HTMLDetailsElement>(null)
+  const { hash } = useLocation()
+  const anchor = photoListAnchor(assignment.id)
+
+  useEffect(() => {
+    if (hash === `#${anchor}` && fold.current) {
+      fold.current.open = true
+      fold.current.scrollIntoView?.({ block: 'start' })
+    }
+  }, [hash, anchor])
+
+  if (items.length === 0) {
+    return null
+  }
+  const missing = missingPhotoItems(items)
+  const wanted = items.filter((item) => !item.waived || item.photoIds.length > 0).length
+  return (
+    <details ref={fold} id={anchor} className="crew-photo-checklist">
+      <summary>
+        封起來前要拍 {wanted - missing.length}/{wanted}
+        {missing.length > 0 && <span className="muted">・還缺 {missing.map((item) => item.name).join('、')}</span>}
+      </summary>
+      {assignment.photosMissingReason && <p className="notice notice--warning pre-wrap">師傅沒拍的原因：{assignment.photosMissingReason}</p>}
+      <ul className="crew-photo-items">
+        {items.map((item) => (
+          <ChecklistRow key={item.id} caseId={assignment.caseId} item={item} run={run} />
+        ))}
+      </ul>
+      <p className="hint">業主看不到；要給業主看，寫日誌時按「帶入」。</p>
+    </details>
+  )
+}
+
+export default CrewPhotoChecklist

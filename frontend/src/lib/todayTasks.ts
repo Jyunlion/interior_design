@@ -1,9 +1,9 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice } from '../api/types.ts'
-import { waitingClientAnchor } from './attention.ts'
+import { designStepsText, waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
 import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
-import { formatDayRange, scheduleAnchor } from './schedule.ts'
+import { formatDay, formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
@@ -16,7 +16,7 @@ import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, rea
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -44,6 +44,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'selectionsToRedo',
   'selectionsToPrice',
   'changeDrafts',
+  'designSteps',
   'leads',
   'clientItems',
   'materialOrders',
@@ -126,6 +127,10 @@ export function crewInsuranceDueCount(summary: CaseSummary): number {
   return summary.crewInsuranceDue ?? 0
 }
 
+export function designStepsDueCount(summary: CaseSummary): number {
+  return summary.designStepsDue?.length ?? 0
+}
+
 export function crewDoneToConfirmCount(summary: CaseSummary): number {
   return summary.crewDoneToConfirm ?? 0
 }
@@ -168,6 +173,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   materialOrders: (c) => `/cases/${c.id}?tab=selections#${materialOrdersAnchor}`,
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
   crewDone: (c) => `/cases/${c.id}?tab=schedule`,
+  designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
 }
 
 export function focusPath(c: Case, focus: TodayFocus): string {
@@ -196,6 +202,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   materialOrders: materialChaseCount,
   crewInsurance: crewInsuranceDueCount,
   crewDone: crewDoneToConfirmCount,
+  designSteps: designStepsDueCount,
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -220,6 +227,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   materialOrders: '材料到貨要追',
   crewInsurance: '師傅意外險快到期',
   crewDone: '師傅完工待確認',
+  designSteps: '設計步驟到期',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -230,7 +238,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
 
 const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'] as const
 
-const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback'>, string> = {
+const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps'>, string> = {
   crewIssuesWaiting: '件',
   crewIssues: '件',
   crewChangeDrafts: '張',
@@ -282,6 +290,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       ])
     case 'feedback':
       return focusLabels.feedback
+    case 'designSteps':
+      return designStepsText(summary.designStepsDue ?? [])
     case 'unpaidLabor':
       return `${focusLabels.unpaidLabor} ${unpaidLaborCount(summary)} 位・${formatMoney(summary.unpaidLaborAmount ?? 0)}`
     default:
@@ -345,8 +355,18 @@ function resumeTasks(notices: StopNotice[]): TodayTask[] {
     }))
 }
 
+function designStepsTask(entries: CaseCount[]): TodayTask {
+  const count = total(entries)
+  if (count > 1) {
+    return caseTask('designSteps', entries, `${focusLabels.designSteps} ${count} 步`)
+  }
+  const [{ c }] = entries
+  const [step] = c.summary.designStepsDue ?? []
+  return { key: 'designSteps', label: `${focusLabels.designSteps}：${step.name}`, detail: `${formatDay(step.dueOn)}・${c.name}`, to: singleCasePaths.designSteps(c) }
+}
+
 function quietLeads(leads: StaleLead[], cases: Case[]): StaleLead[] {
-  const listedElsewhere = new Set(cases.filter((c) => (c.summary.clientRemindsDue ?? 0) > 0 || clientReplyCount(c.summary) > 0).map((c) => c.id))
+  const listedElsewhere = new Set(cases.filter((c) => (c.summary.clientRemindsDue ?? 0) > 0 || clientReplyCount(c.summary) > 0 || designStepsDueCount(c.summary) > 0).map((c) => c.id))
   return leads.filter((lead) => lead.kind === 'intake' || !listedElsewhere.has(lead.id))
 }
 
@@ -418,6 +438,10 @@ export function todayTasks(
   const drawings = countsBy(cases, drawingRemindCount)
   if (drawings.length > 0) {
     tasks.push(caseTask('drawings', drawings, `${focusLabels.drawings} ${total(drawings)} 份`))
+  }
+  const designSteps = countsBy(cases, designStepsDueCount)
+  if (designSteps.length > 0) {
+    tasks.push(designStepsTask(designSteps))
   }
   const quiet = quietLeads(staleLeads, cases)
   if (quiet.length > 0) {

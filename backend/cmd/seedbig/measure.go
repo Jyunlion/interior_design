@@ -139,6 +139,7 @@ type benchTargets struct {
 	quoteToken, sentQuoteToken, paymentToken, changeToken string
 	crewToken, statementToken, crewScheduleToken          string
 	intakeToken, proposalToken, agreementToken            string
+	selectionsToken, drawingToken                         string
 }
 
 func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets, error) {
@@ -174,6 +175,12 @@ func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets,
 	if targets.agreementToken, err = shareToken("design_agreement", `TRUE`); err != nil {
 		return targets, err
 	}
+	if targets.selectionsToken, err = shareToken("selections", `TRUE`); err != nil {
+		return targets, err
+	}
+	if targets.drawingToken, err = shareToken("drawing_approval", `TRUE`); err != nil {
+		return targets, err
+	}
 	err = db.QueryRowContext(ctx, `SELECT c.id, c.statement_token, c.schedule_token FROM crew_contacts c
 		 JOIN crew_assignments a ON a.crew_name = c.name GROUP BY c.id ORDER BY COUNT(*) DESC, c.id LIMIT 1`).
 		Scan(&targets.crewContactID, &targets.statementToken, &targets.crewScheduleToken)
@@ -192,7 +199,8 @@ func (t benchTargets) expand(path string) string {
 	return strings.NewReplacer("{case}", fmt.Sprint(t.caseID), "{quote}", fmt.Sprint(t.quoteID), "{crew}", fmt.Sprint(t.crewContactID),
 		"{progress}", t.progressToken, "{confirmed quote}", t.quoteToken, "{sent quote}", t.sentQuoteToken, "{payment}", t.paymentToken,
 		"{change order}", t.changeToken, "{crew link}", t.crewToken, "{crew statement}", t.statementToken, "{crew schedule}", t.crewScheduleToken,
-		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken).Replace(path)
+		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken,
+		"{selections}", t.selectionsToken, "{drawing approval}", t.drawingToken).Replace(path)
 }
 
 func (t benchTargets) shareLabels() *strings.Replacer {
@@ -200,7 +208,8 @@ func (t benchTargets) shareLabels() *strings.Replacer {
 		t.calendarToken, "{calendar}", t.progressToken, "{progress}", t.quoteToken, "{confirmed quote}", t.sentQuoteToken, "{sent quote}",
 		t.paymentToken, "{payment}", t.changeToken, "{change order}", t.crewToken, "{crew link}", t.statementToken, "{crew statement}",
 		t.crewScheduleToken, "{crew schedule}", t.intakeToken, "{client intake}",
-		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}")
+		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}",
+		t.selectionsToken, "{selections}", t.drawingToken, "{drawing approval}")
 }
 
 func benchPaths(t benchTargets) []string {
@@ -244,12 +253,12 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "punch-items", "settlement", "link-opens", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "design-steps", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
 	for _, token := range []string{t.progressToken, t.quoteToken, t.sentQuoteToken, t.paymentToken, t.changeToken, t.crewToken,
-		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken} {
+		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.selectionsToken, t.drawingToken} {
 		paths = append(paths, "/api/share/"+token)
 	}
 	return paths
@@ -307,7 +316,7 @@ func (b benchClient) time(path string, runs int) (endpointResult, error) {
 	for run := range max(runs, 1) {
 		before := b.counter.count.Load()
 		started := time.Now()
-		response, err := b.client.Get(b.base + path)
+		response, err := b.getAsPhone(path)
 		if err != nil {
 			return result, err
 		}
@@ -328,11 +337,20 @@ func (b benchClient) time(path string, runs int) (endpointResult, error) {
 	return result, nil
 }
 
+func (b benchClient) getAsPhone(path string) (*http.Response, error) {
+	request, err := http.NewRequest(http.MethodGet, b.base+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Accept-Encoding", "gzip")
+	return b.client.Do(request)
+}
+
 func writeResults(out io.Writer, results []endpointResult) {
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(table, "| endpoint\t| status\t| KB\t| first ms\t| median ms\t| queries\t| warm queries\t|")
+	_, _ = fmt.Fprintln(table, "| endpoint\t| status\t| KB sent\t| first ms\t| median ms\t| queries\t| warm queries\t|")
 	for _, r := range results {
-		_, _ = fmt.Fprintf(table, "| %s\t| %d\t| %.0f\t| %.1f\t| %.1f\t| %d\t| %d\t|\n",
+		_, _ = fmt.Fprintf(table, "| %s\t| %d\t| %.1f\t| %.1f\t| %.1f\t| %d\t| %d\t|\n",
 			r.path, r.status, float64(r.bytes)/1024, r.firstMs, r.medianMs, r.queries, r.warmQuery)
 	}
 	_ = table.Flush()

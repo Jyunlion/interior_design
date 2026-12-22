@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { DesignAgreement, DesignFeeMode } from '../api/types.ts'
+import type { DesignAgreement, DesignCreditMode, DesignFeeMode } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import {
   agreementProblem,
@@ -36,6 +36,12 @@ import '../styles/design-agreement.css'
 const feeModes: { key: DesignFeeMode; label: string }[] = [
   { key: 'area', label: '每坪計價' },
   { key: 'lump', label: '總價' },
+]
+
+const creditModes: { key: DesignCreditMode; label: string }[] = [
+  { key: 'none', label: '不折抵' },
+  { key: 'percent', label: '折幾 %' },
+  { key: 'amount', label: '固定金額' },
 ]
 
 type TextField = Exclude<AgreementField, 'deliverables' | 'installments' | 'validUntil' | 'terms'>
@@ -165,6 +171,29 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
             )}
           </span>
         </label>
+
+        <h2>之後簽工程約，折抵設計費</h2>
+        <div className="segmented" role="group" aria-label="設計費折抵">
+          {creditModes.map((mode) => (
+            <button
+              key={mode.key}
+              type="button"
+              aria-pressed={draft.creditMode === mode.key}
+              className={`segmented__option${draft.creditMode === mode.key ? ' segmented__option--active' : ''}`}
+              onClick={() => change({ creditMode: mode.key }, 'creditPercent', 'creditAmount')}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        {draft.creditMode === 'percent' && numberField('creditPercent', '折抵設計費的 %', { placeholder: '例：50' })}
+        {draft.creditMode === 'amount' && numberField('creditAmount', '折抵金額（未稅）', { placeholder: '例：30000' })}
+        {shown.credit > 0 && (
+          <p className="hint">
+            工程報價可折抵 <Money amount={shown.credit} />
+            {shown.tax > 0 && '（未稅，營業稅會一起變少）'}，各期設計費照收。
+          </p>
+        )}
 
         <h2>交付項目</h2>
         <ul className="agreement-lines">

@@ -16,6 +16,9 @@ import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewHandoffs from './CrewHandoffs.tsx'
 import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
+import CrewPhotoList from './CrewPhotoList.tsx'
+import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
+import { missingPhotoItems } from '../../lib/photoLists.ts'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewSignerBar from './CrewSignerBar.tsx'
@@ -108,23 +111,28 @@ type NextStepProps = UpdateProps & { crew: ShareCrew; claimOffered: boolean; onF
 
 function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOfferDismiss }: NextStepProps) {
   const stage = crewStage(crew)
+  const photos = useCrewPhotoItems(token, crew.photoItems ?? [])
   if (stage === 'done') {
     return (
       <>
         {claimOffered && <ClaimOffer token={token} crew={crew} onUpdated={onUpdated} onDismiss={onOfferDismiss} />}
         <DoneReviewNotice token={token} crew={crew} />
         <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
+        <CrewPhotoList key="photos" token={token} photos={photos} done open />
       </>
     )
   }
   const working = stage === 'confirmed' && crew.startsOn <= todayInTaipei()
-  const finish = <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={working} onFinished={onFinished} />
+  const finish = <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={working} onFinished={onFinished} missingPhotos={missingPhotoItems(photos.items)} photosUploading={photos.uploading} />
+  const photoList = <CrewPhotoList key={working ? 'photos-now' : 'photos-later'} token={token} photos={photos} done={false} open={working} />
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
+      {working && photoList}
       {working && finish}
       <CrewIssueEntry key="issue" token={token} onUpdated={onUpdated} />
       <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />
+      {!working && photoList}
       {!working && finish}
     </section>
   )

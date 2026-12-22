@@ -28,6 +28,7 @@ describe('resolveCaseTab', () => {
   it('opens design proposals beside the quotes', () => {
     expect(resolveCaseTab('proposals')).toEqual({ tab: 'quotes', siteView: 'logs', moneyView: 'payments', changeView: 'changes', quoteView: 'proposals' })
     expect(resolveCaseTab('design-agreement')).toMatchObject({ tab: 'quotes', quoteView: 'design-agreement' })
+    expect(resolveCaseTab('design-steps')).toMatchObject({ tab: 'quotes', quoteView: 'design-steps' })
     expect(resolveCaseTab('quotes').quoteView).toBe('quotes')
   })
 

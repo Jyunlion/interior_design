@@ -170,6 +170,12 @@ function Construction({ money, today }: { money: ShareMoney; today: string }) {
       ) : (
         <p className="hint">報價確認後顯示合約總額與尚未付的金額。</p>
       )}
+      {(money.designCredit ?? 0) > 0 && (
+        <p className="hint">
+          合約總額已折抵設計費 <Money amount={money.designCredit ?? 0} />
+          {money.construction.lines.length > 0 && '，各期不會再扣一次'}。
+        </p>
+      )}
       {money.contractReady && (money.refunds ?? []).length > 0 && (
         <>
           {(money.refunds ?? []).map((refund, index) => (

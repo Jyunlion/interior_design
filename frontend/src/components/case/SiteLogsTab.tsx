@@ -13,6 +13,8 @@ import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import ConcealedPhotos from './ConcealedPhotos.tsx'
+import { useConcealedPhotos } from './useConcealedPhotos.ts'
 
 function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
@@ -22,6 +24,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [reportToken, setReportToken] = useState('')
   const [clientTodos, setClientTodos] = useState<ClientTodo[]>([])
   const [error, setError] = useState('')
+  const concealed = useConcealedPhotos(caseData.id)
 
   useEffect(() => {
     api
@@ -119,6 +122,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           本週進度傳 LINE 給業主{clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}
         </a>
       )}
+      <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
       {logs.length > 0 && (
         <ul className="group">
@@ -153,7 +157,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           ))}
         </ul>
       )}
-      {logs.some((log) => log.photoIds.length > 0) && (
+      {(concealed.length > 0 || logs.some((log) => log.photoIds.length > 0)) && (
         <a className="button button--quiet button--small" href={casePhotosUrl(caseData.id)} download>
           下載全部照片（zip）
         </a>

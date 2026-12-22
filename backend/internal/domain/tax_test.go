@@ -31,12 +31,12 @@ func TestOnlyNoTaxOrBusinessTaxIsValid(t *testing.T) {
 
 func TestQuoteAmountsTaxTheDiscountedSubtotal(t *testing.T) {
 	items := []LineItem{{QuantityMilli: 1000, UnitPrice: 100000}, {QuantityMilli: 2500, UnitPrice: 4000}}
-	got := QuoteAmountsOf(items, 10000, BusinessTaxPercent)
+	got := QuoteAmountsOf(items, 10000, 0, BusinessTaxPercent)
 	want := QuoteAmounts{Subtotal: 110000, Discount: 10000, Tax: 5000, Total: 105000}
 	if got != want {
 		t.Fatalf("QuoteAmountsOf = %+v, want %+v", got, want)
 	}
-	if untaxed := QuoteAmountsOf(items, 10000, 0); untaxed.Total != 100000 || untaxed.Tax != 0 {
+	if untaxed := QuoteAmountsOf(items, 10000, 0, 0); untaxed.Total != 100000 || untaxed.Tax != 0 {
 		t.Fatalf("untaxed amounts = %+v", untaxed)
 	}
 }
