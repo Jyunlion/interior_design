@@ -92,6 +92,7 @@ var frontendInputTypes = map[string]any{
 	"ClientItemInput":            store.ClientItemInput{},
 	"ClientItemStatusInput":      store.ClientItemStatusInput{},
 	"MaterialOrderInput":         store.MaterialOrderInput{},
+	"MaterialInput":              store.MaterialInput{},
 	"ClientFeedbackInput":        store.ClientFeedbackInput{},
 	"HandoverItemInput":          store.HandoverItemInput{},
 	"BeforeAfterPairInput":       store.BeforeAfterPairInput{},

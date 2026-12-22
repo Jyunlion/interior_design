@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { materialPath } from './materials.ts'
 import { quotePath } from './quoteLinks.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
@@ -19,6 +20,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   crew_request: '師傅叫料',
   appointment: '業主到場行程',
   measurement: '丈量尺寸',
+  material: '材料庫',
 }
 
 const quoteStatusLabels: Record<string, string> = {
@@ -102,6 +104,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':
       return `/cases/${hit.caseId}/measurements`
+    case 'material':
+      return materialPath(hit.id)
   }
 }
 

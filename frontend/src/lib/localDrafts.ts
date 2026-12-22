@@ -1,4 +1,4 @@
-import type { ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 
@@ -176,4 +176,28 @@ export function saveLocalProposalReply(token: string, reply: LocalProposalReply)
 
 export function clearLocalProposalReply(token: string): void {
   clear(proposalReplyKey(token))
+}
+
+export type LocalMaterial = Omit<MaterialInput, 'price'> & { price: string; savedAt: string }
+
+const materialKey = 'materialDraft'
+const materialStrings = ['trade', 'name', 'spec', 'vendor', 'vendorContact', 'price', 'unit', 'note'] as const
+
+export function loadLocalMaterial(): LocalMaterial | null {
+  return load<LocalMaterial>(
+    materialKey,
+    (v) =>
+      typeof v.savedAt === 'string' &&
+      materialStrings.every((field) => typeof v[field] === 'string') &&
+      Array.isArray(v.photoIds) &&
+      v.photoIds.every((id) => typeof id === 'number'),
+  )
+}
+
+export function saveLocalMaterial(draft: Omit<LocalMaterial, 'savedAt'>, now = new Date()): void {
+  store(materialKey, { ...draft, savedAt: now.toISOString() })
+}
+
+export function clearLocalMaterial(): void {
+  clear(materialKey)
 }

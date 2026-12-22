@@ -2,19 +2,8 @@ package store
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
-	"log/slog"
-
-	"github.com/Jyunlion/interior_design/backend/internal/blob"
 )
-
-type intakePhotoCopy struct {
-	sourceID    int64
-	fileName    string
-	contentType string
-}
 
 func IntakePhotoLogSummary(count int) string {
 	return fmt.Sprintf("新客需求調查附的現況照片（%d 張）", count)
@@ -43,63 +32,17 @@ func (s *Store) RecordClientIntakeOpen(ctx context.Context, token string) (bool,
 	return affected > 0, nil
 }
 
-func (s *Store) copyIntakePhotos(ctx context.Context, intakeID int64) ([]intakePhotoCopy, error) {
-	rows, err := s.db.QueryContext(ctx,
+func (s *Store) copyIntakePhotos(ctx context.Context, intakeID int64) ([]photoCopy, error) {
+	sources, err := photoSources(ctx, s.db,
 		`SELECT p.id, p.file_name, p.content_type FROM client_intake_photos p JOIN client_intakes i ON i.id = p.intake_id
 		 WHERE p.intake_id = ? AND p.kept AND i.submitted_at IS NOT NULL AND i.converted_at IS NULL ORDER BY p.id`, intakeID)
 	if err != nil {
-		return nil, fmt.Errorf("list intake photos to copy: %w", err)
+		return nil, err
 	}
-	var sources []intakePhotoCopy
-	for rows.Next() {
-		var source intakePhotoCopy
-		if err := rows.Scan(&source.sourceID, &source.fileName, &source.contentType); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("scan intake photo to copy: %w", err)
-		}
-		sources = append(sources, source)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("list intake photos to copy: %w", err)
-	}
-	var copies []intakePhotoCopy
-	for _, source := range sources {
-		copied, err := s.copyBlob(ctx, source)
-		if errors.Is(err, blob.ErrNotFound) {
-			slog.Warn("intake photo file missing", "photo", source.sourceID)
-			continue
-		}
-		if err != nil {
-			s.deleteBlobs(ctx, copiedFileNames(copies))
-			return nil, err
-		}
-		copies = append(copies, copied)
-	}
-	return copies, nil
+	return s.copyPhotoFiles(ctx, sources)
 }
 
-func (s *Store) copyBlob(ctx context.Context, source intakePhotoCopy) (intakePhotoCopy, error) {
-	reader, _, err := s.openServableBlob(ctx, source.fileName)
-	if err != nil {
-		return intakePhotoCopy{}, err
-	}
-	content, err := io.ReadAll(io.LimitReader(reader, MaxPhotoBytes+1))
-	_ = reader.Close()
-	if err != nil {
-		return intakePhotoCopy{}, fmt.Errorf("read intake photo: %w", err)
-	}
-	name, err := randomToken()
-	if err != nil {
-		return intakePhotoCopy{}, err
-	}
-	copied := intakePhotoCopy{sourceID: source.sourceID, fileName: name + allowedPhotoTypes[source.contentType], contentType: source.contentType}
-	if err := s.photos.Put(ctx, copied.fileName, copied.contentType, content); err != nil {
-		return intakePhotoCopy{}, fmt.Errorf("copy intake photo: %w", err)
-	}
-	return copied, nil
-}
-
-func (s *Store) attachIntakePhotoCopies(ctx context.Context, tx *Tx, intakeID, caseID int64, copies []intakePhotoCopy, now string) ([]string, error) {
+func (s *Store) attachIntakePhotoCopies(ctx context.Context, tx *Tx, intakeID, caseID int64, copies []photoCopy, now string) ([]string, error) {
 	if len(copies) == 0 {
 		return nil, nil
 	}
@@ -107,26 +50,27 @@ func (s *Store) attachIntakePhotoCopies(ctx context.Context, tx *Tx, intakeID, c
 	if err != nil {
 		return nil, err
 	}
-	var condition, reference []int64
+	var wantedReference, wantedCondition []photoCopy
 	var unused []string
 	for _, copied := range copies {
 		isReference, kept := referenceByID[copied.sourceID]
-		if !kept {
+		copied.isReference = isReference
+		switch {
+		case !kept:
 			unused = append(unused, copied.fileName)
-			continue
+		case isReference:
+			wantedReference = append(wantedReference, copied)
+		default:
+			wantedCondition = append(wantedCondition, copied)
 		}
-		var id int64
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO photos (case_id, file_name, content_type, created_at, is_reference) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-			caseID, copied.fileName, copied.contentType, now, isReference).Scan(&id)
-		if err != nil {
-			return nil, fmt.Errorf("insert intake photo copy: %w", err)
-		}
-		if isReference {
-			reference = append(reference, id)
-		} else {
-			condition = append(condition, id)
-		}
+	}
+	condition, err := insertCasePhotoCopies(ctx, tx, caseID, wantedCondition, now)
+	if err != nil {
+		return nil, err
+	}
+	reference, err := insertCasePhotoCopies(ctx, tx, caseID, wantedReference, now)
+	if err != nil {
+		return nil, err
 	}
 	if err := s.insertIntakePhotoLog(ctx, tx, caseID, condition, IntakePhotoLogSummary(len(condition))); err != nil {
 		return nil, err
@@ -155,12 +99,4 @@ func (s *Store) keptIntakePhotosTx(ctx context.Context, tx *Tx, intakeID int64) 
 			return nil
 		})
 	return referenceByID, err
-}
-
-func copiedFileNames(copies []intakePhotoCopy) []string {
-	names := make([]string, 0, len(copies))
-	for _, copied := range copies {
-		names = append(names, copied.fileName)
-	}
-	return names
 }

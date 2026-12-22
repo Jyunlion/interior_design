@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, Selection, SelectionInput } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { applySelectionPrefill } from '../../lib/materials.ts'
 import { draftGroups, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
+import SaveToLibrary from './SaveToLibrary.tsx'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [] }
 
@@ -182,6 +185,8 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [picking, setPicking] = useState(false)
+  const [prefill, setPrefill] = useState<SelectionInput | null>(null)
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
 
   const trade = tradePicked ? input.trade : suggest(input)
@@ -193,44 +198,57 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
     setBusy(false)
   }
 
+  async function fillFrom(materialId: number) {
+    const next = await materialsApi.toSelection(caseId, materialId)
+    setInput((current) => applySelectionPrefill(current, next, prefill))
+    setTradePicked((picked) => picked || next.trade !== '')
+    setPrefill(next)
+  }
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
-      <div className="grid-2">
+    <>
+      <form className="card stack" onSubmit={handleSubmit}>
+        <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
+          從材料庫帶入
+        </button>
+        <div className="grid-2">
+          <label className="field">
+            <span>位置</span>
+            <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>項目</span>
+            <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
+          </label>
+        </div>
         <label className="field">
-          <span>位置</span>
-          <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
+          <span>品牌、型號或色號</span>
+          <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
         </label>
         <label className="field">
-          <span>項目</span>
-          <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
+          <span>備註（選填）</span>
+          <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
         </label>
-      </div>
-      <label className="field">
-        <span>品牌、型號或色號</span>
-        <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
-      </label>
-      <label className="field">
-        <span>備註（選填）</span>
-        <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
-      </label>
-      <SelectionTradeField
-        value={trade}
-        scheduled={scheduled}
-        onChange={(next) => {
-          setTradePicked(true)
-          set({ trade: next })
-        }}
-      />
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.item.trim() || !input.spec.trim()}>
-          {submitLabel}
-        </button>
-      </div>
-    </form>
+        <SelectionTradeField
+          value={trade}
+          scheduled={scheduled}
+          onChange={(next) => {
+            setTradePicked(true)
+            set({ trade: next })
+          }}
+        />
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.item.trim() || !input.spec.trim()}>
+            {submitLabel}
+          </button>
+        </div>
+      </form>
+      {picking && <MaterialPicker onPick={(material) => fillFrom(material.id)} onClose={() => setPicking(false)} />}
+    </>
   )
 }
 
@@ -356,6 +374,9 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
           </button>
         </div>
       )}
+      <div className="button-row">
+        <SaveToLibrary selectionId={selection.id} title={title} />
+      </div>
     </li>
   )
 }

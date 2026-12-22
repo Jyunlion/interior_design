@@ -160,6 +160,8 @@ import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput, measurementOpeningInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
+import type { Material, MaterialInput, SavedMaterial } from './types.ts'
+import { materialInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
@@ -825,6 +827,25 @@ export function intakePhotoUrl(id: number): string {
 
 export function shareIntakePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/intake-photos/${id}`
+}
+
+export const materialsApi = {
+  list: () => request<Material[]>('GET', '/materials'),
+  get: (id: number) => request<Material>('GET', `/materials/${id}`),
+  create: (input: MaterialInput) => request<Material>('POST', '/materials', materialInput(input)),
+  update: (id: number, input: MaterialInput) => request<Material>('PUT', `/materials/${id}`, materialInput(input)),
+  delete: (id: number) => request<void>('DELETE', `/materials/${id}`),
+  toSelection: (caseId: number, materialId: number) => request<SelectionInput>('POST', `/cases/${caseId}/selection-from-material/${materialId}`),
+  saveSelection: (selectionId: number) => request<SavedMaterial>('POST', `/selections/${selectionId}/material`),
+  uploadPhoto: (file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', '/material-photos', form)
+  },
+}
+
+export function materialPhotoUrl(id: number): string {
+  return `/api/material-photos/${id}`
 }
 
 export function annualSummaryExportUrl(year: string): string {

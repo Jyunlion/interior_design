@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Selection } from '../../api/types.ts'
 import SelectionsTab from './SelectionsTab.tsx'
@@ -128,6 +129,49 @@ describe('SelectionsTab', () => {
     render(<SelectionsTab caseData={caseData} />)
     await screen.findByText('主臥・牆面漆')
     expect(screen.queryByRole('region', { name: '選材確認提醒' })).toBeNull()
+  })
+
+  it('fills the form from the library and saves a selection into the library', async () => {
+    const material = { id: 5, trade: '泥作', name: '地磚', spec: '霧面灰', vendor: '大同建材', vendorContact: '', price: 1800, unit: '坪', note: '', photoIds: [], createdAt: '', updatedAt: '' }
+    const other = { ...confirmed, id: 3, location: '客廳', item: '地板', spec: '橡木' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/materials')) {
+          return Promise.resolve(jsonResponse([material]))
+        }
+        if (url.endsWith('/selection-from-material/5')) {
+          return Promise.resolve(jsonResponse({ location: '', item: '地磚', spec: '霧面灰', note: '', trade: '泥作', photoIds: [31] }))
+        }
+        if (url.endsWith('/selections/1/material')) {
+          return Promise.resolve(jsonResponse({ material, created: true }, 201))
+        }
+        if (url.endsWith('/selections/3/material')) {
+          return Promise.resolve(jsonResponse({ material, created: false }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/client-todos') ? [] : [confirmed, other]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <SelectionsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '存到材料庫：主臥・牆面漆' }))
+    expect((await screen.findByRole('link', { name: '補廠商和價格' })).getAttribute('href')).toBe('/catalog/materials/5')
+    fireEvent.click(screen.getByRole('button', { name: '存到材料庫：客廳・地板' }))
+    expect(await screen.findByText('材料庫已經有這項')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(screen.getByRole('button', { name: '從材料庫帶入' }))
+    const sheet = screen.getByRole('dialog', { name: '從材料庫帶入' })
+    fireEvent.click(await within(sheet).findByRole('button', { name: /地磚/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地磚')
+    expect((screen.getByLabelText('品牌、型號或色號') as HTMLInputElement).value).toBe('霧面灰')
+    expect(screen.getByRole('img', { name: '已上傳照片' }).getAttribute('src')).toBe('/api/photos/31?size=thumb')
+    expect((screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement).value).toBe('泥作')
   })
 
   function stubCase(selections: Selection[], schedule: { trade: string; doneAt: string | null }[]) {

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput, Selection } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { materialOrderFrom } from '../../lib/materials.ts'
 import {
   materialOrderArrived,
   materialOrderCanExpense,
@@ -17,6 +18,7 @@ import {
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import MaterialPicker from '../MaterialPicker.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 
 type Trades = CaseMaterialOrdersData['trades']
@@ -55,6 +57,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   const [input, setInput] = useState(editing.input)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [picking, setPicking] = useState(false)
   const listId = useId()
   const selections = useConfirmedSelections(caseId)
 
@@ -84,83 +87,91 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   }
 
   return (
-    <form className="material-order-form stack" onSubmit={handleSubmit}>
-      {editing.id === null && selections.length > 0 && (
+    <>
+      <form className="material-order-form stack" onSubmit={handleSubmit}>
+        {editing.id === null && selections.length > 0 && (
+          <label className="field">
+            <span>從已確認選材帶入（選填）</span>
+            <select className="input" value="" onChange={(e) => fillFromSelection(e.target.value)}>
+              <option value="">選一項選材…</option>
+              {selections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {[s.location, s.item, s.spec].filter(Boolean).join('・')}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {editing.id === null && (
+          <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
+            從材料庫帶入
+          </button>
+        )}
         <label className="field">
-          <span>從已確認選材帶入（選填）</span>
-          <select className="input" value="" onChange={(e) => fillFromSelection(e.target.value)}>
-            <option value="">選一項選材…</option>
-            {selections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {[s.location, s.item, s.spec].filter(Boolean).join('・')}
-              </option>
-            ))}
-          </select>
+          <span>品項</span>
+          <input className="input" value={input.item} maxLength={maxMaterialOrderItem} required placeholder="例：60x60 霧面灰地磚" onChange={(e) => set('item', e.target.value)} />
         </label>
-      )}
-      <label className="field">
-        <span>品項</span>
-        <input className="input" value={input.item} maxLength={maxMaterialOrderItem} required placeholder="例：60x60 霧面灰地磚" onChange={(e) => set('item', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>廠商（選填）</span>
-        <input className="input" value={input.vendor} maxLength={50} placeholder="例：大同建材" onChange={(e) => set('vendor', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>數量／備註（選填）</span>
-        <input className="input" value={input.note} maxLength={200} placeholder="例：40 箱、客浴" onChange={(e) => set('note', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>給哪個工種用（選填，用來比對進場日）</span>
-        <input className="input" list={`${listId}-trades`} value={input.trade} maxLength={30} placeholder="例：泥作" onChange={(e) => set('trade', e.target.value)} />
-        <datalist id={`${listId}-trades`}>
-          {trades.map((t) => (
-            <option key={t.trade} value={t.trade} />
-          ))}
-        </datalist>
-      </label>
-      {trades.length > 0 && (
-        <div className="chip-row" role="group" aria-label="工種快選">
-          {trades.map((t) => (
-            <button
-              key={t.trade}
-              type="button"
-              className={`chip-link${input.trade === t.trade ? ' chip-link--active' : ''}`}
-              aria-pressed={input.trade === t.trade}
-              onClick={() => set('trade', input.trade === t.trade ? '' : t.trade)}
-            >
-              {t.trade}
+        <label className="field">
+          <span>廠商（選填）</span>
+          <input className="input" value={input.vendor} maxLength={50} placeholder="例：大同建材" onChange={(e) => set('vendor', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>數量／備註（選填）</span>
+          <input className="input" value={input.note} maxLength={200} placeholder="例：40 箱、客浴" onChange={(e) => set('note', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>給哪個工種用（選填，用來比對進場日）</span>
+          <input className="input" list={`${listId}-trades`} value={input.trade} maxLength={30} placeholder="例：泥作" onChange={(e) => set('trade', e.target.value)} />
+          <datalist id={`${listId}-trades`}>
+            {trades.map((t) => (
+              <option key={t.trade} value={t.trade} />
+            ))}
+          </datalist>
+        </label>
+        {trades.length > 0 && (
+          <div className="chip-row" role="group" aria-label="工種快選">
+            {trades.map((t) => (
+              <button
+                key={t.trade}
+                type="button"
+                className={`chip-link${input.trade === t.trade ? ' chip-link--active' : ''}`}
+                aria-pressed={input.trade === t.trade}
+                onClick={() => set('trade', input.trade === t.trade ? '' : t.trade)}
+              >
+                {t.trade}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="field">
+          <span>下訂日</span>
+          <input className="input" type="date" value={input.orderedOn} required onChange={(e) => set('orderedOn', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>預計到貨日（選填）</span>
+          <input className="input" type="date" value={input.expectedOn} min={input.orderedOn || undefined} onChange={(e) => set('expectedOn', e.target.value)} />
+        </label>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary" disabled={busy}>
+            儲存
+          </button>
+        </div>
+        {onDelete &&
+          (confirmingDelete ? (
+            <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
+              確定刪除「{editing.input.item}」
+            </button>
+          ) : (
+            <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
+              刪除
             </button>
           ))}
-        </div>
-      )}
-      <label className="field">
-        <span>下訂日</span>
-        <input className="input" type="date" value={input.orderedOn} required onChange={(e) => set('orderedOn', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>預計到貨日（選填）</span>
-        <input className="input" type="date" value={input.expectedOn} min={input.orderedOn || undefined} onChange={(e) => set('expectedOn', e.target.value)} />
-      </label>
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          儲存
-        </button>
-      </div>
-      {onDelete &&
-        (confirmingDelete ? (
-          <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
-            確定刪除「{editing.input.item}」
-          </button>
-        ) : (
-          <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
-            刪除
-          </button>
-        ))}
-    </form>
+      </form>
+      {picking && <MaterialPicker onPick={(material) => setInput((current) => materialOrderFrom(current, material))} onClose={() => setPicking(false)} />}
+    </>
   )
 }
 
