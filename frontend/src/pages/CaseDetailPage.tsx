@@ -219,7 +219,12 @@ function CaseDetailPage() {
         <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={netReceived(summary)} />}
         <CaseRefundLine caseId={caseData.id} summary={summary} showRefunded={summary.contractTotal > 0 && tab !== 'payments'} />
-        {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
+        {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示工程款收款進度。</p>}
+        {(summary.designPaidTotal ?? 0) > 0 && (
+          <p className="muted">
+            另收設計費 <Money amount={summary.designPaidTotal ?? 0} />，不計入工程款{caseData.budget && caseData.budgetQuote ? '和預算' : ''}
+          </p>
+        )}
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
             {summary.pendingChangeTotal !== 0 ? '追加減（含待簽）' : '追加減'} <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%

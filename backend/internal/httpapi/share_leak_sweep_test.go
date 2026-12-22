@@ -94,7 +94,7 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetQuote", "pendingChangeCount", "designerNote",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetQuote", "pendingChangeCount", "designerNote", "sourceToken",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -115,14 +115,14 @@ type shareLeakRule struct {
 var clientCrewKeys = []string{"crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
+	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
 	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement"}, deniedKeys: clientCrewKeys},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareProposal:        {visible: []leakCanary{canaryClientName, canaryProposal}, tokenKinds: clientLinkKinds, shownKeys: []string{"proposal"}},
-	store.ShareDesignAgreement: {visible: []leakCanary{canaryClientName, canaryAgreement}, tokenKinds: clientLinkKinds, shownKeys: []string{"designAgreement"}, deniedKeys: []string{"manualFees", "latestId"}},
+	store.ShareDesignAgreement: {visible: []leakCanary{canaryClientName, canaryAgreement}, tokenKinds: clientLinkKinds, shownKeys: []string{"designAgreement", "questions"}, deniedKeys: []string{"manualFees", "latestId"}},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse}, tokenKinds: clientLinkKinds},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
@@ -384,6 +384,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.signAgreement(signed.ShareToken, http.StatusOK)
 	seed.tokens[signed.ShareToken] = store.ShareDesignAgreement
 	waiting := tc.sentAgreement(caseID, agreementInput(func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
+	client.do(http.MethodPost, "/api/share/"+waiting.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "陳小姐"}, http.StatusCreated, nil)
 	seed.link(store.ShareDesignAgreement, waiting.ShareToken)
 
 	seed.proposalPhoto = tc.uploadPhoto(caseID).ID

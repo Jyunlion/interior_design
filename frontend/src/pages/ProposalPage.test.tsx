@@ -142,6 +142,35 @@ describe('ProposalPage', () => {
     expect(screen.queryByRole('region', { name: '轉成選材' })).not.toBeInTheDocument()
   })
 
+  const extra = { number: 1, name: '超過次數的修改費（第 1 次）', amount: 3150, tax: 150, includedRevisions: 2 }
+
+  it('counts the revision without a fee while it is within the agreement', async () => {
+    serve({ ...draft, version: 2, revision: { number: 1, included: 2 } })
+    renderPage()
+    expect(await screen.findByText('第 1 次修改，委託單包含 2 次')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /加收一次修改/ })).toBeNull()
+  })
+
+  it('offers the agreed fee past the limit and only bills on a tap', async () => {
+    const proposal: Proposal = { ...draft, version: 4, revision: { number: 3, included: 2, extra } }
+    serve(proposal)
+    renderPage()
+    expect(await screen.findByText(/第 3 次修改，委託單包含 2 次，超出 1 次/)).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
+    serve({ ...proposal, revision: { number: 3, included: 2, billed: 1, extra: { ...extra, number: 2 } } })
+    fireEvent.click(screen.getByRole('button', { name: '加收一次修改 NT$ 3,150' }))
+    expect(await screen.findByText(/已加「超過次數的修改費（第 1 次）」/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /加收一次修改/ })).toBeNull())
+    expect(calls.filter((call) => call.method === 'POST')).toMatchObject([{ url: '/api/cases/1/design-fees/extra-revision', body: { number: 1 } }])
+  })
+
+  it('shows no revision count without a signed agreement', async () => {
+    serve({ ...draft, version: 3 })
+    renderPage()
+    expect(await screen.findByRole('button', { name: '傳給業主' })).toBeInTheDocument()
+    expect(screen.queryByText(/次修改/)).toBeNull()
+  })
+
   it('links an old version to the newest one instead of revising it again', async () => {
     serve({ ...draft, status: 'sent', superseded: true, latestId: 9, shareToken: 'old' })
     renderPage()

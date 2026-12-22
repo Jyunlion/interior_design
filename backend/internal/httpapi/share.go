@@ -128,6 +128,9 @@ type shareView struct {
 	InvoiceInfo        *store.InvoiceInfoInput `json:"invoiceInfo,omitempty"`
 
 	StopNotices []store.ShareStopNotice `json:"stopNotices,omitempty"`
+
+	SeparateDesignFee *shareSeparateDesignFee `json:"separateDesignFee,omitempty"`
+	Questions         *shareQuestions         `json:"questions,omitempty"`
 }
 
 type shareCrew struct {
@@ -342,6 +345,13 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Quote = &quote
 		view.Case.AcceptedAt = c.AcceptedAt
 		view.Installments, err = a.quoteInstallments(ctx, c, quote)
+		if err != nil {
+			return view, err
+		}
+		if view.SeparateDesignFee, err = a.separateDesignFee(ctx, c.ID); err != nil {
+			return view, err
+		}
+		view.Questions, err = a.shareQuestions(ctx, c, link, quote.Status == store.QuoteSent)
 		return view, err
 	case store.ShareChangeOrder:
 		order, err := a.store.GetChangeOrder(ctx, link.TargetID)
@@ -412,6 +422,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareDesignAgreement:
 		view.DesignAgreement, err = a.buildShareDesignAgreement(ctx, link)
+		if err != nil {
+			return view, err
+		}
+		view.Questions, err = a.shareQuestions(ctx, c, link, agreementOpen(view.DesignAgreement.DesignAgreement))
 		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""
@@ -620,7 +634,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.AcceptedAt != nil {
 		sharedItems = withoutDeadlines(sharedItems)
 	}
-	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
+	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }

@@ -11,7 +11,7 @@
 ## 範圍
 
 - 做：案件內建立提案、最多 5 個方案、區塊（照片、說明、配色）、複製方案、傳給業主、業主標喜歡／不要並選一個方案、鎖定與改版、提醒與最近回覆、進度連結列出已選定的提案、搜尋、匯出與備份、列印。
-- 不做：AI 生圖、3D。轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)。
+- 不做：AI 生圖、3D。修改次數與委託單對照見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)。轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)。
 
 ## 設計方向
 

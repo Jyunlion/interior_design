@@ -619,6 +619,41 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
   })
 
+  it('refreshes the split after a new price is sent', async () => {
+    let total = 105000
+    let status: Quote['status'] = 'sent'
+    const reply = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+    const current = () => ({ ...quote, status, total, subtotal: total, shareToken: status === 'sent' ? 'tok' : '' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/payments')) {
+          return reply({ milestones: [milestone(1, '簽約', total * 0.3), milestone(2, '完工', total * 0.7)], suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total, basis: 'quote' } })
+        }
+        if (url === '/api/quotes/4' && init?.method === 'PUT') {
+          total = 210000
+        } else if (url.endsWith('/withdraw') || url.endsWith('/send')) {
+          status = url.endsWith('/send') ? 'sent' : 'draft'
+        }
+        if (url.includes('/quotes/')) {
+          return reply(current())
+        }
+        return reply(url.endsWith('/studio') ? studio : url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 } : [])
+      }),
+    )
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    expect(section).toHaveTextContent('NT$ 31,500')
+    fireEvent.click(screen.getByRole('button', { name: '撤回修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    fireEvent.change(await screen.findByLabelText(/備註與條款/), { target: { value: '改價' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: '付款分期' })).toHaveTextContent('NT$ 63,000'))
+    expect(screen.getByRole('region', { name: '付款分期' })).not.toHaveTextContent('NT$ 31,500')
+    expect(screen.getByRole('region', { name: '業主連結' })).toBeInTheDocument()
+  })
+
   it('explains what a revision does to periods that are not billed yet', async () => {
     stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)], 30000, quote, 'contract')
     renderPage()

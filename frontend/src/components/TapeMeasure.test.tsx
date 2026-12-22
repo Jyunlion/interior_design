@@ -15,7 +15,7 @@ describe('tapeRatio', () => {
 describe('TapeMeasure', () => {
   it('describes progress and places milestone marks along the tape', () => {
     render(<TapeMeasure total={1000} filled={200} marks={[200, 500]} />)
-    expect(screen.getByRole('img', { name: '已收 NT$ 200，合約 NT$ 1,000，20%' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '已收工程款 NT$ 200，合約 NT$ 1,000，20%' })).toBeInTheDocument()
     const marks = screen.getAllByTestId('tape-mark')
     expect(marks.map((mark) => mark.style.left)).toEqual(['20%', '50%'])
   })

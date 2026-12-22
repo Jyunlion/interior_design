@@ -133,4 +133,26 @@ describe('CaseClientRequests', () => {
     const line = screen.getByRole('link', { name: '傳到 LINE' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('您提的「主臥」已整理成變更單 #2，追加 NT$ 3,000，請看連結簽認：')
   })
+
+  it('answers a question from a quote link without offering a change order', async () => {
+    const question = { ...received, location: '', description: '可以分四期付嗎？', photoIds: [], sourceKind: 'quote', sourceId: 4, sourceToken: 'quote-tok' } as ClientRequest
+    let current = question
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).endsWith('/decline')) {
+        current = { ...question, status: 'declined', reply: '可以' }
+        return json(current)
+      }
+      return json([current])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderRequests()
+    expect(await screen.findByText('報價單的問題')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '轉成變更單草稿' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '回覆業主' }))
+    fireEvent.change(screen.getByLabelText('回覆業主（會顯示在報價單連結）'), { target: { value: '可以' } })
+    fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
+    const line = await screen.findByRole('link', { name: /LINE/ })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/quote-tok')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('progress-link'))).toBe(false)
+  })
 })

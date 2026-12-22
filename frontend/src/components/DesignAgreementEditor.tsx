@@ -38,7 +38,7 @@ const feeModes: { key: DesignFeeMode; label: string }[] = [
   { key: 'lump', label: '總價' },
 ]
 
-type TextField = Exclude<AgreementField, 'deliverables' | 'installments' | 'validUntil'>
+type TextField = Exclude<AgreementField, 'deliverables' | 'installments' | 'validUntil' | 'terms'>
 
 type Props = {
   agreement: DesignAgreement
@@ -300,9 +300,10 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
 
         <label className="field">
           <span>備註與條款（業主會看到）</span>
-          <textarea className="input" rows={6} maxLength={2000} value={draft.terms} onChange={(event) => change({ terms: event.target.value })} />
+          <textarea className="input" rows={6} maxLength={2000} value={draft.terms} onChange={(event) => change({ terms: event.target.value }, 'terms')} {...field.control('terms')} />
           <span className="hint">預設文字只是範例，不是法律文件，請改成你自己的做法。下一份會沿用這次的內容。</span>
         </label>
+        <ErrorText message={field.message('terms')} id={field.errorId('terms')} />
         <ProposalDelete label="設計委託單" onDelete={remove} />
       </div>
       <StudioGateNotice gate={studioGate} />

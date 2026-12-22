@@ -105,6 +105,8 @@ type Proposal struct {
 	ShareToken   string           `json:"shareToken,omitempty"`
 	LatestID     int64            `json:"latestId,omitempty"`
 
+	Revision *ProposalRevision `json:"revision,omitempty"`
+
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
@@ -125,6 +127,7 @@ func (p Proposal) ForClient() Proposal {
 	p.DesignerNote = ""
 	p.ShareToken = ""
 	p.LatestID = 0
+	p.Revision = p.Revision.forClient()
 	p.LastRemindedAt = nil
 	p.RemindCount = 0
 	return p
@@ -369,7 +372,9 @@ func (s *Store) GetProposal(ctx context.Context, id int64) (Proposal, error) {
 	if len(proposals) == 0 {
 		return Proposal{}, ErrNotFound
 	}
-	return proposals[0], nil
+	proposal := proposals[0]
+	proposal.Revision, err = s.proposalRevision(ctx, proposal)
+	return proposal, err
 }
 
 func (s *Store) LatestSentProposal(ctx context.Context, groupID int64) (ProposalBrief, error) {

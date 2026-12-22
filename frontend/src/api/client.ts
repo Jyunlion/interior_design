@@ -512,6 +512,8 @@ export const api = {
     request<DesignAgreement>('PUT', `/design-agreements/${id}`, designAgreementInput(input)),
   deleteDesignAgreement: (id: number) => request<void>('DELETE', `/design-agreements/${id}`),
   sendDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/send`),
+  withdrawDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/withdraw`),
+  stopDesignAgreement: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/stop`),
   setDesignAgreementValidUntil: (id: number, validUntil: string) =>
     request<DesignAgreement>('PUT', `/design-agreements/${id}/valid-until`, validUntilInput({ validUntil })),
   recordDesignAgreementReminder: (id: number) => request<DesignAgreement>('POST', `/design-agreements/${id}/reminded`),

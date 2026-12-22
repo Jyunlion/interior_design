@@ -42,7 +42,7 @@ export type DesignAgreementDraft = {
   installments: DraftInstallment[]
 }
 
-export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments'
+export type AgreementField = 'area' | 'unitPrice' | 'lumpSum' | 'deliverables' | 'includedRevisions' | 'extraRevisionFee' | 'expectedDays' | 'validUntil' | 'installments' | 'terms'
 
 export type AgreementProblem = { field: AgreementField; message: string }
 
@@ -178,6 +178,12 @@ function validUntilProblem(validUntil: string, today: string): AgreementProblem 
   return { field: 'validUntil', message: validUntil < today ? '這個日期已經過了，請改日期或清除' : '有效期限最多一年' }
 }
 
+export const termsBlank = '＿＿＿＿'
+
+function termsProblem(terms: string): AgreementProblem | null {
+  return terms.includes(termsBlank) ? { field: 'terms', message: `還有「${termsBlank}」沒填，請寫上您的做法，或刪掉那一點` } : null
+}
+
 export function agreementProblem(draft: DesignAgreementDraft, today: string): AgreementProblem | null {
   const counts: [AgreementField, number | null, string][] = [
     ['includedRevisions', optionalNumber(draft.includedRevisions, maxCount), '請填 0 到 999 的整數'],
@@ -190,7 +196,8 @@ export function agreementProblem(draft: DesignAgreementDraft, today: string): Ag
     deliverablesProblem(draft.deliverables) ??
     (wrong ? { field: wrong[0], message: wrong[2] } : null) ??
     installmentsProblem(toAgreementInput(draft), draft) ??
-    validUntilProblem(draft.validUntil, today)
+    validUntilProblem(draft.validUntil, today) ??
+    termsProblem(draft.terms)
   )
 }
 
@@ -206,4 +213,15 @@ export function agreementMessage(caseData: MessageCase, agreement: Pick<DesignAg
   const tax = agreement.tax > 0 ? `（含 ${agreement.taxRate}% 營業稅 ${formatMoney(agreement.tax)}）` : ''
   const validity = agreement.validUntil ? `，有效至 ${formatDay(agreement.validUntil)}` : ''
   return `${clientGreeting(caseData)}，「${caseData.name}」的${ready}，設計費共 ${formatMoney(agreement.total)}${tax}${validity}。請點連結看交付內容和付款方式，沒問題的話請在連結上簽名，簽好就開始設計：`
+}
+
+export function isOpenAgreement(agreement: Pick<DesignAgreement, 'status' | 'superseded' | 'shareToken'>): boolean {
+  return agreement.status === 'sent' && !agreement.superseded && Boolean(agreement.shareToken)
+}
+
+export function sentAgreementLabel(agreement: Pick<DesignAgreement, 'status' | 'superseded' | 'shareToken'>): string {
+  if (agreement.status === 'confirmed') {
+    return '業主已簽名'
+  }
+  return agreement.superseded ? '已換新版' : '已停用'
 }

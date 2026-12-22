@@ -1209,3 +1209,6 @@ ALTER TABLE design_agreements ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS extra_revision_no INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS proposal_item_id BIGINT REFERENCES design_proposal_items(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS material_selections_proposal_item ON material_selections (proposal_item_id) WHERE proposal_item_id IS NOT NULL;
+
+ALTER TABLE client_requests ADD COLUMN IF NOT EXISTS source_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_requests ADD COLUMN IF NOT EXISTS source_id BIGINT NOT NULL DEFAULT 0;

@@ -229,7 +229,7 @@ describe('caseFlags', () => {
 
   it('flags change requests the client is waiting on', () => {
     const c: Case = { ...base, summary: { ...base.summary, openClientRequests: 2 } }
-    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主想調整 2 項'])
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主提問或調整 2 項'])
     expect(needsAttention(c)).toBe(true)
   })
 

@@ -28,6 +28,12 @@ describe('clientRequests', () => {
     expect(declineReplyMessage('', { ...request, reply: '不做' })).toMatch(/^您好，/)
   })
 
+  it('answers a question asked before signing on the link it came from', () => {
+    const question = { location: '', description: '可以分四期付嗎？', reply: '可以', sourceKind: 'design_agreement' as const }
+    expect(declineReplyMessage('王太太', { ...question, sourceToken: 'tok' })).toBe('王太太您好，您問設計委託單的「可以分四期付嗎？」：可以\n設計委託單連結裡也看得到：')
+    expect(declineReplyMessage('王太太', question)).toContain('進度連結裡也看得到')
+  })
+
   it('points the client to the change order made from the request', () => {
     expect(convertedRequestMessage('王太太', request, { number: 2, total: 3000, replyBy: '' })).toBe(
       '王太太您好，您提的「主臥」已整理成變更單 #2，追加 NT$ 3,000，請看連結簽認：',

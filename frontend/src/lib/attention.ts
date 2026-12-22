@@ -58,7 +58,7 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })
   }
   if (summary.openClientRequests) {
-    flags.push({ label: `業主想調整 ${summary.openClientRequests} 項`, tone: 'attention' })
+    flags.push({ label: `業主提問或調整 ${summary.openClientRequests} 項`, tone: 'attention' })
   }
   if (summary.appointmentRequests) {
     flags.push({ label: `業主想改到場時間 ${summary.appointmentRequests} 個`, tone: 'attention' })

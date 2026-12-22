@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -51,7 +52,11 @@ func (a *api) declineClientRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) submitClientRequest(w http.ResponseWriter, r *http.Request) {
-	link, ok := a.progressLinkFor(w, r, store.Case.CanRequestChange, "完工驗收後請改用報修")
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	source, ok := a.clientRequestSource(w, r, link)
 	if !ok {
 		return
 	}
@@ -59,12 +64,66 @@ func (a *api) submitClientRequest(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.CreateClientRequest(r.Context(), link.CaseID, input, requester(r, input.Name)); err != nil {
+	if _, err := a.store.CreateClientRequest(r.Context(), link.CaseID, input, source, requester(r, input.Name)); err != nil {
 		writeStoreError(w, err)
 		return
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusCreated, view, err)
+}
+
+type shareQuestions struct {
+	CanAsk bool                  `json:"canAsk"`
+	Items  []store.ClientRequest `json:"items"`
+}
+
+func agreementOpen(agreement store.DesignAgreement) bool {
+	return agreement.Status == store.DesignAgreementSent && !agreement.Superseded
+}
+
+func (a *api) shareQuestions(ctx context.Context, c store.Case, link store.ShareLink, unsigned bool) (*shareQuestions, error) {
+	items, err := a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
+	return &shareQuestions{CanAsk: unsigned && c.CanRequestChange(), Items: items}, err
+}
+
+func documentSource(link store.ShareLink) store.ClientRequestSource {
+	return store.ClientRequestSource{SourceKind: link.Kind, SourceID: link.TargetID}
+}
+
+func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link store.ShareLink) (store.ClientRequestSource, bool) {
+	c, err := a.store.GetCase(r.Context(), link.CaseID)
+	if err != nil {
+		writeStoreError(w, err)
+		return store.ClientRequestSource{}, false
+	}
+	if link.Kind == store.ShareProgress {
+		if !c.CanRequestChange() {
+			writeError(w, http.StatusConflict, "not_repairable", "完工驗收後請改用報修")
+			return store.ClientRequestSource{}, false
+		}
+		return store.ClientRequestSource{}, true
+	}
+	var unsigned bool
+	switch link.Kind {
+	case store.ShareQuote:
+		quote, quoteErr := a.store.GetQuote(r.Context(), link.TargetID)
+		unsigned, err = quote.Status == store.QuoteSent, quoteErr
+	case store.ShareDesignAgreement:
+		agreement, agreementErr := a.store.GetDesignAgreement(r.Context(), link.TargetID)
+		unsigned, err = agreementOpen(agreement), agreementErr
+	default:
+		writeError(w, http.StatusBadRequest, "not_askable", "這個連結不能提問")
+		return store.ClientRequestSource{}, false
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return store.ClientRequestSource{}, false
+	}
+	if !unsigned || !c.CanRequestChange() {
+		writeError(w, http.StatusConflict, "not_askable", "這份文件已經不能在這裡提問，有問題請直接 LINE 設計師")
+		return store.ClientRequestSource{}, false
+	}
+	return documentSource(link), true
 }
 
 func (a *api) reopenClientRequest(w http.ResponseWriter, r *http.Request) {

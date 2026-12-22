@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, shareSignatureUrl } from '../../api/client.ts'
-import type { ShareDesignAgreement } from '../../api/types.ts'
+import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import DesignAgreementSheet from '../DesignAgreementSheet.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import ClientRequestSection from './ClientRequestSection.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type Props = UpdateProps & { agreement: ShareDesignAgreement }
+type Props = UpdateProps & { agreement: ShareDesignAgreement; questions?: ShareQuestions }
 
 function supersededText({ status, latestVersion, latestSigned }: ShareDesignAgreement): string {
   if (latestSigned) {
@@ -22,7 +23,7 @@ function supersededText({ status, latestVersion, latestSigned }: ShareDesignAgre
     : `這是舊版，設計師已傳第 ${latestVersion} 版，請簽新版。`
 }
 
-function DesignAgreementView({ token, agreement, onUpdated }: Props) {
+function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) {
   const { status, superseded, validUntil, expired, latestVersion, latestToken, confirmedBy, billedBefore } = agreement
   const [submitted, setSubmitted] = useState(false)
   const awaiting = status === 'sent' && !superseded
@@ -74,6 +75,7 @@ function DesignAgreementView({ token, agreement, onUpdated }: Props) {
       )}
       <DesignAgreementSheet agreement={agreement} />
       {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。</p>}
+      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {awaiting && !expired && (
         <ConfirmForm
           label="我同意並委託設計"

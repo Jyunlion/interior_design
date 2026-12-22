@@ -23,10 +23,13 @@ type DesignFeeAmounts struct {
 
 const installmentRemainderSuffix = "（差額）"
 
+const DesignTermsBlank = "＿＿＿＿"
+
 const DefaultDesignTerms = `1. 本委託只包含上列設計服務，工程施工另外報價與簽約。
 2. 超過包含的修改次數時，會先告知費用再修改。
 3. 預計天數從收到第一期設計費後起算，等候確認的時間不計入。
-4. 需要調整內容時，由設計師提出新版委託單，雙方確認後再進行。`
+4. 需要調整內容時，由設計師提出新版委託單，雙方確認後再進行。
+5. 如果中途停止委託，已完成的部分怎麼計費、圖面怎麼交付：` + DesignTermsBlank
 
 var DefaultDesignInstallments = []MilestoneTemplate{
 	{Name: "設計簽約", Percent: 30},

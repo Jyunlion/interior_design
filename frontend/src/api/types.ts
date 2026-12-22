@@ -717,6 +717,8 @@ export type ShareView = {
   meeting?: MeetingNote
   proposal?: ShareProposal
   designAgreement?: ShareDesignAgreement
+  separateDesignFee?: { version: number; total: number }
+  questions?: ShareQuestions
   crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
@@ -1387,7 +1389,12 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
+  sourceKind?: 'quote' | 'design_agreement'
+  sourceId?: number
+  sourceToken?: string
 }
+
+export type ShareQuestions = { canAsk: boolean; items: ClientRequest[] }
 
 export type SettlementPayment = {
   name: string
@@ -2671,10 +2678,13 @@ export type Proposal = {
   comment: string
   superseded: boolean
   options: ProposalOption[]
+  revision?: ProposalRevision
   shareToken?: string
   lastRemindedAt?: string
   remindCount?: number
 }
+
+export type ProposalRevision = { number: number; included: number; billed?: number; extra?: ExtraRevision }
 
 export type ShareProposal = Proposal & { latestVersion: number; latestToken?: string }
 
