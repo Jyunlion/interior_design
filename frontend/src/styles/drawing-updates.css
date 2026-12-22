@@ -113,3 +113,11 @@
 .drawing-crews__crew > .share-actions {
   margin-top: 8px;
 }
+
+.drawing-crews > p {
+  margin: 0;
+}
+
+[id^='document-'] {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

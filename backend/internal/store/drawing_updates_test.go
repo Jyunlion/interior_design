@@ -85,6 +85,17 @@ func TestUnseenDrawingsRemindOnlyWhileTheCrewIsNearOrWorking(t *testing.T) {
 	}
 }
 
+func TestUnseenDrawingsListTheCrewAlreadyWorkingFirst(t *testing.T) {
+	t.Parallel()
+	unseen := unseenDrawings([]CrewDrawingStatus{
+		{GroupID: 1, AssignmentID: 5, State: DrawingWaiting, StartsOn: "2026-12-24", endsOn: "2026-12-26"},
+		{GroupID: 2, AssignmentID: 6, State: DrawingWaiting, StartsOn: "2026-12-20", endsOn: "2026-12-26"},
+	}, "2026-12-22")
+	if len(unseen) != 2 || unseen[0].AssignmentID != 6 {
+		t.Fatalf("unseen = %+v", unseen)
+	}
+}
+
 func TestRetaggingADrawingMovesTheCheckToTheRightTrades(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct{ affects, before, after, want []string }{

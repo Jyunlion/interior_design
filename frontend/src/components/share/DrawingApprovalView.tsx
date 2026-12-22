@@ -32,17 +32,14 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
           </p>
         )}
         {document.previousApproval && (
-          <p className="muted">
-            {previousApprovalText(document.previousApproval)}
+          <div className="row">
+            <span className="muted">{previousApprovalText(document.previousApproval)}</span>
             {document.previousApproval.shareToken && (
-              <>
-                {'　'}
-                <a href={shareUrl(document.previousApproval.shareToken)} target="_blank" rel="noreferrer">
-                  看上次簽的圖
-                </a>
-              </>
+              <a className="button button--secondary button--small" href={shareUrl(document.previousApproval.shareToken)} target="_blank" rel="noreferrer">
+                看上次簽的圖
+              </a>
             )}
-          </p>
+          </div>
         )}
         {isImage ? (
           <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">

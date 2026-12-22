@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -240,6 +241,7 @@ func unseenDrawings(statuses []CrewDrawingStatus, today string) []UnseenDrawing 
 				Trade: status.Trade, CrewName: status.CrewName, StartsOn: status.StartsOn})
 		}
 	}
+	slices.SortStableFunc(unseen, func(a, b UnseenDrawing) int { return strings.Compare(a.StartsOn, b.StartsOn) })
 	return unseen
 }
 
