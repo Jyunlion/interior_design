@@ -1,0 +1,19 @@
+.crew-drawings__heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.crew-drawings__others > summary {
+  min-height: 48px;
+}
+
+.crew-drawings__others > summary::after {
+  content: "▾";
+  margin-left: 6px;
+  color: var(--primary);
+  font-size: 1.25rem;
+}
+
+.crew-drawings__others[open] > summary::after {
+  content: "▴";
+}

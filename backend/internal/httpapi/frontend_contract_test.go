@@ -32,6 +32,7 @@ var frontendInputTypes = map[string]any{
 	"CrewClaimBatchRecordInput":  store.CrewClaimBatchRecordInput{},
 	"SelectionInput":             store.SelectionInput{},
 	"SelectionTradeInput":        store.SelectionTradeInput{},
+	"DocumentTradesInput":        store.DocumentTradesInput{},
 	"ExpenseInput":               store.ExpenseInput{},
 	"AdvanceBillInput":           store.AdvanceBillInput{},
 	"CrewAssignmentInput":        store.CrewAssignmentInput{},

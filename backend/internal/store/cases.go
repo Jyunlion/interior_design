@@ -94,6 +94,7 @@ type CaseSummary struct {
 	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
 	ClientItemsDue            int `json:"clientItemsDue,omitempty"`
 	DrawingRemindsDue         int `json:"drawingRemindsDue,omitempty"`
+	DrawingRemindsBlocking    int `json:"drawingRemindsBlocking,omitempty"`
 	SelectionRemindsDue       int `json:"selectionRemindsDue,omitempty"`
 	FeedbackDue               int `json:"feedbackDue,omitempty"`
 	InvoiceReady              int `json:"invoiceReady,omitempty"`
@@ -110,6 +111,7 @@ type CaseSummary struct {
 	DelayRisks    []DelayRisk     `json:"delayRisks,omitempty"`
 	CrewReadiness []CrewReadiness `json:"crewReadiness,omitempty"`
 
+	DrawingRemindsDueIDs    []int64 `json:"-"`
 	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
 
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`

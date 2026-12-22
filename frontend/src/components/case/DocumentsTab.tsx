@@ -16,8 +16,11 @@ import {
 } from '../../lib/documents.ts'
 import { formatDate, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
+import { openTrades } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
+import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -32,6 +35,7 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
   const [loaded, setLoaded] = useState(false)
   const [target, setTarget] = useState<UploadTarget | null>(null)
   const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
+  const [scheduled, setScheduled] = useState<string[]>([])
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
 
@@ -46,6 +50,13 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    api
+      .listCaseSchedule(caseData.id)
+      .then((assignments) => setScheduled(openTrades(assignments)))
+      .catch(() => setScheduled([]))
+  }, [caseData.id])
 
   useEffect(() => {
     let active = true
@@ -81,6 +92,7 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
         <UploadForm
           caseId={caseData.id}
           target={target}
+          scheduled={scheduled}
           onCancel={() => setTarget(null)}
           onUploaded={() => {
             setTarget(null)
@@ -102,6 +114,7 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
               latest={latest}
               older={older}
               findOpen={findOpen}
+              scheduled={scheduled}
               reviewPanel={
                 reviews &&
                 latest.category === 'drawing' && (
@@ -124,14 +137,17 @@ type RowProps = {
   latest: CaseDocument
   older: CaseDocument[]
   findOpen: FindOpen
+  scheduled: string[]
   reviewPanel: ReactNode
   onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => void
 }
 
-function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
+  const [editingTrades, setEditingTrades] = useState(false)
+  const trades = latest.trades ?? []
   const [error, setError] = useState('')
 
   async function handleLink() {
@@ -155,6 +171,7 @@ function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged
         {categoryLabel(latest.category)}・{formatDate(latest.createdAt)}・{formatFileSize(latest.size)}
         {latest.clientVisible ? '・業主看得到' : '・僅自己'}
       </span>
+      {trades.length > 0 && <span className="muted">給{trades.join('、')}看</span>}
       {latest.note && <p className="pre-wrap">{latest.note}</p>}
       <ErrorText message={error} />
       <div className="button-row">
@@ -169,7 +186,23 @@ function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged
             傳檔案連結
           </button>
         )}
+        {latest.category === 'drawing' && !editingTrades && (
+          <button type="button" className="button button--secondary button--small" onClick={() => setEditingTrades(true)}>
+            {trades.length > 0 ? '改工種' : '標工種'}
+          </button>
+        )}
       </div>
+      {editingTrades && (
+        <TradesEditor
+          document={latest}
+          scheduled={scheduled}
+          onClose={() => setEditingTrades(false)}
+          onSaved={() => {
+            setEditingTrades(false)
+            onChanged()
+          }}
+        />
+      )}
       {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
       {reviewPanel}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
@@ -196,6 +229,42 @@ function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged
         </ul>
       </details>
     </li>
+  )
+}
+
+type TradesEditorProps = { document: CaseDocument; scheduled: string[]; onClose: () => void; onSaved: () => void }
+
+function TradesEditor({ document, scheduled, onClose, onSaved }: TradesEditorProps) {
+  const saved = document.trades ?? []
+  const [tags, setTags] = useState(() => tagsFrom(saved))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api.setDocumentTrades(document.id, { trades: tradesOf(tags) })
+      onSaved()
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack" onSubmit={handleSubmit}>
+      <DrawingTradesField value={tags} known={[...scheduled, ...saved]} onChange={setTags} />
+      <ErrorText message={error} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          儲存工種
+        </button>
+      </div>
+    </form>
   )
 }
 
@@ -282,19 +351,22 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
 type FormProps = {
   caseId: number
   target: UploadTarget
+  scheduled: string[]
   onCancel: () => void
   onUploaded: () => void
 }
 
-function UploadForm({ caseId, target, onCancel, onUploaded }: FormProps) {
+function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormProps) {
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState(target.title)
   const [category, setCategory] = useState<DocumentCategory>(target.category)
   const [clientVisible, setClientVisible] = useState(target.clientVisible)
   const [note, setNote] = useState('')
+  const [tags, setTags] = useState(() => tagsFrom())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const newVersion = target.groupId !== undefined
+  const taggable = !newVersion && category === 'drawing'
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -303,7 +375,7 @@ function UploadForm({ caseId, target, onCancel, onUploaded }: FormProps) {
     }
     setBusy(true)
     try {
-      await api.uploadDocument(caseId, file, { title: title.trim(), category, note: note.trim(), groupId: target.groupId, clientVisible })
+      await api.uploadDocument(caseId, file, { title: title.trim(), category, note: note.trim(), groupId: target.groupId, clientVisible, trades: taggable ? tradesOf(tags) : [] })
       onUploaded()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -345,6 +417,7 @@ function UploadForm({ caseId, target, onCancel, onUploaded }: FormProps) {
               ))}
             </select>
           </label>
+          {taggable && <DrawingTradesField value={tags} known={scheduled} onChange={setTags} />}
         </>
       )}
       <label className="field">

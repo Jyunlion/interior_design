@@ -174,13 +174,19 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selections, err := a.store.CrewSelectionCount(r.Context(), assignment.CaseID, assignment.Trade)
-	respond(w, http.StatusOK, crewLinkResponse{Token: token, Selections: selections, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(work.Items)}}, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	drawings, err := a.store.CrewDrawingTitles(r.Context(), assignment.CaseID, assignment.Trade)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, Selections: selections, Drawings: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(work.Items)}}, err)
 }
 
 type crewLinkResponse struct {
 	Token      string                   `json:"token"`
 	Work       crewMessageWork          `json:"work"`
 	Selections store.CrewSelectionCount `json:"selections"`
+	Drawings   []string                 `json:"drawings"`
 }
 
 type crewMessageWork struct {

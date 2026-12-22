@@ -15,6 +15,7 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 		"POST /api/cases/{id}/documents": a.uploadDocument,
 		"GET /api/documents/{id}/file":   a.getDocumentFile,
 		"DELETE /api/documents/{id}":     a.deleteDocument,
+		"PUT /api/documents/{id}/trades": a.setDocumentTrades,
 		"POST /api/documents/{id}/link":  a.documentLink,
 
 		"POST /api/documents/{id}/approval":          a.requestDocumentApproval,
@@ -56,6 +57,7 @@ func (a *api) uploadDocument(w http.ResponseWriter, r *http.Request) {
 		GroupID:       groupID,
 		ClientVisible: r.FormValue("clientVisible") != "false",
 		ContentType:   header.Header.Get("Content-Type"),
+		Trades:        r.MultipartForm.Value["trades"],
 	}
 	document, err := a.store.SaveDocument(r.Context(), id, input, file)
 	respond(w, http.StatusCreated, document, err)
@@ -84,6 +86,19 @@ func (a *api) deleteDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) setDocumentTrades(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.DocumentTradesInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	document, err := a.store.SetDocumentTrades(r.Context(), id, input)
+	respond(w, http.StatusOK, document, err)
 }
 
 func (a *api) documentLink(w http.ResponseWriter, r *http.Request) {
