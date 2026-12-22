@@ -3,9 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -79,8 +77,6 @@ func TestPeerLinkShowsTheWholeCaseWithoutClientLinks(t *testing.T) {
 	peer.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", token, otherPhoto.ID), nil, http.StatusNotFound, nil)
 }
 
-var shareWriteRoute = regexp.MustCompile(`"(POST|PUT|PATCH|DELETE) (/api/share/\{token\}[^"]*)"`)
-
 func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
@@ -88,29 +84,10 @@ func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
 	caseID := tc.newCase("林宅")
 	token := tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK)
 
-	sources := os.DirFS(".")
-	files, err := fs.Glob(sources, "*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	routes := 0
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		source, err := fs.ReadFile(sources, file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, match := range shareWriteRoute.FindAllStringSubmatch(string(source), -1) {
-			routes++
-			path := strings.ReplaceAll(match[2], "{token}", token)
-			path = regexp.MustCompile(`\{[a-z]+\}`).ReplaceAllString(path, "1")
-			tc.anonymous().do(match[1], path, map[string]string{"name": "同業"}, http.StatusForbidden, nil)
-		}
-	}
-	if routes < 10 {
-		t.Fatalf("found only %d share write routes", routes)
+	idPlaceholder := regexp.MustCompile(`\{[a-z]+\}`)
+	for _, route := range shareWriteRoutes(t) {
+		path := strings.ReplaceAll(route.path, "{token}", token)
+		tc.anonymous().do(route.method, idPlaceholder.ReplaceAllString(path, "1"), map[string]string{"name": "同業"}, http.StatusForbidden, nil)
 	}
 }
 

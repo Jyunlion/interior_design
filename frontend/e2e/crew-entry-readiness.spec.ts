@@ -1,0 +1,67 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+test('designer sees days ahead what a tiler still lacks, chases it from the schedule, and the list clears as things arrive', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 進場檢查 ${suffix}`
+  const otherCase = `E2E 進場檢查二 ${suffix}`
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '簡小姐' })
+  const other = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: otherCase })
+  const tiler = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/schedule`, { trade: '泥作', crewName: '阿泥', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5), agreedPay: 60000 })
+  await apiCall(page, 'POST', `/cases/${other.id}/schedule`, { trade: '油漆', startsOn: taipeiDaysFromToday(5), endsOn: taipeiDaysFromToday(6) })
+  await apiCall(page, 'POST', `/cases/${created.id}/selections`, { location: '浴室', item: '壁磚', spec: '30x60 灰', note: '', trade: '泥作工程', photoIds: [] })
+  await apiCall(page, 'POST', `/cases/${other.id}/selections`, { location: '客廳', item: '乳膠漆', spec: '白', note: '', trade: '油漆', photoIds: [] })
+  const order = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/material-orders`, {
+    item: '地磚', vendor: '大同建材', note: '', trade: '泥作', orderedOn: taipeiDaysFromToday(-1), expectedOn: taipeiDaysFromToday(4),
+  })
+  const gaps = page.locator(`#schedule-${tiler.id}`).getByRole('region', { name: '泥作進場前還缺' })
+
+  await test.step('home has one row for both cases and filters to them', async () => {
+    await page.goto('/')
+    const today = page.getByRole('region', { name: '今天要做的事' })
+    await expect(today.getByText(/進場前還缺東西/)).toHaveCount(1)
+    await today.getByRole('button', { name: /^進場前還缺東西 \d+ 案/ }).click()
+    await expect(page.getByRole('link', { name: new RegExp(caseName) })).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(otherCase) })).toBeVisible()
+  })
+
+  await test.step('the schedule row names what is missing and offers the message that settles it', async () => {
+    await page.goto(`/cases/${created.id}?tab=schedule#schedule-${tiler.id}`)
+    await expect(gaps.getByText('進場前還缺 3 項')).toBeVisible()
+    await expect(gaps.getByText('1 項選材還沒傳給業主確認：浴室 壁磚')).toBeVisible()
+    await gaps.getByRole('button', { name: /^LINE 問廠商：地磚/ }).click()
+    await expect(gaps.getByText('問廠商什麼時候到')).toBeVisible()
+    await expect(gaps.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('大同建材您好')))
+    await expect(gaps.getByRole('button', { name: '傳給師傅' })).toBeVisible()
+  })
+
+  await test.step('the client confirms the selection from the link sent there', async () => {
+    await gaps.getByRole('button', { name: /^LINE 傳給業主：/ }).click()
+    const link = await gaps.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    const { client, clientPage, clientFailures } = await openClient(browser)
+    await clientPage.goto(link ?? '')
+    await clientPage.getByLabel(/姓名|名字/).first().fill('簡小姐')
+    await clientPage.getByRole('button', { name: /確認/ }).last().click()
+    await expect(clientPage.getByText(/已確認/).first()).toBeVisible()
+    expect(clientFailures).toEqual([])
+    await client.close()
+  })
+
+  await test.step('arrived tiles and a confirmed crew leave nothing on the row', async () => {
+    await apiCall(page, 'POST', `/material-orders/${order.id}/arrived`)
+    await page.reload()
+    await expect(gaps.getByText('進場前還缺 1 項')).toBeVisible()
+    await gaps.getByRole('button', { name: '傳給師傅' }).click()
+    const crewLink = await page.locator(`#schedule-${tiler.id}`).getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
+    const token = (crewLink ?? '').split('/s/')[1]
+    await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '阿泥' })
+    await page.reload()
+    await expect(page.locator(`#schedule-${tiler.id}`)).toBeVisible()
+    await expect(gaps).toHaveCount(0)
+  })
+
+  expect(failures).toEqual([])
+})

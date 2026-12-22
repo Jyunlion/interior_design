@@ -331,11 +331,11 @@ func countMaterialOrderWarnings(orders []MaterialOrder) map[int64]materialOrderC
 	return counts
 }
 
-func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, cases []CaseWithSummary) error {
+func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, cases []CaseWithSummary) (byCase[MaterialOrder], error) {
 	where, args := scope.filter("mo.case_id")
-	orders, err := s.queryMaterialOrders(ctx, where+` AND mo.arrived_on = '' AND mo.expected_on <> ''`, args...)
+	orders, err := s.queryMaterialOrders(ctx, where+` AND mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '')`, args...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	counts := countMaterialOrderWarnings(orders)
 	for i := range cases {
@@ -346,7 +346,7 @@ func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, 
 		cases[i].Summary.MaterialOrdersOverdue = entry.overdue
 		cases[i].Summary.MaterialOrdersLate = entry.late
 	}
-	return nil
+	return groupByCase(orders, func(order MaterialOrder) int64 { return order.CaseID }), nil
 }
 
 func (s *Store) CrewMaterialOrders(ctx context.Context, caseID int64, trade, crewStartsOn string) ([]MaterialOrder, error) {

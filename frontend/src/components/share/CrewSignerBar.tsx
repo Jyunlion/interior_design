@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { crewSignerInputId, useSignerField } from '../../lib/signerName.ts'
+import { crewSignerInputId, maxSignerNameLength, useSignerField } from '../../lib/signerName.ts'
 
 function CrewSignerBar() {
   const field = useSignerField()
@@ -28,7 +28,7 @@ function CrewSignerBar() {
     <form className="crew-signer crew-signer--editing no-print" onSubmit={handleSubmit} aria-label="署名">
       <label className="field">
         <span>您的姓名（回報時會署這個名字）</span>
-        <input id={crewSignerInputId} className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} autoComplete="name" />
+        <input id={crewSignerInputId} className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
       </label>
       <button type="submit" className="button button--secondary" disabled={!field.name.trim()}>
         好

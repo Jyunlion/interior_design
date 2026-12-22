@@ -1,0 +1,241 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+const (
+	CrewReadinessWithinDays    = 7
+	materialDueBeforeCrewDays  = 1
+	precedingTradeWithinDays   = 30
+	upcomingIssueSnippetLength = 30
+)
+
+type ReadinessGapKind string
+
+const (
+	GapSelections ReadinessGapKind = "selections"
+	GapMaterial   ReadinessGapKind = "material"
+	GapDrawing    ReadinessGapKind = "drawing"
+	GapRework     ReadinessGapKind = "rework"
+	GapUnreported ReadinessGapKind = "unreported"
+	GapIssue      ReadinessGapKind = "issue"
+	GapCrew       ReadinessGapKind = "crew"
+)
+
+type ReadinessGap struct {
+	Kind  ReadinessGapKind `json:"kind"`
+	ID    int64            `json:"id,omitempty"`
+	Trade string           `json:"trade,omitempty"`
+	Names []string         `json:"names,omitempty"`
+	DueOn string           `json:"dueOn,omitempty"`
+	Sent  bool             `json:"sent,omitempty"`
+}
+
+type CrewReadiness struct {
+	AssignmentID int64          `json:"assignmentId"`
+	Trade        string         `json:"trade"`
+	CrewName     string         `json:"crewName,omitempty"`
+	StartsOn     string         `json:"startsOn"`
+	Gaps         []ReadinessGap `json:"gaps"`
+}
+
+type upcomingWork struct {
+	Crews          []upcomingWorkCrew  `json:"crews"`
+	Selections     []upcomingSelection `json:"selections"`
+	SelectionsSent bool                `json:"selectionsSent"`
+	Drawings       []upcomingDrawing   `json:"drawings"`
+	Issues         []upcomingIssue     `json:"issues"`
+}
+
+type upcomingWorkCrew struct {
+	ID         int64  `json:"id"`
+	Trade      string `json:"trade"`
+	CrewName   string `json:"crewName"`
+	StartsOn   string `json:"startsOn"`
+	EndsOn     string `json:"endsOn"`
+	Confirmed  bool   `json:"confirmed"`
+	ReworkOpen bool   `json:"reworkOpen"`
+	Linked     bool   `json:"linked"`
+}
+
+type upcomingSelection struct {
+	Location string `json:"location"`
+	Item     string `json:"item"`
+	Trade    string `json:"trade"`
+}
+
+type upcomingDrawing struct {
+	ID      int64  `json:"id"`
+	Title   string `json:"title"`
+	Version int64  `json:"version"`
+}
+
+type upcomingIssue struct {
+	ID          int64  `json:"id"`
+	Trade       string `json:"trade"`
+	StartsOn    string `json:"startsOn"`
+	Description string `json:"description"`
+}
+
+const upcomingWorkColumn = `
+	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
+		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.starts_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
+		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ka.starts_on, 'endsOn', ka.ends_on,
+				'confirmed', ka.confirmed_at IS NOT NULL, 'reworkOpen', ka.done_at IS NOT NULL,
+				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
+				ORDER BY ka.starts_on, ka.ends_on, ka.id)
+			FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
+				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
+		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade) ORDER BY s.id)
+			FROM material_selections s WHERE s.case_id = cases.id AND s.status = ? AND s.trade <> ''),
+		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL),
+		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version) ORDER BY da.requested_at, d.id)
+			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
+			WHERE d.case_id = cases.id AND da.confirmed_at IS NULL
+				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
+				AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL)),
+		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ka.starts_on, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
+			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
+			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting))
+	END`
+
+func upcomingWorkArgs(today string) []any {
+	until := shiftDate(today, CrewReadinessWithinDays)
+	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays), SelectionDraft, ShareSelections, ShareDrawingApproval,
+		upcomingIssueSnippetLength, CrewIssueOpen}
+}
+
+func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
+	if !raw.Valid || raw.String == "" {
+		return nil, nil
+	}
+	work := &upcomingWork{}
+	if err := json.Unmarshal([]byte(raw.String), work); err != nil {
+		return nil, fmt.Errorf("decode upcoming crew work: %w", err)
+	}
+	return work, nil
+}
+
+func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today string) {
+	for i := range cases {
+		if cases[i].upcoming == nil {
+			continue
+		}
+		orders := openOrders[cases[i].ID]
+		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today)
+		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(cases[i].Summary.CrewReadiness, orders)
+	}
+}
+
+func crewReadiness(work upcomingWork, orders []MaterialOrder, today string) []CrewReadiness {
+	until := shiftDate(today, CrewReadinessWithinDays)
+	readiness := []CrewReadiness{}
+	for _, crew := range work.Crews {
+		if crew.ReworkOpen || crew.StartsOn < today || crew.StartsOn > until {
+			continue
+		}
+		gaps := []ReadinessGap{}
+		gaps = append(gaps, selectionGaps(crew, work)...)
+		gaps = append(gaps, materialGaps(crew, orders, today)...)
+		gaps = append(gaps, drawingGaps(work.Drawings)...)
+		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
+		gaps = append(gaps, issueGaps(crew, work.Issues)...)
+		if !crew.Confirmed {
+			gaps = append(gaps, ReadinessGap{Kind: GapCrew, Sent: crew.Linked})
+		}
+		if len(gaps) > 0 {
+			readiness = append(readiness, CrewReadiness{AssignmentID: crew.ID, Trade: crew.Trade, CrewName: crew.CrewName, StartsOn: crew.StartsOn, Gaps: gaps})
+		}
+	}
+	return readiness
+}
+
+func selectionGaps(crew upcomingWorkCrew, work upcomingWork) []ReadinessGap {
+	names := []string{}
+	seen := map[selectionPlace]bool{}
+	for _, selection := range work.Selections {
+		place := selectionPlace{location: selection.Location, item: selection.Item}
+		if seen[place] || !domain.SameTrade(selection.Trade, crew.Trade) {
+			continue
+		}
+		seen[place] = true
+		names = append(names, strings.TrimSpace(selection.Location+" "+selection.Item))
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return []ReadinessGap{{Kind: GapSelections, Names: names, Sent: work.SelectionsSent}}
+}
+
+func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {
+	gaps := []ReadinessGap{}
+	for _, order := range orders {
+		if domain.SameTrade(order.Trade, crew.Trade) && materialMayMissCrew(order.ExpectedOn, crew.StartsOn, today) {
+			gaps = append(gaps, ReadinessGap{Kind: GapMaterial, ID: order.ID, Names: []string{order.Item}, DueOn: order.ExpectedOn})
+		}
+	}
+	return gaps
+}
+
+func materialMayMissCrew(expectedOn, startsOn, today string) bool {
+	return expectedOn < today || expectedOn > startsOn || startsOn <= shiftDate(today, materialDueBeforeCrewDays)
+}
+
+func drawingGaps(drawings []upcomingDrawing) []ReadinessGap {
+	gaps := []ReadinessGap{}
+	for _, drawing := range drawings {
+		gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version)}})
+	}
+	return gaps
+}
+
+func precedingTradeGaps(crew upcomingWorkCrew, crews []upcomingWorkCrew, today string) []ReadinessGap {
+	gaps := []ReadinessGap{}
+	reportedSince := shiftDate(today, -overdueCrewReportDays)
+	for _, other := range crews {
+		if other.ID == crew.ID || other.StartsOn >= crew.StartsOn {
+			continue
+		}
+		switch {
+		case other.ReworkOpen:
+			gaps = append(gaps, ReadinessGap{Kind: GapRework, ID: other.ID, Trade: other.Trade})
+		case other.Linked && other.EndsOn < today && other.EndsOn >= reportedSince:
+			gaps = append(gaps, ReadinessGap{Kind: GapUnreported, ID: other.ID, Trade: other.Trade, DueOn: other.EndsOn})
+		}
+	}
+	return gaps
+}
+
+func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
+	gaps := []ReadinessGap{}
+	for _, issue := range issues {
+		if issue.StartsOn <= crew.StartsOn {
+			gaps = append(gaps, ReadinessGap{Kind: GapIssue, ID: issue.ID, Trade: issue.Trade, Names: []string{issue.Description}})
+		}
+	}
+	return gaps
+}
+
+func countBlockingWarnings(readiness []CrewReadiness, orders []MaterialOrder) int {
+	blocking := map[int64]bool{}
+	for _, crew := range readiness {
+		for _, gap := range crew.Gaps {
+			if gap.Kind == GapMaterial {
+				blocking[gap.ID] = true
+			}
+		}
+	}
+	count := 0
+	for _, order := range orders {
+		if blocking[order.ID] && len(order.Warnings) > 0 {
+			count++
+		}
+	}
+	return count
+}

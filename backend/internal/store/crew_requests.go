@@ -64,12 +64,12 @@ const crewRequestColumns = `r.id, r.case_id, r.crew_assignment_id, a.trade, a.cr
 const crewRequestFrom = ` FROM crew_requests r JOIN crew_assignments a ON a.id = r.crew_assignment_id`
 
 func (s *Store) normalizedCrewRequest(input CrewRequestInput) (CrewRequestInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxCrewNameRunes)
 	input.Item = strings.Join(strings.Fields(input.Item), " ")
 	input.Quantity = strings.TrimSpace(input.Quantity)
 	input.NeededOn = strings.TrimSpace(input.NeededOn)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Item == "" {
 		return input, fmt.Errorf("%w: item is required", ErrInvalid)

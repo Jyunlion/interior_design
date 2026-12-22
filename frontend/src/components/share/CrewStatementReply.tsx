@@ -3,6 +3,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { CrewStatementReplyStatus, CrewStatementShare } from '../../api/types.ts'
 import { replyTotals } from '../../lib/crewStatementReply.ts'
 import { formatMoney, formatShortDateTime } from '../../lib/format.ts'
+import { maxSignerNameLength } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 
 const maxNoteLength = 300
@@ -91,7 +92,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           )}
           <label className="field">
             <span>您的姓名</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
           </label>
           <ErrorText message={error} />
           <div className="button-row button-row--split">

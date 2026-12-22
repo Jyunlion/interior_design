@@ -233,10 +233,10 @@ func (s *Store) SavePunchFixPhoto(ctx context.Context, scope PunchScope, id int6
 }
 
 func (input PunchFixInput) normalized() (PunchFixInput, error) {
-	input.Name = strings.TrimSpace(input.Name)
 	input.Note = strings.TrimSpace(input.Note)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if utf8.RuneCountInString(input.Note) > maxPunchFixNoteRune {
 		return input, fmt.Errorf("%w: note is too long", ErrInvalid)
@@ -270,7 +270,7 @@ func (s *Store) ReportPunchFix(ctx context.Context, scope PunchScope, id int64, 
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE punch_items SET fix_reported_at = ?, fix_reported_by = ?, fix_note = ? WHERE id = ?`,
-			now, truncateRunes(input.Name, maxCrewNameRunes), input.Note, id); err != nil {
+			now, input.Name, input.Note, id); err != nil {
 			return fmt.Errorf("report punch fix: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)

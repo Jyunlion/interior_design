@@ -368,12 +368,12 @@ func (s *Store) DeleteCrewAssignment(ctx context.Context, id int64) error {
 }
 
 func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requester) (CrewAssignment, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return CrewAssignment{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), truncateRunes(name, 40), id)
+		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), name, id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("confirm crew assignment: %w", err)
 	}
@@ -452,12 +452,13 @@ type CrewDoneInput struct {
 }
 
 func (input CrewDoneInput) normalized() (CrewDoneInput, error) {
-	input.Name = strings.TrimSpace(input.Name)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
+	}
 	input.Note = strings.TrimSpace(input.Note)
 	input.HandoffNote = strings.TrimSpace(input.HandoffNote)
 	switch {
-	case input.Name == "":
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
 	case utf8.RuneCountInString(input.Note) > maxCrewNoteRune:
 		return input, fmt.Errorf("%w: note is too long", ErrInvalid)
 	case utf8.RuneCountInString(input.HandoffNote) > maxCrewNoteRune:
@@ -494,7 +495,7 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 		var caseID int64
 		err = tx.QueryRowContext(ctx,
 			`UPDATE crew_assignments SET done_at = ?, done_by = ?, done_note = ?, done_unfinished = ?, handoff_note = ?, done_confirmed_at = NULL WHERE id = ? RETURNING case_id`,
-			now, truncateRunes(input.Name, 40), input.Note, unfinished, input.HandoffNote, id).Scan(&caseID)
+			now, input.Name, input.Note, unfinished, input.HandoffNote, id).Scan(&caseID)
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}

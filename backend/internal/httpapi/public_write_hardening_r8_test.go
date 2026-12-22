@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -98,16 +97,22 @@ func TestRoundEightShareRoutesAreRedactedInLogs(t *testing.T) {
 	}
 }
 
-func TestDrawingApprovalSignerNameIsCapped(t *testing.T) {
+func TestDrawingApprovalNeverStoresAShortenedSignerName(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
 	signature, _ := signaturePNG(t)
-	var view shareView
-	tc.anonymous().do(http.MethodPost, "/api/share/"+links.drawing+"/confirm", map[string]string{"name": strings.Repeat("王", 500), "signature": signature}, http.StatusOK, &view)
-	if got := view.DrawingApproval.Document.Approval.ConfirmedBy; utf8.RuneCountInString(got) != 41 || !strings.HasSuffix(got, "…") {
-		t.Fatalf("confirmedBy has %d runes", utf8.RuneCountInString(got))
+	client := tc.anonymous()
+	path := "/api/share/" + links.drawing
+	client.do(http.MethodPost, path+"/confirm", map[string]string{"name": strings.Repeat("王", 500), "signature": signature}, http.StatusBadRequest, nil)
+	if approval := client.shareView(links.drawing).DrawingApproval.Document.Approval; approval.ConfirmedAt != nil {
+		t.Fatalf("a refused name still signed the drawing: %+v", approval)
+	}
+	longest := strings.Repeat("王", 40)
+	client.do(http.MethodPost, path+"/confirm", map[string]string{"name": longest, "signature": signature}, http.StatusOK, nil)
+	if got := client.shareView(links.drawing).DrawingApproval.Document.Approval.ConfirmedBy; got != longest {
+		t.Fatalf("confirmedBy = %q", got)
 	}
 }
 
