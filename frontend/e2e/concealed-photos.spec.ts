@@ -40,12 +40,14 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
 
   await test.step('the crew photographs one item and says why the others are missing', async () => {
     const { client, clientPage, clientFailures } = await openClient(browser)
+    await clientPage.setViewportSize({ width: 360, height: 640 })
     await clientPage.goto(crewPath)
+    await expect(clientPage.getByRole('button', { name: '封起來前要拍照 3 項' })).toBeInViewport({ ratio: 1 })
     await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(clientPage.getByText(/確認可以進場/)).toBeVisible()
-    await expect(clientPage.getByText('還差 3 項')).toBeVisible()
+    await expect(clientPage.getByText('還差 3 項', { exact: true })).toBeVisible()
     await clientPage.getByLabel('拍照：防水層與轉角').setInputFiles(photo)
-    await expect(clientPage.getByText('還差 2 項')).toBeVisible()
+    await expect(clientPage.getByText('還差 2 項', { exact: true })).toBeVisible()
     await clientPage.getByRole('button', { name: '做完了，回報完工' }).click()
     await clientPage.getByRole('button', { name: '送出完工回報' }).click()
     const ask = clientPage.getByRole('alertdialog', { name: '確認回報完工' })
@@ -55,6 +57,24 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await expect(clientPage.getByText(/回報完工/).first()).toBeVisible()
     expect(clientFailures).toEqual([])
     await client.close()
+  })
+
+  const { client: tilerContext, clientPage: tilerPage } = await openClient(browser)
+  const holdForTiler = tilerPage.getByRole('region', { name: '先別蓋上去，等設計師通知' })
+
+  await test.step('notifying the tiler and confirming the work first name the missing photos, and the tiler is told to wait', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByRole('button', { name: '確認完工' }).click()
+    const ask = page.getByRole('alertdialog', { name: '照片還沒拍齊' })
+    await expect(ask.getByText('防水還有 2 項沒拍照：管線根部與地排、門檻收邊')).toBeVisible()
+    await ask.getByRole('button', { name: '先不確認' }).click()
+    await page.getByRole('button', { name: '通知下一個工種：泥作' }).click()
+    await ask.getByRole('button', { name: '仍要通知' }).click()
+    const line = await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')
+    expect(decodeURIComponent(line ?? '')).toContain('先別蓋上去，等我通知。防水還沒拍照：管線根部與地排、門檻收邊')
+    const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${tiler.id}/link`)
+    await tilerPage.goto(`/s/${token}`)
+    await expect(holdForTiler.getByText('防水還沒拍照：管線根部與地排、門檻收邊')).toBeVisible()
   })
 
   await test.step('the tiler entry check warns until the designer adds a photo and waives the rest', async () => {
@@ -69,6 +89,10 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await page.getByRole('button', { name: '不用拍：門檻收邊' }).click()
     await expect(page.getByText(/封起來前要拍 2\/2/)).toBeVisible()
     await expect(gaps.getByText(/沒拍/)).toHaveCount(0)
+    await tilerPage.reload()
+    await expect(tilerPage.getByRole('region', { name: '進場資訊' })).toBeVisible()
+    await expect(holdForTiler).toHaveCount(0)
+    await tilerContext.close()
   })
 
   await test.step('the photos are grouped by item, and the client sees them only once they are in a log', async () => {

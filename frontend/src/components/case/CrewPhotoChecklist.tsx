@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { api, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewAssignment, CrewPhotoItem } from '../../api/types.ts'
 import { maxPhotosPerItem, missingPhotoItems, photoListAnchor } from '../../lib/photoLists.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import PhotoUploader from '../PhotoUploader.tsx'
 import '../../styles/crew-photo-list.css'
 
@@ -61,15 +62,15 @@ function ChecklistRow({ caseId, item, run }: RowProps) {
 function CrewPhotoChecklist({ assignment, run }: { assignment: CrewAssignment; run: RunAction }) {
   const items = assignment.photoItems ?? []
   const fold = useRef<HTMLDetailsElement>(null)
-  const { hash } = useLocation()
+  const { hash, key } = useLocation()
   const anchor = photoListAnchor(assignment.id)
 
   useEffect(() => {
     if (hash === `#${anchor}` && fold.current) {
       fold.current.open = true
-      fold.current.scrollIntoView?.({ block: 'start' })
+      return revealWhenSettled(fold.current)
     }
-  }, [hash, anchor])
+  }, [hash, key, anchor])
 
   if (items.length === 0) {
     return null

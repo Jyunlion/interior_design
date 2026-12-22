@@ -886,7 +886,12 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  coverHolds?: CoverHold[]
 }
+
+export type CoverHold = { trade: string; names: string[] }
+
+export type MissingPhotoItem = { id: number; name: string }
 
 export type ShareCrewPhotoItem = {
   id: number
@@ -1212,6 +1217,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   rework?: CrewRework | null
   openPunchItems?: number
   photoItems?: CrewPhotoItem[]
+  coverHolds?: CoverHold[]
   photosMissingReason?: string
 }
 
@@ -1224,6 +1230,9 @@ export type NextTradeNotice = {
   startsOn: string
   doneTrade: string
   doneOn: string
+  doneAssignmentId?: number
+  doneCrewName?: string
+  photosMissing?: MissingPhotoItem[]
 }
 
 export type CaseCrewAssignment = ScheduledCrew & {

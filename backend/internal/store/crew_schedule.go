@@ -51,13 +51,15 @@ type CrewAssignment struct {
 	OpenPunchItems int                    `json:"openPunchItems"`
 	PhotoItems     []CrewPhotoItem        `json:"photoItems"`
 
-	PhotosMissingReason string `json:"photosMissingReason"`
+	PhotosMissingReason string      `json:"photosMissingReason"`
+	CoverHolds          []CoverHold `json:"coverHolds,omitempty"`
 	CrewDoneReview
 	CrewAssignmentInput
 
 	handoffNote     string
 	handoffHiddenAt *time.Time
 	rework          crewReworkScan
+	photosWaiting   []photosWaiting
 }
 
 type CrewHandoff struct {
@@ -73,11 +75,11 @@ const (
 	maxCrewNoteRune      = 500
 )
 
-const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
+var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
 
 const maxScheduleRangeDays = 62
 
@@ -135,12 +137,12 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var payAckedPerDay bool
 	var calendar crewCalendarScan
 	var handoffHiddenAt, doneConfirmedAt sql.NullString
-	var openPunchTrades, photoItems string
+	var openPunchTrades, photoItems, photosWaiting string
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
-		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &openPunchTrades, &photoItems)
+		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &openPunchTrades, &photoItems, &photosWaiting)
 	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)
 	a.DayRate = nullableID(dayRate)
@@ -153,6 +155,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	}
 	if err == nil {
 		a.PhotoItems, err = decodeCrewPhotoItems(photoItems)
+	}
+	if err == nil {
+		a.photosWaiting, err = decodePhotosWaiting(photosWaiting)
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
@@ -190,6 +195,7 @@ func (s *Store) queryCrewAssignments(ctx context.Context, where string, args ...
 		if err != nil {
 			return nil, fmt.Errorf("scan crew assignment: %w", err)
 		}
+		a.setCoverHolds(s.today())
 		assignments = append(assignments, a)
 	}
 	if err := rows.Err(); err != nil {
@@ -255,6 +261,7 @@ func (s *Store) GetCrewAssignment(ctx context.Context, id int64) (CrewAssignment
 	if err != nil {
 		return CrewAssignment{}, notFoundIfNoRows(err)
 	}
+	a.setCoverHolds(s.today())
 	a.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerCrew, id)
 	if err != nil {
 		return a, err
