@@ -87,6 +87,15 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   })
   const { shareToken: estimateToken } = await apiCall<Shared>(page, 'POST', `/estimates/${estimate.id}/send`)
 
+  await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '客廳', text: '大收納櫃', priority: 'must', sourceKey: '' }, { space: '主臥', text: '更衣室', priority: 'want', sourceKey: '' }, { space: '主臥', text: '投影機', priority: 'budget', sourceKey: '' }] })
+  const { shareToken: needsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/needs/share`)
+
+  await test.step('needs list', async () => {
+    await designer.open('需求清單', `/cases/${caseId}/needs`)
+    await page.getByRole('button', { name: /大收納櫃/ }).click()
+    await designer.check('需求清單展開一項')
+  })
+
   await test.step('designer pages', async () => {
     await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('首頁', '/')
@@ -117,6 +126,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('變更單分享頁', orderToken)
     await openShared('設計委託單分享頁', agreementToken)
     await openShared('概算分享頁', estimateToken)
+    await openShared('需求清單分享頁', needsToken)
+    await clientPage.getByRole('button', { name: '＋ 補上沒列到的需求' }).click()
+    await shared.check('需求清單補充')
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')

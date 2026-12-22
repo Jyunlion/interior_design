@@ -13,6 +13,7 @@ import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clie
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
@@ -35,6 +36,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return `/cases/${caseId}?tab=meetings`
     case 'proposal':
       return `/proposals/${todo.targetId}`
+    case 'needs':
+      return needsPath(caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`
     case 'acceptance':

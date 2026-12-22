@@ -28,6 +28,7 @@ const (
 	todoProposal    clientTodoKind = "proposal"
 
 	todoDesignAgreement clientTodoKind = "design_agreement"
+	todoNeeds           clientTodoKind = "needs"
 )
 
 type clientTodo struct {
@@ -74,6 +75,7 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources *clientTodo
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
+	sources.NeedsShare = shares.NeedsShare
 	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
@@ -142,7 +144,8 @@ func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 }
 
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
-	todos := append(designAgreementTodos(today, sources.DesignAgreements), proposalTodos(sources.Proposals)...)
+	todos := append(designAgreementTodos(today, sources.DesignAgreements), needsTodo(sources)...)
+	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]

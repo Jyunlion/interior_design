@@ -94,6 +94,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
+import { confirmNeedsInput, needInput, needsInput, needStatusInput } from './inputs.ts'
+import type { ConfirmNeedsInput, NeedInput, NeedList, NeedStatusInput } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
@@ -977,6 +979,18 @@ export const estimatesApi = {
   remove: (id: number) => request<void>('DELETE', `/estimates/${id}`),
   send: (id: number) => request<Estimate>('POST', `/estimates/${id}/send`),
   withdraw: (id: number) => request<Estimate>('POST', `/estimates/${id}/withdraw`),
+}
+
+export const needsApi = {
+  list: (caseId: number) => request<NeedList>('GET', `/cases/${caseId}/needs`),
+  add: (caseId: number, needs: NeedInput[]) => request<NeedList>('POST', `/cases/${caseId}/needs`, needsInput({ needs })),
+  update: (id: number, input: NeedInput) => request<NeedList>('PUT', `/needs/${id}`, needInput(input)),
+  setStatus: (id: number, input: NeedStatusInput) => request<NeedList>('PUT', `/needs/${id}/status`, needStatusInput(input)),
+  remove: (id: number) => request<NeedList>('DELETE', `/needs/${id}`),
+  share: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/share`),
+  markReviewed: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reviewed`),
+  recordReminder: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reminded`),
+  confirm: (token: string, input: ConfirmNeedsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/needs-confirm`, confirmNeedsInput(input)),
 }
 
 export const designStepsApi = {

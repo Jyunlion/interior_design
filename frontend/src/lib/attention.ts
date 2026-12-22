@@ -114,6 +114,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.appointmentRequests) {
     flags.push({ label: `業主想改到場時間 ${summary.appointmentRequests} 個`, tone: 'attention', like: 'clientReplies' })
   }
+  if (summary.needsToReview) {
+    flags.push({ label: `業主補充了需求清單 ${summary.needsToReview} 項`, tone: 'attention', like: 'clientReplies' })
+  }
   if (otherOpenCrewIssues(summary) > 0) {
     flags.push({ label: `師傅回報現場問題 ${otherOpenCrewIssues(summary)} 件`, tone: 'attention', like: 'crewIssues' })
   }
@@ -236,6 +239,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: crewClaimsAnchor, when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
+  { tab: 'proposals', when: (s) => Boolean(s.needsToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },

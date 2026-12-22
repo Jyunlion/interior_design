@@ -87,6 +87,8 @@ const (
 	canaryAgreement     leakCanary = "design agreement terms"
 	canaryManualFee     leakCanary = "manual design fee name"
 	canaryEstimate      leakCanary = "estimate factors"
+	canaryNeed          leakCanary = "need the client asked for"
+	canaryNeedSource    leakCanary = "where the designer imported a need from"
 	canaryEstimateOff   leakCanary = "amount of an estimate group that is not included"
 	canarySelection     leakCanary = "confirmed selection of crew A's trade"
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
@@ -116,7 +118,7 @@ var commonDeniedKeys = []string{
 
 var clientLinkKinds = []store.ShareKind{
 	store.ShareQuote, store.ShareChangeOrder, store.SharePayment, store.ShareProgress, store.ShareAcceptance,
-	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement, store.ShareDrawingApproval, store.ShareHandover, store.ShareProposal, store.ShareDesignAgreement, store.ShareEstimate,
+	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement, store.ShareDrawingApproval, store.ShareHandover, store.ShareProposal, store.ShareDesignAgreement, store.ShareEstimate, store.ShareNeeds,
 }
 
 type shareLeakRule struct {
@@ -135,12 +137,13 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement"}, deniedKeys: append([]string{"changeOrderNumber", "drawingViews", "drawingUpdates"}, clientCrewKeys...)},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement", "needs"}, deniedKeys: append([]string{"needsToReview", "needsReview", "changeOrderNumber", "drawingViews", "drawingUpdates"}, clientCrewKeys...)},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareProposal:        {visible: []leakCanary{canaryClientName, canaryProposal}, tokenKinds: clientLinkKinds, shownKeys: []string{"proposal"}},
 	store.ShareDesignAgreement: {visible: []leakCanary{canaryClientName, canaryAgreement}, tokenKinds: clientLinkKinds, shownKeys: []string{"designAgreement", "questions"}, deniedKeys: []string{"manualFees", "latestId"}},
 	store.ShareEstimate:        {visible: []leakCanary{canaryClientName, canaryEstimate}, tokenKinds: clientLinkKinds, shownKeys: []string{"included", "excluded", "raises", "lowers"}, deniedKeys: []string{"latestId", "lines", "basis", "cases", "source", "caseId"}},
+	store.ShareNeeds:           {visible: []leakCanary{canaryClientName, canaryNeed}, tokenKinds: clientLinkKinds, shownKeys: []string{"needs", "skipReason"}, deniedKeys: []string{"status", "needsReview", "sourceKey", "caseId", "remindedAt"}},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"priceDelta", "clientComment"}, deniedKeys: []string{"changeOrderId", "changeOrderNumber"}},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
@@ -262,6 +265,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCrewCRework: "CREWCREWORKCANARY",
 			canaryProposal:    "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
+			canaryNeed: "NEEDCANARY", canaryNeedSource: "NEEDSOURCECANARY",
 			canaryEstimate: "ESTIMATECANARY", canaryEstimateOff: "7391642",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
 			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY", canaryDesignStep: "DESIGNSTEPCANARY",
@@ -439,6 +443,13 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	estimate := estimateInput(manualLine("水電", 300000, 400000), store.EstimateLine{Name: "冷氣", Low: *canaryAmount(value(canaryEstimateOff)), High: *canaryAmount(value(canaryEstimateOff)), Basis: store.EstimateManual})
 	estimate.Raises = value(canaryEstimate)
 	seed.link(store.ShareEstimate, tc.sentEstimate(caseID, estimate).ShareToken)
+
+	needs := tc.sentNeeds(caseID, store.NeedInput{Space: "客廳", Text: value(canaryNeed), Priority: store.NeedMust, SourceKey: value(canaryNeedSource)}, needInput("主臥", "更衣室", store.NeedWant))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/needs/reminded", caseID), nil, http.StatusOK, nil)
+	tc.confirmNeeds(needs, store.NeedsReply{Added: []store.NeedAddition{{Space: "陽台", Text: "曬衣桿", Priority: store.NeedMust}}}, http.StatusOK)
+	tc.setNeedStatus(tc.needNamed(caseID, "更衣室").ID, store.NeedStatusInput{Status: store.NeedSkipped, Reason: "坪數不夠"}, http.StatusOK)
+	tc.setNeedStatus(tc.needNamed(caseID, value(canaryNeed)).ID, store.NeedStatusInput{Status: store.NeedPlanned}, http.StatusOK)
+	seed.link(store.ShareNeeds, needs)
 
 	seed.proposalPhoto = tc.uploadPhoto(caseID).ID
 	proposal := tc.sentProposal(caseID, store.ProposalInput{Title: "客廳風格", DesignerNote: value(canaryProposalNote), Options: []store.ProposalOptionInput{

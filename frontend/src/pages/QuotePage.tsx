@@ -26,6 +26,7 @@ import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
 import SentDesignCreditNote from '../components/SentDesignCreditNote.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
+import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
@@ -40,6 +41,7 @@ import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpri
 import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
@@ -71,6 +73,7 @@ function QuotePage() {
   const caseHint = quoteCaseHint(useSearchParams()[0].get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
+  const needsGate = useNeedsGate(quote?.caseId ?? 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
@@ -285,6 +288,10 @@ function QuotePage() {
       discount: draft ? (parseMoney(discount) ?? 0) : quote.discount,
       taxRate: draft ? taxRate : (quote.taxRate ?? 0),
     })
+  }
+
+  function guardNeeds() {
+    void needsGate.guard(guardEstimate)
   }
 
   function guardEstimate() {
@@ -587,6 +594,7 @@ function QuotePage() {
       </a>
       {quote.status === 'draft' && dirty && <p className="hint">Excel 只會有已儲存的內容，先按儲存再下載。</p>}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardEstimate} />}
       {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
         <EstimateGateNotice comparison={comparison} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
       )}
@@ -620,7 +628,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={() => void saveChanges()} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardEstimate)}>
+            <button type="button" className="button button--primary" disabled={unitGuard.checking || needsGate.checking} onClick={() => blockUnpriced() || studioGate.guard(guardNeeds)}>
               送給業主確認
             </button>
           </>

@@ -92,6 +92,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   clientRemindsDue: homeSamples.remind,
   openClientRequests: homeSamples.clientReplies,
   appointmentRequests: { appointmentRequests: 1 },
+  needsToReview: { needsToReview: 2 },
   overdueDeposits: { overdueDeposits: 1 },
   depositsMissingRefundDate: { depositsMissingRefundDate: 1 },
   openCrewRequests: { openCrewRequests: 1 },

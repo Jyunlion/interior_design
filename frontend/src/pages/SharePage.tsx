@@ -11,6 +11,7 @@ import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
 import ProposalView from '../components/share/ProposalView.tsx'
 import DesignAgreementView from '../components/share/DesignAgreementView.tsx'
 import EstimateView from '../components/share/EstimateView.tsx'
+import NeedsView from '../components/share/NeedsView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
 import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
@@ -52,6 +53,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   proposal: '設計提案',
   design_agreement: '設計委託單',
   estimate: '裝修概算（不是報價）',
+  needs: '需求清單',
 }
 
 function kindLabel(view: ShareView): string {
@@ -216,6 +218,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
         {view.kind === 'proposal' && view.proposal && <ProposalView key={token} token={token} proposal={view.proposal} onUpdated={setView} />}
         {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
         {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}
+        {view.kind === 'needs' && view.needs && <NeedsView token={token} needs={view.needs} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}

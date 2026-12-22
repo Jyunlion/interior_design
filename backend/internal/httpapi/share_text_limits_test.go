@@ -160,7 +160,10 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selectionsLink)
 	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
 	tc.confirmSelections(caseID, answered.ID)
+	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/needs-confirm", token: needs, ignored: []string{"seen"},
+			input: confirmNeedsRequest{Name: "王小明", NeedsReply: store.NeedsReply{Seen: tc.shareView(needs).Needs.Seen}}},
 		{route: "POST /api/share/{token}/selections/{id}/take-back", token: selectionsLink.Token, id: answered.ID, input: store.SelectionTakeBackInput{Name: "王小明"}},
 		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
 		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},

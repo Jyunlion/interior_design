@@ -56,6 +56,9 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   await apiCall(page, 'PUT', `/estimates/${estimate.id}`, { ...estimateInput, lines: estimateInput.lines.map((line) => ({ ...line, low: line.low * 25, high: line.high * 25 })) })
   const sentEstimate = await apiCall<{ shareToken: string }>(page, 'POST', `/estimates/${estimate.id}/send`)
 
+  await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '客廳', text: '靠窗要放得下 240 公分三人沙發', priority: 'must', sourceKey: '' }, { space: '主臥', text: '更衣室', priority: 'budget', sourceKey: '' }] })
+  const needsShare = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/needs/share`)
+
   await apiCall(page, 'POST', `/cases/${caseId}/design-steps`, { name: '施工圖', dueOn: taipeiDaysFromToday(5), kind: 'drawings', done: false })
   const planned = await apiCall<{ milestones: { id: number }[] }>(page, 'PUT', `/cases/${caseId}/payments`, {
     milestones: [
@@ -74,7 +77,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   const settlement = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/settlement`)
   const peer = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/peer-link`)
 
-  const links = { 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  const links = { 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
   const { client, clientPage } = await openClient(browser)
   await clientPage.route('**/api/share/*', async (route) => {
     const response = await route.fetch()

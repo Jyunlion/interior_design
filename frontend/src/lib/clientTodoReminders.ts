@@ -1,4 +1,4 @@
-import { api } from '../api/client.ts'
+import { api, needsApi } from '../api/client.ts'
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import {
   acceptanceReminderMessage,
@@ -16,12 +16,13 @@ import {
 } from './clientReminders.ts'
 import type { MessageCase } from './clientMessages.ts'
 import { handoverReminderMessage } from './handover.ts'
+import { needsReminderMessage } from './needs.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
 
-const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement']
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'needs']
 
 const expiringKinds: ClientTodoKind[] = ['quote', 'design_agreement']
 
@@ -73,6 +74,8 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
       return drawingApprovalReminderMessage(caseData, todo.title, link)
     case 'proposal':
       return proposalReminderMessage(caseData, todo.title, link)
+    case 'needs':
+      return needsReminderMessage(caseData, link)
     case 'design_agreement':
       return designAgreementReminderMessage(caseData, { total: todo.amount ?? 0, validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
     case 'change_order':
@@ -100,6 +103,9 @@ export async function recordTodoReminder(caseId: number, todo: CaseClientTodo): 
       return api.recordHandoverReminder(caseId)
     case 'proposal':
       return api.recordProposalReminder(todo.targetId)
+    case 'needs':
+      await needsApi.recordReminder(caseId)
+      return { lastRemindedAt: new Date().toISOString(), remindCount: (todo.remindCount ?? 0) + 1 }
     case 'design_agreement':
       return api.recordDesignAgreementReminder(todo.targetId)
     case 'settlement':

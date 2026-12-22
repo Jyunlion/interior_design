@@ -143,6 +143,12 @@ var frontendInputTypes = map[string]any{
 	"CrewDoneConfirmInput":       store.CrewDoneConfirmInput{},
 	"CrewReworkInput":            store.CrewReworkInput{},
 	"CrewReworkDoneInput":        store.CrewReworkDoneInput{},
+	"NeedInput":                  store.NeedInput{},
+	"NeedsInput":                 store.NeedsInput{},
+	"NeedStatusInput":            store.NeedStatusInput{},
+	"NeedNoteInput":              store.NeedNoteInput{},
+	"NeedAdditionInput":          store.NeedAddition{},
+	"ConfirmNeedsInput":          confirmNeedsRequest{},
 	"EstimateInput":              store.EstimateInput{},
 	"EstimateLineInput":          store.EstimateLine{},
 }

@@ -19,11 +19,13 @@ import {
   type ProposalDraft,
 } from '../lib/proposals.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
+import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
 import ProposalBoard from './ProposalBoard.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import ProposalSectionCard from './ProposalSectionCard.tsx'
+import NeedsGateNotice from './NeedsGateNotice.tsx'
 
 type Props = {
   proposal: Proposal
@@ -43,6 +45,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const [preview, setPreview] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const needsGate = useNeedsGate(proposal.caseId)
 
   const save = useCallback((value: ProposalDraft) => api.updateProposal(proposal.id, toProposalInput(value)), [proposal.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
@@ -90,7 +93,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const uploading = draft.options.flatMap((option) => option.sections).reduce((sum, section) => sum + (pending[section.key] ?? 0), 0)
   const active = draft.options.find((option) => option.key === activeKey) ?? draft.options[0]
 
-  async function send() {
+  function checkAndSend() {
     if (uploading > 0) {
       setError(`還有 ${uploading} 張照片沒上傳完，完成後再傳給業主`)
       return
@@ -102,6 +105,10 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
       setError(`「${empty.name || '這個方案'}」還沒有內容，先加照片、配色或說明；用不到就刪除這個方案`)
       return
     }
+    void needsGate.guard(() => void send())
+  }
+
+  async function send() {
     setBusy(true)
     try {
       if (await flush()) {
@@ -231,11 +238,12 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
         </label>
         <ProposalDelete label={draft.title} onDelete={remove} />
       </div>
+      <NeedsGateNotice gate={needsGate} caseId={proposal.caseId} document="提案" from="proposals" onSend={() => void send()} />
       <ActionBar status={autosaveStatusText(saveState)} notice={<ErrorText message={error || saveError} />}>
         <button type="button" className="button button--secondary" onClick={() => setPreview(!preview)}>
           {preview ? '回到編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={busy} onClick={() => void send()}>
+        <button type="button" className="button button--primary" disabled={busy || needsGate.checking} onClick={checkAndSend}>
           傳給業主
         </button>
       </ActionBar>
