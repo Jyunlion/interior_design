@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewSelectionCount, WorkCalendar } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewSelectionCount, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -21,10 +21,11 @@ import { applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, lastPa
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
+import { readinessOf } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { nextWorkingDay, rangeOffDaysText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
 import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
@@ -39,6 +40,7 @@ import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
+import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 
@@ -96,8 +98,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const { hash } = useLocation()
   const loaded = assignments !== null
   useEffect(() => {
-    if (loaded && hash.startsWith('#schedule-')) {
-      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    const target = loaded && hash.startsWith('#schedule-') ? document.getElementById(hash.slice(1)) : null
+    if (target) {
+      return revealWhenSettled(target)
     }
   }, [loaded, hash])
 
@@ -184,6 +187,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
               run={run}
               findOpen={findOpen}
               calendar={caseData.workCalendar}
+              caseData={caseData}
+              readiness={readinessOf(caseData.summary, assignment.id)}
+              onReminded={onChanged}
             />
           ))}
         </ul>
@@ -525,6 +531,9 @@ type RowProps = {
   run: RunAction
   findOpen: FindOpen
   calendar?: WorkCalendar
+  caseData: Case
+  readiness?: CrewReadiness
+  onReminded?: () => void
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -563,7 +572,7 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calendar }: RowProps) {
+function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -572,6 +581,17 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const [withPay, setWithPay] = useState(false)
   const status = crewStatus(assignment, findOpen, past)
+  const askedInReadiness = Boolean(readiness?.gaps.some((gap) => gap.kind === 'crew'))
+  const canSendToCrew = !past && !linkToken && !reply
+
+  function sendToCrew() {
+    void run(async () => {
+      const link = await api.crewAssignmentLink(assignment.id)
+      setLinkWork(link.work.items)
+      setLinkSelections(link.selections)
+      setLinkToken(link.token)
+    })
+  }
 
   if (editing) {
     return (
@@ -606,6 +626,15 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
         </span>
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
+      {readiness && (
+        <CrewReadinessGaps
+          caseData={caseData}
+          readiness={readiness}
+          crewStatus={status}
+          onSendToCrew={canSendToCrew ? sendToCrew : undefined}
+          onChanged={onReminded}
+        />
+      )}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay
@@ -618,7 +647,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
       )}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={setReply} />}
-      {status && <p className={statusClass(assignment, past)}>{status}</p>}
+      {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
         title="完工回報"
@@ -637,16 +666,8 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
       <CrewHandoffReview assignment={assignment} run={run} />
       <CrewDoneReview assignment={assignment} run={run} />
       <div className="button-row">
-        {!past && !linkToken && !reply && (
-          <button
-            type="button"
-            className="button button--line button--small"
-            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => {
-                setLinkWork(link.work.items)
-                setLinkSelections(link.selections)
-                setLinkToken(link.token)
-              }))}
-          >
+        {canSendToCrew && !askedInReadiness && (
+          <button type="button" className="button button--line button--small" onClick={sendToCrew}>
             傳給師傅
           </button>
         )}
