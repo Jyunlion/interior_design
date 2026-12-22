@@ -32,7 +32,7 @@ type remindsDue struct {
 	drawings                   []int64
 }
 
-func withoutBlocked(todos []clientTodo, summary store.CaseSummary) []clientTodo {
+func withoutBlocked(todos []clientTodo, summary *store.CaseSummary) []clientTodo {
 	blocked := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0 || len(summary.OutdatedCreditQuotes) > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0}
 	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return blocked[todo.Kind] })
 }

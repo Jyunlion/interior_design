@@ -60,61 +60,41 @@ type clientTodo struct {
 
 type clientTodoSources = store.ClientTodoSources
 
-func (a *api) clientTodos(ctx context.Context, caseID int64, sources *clientTodoSources) ([]clientTodo, error) {
-	var err error
-	if sources.Quotes == nil {
-		if sources.Quotes, err = a.store.ListQuotes(ctx, caseID); err != nil {
-			return nil, err
-		}
+func (a *api) clientTodoReads(caseID int64, sources *clientTodoSources) []viewRead {
+	return []viewRead{
+		func(ctx context.Context) error { return a.readClientShares(ctx, caseID, sources) },
+		readByID(&sources.Meetings, caseID, a.store.ListMeetings),
+		func(ctx context.Context) error {
+			pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
+			if settlement, ok := pending[caseID]; ok {
+				sources.Settlement = &settlement
+			}
+			return err
+		},
+		func(ctx context.Context) error {
+			drawings, err := a.store.PendingDocumentApprovals(ctx, []int64{caseID})
+			sources.Drawings = drawings[caseID]
+			return err
+		},
 	}
+}
+
+func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clientTodoSources) error {
 	shares, err := a.store.CaseClientShares(ctx, caseID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	sources.SelectionsShare = shares.SelectionsShare
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
 	sources.NeedsShare = shares.NeedsShare
-	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
-		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
-			return nil, err
-		}
+	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
+		return nil
 	}
-	if sources.Meetings, err = a.store.ListMeetings(ctx, caseID); err != nil {
-		return nil, err
-	}
-	if sources.Case.AcceptedAt == nil {
-		sources.AcceptanceShare = shares.AcceptanceShare
-	}
-	if sources.AcceptanceShare.Token != "" {
-		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {
-			return nil, err
-		}
-	}
-	if sources.ClientTasks == nil {
-		if sources.ClientTasks, err = a.store.ListOpenClientTodos(ctx, caseID); err != nil {
-			return nil, err
-		}
-	}
-	if sources.ClientItems == nil {
-		if sources.ClientItems, err = a.store.OpenDatedClientItems(ctx, []int64{caseID}); err != nil {
-			return nil, err
-		}
-	}
-	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
-	if err != nil {
-		return nil, err
-	}
-	if settlement, ok := pending[caseID]; ok {
-		sources.Settlement = &settlement
-	}
-	drawings, err := a.store.PendingDocumentApprovals(ctx, []int64{caseID})
-	if err != nil {
-		return nil, err
-	}
-	sources.Drawings = drawings[caseID]
-	return buildClientTodos(a.todayInTaipei(), *sources), nil
+	sources.AcceptanceShare = shares.AcceptanceShare
+	sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID)
+	return err
 }
 
 func (a *api) todayInTaipei() string {
@@ -314,15 +294,27 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 		return nil, err
 	}
 	ctx = store.WithLoadedCase(ctx, c)
-	orders, err := a.store.ListChangeOrders(ctx, caseID)
-	if err != nil {
+	sources := clientTodoSources{Case: c}
+	var milestones store.CaseMilestones
+	reads := append([]viewRead{
+		readByID(&milestones, caseID, a.store.ListCaseMilestones),
+		readByID(&sources.ChangeOrders, caseID, a.store.ListChangeOrders),
+		readByID(&sources.Quotes, caseID, a.store.ListQuotes),
+		readByID(&sources.ClientTasks, caseID, a.store.ListOpenClientTodos),
+		readInto(&sources.ClientItems, func(ctx context.Context) ([]store.ClientItem, error) {
+			return a.store.OpenDatedClientItems(ctx, []int64{caseID})
+		}),
+	}, a.clientTodoReads(caseID, &sources)...)
+	if err := a.store.Together(ctx, reads...); err != nil {
 		return nil, err
 	}
-	milestones, err := a.store.ListCaseMilestones(ctx, caseID)
-	if err != nil {
-		return nil, err
+	sources.Payments, sources.DesignFees, sources.Advances = milestones.Payments, milestones.DesignFees, milestones.Advances
+	if sources.SelectionsShare.Token != "" {
+		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
+			return nil, err
+		}
 	}
-	return a.clientTodos(ctx, caseID, &clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
+	return buildClientTodos(a.todayInTaipei(), sources), nil
 }
 
 func withoutExpiredDocuments(todos []clientTodo) []clientTodo {

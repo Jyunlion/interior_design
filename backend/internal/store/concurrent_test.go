@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -53,5 +54,27 @@ func TestConcurrentlyReturnsTheFirstError(t *testing.T) {
 		if !errors.Is(err, failure) {
 			t.Fatalf("got %v, want %v", err, failure)
 		}
+	}
+}
+
+func TestTogetherLeavesConnectionsForOtherRequests(t *testing.T) {
+	s := &Store{db: &DB{}}
+	var running, peak atomic.Int64
+	reads := make([]func(context.Context) error, 3*maxConns)
+	for i := range reads {
+		reads[i] = func(context.Context) error {
+			now := running.Add(1)
+			for seen := peak.Load(); now > seen && !peak.CompareAndSwap(seen, now); seen = peak.Load() {
+			}
+			time.Sleep(5 * time.Millisecond)
+			running.Add(-1)
+			return nil
+		}
+	}
+	if err := s.Together(context.Background(), reads...); err != nil {
+		t.Fatal(err)
+	}
+	if got := peak.Load(); got < 2 || got > maxViewReadsAtOnce || maxViewReadsAtOnce >= maxConns {
+		t.Fatalf("ran %d reads at once, limit %d of %d connections", got, maxViewReadsAtOnce, maxConns)
 	}
 }

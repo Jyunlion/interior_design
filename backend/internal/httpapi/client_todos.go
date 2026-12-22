@@ -112,7 +112,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		noteUnsentShares(&cases[i].Summary, todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
-		reminds := countRemindsDue(withoutBlocked(todos, cases[i].Summary), today)
+		reminds := countRemindsDue(withoutBlocked(todos, &cases[i].Summary), today)
 		cases[i].Summary.ClientRemindsDue = reminds.total
 		cases[i].Summary.ClientRemindsExpired = reminds.expired
 		cases[i].Summary.DrawingRemindsDue = len(reminds.drawings)

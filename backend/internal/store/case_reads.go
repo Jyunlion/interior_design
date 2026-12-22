@@ -13,9 +13,11 @@ type caseReadsKey struct{}
 
 type caseReads struct {
 	caseID      int64
-	mu          sync.Mutex
+	tokensMu    sync.Mutex
 	shareTokens map[ShareKind]map[int64]string
+	photosMu    sync.Mutex
 	photos      map[photoOwner]map[int64][]int64
+	itemsMu     sync.Mutex
 	items       map[ownerKind]map[int64][]domain.LineItem
 }
 
@@ -29,8 +31,8 @@ func caseReadsFor(ctx context.Context, scope caseScope) (*caseReads, bool) {
 }
 
 func (r *caseReads) shareTokensOf(ctx context.Context, q queryer, kind ShareKind) (map[int64]string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.tokensMu.Lock()
+	defer r.tokensMu.Unlock()
 	if r.shareTokens == nil {
 		tokens := map[ShareKind]map[int64]string{}
 		err := eachRow(ctx, q, "case share tokens",
@@ -74,8 +76,8 @@ func casePhotoOwnersQuery() string {
 }
 
 func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner) (map[int64][]int64, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.photosMu.Lock()
+	defer r.photosMu.Unlock()
 	if r.photos == nil {
 		photos := map[photoOwner]map[int64][]int64{}
 		for _, owner := range casePhotoOwners {
@@ -112,8 +114,8 @@ func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner)
 }
 
 func (r *caseReads) itemsOf(ctx context.Context, q queryer, kind ownerKind) (map[int64][]domain.LineItem, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.itemsMu.Lock()
+	defer r.itemsMu.Unlock()
 	if r.items == nil {
 		items := map[ownerKind]map[int64][]domain.LineItem{ownerQuote: {}, ownerChangeOrder: {}}
 		err := eachRow(ctx, q, "case line items",

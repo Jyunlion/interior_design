@@ -6,7 +6,14 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const noConcurrencyLimit = -1
+const (
+	noConcurrencyLimit = -1
+	maxViewReadsAtOnce = 5
+)
+
+func (s *Store) Together(ctx context.Context, reads ...func(context.Context) error) error {
+	return s.concurrentlyUpTo(ctx, maxViewReadsAtOnce, reads...)
+}
 
 func (s *Store) concurrently(ctx context.Context, steps ...func(context.Context) error) error {
 	return s.concurrentlyUpTo(ctx, noConcurrencyLimit, steps...)
