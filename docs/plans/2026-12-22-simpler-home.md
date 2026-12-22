@@ -2,7 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
-- PR：<交付後補上連結>
+- PR：https://github.com/Jyunlion/interior_design/pull/550
 - 接續：[home-today-list](2026-12-15-home-today-list.md)、[case-alerts-complete](2026-12-22-case-alerts-complete.md)、[home-task-snooze](2026-12-19-home-task-snooze.md)
 
 ## 目標
