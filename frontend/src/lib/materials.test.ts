@@ -58,19 +58,27 @@ describe('material form', () => {
 })
 
 describe('filling a selection', () => {
-  const blank: SelectionInput = { location: '客浴', item: '', spec: '', note: '', photoIds: [] }
-  const first: SelectionInput = { location: '', item: '地磚', spec: '霧面灰', note: '', photoIds: [11, 12] }
-  const second: SelectionInput = { location: '', item: '木地板', spec: '橡木', note: '', photoIds: [21] }
+  const blank: SelectionInput = { location: '客浴', item: '', spec: '', note: '', trade: '', photoIds: [] }
+  const first: SelectionInput = { location: '', item: '地磚', spec: '霧面灰', note: '', trade: '泥作', photoIds: [11, 12] }
+  const second: SelectionInput = { location: '', item: '木地板', spec: '橡木', note: '', trade: '木作', photoIds: [21] }
 
   it('replaces what the previous material filled and keeps the designer’s own photo', () => {
     const once = applySelectionPrefill(blank, first, null)
-    expect(once).toEqual({ location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [11, 12] })
+    expect(once).toEqual({ location: '客浴', item: '地磚', spec: '霧面灰', note: '', trade: '泥作', photoIds: [11, 12] })
     const withOwnPhoto = { ...once, photoIds: [...once.photoIds, 50] }
-    expect(applySelectionPrefill(withOwnPhoto, second, first)).toEqual({ location: '客浴', item: '木地板', spec: '橡木', note: '', photoIds: [50, 21] })
+    expect(applySelectionPrefill(withOwnPhoto, second, first)).toEqual({ location: '客浴', item: '木地板', spec: '橡木', note: '', trade: '木作', photoIds: [50, 21] })
   })
 
   it('keeps an item name that was typed, so options of one item stay together', () => {
     expect(applySelectionPrefill({ ...blank, item: '浴室地磚' }, first, null).item).toBe('浴室地磚')
+  })
+})
+
+describe('trade of a filled selection', () => {
+  const tileFill: SelectionInput = { location: '', item: '地磚', spec: '霧面灰', note: '', trade: '泥作', photoIds: [] }
+
+  it('keeps the trade the designer picked', () => {
+    expect(applySelectionPrefill({ ...tileFill, trade: '石材' }, tileFill, null).trade).toBe('石材')
   })
 })
 

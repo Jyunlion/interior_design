@@ -1,5 +1,6 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
 import { formatMoney } from './format.ts'
+import { lifestyleSummary } from './intakeLifestyle.ts'
 
 export const houseTypes: { key: Exclude<IntakeHouseType, ''>; label: string }[] = [
   { key: 'new', label: '新成屋' },
@@ -89,6 +90,7 @@ export function intakeSummary(answers: ClientIntakeAnswers): string[] {
     answers.areaPing > 0 ? `坪數：${answers.areaPing} 坪` : '',
     answers.finishBy ? `希望完工：${answers.finishBy.replace('-', ' 年 ')} 月` : '',
     answers.spaces ? `空間需求：${answers.spaces}` : '',
+    ...lifestyleSummary(answers.lifestyle),
   ].filter(Boolean)
 }
 

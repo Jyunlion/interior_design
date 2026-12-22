@@ -70,7 +70,7 @@ frontend/
 
 Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx`、`drawingreview` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
 
-前端：`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。
+前端：`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。非同步完成才改清單的元件（`PhotoUploader` 的 `onChange`）傳出「怎麼改」的函式，呼叫端一律套在最新的 state 上（`setX((current) => change(current))`），不要用畫面當下的清單。
 
 ## 資料模型
 
@@ -105,7 +105,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 測試
 
-- Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest` 每個測試建立獨立 schema，所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
+- Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest.Open` 每個測試從已套用 `schema.sql` 的範本資料庫複製一個獨立資料庫（範本名稱帶 schema 雜湊，schema 改了會自動重建；測試帳號需要 `CREATEDB`），測舊資料遷移才用 `storetest.SchemaURL` 的空 schema；所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
 - 測試不呼叫真的 AI，一律用假伺服器；圖面檢查只在 2026-12-22 實測過一次，之後不再跑。
 - 新的分享種類要加進分享頁資料外洩掃描測試。
@@ -114,7 +114,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - 角色隔離在伺服器端：分享頁回應只組該角色能看的欄位（師傅看不到報價、成本與業主資料；業主看不到成本與毛利），不靠前端隱藏。
 - 已確認的報價與已簽的變更單不可修改，改動建立新版本；金額計算放 `domain`，前後端同一規則時都要有測試。
-- 工種是自由文字，跨表比對（排程、報價項目、材料、請款時機、缺失、支出、師傅通訊錄）一律用 `domain.TradeKey`／`SameTrade`，前端用 `lib/tradeKey.ts`，兩邊共用 `frontend/src/lib/tradeKey.cases.json` 測試表；SQL 不直接比 `trade =`，撈出該案資料在 Go 比。儲存的工種文字不改寫。
+- 工種是自由文字，跨表比對（排程、報價項目、選材、材料、請款時機、缺失、支出、師傅通訊錄）一律用 `domain.TradeKey`／`SameTrade`，前端用 `lib/tradeKey.ts`，兩邊共用 `frontend/src/lib/tradeKey.cases.json` 測試表；SQL 不直接比 `trade =`，撈出該案資料在 Go 比。儲存的工種文字不改寫。
 - Cloud Run 只開 1 個 instance，限流與快取放在記憶體（`httpapi` 的 `writeLimiter`、分享頁快取）；要開多個 instance 前得先把這些移到資料庫。
 
 ### 與基本規則不同處

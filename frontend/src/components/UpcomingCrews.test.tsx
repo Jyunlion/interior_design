@@ -72,15 +72,15 @@ describe('UpcomingCrews', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢，填上' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢 填上' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '65000' } })
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
-    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })
     expect(bodies).toEqual(['{"agreedPay":65000}'])
     const text = new URL(line.getAttribute('href') ?? '').searchParams.get('text')
     expect(text).toBe(`阿明師傅您好，王宅 水電 12/16–12/18 工錢講好 NT$ 65,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
     fireEvent.click(line)
-    expect(screen.getByRole('link', { name: 'LINE 給阿明確認工錢' })).toHaveTextContent('再傳一次')
+    expect(screen.getByRole('link', { name: '再傳一次：阿明' })).toHaveTextContent('再傳一次')
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(screen.queryByRole('status', { name: '阿明的工錢已存' })).toBeNull()
     expect(screen.queryByText('還沒講好工錢')).toBeNull()

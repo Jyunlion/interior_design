@@ -16,7 +16,7 @@ func (s *Store) SelectionFromMaterial(ctx context.Context, caseID, materialID in
 	if err != nil {
 		return SelectionInput{}, err
 	}
-	return s.prefillSelection(ctx, caseID, SelectionInput{Item: material.Name, Spec: material.Spec}, photos)
+	return s.prefillSelection(ctx, caseID, SelectionInput{Item: material.Name, Spec: material.Spec, Trade: material.Trade}, photos)
 }
 
 func (s *Store) prefillSelection(ctx context.Context, caseID int64, selection SelectionInput, photos []photoCopy) (SelectionInput, error) {
@@ -43,7 +43,7 @@ func (s *Store) SaveSelectionAsMaterial(ctx context.Context, selectionID int64) 
 	if err != nil {
 		return SavedMaterial{}, err
 	}
-	input, err := MaterialInput{Name: selection.Item, Spec: selection.Spec}.normalized()
+	input, err := MaterialInput{Trade: selection.Trade, Name: selection.Item, Spec: selection.Spec}.normalized()
 	if err != nil {
 		return SavedMaterial{}, err
 	}

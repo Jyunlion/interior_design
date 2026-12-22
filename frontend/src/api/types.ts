@@ -742,6 +742,7 @@ export type ShareCrew = {
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
   materials?: ShareCrewMaterial[]
+  selections?: ShareCrewSelection[]
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
@@ -759,6 +760,17 @@ export type ShareCrewMaterial = {
   arrivedOn: string
   lateForCrew: boolean
 }
+
+export type ShareCrewSelection = {
+  location: string
+  item: string
+  spec?: string
+  note?: string
+  photoIds: number[]
+  waiting: boolean
+}
+
+export type CrewSelectionCount = { confirmed: number; waiting: number }
 
 export type ShareCrewLabor = {
   dayRate: number
@@ -1143,11 +1155,14 @@ export type BillingReadyMilestone = {
   trade?: string
 }
 
+export type SelectionTradeInput = { trade: string }
+
 export type SelectionInput = {
   location: string
   item: string
   spec: string
   note: string
+  trade: string
   photoIds: number[]
 }
 
@@ -1838,7 +1853,7 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[] }
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount }
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
@@ -1934,9 +1949,24 @@ export type ClientIntakeAnswers = {
   houseType: IntakeHouseType
   spaces: string
   finishBy: string
+  lifestyle: IntakeLifestyle
 }
 
-export type ClientIntakeInput = ClientIntakeAnswers & { photoIds: number[] }
+export type IntakeLifestyle = {
+  adults: number
+  children: number
+  elders: number
+  pets: string[]
+  cooking: string
+  storage: string[]
+  keepItems: string[]
+  keepNote: string
+  stylesLiked: string[]
+  stylesDisliked: string[]
+  styleNote: string
+}
+
+export type ClientIntakeInput = ClientIntakeAnswers & { photoIds: number[]; referencePhotoIds: number[] }
 
 export type ClientIntake = ClientIntakeAnswers & {
   id: number
@@ -1945,6 +1975,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   note: string
   status: ClientIntakeStatus
   photoIds: number[]
+  referencePhotoIds: number[]
   createdAt: string
   submittedAt: string | null
   updatedAt: string | null
@@ -1960,6 +1991,7 @@ export type ClientIntake = ClientIntakeAnswers & {
 export type ClientIntakeForm = ClientIntakeAnswers & {
   label: string
   photoIds: number[]
+  referencePhotoIds: number[]
   submittedAt: string | null
   locked: boolean
 }

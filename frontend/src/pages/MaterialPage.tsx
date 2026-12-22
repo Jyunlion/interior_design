@@ -135,8 +135,9 @@ function MaterialPage() {
               upload={materialsApi.uploadPhoto}
               srcFor={materialPhotoUrl}
               photoIds={form.photoIds}
-              onChange={(photoIds) => {
-                set({ photoIds })
+              onChange={(change) => {
+                setForm((current) => ({ ...current, photoIds: change(current.photoIds) }))
+                setStatus('')
                 clear('photos')
               }}
               onPendingChange={setPhotosPending}

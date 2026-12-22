@@ -93,12 +93,12 @@ describe('MaterialOrdersPage', () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: '已到貨：木皮' }))
-    expect(await screen.findByRole('button', { name: '復原：木皮' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '復原（改回未到）：木皮' })).toBeInTheDocument()
     expect(screen.getByText('今天到貨')).toBeInTheDocument()
     expect(screen.getByText('2 個案件共 3 項還沒到')).toBeInTheDocument()
     expect(calls.at(-1)).toEqual({ method: 'POST', url: '/api/material-orders/1/arrived' })
 
-    fireEvent.click(screen.getByRole('button', { name: '復原：木皮' }))
+    fireEvent.click(screen.getByRole('button', { name: '復原（改回未到）：木皮' }))
     expect(await screen.findByRole('button', { name: '已到貨：木皮' })).toBeInTheDocument()
     expect(calls.at(-1)).toEqual({ method: 'POST', url: '/api/material-orders/1/reopen' })
   })
@@ -128,7 +128,7 @@ describe('MaterialOrdersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
     expect(await screen.findByText('已記支出 NT$ 9,000')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /記成支出/ })).toBeNull()
-    expect(screen.getByRole('button', { name: '復原：木皮' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '復原（改回未到）：木皮' })).toBeInTheDocument()
     expect(JSON.parse(bodies.at(-1) ?? '{}')).toMatchObject({ payee: '林木行', trade: '木作', amount: 9000, spentOn: '2026-12-19' })
   })
 

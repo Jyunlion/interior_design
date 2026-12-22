@@ -75,8 +75,8 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   await test.step('marking arrived keeps the row in place and undo restores it', async () => {
     await overdueRow.getByRole('button', { name: `已到貨：${overdueItem}`, exact: true }).click()
     await expect(overdueRow.getByText('今天到貨', { exact: true })).toBeVisible()
-    await expect(overdueRow.getByRole('button', { name: `復原：${overdueItem}`, exact: true })).toBeVisible()
-    await overdueRow.getByRole('button', { name: `復原：${overdueItem}`, exact: true }).click()
+    await expect(overdueRow.getByRole('button', { name: `復原（改回未到）：${overdueItem}`, exact: true })).toBeVisible()
+    await overdueRow.getByRole('button', { name: `復原（改回未到）：${overdueItem}`, exact: true }).click()
     await expect(overdueRow.getByRole('button', { name: `已到貨：${overdueItem}`, exact: true })).toBeVisible()
     await expect(overdueRow.getByText('今天到貨', { exact: true })).toHaveCount(0)
   })

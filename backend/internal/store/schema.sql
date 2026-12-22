@@ -1143,3 +1143,7 @@ CREATE TABLE IF NOT EXISTS material_photos (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS material_photos_material ON material_photos (material_id);
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS trade TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS lifestyle JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE client_intake_photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS is_reference BOOLEAN NOT NULL DEFAULT false;

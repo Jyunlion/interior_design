@@ -62,6 +62,7 @@ import type {
   ShareClosing,
   Selection,
   SelectionInput,
+  SelectionTradeInput,
   Todo,
   CaseClientTodo,
   TodoInput,
@@ -125,7 +126,7 @@ import { invoiceInfoInput } from './inputs.ts'
 import type { InvoiceInfoInput } from './types.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
-import type { CrewMessageItem } from './types.ts'
+import type { CrewMessageItem, CrewSelectionCount } from './types.ts'
 import type { CrewAgreedPaySaved } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
@@ -165,7 +166,7 @@ import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionsReminder } from './types.ts'
-import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -510,7 +511,7 @@ export const api = {
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
-  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] } }>('POST', `/schedule/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
@@ -528,6 +529,7 @@ export const api = {
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
   createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
+  setSelectionTrade: (id: number, input: SelectionTradeInput) => request<Selection>('PUT', `/selections/${id}/trade`, selectionTradeInput(input)),
   deleteSelection: (id: number) => request<void>('DELETE', `/selections/${id}`),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),

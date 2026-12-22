@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -28,6 +29,7 @@ var frontendInputTypes = map[string]any{
 	"CrewClaimReturnInput":       store.CrewClaimReturnInput{},
 	"CrewClaimBatchRecordInput":  store.CrewClaimBatchRecordInput{},
 	"SelectionInput":             store.SelectionInput{},
+	"SelectionTradeInput":        store.SelectionTradeInput{},
 	"ExpenseInput":               store.ExpenseInput{},
 	"AdvanceBillInput":           store.AdvanceBillInput{},
 	"CrewAssignmentInput":        store.CrewAssignmentInput{},
@@ -78,6 +80,7 @@ var frontendInputTypes = map[string]any{
 	"InvoiceInfoInput":           store.InvoiceInfoInput{},
 	"ClientIntakeCreateInput":    store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":          store.ClientIntakeInput{},
+	"IntakeLifestyle":            store.IntakeLifestyle{},
 	"QuoteValidUntilInput":       store.QuoteValidUntilInput{},
 	"CrewAgreedPayInput":         store.CrewAgreedPayInput{},
 	"ClientTodoDoneInput":        store.ClientTodoDoneInput{},
@@ -158,6 +161,34 @@ func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 		sort.Strings(sent)
 		if want := jsonFieldNames(backend); !reflect.DeepEqual(sent, want) {
 			t.Errorf("%s: frontend sends %v, backend accepts %v", match[1], sent, want)
+		}
+	}
+}
+
+func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile("../../../frontend/src/lib/intakeLifestyle.ts")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("frontend sources are not checked out")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string][]string{
+		"petOptions": store.IntakePetOptions, "cookingOptions": store.IntakeCookingOptions, "storageOptions": store.IntakeStorageOptions,
+		"keepOptions": store.IntakeKeepOptions, "styleOptions": store.IntakeStyleOptions,
+	} {
+		block := regexp.MustCompile(name + `: IntakeOption\[\] = \[([^\]]*)\]`).FindSubmatch(source)
+		if block == nil {
+			t.Errorf("%s is missing in intakeLifestyle.ts", name)
+			continue
+		}
+		got := []string{}
+		for _, key := range regexp.MustCompile(`key: '(\w+)'`).FindAllSubmatch(block[1], -1) {
+			got = append(got, string(key[1]))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s = %v, backend accepts %v", name, got, want)
 		}
 	}
 }

@@ -126,7 +126,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
         upload={(file) => api.uploadCrewPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
         disabled={photoIds.length >= maxPhotos}
         addLabel={`拍照或選照片（最多 ${maxPhotos} 張）`}
         alt="完工照片"
@@ -171,7 +171,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           upload={(file) => api.uploadCrewHandoffPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={handoffPhotoIds}
-          onChange={(ids) => setHandoffPhotoIds(ids.slice(0, maxHandoffPhotos))}
+          onChange={(change) => setHandoffPhotoIds((ids) => change(ids).slice(0, maxHandoffPhotos))}
           disabled={handoffPhotoIds.length >= maxHandoffPhotos}
           addLabel={`拍管線位置（最多 ${maxHandoffPhotos} 張）`}
           alt="交接照片"

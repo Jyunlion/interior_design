@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
 import { caseDraftFromIntake, formatBudget, intakeMessage, parseAreaPing, parseBudget, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+import { emptyLifestyle, toggleStyle } from './intakeLifestyle.ts'
 
 const intake: ClientIntake = {
   id: 1,
@@ -16,7 +17,9 @@ const intake: ClientIntake = {
   houseType: 'resale',
   spaces: '三房兩廳',
   finishBy: '2027-06',
+  lifestyle: emptyLifestyle,
   photoIds: [],
+  referencePhotoIds: [],
   createdAt: '2026-12-01T00:00:00Z',
   submittedAt: '2026-12-02T00:00:00Z',
   updatedAt: '2026-12-02T00:00:00Z',
@@ -49,6 +52,39 @@ describe('clientIntakes', () => {
       budget: 1500000,
     })
     expect(caseDraftFromIntake(intake).notes).toContain('新客需求調查\n預算')
+  })
+
+  it('writes the lifestyle answers into the case note in plain Chinese', () => {
+    const lifestyle = {
+      adults: 2,
+      children: 1,
+      elders: 0,
+      pets: ['dog', 'cat'],
+      cooking: 'daily',
+      storage: ['hidden', 'clothes'],
+      keepItems: ['piano'],
+      keepNote: '阿嬤的五斗櫃',
+      stylesLiked: ['nordic', 'cream'],
+      stylesDisliked: ['industrial'],
+      styleNote: '不要太暗',
+    }
+    expect(caseDraftFromIntake({ ...intake, lifestyle }).notes?.split('\n').slice(6)).toEqual([
+      '同住成員：大人 2 位、小孩 1 位',
+      '寵物：貓、狗',
+      '下廚：幾乎每天',
+      '收納習慣：衣服鞋包多、喜歡收進櫃子',
+      '保留或沿用：鋼琴；阿嬤的五斗櫃',
+      '喜歡的風格：北歐、奶油風',
+      '不喜歡的風格：工業風',
+      '風格補充：不要太暗',
+    ])
+  })
+
+  it('moves a style between liked and disliked instead of keeping both', () => {
+    const liked = toggleStyle(emptyLifestyle, 'stylesLiked', 'nordic')
+    expect(liked.stylesLiked).toEqual(['nordic'])
+    expect(toggleStyle(liked, 'stylesDisliked', 'nordic')).toMatchObject({ stylesLiked: [], stylesDisliked: ['nordic'] })
+    expect(toggleStyle(liked, 'stylesLiked', 'nordic').stylesLiked).toEqual([])
   })
 
   it('names and greets the prospect', () => {

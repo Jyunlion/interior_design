@@ -14,6 +14,7 @@ type photoCopy struct {
 	sourceID    int64
 	fileName    string
 	contentType string
+	isReference bool
 }
 
 func photoSources(ctx context.Context, q queryer, query string, args ...any) ([]photoCopy, error) {
@@ -72,8 +73,8 @@ func insertCasePhotoCopies(ctx context.Context, tx *Tx, caseID int64, copies []p
 	for _, copied := range copies {
 		var id int64
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO photos (case_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
-			caseID, copied.fileName, copied.contentType, now).Scan(&id)
+			`INSERT INTO photos (case_id, file_name, content_type, created_at, is_reference) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+			caseID, copied.fileName, copied.contentType, now, copied.isReference).Scan(&id)
 		if err != nil {
 			return nil, fmt.Errorf("insert photo copy: %w", err)
 		}

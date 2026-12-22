@@ -101,7 +101,7 @@ describe('LineChatPage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: '加到案件待辦：王師傅明天試水壓' }))
+    fireEvent.click(await screen.findByRole('button', { name: '加到待辦：王師傅明天試水壓' }))
     expect(await screen.findByText('已加到待辦')).toBeInTheDocument()
   })
 

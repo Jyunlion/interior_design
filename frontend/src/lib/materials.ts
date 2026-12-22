@@ -71,11 +71,13 @@ export function contactPhone(contact: string): string {
 
 export function applySelectionPrefill(input: SelectionInput, prefill: SelectionInput, previous: SelectionInput | null): SelectionInput {
   const ownItem = input.item.trim() !== '' && input.item !== previous?.item
+  const ownTrade = input.trade !== '' && input.trade !== previous?.trade
   const ownPhotos = input.photoIds.filter((id) => !previous?.photoIds.includes(id))
   return {
     ...input,
     item: ownItem ? input.item : prefill.item,
     spec: prefill.spec,
+    trade: ownTrade ? input.trade : prefill.trade,
     photoIds: [...ownPhotos, ...prefill.photoIds],
   }
 }

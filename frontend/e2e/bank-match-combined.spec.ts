@@ -98,7 +98,7 @@ test('two billable installments are requested together with one confirm and one 
   await apiCall(page, 'PUT', `/payments/${payments.milestones[1].id}/trigger`, { kind: 'trade_start', trade: '木作' })
 
   await page.goto(`/cases/${caseId}?tab=payments`)
-  await page.getByRole('button', { name: `${caseName}一起請款（2 期）` }).click()
+  await page.getByRole('button', { name: `${caseName}一起請款（2 期）NT$ 40,000` }).click()
   const confirmCard = page.getByRole('group', { name: `${caseName}一起請款` })
   await skipStudioGateIfShown(page, confirmCard)
   await expect(confirmCard).toContainText('合計')

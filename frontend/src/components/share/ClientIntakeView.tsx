@@ -1,14 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { errorMessage, intakeApi, shareIntakePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { errorMessage, intakeApi, shareIntakePhotoUrl } from '../../api/client.ts'
 import type { ClientIntakeForm, ClientIntakeShare, IntakeHouseType } from '../../api/types.ts'
 import { houseTypes, intakeSummary, parseAreaPing, parseBudget, wanFromBudget } from '../../lib/clientIntakes.ts'
 import { formatMoney, formatShortDateTime } from '../../lib/format.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { loadLastClientName, saveLastClientName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import IntakePhotos from '../IntakePhotos.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import IntakeLifestyleFields from './IntakeLifestyleFields.tsx'
 
 const maxPhotos = 10
+const maxReferencePhotos = 6
 const maxSpaces = 1000
 
 type IntakeField = 'contactName' | 'area' | 'budget'
@@ -46,15 +49,7 @@ function SubmittedAnswers({ token, intake }: { token: string; intake: ClientInta
           {line}
         </p>
       ))}
-      {intake.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {intake.photoIds.map((id) => (
-            <a key={id} href={shareIntakePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(shareIntakePhotoUrl(token, id))} alt="現況照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <IntakePhotos photoIds={intake.photoIds} referencePhotoIds={intake.referencePhotoIds} srcFor={(id) => shareIntakePhotoUrl(token, id)} />
     </section>
   )
 }
@@ -70,7 +65,10 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
   const [spaces, setSpaces] = useState(intake.spaces)
   const [finishBy, setFinishBy] = useState(intake.finishBy)
   const [photoIds, setPhotoIds] = useState(intake.photoIds)
+  const [lifestyle, setLifestyle] = useState(intake.lifestyle)
+  const [referencePhotoIds, setReferencePhotoIds] = useState(intake.referencePhotoIds)
   const [photosPending, setPhotosPending] = useState(0)
+  const [referencesPending, setReferencesPending] = useState(0)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [busy, setBusy] = useState(false)
@@ -121,7 +119,9 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         houseType,
         spaces: spaces.trim(),
         finishBy,
+        lifestyle: { ...lifestyle, keepNote: lifestyle.keepNote.trim(), styleNote: lifestyle.styleNote.trim() },
         photoIds,
+        referencePhotoIds,
       })
       saveLastClientName(contactName)
       setError('')
@@ -254,13 +254,25 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         upload={(file) => intakeApi.uploadPhoto(token, file)}
         srcFor={(id) => shareIntakePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
-        disabled={photoIds.length >= maxPhotos}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
+        full={photoIds.length >= maxPhotos}
         addLabel="加入現況照片（最多 10 張）"
         alt="現況照片"
       />
+      <IntakeLifestyleFields lifestyle={lifestyle} onChange={setLifestyle} hasPhotos={referencePhotoIds.length > 0}>
+        <PhotoUploader
+          onPendingChange={setReferencesPending}
+          upload={(file) => intakeApi.uploadPhoto(token, file)}
+          srcFor={(id) => shareIntakePhotoUrl(token, id)}
+          photoIds={referencePhotoIds}
+          onChange={(change) => setReferencePhotoIds((ids) => change(ids).slice(0, maxReferencePhotos))}
+          full={referencePhotoIds.length >= maxReferencePhotos}
+          addLabel="加入風格參考照片（最多 6 張）"
+          alt="參考照片"
+        />
+      </IntakeLifestyleFields>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary button--block button--large" disabled={busy || photosPending > 0}>
+      <button type="submit" className="button button--primary button--block button--large" disabled={busy || photosPending + referencesPending > 0}>
         送給設計師
       </button>
       {intake.submittedAt && (

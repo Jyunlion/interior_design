@@ -46,14 +46,14 @@ describe('PreBreakBilling', () => {
     )
 
     expect(screen.queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '林宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
 
     expect(await screen.findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
     expect(calls.filter((c) => c.startsWith('POST'))).toEqual(['POST /api/payments/31/request', 'POST /api/payments/32/request'])
     expect(screen.getAllByText('已一起請款')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: /傳到 LINE/ })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: '陳宅第 1 期請款' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^請款 NT\$ [\d,]+：陳宅第 1 期$/ })).toBeInTheDocument()
     const text = new URL(screen.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
 

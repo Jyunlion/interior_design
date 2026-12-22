@@ -118,8 +118,8 @@ var seedStatements = []string{
 	        CASE WHEN c.archived_at IS NOT NULL THEN to_char(LEAST(c.start_on::date + 88, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
-	`INSERT INTO material_selections (case_id, location, item, spec, note, status, created_at, confirmed_at, confirmed_by)
-	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', 'confirmed',
+	`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, confirmed_at, confirmed_by)
+	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', '木作', 'confirmed',
 	        to_char(c.start_on::date - 10, 'YYYY-MM-DD') || 'T10:00:00Z', to_char(c.start_on::date - 8, 'YYYY-MM-DD') || 'T10:00:00Z', c.client_name
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
@@ -181,7 +181,7 @@ var seedStatements = []string{
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
 
 	`INSERT INTO client_intakes (token, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by,
-	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count)
+	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle)
 	 SELECT md5('intake-' || n), '新客 ' || n,
 	        CASE WHEN n % 4 >= 2 THEN '林' || n || '小姐' ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN '0933' || lpad(n::text, 6, '0') ELSE '' END,
@@ -196,7 +196,8 @@ var seedStatements = []string{
 	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n % 3, 'YYYY-MM-DD') || 'T01:00:00Z' END,
 	        CASE WHEN n % 4 = 1 THEN 2 ELSE 0 END,
 	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n, 'YYYY-MM-DD') || 'T03:00:00Z' END,
-	        CASE WHEN n % 4 = 1 THEN 1 ELSE 0 END
+	        CASE WHEN n % 4 = 1 THEN 1 ELSE 0 END,
+	        CASE WHEN n % 4 = 2 THEN '{"adults": 2, "children": 1, "pets": ["cat"], "cooking": "daily", "storage": ["clothes", "hidden"], "keepItems": ["piano"], "stylesLiked": ["nordic", "cream"], "stylesDisliked": ["industrial"]}'::jsonb ELSE '{}'::jsonb END
 	 FROM generate_series(1, :intakes::int) n`,
 
 	`INSERT INTO client_intake_photos (intake_id, file_name, content_type, kept, created_at)

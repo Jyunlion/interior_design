@@ -627,6 +627,7 @@ describe('SharePage', () => {
             item: '地磚',
             spec: '冠軍 60x60 霧面灰',
             note: '',
+            trade: '',
             photoIds: [],
             status: 'confirmed',
             confirmedAt: '2026-12-09T02:00:00Z',
@@ -1014,7 +1015,7 @@ describe('SharePage', () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     fireEvent.click(screen.getByRole('button', { name: '複製 LINE ID wood.light' }))
-    expect(await screen.findByRole('button', { name: '複製 LINE ID wood.light' })).toHaveTextContent('已複製')
+    expect(await screen.findByRole('button', { name: '已複製 LINE ID wood.light' })).toHaveTextContent('已複製')
     expect(writeText).toHaveBeenCalledWith('wood.light')
   })
 
@@ -1180,6 +1181,7 @@ describe('SharePage', () => {
       item: '地磚',
       spec: '冠軍 60x60 霧面灰',
       note: '',
+      trade: '',
       photoIds: [],
       status: 'draft' as const,
       confirmedAt: null,

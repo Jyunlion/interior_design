@@ -3,7 +3,7 @@ import type { Selection } from '../api/types.ts'
 import { draftGroups, optionLabels } from './selections.ts'
 
 function selection(id: number, location: string, item: string, status: Selection['status'] = 'draft'): Selection {
-  return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
+  return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', trade: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
 }
 
 describe('selection options', () => {
