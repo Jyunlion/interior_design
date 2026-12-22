@@ -24,7 +24,7 @@ function TakenBackAnswers({ takeBacks, titled = false }: Props) {
           <p>
             {titled && <strong>{selectionTitle(entry)} </strong>}
             {entry.answeredBy} 於 {formatDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
-            {formatDateTime(entry.takenBackAt)} 收回
+            {formatDateTime(entry.takenBackAt)} 收回{entry.changeOrderNumber ? `，變更單 #${entry.changeOrderNumber} 草稿已拿掉這一行` : ''}
           </p>
           {entry.clientComment && <p className="pre-wrap">當時留言：{entry.clientComment}</p>}
         </li>

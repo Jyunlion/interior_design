@@ -372,7 +372,7 @@ describe('SelectionsTab', () => {
     const tile: Selection = { id: 1, caseId: 7, location: '客浴', item: '壁磚', spec: '霧面灰', note: '', trade: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
     const entry = { caseId: 7, note: '', clientComment: '', answeredAt: '2026-12-22T02:00:00Z', answeredBy: '陳小姐', takenBackAt: '2026-12-22T03:00:00Z' }
     const takeBacks = [
-      { ...entry, id: 1, selectionId: 1, location: '客浴', item: '壁磚', answer: 'confirmed', spec: '亮面白', priceDelta: 500, clientComment: '縫隙深灰', takenBackBy: '陳先生' },
+      { ...entry, id: 1, selectionId: 1, location: '客浴', item: '壁磚', answer: 'confirmed', spec: '亮面白', priceDelta: 500, clientComment: '縫隙深灰', takenBackBy: '陳先生', changeOrderId: 8, changeOrderNumber: 3 },
       { ...entry, id: 2, selectionId: null, location: '主臥', item: '地板', answer: 'rejected', spec: '胡桃木、梣木', priceDelta: null, takenBackBy: '陳小姐' },
     ]
     vi.stubGlobal(
@@ -386,6 +386,7 @@ describe('SelectionsTab', () => {
     const [beside, removed] = await screen.findAllByRole('list', { name: '業主收回過的回覆' })
     expect(beside.closest('.group__item')).toHaveTextContent('霧面灰')
     expect(beside).toHaveTextContent('確認「亮面白」（加 NT$ 500），陳先生 於')
+    expect(beside).toHaveTextContent('收回，變更單 #3 草稿已拿掉這一行')
     expect(beside).toHaveTextContent('當時留言：縫隙深灰')
     expect(removed).toHaveTextContent('主臥・地板 陳小姐 於')
     expect(removed).toHaveTextContent('回覆都不喜歡（胡桃木、梣木）')

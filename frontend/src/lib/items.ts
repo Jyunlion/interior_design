@@ -12,6 +12,7 @@ export type DraftItem = {
   note: string
   deduction: boolean
   unitCost?: string
+  selectionId?: number
 }
 
 let nextKey = 0
@@ -33,6 +34,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     note: item.note,
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
+    ...(item.selectionId ? { selectionId: item.selectionId } : {}),
   }))
 }
 
@@ -113,6 +115,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       brandModel: draft.brandModel.trim(),
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
+      ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
     })
   }
   return { items, error: '' }
@@ -134,7 +137,7 @@ export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): D
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey() }
+  return { ...item, key: newKey(), selectionId: undefined }
 }
 
 export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }

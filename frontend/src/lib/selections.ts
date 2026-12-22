@@ -106,3 +106,16 @@ export function selectionsFromChangeOrder(selections: Selection[], orderId: numb
 export function canTakeBack(selection: Selection): boolean {
   return Boolean(selection.takeBackUntil) && Date.parse(selection.takeBackUntil ?? '') > Date.now()
 }
+
+const takeBackBlockedReasons: Record<NonNullable<Selection['takeBackBlocked']>, string> = {
+  change_order: '這一項的變更單已經傳給您，所以不能在這裡收回。',
+  arranged: '設計師已經照這個選擇往下安排，所以不能在這裡收回。',
+}
+
+export function takeBackBlockedText({ takeBackBlocked }: Selection): string {
+  return takeBackBlocked ? `${takeBackBlockedReasons[takeBackBlocked]}要更改請直接跟設計師說。` : ''
+}
+
+export function newestConfirmedFirst(selections: Selection[]): Selection[] {
+  return selections.filter(({ status }) => status === 'confirmed').sort((a, b) => Date.parse(b.confirmedAt ?? '') - Date.parse(a.confirmedAt ?? '') || 0)
+}

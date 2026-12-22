@@ -5,12 +5,13 @@ import ErrorText from './ErrorText.tsx'
 
 type Props = {
   label: string
+  action?: string
   linkSent?: boolean
   consequence?: string
   onDelete: () => Promise<void>
 }
 
-function ProposalDelete({ label, linkSent = false, consequence = '', onDelete }: Props) {
+function ProposalDelete({ label, action = '刪除這一版', linkSent = false, consequence = '', onDelete }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +36,7 @@ function ProposalDelete({ label, linkSent = false, consequence = '', onDelete }:
   if (!confirming) {
     return (
       <button type="button" className="button button--danger-text button--small" onClick={() => setConfirming(true)}>
-        刪除這一版
+        {action}
       </button>
     )
   }

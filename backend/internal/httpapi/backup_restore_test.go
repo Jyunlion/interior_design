@@ -445,6 +445,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["share_links"], "sent_at") || !anyRowHas(t, tables["change_orders"], "parked_at") {
 		t.Fatal("seed data must include a link recorded as sent and a draft the designer set aside")
 	}
+	if !anyRowHas(t, tables["line_items"], "selection_id") || !anyRowHas(t, tables["selection_take_backs"], "change_order_id") {
+		t.Fatal("seed data must include a change order line made from a selection and one the client took back")
+	}
 	if !anyRowHas(t, tables["material_selections"], "change_order_id") || !anyRowHas(t, tables["material_selections"], "rejected_at") {
 		t.Fatal("seed data must include a price difference made into a change order and options the client did not like")
 	}
@@ -584,8 +587,11 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	mirror := tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色"})
 	tc.confirmSelections(caseID, mirror.ID)
 	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/selections/%d/take-back", link.Token, mirror.ID), store.SelectionTakeBackInput{Name: "王太太"}, http.StatusOK, nil)
+	counter := tc.addSelection(caseID, store.SelectionInput{Location: "廚房", Item: "檯面", Spec: "石英石", PriceDelta: delta(8000)})
+	tc.confirmSelections(caseID, counter.ID)
 	var order store.ChangeOrder
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID, counter.ID}}, http.StatusOK, &order)
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/selections/%d/take-back", link.Token, counter.ID), store.SelectionTakeBackInput{Name: "王太太"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", order.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/lead-days", upgrade.ID), store.SelectionLeadDaysInput{LeadDays: 14, Vendor: "大同建材"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-orders", caseID), store.SelectionOrdersInput{
