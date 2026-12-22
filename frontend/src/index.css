@@ -2779,7 +2779,7 @@ html {
 
 .money-due__amount {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 8vw);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -4647,17 +4647,27 @@ html.share-large .items-table thead {
 }
 
 html.share-large .items-table tr {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--rule);
 }
 
 html.share-large .items-table :is(th, td) {
+  flex: 1 1 auto;
   border-bottom: none;
 }
 
+html.share-large .items-table :is(th, td):last-child:not(:first-child) {
+  flex-grow: 0;
+  margin-left: auto;
+}
+
+html.share-large .items-table :is(.items-table__group, tfoot tr) > :first-child {
+  flex-basis: 7.5rem;
+}
+
 html.share-large .items-table tbody tr:not(.items-table__group) td:first-child {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   padding-bottom: 0;
 }
 
