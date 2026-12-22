@@ -226,7 +226,7 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	movedDates, drawingUpdates := 0, 0
+	movedDates, drawingUpdates, contentChanges := 0, 0, 0
 	for _, c := range cases {
 		needs, err := dataStore.CaseNeeds(ctx, c.ID)
 		if err != nil {
@@ -260,6 +260,9 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 			if assignment.DateChange != nil {
 				movedDates++
 			}
+			if assignment.ContentChange != nil {
+				contentChanges++
+			}
 		}
 		statuses, err := dataStore.CrewDrawingStatuses(ctx, c.ID)
 		if err != nil {
@@ -267,7 +270,7 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 		}
 		drawingUpdates += len(statuses)
 	}
-	if len(cases) == 0 || movedDates == 0 || drawingUpdates == 0 {
-		t.Fatalf("%d active cases, %d moved dates, %d drawing updates", len(cases), movedDates, drawingUpdates)
+	if len(cases) == 0 || movedDates == 0 || drawingUpdates == 0 || contentChanges == 0 {
+		t.Fatalf("%d active cases, %d moved dates, %d drawing updates, %d content changes", len(cases), movedDates, drawingUpdates, contentChanges)
 	}
 }

@@ -386,7 +386,7 @@ var seedStatements = []string{
 	`INSERT INTO studio_work_standards (id, lists, updated_at)
 	 SELECT 1, json_agg(json_build_object('trade', trade, 'lines', json_build_array('完成面先做保護', '尺寸有疑問先問設計師', '每天收工前清理')))::text, :now FROM unnest(` + tradeList + `) trade`,
 
-	`UPDATE crew_assignments SET work_standards = '["完成面先做保護","尺寸有疑問先問設計師","每天收工前清理"]', confirmed_standards = CASE WHEN id % 2 = 0 THEN '["完成面先做保護"]' ELSE '[]' END,
+	`UPDATE crew_assignments SET work_standards = '["完成面先做保護","尺寸有疑問先問設計師","每天收工前清理"]',
 	        known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE, dates_seen_at = confirmed_at`,
 
 	`UPDATE crew_assignments SET known_starts_on = to_char(starts_on::date - 2, 'YYYY-MM-DD'), known_ends_on = to_char(ends_on::date - 2, 'YYYY-MM-DD'),
@@ -427,10 +427,12 @@ var seedStatements = []string{
 
 	`INSERT INTO case_outlet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
-	`INSERT INTO crew_outlet_views (crew_assignment_id, case_id, lines, seen_at)
-	 SELECT a.id, a.case_id, (SELECT json_agg(json_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', 1, 'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id)
-	        FROM case_outlets o WHERE o.case_id = a.case_id)::text, :now
-	 FROM crew_assignments a WHERE a.trade = '水電'`,
+	`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
+	 SELECT id, case_id, content, content FROM (
+	        SELECT a.id, a.case_id, jsonb_build_object('note', a.note, 'standards', '["完成面先做保護"]'::jsonb, 'outlets', CASE WHEN a.trade = '水電' THEN
+	               (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', 1, 'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id)
+	                FROM case_outlets o WHERE o.case_id = a.case_id) ELSE '[]'::jsonb END)::text AS content
+	        FROM crew_assignments a) seen`,
 
 	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
 	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets']) kind`,
