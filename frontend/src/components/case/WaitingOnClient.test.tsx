@@ -65,6 +65,40 @@ describe('WaitingOnClient', () => {
     await settleEffects()
   })
 
+  it('still counts an edited list the client holds, and tells it from links and edits never sent', async () => {
+    const todo = (kind: CaseClientTodo['kind'], extra: Partial<CaseClientTodo> = {}): CaseClientTodo => ({ kind, title: kind, overdue: false, token: 't', targetId: 7, since: '2026-12-01T02:00:00Z', waitingDays: 9, ...extra })
+    stubTodos([todo('needs', { edited: true }), todo('meeting'), todo('drawing', { unsent: true, since: undefined }), todo('outlets', { unsent: true, edited: true, since: undefined })])
+    renderCard()
+    expect(await screen.findByRole('heading', { name: '等業主處理 2 其中 1 件有修改還沒傳・另有 1 件連結還沒傳・另有 1 件修改還沒傳' })).toBeInTheDocument()
+    expect(screen.getByText('已等 9 天・業主還沒開連結・有修改還沒傳')).toBeInTheDocument()
+    expect(screen.getByText('業主確認過，之後的修改還沒傳')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'LINE 提醒業主' })).toHaveLength(1)
+    await settleEffects()
+  })
+
+  it('names the selections without a day to decide, so the listed ones add up to the count', async () => {
+    stubTodos([{ kind: 'selections', title: '選材確認', count: 3, overdue: false, token: 's', targetId: 7, waitingDays: 0, decisions: [
+      { location: '客浴', item: '地磚', by: '2026-12-30' }, { location: '主浴', item: '壁磚', by: '2027-01-05' }, { location: '玄關', item: '鞋櫃', by: '' },
+    ] }])
+    renderCard()
+    expect(await screen.findByText('3 項待選')).toBeInTheDocument()
+    expect(screen.getAllByText(/前要決定$|就該決定了$/)).toHaveLength(2)
+    expect(screen.getByText('另外 1 項沒寫決定期限：玄關・鞋櫃')).toBeInTheDocument()
+    await settleEffects()
+  })
+
+  it('names the visits the client page also counts', async () => {
+    const visit = (id: number, extra = {}) => ({ id, startsOn: addDays(todayInTaipei(), id), startsAt: '', title: '丈量', agreed: false, reply: null, ...extra })
+    const todos: CaseClientTodo[] = [{ kind: 'meeting', title: '會議', overdue: false, token: 'm', targetId: 2, waitingDays: 1 }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(
+      JSON.stringify(String(input).endsWith('/appointments') ? { appointments: [visit(1), visit(2), visit(3), visit(4, { agreed: true }), visit(-1)], progressToken: '' } : todos),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ))))
+    renderCard()
+    expect(await screen.findByRole('link', { name: '3 個到場時間' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    expect(screen.getByRole('heading', { name: '等業主處理 1' })).toBeInTheDocument()
+  })
+
   it('shows the three most urgent things the client has to do, the rest in place, linking to designer screens', async () => {
     const fetchMock = stubTodos([
       { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q', targetId: 11, since: '2026-12-08T02:00:00Z', waitingDays: 3 },

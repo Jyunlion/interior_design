@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { upcomingAppointments } from '../../lib/appointments.ts'
 import { expiryLabel, sentTodos, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
@@ -9,6 +10,7 @@ import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { listPath } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
+import { awaitsReply } from '../../lib/clientTodoList.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -18,9 +20,10 @@ import { compareRank, type Ranked } from '../../lib/taskRank.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
-import { datedDecisions, decisionLine, dueDecisions, firstDecideDay } from '../../lib/selectionDecisions.ts'
+import { datedDecisions, decisionLine, dueDecisions, firstDecideDay, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoreRows from '../MoreRows.tsx'
@@ -131,6 +134,7 @@ type Props = { caseData: Case; open?: boolean; onAlerts?: ReportCaseAlerts }
 
 function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
+  const [visits, setVisits] = useState(0)
   const [error, setError] = useState('')
   const [extending, setExtending] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
@@ -186,6 +190,16 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   }, [caseData])
 
   useEffect(() => {
+    if (!open || !hasTodos) {
+      return
+    }
+    api
+      .listCaseAppointments(caseData.id)
+      .then(({ appointments }) => setVisits(upcomingAppointments(appointments ?? [], todayInTaipei()).filter(awaitsReply).length))
+      .catch(() => setVisits(0))
+  }, [caseData, open, hasTodos])
+
+  useEffect(() => {
     if (targeted && hasTodos) {
       section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
     }
@@ -200,14 +214,14 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
     return null
   }
   const waiting = sentTodos(todos).filter((todo) => !cannotSign(todo)).length
-  const unsent = todos.length - sentTodos(todos).length
+  const headingNote = waitingHeadingNote(todos)
   const sorted = [...todos].sort((a, b) => compareRank(rankOf(a), rankOf(b), today))
   const { first, hidden } = foldRows(sorted, shownTodos)
   return (
     <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">
       <h2 id="waiting-client-title" className="section-title">
         等業主處理 {waiting > 0 && <span className="badge badge--attention">{waiting}</span>}{' '}
-        {unsent > 0 && <span className="muted">另有 {unsent} 件連結還沒傳</span>}
+        {headingNote && <span className="muted">{headingNote}</span>}
       </h2>
       <ul className="group">
         {(unfolded ? sorted : first).map((todo) => (
@@ -221,6 +235,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
                     {decisionLine(decision, today)}
                   </span>
                 ))}
+                {undatedDecisionsText(todo.decisions) && <span className="muted">{undatedDecisionsText(todo.decisions)}</span>}
                 {todo.dueOn && (
                   <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
@@ -248,6 +263,11 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
         ))}
         <MoreRows hidden={hidden} open={unfolded} onToggle={() => setUnfolded(!unfolded)} />
       </ul>
+      {visits > 0 && (
+        <p className="hint">
+          另外有 <Link to={`/cases/${caseData.id}?tab=schedule`}>{visits} 個到場時間</Link>等業主回覆，業主的連結會一起算進要處理的件數。
+        </p>
+      )}
       {notice && (
         <p className="muted" role="status">
           {notice}

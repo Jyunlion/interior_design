@@ -13,6 +13,10 @@
   margin: 0;
 }
 
+.crew-share:focus {
+  outline: none;
+}
+
 .crew-hero--settled .crew-hero__dates {
   font-size: 1.375rem;
 }

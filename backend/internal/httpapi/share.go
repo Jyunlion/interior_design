@@ -265,6 +265,7 @@ type rejectRequest struct {
 
 func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}", a.getShare)
+	mux.HandleFunc("GET /api/share/{token}/todos", a.getShareTodosLeft)
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
 	mux.HandleFunc("POST /api/share/{token}/needs-confirm", a.limitShareWrite(a.confirmShareNeeds))
 	mux.HandleFunc("POST /api/share/{token}/outlets-confirm", a.limitShareWrite(a.confirmShareOutlets))
@@ -700,6 +701,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.SelectionsToOrder = nil
 	summary.SelectionDecisions = nil
 	summary.UnsentShares = 0
+	summary.UnsentEdits = 0
+	summary.UnsentSharesBlocking = 0
 	summary.NeedsToReview = 0
 	summary.OutletsToReview = 0
 	summary.OutletRemindsDue = 0
@@ -718,6 +721,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0
 	summary.MaterialOrdersBlocking = 0
+	summary.DrawingsWaiting = 0
 	summary.DrawingRemindsDue = 0
 	summary.DrawingRemindsBlocking = 0
 	summary.SelectionRemindsDue = 0

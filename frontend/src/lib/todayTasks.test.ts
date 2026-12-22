@@ -65,13 +65,13 @@ describe('todayTasks readiness before a crew starts', () => {
 
   it('still lists a waiting drawing that no upcoming crew needs', () => {
     const tasks = todayTasks([makeCase(7, '林宅', { ...unready('2026-12-24', [drawing]), clientRemindsDue: 2, drawingRemindsDue: 2, drawingRemindsBlocking: 1 })], [], '2026-12-21')
-    expect(tasks.map(({ key, label }) => [key, label])).toContainEqual(['drawings', '圖面等業主確認 1 份'])
+    expect(tasks.map(({ key, label }) => [key, label])).toContainEqual(['drawings', '圖面該提醒業主確認 1 份'])
   })
 
   it('keeps reminders and material orders that no upcoming crew waits for', () => {
     const one = [makeCase(7, '林宅', { ...unready('2026-12-24', [selections]), clientRemindsDue: 3, drawingRemindsDue: 1, selectionRemindsDue: 1, materialOrdersOverdue: 2, materialOrdersBlocking: 1 })]
     expect(todayTasks(one, [], '2026-12-21').map((task) => [task.key, task.label])).toEqual([
-      ['crewReadiness', '林宅・進場前還缺東西'], ['remind', '該提醒業主 1 案'], ['drawings', '圖面等業主確認 1 份'], ['materialOrders', '材料到貨要追 1 項'],
+      ['crewReadiness', '林宅・進場前還缺東西'], ['remind', '該提醒業主 1 案'], ['drawings', '圖面該提醒業主確認 1 份'], ['materialOrders', '材料到貨要追 1 項'],
     ])
   })
 
@@ -119,14 +119,26 @@ describe('todayTasks', () => {
     expect(todayTasks([lin, chen], [], '2026-12-22')).toEqual([{ key: 'selectionsToOrder', label: '選材該下訂 3 項', detail: '林宅、陳宅' }])
   })
 
+  it('says how many drawings wait in all when only some are due for a reminder', () => {
+    const drawings = todayTasks([makeCase(7, '林宅', { clientRemindsDue: 3, drawingRemindsDue: 3, drawingsWaiting: 4 })], []).find(({ key }) => key === 'drawings')
+    expect(drawings).toMatchObject({ label: '圖面該提醒業主確認 3 份', detail: '林宅・共 4 份在等業主' })
+  })
+
+  it('tells unsent links from unsent edits and names those listed under another reminder', () => {
+    const unsent = todayTasks([makeCase(7, '林宅', { unsentShares: 3, unsentEdits: 1, unsentSharesBlocking: 1 })], []).find(({ key }) => key === 'unsentShares')
+    expect(unsent).toMatchObject({ label: '連結或修改還沒傳給業主 3 份', detail: '林宅・2 份連結還沒傳、1 份修改還沒傳・另 1 份列在「進場前還缺東西」' })
+  })
+
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
-    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=schedule'])
+    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments#billing-due', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=schedule'])
   })
 
   it.each([
     ['crewIssuesWaiting', { openCrewIssues: 2, waitingCrewIssues: 2 }, '師傅停下來等你回覆 2 件'],
     ['unsentShares', { unsentShares: 1 }, '連結做好了，還沒傳給業主 1 份'],
+    ['unsentShares', { unsentShares: 1, unsentEdits: 1 }, '有修改還沒傳給業主 1 份'],
+    ['unsentShares', { unsentShares: 3, unsentEdits: 1 }, '連結或修改還沒傳給業主 3 份'],
     ['remind', { clientRemindsDue: 3, clientRemindsExpired: 1, drawingRemindsDue: 1 }, '該提醒業主 1 件'],
     ['clientLate', { clientRemindsDue: 3, clientRemindsExpired: 1, changeReplyOverdue: 1, drawingRemindsDue: 1 }, '1 份已過期，先延長期限，變更單超過回覆期限 1 張'],
     ['clientLate', { clientRemindsDue: 1, quoteExpiresInDays: 0 }, '報價今天到期'],
@@ -136,7 +148,7 @@ describe('todayTasks', () => {
     ['crewRequests', { openCrewRequests: 2, nextCrewRequest: { item: '矽利康', quantity: '2 支', neededOn: '2026-12-19' } }, '師傅要的：矽利康（2 支），明天要（共 2 項）'],
     ['crewReports', { overdueCrewReports: 2 }, '師傅沒回報完工 2 組'],
     ['changeTotal', { changeOrderWarning: true }, '追加減已超過原報價 20%'],
-    ['drawings', { clientRemindsDue: 1, drawingRemindsDue: 1 }, '圖面等業主確認 1 份'],
+    ['drawings', { clientRemindsDue: 1, drawingRemindsDue: 1 }, '圖面該提醒業主確認 1 份'],
     ['clientReplies', { appointmentRequests: 1, openClientRequests: 2 }, '業主提問或調整 2 項、業主想改到場時間 1 個'],
     ['materialOrders', { materialOrdersOverdue: 1, materialOrdersLate: 2 }, '材料逾期未到 1 項、材料到貨晚於進場 2 項'],
     ['unpaidLabor', { unpaidLabor: 1, unpaidLaborAmount: 5000 }, '點工還沒記工資 1 位・NT$ 5,000'],
@@ -210,10 +222,10 @@ describe('todayTasks', () => {
     const one = [makeCase(7, '林宅', { clientRemindsDue: 2, drawingRemindsDue: 1 }), makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })]
     expect(todayTasks(one, [])).toEqual([
       { key: 'remind', label: '該提醒業主 1 案', detail: '林宅', to: '/cases/7#waiting-client' },
-      { key: 'drawings', label: '圖面等業主確認 2 份', detail: '林宅、陳宅' },
+      { key: 'drawings', label: '圖面該提醒業主確認 2 份', detail: '林宅、陳宅' },
     ])
     expect(todayTasks([makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })], [])).toEqual([
-      { key: 'drawings', label: '圖面等業主確認 1 份', detail: '陳宅', to: '/cases/8?tab=documents' },
+      { key: 'drawings', label: '圖面該提醒業主確認 1 份', detail: '陳宅', to: '/cases/8?tab=documents' },
     ])
   })
 

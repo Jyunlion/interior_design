@@ -132,6 +132,9 @@ func (a *api) buildCrewScheduleView(ctx context.Context, token string) (crewSche
 		return crewScheduleView{}, err
 	}
 	schedule.Visits = upcomingVisits(schedule.Visits)
+	if err := a.store.AddCrewScheduleNeeds(ctx, token, &schedule); err != nil {
+		return crewScheduleView{}, err
+	}
 	view := crewScheduleView{Kind: store.ShareCrewSchedule, Schedule: schedule}
 	view.StopNotices, err = a.store.CrewScheduleStopNotices(ctx, token)
 	if err != nil {

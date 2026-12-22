@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
 import { formatDate, formatDateTime, unbrokenMoney } from '../../lib/format.ts'
@@ -10,6 +9,8 @@ import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import DocumentLink from './DocumentLink.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { agreement: ShareDesignAgreement; questions?: ShareQuestions }
@@ -53,9 +54,9 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
         <div className="notice notice--warning stack">
           <p>{supersededText(agreement)}</p>
           {latestToken && (
-            <Link className="button button--primary button--block no-print" to={`/s/${latestToken}`}>
+            <DocumentLink className="button button--primary button--block no-print" token={latestToken}>
               看第 {latestVersion} 版
-            </Link>
+            </DocumentLink>
           )}
         </div>
       )}
@@ -73,9 +74,11 @@ function DesignAgreementView({ token, agreement, questions, onUpdated }: Props) 
           <p>各期設計費請款時，設計師會另外傳請款連結給您。</p>
         </div>
       )}
+      {status === 'confirmed' && <NextStep />}
       <DesignAgreementSheet agreement={agreement} />
       {billedBefore > 0 && <p className="notice">前一版已請款 {unbrokenMoney(billedBefore)}，會先從各期扣掉，不會重複請款。{billedBefore > agreement.total && '還沒付的請款會照這一版的金額調整。'}</p>}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
+      {awaiting && expired && questions && questions.items.length > 0 && <NextStep />}
       {awaiting && !expired && (
         <ConfirmForm
           label="我同意並委託設計"

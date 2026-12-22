@@ -46,7 +46,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
           <span className="case-card__flags">
             {urgent > 0 && <span className="badge badge--overdue">先處理 {urgent} 項</span>}
             {waiting > 0 && <span className="badge">等業主 {waiting} 件</span>}
-            {later > 0 && <span className="badge">其他 {later} 項</span>}
+            {later > 0 && <span className="badge">其他 {later} 種提醒</span>}
           </span>
         )}
       </Link>

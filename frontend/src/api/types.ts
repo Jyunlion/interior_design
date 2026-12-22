@@ -106,6 +106,7 @@ export type CaseSummary = {
   quoteExpiresInDays?: number | null
   refundedTotal?: number
   overpaymentDue?: number
+  drawingsWaiting?: number
   drawingRemindsDue?: number
   drawingRemindsBlocking?: number
   selectionRemindsDue?: number
@@ -131,6 +132,8 @@ export type CaseSummary = {
   selectionsToOrder?: DueSelectionOrder[]
   selectionDecisions?: OpenDecision[]
   unsentShares?: number
+  unsentEdits?: number
+  unsentSharesBlocking?: number
   payablesDue?: number
   payablesDueAmount?: number
   payablesDueOn?: string
@@ -157,6 +160,7 @@ export type ReadinessGap = {
   names?: string[]
   dueOn?: string
   sent?: boolean
+  edited?: boolean
 }
 
 export type CrewReadiness = {
@@ -778,6 +782,12 @@ export type PeerCase = {
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'needs' | 'outlets'
 
+export type ShareTodosLeft = {
+  todos: ClientTodo[]
+  appointments?: ShareAppointment[] | null
+  designDateChanges?: DesignDateChange[]
+}
+
 export type ClientTodo = {
   kind: ClientTodoKind
   id?: number
@@ -805,6 +815,7 @@ export type CaseClientTodo = ClientTodo & {
   extraDays?: number
   fixedCount?: number
   unsent?: boolean
+  edited?: boolean
 }
 
 export type PriorEstimate = { total: EstimateRange; taxRate: number; token: string }
@@ -2006,7 +2017,16 @@ export type CrewScheduleVisit = {
   workHours?: string
   offDays?: OffDay[]
   fingerprint?: string
+  needs?: CrewNeed[]
 }
+
+export type CrewNeed = {
+  kind: 'rework' | 'leftover' | 'punch' | 'photos' | 'content' | 'returned' | 'claim'
+  count?: number
+  sections?: (UnseenCrewChange['sections'][number] | 'drawings')[]
+}
+
+export type CrewFinishedVisit = { id: number; trade: string; caseName: string; doneOn: string; crewToken: string; needs?: CrewNeed[] }
 
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 
@@ -2017,6 +2037,7 @@ export type CrewScheduleShare = {
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
+    finished?: CrewFinishedVisit[]
     insurance?: CrewInsuranceInput
   }
 }
@@ -2501,6 +2522,7 @@ export type ShareInstallments = {
   thisTime: number
   after: number
   designCredit?: number
+  signedChanges?: number
 }
 
 export type StarterCatalogResult = {

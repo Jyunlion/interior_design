@@ -105,6 +105,13 @@ describe('case alert sources', () => {
     expect([task.title, alertTiming(task, today)]).toEqual(['等業主：挑磁磚', '明天'])
   })
 
+  it('keeps waiting on the client for a sent list that was edited, and says the edit was not sent', () => {
+    const alerts = clientTodoAlerts([clientTodo('needs', 7, { edited: true, waitingDays: 3 }), clientTodo('outlets', 7, { edited: true, unsent: true })])
+    expect(alerts.map(({ title }) => title)).toEqual(['等業主確認需求清單', '業主確認過，之後的修改還沒傳'])
+    expect(alerts[0].note).toBe('文件 7・有修改還沒傳')
+    expect(alerts[0].line?.total).toBe(1)
+  })
+
   it('lists the designer todos due within a week, leaving the ones handed to the client to the client rows', () => {
     const todo = (id: number, extra: Partial<Todo>) => ({ id, title: `事 ${id}`, dueOn: '', forClient: false, doneAt: null, ...extra }) as Todo
     const todos = [todo(1, { dueOn: '2026-12-22' }), todo(2, { dueOn: '2026-12-23' }), todo(3, {}), todo(4, { dueOn: today, forClient: true }), todo(5, { dueOn: today, doneAt: '2026-12-15' })]

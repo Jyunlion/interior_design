@@ -29,11 +29,13 @@ test('on a 360px phone the LINE button fits after billing and a part payment kee
   const { milestones } = await apiCall<Milestones>(page, 'PUT', `/cases/${caseId}/payments`, {
     milestones: longNames.map((name, i) => ({ name, amount: [30000, 40000, 30000][i] })),
   })
+  await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '木作', crewName: '', crewPhone: '', startsOn: taipeiToday(), endsOn: '', note: '', sundayWork: true, agreedPay: null, dayRate: null })
+  await apiCall(page, 'PUT', `/payments/${milestones[1].id}/trigger`, { kind: 'trade_start', trade: '木作' })
   const line = page.getByRole('link', { name: `傳到 LINE：${label(longNames[0])}請款` })
 
   await test.step('LINE button is fully visible after billing', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
-    await page.getByRole('button', { name: `請款：${label(longNames[0])} NT$ 30,000` }).click()
+    await page.getByRole('button', { name: `請款這期：${label(longNames[0])}` }).click()
     await skipStudioGateIfShown(page, line)
     await expectInside(line, narrow.width)
     await expectInside(page.getByRole('button', { name: `下一期：${label(longNames[1])}` }), narrow.width)

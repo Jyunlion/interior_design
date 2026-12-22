@@ -1,5 +1,9 @@
-import type { ClientTodo, DesignDateChange, ShareAppointment } from '../api/types.ts'
+import type { ClientTodo, DesignDateChange, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
 import { upcomingAppointments } from './appointments.ts'
+import { quantityText } from './clientItems.ts'
+import { clientTodoActions } from './clientTodoActions.ts'
+import { unbrokenMoney } from './format.ts'
+import { remainingAfterReports } from './payments.ts'
 import { addDays, formatDay } from './schedule.ts'
 
 export type ClientTodoEntry = { key: string; date: string; alwaysShown?: boolean } & (
@@ -21,6 +25,18 @@ export function awaitsReply({ reply, agreed }: Pick<ShareAppointment, 'reply' | 
 
 export function isExpired(todo: Pick<ClientTodo, 'kind' | 'overdue'>): boolean {
   return todo.overdue && expiringKinds.has(todo.kind)
+}
+
+export function stillDue(todo: ClientTodo): number {
+  return remainingAfterReports(todo.amount ?? 0, todo.reportedAmount, todo.transferReported)
+}
+
+function waitsForDesigner(todo: ClientTodo): boolean {
+  return isExpired(todo) || (Boolean(todo.transferReported) && stillDue(todo) <= 0)
+}
+
+export function waitingForDesigner(todos: ClientTodo[]): ClientTodo[] {
+  return todos.filter(waitsForDesigner)
 }
 
 function earliestDecision(todo: ClientTodo): string {
@@ -53,7 +69,7 @@ function urgency(entry: ClientTodoEntry, today: string): number {
 
 export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppointment[], changes: DesignDateChange[], today: string): ClientTodoEntry[] {
   const dates: ClientTodoEntry[] = changes.length > 0 ? [{ type: 'design_dates', key: 'design-dates', date: '', changes }] : []
-  return [...dates, ...todos.map(todoEntry), ...upcomingAppointments(appointments, today).filter(awaitsReply).map(appointmentEntry)].sort(
+  return [...dates, ...todos.filter((todo) => !waitsForDesigner(todo)).map(todoEntry), ...upcomingAppointments(appointments, today).filter(awaitsReply).map(appointmentEntry)].sort(
     (a, b) => urgency(a, today) - urgency(b, today) || a.date.localeCompare(b.date),
   )
 }
@@ -63,6 +79,66 @@ export function foldedEntryKeys(entries: ClientTodoEntry[]): Set<string> {
     return new Set()
   }
   return new Set(entries.slice(shownWhenFolded).filter((entry) => !entry.alwaysShown).map((entry) => entry.key))
+}
+
+export function todosHeading(entries: ClientTodoEntry[], folded: Set<string>, today: string): string {
+  if (folded.size === 0) {
+    return '待您處理'
+  }
+  const restCanWait = entries.every((entry) => !folded.has(entry.key) || urgency(entry, today) > 0)
+  return `先處理這 ${entries.length - folded.size} 件${restCanWait ? '，其他不急' : ''}`
+}
+
+export function clientTodoSubject(todo: ClientTodo): string {
+  switch (todo.kind) {
+    case 'selections':
+      return `${todo.count ?? 0} 項待選`
+    case 'acceptance':
+      return '缺失都已改善，請確認後簽名'
+    case 'client_item':
+      return `${todo.title}${quantityText(todo.count ?? 1)}`
+    case 'feedback':
+      return '有空時給我們評分與幾句話'
+    case 'handover':
+      return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
+    default:
+      return todo.label ?? todo.title
+  }
+}
+
+export function clientTodoDeadline(todo: ClientTodo): string {
+  const due = clientTodoDueText(todo)
+  if (!todo.transferReported) {
+    return due
+  }
+  const remaining = stillDue(todo)
+  if (remaining <= 0) {
+    return ''
+  }
+  return due ? `尚差 ${unbrokenMoney(remaining)}・${due}` : `尚差 ${unbrokenMoney(remaining)}`
+}
+
+export type NextStep = { title: string; detail: string; token?: string }
+
+const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'feedback'])
+
+function stepFor(entry: ClientTodoEntry): NextStep {
+  if (entry.type === 'design_dates') {
+    return { title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
+  }
+  if (entry.type === 'appointment') {
+    return { title: '請您到場', detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
+  }
+  const { todo } = entry
+  const due = clientTodoDeadline(todo) || (entry.date && `最好在 ${formatDay(entry.date)}前決定`)
+  const step = { title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
+  return todo.token ? { ...step, token: todo.token } : step
+}
+
+export function nextStep({ todos, appointments, designDateChanges }: ShareTodosLeft, currentToken: string, today: string): NextStep | null {
+  const canDoNow = (entry: ClientTodoEntry) => entry.type !== 'todo' || (entry.todo.token ? entry.todo.token !== currentToken : answeredOnProgressPage.has(entry.todo.kind))
+  const next = clientTodoEntries(todos, appointments ?? [], designDateChanges ?? [], today).find(canDoNow)
+  return next ? stepFor(next) : null
 }
 
 export function clientTodoDueText(todo: ClientTodo): string {

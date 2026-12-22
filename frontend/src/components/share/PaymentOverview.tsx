@@ -4,6 +4,7 @@ import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, li
 import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import ShareFold from './ShareFold.tsx'
 
 function reportedPending(lines: ShareMoneyLine[]): number {
@@ -50,9 +51,9 @@ function MoneyLines({ lines, today, shares }: { lines: ShareMoneyLine[]; today: 
       {lines.map((line, index) => (
         <li key={`${line.name}-${index}`}>
           {line.token ? (
-            <a className="group__link" href={`/s/${line.token}`}>
+            <DocumentLink className="group__link" token={line.token}>
               <LineBody line={line} today={today} share={shares?.[index]} />
-            </a>
+            </DocumentLink>
           ) : (
             <div className="group__link">
               <LineBody line={line} today={today} share={shares?.[index]} />
@@ -118,7 +119,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
       </span>
     </>
   )
-  return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
+  return <li>{line.token ? <DocumentLink className="group__link" token={line.token}>{body}</DocumentLink> : <div className="group__link">{body}</div>}</li>
 }
 
 function singleDeadline(line: ShareMoneyLine, dueOn: string): string {
@@ -220,7 +221,14 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
 function moneySummary(money: ShareMoney): string {
   const others = money.designFees.remaining + money.advances.remaining
   const remaining = others + (money.contractReady ? money.construction.remaining : 0)
-  return remaining > 0 ? `尚未付 ${formatMoney(remaining)}` : ''
+  if (remaining === 0) {
+    return ''
+  }
+  const included = [
+    { name: '設計費', amount: money.designFees.remaining },
+    { name: '代墊款', amount: money.advances.remaining },
+  ].filter(({ amount }) => amount > 0 && amount < remaining)
+  return [`尚未付 ${formatMoney(remaining)}`, ...included.map(({ name, amount }) => `含${name} ${formatMoney(amount)}`)].join('，')
 }
 
 const noTokens: ReadonlySet<string> = new Set()

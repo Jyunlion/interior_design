@@ -316,7 +316,7 @@ func (s *Store) distinctNames(ctx context.Context, query string, args ...any) ([
 }
 
 func listShareColumns(alias string) string {
-	return strings.ReplaceAll(`@.token, CASE WHEN COALESCE(@_state.unsent, FALSE) THEN NULL ELSE @.sent_at END, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
+	return strings.ReplaceAll(`@.token, @.sent_at, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
 		COALESCE(@_done.version, 0), @_done.confirmed_at`, "@", alias)
 }
 

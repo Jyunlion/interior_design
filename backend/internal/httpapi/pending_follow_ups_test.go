@@ -202,8 +202,8 @@ func TestLinksCountAsSentOnlyWhenSharedOrOpened(t *testing.T) {
 
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-28", EndsOn: "2026-12-29"})
 	summary := tc.listedCases()[caseID]
-	if summary.UnsentShares != 1 || len(summary.CrewReadiness) != 1 {
-		t.Fatalf("the entry check lists the drawing and selections, only acceptance is left: %d %+v", summary.UnsentShares, summary.CrewReadiness)
+	if summary.UnsentShares != 1 || summary.UnsentSharesBlocking != 2 || len(summary.CrewReadiness) != 1 {
+		t.Fatalf("the entry check lists the drawing and selections, only acceptance is left: %d (blocking %d) %+v", summary.UnsentShares, summary.UnsentSharesBlocking, summary.CrewReadiness)
 	}
 	for _, gap := range summary.CrewReadiness[0].Gaps {
 		if gap.Sent {

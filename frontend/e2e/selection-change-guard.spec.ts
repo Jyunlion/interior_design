@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 
@@ -54,6 +54,7 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
   await test.step('once the floor is ordered the client is told to ask the designer', async () => {
     await apiCall(page, 'POST', `/cases/${caseId}/selection-orders`, { orders: [{ selectionId: floor.id, vendor: '大同建材', note: '' }], crewSupplied: [] })
     await clientPage.reload()
+    await openFold(clientPage, '已回覆的選材')
     await expect(clientPage.getByRole('list', { name: '已確認的選材' })).toContainText('客廳・地板')
     await expect(clientPage.getByRole('button', { name: /收回這個回覆/ })).toHaveCount(0)
     await expect(clientPage.getByText('設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。')).toBeVisible()

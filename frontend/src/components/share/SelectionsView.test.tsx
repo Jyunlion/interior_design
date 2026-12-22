@@ -279,4 +279,32 @@ describe('SelectionsView', () => {
     expect(second).toHaveTextContent('設計師已經照這個選擇往下安排，所以不能在這裡收回。')
     expect(screen.queryByText(/沒有「收回」按鈕/)).toBeNull()
   })
+
+  it('puts the submit form right after the open items and folds what is already answered', () => {
+    const older = Array.from({ length: 13 }, (_, index): Selection => ({ ...selection(20 + index, '主臥', `項目 ${index}`, '白'), ...answered }))
+    const view = render(<SelectionsView token="tok" selections={[selection(1, '客廳', '地板', '超耐磨'), ...older]} onUpdated={vi.fn()} />)
+    const form = screen.getByLabelText('您的姓名').closest('form')!
+    const fold = view.container.querySelector('details')!
+    expect(form.compareDocumentPosition(fold)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector('summary')).toHaveTextContent('已回覆的選材13 項')
+    view.rerender(<SelectionsView token="tok" selections={older} onUpdated={vi.fn()} />)
+    expect(fold.open).toBe(true)
+  })
+
+  it('promises a take back only for the items that can still be taken back', async () => {
+    const until = new Date(Date.now() + 86_400_000).toISOString()
+    const floor = selection(1, '客廳', '地板', '超耐磨')
+    const tile = selection(2, '客浴', '壁磚', '亮面白')
+    stubReplies({ status: 200, body: { kind: 'selections', selections: [{ ...floor, ...answered, takeBackUntil: until }, { ...tile, ...answered, takeBackBlocked: 'arranged' }] } })
+    render(<LiveView initial={[floor, tile]} />)
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
+    for (const radio of screen.getAllByRole('radio', { name: /就用這個/ })) {
+      fireEvent.click(radio)
+    }
+    fireEvent.click(screen.getByRole('button', { name: '確認這 2 項選材' }))
+    const sent = (await screen.findByText('已送出，設計師會收到通知')).closest<HTMLElement>('[role=status]')!
+    expect(sent).toHaveTextContent(`按錯了？其中 1 項 ${formatShortDateTime(until)} 前可以收回。`)
+    expect(sent).toHaveTextContent('「客浴・壁磚」：設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。')
+  })
 })

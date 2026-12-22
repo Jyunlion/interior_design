@@ -8,6 +8,7 @@ import { revealHeading } from '../../lib/reveal.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
 
@@ -164,6 +165,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           {confirmed.confirmedBy} 於 {formatDateTime(confirmed.confirmedAt)} 確認。
         </p>
       )}
+      {confirmed && !awaiting && <NextStep />}
       {awaiting && !refused && !confirmed && <p>{desk.intro}</p>}
       {changes.length > 0 && !refused && confirmed && (
         <div className="notice notice--warning need-notice">

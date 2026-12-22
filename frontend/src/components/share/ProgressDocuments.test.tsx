@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
+import { renderInRouter as render } from '../../test/router.tsx'
 import ProgressView from './ProgressView.tsx'
 
 const quote: Quote = {

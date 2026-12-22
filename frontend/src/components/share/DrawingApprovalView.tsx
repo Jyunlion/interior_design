@@ -6,6 +6,7 @@ import { shareUrl } from '../../lib/share.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { approval: Approval }
@@ -64,6 +65,7 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
             {confirmation.confirmedBy} 已於 {formatDateTime(confirmation.confirmedAt)} 確認這一版
           </p>
           {confirmation.signed && <SignatureImage src={shareSignatureUrl(token)} name={confirmation.confirmedBy} />}
+          <NextStep />
         </>
       ) : (
         !superseded && (

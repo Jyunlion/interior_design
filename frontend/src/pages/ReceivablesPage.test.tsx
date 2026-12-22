@@ -152,9 +152,9 @@ describe('ReceivablesPage', () => {
     )
     const section = await screen.findByRole('region', { name: '可以請款' })
     expect(section).toHaveTextContent('請款條件已達成，共 NT$ 500,000')
-    expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments')
-    expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments')
-    expect(within(section).getByRole('link', { name: /王宅・木作進場.*「木作」已進場/ })).toHaveAttribute('href', '/cases/5?tab=payments')
+    expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments#billing-due')
+    expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments#billing-due')
+    expect(within(section).getByRole('link', { name: /王宅・木作進場.*「木作」已進場/ })).toHaveAttribute('href', '/cases/5?tab=payments#billing-due')
   })
 
   it('requests two ready installments of one case together and sends one LINE message', async () => {

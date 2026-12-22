@@ -7,6 +7,7 @@ import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import SettlementTransfer from './SettlementTransfer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -38,6 +39,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
             {record.confirmedBy} 已於 {formatDateTime(record.confirmedAt)} 確認這份結算單
           </p>
           {record.signed && <SignatureImage src={shareSignatureUrl(token)} name={record.confirmedBy} />}
+          <NextStep />
         </>
       ) : record.changed ? (
         <p className="notice notice--warning">結算單內容已有更新，請等設計師傳送新版連結後再確認。</p>

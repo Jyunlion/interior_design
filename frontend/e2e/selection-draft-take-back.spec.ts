@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 
@@ -49,6 +49,7 @@ test('a drafted price difference follows the client taking it back and the desig
     const orderId = Number(new URL(page.url()).pathname.split('/').at(-1))
     await apiCall(page, 'POST', `/change-orders/${orderId}/send`)
     await clientPage.reload()
+    await openFold(clientPage, '已回覆的選材')
     await expect(clientPage.getByText('這一項的變更單已經傳給您，所以不能在這裡收回。要更改請直接跟設計師說。')).toBeVisible()
     await expect(clientPage.getByRole('button', { name: /收回這個回覆/ })).toHaveCount(0)
     await apiCall(page, 'POST', `/change-orders/${orderId}/withdraw`)
@@ -87,6 +88,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await page.goto(`/cases/${caseId}?tab=changes`)
     await expect(page.getByText('#2 客廳 地板 選材價差')).toBeVisible()
     await clientPage.reload()
+    await openFold(clientPage, '已回覆的選材')
     await clientPage.getByRole('button', { name: '收回這個回覆：客廳・地板' }).click()
     await clientPage.getByRole('button', { name: '確定收回' }).click()
     await expect(clientPage.getByText(/已收回「客廳・地板」的回覆/)).toBeVisible()
@@ -105,6 +107,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await page.getByLabel('標題').fill('地板與踢腳板')
     await page.getByLabel('原因說明').fill('踢腳板一起換成同色')
+    await openFold(clientPage, '已回覆的選材')
     await clientPage.getByRole('button', { name: '收回這個回覆：客廳・地板' }).click()
     await clientPage.getByRole('button', { name: '確定收回' }).click()
     await expect(clientPage.getByText(/已收回「客廳・地板」的回覆/)).toBeVisible()

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { ClientDoneTask, ClientTodo, DesignDateChange, ShareAppointment } from '../../api/types.ts'
-import { clientTodoEntries, clientTodosTitleId, foldedEntryKeys, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
+import { clientTodoEntries, clientTodosTitleId, foldedEntryKeys, todosHeading, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { openedKey } from '../../lib/progressVisit.ts'
 import { SharedSignerFieldContext, sharedSignerInputId, useSignerField } from '../../lib/signerName.ts'
 import AppointmentReplyControl from './AppointmentReplyControl.tsx'
 import AppointmentSummary from './AppointmentSummary.tsx'
@@ -11,6 +12,7 @@ import DesignDateChanges from './DesignDateChanges.tsx'
 import DoneTaskItem from './DoneTaskItem.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import WaitingForDesigner from './WaitingForDesigner.tsx'
 import '../../styles/client-progress.css'
 
 type Props = UpdateProps & {
@@ -19,6 +21,7 @@ type Props = UpdateProps & {
   appointments?: ShareAppointment[]
   designChanges?: DesignDateChange[]
   accepted?: boolean
+  returnedFrom?: string
 }
 
 type EntryProps = UpdateProps & { entry: ClientTodoEntry; today: string; onSent: (text: string) => void }
@@ -43,20 +46,27 @@ function answersHere(entry: ClientTodoEntry): boolean {
   return entry.type === 'appointment' || (entry.type === 'todo' && entry.todo.kind === 'task')
 }
 
-function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], accepted = false, onUpdated }: Props) {
+function isReturnedFrom(entry: ClientTodoEntry, returnedFrom: string): boolean {
+  return entry.type === 'todo' && Boolean(entry.todo.token) && openedKey('todo', entry.todo.token ?? '') === returnedFrom
+}
+
+function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], accepted = false, returnedFrom = '', onUpdated }: Props) {
   const signer = useSignerField()
-  const [expanded, setExpanded] = useState(false)
   const [sent, setSent] = useState('')
   const today = todayInTaipei()
   const entries = clientTodoEntries(todos, appointments, designChanges, today)
   const folded = foldedEntryKeys(entries)
-  if (entries.length === 0 && doneTasks.length === 0 && accepted && !sent) {
+  const waiting = waitingForDesigner(todos)
+  const [expanded, setExpanded] = useState(() => entries.some((entry) => folded.has(entry.key) && isReturnedFrom(entry, returnedFrom)))
+  if (entries.length === 0 && waiting.length === 0 && doneTasks.length === 0 && accepted && !sent) {
     return null
   }
   return (
-    <section className="client-todos" aria-labelledby={clientTodosTitleId}>
-      <h2 id={clientTodosTitleId}>
-        待您處理 {entries.length > 0 && <span className="badge badge--attention">{entries.length}</span>}
+    <section className="client-todos" aria-label="待您處理">
+      <h2 id={clientTodosTitleId} tabIndex={-1}>
+        {folded.size > 0 && !expanded ? todosHeading(entries, folded, today) : '待您處理'}{' '}
+        {folded.size > 0 && <span className="client-todos__total">共 {entries.length} 件</span>}
+        {folded.size === 0 && entries.length > 0 && <span className="badge badge--attention">{entries.length}</span>}
       </h2>
       {sent && (
         <p className="notice" role="status">
@@ -85,6 +95,7 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
           {expanded ? '只看最急的' : `還有 ${folded.size} 件`}
         </button>
       )}
+      <WaitingForDesigner todos={waiting} />
       {doneTasks.length > 0 && (
         <details className="client-fold__list">
           <summary>已完成 {doneTasks.length} 件</summary>

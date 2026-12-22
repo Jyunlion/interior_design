@@ -19,6 +19,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import { billingDuePath } from '../lib/billingTrigger.ts'
 import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDayRange } from '../lib/schedule.ts'
 import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingNotices } from '../lib/stopNotices.ts'
@@ -232,7 +233,7 @@ function BillingReadySection({ ready, onChanged }: { ready: BillingReadyMileston
             <ul className="group">
               {group.items.map((r) => (
                 <li key={r.milestoneId}>
-                  <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                  <Link className="group__link" to={billingDuePath(r.caseId)}>
                     <span className="group__main">
                       <span className="group__title">
                         {r.caseName}・{r.name}

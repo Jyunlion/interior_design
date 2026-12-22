@@ -193,3 +193,28 @@ func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
 		t.Fatalf("nothing else is due: %+v", got)
 	}
 }
+
+func TestConfirmedQuoteTellsHowMuchSignedChangesAddToItsInstalments(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("變更單後的報價")
+	draft := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 2765000))
+	tc.setMilestones(caseID, 1000000, 1000000, 765000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", draft.ID), nil, http.StatusOK, &draft)
+	if plan, _ := tc.shareInstallmentsOf(draft.ShareToken); plan.SignedChanges != 0 {
+		t.Fatalf("before signing = %+v", plan)
+	}
+	tc.anonymous().do(http.MethodPost, "/api/share/"+draft.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	tc.approvedChangeOrder(caseID, "追加書櫃", 1000, 120000)
+	tc.approvedChangeOrder(caseID, "少做窗簾盒", -1000, 30000)
+
+	plan, _ := tc.shareInstallmentsOf(draft.ShareToken)
+	var total int64
+	for _, line := range plan.Lines {
+		total += line.Amount
+	}
+	if total != 2855000 || plan.SignedChanges != 90000 {
+		t.Fatalf("instalments %d, signed changes %d, want 2855000 and 90000", total, plan.SignedChanges)
+	}
+}

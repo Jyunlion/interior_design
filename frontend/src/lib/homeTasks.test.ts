@@ -29,7 +29,7 @@ const oneCase: Expected[] = [
   ['clientLate', 'now', '變更單超過回覆期限 1 張', lin({ clientRemindsDue: 1, changeReplyOverdue: 1 })],
   ['overdueDeposits', 'now', '押金到期未退 1 筆', lin({ overdueDeposits: 1 })],
   ['remind', 'client', '該提醒業主 2 件', lin({ clientRemindsDue: 2 })],
-  ['drawings', 'client', '圖面等業主確認 1 份', lin({ clientRemindsDue: 1, drawingRemindsDue: 1 })],
+  ['drawings', 'client', '圖面該提醒業主確認 1 份', lin({ clientRemindsDue: 1, drawingRemindsDue: 1 })],
   ['clientItems', 'client', '業主自備品快到期 1 項', lin({ clientItemsDue: 1 })],
   ['clientReplies', 'reply', '業主回覆待看 3 件', lin({ openClientRequests: 2, appointmentRequests: 1 })],
   ['clientReplies', 'reply', '業主回覆待看 2 件', lin({ needsToReview: 1, outletsToReview: 1 })],

@@ -183,6 +183,8 @@ export function laterGroups(tasks: HomeTask[], cases: Case[]): HomeGroup[] {
     .filter(({ tasks: own }) => own.length > 0)
 }
 
+export const notOnCasePage: ReadonlySet<TaskGroup> = new Set(['leads', 'stopNotice', 'resume'])
+
 export type CaseCounts = { urgent: number; waiting: number; later: number }
 
 export function caseCounts(tasks: HomeTask[], c: Case): CaseCounts {
@@ -190,6 +192,6 @@ export function caseCounts(tasks: HomeTask[], c: Case): CaseCounts {
   return {
     urgent: urgentTasks(own).length,
     waiting: clientTodosWaiting(c.summary),
-    later: own.filter(({ place }) => place !== 'now' && place !== 'client').length,
+    later: own.filter(({ place, group }) => place !== 'now' && place !== 'client' && !notOnCasePage.has(group)).length,
   }
 }
