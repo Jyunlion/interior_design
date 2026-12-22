@@ -49,6 +49,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"the crew already reported work on this schedule":         "原本的師傅已經在連結回報過（出工、完工、請款、叫料或現場問題），這筆要留給他。換人請另外新增一筆排程；只是改名字，請勾「同一個人，只是改名字」",
 	"design step date must be YYYY-MM-DD":                     "請選設計步驟的日期",
 	"design step date is too far away":                        "日期要在過去一年到未來兩年內",
 	"design step name is required":                            "請填步驟名稱",

@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api } from '../../api/client.ts'
 import type { CrewAssignment, CrewLaborDay } from '../../api/types.ts'
 import { designerLaborLine, maxLaborNote, maxLaborWorkers, parseWorkers } from '../../lib/crewLabor.ts'
@@ -109,14 +111,13 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
                     <button type="button" className="button button--quiet button--small" aria-label={`改 ${monthDay(day.workOn)} 出工`} onClick={() => setEditing(day.workOn)}>
                       改
                     </button>
-                    <button
-                      type="button"
-                      className="button button--danger-text button--small"
-                      aria-label={`刪除 ${monthDay(day.workOn)} 出工`}
-                      onClick={() => run(() => api.deleteCrewLaborDay(assignment.id, day.workOn))}
-                    >
-                      刪除
-                    </button>
+                    <ProposalDelete
+                      label={`${monthDay(day.workOn)} 出工`}
+                      action="刪除"
+                      actionLabel={`刪除 ${monthDay(day.workOn)} 出工`}
+                      consequence={`${day.reportedBy ? `這是${day.reportedBy}回報的，` : ''}工錢會少算這一天。`}
+                      onDelete={deleteThenReload(run, () => api.deleteCrewLaborDay(assignment.id, day.workOn))}
+                    />
                   </div>
                 </>
               )}

@@ -156,7 +156,7 @@ describe('DocumentsTab', () => {
     render(<DocumentsTab caseData={caseData} />)
 
     expect(await screen.findByText('師傅看過的紀錄（1）')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '刪除', hidden: true })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^刪除 .+ 第 \d+ 版$/, hidden: true })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '上傳新版本' }))
     fireEvent.click(screen.getByLabelText('不影響施工，師傅不用重看'))
     expect(screen.queryByLabelText('這次改版影響哪些工種（可複選）')).not.toBeInTheDocument()

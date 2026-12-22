@@ -27,6 +27,8 @@ type CrewAssignmentInput struct {
 
 	PhotoList []string `json:"photoList,omitzero"`
 	Standards []string `json:"standards,omitzero"`
+
+	SameCrew bool `json:"sameCrew,omitzero"`
 }
 
 type CrewAssignment struct {
@@ -349,10 +351,7 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
-		if err := forgetContentOfReplacedCrew(ctx, tx, id, input.CrewName, dates); err != nil {
-			return err
-		}
-		if err := forgetDatesOfReplacedCrew(ctx, tx, id, input.CrewName, dates); err != nil {
+		if input, err = s.startOverForReplacedCrew(ctx, tx, id, input); err != nil {
 			return err
 		}
 		if err := moveCrewDates(ctx, tx, id, dates, s.timestamp()); err != nil {

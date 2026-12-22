@@ -1,3 +1,5 @@
+import UndoNotice from '../components/UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -23,6 +25,8 @@ function TodoTemplatesPage() {
     setDrafts(next)
     setNotice('')
   }
+
+  const removal = useUndoableRemoval(drafts ?? [], change)
 
   function update(index: number, patch: Partial<TodoTemplateDraft>) {
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
@@ -99,12 +103,13 @@ function TodoTemplatesPage() {
                 type="button"
                 className="button button--danger-text button--small"
                 aria-label={`刪除這個範本${draft.name.trim() && `：${draft.name.trim()}`}`}
-                onClick={() => change(drafts.filter((_, i) => i !== index))}
+                onClick={() => removal.remove(draft, draft.name.trim() || (draft.text.trim() ? '沒有名稱的範本' : ''))}
               >
                 刪除這個範本
               </button>
             </fieldset>
           ))}
+          <UndoNotice removal={removal} />
           <button type="button" className="button button--quiet" onClick={() => change([...drafts, { name: '', forClient: true, text: '', offsets: {} }])}>
             ＋ 新增範本
           </button>

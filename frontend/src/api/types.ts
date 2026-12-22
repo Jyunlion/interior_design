@@ -1145,6 +1145,7 @@ export type CrewAssignmentInput = {
   sundayWork: boolean
   photoList?: string[]
   standards?: string[]
+  sameCrew?: boolean
 }
 
 export type WorkStandardListInput = {

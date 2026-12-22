@@ -274,7 +274,7 @@ func TestNextTradeIsNotToldATradeInReworkIsDone(t *testing.T) {
 	f := crewDoneForReview(t)
 	var plumbing, carpentry store.CrewAssignment
 	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", f.assignment),
-		map[string]any{"trade": "水電", "crewName": "阿明", "startsOn": "2026-12-08", "endsOn": "2026-12-10"}, http.StatusOK, &plumbing)
+		map[string]any{"trade": "水電", "crewName": "阿明", "sameCrew": true, "startsOn": "2026-12-08", "endsOn": "2026-12-10"}, http.StatusOK, &plumbing)
 	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", f.caseID),
 		map[string]any{"trade": "木作", "crewName": "小林", "startsOn": "2026-12-12", "endsOn": "2026-12-14"}, http.StatusCreated, &carpentry)
 	var link shareLinkResponse

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { Link } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
@@ -475,16 +477,12 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           <button type="button" className="button button--quiet button--small" onClick={onAddOption}>
             ＋ 加一個選項
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
-            刪除
-          </button>
+          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主的選材連結上也不會再有這個選項。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
         </div>
       )}
       {rejected && (
         <div className="button-row">
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
-            刪除
-          </button>
+          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主回覆「都不喜歡」的紀錄和留言也會刪除。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
         </div>
       )}
       <div className="button-row">

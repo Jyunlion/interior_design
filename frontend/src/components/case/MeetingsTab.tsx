@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
 import { meetingReminderMessage, meetingWaitingDays, waitedTooLong } from '../../lib/clientReminders.ts'
@@ -140,9 +142,7 @@ function MeetingRow({ caseData, note, run }: RowProps) {
           <button type="button" className="button button--secondary button--small" onClick={() => setEditing(true)}>
             修改
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteMeeting(note.id))}>
-            刪除
-          </button>
+          <ProposalDelete label={note.title} action="刪除" linkSent={note.status === 'sent'} onDelete={deleteThenReload(run, () => api.deleteMeeting(note.id))} />
         </div>
       )}
     </li>

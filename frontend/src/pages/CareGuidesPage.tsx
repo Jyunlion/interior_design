@@ -1,3 +1,5 @@
+import UndoNotice from '../components/UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -22,6 +24,8 @@ function CareGuidesPage() {
     setDrafts(next)
     setNotice('')
   }
+
+  const removal = useUndoableRemoval(drafts ?? [], change)
 
   function update(index: number, patch: Partial<CareGuideDraft>) {
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
@@ -86,12 +90,13 @@ function CareGuidesPage() {
                 type="button"
                 className="button button--danger-text button--small"
                 aria-label={`刪除這個工種${draft.trade.trim() && `：${draft.trade.trim()}`}`}
-                onClick={() => change(drafts.filter((_, i) => i !== index))}
+                onClick={() => removal.remove(draft, draft.trade.trim() || (draft.text.trim() ? '沒有名稱的工種' : ''))}
               >
                 刪除這個工種
               </button>
             </fieldset>
           ))}
+          <UndoNotice removal={removal} />
           <button type="button" className="button button--quiet" onClick={() => change([...drafts, { trade: '', text: '' }])}>
             ＋ 新增工種
           </button>

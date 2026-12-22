@@ -1,3 +1,6 @@
+import MoneyInput from './MoneyInput.tsx'
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useState } from 'react'
 import type { EstimateSuggestion } from '../api/types.ts'
 import {
@@ -31,6 +34,7 @@ type Props = {
 
 function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, onChange }: Props) {
   const [newName, setNewName] = useState('')
+  const removal = useUndoableRemoval(lines, (next) => onChange(next, lines.find((line) => !next.includes(line))?.name))
   const included = lines.filter((line) => line.included)
   const excluded = lines.filter((line) => !line.included)
 
@@ -74,17 +78,15 @@ function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, on
     const name = `line-${line.key}` as const
     const warning = warningOf(line)
     return (
-      <input
-        className="input"
-        inputMode="numeric"
+      <MoneyInput
         maxLength={13}
         aria-label={`${line.name}${side === 'low' ? '最低' : '最高'}金額`}
         placeholder={side === 'low' ? '最低' : '最高'}
         value={line[side]}
         onFocus={() => onEdited({ key: line.key, typing: false })}
-        onChange={(event) => {
+        onChange={(text) => {
           onEdited({ key: line.key, typing: true })
-          replace({ ...line, [side]: event.target.value, basis: 'manual' })
+          replace({ ...line, [side]: text, basis: 'manual' })
         }}
         onBlur={() => {
           onEdited(null)
@@ -141,13 +143,14 @@ function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, on
                 <button type="button" className="button button--quiet button--small" aria-label={`${line.name}改成包含`} onClick={() => replace({ ...line, included: true })}>
                   改成包含
                 </button>
-                <button type="button" className="button button--danger-text button--small" aria-label={`刪除${line.name}`} onClick={() => onChange(lines.filter((other) => other.key !== line.key), line.name)}>
+                <button type="button" className="button button--danger-text button--small" aria-label={`刪除${line.name}`} onClick={() => removal.remove(line, line.name)}>
                   ✕
                 </button>
               </li>
             ))}
           </ul>
         )}
+        <UndoNotice removal={removal} />
         <div className="chip-row" role="group" aria-label="加不包含的項目">
           {unusedExclusions(lines).map((name) => (
             <button key={name} type="button" className="chip-link" onClick={() => add(name, false)}>

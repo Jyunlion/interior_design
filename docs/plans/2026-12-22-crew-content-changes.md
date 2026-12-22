@@ -18,7 +18,7 @@
 7. 開關插座只看工種和「水電」相同的排程（`domain.SameTrade`）。
 8. 案件已驗收或封存的不提醒。師傅回報完工後又改的，改用「補做」提醒，見 [unsent-list-edits](2026-12-22-unsent-list-edits.md)（#479）；開關插座只比對傳給業主的內容。
 9. 首頁不加新種類，沿用「圖面更新，師傅還沒看過」那一列：只有施工內容時寫「施工內容改了，師傅還沒看過」，兩種都有時寫「圖面或施工內容改了，師傅還沒看過」，同一位師傅只算一次。範圍和圖面相同：7 天內進場或施工中，預定完工超過 14 天的不算。
-10. 同時換師傅又改日期時，當成新的師傅，重新從第一次打開算起。
+10. 換師傅時當成新的師傅，重新從第一次打開算起（規則見 [crew-date-change](2026-12-22-crew-date-change.md)）。
 
 ## 重大決策（已照建議處理）
 - **打開進場連結就算設計師那邊「看過」，師傅那邊要按按鈕才清掉。** 設計師要知道訊息有沒有傳到；師傅可能只是滑過，標示留著比較安全。
@@ -32,5 +32,4 @@
 - 前端：`lib/{crewChanges,crewSections}.ts`、`components/{CrewNewsNotice,OutletCrewNews}.tsx`、`components/share/CrewContentUpdate.tsx`、`styles/crew-changes.css`；位置由 `lib/crewFocus.ts` 的 `contentUpdate` 區塊決定。
 
 ## 風險
-- 只改師傅名字、沒改日期，系統當成同一位師傅（和改日期的規則相同）。
 - 「我的行程」本身不寫內容改了，要打開進場連結才看得到。

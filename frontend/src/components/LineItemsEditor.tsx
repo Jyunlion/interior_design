@@ -1,3 +1,6 @@
+import MoneyField from './MoneyField.tsx'
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
@@ -178,6 +181,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(item, field)} />
   }
 
+  const removal = useUndoableRemoval(items, onChange)
+
   function openItem(key: string | null) {
     revealOpen.current = key !== null
     if (inherited && key !== inherited.key) {
@@ -191,8 +196,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
   }
 
-  function remove(key: string) {
-    onChange(items.filter((item) => item.key !== key))
+  function remove(item: DraftItem) {
+    removal.remove(item, item.name.trim() || (isUntouchedBlank(item) ? '' : '沒有名稱的項目'))
     openItem(null)
   }
 
@@ -414,17 +419,13 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       ))}
                     </div>
                     <div className="item-row__price">
-                      <label className="field">
-                        <span>單價（元）</span>
-                        <input
-                          ref={bindField('unitPrice')}
-                          className="input"
-                          inputMode="numeric"
-                          value={item.unitPrice}
-                          {...errorProps(item, 'unitPrice')}
-                          onChange={(e) => update(item.key, { unitPrice: e.target.value })}
-                        />
-                      </label>
+                      <MoneyField
+                        label="單價（元）"
+                        inputRef={bindField('unitPrice')}
+                        value={item.unitPrice}
+                        {...errorProps(item, 'unitPrice')}
+                        onChange={(unitPrice) => update(item.key, { unitPrice })}
+                      />
                       {allowDeduction && (
                         <button
                           type="button"
@@ -458,18 +459,14 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                           <span>備註</span>
                           <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
                         </label>
-                        <label className="field">
-                          <span>成本單價（元，只有你看得到）</span>
-                          <input
-                            ref={bindField('unitCost')}
-                            className="input"
-                            inputMode="numeric"
-                            value={item.unitCost ?? ''}
-                            placeholder="工班或材料報價"
-                            {...errorProps(item, 'unitCost')}
-                            onChange={(e) => update(item.key, { unitCost: e.target.value })}
-                          />
-                        </label>
+                        <MoneyField
+                          label="成本單價（元，只有你看得到）"
+                          inputRef={bindField('unitCost')}
+                          value={item.unitCost ?? ''}
+                          placeholder="工班或材料報價"
+                          {...errorProps(item, 'unitCost')}
+                          onChange={(unitCost) => update(item.key, { unitCost })}
+                        />
                         {fieldErrorText(item, 'unitCost')}
                         <MoneyReading text={item.unitCost ?? ''} explained={fieldError(item, 'unitCost') !== ''} />
                       </div>
@@ -484,7 +481,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                           { label: '上移', disabled: index === 0, onSelect: () => move(index, -1) },
                           { label: '下移', disabled: index === items.length - 1, onSelect: () => move(index, 1) },
                           { label: '複製一項', onSelect: () => duplicate(index) },
-                          { label: '刪除', danger: true, onSelect: () => remove(item.key) },
+                          { label: '刪除', danger: true, onSelect: () => remove(item) },
                         ]}
                       />
                     </div>
@@ -495,6 +492,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           })}
         </ul>
       )}
+      <UndoNotice removal={removal} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從項目庫加入

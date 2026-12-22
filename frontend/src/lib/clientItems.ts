@@ -64,7 +64,7 @@ function lineItemOverdue(item: LineItem, today?: string): boolean {
 
 export function clientItemLine(item: LineItem, today?: string): string {
   const spec = item.specNote ? `（${item.specNote}）` : ''
-  const deadline = item.neededBy ? `，請於 ${formatDay(item.neededBy)}前送到工地${lineItemOverdue(item, today) ? '（已過期限）' : ''}` : ''
+  const deadline = item.neededBy ? `，請於 ${formatDay(item.neededBy)}前送到工地${lineItemOverdue(item, today) ? '（日期已過）' : ''}` : ''
   return `・${item.name}${quantityText(item.quantity)}${spec}${deadline}`
 }
 

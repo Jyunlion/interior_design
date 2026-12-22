@@ -59,8 +59,9 @@ function retentionDetail(line: ShareMoneyLine): string {
   return '完工驗收後起算保固期'
 }
 
-export function deadlineText(line: Pick<ShareMoneyLine, 'dueOn' | 'dueChangedFrom'>): string {
-  return `付款期限 ${monthDay(line.dueOn ?? '')}${line.dueChangedFrom ? `（原訂 ${monthDay(line.dueChangedFrom)}）` : ''}`
+export function deadlineText(line: Pick<ShareMoneyLine, 'dueOn' | 'dueChangedFrom' | 'status'>): string {
+  const passed = line.status === 'overdue' ? '，日期已過' : ''
+  return `付款期限 ${monthDay(line.dueOn ?? '')}${line.dueChangedFrom ? `（原訂 ${monthDay(line.dueChangedFrom)}）` : ''}${passed}`
 }
 
 function partialDetail(line: ShareMoneyLine): string {
@@ -116,7 +117,7 @@ function baseLineState(line: ShareMoneyLine, today: string): LineState {
     case 'partial':
       return { badge: 'partial', label: '已付部分', detail: partialDetail(line) }
     case 'overdue':
-      return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : deadlineText(line) }
+      return { badge: line.paidAmount ? 'partial' : 'requested', label: line.paidAmount ? '已付部分' : '待付款', detail: line.paidAmount ? partialDetail(line) : deadlineText(line) }
     case 'requested':
       return { badge: 'requested', label: '待付款', detail: deadlineText(line) }
     default:

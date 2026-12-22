@@ -88,6 +88,7 @@ test('client signs the design agreement, installments become design fees once, a
     await expect(page.getByText('已加「超過次數的修改費（第 1 次）」')).toBeVisible()
     await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(2)
     await page.getByRole('button', { name: '刪除', exact: true }).last().click()
+    await page.getByRole('button', { name: '確定刪除' }).click()
     await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(1)
     expect(await fees()).toHaveLength(4)
   })

@@ -1,3 +1,4 @@
+import MoneyField from './MoneyField.tsx'
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay } from '../api/types.ts'
@@ -91,19 +92,13 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
           點工（每工）
         </button>
       </div>
-      <label className="field">
-        <span>
-          {byDay ? '每工單價' : '議定工錢'}（{crew.trade}）
-        </span>
-        <input
-          className="input"
-          inputMode="numeric"
-          placeholder={byDay ? '例：2800' : '例：65000'}
-          value={field.text}
-          autoFocus
-          onChange={(event) => setField({ text: event.target.value, auto: false })}
-        />
-      </label>
+      <MoneyField
+        label={`${byDay ? '每工單價' : '議定工錢'}（${crew.trade}）`}
+        placeholder={byDay ? '例：2800' : '例：65000'}
+        value={field.text}
+        autoFocus
+        onChange={(text) => setField({ text, auto: false })}
+      />
       <MoneyReading text={field.text} />
       {hint && <p className="muted">{hint.text}</p>}
       <ErrorText message={error} />

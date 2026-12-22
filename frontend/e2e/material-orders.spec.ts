@@ -88,6 +88,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
 
   await test.step('deleting the expense returns the button on the order', async () => {
     await expenseRows.first().getByRole('button', { name: '刪除', exact: true }).click()
+    await expenseRows.first().getByRole('button', { name: '確定刪除' }).click()
     await expect(expenseRows).toHaveCount(0)
     await page.goto(`/cases/${created.id}?tab=selections`)
     await expect(row.getByText('已記支出', { exact: false })).toHaveCount(0)
