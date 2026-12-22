@@ -6,6 +6,7 @@ import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -104,6 +105,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
       </label>
+      <MoneyReading text={amount} />
       {crew.pay && <p className="hint">{wholeAmounts(crewPayLine(crew.pay))}</p>}
       {crew.labor && <p className="hint">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
       {overAgreed && (

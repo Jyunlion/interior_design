@@ -61,6 +61,23 @@ test('on a 360px phone the LINE button fits after billing and a part payment kee
   })
 })
 
+test('the edit button beside a reached billing time stays inside its card on a 360px phone', async ({ page }) => {
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, `E2E 請款時機 ${uniqueSuffix()}`, [{ trade: '木作', name: '天花板', unit: '式', quantity: 1, unitPrice: 100000 }])
+  const { milestones } = await apiCall<Milestones>(page, 'PUT', `/cases/${caseId}/payments`, { milestones: [{ name: '第 1 期 簽約', amount: 100000 }] })
+  await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '系統櫃與廚具安裝', crewName: '', crewPhone: '', startsOn: taipeiToday(), endsOn: '', note: '', sundayWork: true, agreedPay: null, dayRate: null })
+  await apiCall(page, 'PUT', `/payments/${milestones[0].id}/trigger`, { kind: 'trade_start', trade: '系統櫃與廚具安裝' })
+  await page.goto(`/cases/${caseId}?tab=payments`)
+  const setting = page.getByText(/^請款時機：系統櫃與廚具安裝進場，.+ 已達成$/)
+  await expect(setting).toBeVisible()
+  const card = await page.getByRole('listitem').filter({ has: setting }).last().boundingBox()
+  const cardEnd = (card?.x ?? 0) + (card?.width ?? 0)
+  expect(cardEnd).toBeLessThanOrEqual(narrow.width)
+  await expectInside(setting, cardEnd)
+  await expectInside(setting.locator('..').getByRole('button', { name: '修改' }), cardEnd)
+  await expectNoSidewaysScroll(page)
+})
+
 test('tax period totals of eight and nine digits never overlap on a 360px phone', async ({ page }) => {
   const totals = { count: 12, amount: 246913578, net: 235155788, tax: 11757790 }
   const none = { count: 0, amount: 0, net: 0, tax: 0 }

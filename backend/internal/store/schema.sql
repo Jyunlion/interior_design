@@ -1450,3 +1450,4 @@ ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL D
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_by_set TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_from TEXT NOT NULL DEFAULT '';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;

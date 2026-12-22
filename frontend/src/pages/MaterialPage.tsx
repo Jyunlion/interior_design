@@ -4,6 +4,7 @@ import { errorMessage, materialPhotoUrl, materialsApi } from '../api/client.ts'
 import type { Material } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import MoneyReading from '../components/MoneyReading.tsx'
 import MaterialDelete from '../components/MaterialDelete.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
@@ -233,6 +234,7 @@ function MaterialPage() {
             </label>
           </div>
           <ErrorText id={errorId('price')} message={message('price')} />
+          <MoneyReading text={form.price} explained={message('price') !== ''} />
           <div className="chip-row" role="group" aria-label="單位快選">
             {materialUnits.map((unit) => (
               <button

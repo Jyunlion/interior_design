@@ -5,7 +5,7 @@ import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
+import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, takeBackBlockedText, type SelectionGroup } from '../../lib/selections.ts'
 import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
@@ -295,7 +295,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                     <span className="group__title">{selectionTitle(selection)}</span>
                     <span className="badge badge--warning">設計師再找</span>
                   </div>
-                  <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && '改變主意的話，請直接跟設計師說。'}</p>
+                  <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && !takeBackBlockedText(selection) && '改變主意的話，請直接跟設計師說。'}</p>
                   {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
                   <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
                 </li>
@@ -324,7 +324,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           )}
         </div>
       )}
-      {confirmed.some((selection) => !canTakeBack(selection) && !selection.takeBackBlocked) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
+      {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}

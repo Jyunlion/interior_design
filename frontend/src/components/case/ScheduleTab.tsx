@@ -33,6 +33,7 @@ import { shareUrl } from '../../lib/share.ts'
 import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
@@ -434,6 +435,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, listedE
             : '這位師傅看得到，業主看不到。'}
         </span>
       </label>
+      <MoneyReading text={pay} explained />
       <ErrorText message={amount === undefined ? `${byDay ? '每工單價' : '議定工錢'}請填大於 0 的整數，或留空` : ''} />
       <label className="field">
         <span>備註（會一起傳給師傅）</span>

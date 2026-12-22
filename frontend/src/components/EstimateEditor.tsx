@@ -18,6 +18,7 @@ import {
   toEstimateInput,
   unusableLines,
   withoutBlankLines,
+  withoutUnreadable,
   type EditedAmount,
   type EstimateDraft,
   type EstimateField,
@@ -149,7 +150,7 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
     onDeleted()
   }
 
-  const shown = clientEstimate(toEstimateInput(draft))
+  const shown = clientEstimate(toEstimateInput(withoutUnreadable(draft)))
   const leftOut = leftOutText(draft.lines, edited)
   const hasManual = draft.lines.some((line) => line.included && line.basis === 'manual')
 
