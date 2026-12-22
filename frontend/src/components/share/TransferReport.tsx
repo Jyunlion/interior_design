@@ -81,7 +81,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
           upload={(file) => api.uploadTransferPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
           disabled={photoIds.length >= maxPhotos}
           addLabel="拍照或選截圖"
           alt="轉帳截圖"

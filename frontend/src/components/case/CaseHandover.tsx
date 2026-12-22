@@ -90,7 +90,7 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
       <PhotoUploader
         caseId={caseId}
         photoIds={input.photoId ? [input.photoId] : []}
-        onChange={(photoIds) => setInput((current) => ({ ...current, photoId: photoIds.at(-1) ?? null }))}
+        onChange={(change) => setInput((current) => ({ ...current, photoId: change(current.photoId ? [current.photoId] : []).at(-1) ?? null }))}
         onPendingChange={setPhotosPending}
         addLabel="加照片（選填）"
         alt="點交品項照片"

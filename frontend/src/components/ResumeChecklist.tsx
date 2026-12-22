@@ -56,7 +56,7 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
               <button
                 type="button"
                 className="button button--secondary button--small"
-                aria-label={`${entry.name}${crew.trade}復工訊息`}
+                aria-label={`${entry.name}復工訊息：${crew.trade}・${crew.crewName || '未填師傅'}`}
                 disabled={busyKey !== ''}
                 onClick={() => void open(`crew-${crew.assignmentId}`, () => crewTarget(crew))}
               >

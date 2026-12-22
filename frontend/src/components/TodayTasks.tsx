@@ -38,7 +38,7 @@ function SnoozeControl({ task, today, onSnooze }: { task: TodayTask; today: stri
   return (
     <span className="today-tasks__snooze-options" role="group" aria-label="延後到">
       {snoozeOptions(task, today).map((option) => (
-        <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label}再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
+        <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label} ${option.date} 再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
           {option.label} {option.date}
         </button>
       ))}

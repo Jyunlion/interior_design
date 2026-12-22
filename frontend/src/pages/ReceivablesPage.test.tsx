@@ -190,7 +190,7 @@ describe('ReceivablesPage', () => {
     )
     const section = await screen.findByRole('region', { name: '可以請款' })
     expect(within(section).queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
-    fireEvent.click(within(section).getByRole('button', { name: '林宅一起請款（2 期）' }))
+    fireEvent.click(within(section).getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(within(section).getByRole('button', { name: '確定請款 2 期' }))
     expect(await within(section).findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
     expect(requests).toEqual(['/api/payments/11/request', '/api/payments/13/request'])
@@ -640,7 +640,7 @@ describe('ReceivablesPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('link', { name: '看阿明的通訊錄' })).toHaveAttribute('href', '/crews/7')
+    expect(await screen.findByRole('link', { name: '水電阿明（阿明）：看通訊錄' })).toHaveAttribute('href', '/crews/7')
     expect(screen.getByRole('link', { name: /師傅通訊錄/ })).toHaveAttribute('href', '/crews')
     fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
     expect(await screen.findByTestId('location')).toHaveTextContent('/crews/8')
@@ -866,9 +866,9 @@ describe('ReceivablesPage uninvoiced payments', () => {
       const section = await screen.findByRole('region', { name: '還沒開發票' })
       expect(await within(section).findByText(/統編 22099131（業主填寫）/)).toBeInTheDocument()
       expect(within(section).getByText('還沒填發票資訊')).toBeInTheDocument()
-      fireEvent.click(within(section).getByRole('button', { name: '複製 王宅・第 1 期 開票資料' }))
+      fireEvent.click(within(section).getByRole('button', { name: '複製開票資料：王宅・第 1 期' }))
       await waitFor(() => expect(writeText).toHaveBeenCalledWith('買受人：XX股份有限公司\n統一編號：22099131\n品名：室內裝修工程款（第 1 期）\n金額（含稅）：NT$ 105,000\n銷售額：100,000\n稅額：5,000'))
-      expect(await within(section).findByText('已複製')).toBeInTheDocument()
+      expect(await within(section).findByRole('button', { name: '已複製：王宅・第 1 期' })).toHaveTextContent('已複製')
     } finally {
       uninvoiced[0] = { ...uninvoiced[0], amount: 300000, invoiceInfo: undefined } as (typeof uninvoiced)[0]
     }

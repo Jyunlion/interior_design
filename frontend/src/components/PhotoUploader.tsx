@@ -6,12 +6,14 @@ import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
 import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
 
+export type PhotoIdsChange = (current: number[]) => number[]
+
 type Props = {
   caseId?: number
   upload?: (file: File) => Promise<{ id: number }>
   srcFor?: (id: number) => string
   photoIds?: number[]
-  onChange?: (photoIds: number[]) => void
+  onChange?: (change: PhotoIdsChange) => void
   onUploaded?: (photoId: number) => void
   onPendingChange?: (pending: number) => void
   disabled?: boolean
@@ -73,15 +75,10 @@ function PhotoUploader({
   const online = useOnline()
   const files = useRef(new Map<number, File>())
   const nextKey = useRef(1)
-  const idsRef = useRef(photoIds)
   const lifetime = useRef(new AbortController())
   const wakers = useRef(new Map<number, () => void>())
   const keptIds = useRef(new Map<number, Promise<number | null>>())
   const previews = useRef(new Map<number, string>())
-
-  useEffect(() => {
-    idsRef.current = photoIds
-  }, [photoIds])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -180,10 +177,8 @@ function PhotoUploader({
         if (signal.aborted) {
           return
         }
-        const next = [...idsRef.current, photo.id]
-        idsRef.current = next
         onUploaded?.(photo.id)
-        onChange?.(next)
+        onChange?.((current) => [...current, photo.id])
         finish(key)
         return
       } catch (failure) {
@@ -249,7 +244,7 @@ function PhotoUploader({
                     標註
                   </button>
                 )}
-                <button type="button" className="button button--small button--danger-text" onClick={() => onChange?.(photoIds.filter((p) => p !== id))}>
+                <button type="button" className="button button--small button--danger-text" onClick={() => onChange?.((current) => current.filter((p) => p !== id))}>
                   移除
                 </button>
               </span>
@@ -295,7 +290,7 @@ function PhotoUploader({
           onClose={() => setMarking(null)}
           onSave={async (file) => {
             const photo = await send(file)
-            onChange?.(photoIds.map((id) => (id === marking ? photo.id : id)))
+            onChange?.((current) => current.map((id) => (id === marking ? photo.id : id)))
             setMarking(null)
           }}
         />

@@ -254,7 +254,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         upload={(file) => intakeApi.uploadPhoto(token, file)}
         srcFor={(id) => shareIntakePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
         disabled={photoIds.length >= maxPhotos}
         addLabel="加入現況照片（最多 10 張）"
         alt="現況照片"

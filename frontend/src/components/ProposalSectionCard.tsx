@@ -57,7 +57,7 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
                 type="button"
                 className="proposal-thumb"
                 aria-expanded={openPhoto === item.photoId}
-                aria-label={`${label}照片 ${index + 1}${item.title ? `：${item.title}` : ''}`}
+                aria-label={`${label}照片 ${index + 1}：${item.title || '加說明'}`}
                 onClick={() => setOpenPhoto(openPhoto === item.photoId ? null : item.photoId)}
               >
                 <img src={thumbUrl(photoUrl(item.photoId))} alt="" loading="lazy" />

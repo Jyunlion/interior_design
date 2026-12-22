@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadPendingPhotos } from '../lib/pendingPhotos.ts'
+import { loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
 import PhotoUploader from './PhotoUploader.tsx'
 
 function jsonResponse(status: number, body: unknown) {
@@ -14,6 +14,44 @@ function Harness({ onPending, persistKey }: { onPending: (pending: number) => vo
   return (
     <>
       <PhotoUploader caseId={7} photoIds={ids} onChange={setIds} onPendingChange={onPending} persistKey={persistKey} />
+      <output data-testid="ids">{ids.join(',')}</output>
+    </>
+  )
+}
+
+function choosePhotos(...names: string[]) {
+  const files = names.map((name) => new File(['x'], name, { type: 'image/jpeg' }))
+  fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files } })
+}
+
+function heldUploads() {
+  const releases = new Map<string, () => void>()
+  let nextId = 0
+  return {
+    waiting: () => releases.size,
+    release: (name: string) => releases.get(name)?.(),
+    upload: (file: File) => {
+      const id = ++nextId
+      return new Promise<{ id: number }>((resolve) => releases.set(file.name, () => resolve({ id })))
+    },
+  }
+}
+
+function BusyOwner({ uploads, persistKey }: { uploads: ReturnType<typeof heldUploads>; persistKey?: string }) {
+  const [ids, setIds] = useState<number[]>([])
+  useLayoutEffect(() => {
+    if (ids.length === 1) {
+      uploads.release('b.jpg')
+    }
+  }, [ids, uploads])
+  useEffect(() => {
+    if (ids.length === 1) {
+      uploads.release('c.jpg')
+    }
+  }, [ids, uploads])
+  return (
+    <>
+      <PhotoUploader upload={uploads.upload} photoIds={ids} onChange={setIds} persistKey={persistKey} />
       <output data-testid="ids">{ids.join(',')}</output>
     </>
   )
@@ -160,6 +198,37 @@ describe('PhotoUploader', () => {
     await flush()
     expect(fetchMock).toHaveBeenCalledTimes(5)
     expect(screen.getByTestId('ids')).toHaveTextContent('8')
+  })
+})
+
+describe('PhotoUploader when several photos finish almost together', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps every photo when the next ones finish before the owner has settled', async () => {
+    const uploads = heldUploads()
+    render(<BusyOwner uploads={uploads} />)
+    choosePhotos('a.jpg', 'b.jpg', 'c.jpg')
+    await waitFor(() => expect(uploads.waiting()).toBe(3))
+    uploads.release('a.jpg')
+    await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())
+    expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3')
+  })
+
+  it('keeps every photo resumed from the phone', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) {
+      await savePendingPhoto('siteLog:7', name, new File(['x'], name, { type: 'image/jpeg' }))
+    }
+    const uploads = heldUploads()
+    render(<BusyOwner uploads={uploads} persistKey="siteLog:7" />)
+    await waitFor(() => expect(uploads.waiting()).toBe(3))
+    uploads.release('a.jpg')
+    await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())
+    expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3')
+    await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
   })
 })
 

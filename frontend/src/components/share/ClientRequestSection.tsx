@@ -80,7 +80,7 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
         upload={(file) => api.uploadSharePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
         disabled={photoIds.length >= maxPhotos}
         addLabel="拍照或選照片（最多 5 張）"
         alt="想調整的位置照片"
