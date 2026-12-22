@@ -8,6 +8,7 @@ export type LineItem = {
   note: string
   unitCost?: number
   selectionId?: number
+  space?: string
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -240,6 +241,7 @@ export type SignedDesignFee = { agreementId: number; version: number; total: num
 
 export type QuoteDiffItem = {
   trade: string
+  space?: string
   name: string
   unit: string
   quantityMilli: number
@@ -973,6 +975,7 @@ export type CrewWork = {
 export type CrewWorkItem = {
   key: string
   name: string
+  space?: string
   brandModel: string
   unit: string
   quantityMilli: number
@@ -1017,6 +1020,7 @@ export type CrewUnfinishedResolveInput = {
 export type CrewUnfinishedItem = {
   key: string
   name: string
+  space?: string
   changeOrderNumber: number
 }
 

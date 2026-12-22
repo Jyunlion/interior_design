@@ -140,7 +140,18 @@ function sameUnitAndBrand(work: MeasuredWork, item: DraftItem): boolean {
   return item.unit.trim() === work.unit.trim() && (!brand || !itemBrand || brand === itemBrand)
 }
 
-function replacementFor(work: MeasuredWork, lines: MeasuredLine[], existing: DraftItem[], roomNames: Set<string>): Replacement | null {
+function roomOf(item: DraftItem, roomNames: Set<string>): string {
+  const note = item.note.trim()
+  return item.space?.trim() || (roomNames.has(note) ? note : '')
+}
+
+function claimedIndex(line: MeasuredLine, mode: LineMode, items: DraftItem[], roomNames: Set<string>): number {
+  const rooms = items.map((item) => roomOf(item, roomNames))
+  const sameRoom = rooms.indexOf(line.room)
+  return sameRoom >= 0 || mode === 'perRoom' ? sameRoom : rooms.findIndex((room) => !roomNames.has(room))
+}
+
+function replacementFor(work: MeasuredWork, lines: MeasuredLine[], mode: LineMode, existing: DraftItem[], roomNames: Set<string>): Replacement | null {
   if (!existing.every((item) => sameUnitAndBrand(work, item))) {
     return null
   }
@@ -148,7 +159,7 @@ function replacementFor(work: MeasuredWork, lines: MeasuredLine[], existing: Dra
   const additions: MeasuredLine[] = []
   const unclaimed = [...existing]
   for (const line of lines) {
-    const index = unclaimed.findIndex((item) => (line.room ? item.note.trim() === line.room : !roomNames.has(item.note.trim())))
+    const index = claimedIndex(line, mode, unclaimed, roomNames)
     if (index < 0) {
       additions.push(line)
       continue
@@ -161,7 +172,8 @@ function replacementFor(work: MeasuredWork, lines: MeasuredLine[], existing: Dra
 }
 
 function measuredLines(sum: MeasuredSum, mode: LineMode): MeasuredLine[] {
-  const lines = mode === 'total' ? [{ name: '', tenths: sum.tenths }] : sum.parts
+  const wholeName = sum.parts.length === 1 && sum.withoutHeight.length === 0 ? sum.parts[0].name : ''
+  const lines = mode === 'total' ? [{ name: wholeName, tenths: sum.tenths }] : sum.parts
   return lines.filter((line) => line.tenths > 0).map((line) => ({ room: line.name, quantity: formatQuantity(line.tenths * 100) }))
 }
 
@@ -181,8 +193,8 @@ export function planWork(work: MeasuredWork, setting: WorkSetting, spaces: Measu
   const lines = sum ? measuredLines(sum, mode) : []
   const existing = drafts.filter((item) => isSameWork(work, item))
   const roomNames = new Set(allSpaces.map((space) => space.name))
-  const existingText = existing.map((item) => `${roomNames.has(item.note.trim()) ? `${item.note.trim()} ` : ''}${item.quantity} ${item.unit}`).join('、')
-  const replacement = replacementFor(work, lines, existing, roomNames)
+  const existingText = existing.map((item) => `${roomOf(item, roomNames)} ${item.quantity} ${item.unit}`.trim()).join('、')
+  const replacement = replacementFor(work, lines, mode, existing, roomNames)
   const choices: ConflictChoice[] = existing.length === 0 ? ['add'] : replacement ? ['update', 'add', 'skip'] : ['add', 'skip']
   const fallback = existing.length === 0 ? 'add' : replacement ? 'update' : 'skip'
   const choice = setting.choice && choices.includes(setting.choice) ? setting.choice : fallback
@@ -192,7 +204,7 @@ export function planWork(work: MeasuredWork, setting: WorkSetting, spaces: Measu
 
 function newLine(work: MeasuredWork, line: MeasuredLine): DraftItem {
   const base = work.catalogItem ? fromCatalog(work.catalogItem) : { ...blankItem(work.trade), name: work.name, unit: work.unit }
-  return { ...base, quantity: line.quantity, note: line.room }
+  return { ...base, quantity: line.quantity, ...(line.room ? { space: line.room } : {}) }
 }
 
 function addedLines(plan: WorkPlan): MeasuredLine[] {

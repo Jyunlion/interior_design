@@ -45,6 +45,7 @@ import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
+import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
@@ -78,6 +79,7 @@ function QuotePage() {
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const needsGate = useNeedsGate(quote?.caseId ?? 0)
+  const needSpaces = useNeedSpaces(quote?.caseId ?? 0, quote?.status === 'draft')
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
@@ -504,6 +506,7 @@ function QuotePage() {
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
           spaces={spaces}
+          needSpaces={needSpaces}
           addsFromMeasurements
           onChange={(next) => {
             setDrafts(next)

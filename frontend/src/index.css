@@ -1113,6 +1113,10 @@ button.chip-link {
   font-weight: 400;
 }
 
+.items-table tbody td:first-child {
+  overflow-wrap: anywhere;
+}
+
 .items-table td:last-child,
 .items-table th:last-child {
   text-align: right;
@@ -2894,6 +2898,7 @@ html {
 
 .item-row__done {
   flex: 1;
+  scroll-margin-bottom: 44px;
   margin-right: 0;
 }
 

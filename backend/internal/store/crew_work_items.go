@@ -13,6 +13,7 @@ import (
 type CrewWorkItem struct {
 	Key               string `json:"key"`
 	Name              string `json:"name"`
+	Space             string `json:"space,omitempty"`
 	BrandModel        string `json:"brandModel"`
 	Unit              string `json:"unit"`
 	QuantityMilli     int64  `json:"quantityMilli"`
@@ -69,13 +70,13 @@ func (s *Store) crewWorkItems(ctx context.Context, caseIDs []int64, trades []str
 		}
 	}
 	err := eachRow(ctx, s.db, "crew work",
-		`SELECT case_id, trade, owner_kind || ':' || owner_id || ':' || position, name, brand_model, unit, quantity_milli, note, change_order_number, change_order_title, change_order_reason, decided_at FROM (
-		   SELECT q.case_id, TRIM(li.trade) AS trade, li.owner_kind, li.owner_id, li.name, li.brand_model, li.unit, li.quantity_milli, li.note, 0 AS change_order_number, '' AS change_order_title, '' AS change_order_reason, NULL AS decided_at, li.position
+		`SELECT case_id, trade, owner_kind || ':' || owner_id || ':' || position, name, space, brand_model, unit, quantity_milli, note, change_order_number, change_order_title, change_order_reason, decided_at FROM (
+		   SELECT q.case_id, TRIM(li.trade) AS trade, li.owner_kind, li.owner_id, li.name, li.space, li.brand_model, li.unit, li.quantity_milli, li.note, 0 AS change_order_number, '' AS change_order_title, '' AS change_order_reason, NULL AS decided_at, li.position
 		   FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id
 		   WHERE q.case_id = ANY(?) AND q.status = ? AND TRIM(li.trade) <> ''
 		     AND q.version = (SELECT MAX(latest.version) FROM quotes latest WHERE latest.case_id = q.case_id AND latest.status = ?)
 		   UNION ALL
-		   SELECT o.case_id, TRIM(li.trade) AS trade, li.owner_kind, li.owner_id, li.name, li.brand_model, li.unit, li.quantity_milli, li.note, o.number, o.title, o.reason, o.decided_at, li.position
+		   SELECT o.case_id, TRIM(li.trade) AS trade, li.owner_kind, li.owner_id, li.name, li.space, li.brand_model, li.unit, li.quantity_milli, li.note, o.number, o.title, o.reason, o.decided_at, li.position
 		   FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id
 		   WHERE o.case_id = ANY(?) AND o.status = ? AND TRIM(li.trade) <> ''
 		 ) work ORDER BY case_id, change_order_number, position`,
@@ -85,7 +86,7 @@ func (s *Store) crewWorkItems(ctx context.Context, caseIDs []int64, trades []str
 			var trade string
 			var item CrewWorkItem
 			var decidedAt sql.NullString
-			if err := row.Scan(&caseID, &trade, &item.Key, &item.Name, &item.BrandModel, &item.Unit, &item.QuantityMilli, &item.Note, &item.ChangeOrderNumber, &item.ChangeOrderTitle, &item.ChangeOrderReason, &decidedAt); err != nil {
+			if err := row.Scan(&caseID, &trade, &item.Key, &item.Name, &item.Space, &item.BrandModel, &item.Unit, &item.QuantityMilli, &item.Note, &item.ChangeOrderNumber, &item.ChangeOrderTitle, &item.ChangeOrderReason, &decidedAt); err != nil {
 				return err
 			}
 			key := workKeyFor(caseID, trade)
@@ -102,6 +103,7 @@ func (s *Store) crewWorkItems(ctx context.Context, caseIDs []int64, trades []str
 type CrewUnfinishedItem struct {
 	Key               string `json:"key"`
 	Name              string `json:"name"`
+	Space             string `json:"space,omitempty"`
 	ChangeOrderNumber int64  `json:"changeOrderNumber"`
 }
 
@@ -135,7 +137,7 @@ func (s *Store) unfinishedCrewWork(ctx context.Context, assignmentID int64, keys
 		}
 		for _, item := range work.Items {
 			if wanted[item.Key] {
-				unfinished = append(unfinished, CrewUnfinishedItem{Key: item.Key, Name: item.Name, ChangeOrderNumber: item.ChangeOrderNumber})
+				unfinished = append(unfinished, CrewUnfinishedItem{Key: item.Key, Name: item.Name, Space: item.Space, ChangeOrderNumber: item.ChangeOrderNumber})
 				delete(wanted, item.Key)
 			}
 		}

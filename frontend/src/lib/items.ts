@@ -13,6 +13,7 @@ export type DraftItem = {
   deduction: boolean
   unitCost?: string
   selectionId?: number
+  space?: string
 }
 
 let nextKey = 0
@@ -35,6 +36,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
+    ...(item.space ? { space: item.space } : {}),
   }))
 }
 
@@ -116,6 +118,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
       ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
+      ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
     })
   }
   return { items, error: '' }

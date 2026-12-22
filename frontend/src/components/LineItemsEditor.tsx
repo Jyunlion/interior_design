@@ -4,11 +4,13 @@ import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '..
 import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
 import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
 import ItemNameField from './ItemNameField.tsx'
+import ItemSpaceField from './ItemSpaceField.tsx'
 import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
 import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
@@ -27,6 +29,7 @@ type Props = {
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
+  needSpaces?: string[]
   addsFromMeasurements?: boolean
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
@@ -39,7 +42,8 @@ function usedTrades(items: DraftItem[]): string[] {
 function itemDetail(item: DraftItem): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
-  return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+  const space = item.space?.trim() ? `${item.space.trim()}・` : ''
+  return `${space}${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 const fieldHints: Record<ItemField, string> = {
@@ -76,7 +80,7 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], addsFromMeasurements = false, editorRef, restored = false }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], needSpaces = [], addsFromMeasurements = false, editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle' | 'measured'>('none')
   const [notice, setNotice] = useState('')
@@ -94,6 +98,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const focusName = useRef(false)
   const [fieldAlert, setFieldAlert] = useState<{ key: string; field: ItemField; seq: number } | null>(null)
   const revealedFieldAlert = useRef(0)
+  const lastSpace = items.at(-1)?.space
+  const rooms = spaces.map((space) => space.name)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -225,7 +231,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       return
     }
     const trade = items.at(-1)?.trade.trim() ?? ''
-    const item = blankItem(trade)
+    const item = { ...blankItem(trade), space: lastSpace }
     focusName.current = true
     append(item)
     setInherited(trade ? { key: item.key, trade } : null)
@@ -237,7 +243,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addFromCatalog(item: CatalogItem) {
-    const added = fromCatalog(item, areaPing)
+    const added = { ...fromCatalog(item, areaPing), space: lastSpace }
     onChange(appendReplacingBlanks(items, [added]))
     openItem(added.key)
   }
@@ -367,6 +373,12 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     />
                     {fieldErrorText(item, 'name')}
                     {tradeField(item)}
+                    <ItemSpaceField
+                      itemKey={item.key}
+                      value={item.space ?? ''}
+                      choices={itemSpaceChoices(items.filter((other) => other.key !== item.key).map((other) => other.space), [...rooms, ...needSpaces])}
+                      onChange={(space) => update(item.key, { space })}
+                    />
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
@@ -386,7 +398,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     </div>
                     {fieldErrorText(item, 'quantity')}
                     {fieldErrorText(item, 'unit')}
-                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch) => update(item.key, patch)} />}
+                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => update(item.key, { ...patch, space: measuredSpace(item.space, measured, rooms) })} />}
                     <div className="unit-picks" role="group" aria-label="常用單位">
                       {units.map((unit) => (
                         <button

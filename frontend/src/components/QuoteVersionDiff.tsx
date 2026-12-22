@@ -1,5 +1,6 @@
 import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
 import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
+import { spaceLabel } from '../lib/itemSpaces.ts'
 import { designCreditChanged, taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
 
 function itemLabel(item: QuoteDiffItem): string {
@@ -14,6 +15,9 @@ function changeParts({ before, after }: { before: QuoteDiffItem; after: QuoteDif
   const parts: string[] = []
   if (before.trade !== after.trade) {
     parts.push(`工種 ${before.trade || '未分類'} → ${after.trade || '未分類'}`)
+  }
+  if (before.space !== after.space) {
+    parts.push(`空間 ${spaceLabel(before.space)} → ${spaceLabel(after.space)}`)
   }
   if (before.quantityMilli !== after.quantityMilli || before.unit !== after.unit) {
     parts.push(`數量 ${formatQuantity(before.quantityMilli)} ${before.unit} → ${formatQuantity(after.quantityMilli)} ${after.unit}`)
