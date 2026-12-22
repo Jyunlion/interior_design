@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -16,6 +17,7 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 
+		"GET /api/cases/{id}/selection-decision":   a.previewSelectionDecision,
 		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,
 
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
@@ -59,7 +61,7 @@ func (a *api) createSelection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.SelectionInput
+	var input store.NewSelectionInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -172,6 +174,25 @@ func (a *api) takeBackShareSelection(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) previewSelectionDecision(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	asked := r.URL.Query()
+	query := store.SelectionDecisionQuery{Location: asked.Get("location"), Item: asked.Get("item"), Spec: asked.Get("spec"), Trade: asked.Get("trade")}
+	if raw := asked.Get("leadDays"); raw != "" {
+		days, err := strconv.Atoi(raw)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_lead_days", "交期要是整數天")
+			return
+		}
+		query.LeadDays = &days
+	}
+	decision, err := a.store.PreviewSelectionDecision(r.Context(), id, query)
+	respond(w, http.StatusOK, decision, err)
 }
 
 func (a *api) setSelectionDecideBy(w http.ResponseWriter, r *http.Request) {

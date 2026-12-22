@@ -32,7 +32,7 @@ const desk: ClientListDesk<NeedLine, NeedAdditionInput> = {
   blank: { space: wholeHome, text: '', priority: 'want' },
   isBlank: (need) => !need.text.trim(),
   tidied: (need) => ({ ...need, space: need.space.trim() || wholeHome, text: need.text.trim() }),
-  cleared: (need) => ({ ...need, text: '' }),
+  cleared: (need) => ({ ...need, text: '', priority: 'want' }),
   listed: (lines, added, need) => alreadyListed([...lines, ...added], need),
   additionTitle: needTitle,
   addition: (need) => (

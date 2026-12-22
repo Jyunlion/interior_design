@@ -1,5 +1,5 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
-import { foldText, listChanges, wholeHome } from './clientList.ts'
+import { foldText, listChanges, listPath, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 
 export const maxOutletKind = 20
@@ -69,6 +69,10 @@ export function requestListed(listed: Pick<OutletInput, 'space' | 'purpose'>[], 
   return listed.some((line) => foldText(line.space) === foldText(space.trim() || wholeHome) && foldText(line.purpose) === foldText(purpose))
 }
 
+export function outletPending({ kind, checking }: { kind: string; checking?: boolean }): boolean {
+  return Boolean(checking) || kind === requestedKind
+}
+
 export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
   const totals = new Map<string, number>()
   for (const { kind, quantity } of lines.filter((line) => line.kind !== requestedKind)) {
@@ -77,9 +81,20 @@ export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): s
   return [...totals].map(([kind, quantity]) => `${kind} ${quantity}`).join('、')
 }
 
+export type OutletsEntry = 'proposals' | 'schedule' | 'documents'
+
+export function outletsPath(caseId: number, from: OutletsEntry = 'proposals'): string {
+  return `${listPath('outlets', caseId)}${from === 'proposals' ? '' : `?from=${from}`}`
+}
+
+export function outletsEntry(from: string | null): OutletsEntry {
+  return from === 'schedule' || from === 'documents' ? from : 'proposals'
+}
+
 export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
   const totals = outletTotals(lines)
-  return `共 ${lines.length} 項${totals && `：${totals}`}`
+  const pending = lines.filter(outletPending).length
+  return `共 ${lines.length} 項${totals && `：${totals}`}${pending > 0 ? `，${pending} 項業主想加的還沒填規格` : ''}`
 }
 
 function centimeters(heightCm: number | null): string {

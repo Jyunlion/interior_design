@@ -25,7 +25,7 @@ function NeedComposer({ needs, spaces, onAdd }: Props) {
     }
     setBusy(true)
     if (await onAdd([draft])) {
-      setDraft({ ...draft, text: '' })
+      setDraft({ ...blankNeed, space: draft.space })
       text.current?.focus()
     }
     setBusy(false)

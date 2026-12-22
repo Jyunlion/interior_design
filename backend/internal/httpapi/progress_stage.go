@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -22,13 +23,14 @@ type shareStage struct {
 	FirstEntryOn string              `json:"firstEntryOn,omitempty"`
 	Current      []shareScheduleItem `json:"current"`
 	Next         []shareScheduleItem `json:"next"`
-	Percent      int                 `json:"percent"`
+	Checking     []string            `json:"checking,omitempty"`
+	Percent      *int                `json:"percent,omitempty"`
 }
 
-func progressStage(c store.Case, assignments []store.CrewAssignment, today string) *shareStage {
+func progressStage(c store.Case, assignments []store.CrewAssignment, contractSigned bool, today string) *shareStage {
 	stage := &shareStage{Current: []shareScheduleItem{}, Next: []shareScheduleItem{}}
 	if c.AcceptedAt != nil {
-		stage.Phase, stage.Percent = stageAccepted, 100
+		stage.Phase = stageAccepted
 		return stage
 	}
 	if len(assignments) == 0 {
@@ -38,14 +40,14 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, today strin
 		}
 		return nil
 	}
-	stage.Percent = completedDayPercent(assignments)
-	if stage.Percent == 100 {
-		stage.Phase = stageFinished
-		return stage
-	}
+	reported := 0
 	nextStart := ""
 	for _, assignment := range assignments {
 		if assignment.DoneAt != nil {
+			reported++
+			if assignment.DoneConfirmedAt == nil && !slices.Contains(stage.Checking, assignment.Trade) {
+				stage.Checking = append(stage.Checking, assignment.Trade)
+			}
 			continue
 		}
 		item := shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn}
@@ -59,31 +61,40 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, today strin
 			stage.Next = append(stage.Next, item)
 		}
 	}
-	stage.Phase = stageWorking
-	if stage.Percent == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
+	if reported == len(assignments) && len(stage.Checking) == 0 {
+		stage.Phase = stageFinished
+		return stage
+	}
+	if reported == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
 		stage.Phase, stage.FirstEntryOn = stageNotStarted, earliestStart(assignments)
 		if c.StartOn > today {
 			stage.StartsOn = c.StartOn
 		}
 		stage.Next = []shareScheduleItem{}
+		return stage
+	}
+	stage.Phase = stageWorking
+	if contractSigned {
+		percent := confirmedDayPercent(assignments)
+		stage.Percent = &percent
 	}
 	return stage
 }
 
-func (a *api) designerCaseStage(ctx context.Context, c store.Case) (*shareStage, error) {
+func (a *api) designerCaseStage(ctx context.Context, c store.Case, contractSigned bool) (*shareStage, error) {
 	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	return progressStage(c, assignments, a.store.Now().In(taipei).Format(time.DateOnly)), nil
+	return progressStage(c, assignments, contractSigned, a.store.Now().In(taipei).Format(time.DateOnly)), nil
 }
 
-func completedDayPercent(assignments []store.CrewAssignment) int {
+func confirmedDayPercent(assignments []store.CrewAssignment) int {
 	total, done := 0, 0
 	for _, assignment := range assignments {
 		days := scheduledDays(assignment.StartsOn, assignment.EndsOn)
 		total += days
-		if assignment.DoneAt != nil {
+		if assignment.DoneAt != nil && assignment.DoneConfirmedAt != nil {
 			done += days
 		}
 	}

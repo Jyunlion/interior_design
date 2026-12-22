@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type OutletList = { outlets: { id: number; purpose: string; kind: string }[] }
 
@@ -76,6 +76,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await clientPage.getByRole('button', { name: '廚房', exact: true }).click()
     await clientPage.getByLabel('想在哪裡多裝、用來做什麼').fill('中島充電')
     await apiCall(page, 'PUT', `/outlets/${cooker}`, { space: '廚房', kind: '專用迴路', quantity: 1, heightCm: 95, purpose: '電鍋', note: '' })
+    await markSent(page, list.shareToken)
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: '確認清單，並送出補充 2 項' }).click()
     const refused = clientPage.getByRole('alert').filter({ hasText: '設計師剛改過清單，所以還沒送出' })
@@ -84,7 +85,13 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await expect(clientPage.getByRole('heading', { name: '開關插座表（第 1 版）' })).toBeInViewport()
   })
 
-  await test.step('designer fills in what the client asked for, which needs another confirmation', async () => {
+  await test.step('the electrician is told that one line is still open', async () => {
+    await crewPage.reload()
+    await expect(crewPage.getByText('業主已確認，2 項待定')).toBeVisible()
+    await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('廚房 中島充電')
+  })
+
+  await test.step('designer fills in what the client asked for, which nobody else sees until it is sent', async () => {
     await page.goto(`/cases/${caseId}`)
     await page.getByText('業主補充了開關插座表 2 項').first().click()
     await expect(page.getByRole('region', { name: '孝親房', exact: true })).toContainText('業主備註：要接電動床')
@@ -92,7 +99,16 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await kitchen.getByRole('button', { name: 'USB 插座' }).click()
     await kitchen.getByRole('button', { name: '儲存' }).click()
     await page.getByRole('button', { name: '都看過了' }).click()
-    await expect(status).toContainText('還沒傳給業主')
+    await expect(status).toContainText('有修改還沒傳')
+    await expect(status).toContainText('業主的連結還是上次傳的內容')
+    await clientPage.reload()
+    await expect(clientPage.getByRole('heading', { name: '開關插座表（第 1 版）' })).toBeVisible()
+    await expect(clientPage.getByText('USB 插座')).toHaveCount(0)
+    await crewPage.reload()
+    await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('設計師正在修改，先不要開槽配線')
+    await page.getByRole('button', { name: '把修改傳給業主' }).click()
+    await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
+    await expect(status).toContainText('等業主確認')
     await clientPage.reload()
     await expect(clientPage.getByRole('region', { name: '廚房', exact: true })).toContainText('USB 插座 ×1')
     await clientPage.getByLabel('您的姓名').fill('林小姐')
@@ -105,7 +121,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await expect(page.getByText('水電工程 阿明：改了開關插座，師傅還沒看過')).toBeVisible()
     await page.getByRole('button', { name: '告訴水電改了' }).click()
     const text = decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
-    expect(text).toContain('高度 110 cm 改成 95 cm')
+    expect(text).toContain('改成USB 插座，高度未定改成 60 cm')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
     await expect(update).toContainText('高度 110 cm 改成 95 cm')
@@ -128,8 +144,39 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await expect(crewPage.getByText('開關插座')).toHaveCount(0)
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}`)
+    await openFold(clientPage, '設計、報價與變更紀錄')
     await clientPage.getByRole('link', { name: /開關插座表 第 2 版/ }).click()
     await expect(clientPage.getByRole('heading', { name: '開關插座表（第 2 版）' })).toBeVisible()
+  })
+  await test.step('an outlet added after the electrician finished is shown to both, and goes back as rework', async () => {
+    await apiCall(page, 'POST', `/share/${crewToken}/done`, { name: '阿明' })
+    await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '玄關', kind: '單插', quantity: 1, heightCm: 30, purpose: '掃地機器人', note: '' }] })
+    await page.goto(`/cases/${caseId}/outlets`)
+    await expect(page.getByText(/^水電工程 阿明已回報完工/)).toBeVisible()
+    await page.getByRole('button', { name: '把修改傳給業主' }).click()
+    await page.getByRole('button', { name: '不傳訊息，直接給業主看新版' }).click()
+    await expect(status).toContainText('等業主確認')
+    await clientPage.goto(`/s/${list.shareToken}`)
+    await clientPage.getByLabel('您的姓名').fill('林小姐')
+    await clientPage.getByRole('button', { name: '確認這份開關插座表' }).click()
+    await expect(clientPage.getByRole('heading', { name: '開關插座表（第 3 版）' })).toBeVisible()
+
+    await crewPage.goto(`/s/${crewToken}`)
+    const later = crewPage.getByRole('region', { name: '您回報完工後，設計師又改了' })
+    await expect(later).toContainText('掃地機器人')
+    await expect(later).toBeInViewport()
+
+    await page.goto(`/cases/${caseId}?tab=schedule#schedule-${electrician.id}`)
+    const review = page.locator(`#schedule-${electrician.id}`).getByRole('region', { name: '完工確認' })
+    await expect(review.getByRole('group', { name: '完工後的修改' })).toContainText('掃地機器人')
+    await expect(review.getByRole('button', { name: '不用補做，確認完工' })).toBeVisible()
+    await review.getByRole('button', { name: '請師傅補做' }).click()
+    await expect(review.getByRole('textbox', { name: '要補做的地方' })).toHaveValue(/掃地機器人/)
+    await review.getByRole('button', { name: '送出補做要求' }).click()
+    await expect(review.getByText('已請師傅補做，傳給師傅')).toBeVisible()
+    await expect(review.getByRole('group', { name: '完工後的修改' })).toHaveCount(0)
+    await crewPage.reload()
+    await expect(crewPage.getByRole('region', { name: '設計師請您補做' })).toContainText('掃地機器人')
   })
   expect(failures).toEqual([])
   await client.close()

@@ -91,6 +91,16 @@ export function applyLastPay(field: PayField, hint: LastPayHint | null): PayFiel
   return prefill === null ? { text: '', auto: false } : { text: String(prefill), auto: true }
 }
 
+export function payUnconfirmed(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck'>): boolean {
+  const terms = payTermsOf(crew)
+  return terms !== null && payAckState(terms, crew.payAck).kind !== 'agreed'
+}
+
+export function payMessageLine(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck'>, linked = true): string {
+  const terms = payTermsOf(crew)
+  return terms ? `工錢：${payTermsText(terms)}${linked && payUnconfirmed(crew) ? '，沒問題請在連結按「工錢我同意」' : '（已講好）'}` : ''
+}
+
 export type AgreedPayCrew = Pick<CrewAssignment, 'caseName' | 'trade' | 'crewName' | 'startsOn' | 'endsOn'>
 
 export function agreedPayMessage(crew: AgreedPayCrew, terms: PayTerms, link = ''): string {

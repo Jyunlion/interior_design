@@ -33,7 +33,7 @@ describe('DocumentQuestions', () => {
     serve()
     const onChanged = vi.fn()
     render(<MemoryRouter><DocumentQuestions caseId={7} clientName="何小姐" kind="quote" documentId={4} onChanged={onChanged} /></MemoryRouter>)
-    expect(await screen.findByText('（1 則待回覆）')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '業主簽名前的提問' })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '回覆業主' }))
     fireEvent.change(screen.getByLabelText('回覆業主（會顯示在報價單連結）'), { target: { value: '可以' } })

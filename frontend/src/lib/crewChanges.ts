@@ -3,6 +3,7 @@ import { coverHoldLine } from './coverHolds.ts'
 import { crewDateChangeMessage, datesMovedText, sameDates, shortRange } from './crewDateChange.ts'
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
 import { formatShortDateTime } from './format.ts'
+import { payMessageLine } from './crewPay.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
 import { outletChanges } from './outlets.ts'
@@ -117,9 +118,37 @@ function contentLines(change: CrewContentChange): string[] {
   return changeSections(change).flatMap(({ key, name, lines }) => (key === 'note' && change.note?.after ? [`${name}：${shortened(`「${change.note.after}」`)}`] : lines.map((line) => `${name}：${shortened(line)}`)))
 }
 
-export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignment' | 'before'>, link: string): string {
+const reworkIntro = '完工後有修改，麻煩回來補做：'
+const reworkRest = '・其他修改請看連結'
+
+export function doneChangeTitle(change: CrewContentChange): string {
+  return `師傅回報完工後，又改了${changeSections(change).map(({ name }) => name).join('、')}`
+}
+
+export function doneChangeLines(change: CrewContentChange): string[] {
+  return contentLines(change)
+}
+
+export function doneChangeReworkNote(change: CrewContentChange, limit: number): string {
+  const lines = contentLines(change).map((line) => `・${line}`)
+  const whole = [reworkIntro, ...lines].join('\n')
+  if (whole.length <= limit) {
+    return whole
+  }
+  let note = reworkIntro
+  for (const line of lines) {
+    if (note.length + line.length + reworkRest.length + 2 > limit) {
+      break
+    }
+    note += `\n${line}`
+  }
+  return `${note}\n${reworkRest}`
+}
+
+export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignment' | 'before'>, link: string, withPay = false): string {
   const { contentChange, drawingUpdates = [] } = assignment
-  if (before && !contentChange && drawingUpdates.length === 0) {
+  const payLine = withPay ? payMessageLine(assignment) : ''
+  if (before && !contentChange && drawingUpdates.length === 0 && !payLine) {
     return crewDateChangeMessage(assignment, before, link)
   }
   const lines = [...(before ? [datesMovedText(assignment, before)] : []), ...drawingUpdates.map(drawingLine), ...(contentChange ? contentLines(contentChange) : [])]
@@ -127,7 +156,7 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
   const holdLine = before ? coverHoldLine(assignment.coverHolds) : ''
   return [
     `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}有修改，麻煩看一下：`,
-    ...listed.map((line) => `・${line}`),
+    ...[...listed, ...(payLine ? [payLine] : [])].map((line) => `・${line}`),
     ...(drawingUpdates.length > 0 ? ['手機裡存的舊圖請不要再照著做。'] : []),
     ...(contentChange?.outlets ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
     ...(holdLine ? [holdLine] : []),

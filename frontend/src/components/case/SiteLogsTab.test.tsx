@@ -3,9 +3,14 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { useProgressLink } from '../../lib/useProgressLink.ts'
 import SiteLogsTab from './SiteLogsTab.tsx'
 
 const caseData = { id: 7, name: '王宅', clientName: '王先生' } as Case
+
+function LogsTab() {
+  return <SiteLogsTab caseData={caseData} progressLink={useProgressLink(caseData.id)} />
+}
 
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -22,7 +27,7 @@ describe('SiteLogsTab', () => {
     )
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     const link = await screen.findByRole('link', { name: '本週進度傳 LINE 給業主' })
@@ -37,7 +42,7 @@ describe('SiteLogsTab', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [copied] : []))))
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     expect(await screen.findByText(copied.summary)).toBeInTheDocument()
@@ -55,26 +60,11 @@ describe('SiteLogsTab', () => {
     }
     render(
       <MemoryRouter initialEntries={['/cases/7?tab=logs#site-log-2']}>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     await screen.findByText('補寫拆除')
     await waitFor(() => expect(scrolled).toEqual(['site-log-2']))
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-  })
-
-  it('brings the progress link it just opened into view', async () => {
-    const revealed = vi.fn()
-    Element.prototype.scrollIntoView = revealed
-    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? { token: 'tok' } : []))))
-    render(
-      <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
-      </MemoryRouter>,
-    )
-    fireEvent.click(await screen.findByRole('button', { name: '業主進度連結' }))
-    await screen.findByText('業主進度連結', { selector: 'p' })
-    await waitFor(() => expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' })))
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
@@ -86,7 +76,7 @@ describe('SiteLogsTab', () => {
     )
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     const link = await screen.findByRole('link', { name: '下載全部照片（zip）' })
@@ -106,7 +96,7 @@ describe('SiteLogsTab', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '準備本週進度（含待您處理 1 項）' }))
@@ -114,7 +104,7 @@ describe('SiteLogsTab', () => {
     const text = new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('待您處理（1 項）：\n・變更單 #2 追加插座，請於 12/15（二）前回覆')
     expect(text).toContain(`請點連結查看與確認：${window.location.origin}/s/progress-token`)
-    expect(screen.getByRole('button', { name: '業主進度連結' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '傳進度連結' })).toBeInTheDocument()
   })
 
   it('shows log dates like the rest of the app and hides the auto-filled stop text', async () => {
@@ -128,7 +118,7 @@ describe('SiteLogsTab', () => {
     )
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={caseData} />
+        <LogsTab />
       </MemoryRouter>,
     )
     expect(await screen.findByText('2026/12/20')).toBeTruthy()

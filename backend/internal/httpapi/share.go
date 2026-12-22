@@ -306,11 +306,15 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		a.serveOtherShare(w, r, token, stamp)
 		return
 	}
+	designer := a.authenticated(r)
 	var openRecordedAt time.Time
-	if !a.authenticated(r) && a.recordShareOpen(r.Context(), link.Token) {
+	if !designer && a.recordShareOpen(r.Context(), link.Token) {
 		openRecordedAt = a.store.Now()
 	}
 	view, err := a.buildShareView(r.Context(), link)
+	if err == nil && designer {
+		err = a.previewList(r.Context(), link, &view)
+	}
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -321,10 +325,12 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body = append(body, '\n')
-	if !a.authenticated(r) {
+	if !designer {
 		a.recordDecideDaysSeen(r.Context(), view.unseenDecideDays)
 	}
-	a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
+	if !view.hasUnsentList() {
+		a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
+	}
 	writeShareBody(w, body)
 }
 
@@ -642,7 +648,10 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	payments, designFees, advances := milestones.Payments, milestones.DesignFees, milestones.Advances
 	sources.Quotes, sources.Selections, sources.ChangeOrders, sources.ClientTasks, sources.ClientItems = quotes, selections, visible, openTasks, clientItems
 	sources.Payments, sources.DesignFees, sources.Advances = payments, designFees, advances
-	todos := withoutExpiredDocuments(buildClientTodos(a.todayInTaipei(), sources))
+	todos := shownToClient(buildClientTodos(a.todayInTaipei(), sources))
+	if c.AcceptedAt != nil {
+		todos = withoutExpiredDocuments(todos)
+	}
 	todos = withFeedbackTodo(todos, feedback)
 	designSteps, openDesignSteps := shareDesignSteps(design.Steps), []shareDesignStep(nil)
 	if design.Started {
@@ -658,7 +667,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -756,7 +765,8 @@ type progressSchedule struct {
 	All       []shareScheduleItem
 	Upcoming  []shareScheduleItem
 	WeekAhead []shareWeekDay
-	Stage     *shareStage
+
+	assignments []store.CrewAssignment
 }
 
 func (a *api) caseSchedule(ctx context.Context, c store.Case) (progressSchedule, error) {
@@ -767,7 +777,7 @@ func (a *api) caseSchedule(ctx context.Context, c store.Case) (progressSchedule,
 	today := a.store.Now().In(taipei)
 	from := today.Format(time.DateOnly)
 	to := today.AddDate(0, 0, progressScheduleDays).Format(time.DateOnly)
-	plan := progressSchedule{All: []shareScheduleItem{}, Upcoming: []shareScheduleItem{}}
+	plan := progressSchedule{All: []shareScheduleItem{}, Upcoming: []shareScheduleItem{}, assignments: assignments}
 	for _, assignment := range assignments {
 		item := shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn}
 		plan.All = append(plan.All, item)
@@ -776,7 +786,6 @@ func (a *api) caseSchedule(ctx context.Context, c store.Case) (progressSchedule,
 		}
 	}
 	plan.WeekAhead = weekAhead(c, assignments, today)
-	plan.Stage = progressStage(c, assignments, from)
 	return plan, nil
 }
 

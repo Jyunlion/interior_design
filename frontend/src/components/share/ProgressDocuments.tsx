@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
 import QuoteView from './QuoteView.tsx'
+import ShareFold from './ShareFold.tsx'
 
 type Progress = NonNullable<ShareView['progress']>
 
@@ -33,9 +34,9 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
   if (!hasDesign && !quote && changeOrders.length === 0) {
     return null
   }
+  const count = lists.length + proposals.length + changeOrders.length + (designAgreement ? 1 : 0) + (quote ? 1 : 0)
   return (
-    <>
-      <h2 id={clientDocumentListId}>{hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'}</h2>
+    <ShareFold id={clientDocumentListId} title={hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'} meta={`${count} 份`}>
       <ul className="group">
         {lists.map((list) => (
           <li key={list.token}>
@@ -116,7 +117,7 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
           </li>
         ))}
       </ul>
-    </>
+    </ShareFold>
   )
 }
 

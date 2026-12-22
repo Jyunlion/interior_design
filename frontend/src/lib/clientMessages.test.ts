@@ -125,6 +125,7 @@ describe('link messages', () => {
   it('greet without repeating the client name', () => {
     expect(acceptanceMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」驗收缺失/)
     expect(progressMessage(wang)).toBe('王先生您好，「王宅」施工進度與付款紀錄都在這裡：')
+    expect(progressMessage(wang, true)).toBe('王先生您好，「王宅」目前進度和要您確認的項目都在這裡：')
     expect(selectionsMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」這次討論的選材/)
   })
 })

@@ -921,10 +921,6 @@ button.chip-link {
   background: var(--tape);
 }
 
-.tabs__dot--danger {
-  background: var(--danger);
-}
-
 .segmented {
   display: grid;
   grid-auto-flow: column;
@@ -1208,6 +1204,15 @@ button.chip-link {
 .share-actions__title {
   margin: 0;
   font-weight: 700;
+}
+
+.share-actions__end {
+  display: flex;
+  justify-content: space-between;
+}
+
+.share-actions__close {
+  margin-left: auto;
 }
 
 .photo-grid {
@@ -3422,10 +3427,6 @@ html {
   opacity: 0.7;
 }
 
-.onsite__item {
-  border-left: 4px solid var(--tape);
-}
-
 .onsite__when {
   display: flex;
   align-items: center;
@@ -4533,12 +4534,17 @@ button.before-after-pick__slot {
   margin: 0;
 }
 
+.week-ahead__days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .week-ahead__day {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  min-height: 44px;
-  padding: 10px 16px;
+  padding: 8px 0;
 }
 
 .week-ahead__date {

@@ -26,7 +26,7 @@ func (s *Store) needsAfter(ctx context.Context, caseID int64, err error) (NeedLi
 	return s.CaseNeeds(ctx, caseID)
 }
 
-func (s *Store) changeNeed(ctx context.Context, id int64, change func(tx *Tx, before clientListState[Need, NeedLine]) error) (NeedList, error) {
+func (s *Store) changeNeed(ctx context.Context, id int64, change func(tx *Tx, state *clientListState[Need, NeedLine]) error) (NeedList, error) {
 	caseID, err := needList.changeItem(ctx, s, id, change)
 	return s.needsAfter(ctx, caseID, err)
 }
@@ -35,36 +35,55 @@ func (s *Store) AddNeeds(ctx context.Context, caseID int64, input NeedsInput) (N
 	if len(input.Needs) == 0 {
 		return NeedList{}, fmt.Errorf("%w: add at least one list item", ErrInvalid)
 	}
-	err := needList.change(ctx, s, caseID, func(tx *Tx, before clientListState[Need, NeedLine], now string) error {
-		_, err := insertNeeds(ctx, tx, caseID, before.items, input.Needs, false, now)
-		return err
+	err := needList.change(ctx, s, caseID, func(tx *Tx, state *clientListState[Need, NeedLine], now string) error {
+		return insertNeeds(ctx, tx, caseID, state.items, input.Needs, now)
 	})
 	return s.needsAfter(ctx, caseID, err)
 }
 
-func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inputs []NeedInput, byClient bool, now string) (int, error) {
+func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inputs []NeedInput, now string) error {
 	known := slices.Clone(existing)
 	for _, input := range inputs {
 		input, err := input.normalized()
 		if err != nil {
-			return 0, err
+			return err
 		}
 		if slices.ContainsFunc(known, func(need Need) bool {
 			return input.sameAs(need.Space, need.Text) || (input.SourceKey != "" && input.SourceKey == need.SourceKey)
 		}) {
 			continue
 		}
-		if len(known) >= maxListItems {
-			return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO client_needs (case_id, space, text, priority, added_by_client, status, source_key, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			caseID, input.Space, input.Text, input.Priority, byClient, NeedOpen, input.SourceKey, byClient, now); err != nil {
-			return 0, fmt.Errorf("insert need: %w", err)
+		if _, err := insertNeed(ctx, tx, caseID, len(known), input, false, now); err != nil {
+			return err
 		}
 		known = append(known, Need{Space: input.Space, Text: input.Text, SourceKey: input.SourceKey})
 	}
-	return len(known) - len(existing), nil
+	return nil
+}
+
+func insertNeed(ctx context.Context, tx *Tx, caseID int64, listed int, input NeedInput, byClient bool, now string) (int64, error) {
+	if byClient && input.Priority == NeedFact {
+		return 0, fmt.Errorf("%w: unknown need priority", ErrInvalid)
+	}
+	if listed >= maxListItems {
+		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
+	}
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO client_needs (case_id, space, text, priority, added_by_client, status, source_key, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Space, input.Text, input.Priority, byClient, NeedOpen, input.SourceKey, byClient, now).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert need: %w", err)
+	}
+	return id, nil
+}
+
+func restoreNeed(ctx context.Context, tx *Tx, caseID int64, line NeedLine, now string) error {
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO client_needs (id, case_id, space, text, priority, client_note, added_by_client, status, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)`,
+		line.ID, caseID, line.Space, line.Text, line.Priority, line.Note, line.AddedByClient, NeedOpen, now); err != nil {
+		return fmt.Errorf("restore need: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) UpdateNeed(ctx context.Context, id int64, input NeedInput) (NeedList, error) {
@@ -72,12 +91,13 @@ func (s *Store) UpdateNeed(ctx context.Context, id int64, input NeedInput) (Need
 	if err != nil {
 		return NeedList{}, err
 	}
-	return s.changeNeed(ctx, id, func(tx *Tx, before clientListState[Need, NeedLine]) error {
-		if slices.ContainsFunc(before.items, func(need Need) bool { return need.ID != id && input.sameAs(need.Space, need.Text) }) {
+	return s.changeNeed(ctx, id, func(tx *Tx, state *clientListState[Need, NeedLine]) error {
+		if slices.ContainsFunc(state.items, func(need Need) bool { return need.ID != id && input.sameAs(need.Space, need.Text) }) {
 			return fmt.Errorf("%w: this space already lists the same need", ErrInvalid)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET space = ?, text = ?, priority = ?, needs_review = FALSE WHERE id = ?`,
-			input.Space, input.Text, input.Priority, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET space = ?, text = ?, priority = ?, needs_review = FALSE,
+			status = CASE WHEN ? THEN ? ELSE status END, skip_reason = CASE WHEN ? THEN '' ELSE skip_reason END WHERE id = ?`,
+			input.Space, input.Text, input.Priority, input.Priority == NeedFact, NeedOpen, input.Priority == NeedFact, id); err != nil {
 			return fmt.Errorf("update need: %w", err)
 		}
 		return nil
@@ -99,9 +119,17 @@ func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInp
 	default:
 		return NeedList{}, fmt.Errorf("%w: unknown need status", ErrInvalid)
 	}
-	return s.changeNeed(ctx, id, func(tx *Tx, _ clientListState[Need, NeedLine]) error {
+	return s.changeNeed(ctx, id, func(tx *Tx, state *clientListState[Need, NeedLine]) error {
+		if state.items[state.index(id)].Priority == NeedFact {
+			return fmt.Errorf("%w: a fact about the home has nothing to plan", ErrWrongState)
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET status = ?, skip_reason = ?, needs_review = FALSE WHERE id = ?`, input.Status, reason, id); err != nil {
 			return fmt.Errorf("set need status: %w", err)
+		}
+		for i := range state.sent {
+			if state.sent[i].ID == id {
+				state.sent[i].SkipReason = reason
+			}
 		}
 		return nil
 	})
@@ -125,15 +153,33 @@ func (s *Store) RecordNeedsReminder(ctx context.Context, caseID int64) (NeedList
 }
 
 func (s *Store) ConfirmNeeds(ctx context.Context, caseID int64, by Requester, reply NeedsReply) error {
-	return needList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, func(tx *Tx, before []Need, now string) (int, error) {
-		return insertNeeds(ctx, tx, caseID, before, needInputs(reply.Added), true, now)
-	})
+	add := func(tx *Tx, state *clientListState[Need, NeedLine], now string) (int, error) {
+		return addRequestedNeeds(ctx, tx, caseID, state, reply.Added, now)
+	}
+	return needList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, add)
 }
 
-func needInputs(additions []NeedAddition) []NeedInput {
-	inputs := make([]NeedInput, len(additions))
-	for i, addition := range additions {
-		inputs[i] = NeedInput{Space: addition.Space, Text: addition.Text, Priority: addition.Priority}
+func addRequestedNeeds(ctx context.Context, tx *Tx, caseID int64, state *clientListState[Need, NeedLine], additions []NeedAddition, now string) (int, error) {
+	before := len(state.sent)
+	for _, addition := range additions {
+		input, err := NeedInput{Space: addition.Space, Text: addition.Text, Priority: addition.Priority}.normalized()
+		if err != nil {
+			return 0, err
+		}
+		if slices.ContainsFunc(state.sent, func(line NeedLine) bool { return input.sameAs(line.Space, line.Text) }) {
+			continue
+		}
+		line := NeedLine{Space: input.Space, Text: input.Text, Priority: input.Priority, AddedByClient: true}
+		if index := slices.IndexFunc(state.items, func(need Need) bool { return input.sameAs(need.Space, need.Text) }); index >= 0 {
+			line.ID, line.AddedByClient, line.SkipReason = state.items[index].ID, false, state.items[index].SkipReason
+			err = needList.flagForReview(ctx, tx, line.ID)
+		} else {
+			line.ID, err = insertNeed(ctx, tx, caseID, max(len(state.items), len(state.sent)), input, true, now)
+		}
+		if err != nil {
+			return 0, err
+		}
+		state.sent = append(state.sent, line)
 	}
-	return inputs
+	return len(state.sent) - before, nil
 }

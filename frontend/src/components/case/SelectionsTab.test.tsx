@@ -428,4 +428,91 @@ describe('SelectionsTab', () => {
     expect(removed).toHaveTextContent('主臥・地板 陳小姐 於')
     expect(removed).toHaveTextContent('回覆都不喜歡（胡桃木、梣木）')
   })
+
+  function stubPlanning(listed: Selection[] = []) {
+    const writes: { url: string; body: Record<string, unknown> }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (init?.method === 'POST' || init?.method === 'PUT') {
+          writes.push({ url: url.pathname, body: init.body ? JSON.parse(String(init.body)) : {} })
+          return Promise.resolve(init.method === 'PUT' ? new Response(null, { status: 204 }) : jsonResponse({ token: 'tok' }, 201))
+        }
+        if (url.pathname.endsWith('/selection-decision')) {
+          const lead = url.searchParams.get('leadDays')
+          const by = { '0': '2099-01-02', '14': '2098-12-19' }[lead ?? ''] ?? ''
+          return Promise.resolve(jsonResponse({ by, ruleDay: by, source: 'rule', trade: url.searchParams.get('trade'), crewStartsOn: '2099-01-05' }))
+        }
+        return Promise.resolve(jsonResponse(url.pathname.endsWith('/selections') ? listed : []))
+      }),
+    )
+    return writes
+  }
+
+  async function openNewTile() {
+    render(<SelectionsTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
+    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
+    return within(await screen.findByRole('group', { name: '交期快選' }))
+  }
+
+  it('asks how long an unknown material takes, then shows the day before saving it', async () => {
+    const writes = stubPlanning()
+    const picks = await openNewTile()
+    expect(screen.getByText('泥作 1/5（一）進場，訂了多久會到？')).toBeInTheDocument()
+    expect(screen.queryByText(/前決定$/)).toBeNull()
+    fireEvent.click(picks.getByRole('button', { name: '現貨' }))
+    expect(await screen.findByText('請業主 1/2（五）前決定')).toBeInTheDocument()
+    fireEvent.click(picks.getByRole('button', { name: '2 週' }))
+    expect(await screen.findByText('請業主 12/19（五）前決定')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+    await waitFor(() => expect(writes).toHaveLength(1))
+    expect(writes[0].body).toMatchObject({ item: '地磚', trade: '泥作', leadDays: 14 })
+    expect(writes[0].body).not.toHaveProperty('decideBy')
+  })
+
+  it('takes a chosen day instead, and sends nothing about it when skipped or emptied', async () => {
+    const writes = stubPlanning()
+    await openNewTile()
+    fireEvent.click(screen.getByRole('button', { name: '選日期' }))
+    const day = screen.getByLabelText('決定期限（選填）')
+    expect((day as HTMLInputElement).value > new Date().toISOString().slice(0, 10)).toBe(true)
+    fireEvent.change(day, { target: { value: '2099-01-03' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+    await waitFor(() => expect(writes[0]?.body).toMatchObject({ decideBy: '2099-01-03' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '門檻' } })
+    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '人造石' } })
+    fireEvent.click(screen.getByRole('button', { name: '選日期' }))
+    fireEvent.change(screen.getByLabelText('決定期限（選填）'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1].body).not.toHaveProperty('decideBy')
+    expect(writes[1].body).not.toHaveProperty('leadDays')
+  })
+
+  it('offers the lead time on a saved item too', async () => {
+    const waiting: Selection = { ...confirmed, id: 5, item: '地磚', status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by: '', source: 'rule', trade: '泥作', crewStartsOn: '2099-01-05' } }
+    const writes = stubPlanning([waiting])
+    render(<SelectionsTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '訂期限：主臥・地磚' }))
+    fireEvent.click(screen.getByRole('button', { name: '4 週' }))
+    await waitFor(() => expect(writes).toEqual([{ url: '/api/selections/5/decide-by', body: { decideBy: null, leadDays: 28 } }]))
+  })
+
+  it('says which items have no day before the link goes out, and sets them together in one tap', async () => {
+    const draft = (id: number, item: string, by: string, source: 'rule' | 'cleared' = 'rule'): Selection => ({ ...confirmed, id, item, status: 'draft', confirmedAt: null, confirmedBy: '', decision: { by, source } })
+    const writes = stubPlanning([draft(2, '地磚', ''), draft(3, '地磚', ''), draft(4, '門檻', ''), draft(5, '窗簾', '2099-01-01'), draft(6, '壁紙', '', 'cleared')])
+    render(<SelectionsTab caseData={{ ...caseData, clientName: '' }} />)
+    fireEvent.click(await screen.findByRole('button', { name: '選材確認連結給業主' }))
+    const hint = within(await screen.findByRole('group', { name: '還沒訂決定期限' }))
+    expect(hint.getByText('主臥・地磚、主臥・門檻')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()
+    const day = (hint.getByLabelText('這幾項的決定期限') as HTMLInputElement).value
+    fireEvent.click(hint.getByRole('button', { name: '2 項都訂這天' }))
+    await waitFor(() => expect(writes.slice(1)).toEqual([2, 4].map((id) => ({ url: `/api/selections/${id}/decide-by`, body: { decideBy: day } }))))
+  })
 })

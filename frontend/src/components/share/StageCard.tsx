@@ -1,13 +1,15 @@
 import type { ProgressStage } from '../../api/types.ts'
-import { stageHeadline, stageNextLine, stagePercentLine } from '../../lib/progressStage.ts'
+import { stageCheckingLine, stageHeadline, stageNextLine, stagePercentLine } from '../../lib/progressStage.ts'
 
 function StageCard({ stage }: { stage: ProgressStage }) {
   const next = stageNextLine(stage)
+  const checking = stageCheckingLine(stage)
   const percent = stagePercentLine(stage)
   return (
     <section className={`card stage-card stage-card--${stage.phase}`} aria-label="工程階段">
       <p className="stage-card__headline">{stageHeadline(stage)}</p>
       {next && <p>{next}</p>}
+      {checking && <p className="muted">{checking}</p>}
       {percent && (
         <div className="stage-card__progress">
           <span

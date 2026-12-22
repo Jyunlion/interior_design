@@ -1,4 +1,4 @@
-import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, DocumentTradesInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SelectionTradeInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
+import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, DocumentTradesInput, ExpenseInput, MeetingInput, NewSelectionInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SelectionTradeInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
 import type { ClientErrorInput } from './types.ts'
 import type { ClientRequestInput, ClientRequestReplyInput } from './types.ts'
 import type { QuoteBundleInput, QuoteBundleNameInput } from './types.ts'
@@ -20,6 +20,7 @@ function only<T extends object>(fields: Fields<T>) {
 export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true, unitCost: true })
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true })
+export const newSelectionInput = only<NewSelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true, decideBy: true, leadDays: true })
 export const selectionTradeInput = only<SelectionTradeInput>({ trade: true })
 export const documentTradesInput = only<DocumentTradesInput>({ trades: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true, invoiceNo: true })
@@ -209,7 +210,7 @@ const selectionOrdersFields = only<SelectionOrdersInput>({ orders: true, crewSup
 export const selectionOrdersInput = (input: SelectionOrdersInput) => selectionOrdersFields({ ...input, orders: input.orders.map(selectionOrderInput) })
 export const selectionCrewSuppliedInput = only<SelectionCrewSuppliedInput>({ selectionIds: true, supplied: true })
 export const selectionLeadDaysInput = only<SelectionLeadDaysInput>({ leadDays: true, vendor: true })
-export const selectionDecideByInput = only<SelectionDecideByInput>({ decideBy: true })
+export const selectionDecideByInput = only<SelectionDecideByInput>({ decideBy: true, leadDays: true })
 import type { MilestoneInput } from './types.ts'
 export const milestoneInput = only<MilestoneInput>({ name: true, amount: true, percentMilli: true })
 import type { EstimateInput, EstimateLineInput } from './types.ts'

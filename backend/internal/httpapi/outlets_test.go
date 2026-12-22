@@ -48,7 +48,7 @@ func (tc *testClient) sentOutlets(caseID int64, specs ...store.OutletSpec) strin
 func (tc *testClient) confirmOutlets(token string, reply store.OutletsReply, wantStatus int) *store.ClientOutlets {
 	tc.t.Helper()
 	if reply.Seen == "" {
-		reply.Seen = tc.shareView(token).Outlets.Seen
+		reply.Seen = tc.anonymous().shareView(token).Outlets.Seen
 	}
 	var view shareView
 	target := any(&view)
@@ -162,6 +162,7 @@ func TestOutletsChangedAfterTheClientLookedAreNotConfirmed(t *testing.T) {
 			spec := original
 			change(&spec)
 			tc.editOutlet(seen.Lines[0].ID, spec)
+			tc.markShareSent(token)
 			tc.confirmOutlets(token, store.OutletsReply{Seen: seen.Seen}, http.StatusConflict)
 			if list := tc.outlets(caseID); len(list.Confirmations) != 0 {
 				t.Fatalf("a refused confirmation was saved: %+v", list)
@@ -207,6 +208,7 @@ func TestElectricianSeesTheLatestOutletsAndWhatChanged(t *testing.T) {
 	}
 
 	tc.editOutlet(first.Lines[0].ID, outletSpec("主臥", "雙插", 2, 75, "床頭"))
+	tc.markShareSent(token)
 	changed := crew.shareView(electrician).Crew
 	change := changed.ContentUpdate.Outlets
 	if changed.Outlets.ConfirmedAt != nil || len(change.Before) != 1 || *change.Before[0].HeightCm != 60 || *change.After[0].HeightCm != 75 || *changed.Outlets.Lines[0].HeightCm != 75 || changed.Outlets.Lines[0].Checking {
@@ -219,6 +221,7 @@ func TestElectricianSeesTheLatestOutletsAndWhatChanged(t *testing.T) {
 		t.Fatalf("the change was already seen, but still shown: %+v", again)
 	}
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/outlets/%d", first.Lines[0].ID), nil, http.StatusOK, nil)
+	tc.markShareSent(token)
 	if emptied := crew.shareView(electrician).Crew; emptied.Outlets == nil || len(emptied.Outlets.Lines) != 0 || len(emptied.ContentUpdate.Outlets.Before) != 1 || len(emptied.ContentUpdate.Outlets.After) != 0 {
 		t.Fatalf("after everything was removed = %+v", emptied)
 	}

@@ -10,9 +10,10 @@ export type ItemAction = {
 type Props = {
   label: string
   actions: ItemAction[]
+  text?: string
 }
 
-function ItemActionsMenu({ label, actions }: Props) {
+function ItemActionsMenu({ label, actions, text }: Props) {
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -78,7 +79,7 @@ function ItemActionsMenu({ label, actions }: Props) {
       <button
         ref={triggerRef}
         type="button"
-        className="button button--secondary item-menu__trigger"
+        className={text ? 'button button--secondary button--small' : 'button button--secondary item-menu__trigger'}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -91,7 +92,7 @@ function ItemActionsMenu({ label, actions }: Props) {
           }
         }}
       >
-        ⋯
+        {text ?? '⋯'}
       </button>
       {open && (
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} className="item-menu__list" onKeyDown={onMenuKeyDown}>

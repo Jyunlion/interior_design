@@ -18,6 +18,18 @@ describe('CrewOutlets', () => {
     expect(screen.getByRole('heading', { name: '開關插座' }).closest('details')).toHaveAttribute('open')
   })
 
+  it('says in the title how many lines are still open after the client confirmed', () => {
+    render(<CrewOutlets outlets={{ ...list, lines: [line, { ...line, id: 2, kind: '業主想加', purpose: '中島充電', heightCm: null }, { ...line, id: 3, checking: true }] }} changed={false} />)
+    expect(screen.getByText('業主已確認，2 項待定')).toBeTruthy()
+    expect(screen.getByText('業主想加，設計師還沒定規格，先不要做這一項')).toBeTruthy()
+  })
+
+  it('asks the crew to hold while the designer edits a list already sent', () => {
+    render(<CrewOutlets outlets={{ ...list, confirmedAt: null, revising: true }} changed={false} />)
+    expect(screen.getByText('設計師正在修改')).toBeTruthy()
+    expect(screen.getByText(/先不要開槽配線。下面是上次傳給業主的內容/)).toBeTruthy()
+  })
+
   it('stays away when there is no list, but tells a crew that saw one that it is now empty', () => {
     const { container, rerender } = render(<CrewOutlets outlets={undefined} changed={false} />)
     expect(container.textContent).toBe('')

@@ -24,7 +24,7 @@ describe('needs suggested from the intake', () => {
   it('turns the ticked answers into needs in the matching space', () => {
     const lifestyle = { ...emptyLifestyle, adults: 2, elders: 1, pets: ['cat'], cooking: 'daily', storage: ['clothes', 'hidden'], keepItems: ['piano'], keepNote: '祖母的櫃子', stylesLiked: ['nordic', 'cream'], stylesDisliked: ['luxury'], styleNote: '不要太暗' }
     expect(short(needSuggestions(list({ lifestyle })))).toEqual([
-      '全室｜長輩 1 位同住｜must', '全室｜家裡有養貓｜must', '廚房｜下廚：幾乎每天｜must', '主臥｜收納：衣服鞋包多｜want', '全室｜收納：喜歡收進櫃子｜want',
+      '全室｜長輩 1 位同住｜fact', '全室｜家裡有養貓｜fact', '廚房｜下廚：幾乎每天｜fact', '主臥｜收納：衣服鞋包多｜want', '全室｜收納：喜歡收進櫃子｜want',
       '客廳｜保留或沿用鋼琴｜must', '全室｜保留或沿用：祖母的櫃子｜must', '全室｜喜歡的風格：北歐、奶油風｜want', '全室｜不要的風格：輕奢｜must', '全室｜不要太暗｜want',
     ])
   })

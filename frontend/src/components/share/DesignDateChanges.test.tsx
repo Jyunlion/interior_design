@@ -21,23 +21,23 @@ function stubFetch(status: number) {
 describe('DesignDateChanges', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sends back exactly the dates the client saw and thanks them', async () => {
+  it('sends back exactly the dates the client saw and reports it', async () => {
     const fetched = stubFetch(200)
     const onUpdated = vi.fn()
-    const { rerender } = render(<DesignDateChanges token="prog-1" changes={changes} onUpdated={onUpdated} />)
+    const onSent = vi.fn()
+    render(<DesignDateChanges token="prog-1" changes={changes} onUpdated={onUpdated} onSent={onSent} />)
     expect(screen.getByRole('listitem')).toHaveTextContent('施工圖：12/28（一）改到 12/30（三）')
     fireEvent.click(screen.getByRole('button', { name: '知道了' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(latest))
     expect(fetched.mock.calls[0][0]).toBe('/api/share/prog-1/design-dates-seen')
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ dates: [{ stepId: 5, dueOn: '2026-12-30' }] })
-    rerender(<DesignDateChanges token="prog-1" changes={[]} onUpdated={onUpdated} />)
-    expect(screen.getByRole('status')).toHaveTextContent('已告訴設計師您知道了')
+    expect(onSent).toHaveBeenCalledWith('已告訴設計師您知道了，謝謝。')
   })
 
   it('loads the newer dates when they changed again in the meantime', async () => {
     stubFetch(409)
     const onUpdated = vi.fn()
-    render(<DesignDateChanges token="prog-1" changes={changes} onUpdated={onUpdated} />)
+    render(<DesignDateChanges token="prog-1" changes={changes} onUpdated={onUpdated} onSent={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: '知道了' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(latest))

@@ -1,17 +1,22 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ClientTodo } from '../../api/types.ts'
+import type { ClientTodo, ShareAppointment } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
 import ClientTodos from './ClientTodos.tsx'
 
 describe('ClientTodos', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('renders nothing when the client has nothing to do', () => {
-    const { container } = render(<ClientTodos token="t" onUpdated={() => undefined} todos={[]} />)
+  it('says nothing is waiting, and stays away once the case is accepted', () => {
+    const { container, rerender } = render(<ClientTodos token="t" onUpdated={() => undefined} todos={[]} />)
+    expect(screen.getByRole('region', { name: '待您處理' })).toHaveTextContent('目前沒有需要您處理的事。')
+    rerender(<ClientTodos token="t" onUpdated={() => undefined} todos={[]} accepted />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('links each open action to its own share link with amount and deadline', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-06T04:00:00Z') })
     const todos: ClientTodo[] = [
       { kind: 'quote', title: '報價單 第 2 版', amount: 500000, dueOn: '2026-12-31', overdue: false, token: 'q1' },
       { kind: 'change_order', title: '#3 追加插座', amount: 3000, dueOn: '2026-12-04', overdue: true, token: 'c3' },
@@ -24,16 +29,68 @@ describe('ClientTodos', () => {
     const section = screen.getByRole('region', { name: /待您處理/ })
     expect(within(section).getByText('5')).toBeInTheDocument()
     const links = within(section).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/q1', '/s/c3', '/s/p1', '/s/s1'])
-    expect(links[0]).toHaveTextContent('確認報價')
-    expect(links[0]).toHaveTextContent('NT$ 500,000')
-    expect(links[0]).toHaveTextContent('報價有效至 12/31（四）')
-    expect(links[1]).toHaveTextContent('回覆期限 12/4（五）・已逾期')
-    expect(links[2]).toHaveTextContent('付款期限 12/8（二）')
-    expect(links[2]).not.toHaveTextContent('已逾期')
-    expect(links[3]).toHaveTextContent('2 項待選')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/c3', '/s/p1', '/s/s1', '/s/q1'])
+    expect(links[0]).toHaveTextContent('回覆期限 12/4（五），日期已過')
+    expect(links[1]).toHaveTextContent('付款期限 12/8（二）')
+    expect(links[1]).not.toHaveTextContent('已過')
+    expect(links[2]).toHaveTextContent('2 項待選')
+    expect(links[3]).toHaveTextContent('確認報價')
+    expect(links[3]).toHaveTextContent('NT$ 500,000')
+    expect(links[3]).toHaveTextContent('報價有效至 12/31（四）')
+    expect(section).not.toHaveTextContent('逾期')
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('shows the four most urgent and keeps the rest behind a count', () => {
+    const todos: ClientTodo[] = Array.from({ length: 7 }, (_, index) => ({ kind: 'drawing', title: `圖 ${index + 1}`, overdue: false, token: `d${index}` }))
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
+    expect(screen.getByRole('heading', { name: '待您處理 7' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: '還有 3 件' }))
+    expect(screen.getAllByRole('link')).toHaveLength(7)
+    fireEvent.click(screen.getByRole('button', { name: '只看最急的' }))
+    expect(screen.getAllByRole('link')).toHaveLength(4)
+  })
+
+  it('asks for the name once for several visits and says what was sent', async () => {
+    const today = todayInTaipei()
+    const visit = (id: number, title: string): ShareAppointment => ({ id, startsOn: addDays(today, id), startsAt: '', title, place: '', note: '', agreed: false, reply: null })
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const onUpdated = vi.fn()
+    const { rerender } = render(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} appointments={[visit(1, '丈量'), visit(2, '選材')]} />)
+    fireEvent.click(screen.getAllByRole('button', { name: '可以到' })[0])
+    expect(await screen.findByText('請先在最上面填您的姓名')).toBeInTheDocument()
+    expect(screen.getByLabelText('您的姓名')).toHaveFocus()
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.click(screen.getAllByRole('button', { name: '可以到' })[0])
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    rerender(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} appointments={[visit(2, '選材')]} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/已告訴設計師：.*丈量，您可以到/)
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '可以到' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies.map((body) => (body as { name: string }).name)).toEqual(['王太太', '王太太'])
+  })
+
+  it('thanks the client after the new design dates were seen', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))))
+    const onUpdated = vi.fn()
+    const changes = [{ stepId: 5, name: '施工圖', from: '2026-12-28', dueOn: '2026-12-30' }]
+    const { rerender } = render(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} designChanges={changes} />)
+    expect(screen.getByRole('heading', { name: '待您處理 1' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    rerender(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} designChanges={[]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('已告訴設計師您知道了')
   })
 
   it('lists when each selection should be decided without calling it overdue', () => {
@@ -47,8 +104,8 @@ describe('ClientTodos', () => {
     const link = screen.getByRole('link')
     expect(link).toHaveTextContent('4 項待選')
     expect(link).toHaveTextContent('客浴・地磚最好在 1/8（五）前決定，要先訂貨。現在可能會影響進度，請跟設計師說一聲日期改了，原本是 1/12（二）')
-    expect(link).toHaveTextContent('主臥・木地板請在 1/9（六）前決定，要先訂貨')
-    expect(link).toHaveTextContent('窗簾原本請您在 1/20（三）前決定，這個日期取消了')
+    expect(link).toHaveTextContent('主臥・木地板：1/9（六）前')
+    expect(link).toHaveTextContent('窗簾：1/20（三）的期限取消了')
     expect(link).not.toHaveTextContent(/逾期|NT\$/)
     vi.useRealTimers()
   })
@@ -94,7 +151,7 @@ describe('ClientTodos', () => {
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 98700, dueOn: '2026-12-08', overdue: true, token: 'p1', transferReported: true, reportedAmount: 50000 }]} />)
     const link = screen.getByRole('link')
     expect(link).toHaveTextContent('已回報匯款 NT$ 50,000，等待設計師確認')
-    expect(link).toHaveTextContent('尚差 NT$ 48,700・付款期限 12/8（二）・已逾期')
+    expect(link).toHaveTextContent('尚差 NT$ 48,700・付款期限 12/8（二），日期已過')
     expect(link.querySelector('.group__aside')).toHaveTextContent('NT$ 48,700')
   })
   it('writes a reducing change order as 減少 instead of a negative amount', () => {
@@ -125,13 +182,13 @@ describe('ClientTodos', () => {
     const section = screen.getByRole('region', { name: /待您處理/ })
     expect(section).toHaveTextContent('設計師請您')
     expect(section).toHaveTextContent('請挑選浴室磁磚花色')
-    expect(section).toHaveTextContent('請於 12/4（五）前完成・已逾期')
+    expect(section).toHaveTextContent('請於 12/4（五）前完成，日期已過')
     expect(section).not.toHaveTextContent('請向設計師索取連結')
     expect(within(section).queryByRole('link')).toBeNull()
 
     fireEvent.click(within(section).getByRole('button', { name: '我完成了' }))
     fireEvent.click(within(section).getByRole('button', { name: '送出，我完成了' }))
-    expect(await within(section).findByText('請輸入您的姓名')).toBeInTheDocument()
+    expect(await within(section).findByText('請先在最上面填您的姓名')).toBeInTheDocument()
     fireEvent.change(within(section).getByLabelText('您的姓名'), { target: { value: '王太太' } })
     fireEvent.change(within(section).getByLabelText('想跟設計師說的話（選填）'), { target: { value: ' 選 B 款 ' } })
     fireEvent.click(within(section).getByRole('button', { name: '送出，我完成了' }))

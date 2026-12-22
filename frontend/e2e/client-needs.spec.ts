@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, sendToLine, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, markSent, openClient, openFold, sendToLine, uniqueSuffix } from './journey.ts'
 
 type NeedList = { needs: { id: number; text: string }[] }
 
@@ -27,10 +27,12 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await page.getByRole('link', { name: /^需求清單/ }).click()
     await page.getByRole('button', { name: '從需求調查帶入（6 項）' }).click()
     const preview = page.getByRole('region', { name: '從需求調查帶入' })
-    await preview.getByRole('checkbox', { name: /保留或沿用鋼琴/ }).uncheck()
+    await preview.getByRole('checkbox', { name: /收納：衣服鞋包多/ }).uncheck()
     await preview.getByRole('button', { name: '加入 5 項' }).click()
     await expect(page.getByRole('region', { name: '和室', exact: true })).toContainText('可以睡客人')
     await expect(page.getByRole('button', { name: '從需求調查帶入（1 項）' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '全室', exact: true })).toContainText('家裡有養貓家裡狀況')
+    await expect(page.getByRole('checkbox', { name: /家裡有養貓/ })).toHaveCount(0)
   })
 
   await test.step('designer adds a need by hand and sends the list', async () => {
@@ -42,6 +44,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(page.getByRole('region', { name: '廚房', exact: true })).toContainText('洗碗機')
     await expect(form.getByLabel('業主說的需求')).toBeFocused()
     await expect(form.getByLabel('業主說的需求')).toHaveValue('')
+    await expect(form.getByRole('button', { name: '想要' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: '傳給業主確認' }).click()
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
     await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('等業主確認')
@@ -62,6 +65,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await clientPage.getByLabel('還想要什麼').fill('曬衣桿')
     await clientPage.getByRole('button', { name: '加進清單' }).click()
     await apiCall(page, 'PUT', `/needs/${idOf('洗碗機')}`, { space: '廚房', text: '六人份洗碗機', priority: 'must', sourceKey: '' })
+    await markSent(page, href.split('/').at(-1) ?? '')
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: '確認清單，並送出補充 2 項' }).click()
     const refused = clientPage.getByRole('alert').filter({ hasText: '設計師剛改過清單，所以還沒送出' })
@@ -103,12 +107,14 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     const notice = page.getByRole('alert').filter({ hasText: '業主「一定要」的需求' })
     await skipStudioGateIfShown(page, notice)
     await expect(notice).toBeInViewport()
-    await expect(notice).toContainText('家裡有養貓')
-    await expect(notice).not.toContainText('六人份洗碗機')
-    await notice.getByRole('button', { name: '已排進設計：全室：家裡有養貓' }).click()
+    await expect(notice).toContainText('保留或沿用鋼琴')
     await expect(notice).not.toContainText('家裡有養貓')
-    await notice.getByRole('button', { name: '照樣傳' }).click()
-    await expect(notice).toHaveCount(0)
+    await expect(notice).not.toContainText('六人份洗碗機')
+    await notice.getByRole('button', { name: '已排進設計：客廳：保留或沿用鋼琴' }).click()
+    const settled = page.getByRole('alert').filter({ hasText: '「一定要」的需求都排進設計了' })
+    await expect(settled).toBeVisible()
+    await settled.getByRole('button', { name: '繼續傳' }).click()
+    await expect(settled).toHaveCount(0)
   })
 
   await test.step('editing a confirmed need asks the client again and shows the change', async () => {
@@ -117,7 +123,13 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await page.getByRole('button', { name: '修改內容' }).click()
     await page.getByRole('textbox', { name: '需求', exact: true }).fill('嵌入式洗碗機')
     await page.getByRole('button', { name: '儲存' }).click()
-    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('還沒傳給業主')
+    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('有修改還沒傳')
+    await clientPage.reload()
+    await expect(clientPage.getByRole('heading', { name: '需求清單（第 1 版）' })).toBeVisible()
+    await expect(clientPage.getByText('嵌入式洗碗機')).toHaveCount(0)
+    await page.getByRole('button', { name: '把修改傳給業主' }).click()
+    await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
+    await expect(page.getByRole('region', { name: '確認狀態' })).toContainText('等業主確認')
     await clientPage.reload()
     await expect(clientPage.getByText('「廚房：六人份洗碗機」改成「嵌入式洗碗機」')).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
@@ -128,6 +140,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
   await test.step('the progress link lists the confirmed version', async () => {
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}`)
+    await openFold(clientPage, '設計、報價與變更紀錄')
     await clientPage.getByRole('link', { name: /需求清單 第 2 版/ }).click()
     await expect(clientPage.getByText('嵌入式洗碗機')).toBeVisible()
   })

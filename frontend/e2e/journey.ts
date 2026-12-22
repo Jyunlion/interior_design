@@ -110,6 +110,11 @@ export function taipeiDaysFromToday(days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
+export async function markSent(page: Page, token: string) {
+  const response = await page.request.post(`/api/share-links/${token}/sent`)
+  expect(response.ok()).toBe(true)
+}
+
 export async function sendToLine(link: Locator) {
   const context = link.page().context()
   await context.route('https://line.me/**', (route) => route.abort())
@@ -121,4 +126,11 @@ export async function answerSelections(page: Page, token: string, name: string, 
   const response = await page.request.get(`/api/share/${token}`)
   const { selections } = (await response.json()) as { selections: { fingerprint?: string }[] }
   await apiCall(page, 'POST', `/share/${token}/confirm`, { name, choices, seen: selections.flatMap(({ fingerprint }) => fingerprint ?? []) })
+}
+
+export async function openFold(page: Page, title: string | RegExp) {
+  const fold = page.locator('details').filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(fold).not.toHaveAttribute('open')
+  await fold.locator('summary').first().click()
+  await expect(fold).toHaveAttribute('open')
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
 import type { BillingReadyMilestone, Case, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
@@ -7,6 +8,7 @@ import AppNav from '../components/AppNav.tsx'
 import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
+import MoneyFold from '../components/MoneyFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PayeeContactLink from '../components/PayeeContactLink.tsx'
 import PaidOnField from '../components/PaidOnField.tsx'
@@ -499,17 +501,13 @@ function DuePayablesSection({ due, today, onPaid }: { due: Payable[]; today: str
   )
 }
 
-function jumpToUninvoiced() {
-  document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function UninvoicedJump({ count }: { count: UninvoicedCount }) {
+function UninvoicedJump({ count, onJump }: { count: UninvoicedCount; onJump: () => void }) {
   return (
     <div className="notice notice--warning notice--action" role="status">
       <span>
         {count.total} 筆收款還沒開發票{count.ready > 0 && `，其中 ${count.ready} 筆已有業主發票資訊`}
       </span>
-      <button type="button" className="button button--quiet button--small" onClick={jumpToUninvoiced}>
+      <button type="button" className="button button--quiet button--small" onClick={onJump}>
         去填號碼
       </button>
     </div>
@@ -568,6 +566,7 @@ function ReceivablesPage() {
   useEffect(load, [load])
 
   const { hash } = useLocation()
+  const [uninvoicedOpen, setUninvoicedOpen] = useState(hash === '#uninvoiced')
   const loaded = overview !== null
   useEffect(() => {
     if (loaded && hash === '#payables') {
@@ -588,6 +587,11 @@ function ReceivablesPage() {
   }, [invoicesShown, hash])
   const today = todayInTaipei()
   const due = duePayables(overview?.payables ?? [], today)
+
+  function jumpToUninvoiced() {
+    flushSync(() => setUninvoicedOpen(true))
+    document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   async function recordReminder(id: number) {
     try {
@@ -616,7 +620,7 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
-          {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} />}
+          {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} onJump={jumpToUninvoiced} />}
           <Figures overview={overview} />
           {overduePayments(overview.receivables).length > 0 && (
             <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
@@ -800,10 +804,9 @@ function ReceivablesPage() {
           )}
           {overview.recentlyPaid.length > 0 && (
             <section className="stack" aria-label="最近已付">
-              <h2 className="section-title">
-                最近已付 <span className="muted">30 天內，可傳付款通知</span>
-              </h2>
-              <RecentPayouts paid={overview.recentlyPaid} />
+              <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={overview.recentlyPaid.reduce((sum, { amount }) => sum + amount, 0)} hint="30 天內付的，可傳付款通知。">
+                <RecentPayouts paid={overview.recentlyPaid} />
+              </MoneyFold>
             </section>
           )}
           {overview.margins.length > 0 && (
@@ -825,7 +828,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
-          {studio?.issuesInvoices && <UninvoicedPayments onAllCount={setUninvoicedCount} onFilled={uninvoicedFilled} />}
+          {studio?.issuesInvoices && <UninvoicedPayments onAllCount={setUninvoicedCount} onFilled={uninvoicedFilled} open={uninvoicedOpen} onOpenChange={setUninvoicedOpen} />}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
             {(overview.collectedByMethod ?? []).length > 0 && (

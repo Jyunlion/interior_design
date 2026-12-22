@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -47,6 +47,7 @@ test('designer pairs two site log photos and the client sees only paired photos 
     await clientPage.goto(`/s/${progress.token}`)
     const album = clientPage.getByRole('region', { name: '完工前後對照' })
     await expect(album).toBeVisible()
+    await openFold(clientPage, '完工前後對照')
     await expect(album.getByText('客廳')).toBeVisible()
     const before = album.getByRole('img', { name: '客廳施工前' })
     const after = album.getByRole('img', { name: '客廳完工後' })

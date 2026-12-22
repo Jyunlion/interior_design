@@ -4,6 +4,7 @@ import type { ClientItemStatus, ShareClientItem } from '../../api/types.ts'
 import { clientItemsAnchor, clientItemStatusLabels, quantityText } from '../../lib/clientItems.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
+import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { items: ShareClientItem[]; accepted?: boolean }
@@ -78,17 +79,14 @@ function ClientSuppliedItems({ token, items, accepted = false, onUpdated }: Prop
   }
   const open = items.filter((item) => item.status !== 'delivered').length
   return (
-    <section id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-title">
-      <h2 id="client-items-title">
-        您自備的物品 {open > 0 && <span className="muted">還有 {open} 項沒送到</span>}
-      </h2>
+    <ShareFold id={clientItemsAnchor} title="您自備的物品" meta={open > 0 ? `還有 ${open} 項沒送到` : '都送到了'} className="client-items">
       {!accepted && <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>}
       <ul className="group">
         {stableOrder(items).map((item) => (
           <ClientItemRow key={item.id} token={token} item={item} onUpdated={onUpdated} />
         ))}
       </ul>
-    </section>
+    </ShareFold>
   )
 }
 
