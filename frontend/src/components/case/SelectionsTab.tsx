@@ -375,7 +375,7 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
         </div>
       )}
       <div className="button-row">
-        <SaveToLibrary selectionId={selection.id} title={title} />
+        <SaveToLibrary save={() => materialsApi.saveSelection(selection.id)} title={title} />
       </div>
     </li>
   )

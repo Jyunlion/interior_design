@@ -115,6 +115,10 @@ func (a *api) saveSelectionAsMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	saved, err := a.store.SaveSelectionAsMaterial(r.Context(), id)
+	respondSavedMaterial(w, saved, err)
+}
+
+func respondSavedMaterial(w http.ResponseWriter, saved store.SavedMaterial, err error) {
 	status := http.StatusOK
 	if saved.Created {
 		status = http.StatusCreated

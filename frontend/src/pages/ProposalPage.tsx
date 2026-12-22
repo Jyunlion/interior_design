@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ProposalBoard from '../components/ProposalBoard.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
+import ProposalSelections from '../components/ProposalSelections.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime } from '../lib/format.ts'
@@ -118,6 +119,7 @@ function ProposalPage() {
           {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
         </div>
       )}
+      {proposal.status === 'confirmed' && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
       <ErrorText message={error} />
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/proposals/${newerId}`}>
