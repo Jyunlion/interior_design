@@ -8,12 +8,13 @@ import Money from './Money.tsx'
 type Props = {
   caseId: number
   milestones: PaymentMilestone[]
+  isRevision: boolean
   presetsRef: Ref<HTMLDivElement>
   busy: boolean
   onPreset: (preset: SplitPreset) => void
 }
 
-function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Props) {
+function QuoteMilestones({ caseId, milestones, isRevision, presetsRef, busy, onPreset }: Props) {
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   return (
     <section className="card stack" aria-labelledby="quote-milestones-title">
@@ -42,7 +43,9 @@ function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Pro
               </li>
             ))}
           </ol>
-          <p className="hint">報價金額改了，各期照比例跟著調整。</p>
+          <p className="hint">
+            {isRevision ? '業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。' : '報價金額改了，各期照比例跟著調整。'}
+          </p>
         </>
       ) : (
         <>

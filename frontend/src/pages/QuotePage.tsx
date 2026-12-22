@@ -454,6 +454,7 @@ function QuotePage() {
         <QuoteMilestones
           caseId={quote.caseId}
           milestones={milestones}
+          isRevision={payments?.splitBase?.basis === 'contract'}
           presetsRef={milestonePresets}
           busy={settingMilestones}
           onPreset={(preset) => void applyPreset(quote.caseId, preset)}

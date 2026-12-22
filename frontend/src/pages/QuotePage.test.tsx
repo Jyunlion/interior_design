@@ -573,7 +573,7 @@ describe('QuotePage payment milestones', () => {
     return { id, caseId: 7, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
   }
 
-  function stubPayments(initial: unknown[], splitTotal = 30000, current: Quote = quote) {
+  function stubPayments(initial: unknown[], splitTotal = 30000, current: Quote = quote, basis = 'quote') {
     const calls: { method: string; url: string; body?: unknown }[] = []
     let milestones = initial
     vi.stubGlobal(
@@ -586,9 +586,9 @@ describe('QuotePage payment milestones', () => {
         let result: unknown
         if (url.endsWith('/payments') && method === 'PUT') {
           milestones = (body as { milestones: { name: string; amount: number }[] }).milestones.map((m, i) => milestone(i + 1, m.name, m.amount))
-          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis } }
         } else if (url.endsWith('/payments')) {
-          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis } }
         } else if (url === '/api/quotes/4' && method === 'PUT') {
           result = { ...current, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
         } else if (url.endsWith('/send')) {
@@ -617,6 +617,12 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments')
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
+  })
+
+  it('explains what a revision does to periods that are not billed yet', async () => {
+    stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)], 30000, quote, 'contract')
+    renderPage()
+    expect(await screen.findByText('業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。')).toBeInTheDocument()
   })
 
   it('sets milestones from a template on the quote page', async () => {

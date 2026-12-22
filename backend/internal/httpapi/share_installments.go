@@ -34,7 +34,7 @@ func (a *api) quoteInstallments(ctx context.Context, c store.Case, quote store.Q
 	if quote.Status == store.QuoteDraft {
 		return nil, nil
 	}
-	payments, err := a.store.ListPayments(ctx, c.ID)
+	payments, err := a.store.ListPaymentsForQuote(ctx, quote)
 	if err != nil || len(payments) == 0 {
 		return nil, err
 	}
