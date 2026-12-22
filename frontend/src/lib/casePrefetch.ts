@@ -92,5 +92,6 @@ export function prefetchQuoteCase(caseId: number): void {
     api.listMeasurements(caseId)
     api.listLinkOpens(caseId)
     estimatesApi.list(caseId)
+    outletsApi.list(caseId)
   })
 }
