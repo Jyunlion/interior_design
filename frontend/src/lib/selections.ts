@@ -118,6 +118,20 @@ export function takeBackBlockedText(selection: Selection): string {
   return reason ? takeBackBlockedTexts[reason] : ''
 }
 
+export type TakeBackSummary = { until: string; open: string[]; blocked: { reason: string; titles: string[] }[] }
+
+export function takeBackSummary(answered: Selection[]): TakeBackSummary {
+  const open = answered.filter(canTakeBack)
+  const titlesOf = (selections: Selection[]) => [...new Set(selections.map(selectionTitle))]
+  const closed = answered.filter((selection) => !canTakeBack(selection) && takeBackBlockedText(selection))
+  const reasons = [...new Set(closed.map(takeBackBlockedText))]
+  return {
+    until: open.map((selection) => selection.takeBackUntil ?? '').sort()[0] ?? '',
+    open: titlesOf(open),
+    blocked: reasons.map((reason) => ({ reason, titles: titlesOf(closed.filter((selection) => takeBackBlockedText(selection) === reason)) })),
+  }
+}
+
 export function newestConfirmedFirst(selections: Selection[]): Selection[] {
   return selections.filter(({ status }) => status === 'confirmed').sort((a, b) => Date.parse(b.confirmedAt ?? '') - Date.parse(a.confirmedAt ?? '') || 0)
 }

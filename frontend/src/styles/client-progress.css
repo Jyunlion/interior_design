@@ -14,6 +14,29 @@
   font-weight: 600;
 }
 
+.client-todos > h2:focus {
+  outline: none;
+}
+
+.client-todos__total {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.client-waiting h3 {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.client-todos .client-waiting .group {
+  border-left: 0;
+}
+
+.client-waiting__item > .button {
+  align-self: flex-start;
+}
+
 .client-log__stop {
   align-self: flex-start;
 }

@@ -1,4 +1,3 @@
-import { Link } from 'react-router'
 import { shareProgressSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, Quote, ShareAgreedProposal, ShareConfirmedList, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
@@ -7,6 +6,7 @@ import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatDate } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import QuoteView from './QuoteView.tsx'
 import ShareFold from './ShareFold.tsx'
 
@@ -40,7 +40,7 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
       <ul className="group">
         {lists.map((list) => (
           <li key={list.token}>
-            <Link className="group__link" to={`/s/${list.token}`}>
+            <DocumentLink className="group__link" token={list.token}>
               <span className="group__main">
                 <span className="group__title">{list.title}</span>
                 <span className="muted">{formatDate(list.confirmedAt)} 確認</span>
@@ -48,12 +48,12 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
               <span className="chevron" aria-hidden="true">
                 ›
               </span>
-            </Link>
+            </DocumentLink>
           </li>
         ))}
         {designAgreement && (
           <li>
-            <Link className="group__link" to={`/s/${designAgreement.token}`}>
+            <DocumentLink className="group__link" token={designAgreement.token}>
               <span className="group__main">
                 <span className="group__title">設計委託單（第 {designAgreement.version} 版）</span>
                 <span className="muted">{formatDate(designAgreement.confirmedAt)} 簽名</span>
@@ -64,12 +64,12 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
                   ›
                 </span>
               </span>
-            </Link>
+            </DocumentLink>
           </li>
         )}
         {proposals.map((proposal) => (
           <li key={`proposal-${proposal.id}`}>
-            <Link className="group__link" to={`/s/${proposal.token}`}>
+            <DocumentLink className="group__link" token={proposal.token}>
               <span className="group__main">
                 <span className="group__title">設計提案：{proposal.title}</span>
                 <span className="muted">{formatDate(proposal.confirmedAt)} 選定</span>
@@ -77,7 +77,7 @@ export function ClientDocumentList({ lists, designAgreement, proposals = [], quo
               <span className="chevron" aria-hidden="true">
                 ›
               </span>
-            </Link>
+            </DocumentLink>
           </li>
         ))}
         {quote && (

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { api, sharePhotoUrl } from '../../api/client.ts'
 import type { ProposalReaction, ShareProposal } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -10,6 +9,9 @@ import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import ProposalBoard from '../ProposalBoard.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import DocumentLink from './DocumentLink.tsx'
+import FoldLink from './FoldLink.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { proposal: ShareProposal }
@@ -81,9 +83,9 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
         <div className="notice notice--warning stack">
           <p>這是舊版，設計師已傳新版（第 {latestVersion} 版）。</p>
           {latestToken && (
-            <Link className="button button--primary button--block no-print" to={`/s/${latestToken}`}>
+            <DocumentLink className="button button--primary button--block no-print" token={latestToken}>
               看第 {latestVersion} 版
-            </Link>
+            </DocumentLink>
           )}
         </div>
       )}
@@ -95,14 +97,15 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
           {proposal.comment && <p className="pre-wrap">留言：{proposal.comment}</p>}
         </div>
       )}
+      {proposal.confirmedAt && <NextStep />}
       {answering && options.length > 1 && (
         <>
           <p>共 {options.length} 個方案，看完後在最下面選一個。</p>
           <nav className="chip-row proposal-nav no-print" aria-label="跳到方案">
             {options.map((option) => (
-              <a key={option.id} className="chip-link" href={`#${proposalOptionAnchor(option)}`}>
+              <FoldLink key={option.id} className="chip-link" to={proposalOptionAnchor(option)}>
                 {option.name}
-              </a>
+              </FoldLink>
             ))}
           </nav>
         </>

@@ -4,6 +4,7 @@ import { formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: MeetingNote }) {
@@ -29,9 +30,12 @@ function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: Mee
         />
       )}
       {meeting.status === 'confirmed' && (
-        <p className="notice">
-          {meeting.confirmedBy} 已於 {formatDateTime(meeting.confirmedAt)} 確認
-        </p>
+        <>
+          <p className="notice">
+            {meeting.confirmedBy} 已於 {formatDateTime(meeting.confirmedAt)} 確認
+          </p>
+          <NextStep />
+        </>
       )}
     </section>
   )

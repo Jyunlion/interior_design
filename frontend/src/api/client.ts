@@ -67,6 +67,7 @@ import type {
   MonthlyReport,
   ShareView,
   ShareClosing,
+  ShareTodosLeft,
   NewSelectionInput,
   Selection,
   SelectionDecision,
@@ -735,6 +736,7 @@ export const api = {
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),
+  getShareTodosLeft: (token: string) => request<ShareTodosLeft>('GET', `/share/${encodeURIComponent(token)}/todos`),
   getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
   confirmShare: (token: string, name: string, extra: { signature?: string; seen?: string[] } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),

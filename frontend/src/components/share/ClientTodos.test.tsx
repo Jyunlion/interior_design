@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientTodo, ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { renderInRouter as render } from '../../test/router.tsx'
 import ClientTodos from './ClientTodos.tsx'
 
 describe('ClientTodos', () => {
@@ -46,12 +47,30 @@ describe('ClientTodos', () => {
   it('shows the four most urgent and keeps the rest behind a count', () => {
     const todos: ClientTodo[] = Array.from({ length: 7 }, (_, index) => ({ kind: 'drawing', title: `圖 ${index + 1}`, overdue: false, token: `d${index}` }))
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
-    expect(screen.getByRole('heading', { name: '待您處理 7' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '先處理這 4 件，其他不急 共 7 件' })).toBeInTheDocument()
+    expect(document.querySelector('.badge--attention')).toBeNull()
     expect(screen.getAllByRole('link')).toHaveLength(4)
     fireEvent.click(screen.getByRole('button', { name: '還有 3 件' }))
     expect(screen.getAllByRole('link')).toHaveLength(7)
+    expect(screen.getByRole('heading', { name: '待您處理 共 7 件' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '只看最急的' }))
     expect(screen.getAllByRole('link')).toHaveLength(4)
+  })
+
+  it('keeps an expired quote out of the count, in one calm place with a way to ask', () => {
+    const expired: ClientTodo = { kind: 'quote', title: '報價單 第 2 版', amount: 500000, dueOn: '2026-12-16', overdue: true, token: 'q1' }
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[expired, { kind: 'needs', title: '需求清單', overdue: false, token: 'n1' }]} />)
+    expect(screen.getByRole('heading', { name: '待您處理 1' })).toBeInTheDocument()
+    const waiting = screen.getByRole('region', { name: '等設計師' })
+    expect(waiting).toHaveTextContent('報價單 第 2 版有效期限 12/16（三）已過，要簽的話請先請設計師更新')
+    expect(within(waiting).getByRole('link', { name: '先問設計師' })).toHaveAttribute('href', '/s/q1')
+    expect(screen.getAllByText(/報價單 第 2 版/)).toHaveLength(1)
+  })
+
+  it('says nothing is left for the client when only the designer can move on', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 300, overdue: false, token: 'p1', transferReported: true, reportedAmount: 300 }]} />)
+    expect(screen.getByText('目前沒有需要您處理的事。')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '等設計師' })).getByRole('link')).toHaveTextContent('已回報匯款 NT$ 300，等待設計師確認')
   })
 
   it('asks for the name once for several visits and says what was sent', async () => {

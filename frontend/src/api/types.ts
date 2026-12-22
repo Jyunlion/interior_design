@@ -778,6 +778,12 @@ export type PeerCase = {
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'needs' | 'outlets'
 
+export type ShareTodosLeft = {
+  todos: ClientTodo[]
+  appointments?: ShareAppointment[] | null
+  designDateChanges?: DesignDateChange[]
+}
+
 export type ClientTodo = {
   kind: ClientTodoKind
   id?: number
