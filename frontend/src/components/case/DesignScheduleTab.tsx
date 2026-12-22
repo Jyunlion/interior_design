@@ -2,6 +2,8 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { api, designStepsApi, errorMessage } from '../../api/client.ts'
 import type { Case, DesignSchedule, DesignStep } from '../../api/types.ts'
 import {
+  agreedBasisText,
+  agreedEndText,
   changeSeenText,
   clientVisibleSteps,
   designerStepDate,
@@ -10,6 +12,8 @@ import {
   isOpenStep,
   laterOpenSteps,
   overdueSteps,
+  pastAgreedEnd,
+  plannedAfterMove,
   suggestedSteps,
 } from '../../lib/designSchedule.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -98,6 +102,19 @@ function SkippedRow({ step, busy, onRestore }: { step: DesignStep; busy: boolean
   )
 }
 
+function AgreedEndNote({ schedule }: { schedule: DesignSchedule }) {
+  const last = pastAgreedEnd(schedule.steps, schedule.agreedEnd)
+  if (!last || !schedule.agreedEnd) {
+    return null
+  }
+  return (
+    <div className="notice notice--warning design-agreed" role="note">
+      <p>{agreedEndText(last, schedule.agreedEnd)}</p>
+      <p className="design-agreed__basis">{agreedBasisText(schedule.agreedEnd)}</p>
+    </div>
+  )
+}
+
 function startedText(accepted: boolean, openCount: number): string {
   if (accepted) {
     return '已經驗收，業主不再看到設計時程，也不會再提醒你。'
@@ -110,6 +127,7 @@ function startedText(accepted: boolean, openCount: number): string {
 function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseData: Case; schedule: DesignSchedule; today: string; onToken: (token: string) => void; onError: (failure: unknown) => void }) {
   const [open, setOpen] = useState(false)
   const late = overdueSteps(clientVisibleSteps(schedule), today).length
+  const pastEnd = pastAgreedEnd(schedule.steps, schedule.agreedEnd)
 
   async function prepare() {
     try {
@@ -135,7 +153,12 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
       token={schedule.progressToken}
       title="把時程和進度連結傳給業主"
       message={designScheduleMessage(caseData, schedule, today)}
-      extra={late > 0 && <p className="text-warning">有 {late} 步已經過了日期，建議先改好日期再傳。</p>}
+      extra={
+        <>
+          {late > 0 && <p className="text-warning">有 {late} 步已經過了日期，建議先改好日期再傳。</p>}
+          {pastEnd && schedule.agreedEnd && <p className="text-warning">{agreedEndText(pastEnd, schedule.agreedEnd)}</p>}
+        </>
+      }
       onShared={() => void api.recordShareLinkSent(schedule.progressToken).catch(() => undefined)}
     />
   )
@@ -192,6 +215,23 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
   const openCount = steps.filter(isOpenStep).length
   const canShare = steps.length > 0 && !accepted && (!schedule.started || clientVisibleSteps(schedule).length > 0)
   const lastDay = steps.at(-1)?.dueOn ?? schedule.startOn
+  const agreedEnd = accepted ? undefined : schedule.agreedEnd
+
+  function lateAfterMove(step: DesignStep, dueOn: string, shiftLater: boolean) {
+    const last = pastAgreedEnd(plannedAfterMove(steps, caseData.workCalendar, step.id, dueOn, shiftLater), agreedEnd)
+    const alreadyLate = pastAgreedEnd(steps, agreedEnd)?.dueOn ?? ''
+    return (
+      last &&
+      agreedEnd &&
+      last.dueOn > alreadyLate && (
+        <p className="text-warning" role="status">
+          {shiftLater ? '一起順延的話，' : '改成這天的話，'}
+          {agreedEndText(last, agreedEnd)}
+        </p>
+      )
+    )
+  }
+
   const addForm = (
     <DesignStepForm
       name=""
@@ -221,6 +261,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
       )}
       {steps.length === 0 && <StartForm startOn={schedule.startOn} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
       {steps.length > 0 && schedule.started && <p className="notice">{startedText(accepted, openCount)}</p>}
+      {!accepted && <AgreedEndNote schedule={schedule} />}
       {suggested.length > 0 && <SuggestedDone steps={suggested} busy={busy} onConfirm={() => void run(() => designStepsApi.setDone(caseId, suggested.map((step) => step.id), true))} />}
       {steps.length > 0 && (
         <ul className="group">
@@ -235,6 +276,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
                   busy={busy}
                   onSubmit={(input) => void run(() => designStepsApi.update(step.id, input))}
                   onCancel={() => setEditing(null)}
+                  datePreview={(dueOn, shiftLater) => lateAfterMove(step, dueOn, shiftLater)}
                   onDelete={() => void remove(step)}
                   onSkip={isOpenStep(step) ? () => void run(() => designStepsApi.skip(step.id, true)) : undefined}
                 />

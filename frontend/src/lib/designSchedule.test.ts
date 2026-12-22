@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DesignStep } from '../api/types.ts'
-import { changeSeenText, clientStepDate, clientVisibleSteps, currentStepIndex, designerStepDate, designScheduleMessage, laterOpenSteps, overdueSteps, suggestedSteps } from './designSchedule.ts'
+import type { AgreedDesignEnd, DesignStep } from '../api/types.ts'
+import { agreedBasisText, agreedEndText, changeSeenText, clientStepDate, clientVisibleSteps, currentStepIndex, designerStepDate, designScheduleMessage, laterOpenSteps, overdueSteps, pastAgreedEnd, plannedAfterMove, suggestedSteps } from './designSchedule.ts'
 
 const today = '2026-12-08'
 
@@ -69,5 +69,39 @@ describe('design step lists', () => {
     expect(laterOpenSteps(steps, 1).map((item) => item.id)).toEqual([2, 3])
     expect(laterOpenSteps(steps, 3)).toEqual([])
     expect(overdueSteps(steps, '2026-12-11').map((item) => item.id)).toEqual([2])
+  })
+})
+
+describe('agreed design end', () => {
+  const agreed: AgreedDesignEnd = { days: 30, startOn: '2026-12-01', endOn: '2026-12-31', basis: 'signed', waitingExcluded: false }
+  const drawings = step(5, '施工圖', '2027-01-04', { kind: 'drawings' })
+  const quote = step(6, '報價與簽約', '2027-01-07', { kind: 'quote' })
+
+  it('compares the last open design step, leaving out the construction quote', () => {
+    expect(pastAgreedEnd([...steps, drawings, quote], agreed)?.id).toBe(5)
+    expect(pastAgreedEnd([...steps, quote], agreed)).toBeUndefined()
+    expect(pastAgreedEnd([step(5, '施工圖', '2026-12-31')], agreed)).toBeUndefined()
+    expect(pastAgreedEnd([{ ...drawings, doneAt: '2026-12-20T00:00:00Z' }], agreed)).toBeUndefined()
+    expect(pastAgreedEnd([{ ...drawings, skippedAt: '2026-12-20T00:00:00Z' }], agreed)).toBeUndefined()
+    expect(pastAgreedEnd([drawings], undefined)).toBeUndefined()
+  })
+
+  it('previews the last step before a date is saved', () => {
+    const early = { ...drawings, dueOn: '2026-12-30' }
+    const list = [step(4, '依意見修圖', '2026-12-22'), early]
+    expect(plannedAfterMove(list, undefined, 4, '2026-12-24', true).at(-1)?.dueOn).toBe('2027-01-01')
+    expect(plannedAfterMove(list, undefined, 4, '2026-12-24', false).at(-1)?.dueOn).toBe('2026-12-30')
+    expect(plannedAfterMove(list, undefined, 4, '2027-01-05', false).at(-1)?.id).toBe(4)
+  })
+
+  it('explains both dates and where the count starts', () => {
+    expect(agreedEndText(drawings, agreed)).toBe('最後一步設計「施工圖」排到 1/4（一），比設計委託單的預計完成日 12/31（四）晚。')
+    expect(agreedBasisText(agreed)).toBe('委託單寫預計 30 天，從業主簽名日 12/1（二）起算。')
+    expect(agreedBasisText({ ...agreed, basis: 'awaiting_first_fee', waitingExcluded: true })).toBe(
+      '委託單寫預計 30 天，收到第一期設計費後才起算；現在還沒收到，先從業主簽名日 12/1（二）算。等業主確認的時間不算在內。',
+    )
+    expect(agreedBasisText({ ...agreed, basis: 'first_fee', startOn: '2026-12-05', waitingExcluded: true })).toBe(
+      '委託單寫預計 30 天，從收到第一期設計費的 12/5（六）起算。等業主確認的時間不算在內。',
+    )
   })
 })

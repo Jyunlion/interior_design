@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -97,6 +98,8 @@ type DesignSchedule struct {
 	StartOn       string       `json:"startOn"`
 	Started       bool         `json:"started"`
 	ProgressToken string       `json:"progressToken"`
+
+	AgreedEnd *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
 }
 
 type DatedDesignStep struct {
@@ -272,6 +275,29 @@ func (facts designFacts) hiddenFromClient(step DesignStep) bool {
 	return step.SkippedAt != nil || facts.accepted || facts.started && (step.DoneAt != nil || facts.proof(step.Kind) != "")
 }
 
+func (s *Store) agreedDesignEnd(ctx context.Context, caseID int64) (*domain.AgreedDesignEnd, error) {
+	var agreed domain.DesignDaysTerms
+	var signedAt, firstSignedAt, firstFeeAt sql.NullString
+	err := s.db.QueryRowContext(ctx,
+		`SELECT da.expected_days, da.terms, da.confirmed_at,
+		   (SELECT MIN(f.confirmed_at) FROM design_agreements f WHERE f.case_id = da.case_id AND f.status = da.status),
+		   (SELECT MIN(m.paid_at) FROM payment_milestones m WHERE m.case_id = da.case_id AND m.design_agreement_id IS NOT NULL)
+		 FROM design_agreements da WHERE da.case_id = ? AND da.status = ? ORDER BY da.version DESC LIMIT 1`, caseID, DesignAgreementConfirmed).
+		Scan(&agreed.Days, &agreed.Terms, &signedAt, &firstSignedAt, &firstFeeAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read agreed design days: %w", err)
+	}
+	agreed.SignedOn, agreed.FirstSignedOn, agreed.FirstFeeOn = taipeiDate(parseTime(signedAt)), taipeiDate(parseTime(firstSignedAt)), taipeiDate(parseTime(firstFeeAt))
+	end, ok := domain.AgreedDesignEndOf(agreed)
+	if !ok {
+		return nil, nil
+	}
+	return &end, nil
+}
+
 func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedule, error) {
 	facts, err := s.designFacts(ctx, caseID)
 	if err != nil {
@@ -281,7 +307,11 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 	if err != nil {
 		return DesignSchedule{}, err
 	}
-	schedule := DesignSchedule{Steps: steps.of(caseID), StartOn: facts.measureOn, Started: facts.started, ProgressToken: s.ActiveShareToken(ctx, ShareProgress, caseID)}
+	agreedEnd, err := s.agreedDesignEnd(ctx, caseID)
+	if err != nil {
+		return DesignSchedule{}, err
+	}
+	schedule := DesignSchedule{Steps: steps.of(caseID), StartOn: facts.measureOn, Started: facts.started, AgreedEnd: agreedEnd, ProgressToken: s.ActiveShareToken(ctx, ShareProgress, caseID)}
 	for i, step := range schedule.Steps {
 		if step.open() {
 			schedule.Steps[i].Proof = facts.proof(step.Kind)
