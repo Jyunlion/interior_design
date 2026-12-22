@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DocumentsTab from '../components/case/DocumentsTab.tsx'
+import ProposalsTab from '../components/case/ProposalsTab.tsx'
 import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
 import DepositsTab from '../components/case/DepositsTab.tsx'
@@ -34,7 +35,7 @@ import CaseRefundLine from '../components/case/CaseRefundLine.tsx'
 import { netReceived } from '../lib/settlement.ts'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
-import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
+import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, quoteViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { planStatus } from '../lib/plannedDates.ts'
@@ -125,7 +126,7 @@ function PermitLine({ caseData }: { caseData: Case }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { tab, siteView, moneyView, changeView } = resolveCaseTab(searchParams.get('tab'))
+  const { tab, siteView, moneyView, changeView, quoteView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
@@ -255,7 +256,24 @@ function CaseDetailPage() {
         })}
       </nav>
       <div className="case-tab-panel">
-        {tab === 'quotes' && <QuotesTab caseData={caseData} />}
+        {tab === 'quotes' && (
+          <>
+            <div className="segmented" role="group" aria-label="報價與提案">
+              {quoteViews.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={quoteView === v.key}
+                  className={`segmented__option${quoteView === v.key ? ' segmented__option--active' : ''}`}
+                  onClick={() => showTab(v.key)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            {quoteView === 'quotes' ? <QuotesTab caseData={caseData} /> : <ProposalsTab caseData={caseData} />}
+          </>
+        )}
         {tab === 'changes' && (
           <>
             <div className="segmented" role="group" aria-label="變更與會議">

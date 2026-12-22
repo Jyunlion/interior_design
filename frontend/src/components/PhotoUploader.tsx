@@ -10,15 +10,19 @@ type Props = {
   caseId?: number
   upload?: (file: File) => Promise<{ id: number }>
   srcFor?: (id: number) => string
-  photoIds: number[]
-  onChange: (photoIds: number[]) => void
+  photoIds?: number[]
+  onChange?: (photoIds: number[]) => void
+  onUploaded?: (photoId: number) => void
   onPendingChange?: (pending: number) => void
   disabled?: boolean
   addLabel?: string
   alt?: string
   markup?: boolean
   persistKey?: string
+  waitingAction?: string
 }
+
+const noPhotos: number[] = []
 
 type UploadStatus = 'uploading' | 'waiting' | 'failed'
 
@@ -52,14 +56,16 @@ function PhotoUploader({
   caseId,
   upload,
   srcFor = photoUrl,
-  photoIds,
+  photoIds = noPhotos,
   onChange,
+  onUploaded,
   onPendingChange,
   disabled = false,
   addLabel = '加入照片',
   alt = '已上傳照片',
   markup = upload === undefined,
   persistKey,
+  waitingAction = '儲存',
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
@@ -176,7 +182,8 @@ function PhotoUploader({
         }
         const next = [...idsRef.current, photo.id]
         idsRef.current = next
-        onChange(next)
+        onUploaded?.(photo.id)
+        onChange?.(next)
         finish(key)
         return
       } catch (failure) {
@@ -242,7 +249,7 @@ function PhotoUploader({
                     標註
                   </button>
                 )}
-                <button type="button" className="button button--small button--danger-text" onClick={() => onChange(photoIds.filter((p) => p !== id))}>
+                <button type="button" className="button button--small button--danger-text" onClick={() => onChange?.(photoIds.filter((p) => p !== id))}>
                   移除
                 </button>
               </span>
@@ -275,20 +282,20 @@ function PhotoUploader({
       {busy > 0 && (
         <p className="hint" role="status">
           {online
-            ? `照片上傳中（${busy} 張），完成後才能儲存`
+            ? `照片上傳中（${busy} 張），完成後才能${waitingAction}`
             : allKept
               ? `目前離線，${busy} 張照片已暫存在這支手機，恢復連線後會自動上傳`
               : `目前離線，${busy} 張照片會在恢復連線後自動上傳，請先不要關閉頁面`}
         </p>
       )}
-      {failed > 0 && <ErrorText message={`${failed} 張照片上傳失敗：${pending.find((item) => item.status === 'failed')?.message ?? ''}。請按「重試」或移除後再儲存`} />}
+      {failed > 0 && <ErrorText message={`${failed} 張照片上傳失敗：${pending.find((item) => item.status === 'failed')?.message ?? ''}。請按「重試」或移除後再${waitingAction}`} />}
       {marking !== null && (
         <PhotoMarkup
           src={srcFor(marking)}
           onClose={() => setMarking(null)}
           onSave={async (file) => {
             const photo = await send(file)
-            onChange(photoIds.map((id) => (id === marking ? photo.id : id)))
+            onChange?.(photoIds.map((id) => (id === marking ? photo.id : id)))
             setMarking(null)
           }}
         />

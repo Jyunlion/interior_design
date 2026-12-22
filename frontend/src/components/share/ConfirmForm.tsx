@@ -18,10 +18,11 @@ type ConfirmProps = {
   initialName?: string
   onNameChange?: (name: string) => void
   compactName?: boolean
+  precheck?: () => boolean
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, precheck }: ConfirmProps) {
   const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
   const field = useSignerField()
   const name = compactName ? field.name : ownName
@@ -41,7 +42,8 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
     event.preventDefault()
     const nameMissing = !name.trim()
     const signatureMissing = requireSignature && !signature
-    if (nameMissing || signatureMissing) {
+    const ready = precheck?.() ?? true
+    if (nameMissing || signatureMissing || !ready) {
       setError('')
       if (signatureMissing) {
         signatureField.fail('signature', '請在框內簽名')

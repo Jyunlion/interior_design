@@ -70,6 +70,22 @@ describe('PhotoUploader', () => {
     expect(pending.at(-1)).toBe(0)
   })
 
+  it('reports several photos one by one while the owner keeps re-rendering', async () => {
+    let nextId = 0
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => jsonResponse(201, { id: ++nextId })))
+    const uploaded: number[] = []
+    const view = () => <PhotoUploader caseId={7} photoIds={[]} onUploaded={(id) => uploaded.push(id)} />
+    const { rerender } = render(view())
+    const files = ['a.jpg', 'b.jpg', 'c.jpg'].map((name) => new File(['x'], name, { type: 'image/jpeg' }))
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files } })
+    rerender(view())
+    await flush()
+    rerender(view())
+    await flush()
+    expect(uploaded).toEqual([1, 2, 3])
+    expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument()
+  })
+
   it('does not retry a rejected photo but offers manual retry and removal', async () => {
     const fetchMock = vi
       .fn()

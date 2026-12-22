@@ -7,6 +7,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   change_order: '變更單',
   todo: '待辦',
   meeting: '會議紀錄',
+  proposal: '設計提案',
   client_request: '業主需求',
   punch: '驗收缺失',
   repair: '報修',
@@ -78,6 +79,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}`
     case 'meeting':
       return `/cases/${hit.caseId}?tab=meetings`
+    case 'proposal':
+      return `/proposals/${hit.id}`
     case 'client_request':
       return `/cases/${hit.caseId}?tab=changes`
     case 'punch':

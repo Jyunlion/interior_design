@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import type { ProposalColor } from '../api/types.ts'
+import { maxProposalColors, presetColors } from '../lib/proposals.ts'
+
+type Props = {
+  sectionName: string
+  colors: ProposalColor[]
+  onChange: (colors: ProposalColor[]) => void
+}
+
+const defaultCustomHex = '#b9a58c'
+
+function ProposalColors({ sectionName, colors, onChange }: Props) {
+  const [custom, setCustom] = useState<ProposalColor>({ name: '', hex: defaultCustomHex })
+  const full = colors.length >= maxProposalColors
+  const unused = presetColors.filter((preset) => !colors.some((color) => color.hex === preset.hex && color.name === preset.name))
+
+  function addCustom() {
+    onChange([...colors, { ...custom, name: custom.name.trim() }])
+    setCustom({ name: '', hex: custom.hex })
+  }
+
+  return (
+    <div className="stack">
+      {colors.length > 0 && (
+        <ul className="swatches" aria-label={`${sectionName}配色`}>
+          {colors.map((color, index) => (
+            <li key={index}>
+              <button
+                type="button"
+                className="swatch swatch--button"
+                aria-label={`移除配色 ${color.name || color.hex}`}
+                onClick={() => onChange(colors.filter((_, position) => position !== index))}
+              >
+                <span className="swatch__color" style={{ backgroundColor: color.hex }} />
+                <span>{color.name || color.hex}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {full ? (
+        <p className="hint">一個區塊最多 {maxProposalColors} 個配色</p>
+      ) : (
+        <details className="help-fold">
+          <summary>加配色</summary>
+          <div className="stack">
+            <div className="chip-row">
+              {unused.map((preset) => (
+                <button key={preset.hex} type="button" className="chip-link" onClick={() => onChange([...colors, preset])}>
+                  <span className="swatch__color swatch__color--small" style={{ backgroundColor: preset.hex }} />
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            <div className="proposal-custom-color">
+              <input type="color" aria-label="自訂顏色" value={custom.hex} onChange={(e) => setCustom({ ...custom, hex: e.target.value })} />
+              <input className="input" aria-label="自訂顏色名稱" placeholder="色名或色號（選填）" maxLength={60} value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
+              <button type="button" className="button button--secondary button--small" onClick={addCustom}>
+                加入
+              </button>
+            </div>
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+export default ProposalColors

@@ -25,6 +25,7 @@ const (
 	todoDrawing     clientTodoKind = "drawing"
 	todoTask        clientTodoKind = "task"
 	todoClientItem  clientTodoKind = "client_item"
+	todoProposal    clientTodoKind = "proposal"
 )
 
 type clientTodo struct {
@@ -52,7 +53,7 @@ type clientTodo struct {
 
 type clientTodoSources = store.ClientTodoSources
 
-func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoSources) ([]clientTodo, error) {
+func (a *api) clientTodos(ctx context.Context, caseID int64, sources *clientTodoSources) ([]clientTodo, error) {
 	var err error
 	if sources.Quotes == nil {
 		if sources.Quotes, err = a.store.ListQuotes(ctx, caseID); err != nil {
@@ -65,6 +66,7 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 	}
 	sources.SelectionsShare = shares.SelectionsShare
 	sources.Handover = shares.Handover
+	sources.Proposals = shares.Proposals
 	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
@@ -103,15 +105,26 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 		return nil, err
 	}
 	sources.Drawings = drawings[caseID]
-	return buildClientTodos(a.todayInTaipei(), sources), nil
+	return buildClientTodos(a.todayInTaipei(), *sources), nil
 }
 
 func (a *api) todayInTaipei() string {
 	return a.store.Now().In(taipei).Format(time.DateOnly)
 }
 
-func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	todos := []clientTodo{}
+	for _, proposal := range proposals {
+		if proposal.Status == store.ProposalSent {
+			todos = append(todos, clientTodo{Kind: todoProposal, Title: proposalLabel(proposal), Token: proposal.ShareToken,
+				targetID: proposal.ID, since: proposal.SentAt, remindedAt: proposal.LastRemindedAt, remindCount: proposal.RemindCount})
+		}
+	}
+	return todos
+}
+
+func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := proposalTodos(sources.Proposals)
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
@@ -293,7 +306,7 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	if err != nil {
 		return nil, err
 	}
-	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
+	return a.clientTodos(ctx, caseID, &clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
 }
 
 func withoutExpiredQuotes(todos []clientTodo) []clientTodo {

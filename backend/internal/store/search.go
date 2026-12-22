@@ -18,6 +18,7 @@ const (
 	SearchSiteLog       SearchKind = "site_log"
 	SearchChangeOrder   SearchKind = "change_order"
 	SearchTodo          SearchKind = "todo"
+	SearchProposal      SearchKind = "proposal"
 	SearchMeeting       SearchKind = "meeting"
 	SearchClientRequest SearchKind = "client_request"
 	SearchPunch         SearchKind = "punch"
@@ -131,6 +132,17 @@ var searchSources = []searchSource{
 	{
 		kind: SearchMeeting, from: `meeting_notes m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.title`, cased: true,
 		body: `concat_ws(E'\n', m.body, m.attendees)`, sortAt: `m.held_on || m.created_at`,
+	},
+	{
+		kind: SearchProposal, id: `p.id`, title: `p.title`, cased: true,
+		from: `design_proposals p JOIN (SELECT v.group_id, MAX(v.version) AS latest FROM design_proposals v GROUP BY v.group_id) pv
+		       ON pv.group_id = p.group_id AND pv.latest = p.version JOIN cases c ON c.id = p.case_id`,
+		body: `concat_ws(E'\n', p.client_comment, p.designer_note,
+		         (SELECT string_agg(concat_ws(' ', o.name, NULLIF(o.description, ''), NULLIF(s.name, ''), NULLIF(s.description, '')), E'\n' ORDER BY o.position, s.position)
+		          FROM design_proposal_options o LEFT JOIN design_proposal_sections s ON s.option_id = o.id WHERE o.proposal_id = p.id),
+		         (SELECT string_agg(concat_ws(' ', NULLIF(i.title, ''), NULLIF(i.spec, '')), E'\n' ORDER BY i.id)
+		          FROM design_proposal_items i JOIN design_proposal_sections s ON s.id = i.section_id JOIN design_proposal_options o ON o.id = s.option_id WHERE o.proposal_id = p.id))`,
+		sortAt: `p.updated_at`,
 	},
 	{
 		kind: SearchClientRequest, from: `client_requests r JOIN cases c ON c.id = r.case_id`, id: `r.id`, title: `r.location`, cased: true,

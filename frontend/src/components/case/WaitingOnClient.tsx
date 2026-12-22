@@ -31,6 +31,7 @@ const actions: Record<ClientTodoKind, string> = {
   client_item: '自備品送到工地',
   feedback: '留下完工回饋',
   handover: '交屋點交簽收',
+  proposal: '看設計提案、選方案',
 }
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
@@ -47,6 +48,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return `/cases/${caseId}?tab=selections`
     case 'meeting':
       return `/cases/${caseId}?tab=meetings`
+    case 'proposal':
+      return `/proposals/${todo.targetId}`
     case 'acceptance':
     case 'feedback':
       return `/cases/${caseId}?tab=punch`

@@ -35,6 +35,7 @@ const (
 	ActivityHandoverSigned      ActivityKind = "handover_signed"
 	ActivityCrewInsurance       ActivityKind = "crew_insurance"
 	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
+	ActivityProposalReplied     ActivityKind = "proposal_replied"
 )
 
 type Activity struct {
@@ -59,6 +60,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
+	ActivityProposalReplied: true,
 }
 
 const (
@@ -190,6 +192,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          k.name, k.insurance_updated_at, k.insurance_note, k.id
 		   FROM crew_contacts k
 		   WHERE k.insurance_updated_at > ? AND k.insurance_updated_by = ?
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          dp.title || COALESCE((SELECT '，選' || o.name FROM design_proposal_options o WHERE o.proposal_id = dp.id AND o.chosen), ''),
+		          dp.confirmed_by, dp.confirmed_at, dp.client_comment, dp.id
+		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
+		   WHERE dp.confirmed_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -216,6 +224,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewLaborDay, since,
 		ActivityHandoverSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
+		ActivityProposalReplied, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

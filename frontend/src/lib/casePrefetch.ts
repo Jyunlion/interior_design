@@ -1,8 +1,11 @@
 import { api, prefetch } from '../api/client.ts'
 import type { CaseTabState } from './caseTabs.ts'
 
-function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: CaseTabState): void {
-  if (tab === 'quotes') {
+function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
+  if (tab === 'quotes' && quoteView === 'proposals') {
+    api.listProposals(caseId)
+    api.listLinkOpens(caseId)
+  } else if (tab === 'quotes') {
     api.listQuotes(caseId)
     api.listMeasurements(caseId)
     api.listLinkOpens(caseId)

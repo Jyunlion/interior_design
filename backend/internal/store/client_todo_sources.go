@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 )
 
@@ -23,6 +24,7 @@ type ClientTodoSources struct {
 	Drawings        []PendingDocumentApproval
 	ClientItems     []ClientItem
 	Handover        HandoverShare
+	Proposals       []ProposalBrief
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -174,7 +176,8 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count,
 		   hand.token, hand.created_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
-		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL)
+		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
+		   `+clientProposalBriefs+`
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
@@ -185,9 +188,10 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
 			var handToken, handAt, handReminded, handSigned sql.NullString
+			var proposals string
 			var selCount, accCount, handCount, handItems, handPending int
 			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
-				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending); err != nil {
+				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals); err != nil {
 				return err
 			}
 			source := sources[caseID]
@@ -197,6 +201,9 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
 			source.Handover = HandoverShare{Token: handToken.String, SharedAt: parseTime(handAt), Items: handItems, Pending: handPending, SignedAt: parseTime(handSigned),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(handReminded), RemindCount: handCount}}
+			if err := json.Unmarshal([]byte(proposals), &source.Proposals); err != nil {
+				return fmt.Errorf("decode proposals: %w", err)
+			}
 			return nil
 		})
 }
