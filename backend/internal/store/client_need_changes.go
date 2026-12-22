@@ -48,9 +48,6 @@ func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inp
 		if err != nil {
 			return err
 		}
-		if byClient && input.Priority == NeedFact {
-			return 0, fmt.Errorf("%w: unknown need priority", ErrInvalid)
-		}
 		if slices.ContainsFunc(known, func(need Need) bool {
 			return input.sameAs(need.Space, need.Text) || (input.SourceKey != "" && input.SourceKey == need.SourceKey)
 		}) {
@@ -65,6 +62,9 @@ func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inp
 }
 
 func insertNeed(ctx context.Context, tx *Tx, caseID int64, listed int, input NeedInput, byClient bool, now string) (int64, error) {
+	if byClient && input.Priority == NeedFact {
+		return 0, fmt.Errorf("%w: unknown need priority", ErrInvalid)
+	}
 	if listed >= maxListItems {
 		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
 	}
