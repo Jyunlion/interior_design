@@ -13,6 +13,7 @@ const tile: Material = {
   unit: '坪',
   note: '交期兩週',
   photoIds: [7],
+  leadDays: 0,
   createdAt: '2026-12-22T00:00:00Z',
   updatedAt: '2026-12-22T00:00:00Z',
 }
@@ -38,6 +39,7 @@ describe('library list', () => {
 
   it('shows vendor and price only when they are filled', () => {
     expect(materialVendorLine(tile)).toBe('大同建材・NT$ 1,800／坪')
+    expect(materialVendorLine({ ...tile, leadDays: 14 })).toBe('大同建材・NT$ 1,800／坪・交期 14 天')
     expect(materialVendorLine({ vendor: '', price: 0, unit: '坪' })).toBe('')
   })
 })
@@ -94,7 +96,7 @@ describe('trade of a filled selection', () => {
 })
 
 describe('filling a material order', () => {
-  const order: MaterialOrderInput = { item: '', vendor: '', note: '40 箱', trade: '', orderedOn: '2026-12-22', expectedOn: '' }
+  const order: MaterialOrderInput = { item: '', vendor: '', note: '40 箱', trade: '', orderedOn: '2026-12-22', expectedOn: '', selectionId: null }
 
   it('fills item, vendor and trade but never the library note', () => {
     expect(materialOrderFrom(order, tile)).toEqual({ ...order, item: '地磚 冠軍 60x60 霧面灰', vendor: '大同建材', trade: '泥作' })

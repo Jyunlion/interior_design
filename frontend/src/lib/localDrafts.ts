@@ -180,7 +180,7 @@ export function clearLocalProposalReply(token: string): void {
   clear(proposalReplyKey(token))
 }
 
-export type LocalMaterial = Omit<MaterialInput, 'price'> & { price: string; savedAt: string }
+export type LocalMaterial = Omit<MaterialInput, 'price' | 'leadDays'> & { price: string; leadDays?: string; savedAt: string }
 
 const materialKey = 'materialDraft'
 const materialStrings = ['trade', 'name', 'spec', 'vendor', 'vendorContact', 'price', 'unit', 'note'] as const

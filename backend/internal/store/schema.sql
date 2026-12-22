@@ -1289,3 +1289,18 @@ CREATE INDEX IF NOT EXISTS crew_issues_change_order ON crew_issues (change_order
 CREATE INDEX IF NOT EXISTS client_requests_change_order ON client_requests (change_order_id) WHERE change_order_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS material_selections_change_order ON material_selections (change_order_id) WHERE change_order_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS design_proposals_group ON design_proposals (group_id, version);
+
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS lead_days INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS crew_supplied_at TEXT;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'material_orders' AND column_name = 'selection_id') THEN
+        ALTER TABLE material_orders ADD COLUMN selection_id BIGINT REFERENCES material_selections(id) ON DELETE SET NULL;
+        UPDATE material_orders mo SET selection_id = s.id
+        FROM material_selections s
+        WHERE s.case_id = mo.case_id AND s.status = 'confirmed'
+          AND mo.item = LEFT(regexp_replace(BTRIM(s.item) || ' ' || BTRIM(s.spec), '\s+', ' ', 'g'), 100)
+          AND starts_with(mo.note, s.location);
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS material_orders_selection ON material_orders (selection_id) WHERE selection_id IS NOT NULL;

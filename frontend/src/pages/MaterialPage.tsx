@@ -11,6 +11,7 @@ import { telHref } from '../lib/crews.ts'
 import { formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { clearLocalMaterial, loadLocalMaterial, saveLocalMaterial } from '../lib/localDrafts.ts'
 import { contactPhone, emptyMaterialForm, hasMaterialContent, materialsPath, maxMaterialPhotos, nextFromSameVendor, toMaterialForm, tradeChoices, type MaterialForm } from '../lib/materials.ts'
+import { maxLeadDays, parseLeadDays } from '../lib/selectionOrders.ts'
 import { sameTrade } from '../lib/tradeKey.ts'
 import { commonUnits } from '../lib/units.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -32,7 +33,7 @@ function MaterialPage() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [round, setRound] = useState(0)
-  const { fail, clear, message, errorId, control } = useFieldError<'name' | 'price' | 'photos'>()
+  const { fail, clear, message, errorId, control } = useFieldError<'name' | 'price' | 'leadDays' | 'photos'>()
   const phone = contactPhone(form.vendorContact)
 
   useEffect(() => {
@@ -90,10 +91,16 @@ function MaterialPage() {
       fail('price', '參考價請填 0 以上的整數金額')
       return
     }
+    const leadText = (form.leadDays ?? '').trim()
+    const leadDays = leadText === '' ? 0 : parseLeadDays(leadText)
+    if (leadDays === null) {
+      fail('leadDays', `交期請填 1 到 ${maxLeadDays} 天`)
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const input = { ...form, price }
+      const input = { ...form, price, leadDays }
       await (id === null ? materialsApi.create(input) : materialsApi.update(id, input))
       if (addAnother) {
         startOver(nextFromSameVendor(form))
@@ -240,8 +247,24 @@ function MaterialPage() {
             ))}
           </div>
           <label className="field">
+            <span>平常交期（天，選填，用來算最晚哪天要訂）</span>
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder="例：14"
+              maxLength={3}
+              value={form.leadDays ?? ''}
+              {...control('leadDays')}
+              onChange={(e) => {
+                set({ leadDays: e.target.value })
+                clear('leadDays')
+              }}
+            />
+            <ErrorText id={errorId('leadDays')} message={message('leadDays')} />
+          </label>
+          <label className="field">
             <span>備註（選填）</span>
-            <textarea className="input" rows={2} placeholder="例：交期兩週，少於 10 坪加運費" maxLength={500} value={form.note} onChange={(e) => set({ note: e.target.value })} />
+            <textarea className="input" rows={2} placeholder="例：少於 10 坪加運費" maxLength={500} value={form.note} onChange={(e) => set({ note: e.target.value })} />
           </label>
           <ErrorText message={error} reveal />
           {id !== null && (

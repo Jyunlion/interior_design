@@ -109,6 +109,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.clientItemsDue) {
     flags.push({ label: `業主自備品 ${summary.clientItemsDue} 項快到期`, tone: 'attention', like: 'clientItems' })
   }
+  if (summary.selectionsToOrder?.length) {
+    flags.push({ label: `選材該下訂 ${summary.selectionsToOrder.length} 項`, tone: 'attention', like: 'selectionsToOrder' })
+  }
   if (summary.materialOrdersOverdue) {
     flags.push({ label: `材料逾期未到 ${summary.materialOrdersOverdue} 項`, tone: 'attention', like: 'materialOrders' })
   }

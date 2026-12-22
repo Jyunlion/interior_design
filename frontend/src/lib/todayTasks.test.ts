@@ -98,6 +98,16 @@ describe('todayTasks', () => {
     ])
   })
 
+  it('says what must be ordered by when, and gathers several cases in one row', () => {
+    const tileDue = { name: '客浴 地磚', trade: '泥作', crewStartsOn: '2027-01-08', orderBy: '2026-12-25' }
+    const lampDue = { name: '主燈', trade: '水電', crewStartsOn: '2026-12-29', orderBy: '' }
+    const lin = makeCase(7, '林宅', { selectionsToOrder: [tileDue, lampDue] })
+    const chen = makeCase(8, '陳宅', { selectionsToOrder: [lampDue] })
+    expect(todayTasks([lin], [], '2026-12-22')).toEqual([{ key: 'selectionsToOrder', label: '選材該下訂 2 項', detail: '林宅・最晚 12/25（五）訂', to: '/cases/7?tab=selections#selections-to-order' }])
+    expect(todayTasks([chen], [], '2026-12-22')[0]).toMatchObject({ label: '選材該下訂：主燈', detail: '陳宅・水電 12/29（二）進場，還沒填交期' })
+    expect(todayTasks([lin, chen], [], '2026-12-22')).toEqual([{ key: 'selectionsToOrder', label: '選材該下訂 3 項', detail: '林宅、陳宅', focus: 'selectionsToOrder' }])
+  })
+
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=schedule'])
@@ -113,6 +123,7 @@ describe('todayTasks', () => {
     ['unpaidLabor', { unpaidLabor: 1, unpaidLaborAmount: 5000 }, '點工還沒記工資 1 位・NT$ 5,000'],
     ['delayRisk', { delayRisks: [{ kind: 'finishSoon', finishOn: '2026-12-25', workdaysLeft: 3, unfinished: 2 }] }, '完工日 12/25（五） 剩 3 個工作天，還有 2 組工班沒完工'],
     ['crewReadiness', { crewReadiness: [{ assignmentId: 1, trade: '木作', crewName: '阿德', startsOn: '2026-12-20', gaps: [{ kind: 'selections', names: ['客廳地板'] }] }] }, '木作 12/20（日）進場，還缺 1 項選材'],
+    ['selectionsToOrder', { selectionsToOrder: [{ name: '客浴 地磚', trade: '泥作', crewStartsOn: '2026-12-30', orderBy: '2026-12-16' }] }, '選材該下訂：客浴 地磚，12/16（三）就該訂了'],
     ['feedback', { feedbackDue: 1 }, '驗收滿 7 天還沒留回饋'],
   ] as [TodayFocus, Partial<Case['summary']>, string][])('says why a case is listed under %s', (focus, summary, reason) => {
     expect(focusReason(makeCase(7, '林宅', summary), focus, '2026-12-18')).toBe(reason)
@@ -317,8 +328,8 @@ describe('todayTasks order', () => {
 
   it('defines the order once with happening problems first and preparation last', () => {
     expect(todayTaskOrder.slice(0, 6)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'delayRisk', 'payables', 'billing'])
-    expect(todayTaskOrder.slice(6, 10)).toEqual(['overpayments', 'crewIssues', 'crewReadiness', 'unsentShares'])
-    expect(todayTaskOrder.slice(10, 15)).toEqual(['remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
+    expect(todayTaskOrder.slice(6, 10)).toEqual(['overpayments', 'crewIssues', 'crewReadiness', 'selectionsToOrder'])
+    expect(todayTaskOrder.slice(10, 16)).toEqual(['unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })

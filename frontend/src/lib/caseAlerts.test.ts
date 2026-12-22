@@ -87,6 +87,14 @@ describe('case alert sources', () => {
     expect(caseSummaryAlerts(c).map((row) => [row.title, alertTiming(row, today)])).toEqual([['設計時程：平面配置', '逾期 1 天'], ['設計時程：修改', '明天']])
   })
 
+  it('puts the selections to order in one row dated by the latest day to order', () => {
+    const due = (orderBy: string) =>
+      ({ id: 7, needsPermit: false, warranty: null, summary: { overduePaymentsCount: 0, selectionsToOrder: [{ name: '客浴 地磚', trade: '泥作', crewStartsOn: '2026-12-25', orderBy }, { name: '門檻', trade: '泥作', crewStartsOn: '2026-12-25', orderBy: '' }] } }) as unknown as Case
+    const [dated] = caseSummaryAlerts(due('2026-12-01'))
+    expect(dated).toMatchObject({ key: 'selectionsToOrder', title: '選材該下訂 2 項', dueOn: '2026-12-01', opens: { to: '/cases/7?tab=selections#selections-to-order' } })
+    expect(alertTiming(caseSummaryAlerts(due(''))[0], today)).toBe('泥作 12/25（五）進場')
+  })
+
   it('names the document, its deadline or how long it has waited', () => {
     const [quote, proposal, unsent, task] = clientTodoAlerts([
       clientTodo('quote', 1, { dueOn: '2026-12-10', overdue: true, waitingDays: 40 }),

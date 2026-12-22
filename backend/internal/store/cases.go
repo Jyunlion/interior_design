@@ -121,6 +121,8 @@ type CaseSummary struct {
 	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int     `json:"unsentShares,omitempty"`
 
+	SelectionsToOrder []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
+
 	DesignStepsDue []DueDesignStep `json:"designStepsDue,omitempty"`
 
 	DelayRisks    []DelayRisk     `json:"delayRisks,omitempty"`
@@ -442,7 +444,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also
 				return err
 			},
 			func(ctx context.Context) error {
-				orders, err := s.withMaterialOrderWarnings(ctx, scope, result)
+				orders, err := s.withOrderingWork(ctx, scope, result)
 				openOrders = orders
 				return err
 			})
