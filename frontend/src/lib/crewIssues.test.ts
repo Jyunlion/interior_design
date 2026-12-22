@@ -52,8 +52,8 @@ describe('crew issue labels', () => {
 
   it('summarises the crew fold', () => {
     expect(crewIssuesMeta([])).toBe('')
-    expect(crewIssuesMeta([{ progress: 'waiting' }, { progress: 'replied' }])).toBe('1 件等回覆')
-    expect(crewIssuesMeta([{ progress: 'replied' }])).toBe('1 件')
+    expect(crewIssuesMeta([{ progress: 'waiting' }, { progress: 'replied' }])).toBe('1 件等回覆・1 件有回覆')
+    expect(crewIssuesMeta([{ progress: 'client_pending' }, { progress: 'client_approved' }])).toBe('1 件處理中・1 件有回覆')
   })
 
   it('tells where the change order stands', () => {

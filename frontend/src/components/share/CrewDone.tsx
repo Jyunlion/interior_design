@@ -9,7 +9,8 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
 import CrewMissingPhotos from './CrewMissingPhotos.tsx'
-import { openCrewPhotoList } from './crewPhotoListId.ts'
+import { crewPhotoListId, openFold } from './openFold.ts'
+import ShareFold from './ShareFold.tsx'
 import { OwnHandoff } from './CrewHandoffs.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
@@ -17,11 +18,15 @@ import SignerNameField from './SignerNameField.tsx'
 const maxPhotos = 10
 const maxHandoffPhotos = 3
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void; missingPhotos?: ShareCrewPhotoItem[]; photosUploading?: boolean }
+export type FinishTone = 'main' | 'second' | 'quiet'
+
+const toneClasses: Record<FinishTone, string> = { main: 'button--primary button--large', second: 'button--secondary', quiet: 'button--quiet' }
+
+type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; tone?: FinishTone; onFinished?: () => void; missingPhotos?: ShareCrewPhotoItem[]; photosUploading?: boolean }
 
 const noItems: ShareCrewPhotoItem[] = []
 
-function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missingPhotos = noItems, photosUploading = false }: Props) {
+function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingPhotos = noItems, photosUploading = false }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
@@ -58,17 +63,6 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missi
         </p>
         <UnfinishedWork items={crew.unfinished} title="完工回報" />
         <CrewLeftover token={token} crew={crew} onUpdated={onUpdated} />
-        {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
-        {crew.photoIds.length > 0 && (
-          <div className="photo-grid photo-grid--whole">
-            {crew.photoIds.map((id) => (
-              <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                <img src={thumbUrl(sharePhotoUrl(token, id))} alt="完工照片" loading="lazy" />
-              </a>
-            ))}
-          </div>
-        )}
-        {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} />}
       </section>
     )
   }
@@ -77,10 +71,10 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missi
     return (
       <button
         type="button"
-        className={`button button--block no-print ${prominent ? 'button--primary button--large' : 'button--quiet'}`}
+        className={`button button--block no-print ${toneClasses[tone]}`}
         onClick={() => setOpen(true)}
       >
-        {prominent ? '做完了，回報完工' : '已經做完了？回報完工'}
+        {tone === 'quiet' ? '已經做完了？回報完工' : '做完了，回報完工'}
       </button>
     )
   }
@@ -105,7 +99,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missi
   function stepBack() {
     setAsking(false)
     if (photosMissing) {
-      openCrewPhotoList()
+      openFold(crewPhotoListId)
     }
   }
 
@@ -218,6 +212,28 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished, missi
         </div>
       )}
     </form>
+  )
+}
+
+export function CrewDoneReport({ token, crew }: { token: string; crew: ShareCrew }) {
+  const photoCount = crew.photoIds.length + (crew.handoff?.photoIds.length ?? 0)
+  if (!crew.doneAt || (!crew.doneNote && photoCount === 0 && !crew.handoff)) {
+    return null
+  }
+  return (
+    <ShareFold id="crew-done-report-title" title="我回報的內容" meta={photoCount > 0 ? `${photoCount} 張照片` : ''}>
+      {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
+      {crew.photoIds.length > 0 && (
+        <div className="photo-grid photo-grid--whole">
+          {crew.photoIds.map((id) => (
+            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="完工照片" loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} />}
+    </ShareFold>
   )
 }
 

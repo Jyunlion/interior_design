@@ -42,7 +42,7 @@ export const crewIssueProgressHints: Partial<Record<CrewIssueProgress, string>> 
 
 export const crewIssuePayTexts: Record<CrewIssuePay, { text: string; settled: boolean }> = {
   open: { text: '這段工錢還沒談好，先跟設計師確認', settled: false },
-  agreed: { text: '工錢已談好，以上面的議定工錢為準', settled: true },
+  agreed: { text: '工錢已談好，以議定工錢為準', settled: true },
   by_day: { text: '工錢照點工算，做幾天記幾天', settled: true },
 }
 
@@ -78,10 +78,9 @@ export function crewIssueBadge(issue: FollowUpState & Pick<CrewIssue, 'waiting'>
 
 export function crewIssuesMeta(issues: Pick<ShareCrewIssue, 'progress'>[]): string {
   const waiting = issues.filter((issue) => issue.progress === 'waiting').length
-  if (waiting > 0) {
-    return `${waiting} 件等回覆`
-  }
-  return issues.length > 0 ? `${issues.length} 件` : ''
+  const arranging = issues.filter((issue) => issue.progress === 'preparing' || issue.progress === 'client_pending').length
+  const answered = issues.length - waiting - arranging
+  return [waiting > 0 && `${waiting} 件等回覆`, arranging > 0 && `${arranging} 件處理中`, answered > 0 && `${answered} 件有回覆`].filter(Boolean).join('・')
 }
 
 export function changeOrderOutcome(issue: Pick<CrewIssue, 'changeOrderNumber' | 'changeOrderStatus'>): string {
@@ -89,7 +88,7 @@ export function changeOrderOutcome(issue: Pick<CrewIssue, 'changeOrderNumber' | 
   return `變更單 #${issue.changeOrderNumber}：${outcomes[issue.changeOrderStatus] ?? ''}`
 }
 
-function issueLabel(description: string): string {
+export function issueLabel(description: string): string {
   const runes = Array.from(description.split(/\s+/).filter(Boolean).join(' '))
   return runes.length > labelRunes ? `${runes.slice(0, labelRunes).join('')}…` : runes.join('')
 }

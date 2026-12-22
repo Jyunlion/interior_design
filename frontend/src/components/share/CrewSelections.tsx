@@ -26,20 +26,14 @@ function selectionBadge(selection: ShareCrewSelection): string {
   return selection.priceUnsigned ? '價錢還沒簽' : '業主已確認'
 }
 
-function CrewSelections({ token, selections, done }: { token: string; selections: ShareCrewSelection[]; done: boolean }) {
+function CrewSelections({ token, selections }: { token: string; selections: ShareCrewSelection[] }) {
   if (selections.length === 0) {
     return null
   }
   const anyHeld = selections.some(onHold)
   const showsSpecs = selections.some((selection) => !selection.waiting)
   return (
-    <ShareFold
-      id="crew-selections-title"
-      title="業主選定的材料"
-      meta={crewSelectionsMeta(selections)}
-      metaTone={anyHeld ? 'danger' : undefined}
-      defaultOpen={!done}
-    >
+    <ShareFold id="crew-selections-title" title="業主選定的材料" meta={crewSelectionsMeta(selections)} metaTone={anyHeld ? 'danger' : undefined}>
       <ul className="group">
         {selections.map((selection, index) => {
           const title = selectionTitle(selection)

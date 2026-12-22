@@ -88,6 +88,11 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(crewPage.getByText('已確認進場')).toBeVisible()
     await expect(crewPage.getByText(/阿明 已於 .+ 確認可以進場/)).toBeVisible()
+    await crewPage.setViewportSize({ width: 360, height: 640 })
+    await crewPage.evaluate(() => window.scrollTo(0, 0))
+    await expect(crewPage.getByRole('button', { name: '做完了，回報完工' })).toBeInViewport({ ratio: 1 })
+    await expect(crewPage.locator('.crew-share .button--primary')).toHaveCount(1)
+    await crewPage.setViewportSize({ width: 390, height: 844 })
   })
 
   await test.step('crew asks for material', async () => {

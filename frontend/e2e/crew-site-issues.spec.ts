@@ -29,6 +29,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
   const { caseId, crewPath, progressToken } = await seedPlumber(page, caseName, crewName)
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
+  const openIssues = () => issues.getByRole('heading', { name: '現場問題' }).click()
 
   await test.step('crew reports the leak with a photo and stops to wait', async () => {
     await crewPage.goto(crewPath)
@@ -40,6 +41,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await form.getByRole('checkbox', { name: '先停下來等你回覆' }).check()
     await form.getByRole('button', { name: '送給設計師' }).click()
     await expect(form).toHaveCount(0)
+    await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('停下來等設計師回覆')
+    await crewPage.getByRole('link', { name: '「現場問題」' }).click()
     await expect(issues.getByText('等設計師回覆')).toBeVisible()
     await expect(issues.getByText('1 件等回覆')).toBeVisible()
     await expect(issues.getByRole('img', { name: '現場問題照片' })).toHaveCount(1)
@@ -63,6 +66,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await expect(reports.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await expect(reports.getByText('變更單 #1：草稿還沒傳給業主')).toBeVisible()
     await crewPage.reload()
+    await openIssues()
     await expect(issues.getByText('設計師準備變更單')).toBeVisible()
     await page.goto('/')
     await expect(page.getByRole('region', { name: '今天要做的事' }).getByText(/^草稿還沒傳給業主，師傅停工中/)).toBeVisible()
@@ -84,6 +88,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
 
   await test.step('crew is told to hold until the client decides', async () => {
     await crewPage.reload()
+    await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('業主同意前先不要做這一項。')
+    await openIssues()
     await expect(issues.getByText('等業主決定')).toBeVisible()
     await expect(issues.getByText('變更單已經給業主，業主同意前先不要做這一項。')).toBeVisible()
     await expect(issues.getByRole('button', { name: '撤回' })).toHaveCount(0)
@@ -102,6 +108,9 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     expect(clientFailures).toEqual([])
     await client.close()
     await crewPage.reload()
+    await expect(crewPage.getByRole('region', { name: '先不要做' })).toHaveCount(0)
+    await expect(crewPage.getByText(/：這段工錢還沒談好，先跟設計師確認$/)).toBeVisible()
+    await openIssues()
     await expect(issues.getByText('業主同意變更', { exact: true })).toBeVisible()
     await expect(issues.getByText('這段工錢還沒談好，先跟設計師確認')).toBeVisible()
   })
@@ -136,11 +145,13 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
   const { caseId, crewPath } = await seedPlumber(page, caseName, `阿德${suffix}`)
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
+  const openIssues = () => issues.getByRole('heading', { name: '現場問題' }).click()
 
   async function report(description: string, button: string) {
     await crewPage.getByRole('button', { name: button }).click()
     await crewPage.getByLabel('發生什麼事').fill(description)
     await crewPage.getByRole('button', { name: '送給設計師' }).click()
+    await crewPage.getByRole('link', { name: '「現場問題」' }).click()
     await expect(issues.getByRole('listitem').filter({ hasText: description })).toBeVisible()
   }
 
@@ -173,6 +184,8 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
 
   await test.step('crew reads the reply', async () => {
     await crewPage.reload()
+    await expect(issues.getByText('1 件有回覆')).toBeVisible()
+    await openIssues()
     await expect(issues.getByText('設計師回覆：照現場尺寸做')).toBeVisible()
   })
 

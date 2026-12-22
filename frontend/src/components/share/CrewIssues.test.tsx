@@ -113,7 +113,7 @@ describe('CrewIssues', () => {
       { ...waiting, id: 4, progress: 'replied' },
     ])
     expect(screen.getAllByText('這段工錢還沒談好，先跟設計師確認')).toHaveLength(1)
-    expect(screen.getAllByText('工錢已談好，以上面的議定工錢為準')).toHaveLength(1)
+    expect(screen.getAllByText('工錢已談好，以議定工錢為準')).toHaveLength(1)
     expect(screen.getAllByText('工錢照點工算，做幾天記幾天')).toHaveLength(1)
   })
 

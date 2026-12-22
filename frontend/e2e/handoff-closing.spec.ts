@@ -48,6 +48,7 @@ test('plumber leaves a handoff note for the carpenter on the same case only, and
       await alert.getByRole('button', { name: '確定回報' }).click()
     }
     await expect(crewPage.getByText(/回報完工/).first()).toBeVisible()
+    await crewPage.getByText('我回報的內容').click()
     await expect(crewPage.getByText(noteText)).toBeVisible()
   })
 

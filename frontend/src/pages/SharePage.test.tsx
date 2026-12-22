@@ -743,7 +743,7 @@ describe('SharePage', () => {
     expect(screen.getByRole('region', { name: '工地須知' })).toHaveTextContent('管理室 02-2700-1234')
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
-    expect(within(screen.getByRole('region', { name: '進場資訊' })).getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
+    expect(screen.getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
     expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿明不是我，改名')
     expect(screen.getAllByRole('button', { name: '不是我，改名' })).toHaveLength(1)
@@ -776,7 +776,8 @@ describe('SharePage', () => {
     expect(await within(labor).findByRole('button', { name: '今天 ✓1' })).toBeInTheDocument()
     expect(screen.queryAllByLabelText(/您的姓名/)).toHaveLength(0)
     expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿明不是我，改名')
-    expect(within(screen.getByRole('region', { name: '現在要做的事' })).queryByText(/署名/)).toBeNull()
+    expect(within(labor).queryByText(/署名/)).toBeNull()
+    expect(screen.getByText('✓ 今天已回報出工 1 人')).toBeInTheDocument()
     expect(localStorage.getItem('crewSignerName:abc')).toBe('阿明')
   })
 

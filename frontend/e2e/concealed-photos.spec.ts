@@ -42,7 +42,8 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.setViewportSize({ width: 360, height: 640 })
     await clientPage.goto(crewPath)
-    await expect(clientPage.getByRole('button', { name: '封起來前要拍照 3 項' })).toBeInViewport({ ratio: 1 })
+    await expect(clientPage.getByRole('button', { name: '可以進場，確認' })).toBeInViewport({ ratio: 1 })
+    await expect(clientPage.getByText('還差 3 項', { exact: true })).toBeVisible()
     await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(clientPage.getByText(/確認可以進場/)).toBeVisible()
     await expect(clientPage.getByText('還差 3 項', { exact: true })).toBeVisible()
@@ -60,7 +61,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
   })
 
   const { client: tilerContext, clientPage: tilerPage } = await openClient(browser)
-  const holdForTiler = tilerPage.getByRole('region', { name: '先別蓋上去，等設計師通知' })
+  const holdForTiler = tilerPage.getByRole('region', { name: '先不要做' })
 
   await test.step('notifying the tiler and confirming the work first name the missing photos, and the tiler is told to wait', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)

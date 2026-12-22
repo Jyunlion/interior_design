@@ -102,7 +102,7 @@ describe('CrewView finish and claim', () => {
     expect(hero!.textContent).toBe('12/14（一）～12/16（三）')
   })
 
-  it('puts the entry confirmation under the hero and hints at pay agreement after confirming', async () => {
+  it('puts the entry confirmation under the hero and keeps the pay agreement in sight after confirming', async () => {
     const pending: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '' }
     const confirmed = { ...base }
     stubDone(confirmed)
@@ -115,31 +115,33 @@ describe('CrewView finish and claim', () => {
     const payAck = screen.getByRole('button', { name: '工錢我同意' })
     expect(confirm.compareDocumentPosition(payAck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(confirm)
-    expect(await screen.findByText(/還差一步/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '「工錢我同意」' })).toHaveAttribute('href', '#crew-pay-ack')
+    const finish = await screen.findByRole('button', { name: '做完了，回報完工' })
+    const stillAsked = screen.getByRole('button', { name: '工錢我同意' })
+    expect(stillAsked.closest('details')).toBeNull()
+    expect(finish.compareDocumentPosition(stillAsked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
-  it('puts the designer note above pay, claims and material requests', () => {
-    render(<CrewView token="abc" crew={{ ...base, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
+  it('puts the finish button first, then the site rules and the designer note, then money and requests', () => {
+    render(<CrewView token="abc" crew={{ ...base, pay: { agreed: 65000, claimed: 0, ack: { at: '2026-12-10T02:00:00Z', by: '阿明', amount: 65000 } }, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
     const note = screen.getByRole('region', { name: '注意事項' })
     const rules = screen.getByRole('region', { name: '工地須知' })
     const later = [
       screen.getByRole('region', { name: '議定工錢' }),
-      screen.getByRole('button', { name: '做完了，回報完工' }),
       screen.getByRole('region', { name: '叫料／要準備的東西' }),
       screen.getByRole('region', { name: '請款' }),
     ]
+    expect(screen.getByRole('button', { name: '做完了，回報完工' }).compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(rules.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const section of later) {
       expect(note.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
   })
 
-  it('puts the drawings of this trade right under the entry confirmation', () => {
+  it('keeps the drawings of this trade unfolded after the site rules', () => {
     const drawing = { id: 9, caseId: 1, groupId: 9, title: '配電圖', category: 'drawing' as const, version: 2, contentType: 'image/png', size: 1, note: '', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true, trades: ['水電'] }
     render(<CrewView token="abc" crew={{ ...base, siteRules: '電梯要鋪保護板', drawings: [drawing] }} address="" onUpdated={vi.fn()} />)
     const drawings = screen.getByRole('region', { name: '你要看的施工圖' })
-    expect(screen.getByText(/確認可以進場/).compareDocumentPosition(drawings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(drawings.compareDocumentPosition(screen.getByRole('region', { name: '工地須知' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(drawings.closest('details')).toBeNull()
+    expect(screen.getByRole('region', { name: '工地須知' }).compareDocumentPosition(drawings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('hides claims when no pay was agreed and nothing was claimed', () => {

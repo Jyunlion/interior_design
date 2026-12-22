@@ -1,7 +1,7 @@
 export const crewPhotoListId = 'crew-photo-list'
 
-export function openCrewPhotoList() {
-  const title = document.getElementById(crewPhotoListId)
+export function openFold(titleId: string) {
+  const title = document.getElementById(titleId)
   const fold = title?.closest('details')
   if (title && fold) {
     fold.open = true

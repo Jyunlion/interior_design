@@ -24,7 +24,7 @@ function CrewMaterials({ materials }: { materials: ShareCrewMaterial[] }) {
   }
   const anyLate = materials.some((material) => material.lateForCrew)
   return (
-    <ShareFold id="crew-materials-title" title="材料" meta={foldMeta(materials)} metaTone={anyLate ? 'danger' : undefined} defaultOpen={anyLate} className="crew-materials">
+    <ShareFold id="crew-materials-title" title="材料" meta={foldMeta(materials)} metaTone={anyLate ? 'danger' : undefined} className="crew-materials">
       <ul className="group">
         {materials.map((material, index) => (
           <li key={index} className="group__item">

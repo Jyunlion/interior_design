@@ -27,7 +27,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
   }
   if (!open) {
     return (
-      <button type="button" className="button button--primary no-print" onClick={() => setOpen(true)}>
+      <button type="button" className="button button--primary button--large button--block no-print" onClick={() => setOpen(true)}>
         補完回報
       </button>
     )
