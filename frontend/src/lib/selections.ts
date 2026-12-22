@@ -1,4 +1,5 @@
 import type { Selection } from '../api/types.ts'
+import { changeOrderOutcome } from './crewIssues.ts'
 
 export type SelectionGroup = { key: string; title: string; options: Selection[] }
 
@@ -66,8 +67,14 @@ function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boo
   return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
 }
 
-function priceOpen({ priceDelta, priceSettled, changeOrderId, changeOrderStatus }: Selection): boolean {
-  return changeOrderId ? changeOrderStatus !== 'approved' : Boolean(priceDelta) && !priceSettled
+export function openPriceNote({ priceDelta, priceSettled, changeOrderId, changeOrderNumber, changeOrderStatus }: Selection): string {
+  if (changeOrderId) {
+    return changeOrderStatus === 'approved' ? '' : changeOrderOutcome({ changeOrderNumber: changeOrderNumber ?? 0, changeOrderStatus: changeOrderStatus ?? '' })
+  }
+  if (priceSettled) {
+    return '價差不另開變更單'
+  }
+  return priceDelta ? '價差還沒開變更單' : ''
 }
 
 export type SelectionEntry = { key: string; confirmed?: Selection; rows: Selection[] }
@@ -79,7 +86,7 @@ export function selectionEntries(selections: Selection[], needsTrade: (selection
     const key = placeKey(selection)
     const rows = selections.filter((other) => placeKey(other) === key)
     const progress = places.get(key)
-    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !priceOpen(progress.confirmed) && !rows.some(needsTrade)
+    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !rows.some(needsTrade)
     if (!settled) {
       return [{ key: String(selection.id), rows: [selection] }]
     }

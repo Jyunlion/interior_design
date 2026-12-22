@@ -12,7 +12,7 @@ import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
 import { dueDecisionText, groupsWithoutDay } from '../../lib/selectionDecisions.ts'
-import { draftGroups, openItemsAt, optionLabels, placeKey, selectionAnchor, selectionEntries, selectionTitle } from '../../lib/selections.ts'
+import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, selectionAnchor, selectionEntries, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -257,7 +257,7 @@ function SettledPlace({ confirmed, open, onToggle, children }: SettledPlaceProps
     <li>
       <button type="button" className="settled-selection" aria-expanded={open} onClick={onToggle}>
         <span className="settled-selection__text">
-          <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, confirmed.priceSettled && !confirmed.changeOrderId && '價差不另開變更單'].filter(Boolean).join('・')}</span>
+          <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, openPriceNote(confirmed)].filter(Boolean).join('・')}</span>
         </span>
         <span className="settled-selection__status">✓ 已確認</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>

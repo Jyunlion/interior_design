@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../api/types.ts'
-import { draftGroups, earlierChangeOrder, openItemsAt, optionLabels, rejectedPlaces, selectionEntries, unbilledDifferences } from './selections.ts'
+import { draftGroups, earlierChangeOrder, openItemsAt, openPriceNote, optionLabels, rejectedPlaces, selectionEntries, unbilledDifferences } from './selections.ts'
 
 function selection(id: number, location: string, item: string, status: Selection['status'] = 'draft'): Selection {
   return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', trade: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
@@ -72,13 +72,13 @@ describe('selectionEntries', () => {
     expect(shape(() => false)).toEqual([[null, [1]], [2, [2, 3]], [null, [4]], [null, [5]], [6, [6]]])
   })
 
-  it('keeps a confirmed one open until its price difference is signed or settled', () => {
-    const settled = (patch: Partial<Selection>) => selectionEntries([{ ...confirmed(1, '地板'), priceDelta: 9000, ...patch }], () => false)[0].confirmed !== undefined
-    expect(settled({})).toBe(false)
-    expect(settled({ changeOrderId: 3, changeOrderStatus: 'draft' })).toBe(false)
-    expect(settled({ changeOrderId: 3, changeOrderStatus: 'sent' })).toBe(false)
-    expect(settled({ changeOrderId: 3, changeOrderStatus: 'approved' })).toBe(true)
-    expect(settled({ priceSettled: true })).toBe(true)
+  it('says on the folded line what is still open about the price', () => {
+    const note = (patch: Partial<Selection>) => openPriceNote({ ...confirmed(1, '地板'), priceDelta: 9000, ...patch })
+    expect(note({})).toBe('價差還沒開變更單')
+    expect(note({ priceDelta: null })).toBe('')
+    expect(note({ priceSettled: true })).toBe('價差不另開變更單')
+    expect(note({ changeOrderId: 3, changeOrderNumber: 1, changeOrderStatus: 'draft' })).toBe('變更單 #1：草稿還沒傳給業主')
+    expect(note({ changeOrderId: 3, changeOrderNumber: 1, changeOrderStatus: 'approved' })).toBe('')
   })
 
   it('keeps a confirmed one open while its trade is missing', () => {
