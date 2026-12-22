@@ -58,6 +58,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated }: Contr
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const reply = appointment.reply
+  const agreed = appointment.agreed && !reply
 
   async function send(status: AppointmentReplyStatus, startsOn = '', startsAt = '', message = ''): Promise<boolean> {
     if (!name.trim()) {
@@ -109,14 +110,19 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated }: Contr
           {reply.status === 'reschedule' && <span className="muted">設計師確認後會跟您說</span>}
         </p>
       )}
-      {!reply && (
+      {agreed && (
+        <p className="onsite__status onsite__status--ok" role="status">
+          已經約好這個時間
+        </p>
+      )}
+      {!reply && !agreed && (
         <label className="field">
           <span>您的姓名</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
         </label>
       )}
       <div className="button-row button-row--split">
-        {reply?.status !== 'ok' && (
+        {reply?.status !== 'ok' && !agreed && (
           <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => send('ok')}>
             可以到
           </button>

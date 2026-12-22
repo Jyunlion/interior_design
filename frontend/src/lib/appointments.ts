@@ -23,7 +23,10 @@ export function upcomingAppointments<T extends When>(appointments: T[], today: s
 
 export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' }
 
-export function appointmentReplyState(reply: Pick<AppointmentReply, 'status'> | null): ReplyState {
+export function appointmentReplyState({ reply, agreed }: { reply: Pick<AppointmentReply, 'status'> | null; agreed: boolean }): ReplyState {
+  if (!reply && agreed) {
+    return { label: '已約好', tone: 'ok' }
+  }
   if (!reply) {
     return { label: '業主還沒回覆', tone: 'none' }
   }
@@ -43,7 +46,7 @@ export function appointmentMessage(
     place && `地點：${place}`,
     appointment.note && `備註：${appointment.note}`,
     link && `所有到場行程與施工進度都在這裡：\n${link}`,
-    link && !appointment.reply && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
+    link && !appointment.reply && !appointment.agreed && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
   ]
   return lines.filter(Boolean).join('\n')
 }

@@ -45,8 +45,9 @@ func (s *Store) SetIntakeMeeting(ctx context.Context, id int64, input IntakeMeet
 
 func carryIntakeMeeting(ctx context.Context, tx *Tx, intakeID, caseID int64, now string) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
-		 SELECT ?, meeting_on, meeting_at, ?, '', '', ? FROM client_intakes WHERE id = ? AND meeting_on <> ''`, caseID, carriedMeetingTitle, now, intakeID)
+		`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, agreed, created_at)
+		 SELECT c.id, i.meeting_on, i.meeting_at, ?, CASE WHEN c.address = '' THEN i.address ELSE '' END, '', TRUE, ?
+		 FROM client_intakes i JOIN cases c ON c.id = i.case_id WHERE i.id = ? AND c.id = ? AND i.meeting_on <> ''`, carriedMeetingTitle, now, intakeID, caseID)
 	if err != nil {
 		return fmt.Errorf("carry intake meeting: %w", err)
 	}
@@ -62,7 +63,7 @@ func (s *Store) ListVisitsBetween(ctx context.Context, from, to string) ([]Appoi
 		`SELECT id, COALESCE(NULLIF(contact_name, ''), label), address, meeting_on, meeting_at, updated_at FROM client_intakes
 		 WHERE `+openIntakeLead+` AND meeting_on >= ? AND meeting_on <= ? ORDER BY meeting_on, meeting_at, id`, []any{from, to},
 		func(row rowScanner) error {
-			visit := Appointment{Title: intakeMeetingTitle}
+			visit := Appointment{Title: intakeMeetingTitle, Agreed: true}
 			var answeredAt string
 			err := row.Scan(&visit.IntakeID, &visit.CaseName, &visit.CaseAddress, &visit.StartsOn, &visit.StartsAt, &answeredAt)
 			visit.CreatedAt = mustParseTime(answeredAt)

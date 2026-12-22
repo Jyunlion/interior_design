@@ -1436,3 +1436,4 @@ UPDATE material_selections s SET change_order_id = NULL
 FROM change_orders o
 WHERE o.id = s.change_order_id AND o.status = 'draft'
   AND NOT EXISTS (SELECT 1 FROM line_items li WHERE li.owner_kind = 'change_order' AND li.owner_id = o.id AND li.selection_id = s.id);
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL DEFAULT FALSE;

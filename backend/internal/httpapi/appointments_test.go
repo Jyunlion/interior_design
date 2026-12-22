@@ -235,3 +235,45 @@ func TestClientRepliesToAppointmentAndDesignerResolves(t *testing.T) {
 		t.Fatalf("changing the time should clear the reply: %+v", edited)
 	}
 }
+
+func TestDesignerMarksAppointmentAsAgreed(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	input := store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Agreed: true}
+	var appointment store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), input, http.StatusCreated, &appointment)
+	if !appointment.Agreed || appointment.Prospect || appointment.Reply != nil {
+		t.Fatalf("created = %+v", appointment)
+	}
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	client := tc.anonymous()
+	replyPath := fmt.Sprintf("/api/share/%s/appointments/%d/reply", link.Token, appointment.ID)
+	reschedule := store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22"}
+	client.do(http.MethodPost, replyPath, reschedule, http.StatusOK, nil)
+	var dismissed store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/dismiss", appointment.ID), nil, http.StatusOK, &dismissed)
+	if dismissed.Agreed || dismissed.Reply != nil {
+		t.Fatalf("a client who asked to move has not agreed: %+v", dismissed)
+	}
+
+	client.do(http.MethodPost, replyPath, reschedule, http.StatusOK, nil)
+	path := fmt.Sprintf("/api/appointments/%d", appointment.ID)
+	tc.do(http.MethodPut, path, input, http.StatusOK, &appointment)
+	if appointment.Agreed || appointment.Reply == nil || appointment.Reply.Status != store.AppointmentReplyReschedule {
+		t.Fatalf("saving an old form must not drop the client's request: %+v", appointment)
+	}
+	input.StartsOn = "2026-12-22"
+	tc.do(http.MethodPut, path, input, http.StatusOK, &appointment)
+	if !appointment.Agreed || appointment.Reply != nil {
+		t.Fatalf("a new time settled by phone is agreed: %+v", appointment)
+	}
+	client.do(http.MethodPost, replyPath, store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyOK, Seen: []string{appointment.Fingerprint()}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, path, input, http.StatusOK, &appointment)
+	if appointment.Reply == nil || appointment.Reply.By != "王太太" {
+		t.Fatalf("the client's own reply stays: %+v", appointment)
+	}
+}

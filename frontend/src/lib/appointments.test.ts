@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { appointmentDayLabel, appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime, upcomingAppointments } from './appointments.ts'
 
-const base = { startsOn: '2026-12-19', startsAt: '', title: '丈量', place: '', note: '' }
+const base = { startsOn: '2026-12-19', startsAt: '', title: '丈量', place: '', note: '', agreed: false }
 
 describe('appointments', () => {
   it('formats date with weekday and optional time', () => {
@@ -39,9 +39,10 @@ describe('appointments', () => {
   })
 
   it('labels the reply state for the designer', () => {
-    expect(appointmentReplyState(null)).toEqual({ label: '業主還沒回覆', tone: 'none' })
-    expect(appointmentReplyState({ status: 'ok' })).toEqual({ label: '業主可以到', tone: 'ok' })
-    expect(appointmentReplyState({ status: 'reschedule' })).toEqual({ label: '業主想改時間', tone: 'reschedule' })
+    expect(appointmentReplyState({ reply: null, agreed: false })).toEqual({ label: '業主還沒回覆', tone: 'none' })
+    expect(appointmentReplyState({ reply: null, agreed: true })).toEqual({ label: '已約好', tone: 'ok' })
+    expect(appointmentReplyState({ reply: { status: 'ok' }, agreed: false })).toEqual({ label: '業主可以到', tone: 'ok' })
+    expect(appointmentReplyState({ reply: { status: 'reschedule' }, agreed: true })).toEqual({ label: '業主想改時間', tone: 'reschedule' })
   })
 })
 

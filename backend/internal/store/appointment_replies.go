@@ -91,7 +91,7 @@ func (s *Store) ReplyAppointment(ctx context.Context, caseID, id int64, input Ap
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
 		result, err := tx.ExecContext(ctx,
-			`UPDATE case_appointments SET reply_status = ?, reply_by = ?, reply_at = ?, reply_starts_on = ?, reply_starts_at = ?, reply_message = ?
+			`UPDATE case_appointments SET agreed = FALSE, reply_status = ?, reply_by = ?, reply_at = ?, reply_starts_on = ?, reply_starts_at = ?, reply_message = ?
 			 WHERE id = ? AND (starts_on, starts_at, title, place, note) = (?, ?, ?, ?, ?)`,
 			input.Status, input.Name, now, input.StartsOn, input.StartsAt, input.Message, id,
 			current.StartsOn, current.StartsAt, current.Title, current.Place, current.Note)

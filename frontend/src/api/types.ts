@@ -2017,6 +2017,7 @@ export type AppointmentInput = {
   title: string
   place: string
   note: string
+  agreed: boolean
 }
 
 export type AppointmentReplyStatus = 'ok' | 'reschedule'
@@ -2050,6 +2051,7 @@ export type Appointment = AppointmentInput & {
   caseId: number
   caseName: string
   intakeId?: number
+  prospect?: boolean
   reply: AppointmentReply | null
   createdAt: string
 }
