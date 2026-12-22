@@ -83,7 +83,11 @@ func agreementOpen(agreement store.DesignAgreement) bool {
 
 func (a *api) shareQuestions(ctx context.Context, c store.Case, link store.ShareLink, unsigned bool) (*shareQuestions, error) {
 	items, err := a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
-	return &shareQuestions{CanAsk: unsigned && c.CanRequestChange(), Items: items}, err
+	return shareQuestionsFor(c, items, unsigned), err
+}
+
+func shareQuestionsFor(c store.Case, items []store.ClientRequest, unsigned bool) *shareQuestions {
+	return &shareQuestions{CanAsk: unsigned && c.CanRequestChange(), Items: items}
 }
 
 func documentSource(link store.ShareLink) store.ClientRequestSource {

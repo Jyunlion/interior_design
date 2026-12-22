@@ -96,8 +96,15 @@ func applyQuoteRevisionToPayments(ctx context.Context, tx *Tx, caseID, quoteID i
 
 func (s *Store) ListPaymentsForQuote(ctx context.Context, quote Quote) ([]PaymentMilestone, error) {
 	payments, err := s.ListPayments(ctx, quote.CaseID)
-	if err != nil || len(payments) == 0 || quote.Status == QuoteConfirmed {
+	if err != nil {
 		return payments, err
+	}
+	return s.PaymentsUnderQuote(ctx, quote, payments)
+}
+
+func (s *Store) PaymentsUnderQuote(ctx context.Context, quote Quote, payments []PaymentMilestone) ([]PaymentMilestone, error) {
+	if len(payments) == 0 || quote.Status == QuoteConfirmed {
+		return payments, nil
 	}
 	revision, version, err := planQuoteRevision(ctx, s.db, quote.CaseID, quote.ID)
 	if err != nil || revision.isEmpty() {

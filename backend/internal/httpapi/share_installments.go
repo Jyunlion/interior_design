@@ -31,45 +31,86 @@ type shareOtherDueLine struct {
 	DueOn  string `json:"dueOn"`
 }
 
-func (a *api) caseShareMoney(ctx context.Context, c store.Case, payments, designFees, advances []store.PaymentMilestone) (shareMoney, error) {
-	totals, ready, refunds, err := a.store.PaymentTotals(ctx, c.ID)
-	if err != nil {
-		return shareMoney{}, err
-	}
-	triggered, err := a.store.WithMilestoneTriggers(ctx, c.ID, slices.Clone(payments))
-	if err != nil {
-		return shareMoney{}, err
-	}
-	return buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances, Refunds: refunds,
-		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()}), nil
+type shareMoneyReads struct {
+	totals   domain.Settlement
+	ready    bool
+	refunds  []store.ClientRefund
+	triggers store.MilestoneTriggers
 }
 
-func (a *api) quoteInstallments(ctx context.Context, c store.Case, quote store.Quote) (*shareInstallments, error) {
+func (a *api) shareMoneyReads(caseID int64, money *shareMoneyReads) []viewRead {
+	return []viewRead{
+		func(ctx context.Context) (err error) {
+			money.totals, money.ready, money.refunds, err = a.store.PaymentTotals(ctx, caseID)
+			return err
+		},
+		readByID(&money.triggers, caseID, a.store.CaseMilestoneTriggers),
+	}
+}
+
+func (a *api) caseShareMoney(c store.Case, reads shareMoneyReads, payments, designFees, advances []store.PaymentMilestone) shareMoney {
+	return buildShareMoney(shareMoneySources{Totals: reads.totals, Ready: reads.ready, Payments: reads.triggers.AttachTo(slices.Clone(payments)),
+		DesignFees: designFees, Advances: advances, Refunds: reads.refunds, StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
+}
+
+func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, link store.ShareLink) error {
+	var quote store.Quote
+	var payments []store.PaymentMilestone
+	var money shareMoneyReads
+	var questions []store.ClientRequest
+	reads := append([]viewRead{
+		readByID(&payments, c.ID, a.store.ListPayments),
+		readByID(&quote, link.TargetID, a.store.GetQuote),
+		readInto(&questions, func(ctx context.Context) ([]store.ClientRequest, error) {
+			return a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
+		}),
+	}, a.shareMoneyReads(c.ID, &money)...)
+	if err := a.store.Together(ctx, reads...); err != nil {
+		return err
+	}
+	view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
+	quote = quote.ForClient()
+	view.Quote = &quote
+	view.Case.AcceptedAt = c.AcceptedAt
+	view.Questions = shareQuestionsFor(c, questions, quote.Status == store.QuoteSent)
 	if quote.Status == store.QuoteDraft {
-		return nil, nil
+		return nil
 	}
-	payments, err := a.store.ListPaymentsForQuote(ctx, quote)
-	if err != nil || len(payments) == 0 {
-		return nil, err
-	}
-	money, err := a.caseShareMoney(ctx, c, payments, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	if quote.Status != store.QuoteConfirmed {
-		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines)}, nil
-	}
-	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money)}, nil
-}
-
-func (a *api) attachPaymentBreakdown(ctx context.Context, view *shareView, c store.Case, payment store.PaymentMilestone) error {
-	milestones, err := a.store.ListCaseMilestones(ctx, c.ID)
+	payments, err := a.store.PaymentsUnderQuote(ctx, quote, payments)
 	if err != nil {
 		return err
 	}
+	view.Installments = a.quoteInstallments(c, quote, payments, money)
+	return nil
+}
+
+func (a *api) quoteInstallments(c store.Case, quote store.Quote, payments []store.PaymentMilestone, reads shareMoneyReads) *shareInstallments {
+	if len(payments) == 0 {
+		return nil
+	}
+	money := a.caseShareMoney(c, reads, payments, nil, nil)
+	if quote.Status != store.QuoteConfirmed {
+		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines)}
+	}
+	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money)}
+}
+
+func (a *api) attachPayment(ctx context.Context, view *shareView, c store.Case, paymentID int64) error {
+	var payment store.PaymentMilestone
+	var milestones store.CaseMilestones
+	var money shareMoneyReads
+	reads := append([]viewRead{
+		readByID(&milestones, c.ID, a.store.ListCaseMilestones),
+		readByID(&payment, paymentID, a.store.GetPayment),
+	}, a.shareMoneyReads(c.ID, &money)...)
+	if err := a.store.Together(ctx, reads...); err != nil {
+		return err
+	}
+	payment = payment.WithoutReminder()
+	view.Payment = &payment
 	view.OtherDue = otherDueBeside(payment, milestones)
-	view.Installments, err = a.paymentInstallments(ctx, c, payment, milestones)
-	return err
+	view.Installments = a.paymentInstallments(c, payment, milestones, money)
+	return nil
 }
 
 func otherDueBeside(payment store.PaymentMilestone, milestones store.CaseMilestones) *shareOtherDue {
@@ -98,19 +139,15 @@ func stillDueAfterReports(milestone store.PaymentMilestone) int64 {
 	return max(milestone.Amount-milestone.PaidAmount-pendingReportedAmount(milestone), 0)
 }
 
-func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment store.PaymentMilestone, milestones store.CaseMilestones) (*shareInstallments, error) {
+func (a *api) paymentInstallments(c store.Case, payment store.PaymentMilestone, milestones store.CaseMilestones, reads shareMoneyReads) *shareInstallments {
 	var money shareMoney
-	var err error
 	switch payment.Kind {
 	case store.MilestoneConstruction:
-		money, err = a.caseShareMoney(ctx, c, milestones.Payments, nil, nil)
+		money = a.caseShareMoney(c, reads, milestones.Payments, nil, nil)
 	case store.MilestoneDesign:
-		money, err = a.caseShareMoney(ctx, c, nil, milestones.DesignFees, nil)
+		money = a.caseShareMoney(c, reads, nil, milestones.DesignFees, nil)
 	default:
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
+		return nil
 	}
 	section, stillDue, siblings, credit := money.DesignFees, money.DesignFees.Remaining, milestones.DesignFees, int64(0)
 	if payment.Kind == store.MilestoneConstruction {
@@ -118,10 +155,10 @@ func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment sto
 	}
 	current := slices.IndexFunc(siblings, func(milestone store.PaymentMilestone) bool { return milestone.ID == payment.ID })
 	if current < 0 {
-		return nil, nil
+		return nil
 	}
 	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: lineOutstanding(section.Lines[current]),
-		After: max(stillDue-requestedOutstanding(section.Lines), 0), DesignCredit: credit}, nil
+		After: max(stillDue-requestedOutstanding(section.Lines), 0), DesignCredit: credit}
 }
 
 func requestedOutstanding(lines []shareMoneyLine) int64 {

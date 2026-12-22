@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -337,18 +338,20 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
-	c, err := a.store.GetCase(ctx, link.CaseID)
-	if err != nil {
+	var c store.Case
+	var studio store.Studio
+	var logo *store.StudioLogo
+	reads := []viewRead{readByID(&c, link.CaseID, a.store.GetCase), readInto(&studio, a.store.GetStudio)}
+	if !shareKindsWithoutLogo[link.Kind] {
+		reads = append(reads, readInto(&logo, a.store.GetStudioLogo))
+	}
+	if err := a.store.Together(ctx, reads...); err != nil {
 		return shareView{}, err
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), c.ID)
-	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
+	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Logo: logo, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
 	if c.AcceptedAt != nil {
 		view.Case.FinishOn = ""
-	}
-	studio, err := a.store.GetStudio(ctx)
-	if err != nil {
-		return shareView{}, err
 	}
 	issuesInvoices := studio.IssuesInvoices
 	studio = studio.ForClients()
@@ -358,58 +361,34 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if !studio.IsEmpty() {
 		view.Studio = &studio
 	}
-	if !shareKindsWithoutLogo[link.Kind] {
-		if view.Logo, err = a.store.GetStudioLogo(ctx); err != nil {
-			return shareView{}, err
-		}
-	}
 	switch link.Kind {
 	case store.ShareQuote:
-		quote, err := a.store.GetQuote(ctx, link.TargetID)
-		if err != nil {
-			return shareView{}, err
-		}
-		view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
-		quote = quote.ForClient()
-		view.Quote = &quote
-		view.Case.AcceptedAt = c.AcceptedAt
-		view.Installments, err = a.quoteInstallments(ctx, c, quote)
-		if err != nil {
-			return view, err
-		}
-		view.Questions, err = a.shareQuestions(ctx, c, link, quote.Status == store.QuoteSent)
+		err = a.attachQuote(ctx, &view, c, link)
 		return view, err
 	case store.ShareChangeOrder:
-		order, err := a.store.GetChangeOrder(ctx, link.TargetID)
-		if err != nil {
+		var order store.ChangeOrder
+		var summary store.CaseSummary
+		if err := a.store.Together(ctx, readByID(&order, link.TargetID, a.store.GetChangeOrder), readByID(&summary, c.ID, a.store.ClientCaseSummary)); err != nil {
 			return shareView{}, err
 		}
 		order = order.ForClient()
 		view.ChangeOrder = &order
 		view.Case.WorkCalendar = c.WorkCalendar
-		view.Contract, err = a.contractBeside(ctx, order)
-		return view, err
+		view.Contract = contractBeside(summary, order)
+		return view, nil
 	case store.SharePayment:
-		payment, err := a.store.GetPayment(ctx, link.TargetID)
-		if err != nil {
-			return shareView{}, err
-		}
-		payment = payment.WithoutReminder()
-		view.Payment = &payment
 		if issuesInvoices {
 			view.InvoiceInfoEnabled = true
 			view.InvoiceInfo = shareInvoiceInfo(c)
 		}
-		err = a.attachPaymentBreakdown(ctx, &view, c, payment)
+		err = a.attachPayment(ctx, &view, c, link.TargetID)
 		return view, err
 	case store.ShareProgress:
-		progress, err := a.buildProgress(ctx, c)
-		view.Progress = &progress
+		view.Progress = &shareProgress{}
 		view.Case.WorkCalendar = c.WorkCalendar
-		if err != nil {
-			return view, err
-		}
-		view.StopNotices, err = a.store.ShareStopNotices(ctx, c.ID)
+		err = a.store.Together(ctx,
+			readInto(view.Progress, func(ctx context.Context) (shareProgress, error) { return a.buildProgress(ctx, c) }),
+			readByID(&view.StopNotices, c.ID, a.store.ShareStopNotices))
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
@@ -512,47 +491,36 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
-	drawings, err := a.store.ListLatestDrawings(ctx, link.CaseID)
-	if err != nil {
-		return nil, err
-	}
-	drawingStatuses, err := a.store.CrewDrawingStatusesFor(ctx, assignment)
-	if err != nil {
-		return nil, err
-	}
-	schedule, err := a.store.ListCaseSchedule(ctx, assignment.CaseID)
-	if err != nil {
-		return nil, err
-	}
-	work, err := a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
-	if err != nil {
-		return nil, err
-	}
-	punchItems, err := a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
-	if err != nil {
-		return nil, err
-	}
-	requests, err := a.shareCrewRequests(ctx, assignment)
-	if err != nil {
-		return nil, err
-	}
-	issues, err := a.shareCrewIssues(ctx, assignment)
-	if err != nil {
-		return nil, err
-	}
-	claims, err := a.shareCrewClaims(ctx, assignment)
-	if err != nil {
-		return nil, err
-	}
-	statement, err := a.store.CrewStatementTokenForAssignment(ctx, assignment.ID)
-	if err != nil {
-		return nil, err
-	}
-	materials, err := a.shareCrewMaterials(ctx, assignment)
-	if err != nil {
-		return nil, err
-	}
-	selections, err := a.shareCrewSelections(ctx, assignment)
+	var (
+		drawings        []store.CaseDocument
+		drawingStatuses []store.CrewDrawingStatus
+		schedule        []store.CrewAssignment
+		work            store.CrewWork
+		punchItems      []sharePunchItem
+		requests        []shareCrewRequest
+		issues          []shareCrewIssue
+		claims          []shareCrewClaim
+		statement       string
+		materials       []shareCrewMaterial
+		selections      []shareCrewSelection
+	)
+	err = a.store.Together(ctx,
+		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
+		readForCrew(&selections, assignment, a.shareCrewSelections),
+		readInto(&work, func(ctx context.Context) (store.CrewWork, error) {
+			return a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
+		}),
+		readByID(&drawings, link.CaseID, a.store.ListLatestDrawings),
+		readForCrew(&drawingStatuses, assignment, a.store.CrewDrawingStatusesFor),
+		readInto(&punchItems, func(ctx context.Context) ([]sharePunchItem, error) {
+			return a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
+		}),
+		readForCrew(&requests, assignment, a.shareCrewRequests),
+		readForCrew(&issues, assignment, a.shareCrewIssues),
+		readForCrew(&claims, assignment, a.shareCrewClaims),
+		readByID(&statement, assignment.ID, a.store.CrewStatementTokenForAssignment),
+		readForCrew(&materials, assignment, a.shareCrewMaterials),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -567,29 +535,70 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	}, nil
 }
 
-func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*shareContract, error) {
-	summary, err := a.store.CaseSummary(ctx, order.CaseID)
-	if err != nil {
-		return nil, err
-	}
+func contractBeside(summary store.CaseSummary, order store.ChangeOrder) *shareContract {
 	if summary.ConfirmedQuoteTotal == 0 {
-		return nil, nil
+		return nil
 	}
 	other := summary.ApprovedChangeTotal
 	if order.Status == store.ChangeOrderApproved {
 		other -= order.Total
 	}
-	return &shareContract{QuoteTotal: summary.ConfirmedQuoteTotal, OtherApprovedChange: other}, nil
+	return &shareContract{QuoteTotal: summary.ConfirmedQuoteTotal, OtherApprovedChange: other}
 }
 
 func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, error) {
 	caseID := c.ID
-	logs, err := a.store.ListProgressSiteLogs(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
+	sources := clientTodoSources{Case: c}
+	var (
+		milestones    store.CaseMilestones
+		money         shareMoneyReads
+		summary       store.CaseSummary
+		design        store.ClientDesignSchedule
+		quotes        []store.Quote
+		orders        []store.ChangeOrder
+		selections    []store.Selection
+		plan          progressSchedule
+		logs          []store.SiteLog
+		repairs       []store.RepairRequest
+		requests      []store.ClientRequest
+		documents     []store.CaseDocument
+		openTasks     []store.Todo
+		doneTasks     []store.Todo
+		clientItems   []store.ClientItem
+		finishChanges []store.FinishChange
+		warrantyItems []store.WarrantyItem
+		careGuides    []store.CareGuide
+		appointments  []store.Appointment
+		beforeAfter   []shareBeforeAfterPair
+		feedback      *shareFeedback
+	)
+	reads := append([]viewRead{
+		readByID(&milestones, caseID, a.store.ListCaseMilestones),
+		readByID(&quotes, caseID, a.store.ListQuotes),
+		readInto(&plan, func(ctx context.Context) (progressSchedule, error) { return a.caseSchedule(ctx, c) }),
+		readByID(&summary, caseID, a.store.ClientCaseSummary),
+		readByID(&design, caseID, a.store.ClientDesignSchedule),
+		readByID(&orders, caseID, a.store.ListChangeOrders),
+		readByID(&selections, caseID, a.store.ListSelections),
+		readByID(&logs, caseID, a.store.ListProgressSiteLogs),
+		readByID(&repairs, caseID, a.store.ListRepairs),
+		readByID(&requests, caseID, a.store.ListClientRequests),
+		readByID(&documents, caseID, a.store.ListClientDocuments),
+		func(ctx context.Context) (err error) {
+			openTasks, doneTasks, err = a.store.ListShareClientTodos(ctx, caseID)
+			return err
+		},
+		readByID(&clientItems, caseID, a.store.CaseClientItems),
+		readByID(&finishChanges, caseID, a.store.ListFinishChanges),
+		readByID(&warrantyItems, caseID, a.store.ListWarrantyItems),
+		readByID(&appointments, caseID, a.store.UpcomingAppointments),
+		readByID(&beforeAfter, caseID, a.shareBeforeAfter),
+		readInto(&feedback, func(ctx context.Context) (*shareFeedback, error) { return a.progressFeedback(ctx, c) }),
+	}, slices.Concat(a.clientTodoReads(caseID, &sources), a.shareMoneyReads(caseID, &money))...)
+	if c.Warranty != nil {
+		reads = append(reads, readInto(&careGuides, a.store.ListCareGuides))
 	}
-	orders, err := a.store.ListChangeOrders(ctx, caseID)
-	if err != nil {
+	if err := a.store.Together(ctx, reads...); err != nil {
 		return shareProgress{}, err
 	}
 	visible := []store.ChangeOrder{}
@@ -598,88 +607,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 			visible = append(visible, order.ForClient())
 		}
 	}
-	milestones, err := a.store.ListCaseMilestones(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
 	payments, designFees, advances := milestones.Payments, milestones.DesignFees, milestones.Advances
-	allSelections, err := a.store.ListSelections(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	quotes, err := a.store.ListQuotes(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	summary, err := a.store.ClientCaseSummary(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	summary = clientProgressSummary(summary)
-	plan, err := a.caseSchedule(ctx, c)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	schedule := plan.All
-	finishChanges, err := a.store.ListFinishChanges(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	repairs, err := a.store.ListRepairs(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	documents, err := a.store.ListClientDocuments(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	openTasks, doneTasks, err := a.store.ListShareClientTodos(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	clientItems, err := a.store.CaseClientItems(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	sources := clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks, ClientItems: clientItems}
-	todos, err := a.clientTodos(ctx, caseID, &sources)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	todos = withoutExpiredDocuments(todos)
-	warrantyItems, err := a.store.ListWarrantyItems(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	requests, err := a.store.ListClientRequests(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	careGuides, err := a.caseCareGuides(ctx, c, warrantyItems, schedule)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	appointments, err := a.store.UpcomingAppointments(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	money, err := a.caseShareMoney(ctx, c, payments, designFees, advances)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	beforeAfter, err := a.shareBeforeAfter(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	feedback, err := a.progressFeedback(ctx, c)
-	if err != nil {
-		return shareProgress{}, err
-	}
+	sources.Quotes, sources.Selections, sources.ChangeOrders, sources.ClientTasks, sources.ClientItems = quotes, selections, visible, openTasks, clientItems
+	sources.Payments, sources.DesignFees, sources.Advances = payments, designFees, advances
+	todos := withoutExpiredDocuments(buildClientTodos(a.todayInTaipei(), sources))
 	todos = withFeedbackTodo(todos, feedback)
-	design, err := a.store.ClientDesignSchedule(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
 	designSteps, openDesignSteps := shareDesignSteps(design.Steps), []shareDesignStep(nil)
 	if design.Started {
 		designSteps, openDesignSteps = nil, designSteps
@@ -688,7 +620,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.AcceptedAt != nil {
 		sharedItems = withoutDeadlines(sharedItems)
 	}
-	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
+	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedNeeds(sources.NeedsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
@@ -758,14 +690,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	return summary
 }
 
-func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {
-	if c.Warranty == nil {
-		return []store.CareGuide{}, nil
-	}
-	guides, err := a.store.ListCareGuides(ctx)
-	if err != nil {
-		return nil, err
-	}
+func caseCareGuides(guides []store.CareGuide, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) []store.CareGuide {
 	trades := make([]string, 0, len(warrantyItems)+len(schedule))
 	for _, item := range warrantyItems {
 		trades = append(trades, item.Trade)
@@ -773,7 +698,7 @@ func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []
 	for _, item := range schedule {
 		trades = append(trades, item.Trade)
 	}
-	return store.CareGuidesForTrades(guides, trades), nil
+	return store.CareGuidesForTrades(guides, trades)
 }
 
 func confirmedSelections(selections []store.Selection) []store.Selection {

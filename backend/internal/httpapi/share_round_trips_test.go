@@ -1,0 +1,49 @@
+package httpapi
+
+import (
+	"math"
+	"net/http"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+var firstOpenRoundTripBudgets = map[store.ShareKind]int{
+	store.ShareProgress:    13,
+	store.ShareQuote:       13,
+	store.SharePayment:     10,
+	store.ShareChangeOrder: 10,
+	store.ShareCrew:        14,
+}
+
+func (p shareProbe) fewestFirstOpenRoundTrips(client *testClient, token string, budget int) int {
+	p.tc.t.Helper()
+	fewest := math.MaxInt
+	for range roundTripAttempts {
+		*p.tc.clock = p.tc.clock.Add(max(shareCacheTTL, store.LinkVisitWindow))
+		p.counter.takeRoundTrips()
+		if opened := p.get(client, token); opened.status != http.StatusOK || opened.queries == 0 {
+			p.tc.t.Fatalf("uncached open: status %d, %d queries", opened.status, opened.queries)
+		}
+		fewest = min(fewest, p.counter.takeRoundTrips())
+		if fewest <= budget {
+			break
+		}
+	}
+	return fewest
+}
+
+func TestFirstOpenOfShareLinksReadsTogether(t *testing.T) {
+	t.Parallel()
+	probe := newShareProbe(t)
+	seed := probe.tc.seedLeakSweepCase()
+	client := probe.tc.anonymous()
+	probe.counter.latency.Store(int64(simulatedDatabaseRoundTrip))
+	for kind, budget := range firstOpenRoundTripBudgets {
+		roundTrips := probe.fewestFirstOpenRoundTrips(client, seed.links[kind], budget)
+		if roundTrips > budget {
+			t.Errorf("first open of the %s link took %d database round trips, budget %d", kind, roundTrips, budget)
+		}
+		t.Logf("%s link: %d round trips", kind, roundTrips)
+	}
+}

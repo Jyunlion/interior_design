@@ -176,18 +176,28 @@ func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, 
 	return ready, nil
 }
 
-func (s *Store) WithMilestoneTriggers(ctx context.Context, caseID int64, milestones []PaymentMilestone) ([]PaymentMilestone, error) {
-	triggers, err := milestoneTriggers(ctx, s.db, s.today(), []int64{caseID})
-	if err != nil {
-		return nil, err
-	}
+type MilestoneTriggers map[int64]triggeredMilestone
+
+func (s *Store) CaseMilestoneTriggers(ctx context.Context, caseID int64) (MilestoneTriggers, error) {
+	return milestoneTriggers(ctx, s.db, s.today(), []int64{caseID})
+}
+
+func (t MilestoneTriggers) AttachTo(milestones []PaymentMilestone) []PaymentMilestone {
 	for i := range milestones {
-		if entry, ok := triggers[milestones[i].ID]; ok {
+		if entry, ok := t[milestones[i].ID]; ok {
 			trigger := entry.Trigger
 			milestones[i].Trigger = &trigger
 		}
 	}
-	return milestones, nil
+	return milestones
+}
+
+func (s *Store) WithMilestoneTriggers(ctx context.Context, caseID int64, milestones []PaymentMilestone) ([]PaymentMilestone, error) {
+	triggers, err := s.CaseMilestoneTriggers(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	return triggers.AttachTo(milestones), nil
 }
 
 func (s *Store) withBillingReady(ctx context.Context, cases []CaseWithSummary) ([]CaseWithSummary, error) {
