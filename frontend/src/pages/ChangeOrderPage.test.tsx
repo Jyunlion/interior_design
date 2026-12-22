@@ -144,6 +144,37 @@ describe('ChangeOrderPage new order draft', () => {
     expect(deleted).toBe(1)
   })
 
+  it('asks for no billing preview of a draft while it is being deleted', async () => {
+    const asked: string[] = []
+    let finishDelete = () => undefined as void
+    const order = { id: 9, caseId: 7, number: 1, title: '地板價差', reason: '', status: 'draft', items: [{ trade: '木作', name: '地板', unit: '式', quantityMilli: 1000, unitPrice: 3000, brandModel: '', note: '', amount: 3000 }], total: 3000, subtotal: 3000, tax: 0, taxRate: 0, photoIds: [], extraDays: 0, replyDays: 0, createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        asked.push(url)
+        return respond({})
+      }
+      if (url.endsWith('/change-orders/9')) {
+        return init?.method === 'DELETE' ? new Promise<Response>((resolve) => { finishDelete = () => resolve(new Response(null, { status: 204 })) }) : respond(order)
+      }
+      return respond(/client-requests|measurements|link-opens|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+    }))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '刪除這張草稿' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(asked).toEqual([])
+    finishDelete()
+    expect(await screen.findByText('案件頁')).toBeTruthy()
+  })
+
   it('previews which billing period the draft total lands in', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
