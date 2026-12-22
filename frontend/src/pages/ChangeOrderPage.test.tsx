@@ -144,6 +144,75 @@ describe('ChangeOrderPage new order draft', () => {
     expect(deleted).toBe(1)
   })
 
+  const pickedLine = (name: string, selectionId: number) => ({ trade: '', name, unit: '式', quantityMilli: 1000, unitPrice: 3000, brandModel: '', note: '', amount: 3000, selectionId })
+  const selection = (id: number, item: string, status: string, changeOrderId: number | null) => ({ id, location: '廚房', item, spec: '石英石', status, changeOrderId, photoIds: [] })
+
+  function openDraftWhileTheClientTakesBack(refusal: number, selections: object[]) {
+    const order = { ...saved, title: '選材價差', reason: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石', total: 6000, items: [pickedLine('廚房 檯面', 1), pickedLine('廚房 水槽', 2)] }
+    const writes: { method: string; url: string; body: { title: string; reason: string; items: { name: string; selectionId?: number }[] } }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PUT' || init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        writes.push({ method: init.method, url, body })
+        const refused = writes.length === 1
+        return respond(refused ? { error: 'x', message: '沒有儲存' } : { ...order, ...body, id: init.method === 'POST' ? 12 : 9, number: 2 }, refused ? refusal : 200)
+      }
+      if (url.endsWith('/change-orders/9')) {
+        return respond(order)
+      }
+      if (url.endsWith('/selections')) {
+        return respond(selections)
+      }
+      return respond(/client-requests|measurements|link-opens|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+    }))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    return writes
+  }
+
+  it('saves what was typed as a new draft after the client take back deleted this one', async () => {
+    const writes = openDraftWhileTheClientTakesBack(404, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'draft', null)])
+    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
+    fireEvent.change(screen.getByLabelText('原因說明'), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
+    fireEvent.click(screen.getByRole('button', { name: /廚房 水槽/ }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '水槽開孔' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    const offer = await screen.findByRole('alert')
+    expect(offer).toHaveTextContent('你打的內容都還在這一頁')
+    expect(offer).toHaveTextContent('「廚房・檯面」、「廚房・水槽」業主已收回')
+    expect(offer).toHaveTextContent('你改過的「水槽開孔」會留著')
+    expect(screen.getByLabelText('標題')).toHaveValue('廚房追加')
+    fireEvent.click(within(offer).getByRole('button', { name: '存成新的草稿' }))
+    expect(await screen.findByText('已存成新的草稿')).toBeInTheDocument()
+    expect(writes[1]).toMatchObject({ method: 'POST', url: '/api/cases/7/change-orders', body: { title: '廚房追加', reason: '業主確認的選材和原報價有價差：\n牆面要補平' } })
+    expect(writes[1].body.items.map(({ name, selectionId }) => [name, selectionId])).toEqual([['水槽開孔', undefined]])
+    expect(screen.queryByText(/你打的內容都還在/)).toBeNull()
+    expect(screen.getByRole('heading', { name: '變更單 #2' })).toBeInTheDocument()
+  })
+
+  it('saves what was typed without the one line the client took back', async () => {
+    const writes = openDraftWhileTheClientTakesBack(409, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'confirmed', 9)])
+    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    fireEvent.click(await screen.findByRole('button', { name: '留著我打的，再存一次' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1]).toMatchObject({ method: 'PUT', body: { title: '廚房追加', items: [{ name: '廚房 水槽', selectionId: 2 }] } })
+    expect(writes[1].body.items).toHaveLength(1)
+  })
+
+  it('shows any other refusal as it is', async () => {
+    openDraftWhileTheClientTakesBack(409, [selection(1, '檯面', 'confirmed', 9), selection(2, '水槽', 'confirmed', 9)])
+    fireEvent.click(await screen.findByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('沒有儲存')).toBeInTheDocument()
+    expect(screen.queryByText(/你打的內容都還在/)).toBeNull()
+  })
+
   it('asks for no billing preview of a draft while it is being deleted', async () => {
     const asked: string[] = []
     let finishDelete = () => undefined as void
