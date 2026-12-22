@@ -25,6 +25,7 @@ func (a *api) registerClientIntakes(mux *http.ServeMux) {
 		"POST /api/client-intakes/{id}/enable":   a.enableClientIntake,
 		"POST /api/client-intakes/{id}/case":     a.createCaseFromIntake,
 		"POST /api/client-intakes/{id}/reminded": a.recordClientIntakeReminder,
+		"PUT /api/client-intakes/{id}/meeting":   a.setIntakeMeeting,
 		"GET /api/client-intake-photos/{id}":     a.getClientIntakePhoto,
 	}
 	for pattern, handler := range routes {
@@ -81,6 +82,19 @@ func (a *api) recordClientIntakeReminder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	intake, err := a.store.RecordClientIntakeReminder(r.Context(), id)
+	respond(w, http.StatusOK, intake, err)
+}
+
+func (a *api) setIntakeMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.IntakeMeetingInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	intake, err := a.store.SetIntakeMeeting(r.Context(), id, input)
 	respond(w, http.StatusOK, intake, err)
 }
 

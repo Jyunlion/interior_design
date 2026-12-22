@@ -100,6 +100,10 @@ func (quote Quote) designCreditStale(agreed int64) bool {
 	return quote.DesignCreditApplied && quote.DesignCredit != domain.UsableDesignCredit(agreed, quote.Subtotal-quote.Discount)
 }
 
+const quoteCreditOutdated = `(q.design_credit_applied AND EXISTS (SELECT 1 FROM design_agreements signed WHERE signed.case_id = q.case_id AND signed.confirmed_at IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM design_agreements later WHERE later.case_id = signed.case_id AND later.confirmed_at IS NOT NULL AND later.version > signed.version)
+	AND q.design_credit <> GREATEST(LEAST(signed.credit, q.total + q.design_credit - q.tax), 0)))`
+
 func ensureDesignCreditCurrent(ctx context.Context, tx *Tx, quoteID int64) error {
 	quote, err := scanQuote(tx.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, quoteID))
 	if err != nil {

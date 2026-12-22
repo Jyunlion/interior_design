@@ -312,4 +312,19 @@ describe('RecentActivity', () => {
     expect(title.closest('a')).toHaveAttribute('href', '/cases/3?tab=selections')
     expect(screen.getByText('留言：客廳 地板：都太深了')).toBeInTheDocument()
   })
+
+  it('shows an answer the client took back as something to act on', async () => {
+    const activities: Activity[] = [
+      { kind: 'selection_taken_back', caseId: 3, caseName: '王宅', title: '客廳 地板的確認（淺橡木色）', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const title = await screen.findByText('王太太 收回了 客廳 地板的確認（淺橡木色）')
+    expect(title).toHaveClass('text-danger')
+    expect(title.closest('a')).toHaveAttribute('href', '/cases/3?tab=selections')
+  })
 })

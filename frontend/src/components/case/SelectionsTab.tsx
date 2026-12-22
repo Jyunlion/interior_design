@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, CaseClientTodo, Selection, SelectionInput } from '../../api/types.ts'
+import type { Case, CaseClientTodo, Selection, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -22,6 +22,7 @@ import ShareActions from '../ShareActions.tsx'
 import SaveToLibrary from './SaveToLibrary.tsx'
 import SelectionPriceDraft from './SelectionPriceDraft.tsx'
 import SelectionsToRedo from './SelectionsToRedo.tsx'
+import TakenBackAnswers from './TakenBackAnswers.tsx'
 import '../../styles/selections.css'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
@@ -35,6 +36,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
   const [scheduled, setScheduled] = useState<string[]>([])
+  const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
 
   const load = useCallback(() => {
@@ -45,6 +47,10 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
         setLoaded(true)
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listSelectionTakeBacks(caseData.id)
+      .then(setTakeBacks)
+      .catch(() => setTakeBacks([]))
     api
       .clientTodos(caseData.id)
       .then((todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null))
@@ -75,6 +81,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
 
   const drafts = draftGroups(selections).length
   const labels = optionLabels(selections)
+  const removed = takeBacks.filter((entry) => entry.selectionId === null)
   const untraded = missingTrades(selections, scheduled)
   const suggest: Suggest = (place) => suggestedTrade(place, selections, scheduled)
   const taxRate = caseData.summary?.taxRate ?? 0
@@ -178,9 +185,16 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
               scheduled={scheduled}
               suggest={suggest}
               missingTrade={untraded.get(selection.id)}
+              takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
             />
           ))}
         </ul>
+      )}
+      {removed.length > 0 && (
+        <section className="stack">
+          <h3>選項已刪除，業主收回過的回覆</h3>
+          <TakenBackAnswers takeBacks={removed} titled />
+        </section>
       )}
     </section>
   )
@@ -301,7 +315,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   )
 }
 
-type RowProps = TradeProps & { taxRate: number; missingTrade?: string; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
+type RowProps = TradeProps & { taxRate: number; missingTrade?: string; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
 
 const statusBadges = {
   draft: { label: '待確認', className: 'badge--warning' },
@@ -339,7 +353,7 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   )
 }
 
-function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade }: RowProps) {
+function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, takeBacks }: RowProps) {
   const [editingTrade, setEditingTrade] = useState(false)
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
@@ -402,6 +416,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
         </p>
       )}
       {selection.clientComment && <p className="selection-comment pre-wrap">業主留言：{selection.clientComment}</p>}
+      <TakenBackAnswers takeBacks={takeBacks} />
       {selection.changeOrderId && (
         <p>
           <Link to={`/change-orders/${selection.changeOrderId}`}>

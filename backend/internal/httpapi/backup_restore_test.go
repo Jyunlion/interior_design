@@ -572,7 +572,10 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	tc.markShareSent(link.Token)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID, paint.ID}, PriceTotal: delta(12000), Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID, paint.ID}, Seen: tc.seenSelections(link.Token), Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
+	mirror := tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色"})
+	tc.confirmSelections(caseID, mirror.ID)
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/selections/%d/take-back", link.Token, mirror.ID), store.SelectionTakeBackInput{Name: "王太太"}, http.StatusOK, nil)
 	var order store.ChangeOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", order.ID), nil, http.StatusOK, nil)

@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
 import { recordTodoReminder } from '../../lib/clientTodoReminders.ts'
-import { daysAwaitingDesigner } from '../../lib/clientIntakes.ts'
+import { daysAwaitingDesigner, meetingStage, meetingText } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { leadAction, leadDetails, leadIdleText, leadStepLabels, leadTitle } from '../../lib/leads.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import FirstMeetingLink from './FirstMeetingLink.tsx'
 import IntakeDetails from './IntakeDetails.tsx'
+import MeetingForm from './MeetingForm.tsx'
 
 type Props = { lead: Lead; intake?: ClientIntake; open: boolean; onChanged: () => void }
 
@@ -68,11 +69,14 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
 
 function LeadRow({ lead, intake, open, onChanged }: Props) {
   const [pausing, setPausing] = useState(false)
+  const [arranging, setArranging] = useState(false)
   const [error, setError] = useState('')
   const title = leadTitle(lead)
-  const details = leadDetails(lead)
   const answered = lead.step === 'intake_submitted' ? intake : undefined
-  const waitedDays = answered ? daysAwaitingDesigner(answered, todayInTaipei()) : 0
+  const today = todayInTaipei()
+  const meeting = answered ? meetingStage(answered, today) : 'none'
+  const details = leadDetails(meeting === 'ahead' ? { ...lead, nextAppointment: undefined } : lead)
+  const waitedDays = answered && meeting === 'none' ? daysAwaitingDesigner(answered, today) : 0
 
   async function recordReminder() {
     try {
@@ -94,19 +98,34 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         ) : (
           <span className="group__title lead-row__name">{title}</span>
         )}
-        <span className={`badge${lead.waitingFor === 'designer' ? ' badge--attention' : ''}`}>{lead.waitingFor === 'designer' ? '換你處理' : '等對方'}</span>
+        <span className={`badge${lead.waitingFor === 'designer' ? ' badge--attention' : ''}`}>{meeting === 'ahead' ? '約好了' : lead.waitingFor === 'designer' ? '換你處理' : '等對方'}</span>
       </div>
       <span>
-        {leadStepLabels[lead.step]}・<span className={lead.stale || waitedDays > 0 ? 'text-warning lead-row__stale' : undefined}>{waitedDays > 0 ? `已等你 ${waitedDays} 天` : leadIdleText(lead)}</span>
+        {leadStepLabels[lead.step]}・
+        {answered && meeting !== 'none' ? (
+          <span className="lead-row__meeting">
+            {meetingText(answered)}
+            {meeting === 'passed' && '，見過了嗎？選下一步'}
+          </span>
+        ) : (
+          <span className={lead.stale || waitedDays > 0 ? 'text-warning lead-row__stale' : undefined}>{waitedDays > 0 ? `已等你 ${waitedDays} 天` : leadIdleText(lead)}</span>
+        )}
       </span>
       {details.length > 0 && <span className="muted">{details.join('・')}</span>}
       <ErrorText message={error} />
-      {pausing ? (
+      {arranging && answered ? (
+        <MeetingForm intake={answered} onSaved={() => { setArranging(false); onChanged() }} onCancel={() => setArranging(false)} />
+      ) : pausing ? (
         <PauseForm lead={lead} onPaused={onChanged} onCancel={() => setPausing(false)} />
       ) : (
         <div className="lead-row__actions">
           <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
-          {answered && <FirstMeetingLink intake={answered} />}
+          {answered && meeting === 'none' && <FirstMeetingLink intake={answered} />}
+          {answered && (
+            <button type="button" className="button button--secondary button--small" aria-label={`${meeting === 'none' ? '約好了' : '改見面時間'}：${title}`} onClick={() => setArranging(true)}>
+              {meeting === 'none' ? '約好了' : '改見面時間'}
+            </button>
+          )}
           <button type="button" className="button button--quiet button--small" aria-label={`暫不進行：${title}`} onClick={() => setPausing(true)}>
             暫不進行
           </button>

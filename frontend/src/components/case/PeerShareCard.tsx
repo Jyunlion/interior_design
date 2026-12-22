@@ -7,6 +7,7 @@ import ShareActions from '../ShareActions.tsx'
 
 function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string }) {
   const [token, setToken] = useState('')
+  const [opened, setOpened] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -22,6 +23,7 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
     setError('')
     try {
       setToken((await action()).token)
+      setOpened(true)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -37,6 +39,7 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
       {token ? (
         <>
           <ShareActions
+            reveal={opened}
             token={token}
             message={peerShareMessage(caseName, shareUrl(token))}
             title="唯讀連結已產生，傳給同業"

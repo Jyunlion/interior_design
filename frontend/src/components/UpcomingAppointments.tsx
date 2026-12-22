@@ -18,10 +18,11 @@ function UpcomingAppointments() {
   if (appointments.length === 0) {
     return null
   }
+  const title = appointments.some((appointment) => appointment.intakeId) ? '今天和客人見面' : '今天業主到場'
   return (
-    <section className="stack" aria-label="今天業主到場">
+    <section className="stack" aria-label={title}>
       <h2 className="section-title">
-        今天業主到場 <span className="muted">{appointments.length} 個</span>
+        {title} <span className="muted">{appointments.length} 個</span>
       </h2>
       <AppointmentList appointments={appointments} />
     </section>

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, ApiError, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { Selection, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { hasPrice, pickedTotalText, priceDeltaText, sumPrices } from '../../lib/selectionPrice.ts'
+import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
-import { draftGroups, lastRejection, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
+import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
+import { canTakeBack, draftGroups, lastRejection, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
+import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 const maxComment = 500
@@ -39,6 +41,7 @@ type ItemProps = {
   group: SelectionGroup
   answer: ItemAnswer
   previous?: Selection
+  change?: ItemChange
   priceMissing: boolean
   onChange: (answer: ItemAnswer) => void
 }
@@ -79,7 +82,7 @@ function CommentField({ title, answer, onChange }: { title: string; answer: Item
   )
 }
 
-function WaitingItem({ token, group, answer, previous, priceMissing, onChange }: ItemProps) {
+function WaitingItem({ token, group, answer, previous, change, priceMissing, onChange }: ItemProps) {
   const single = group.options.length === 1
   const name = `selection-${group.key}`
   return (
@@ -88,6 +91,17 @@ function WaitingItem({ token, group, answer, previous, priceMissing, onChange }:
         <legend className="group__title">
           {group.title} <span className="muted">{single ? '請確認' : '請選一個'}</span>
         </legend>
+        {change && (
+          <div className="notice notice--warning selection-sent">
+            <strong>設計師剛改過這一項</strong>
+            <ul>
+              {change.lines.map((line, index) => (
+                <li key={`${index}-${line}`}>{line}</li>
+              ))}
+            </ul>
+            {change.answered && <p>您剛才選的是「{change.answered.choice}」，還沒送出，請再選一次。</p>}
+          </div>
+        )}
         {previous && (
           <p className="hint pre-wrap">
             這是設計師新找的。{previous.clientComment && `您上次說：${previous.clientComment}`}
@@ -133,9 +147,10 @@ function submitHint(rejected: number, answered: number): string {
   return rejected > 0 ? `${confirmed}不喜歡的項目，設計師會再找新的給您。` : confirmed
 }
 
-type SentReply = { confirmed: Selection[]; rejected: string[] }
-
-function ReplySent({ reply, waiting }: { reply: SentReply; waiting: string[] }) {
+function ReplySent({ reply, waiting }: { reply: ReplyReview; waiting: string[] }) {
+  if (reply.confirmed.length + reply.rejected.length === 0) {
+    return null
+  }
   return (
     <div className="notice notice--done selection-sent" role="status">
       <strong>已送出，設計師會收到通知</strong>
@@ -161,6 +176,24 @@ function ReplySent({ reply, waiting }: { reply: SentReply; waiting: string[] }) 
   )
 }
 
+function ReplyRefused({ reply }: { reply: ReplyReview }) {
+  const refused = reply.changed.filter(({ answered }) => answered)
+  if (refused.length + reply.gone.length === 0) {
+    return null
+  }
+  return (
+    <div className="notice notice--warning selection-sent" role="status">
+      {refused.length > 0 && (
+        <>
+          <strong>設計師剛改過 {refused.length} 項，所以還沒送出</strong>
+          <p>{refused.map(({ title }) => title).join('、')}。改的地方寫在下面，請看過再選一次。</p>
+        </>
+      )}
+      {reply.gone.length > 0 && <p>沒有送出：{reply.gone.join('、')}。設計師已經拿掉，或已經有人先回覆。</p>}
+    </div>
+  )
+}
+
 function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
   const groups = draftGroups(selections)
@@ -171,24 +204,50 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   const showsPrice = groups.some((group) => group.options.some(hasPrice))
   const confirmed = selections.filter((s) => s.status === 'confirmed')
   const redoing = rejectedPlaces(selections)
-  const [sent, setSent] = useState<SentReply | null>(null)
+  const [sent, setSent] = useState<ReplyReview | null>(null)
+  const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (sent) {
+    if (sent || takenBack) {
       top.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' })
     }
-  }, [sent])
+  }, [sent, takenBack])
 
   function handleSent(view: ShareView) {
-    setSent({ confirmed: picks, rejected: items.flatMap(({ group, answer }) => (answer.none ? [group.title] : [])) })
-    setAnswers({})
+    const review = reviewReply(groups, items, view.selections ?? [])
+    setSent(review)
+    setTakenBack('')
+    setAnswers(Object.fromEntries(review.changed.flatMap(({ key, answered }) => (answered ? [[key, { ...unanswered, comment: answered.comment }]] : []))))
+    onUpdated(view)
+  }
+
+  async function sendAnswers(name: string): Promise<ShareView> {
+    try {
+      return await api.answerSelections(token, name, selectionAnswers(items))
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) {
+        return (await api.getShare(token)) as ShareView
+      }
+      throw failure
+    }
+  }
+
+  function handleTakenBack(selection: Selection, view: ShareView) {
+    setTakenBack(selectionTitle(selection))
+    setSent(null)
     onUpdated(view)
   }
 
   return (
     <section ref={top} className="stack">
+      {sent && <ReplyRefused reply={sent} />}
       {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} />}
+      {takenBack && (
+        <p className="notice notice--done" role="status">
+          已收回「{takenBack}」的回覆，設計師會看到。請在下面重新選。
+        </p>
+      )}
       {selections.length === 0 && <p className="muted">目前沒有選材紀錄。</p>}
       {groups.length > 0 && (
         <p className="muted">
@@ -205,6 +264,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
               group={group}
               answer={answers[group.key] ?? unanswered}
               previous={lastRejection(selections, group)}
+              change={sent?.changed.find(({ key }) => key === group.key)}
               priceMissing={group.options.some(hasPrice)}
               onChange={(answer) => setAnswers((current) => ({ ...current, [group.key]: answer }))}
             />
@@ -220,8 +280,9 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                 <span className="group__title">{selectionTitle(selection)}</span>
                 <span className="badge badge--warning">設計師再找</span>
               </div>
-              <p>您不喜歡之前的選項，設計師找好新的會再請您確認。</p>
+              <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && '改變主意的話，請直接跟設計師說。'}</p>
               {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
+              <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
             </li>
           ))}
         </ul>
@@ -241,10 +302,12 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                   {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
                 </p>
               )}
+              <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
             </li>
           ))}
         </ul>
       )}
+      {confirmed.some((selection) => !canTakeBack(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}
@@ -258,7 +321,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           label={submitLabel(groups.length, items.length, rejected)}
           hint={submitHint(rejected, items.length)}
           blocker={items.length === 0 ? '還沒選任何一項，請至少回覆一項再送出。' : ''}
-          onConfirm={(name) => api.answerSelections(token, name, selectionAnswers(items, sumPrices(picks)))}
+          onConfirm={sendAnswers}
           onUpdated={handleSent}
         />
       )}

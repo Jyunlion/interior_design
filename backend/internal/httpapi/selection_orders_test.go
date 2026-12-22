@@ -160,7 +160,7 @@ func TestOrdersShowWhenTheClientChangesTheirMind(t *testing.T) {
 	if orders := sc.materialOrders(); len(orders) != 1 {
 		t.Fatalf("orders = %+v", orders)
 	}
-	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: white.ID, None: true}}, PriceTotal: delta(0)})
+	sc.answer(http.StatusOK, confirmRequest{Replies: []store.SelectionReply{{SelectionID: white.ID, None: true}}})
 	if order := sc.materialOrders()[0]; order.SelectionState != store.OrderSelectionReopened {
 		t.Fatalf("order after 都不喜歡 = %+v", order)
 	}

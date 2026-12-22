@@ -29,6 +29,7 @@ type AppointmentInput struct {
 type Appointment struct {
 	ID          int64             `json:"id"`
 	CaseID      int64             `json:"caseId"`
+	IntakeID    int64             `json:"intakeId,omitempty"`
 	CaseName    string            `json:"caseName"`
 	CaseAddress string            `json:"-"`
 	StartsOn    string            `json:"startsOn"`
@@ -46,13 +47,8 @@ func (input AppointmentInput) normalized() (AppointmentInput, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Place = strings.TrimSpace(input.Place)
 	input.Note = strings.TrimSpace(input.Note)
-	if _, err := time.Parse(time.DateOnly, input.StartsOn); err != nil {
-		return input, fmt.Errorf("%w: appointment date must be YYYY-MM-DD", ErrInvalid)
-	}
-	if input.StartsAt != "" {
-		if _, err := time.Parse(appointmentTimeLayout, input.StartsAt); err != nil {
-			return input, fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
-		}
+	if err := checkAppointmentTime(input.StartsOn, input.StartsAt); err != nil {
+		return input, err
 	}
 	if input.Title == "" {
 		return input, fmt.Errorf("%w: appointment title is required", ErrInvalid)
@@ -71,6 +67,19 @@ func (input AppointmentInput) normalized() (AppointmentInput, error) {
 		}
 	}
 	return input, nil
+}
+
+func checkAppointmentTime(startsOn, startsAt string) error {
+	if _, err := time.Parse(time.DateOnly, startsOn); err != nil {
+		return fmt.Errorf("%w: appointment date must be YYYY-MM-DD", ErrInvalid)
+	}
+	if startsAt == "" {
+		return nil
+	}
+	if _, err := time.Parse(appointmentTimeLayout, startsAt); err != nil {
+		return fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
+	}
+	return nil
 }
 
 const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,

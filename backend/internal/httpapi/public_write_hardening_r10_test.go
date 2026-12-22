@@ -1,22 +1,33 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func TestSelectionReplyWithoutAPriceTotalCannotAcceptAPriceDifference(t *testing.T) {
+func TestAnOldSelectionsPageGetsAClearMessageInsteadOfASilentPass(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)
 	priced := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", PriceDelta: delta(12000)})
 	plain := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色"})
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{priced.ID}})
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{plain.ID}})
-	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{priced.ID}, PriceTotal: delta(12000)})
+	for name, body := range map[string]string{
+		"without a total": fmt.Sprintf(`{"name":"陳小姐","choices":[%d]}`, plain.ID),
+		"with a total":    fmt.Sprintf(`{"name":"陳小姐","choices":[%d,%d],"replies":[],"priceTotal":12000}`, priced.ID, plain.ID),
+	} {
+		message := sc.anonymous().refusal("/api/share/"+sc.link+"/confirm", json.RawMessage(body))
+		if !strings.Contains(message, "這一頁是舊的") || !strings.Contains(message, "請重新整理頁面") {
+			t.Errorf("%s: %s", name, message)
+		}
+	}
+	if waiting := sc.waitingSelections(sc.caseID); len(waiting) != 2 {
+		t.Fatalf("waiting = %v", waiting)
+	}
 }
 
 func TestSelectionReplyRefusesAnotherCasesSelections(t *testing.T) {
@@ -26,8 +37,8 @@ func TestSelectionReplyRefusesAnotherCasesSelections(t *testing.T) {
 	otherCase := sc.newCase("別案")
 	other := sc.addSelection(otherCase, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "超耐磨"})
 	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{other.ID}})
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{own.ID, other.ID}})
 	sc.answer(http.StatusConflict, confirmRequest{Replies: []store.SelectionReply{{SelectionID: other.ID, None: true, Comment: "不要"}}})
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{own.ID, other.ID}})
 	var selections []store.Selection
 	sc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selections", otherCase), nil, http.StatusOK, &selections)
 	if len(selections) != 1 || selections[0].Status != store.SelectionDraft || selections[0].ClientComment != "" {
@@ -66,7 +77,7 @@ func TestRoundTenPublicTextRefusesWhatTheDatabaseCannotStore(t *testing.T) {
 	crew := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-04", EndsOn: "2026-12-06"}))
 	client := sc.anonymous()
 	for name, write := range map[string]shareWrite{
-		"selection comment":  {method: http.MethodPost, path: "/api/share/" + sc.link + "/confirm", body: fmt.Sprintf(`{"name":"陳小姐","choices":[%d],"replies":[{"selectionId":%d,"none":false,"comment":"淺\u0000色"}],"priceTotal":0}`, floor.ID, floor.ID)},
+		"selection comment":  {method: http.MethodPost, path: "/api/share/" + sc.link + "/confirm", body: fmt.Sprintf(`{"name":"陳小姐","choices":[%d],"replies":[{"selectionId":%d,"none":false,"comment":"淺\u0000色"}],"seen":[%q]}`, floor.ID, floor.ID, sc.seenSelections(sc.link)[0])},
 		"agreement question": {method: http.MethodPost, path: "/api/share/" + agreement.ShareToken + "/requests", body: `{"name":"陳小姐","description":"分\u0000期"}`},
 		"crew issue":         {method: http.MethodPost, path: "/api/share/" + crew + "/crew-issues", body: `{"name":"阿明","description":"漏\u0000水"}`},
 	} {

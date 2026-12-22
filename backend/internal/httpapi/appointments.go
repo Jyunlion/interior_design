@@ -72,7 +72,7 @@ func (a *api) resolveAppointmentReschedule(accept bool) http.HandlerFunc {
 
 func (a *api) listAppointmentsBetween(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	appointments, err := a.store.ListAppointmentsBetween(r.Context(), query.Get("from"), query.Get("to"))
+	appointments, err := a.store.ListVisitsBetween(r.Context(), query.Get("from"), query.Get("to"))
 	respond(w, http.StatusOK, appointments, err)
 }
 
