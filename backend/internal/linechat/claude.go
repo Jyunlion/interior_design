@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -12,7 +13,14 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/option"
 )
 
-const DefaultModel = "claude-haiku-5-5"
+const (
+	DefaultModel   = "claude-haiku-5-5"
+	schemaAttempts = 2
+)
+
+const stopReasonSchemaFailed anthropic.StopReason = "schema_enforcement_failed"
+
+var errSchema = errors.New("claude digest did not match the schema")
 
 type ClaudeSummarizer struct {
 	client anthropic.Client
@@ -43,15 +51,30 @@ func (c *ClaudeSummarizer) Summarize(ctx context.Context, request DayRequest) (D
 			Format: anthropic.JSONOutputFormatParam{Schema: digestSchema},
 		},
 	}
+	var err error
+	for range schemaAttempts {
+		var digest DayDigest
+		digest, err = c.send(ctx, params)
+		if !errors.Is(err, errSchema) {
+			return digest, err
+		}
+	}
+	return DayDigest{}, err
+}
+
+func (c *ClaudeSummarizer) send(ctx context.Context, params anthropic.MessageNewParams) (DayDigest, error) {
 	response, err := c.client.Messages.New(ctx, params, c.fallbackOptions()...)
 	if err != nil {
 		return DayDigest{}, fmt.Errorf("claude request: %w", err)
 	}
+	slog.Info("claude usage", "feature", "line digest", "model", response.Model, "input_tokens", response.Usage.InputTokens, "output_tokens", response.Usage.OutputTokens)
 	switch response.StopReason {
 	case anthropic.StopReasonRefusal:
 		return DayDigest{}, errors.New("claude declined to summarize this chat")
 	case anthropic.StopReasonMaxTokens:
 		return DayDigest{}, errors.New("claude response was cut off")
+	case stopReasonSchemaFailed:
+		return DayDigest{}, errSchema
 	}
 	var text strings.Builder
 	for _, block := range response.Content {
@@ -61,7 +84,7 @@ func (c *ClaudeSummarizer) Summarize(ctx context.Context, request DayRequest) (D
 	}
 	var digest DayDigest
 	if err := json.Unmarshal([]byte(text.String()), &digest); err != nil {
-		return DayDigest{}, fmt.Errorf("decode claude digest: %w", err)
+		return DayDigest{}, fmt.Errorf("%w: %w", errSchema, err)
 	}
 	return normalize(digest), nil
 }

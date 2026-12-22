@@ -11,6 +11,8 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
 
 ## Start
 
+Only 「開始自主開發」 starts a run. If the owner just mentions 「自主開發」 or 「autopilot」, answer them, and tell them that phrase if they seem to want a run.
+
 1. Read `AGENTS.md`, `docs/README.md` and every doc it lists, and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
 3. `git fetch`; make sure `develop` exists and contains the latest `main` (see Git in `AGENTS.md`).
@@ -27,7 +29,7 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
 On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/autopilot.md` first:
 
 - File missing, or 狀態 is 已結束: reply in one zh-TW line that no autopilot run is active and do nothing else. A scheduled resume must never restart a finished run.
-- 狀態 is 等待上線: check the release PR. If it is merged, finish `wf-release` step 7, then end the run (see Stop). If not, reply in one line that you are waiting for the owner to merge it, with its link, and do nothing else.
+- 狀態 is 等待上線: check the release PR. If it is merged, finish `wf-release` step 7, then end the run (see Stop). If not, and `wf-release` step 6 lets you merge it, do that and finish; otherwise reply in one line that you are waiting for the owner to merge it, with its link, and do nothing else.
 - 狀態 is 執行中: run Start steps 3 and 5, check the branch and PR of every 「進行中」 item, and continue the work loop.
 - A new 「開始自主開發」 after 已結束 starts a new run: set 狀態 back to 執行中.
 
@@ -59,7 +61,7 @@ Work in batches. Never wait for instructions between batches.
 5. **Each agent** runs the normal loop in Autonomous mode — `wf-docs` (A) → `wf-plan` (with `wf-design` for UI and `wf-architecture` for structure, schema or API changes) → implement → `wf-verify` (checks related to the change only) → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship` up to opening the PR — and then ends. Agents never poll CI and never merge.
 6. **Close the batch** once every agent has ended: check the CI of all its PRs in one pass (e.g. `gh pr list --base develop --json number,title,statusCheckRollup`, or the REST API, see `wf-ship` step 6). Merge each green PR oldest first, with `wf-ship`'s merge and cleanup steps. If a PR falls behind or conflicts after an earlier merge, merge `develop` into it and push; it and any PR whose CI is still running wait for the next batch's close. A failed PR becomes a fix item (fix it at once if trivial). If `develop` is broken, fixing or reverting it comes before anything else.
 7. **User testing** — run a `wf-usertest` round every 3–4 batches and before every release, not every batch. Run it as its own agent alongside the next batch. Rotate personas, and let the User re-check shipped findings.
-8. **Bookkeeping** — the coordinating session edits `docs/autopilot.md` and `docs/user-feedback.md` itself, without an agent; item branches never touch them. At each batch close, update them, condensing when needed (items done, PR links, major decisions, new ideas; mark the user-feedback findings each PR resolves), commit directly to `develop` (docs-only: no CI, no deploy) and push; if the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+8. **Bookkeeping** — the coordinating session edits `docs/autopilot.md` and `docs/user-feedback.md` itself, without an agent; item branches never touch them. When a batch starts, mark its items 進行中, with the branch name in the PR column until the PR exists. At each batch close, update both files, condensing when needed (items done, PR links, major decisions, new ideas; mark the user-feedback findings each PR resolves). Both times, commit directly to `develop` (docs-only: no CI, no deploy) and push; if the push is rejected, pull and retry. After each close, post one zh-TW line on what was merged and what is next.
 
 Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
@@ -69,14 +71,13 @@ Owner messages during a run are input, not stops: a new request or direction bec
   1. Start nothing new.
   2. Finish every in-progress item through merge into `develop` (close the batch as usual). If one has a large remainder, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, push its branch, leave it unmerged and note it.
   3. Wrap-up: `wf-docs` (B) across what this run touched, and a full `wf-explain` briefing covering every item of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic). Save it under 執行摘要 in `docs/autopilot.md` and post it in chat.
-  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run the pre-release `wf-usertest` round and fix any blocking finding, then run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends on a later resume once the owner has merged it.
+  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run the pre-release `wf-usertest` round and fix any blocking finding, then run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends once the PR is merged, on a later resume if the owner merges it.
   5. Otherwise end the run now.
 - **Ending the run** — set 狀態 to 已結束 and push `docs/autopilot.md`; delete the auto-resume scheduled task (keep weekly research); if you cannot delete it, tell the owner its name. Report in zh-TW and stop.
 - **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on each branch (`wip:`), push without merging, then end the run as above with a 3-line report.
 - **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth building. Do the graceful stop without a release and say why.
-- If your tool stops the run (usage or context limits), `docs/autopilot.md` must be enough to resume.
 
 ## Rules
 
-- Never merge into `main`; going live is always the owner's merge of a `wf-release` PR.
-- `docs/autopilot.md` is the only memory that survives a restart: keep it current after every merge.
+- Never merge into `main` except as `wf-release` step 6 allows; going live always goes through a `wf-release` PR.
+- `docs/autopilot.md` is the only memory that survives a restart or a usage or context limit: keep it current at every batch start and close, and complete enough to resume from.

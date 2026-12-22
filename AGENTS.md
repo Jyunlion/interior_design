@@ -31,7 +31,6 @@ only point here. Keep it short: every line costs context in every session.
 - Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
 - Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production: Cloud Run us-central1 + Neon free Postgres + GCS free tier, all in US regions to stay free. Go is 1.26 (`go.mod` `toolchain` pins the patch; Dockerfile `golang:1.26-alpine`); golangci-lint is v2.16.0 (built with Go 1.26). `backend/internal/repocheck` fails if these Go/golangci-lint versions drift apart. When raising Go, raise golangci-lint in `ci.yml` to a release built with that Go, and keep Go on a supported release so `govulncheck` stays green.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
-- UI text is zh-TW; identifiers and code stay English.
 - The backend rejects unknown JSON fields, so frontend create/update payloads go through the field lists in `frontend/src/api/inputs.ts`; `frontend_contract_test.go` checks them against the Go input structs. Add new input types to both.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
@@ -39,15 +38,17 @@ only point here. Keep it short: every line costs context in every session.
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`, after CI on `main` passes); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). Keep these workflow names although `wf-ci` uses others.
 - CI (`ci.yml`): every job (backend, frontend, `e2e`, security, `workflows`, Docker build) runs on every PR into `develop` or `main` except docs-only ones, not only on PRs into `main` as `wf-ci` suggests. `develop` has no required checks: merge only when backend, frontend and `e2e` are all green.
 - Branch protection is enforced (public repo), overriding the core "do not rely on branch protection" line: `develop` cannot be deleted or force-pushed; `main` also requires a PR with `backend` and `frontend` green. Releases still use a temporary `release/YYYY-MM-DD` head (`wf-release`), since head branches auto-delete on merge. Treat CodeQL, secret scanning and Dependabot alerts like failing checks. Actions are pinned by tag (`.github/zizmor.yml`); checkouts set `persist-credentials: false`, workflows grant `contents: read`.
-- `drawing-eval.yml` runs the drawing review prompt against the real Claude API (spends the owner's credit) when `backend/internal/drawingreview/**` changes on `develop`. Drawing reviews use Claude only; never route client drawings to Gemini.
+- The drawing review prompt was checked once against the real Claude API (2026-12-22) and the owner wants no further paid runs: never add a test or workflow that calls it. Drawing reviews use Claude only; never route client drawings to Gemini.
 - Dependabot opens weekly grouped PRs into `develop`; their English `chore(deps)` subjects are exempt from the zh-TW rule. Merge them like feature PRs once CI is green. Go minor and Node major bumps are ignored there: upgrade those by hand with `go.mod`, `ci.yml` and golangci-lint.
+- Releases: the owner's 「上線」 or 「發布」 (or a stop message that asks to go live, such as 「先上線結束」) approves that one release, including its merge. Once the release PR's CI is green, merge it into `main` yourself with a merge commit (never squash), confirm the deploy, then sync `main` back. Without such a message, never merge into `main`. If the PR lists something the owner must do before the release, wait for that first.
+- Weekly research: the scheduled task recorded in `docs/autopilot.md` sets the topics, branch name and entry format, overriding `wf-research` where they differ. When nothing is materially new, change no file and open no PR; a missing `docs/research-updates.md` then is expected, not a failed run.
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
 ## Language policy
 
-- **Human-facing text in Traditional Chinese, Taiwan usage (zh-TW):** chat replies, everything under `docs/`, README, commits, PRs, review summaries. Use Taiwan terms (資料, 記憶體, 專案, 程式碼, 執行, 封裝, 物件, 函式, 預設, 設定); never Simplified Chinese.
-- **AI-facing and machine text in English:** `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, error strings.
+- **Human-facing text in Traditional Chinese, Taiwan usage (zh-TW):** chat replies, everything under `docs/`, README, commits, PRs, review summaries, and what users read in the product, error messages included (unless the project targets other locales). Use Taiwan terms (資料, 記憶體, 專案, 程式碼, 執行, 封裝, 物件, 函式, 預設, 設定); never Simplified Chinese.
+- **AI-facing and machine text in English:** `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, internal error strings.
 - Keep technical terms, commands, file paths and identifiers unchanged inside zh-TW text.
 
 ## Involvement mode
@@ -83,7 +84,7 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 9. **Ship** — `wf-ship`: PR into `develop`, merge once CI passes, delete the branch.
 10. **Release** — `wf-release`, only when the owner asks to go live (「上線」「發布」).
 
-Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-research` (weekly research), `wf-usertest` (simulated user testing), `wf-autopilot` (自主開發).
+Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-research` (weekly research), `wf-usertest` (simulated user testing), `wf-autopilot` (自主開發), `wf-update` (update these shared rules and skills from the kit).
 
 ## Tech stack
 
@@ -112,8 +113,8 @@ Applies to new projects and components. An existing project keeps its stack; nev
 
 - **`main` is production; `develop` is staging** (every update deploys staging). `develop` is long-lived: never delete it, never use it as a PR head; if missing, create it from `main`. Do not rely on branch protection: GitHub Free does not enforce it on private repositories.
 - **Every change:** its own branch from the latest `origin/develop` → related local checks → PR into `develop` → merge it yourself once CI passes, without asking → delete the branch locally and on the remote (`wf-ship`).
-- **Going live:** only via `wf-release`: a temporary `release/YYYY-MM-DD` branch from `develop`, a PR into `main`, merged by the owner.
-- **Never commit directly to `main` or `develop`**, except syncing `main` back into `develop` after a release and Autopilot bookkeeping in `docs/autopilot.md` and `docs/user-feedback.md`.
+- **Going live:** only via `wf-release`: a temporary `release/YYYY-MM-DD` branch from `develop`, a PR into `main`, merged by the owner, or by you if the Project section says the owner's 「上線」 approves the merge.
+- **Never commit directly to `main` or `develop`**, except on `develop`: syncing `main` back after a release, Autopilot bookkeeping in `docs/autopilot.md` and `docs/user-feedback.md`, and the squash merge of a fully verified branch when you have no PR access (`wf-ship`).
 - **Branch names:** `<type>/<short-kebab-description>`, 2–5 lowercase English words that say what the branch changes (e.g. `feat/user-login`, `fix/null-avatar`). Never generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, random or session suffixes, tool prefixes like `claude/`). Only exception: `release/YYYY-MM-DD` (add `-2`, `-3` for further releases the same day).
 - **Working with branches:** create, split, switch and commit on your own branches freely, and merge `develop` into them to stay current. Never switch with uncommitted changes (commit or stash; never discard work), only rewrite or delete branches you created, never force-push. List the branches you created in the briefing.
 - **Commits:** Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.

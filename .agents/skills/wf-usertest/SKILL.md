@@ -27,7 +27,7 @@ Two roles:
    - web and desktop UI: drive a real browser (e.g. Playwright) and look at screenshots; check a phone-size viewport too;
    - CLI or TUI: run the commands as a user would, starting from `--help`;
    - API-only products: act as an integrating developer working only from the public docs.
-   The User thinks aloud in first person, notes where they hesitated, got lost, waited, made an error or gave up, and also what worked well. It re-checks findings it reported earlier that are marked as fixed.
+   The User describes the experience in first person, notes where they hesitated, got lost, waited, made an error or gave up, and also what worked well. It re-checks findings it reported earlier that are marked as fixed.
 4. **Feedback.** The User returns findings, each with: type (錯誤／卡住／困惑／想要／喜歡), where, what happened in first person, severity (阻擋／嚴重／輕微), and steps to reproduce.
 5. **Discussion.** The product owner answers every finding, checking it against the UX rules in `docs/design.md` (a finding that contradicts a rule means the build or the rule must change; record which):
    - 採納 — becomes a requirement (Autopilot: add it to the requirement list with a category; otherwise list it for the owner or plan it). Anything that blocks a core goal is always accepted. For 困惑 findings, the requirement changes the naming, layout or flow first; added explanatory text is the last resort.

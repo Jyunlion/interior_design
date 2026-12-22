@@ -72,7 +72,7 @@
 
 ## AI 協作
 
-本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（[project-template](https://github.com/Jyunlion/project-template) 是套好同一份範本的空專案，內容相同），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。範本更新後，在 ai-workflow 執行 `./scripts/bootstrap.sh <本專案路徑>` 同步（只更新共用區塊與 skills），再執行 `.agents/doctor.sh` 檢查。
+本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（[project-template](https://github.com/Jyunlion/project-template) 是套好同一份範本的空專案，內容相同），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。範本更新後，跟 AI 說「更新 AI 工作流程」，就會同步共用規則與 skills 並合併到 `develop`，專案自己的內容不會被蓋掉。
 
 | 模式 | 怎麼啟動 | AI 會做到哪 |
 |------|----------|-------------|
@@ -80,7 +80,7 @@
 | 參與 | 說「我要看計畫」 | 計畫完成與交付前停下來讓你確認 |
 | 自主開發 | 說「開始自主開發」 | 自己發想需求，分五類（業主端、工班端、金流、設計師日常、後台與基礎設施）並行，同一類一次一項，一批接一批合併到 `develop`，做完一批不停；你說任何有結束意思的話（「結束」「收尾」「先上線結束」）才收尾，需要上線就先開發布 PR |
 
-- **一定要你核准**：上線（合併發布 PR 到 `main`）、花錢、動到正式資料或金鑰。說「上線」AI 會開發布 PR 給你審查合併（流程見 [docs/deploy.md](docs/deploy.md)）。
+- **一定要你核准**：上線（合併發布 PR 到 `main`）、花錢、動到正式資料或金鑰。說「上線」就是核准這一次發布：AI 會開發布 PR，CI 通過後直接合併並部署正式站，有需要你先做的事才會停下來（流程見 [docs/deploy.md](docs/deploy.md)）。
 - **文件**：每完成一項（再小也一樣），AI 都會檢查相關文件要不要更新或精簡，並放在同一個 PR。
 - **使用體驗**：介面改動依 [docs/design.md](docs/design.md) 的使用流程、畫面狀態、互動與畫面文字規則設計，驗證與自我審查也會照這份檢查。
 - **使用者測試**：說「使用者測試」「試用看看」，AI 扮成不看程式碼的設計師、業主或師傅實際操作測試站，結果記在 `docs/user-feedback.md`；自主開發時每 3～4 批和上線前各跑一次。

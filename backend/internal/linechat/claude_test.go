@@ -87,3 +87,41 @@ func TestClaudeSummarizerRefusal(t *testing.T) {
 		t.Fatal("expected an error for a refusal")
 	}
 }
+
+func TestClaudeSummarizerResendsOnceWhenOutputMissesTheSchema(t *testing.T) {
+	good := `{"progress":[],"issues":[],"decisions":[],"todos":[],"changeCandidates":[],"logText":"水電配管完成"}`
+	cases := []struct {
+		name      string
+		stops     []string
+		texts     []string
+		wantError bool
+	}{
+		{"recovers", []string{"schema_enforcement_failed", "end_turn"}, []string{"", good}, false},
+		{"gives up", []string{"schema_enforcement_failed", "end_turn"}, []string{"", `{"progress":`}, true},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				index := min(requests, len(tt.stops)-1)
+				requests++
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6",
+					"stop_reason": tt.stops[index],
+					"content":     []map[string]any{{"type": "text", "text": tt.texts[index]}},
+					"usage":       map[string]any{"input_tokens": 10, "output_tokens": 10},
+				})
+			}))
+			t.Cleanup(server.Close)
+			summarizer := NewClaudeSummarizer("test-key", "claude-opus-5-6", option.WithBaseURL(server.URL), option.WithMaxRetries(0))
+			digest, err := summarizer.Summarize(t.Context(), dayRequest())
+			if (err != nil) != tt.wantError || requests != 2 {
+				t.Fatalf("err = %v, requests = %d", err, requests)
+			}
+			if !tt.wantError && digest.LogText != "水電配管完成" {
+				t.Errorf("digest = %+v", digest)
+			}
+		})
+	}
+}
