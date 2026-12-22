@@ -3,7 +3,6 @@
 - 日期：2026-12-19
 - 狀態：完成
 - 需求：#323、#328（後續）
-- PR：<交付後補上>
 
 ## 目標
 大樓案常被管委會限制施工日（週日、國定假日、社區大掃除）與施工時間。設計師要能逐案設定，排程與完工日只算可施工日，避免排到被管委會擋的日子。
@@ -16,9 +15,6 @@
 - 編輯案件在「工地須知」下方新增「可施工日」fieldset：7 顆星期 chip（`chip-link` + `aria-pressed`，至少 44px，`aria-label`「週日不施工」）、國定假日勾選、日期欄＋「加入」按鈕與可移除的日期 chip、可施工時間單行輸入與說明。
 - 排程表單日期下方：`hint`「共 N 個可施工日」；涵蓋不施工日時 `notice--warning`「這段期間有不能施工的日子：12/25（五）行憲紀念日、12/27（日）。仍可儲存，記得跟師傅講好那幾天不進場。」（週休只顯示日期，假日加名稱，最多列 6 天）。
 - 師傅連結工地須知：粗體「可施工時間：」「這段期間不能施工：」兩行在原本須知文字之前；只有其中一項有值也會顯示這區。
-
-## 文件整理
-- 無（相關計畫 #290、#300、#306 與程式一致）。
 
 ## 假設（重大決策）
 - 設定存在 `cases` 表的新欄位（不另開資料表）：備份為整表傾印、案件下載為 `Case` JSON，自動包含。
@@ -34,33 +30,9 @@
 - API：`CaseInput` 加 `offWeekdays []int`（省略＝`[0]`，0–6 去重排序）、`workOnHolidays`、`extraOffDates []string`（YYYY-MM-DD，最多 60 天）、`workHours`（最多 100 字）；`GET /api/cases/{id}` 多回 `workCalendar`（已展開假日，列表不回）；分享連結：變更單與進度連結 `case.workCalendar`，師傅連結 `crew.workHours`、`crew.workCalendar`。
 - 後端：`extendFinishForChangeOrder` 用 `AddWorkingDays`；`normalizedReschedule` 用 `keptDurationEnd`。
 
-## 步驟
-1. [x] `domain` 假日資料與可施工日計算＋測試
-2. [x] `cases` 欄位、`CaseInput` 驗證、案件詳情 `workCalendar`；變更單展延、師傅改期
-3. [x] 分享連結欄位；前端型別、`inputs.ts`、`lib/workCalendar.ts`
-4. [x] 編輯案件「可施工日」、排程表單警告、停工調整、變更單預估、師傅連結工地須知與改期預估
-
-## 驗證方式
-- 測試：`domain/workdays_test.go`；`httpapi/work_calendar_test.go`（預設值、驗證、變更單依可施工日展延、師傅連結）；`crew_reschedule_test.go`、`change_order_days_test.go`、`backup_restore_test.go` 更新；`lib/workCalendar.test.ts`、`lib/stopDays.test.ts`、`lib/crewReschedule.test.ts`、`CaseFormPage.test.tsx`、`ScheduleTab.test.tsx`、`SharePage.test.tsx`。
-- 指令：`go test ./internal/...`、golangci-lint、`npx vitest run` 相關檔案、lint、typecheck、build + size。
-
 ## 風險
 - 變更單工期換算方式改變，業主可能以為是日曆天；變更單連結的預估日期已依新規則顯示。
 - 國定假日資料到 2027 年底，需每年更新 `holidays_tw.go`。
-
-## 交付說明
-
-### 重大決策（已照建議處理）
-- 見「假設（重大決策）」。
-
-### 需要你執行或核准
-無（新欄位由伺服器啟動時的冪等 `schema.sql` 自動加上）。
-
-### 流程
-1. 編輯案件「可施工日」→ `PUT /api/cases/{id}` 帶四個欄位 → 存入 `cases`。
-2. 案件頁 `GET /api/cases/{id}` 回 `workCalendar` → 排程表單、停工調整（`stopAdjustment`）用它推算與警告。
-3. 業主同意變更單 → `extendFinishForChangeOrder` 以可施工日延完工日並記工期調整紀錄。
-4. 師傅連結顯示可施工時間與不能施工的日子；改期未填完成日時前後端都保留可施工日數。
 
 ## 後續：#328 工班端照可施工日
 
@@ -137,4 +109,3 @@
 ## 後續：排程進場日預設下一個可施工日（自主開發 #400）
 
 - 工班排程表單的「進場日」預設改為今天起第一個可施工日（`nextWorkingDay`，用案件的 `workCalendar`：不施工星期、國定假日、社區不施工日、停工公告）；今天可施工就是今天。沒有日曆或全週都不施工時維持今天。完成日預設不變（空白）；加入一筆後保留上一筆的進場日。
-- 測試：`workCalendar.test.ts`、`ScheduleTab.test.tsx`（今天與明天不施工時預設後天、不出現不能施工提示）。Playwright 依「今天」回報完工或出工的 spec 改為明確填今天，避免週日或假日執行時進場日變成明天。

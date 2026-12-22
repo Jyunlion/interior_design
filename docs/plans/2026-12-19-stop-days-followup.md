@@ -18,9 +18,6 @@
 - 日誌表單：勾「今天停工」且當天有出工回報（`laborDays` 人數 > 0），原因 chip 下方顯示 `notice--warning`「這天師傅回報出工：泥作 2 人，確定要記停工？（仍可儲存）」。
 - 停工清單每天旁顯示 `badge--warning`「泥作 2 人出工」，上次調整後的日子標 `badge`「新增」。
 
-## 文件整理
-- 無（#300 計畫與程式一致）。
-
 ## 假設
 - 「已計入上次調整」= 日期不晚於最後一次完工日調整的台北日期（與 #300 規則相同）；有多次調整時，之前的停工都算已計入。
 - 建議新完工日直接加日曆天，不扣週日；日期可改。
@@ -31,24 +28,12 @@
 - 只改前端；既有 `GET /api/cases/{id}/stop-days` 與 `GET /api/cases/{id}/schedule`（含 `laborDays`）已足夠。
 - `lib/stopDays.ts` 新增 `stopSplitText`、`stopAdjustment`、`isAutoStopSummary`、`stopDaysFromLogs`、`laborReportsOn`、`laborReportsText`。
 
-## 步驟
-1. [x] `lib/stopDays.ts` 新函式與測試
-2. [x] `CaseStopDays` 分界文字、按鈕、衝突標記；`CaseFormPage` 的 `adjust=stops`
-3. [x] `SiteLogFormPage` 衝突警告；`SiteLogsTab`／`ProgressView` 日期與重複文字；`weeklyReport` 停工行
-
-## 驗證方式
-- 測試：`lib/stopDays.test.ts`、`lib/weeklyReport.test.ts`、`components/case/CaseStopDays.test.tsx`、`pages/CaseFormPage.test.tsx`、`pages/SiteLogFormPage.test.tsx`、`components/case/SiteLogsTab.test.tsx`。
-- 指令：`npx vitest run` 上列檔案、lint、typecheck、build + size。
-
 ## 風險
 - 業主連結工期調整紀錄的原因文字仍是調整當時的快照；設計師端用分界文字解釋，不回頭改舊原因。
 
-## 交付說明
+## 決策與規則
 
 ### 重大決策（已照建議處理）
 - 建議新完工日 = 目前完工日＋上次調整後停工天數（日曆天），預填但可改，按儲存才生效。
 - 不改後端；工期調整紀錄的原因文字維持調整當時內容，設計師端顯示「已計入上次調整 N 天／之後新增 M 天」對應業主看到的數字。
 - 衝突警告不擋存，含設計師補登的出工。
-
-### 需要你執行或核准
-無。

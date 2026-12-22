@@ -18,6 +18,3 @@
 
 ## 假設
 - 已付但從沒請款也沒產生收據連結的期數不在 GET 時自動建立連結（GET 不寫資料）；後來由 #212 改成記收款時就建立連結，見 [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md)。
-
-## 驗證方式
-- `TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks`；`PaymentOverview.test.tsx`、`ProgressDocuments.test.tsx` 新增案例；wf-verify 全套。

@@ -17,10 +17,6 @@
 
 不適用（沒有介面改動）。
 
-## 文件整理
-
-- 無（模式 A 檢查 `docs/architecture.md` 資料庫規範與 `seedbig` 說明，內容正確）。
-
 ## 假設
 
 - 正式站 Cloud Run（us-central1）到 Neon（us-east-2）每句 SQL 約多 10 ms 來回；本機量測用 `-db-latency 10ms` 在每句查詢前等 10 ms 模擬。
@@ -62,17 +58,6 @@
 - JIT：`schema.sql` 末尾冪等 `DO` 區塊，`jit` 不是 off 時 `ALTER DATABASE <目前資料庫> SET jit = off`，並把當下連線也設為 off。用資料庫層設定而不是連線參數，是因為 Neon 連線池（PgBouncer 交易模式）會拒絕不認得的啟動參數、也不保證 session `SET`；沒有權限（不是資料庫擁有者）或多個測試同時改設定時略過，不擋啟動。
 - `seedbig`：新增 `-home`（首頁 12 個請求同時送出，印每個請求與全部完成的中位數）與 `-db-latency`（每句 SQL 前等待，模擬遠端資料庫）；端點清單補 `stop-notices`、`payables/due`。
 - 前端不改：沒有重複請求，全部同時送出。
-
-## 步驟
-
-1. [x] 量測並記錄改之前的數字 — `seedbig -measure`、`-trace`、Playwright、`EXPLAIN ANALYZE`
-2. [x] `concurrently` 與單元測試 — `backend/internal/store/concurrent.go`、`concurrent_test.go`
-3. [x] 案件列表、業主待辦來源、明日提醒改並行 — `cases.go`、`client_todo_sources.go`、`day_reminders.go`、`payment_triggers.go`
-4. [x] 連線池 10 條（含閒置） — `store.go`
-5. [x] 關閉 JIT 與測試 — `schema.sql`、`jit_test.go`
-6. [x] 首頁查詢次數不隨案件數成長的測試 — `backend/internal/httpapi/home_query_count_test.go`
-7. [x] `seedbig -home -db-latency` — `backend/cmd/seedbig/`
-8. [x] 量測改之後的數字、更新文件 — `docs/architecture.md`、`README.md`
 
 ## 量測（改之後）
 

@@ -22,9 +22,6 @@
 - 連結：圖面 →`?tab=documents`（文件分頁已有 3 天的「LINE 提醒業主」，#295）；點工 →`?tab=schedule#schedule-<排程 id>`（捲到那一列，列上有「記工資」）；回饋 →`?tab=punch#case-feedback`（捲到回饋卡，卡上有「LINE 請業主留回饋」）；開發票 →`/money#uninvoiced`。
 - 收支頁提示：「5 筆收款還沒開發票，其中 3 筆已有業主發票資訊」。
 
-## 文件整理
-- 無（#281 計畫、README 首頁段落與程式碼相符）。
-
 ## 假設（重大決策）
 - **圖面另列、不重複算**：「該提醒業主」改為 `clientRemindsDue − drawingRemindsDue`，圖面單獨一列連到文件分頁；條件沿用 #295（最新版、等待滿 3 天、3 天內沒提醒過），按了 LINE 提醒就消失 3 天。案件卡的「等業主」與提醒按鈕不變。
 - **點工還沒記工資**：同一案、同一位師傅（有填姓名）、同工種的點工排程合併算：未記＝Σ(出工人數×每工單價) − 師傅已請（未退回）− 已記支出（同案、付款對象＝師傅名、工種相同、且不是由師傅請款轉成的支出）。未記 > 0，且其中有排程已結束（結束日早於今天）或最近一次出工已滿 7 天，就列出；連到該組最後一筆排程。用付款對象比對是因為「記工資」本來就帶入師傅名與工種，設計師按記工資存檔後提醒就會消失；沒填師傅名的點工無法比對，不提醒。
@@ -38,16 +35,6 @@
 - `drawingRemindsDue`：`countClientTodos` 從已建好的待辦算，不加查詢。
 - 前端：`lib/todayTasks.ts` 新增 `drawings`、`unpaidLabor`、`feedback` 焦點與 `invoiceReady` 列；`CaseListPage` 焦點空白文案；`ScheduleTab` 列加 `id="schedule-<id>"` 與錨點捲動；`CaseFeedback` 加 `id="case-feedback"` 與錨點捲動；`ReceivablesPage` 提示文字；`UninvoicedPayments` 回報有發票資訊的筆數。
 - API：不新增路由；`GET /api/cases` 每案 `summary` 多上述欄位（`omitempty`）。
-
-## 步驟
-1. [x] store：摘要欄位、點工未記計算、測試
-2. [x] httpapi：圖面提醒數、進度連結清 0、查詢次數測試
-3. [x] 前端：今天要做的事、錨點、收支頁提示與測試
-4. [x] 文件：README 首頁段落、本計畫
-
-## 驗證方式
-- 測試：`store/unpaid_labor_test.go`（分組、7 天與結束日規則）、`httpapi/home_follow_ups_test.go`（點工未記扣請款與支出、回饋一案一次與 60 天、可開發票、圖面提醒數）、既有 `TestCaseListQueryCountDoesNotGrowWithCases`（1 案與 8 案都是 23 次查詢）；`todayTasks.test.ts`、`CaseListPage.test.tsx`、`ReceivablesPage.test.tsx`、`ScheduleTab.test.tsx`、`CaseFeedback.test.tsx`。
-- 指令：相關 go test／vitest、golangci-lint、`npm run lint`、`npm run typecheck`、`npm run build && npm run size`。
 
 ## 風險
 - 付款對象與師傅名不同（例如記成工班老闆名）時，點工提醒不會消失；細節文字顯示金額，設計師可對照。

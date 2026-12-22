@@ -14,9 +14,6 @@
 ## 設計方向
 沿用 #240 變更單提醒：分頁用 `notice--warning` 區塊（「傳出 N 天，業主還沒確認」）＋ `button--line button--small`；等業主處理列沿用既有按鈕列。共用元件 `components/ClientWaitReminder.tsx`。
 
-## 文件整理
-無
-
 ## 假設
 - 「等太久」沿用首頁的 `followUpDays`（3 天）：會議紀錄從送出日、選材從「選材連結建立」與「最早一筆待選項目建立」兩者較晚的時間起算（以台北日期計）。後端只檢查狀態，與報價提醒一樣不擋未滿 3 天。
 - 會議紀錄只限「已傳給業主」；修改已傳出的會議紀錄會回到草稿，清掉提醒紀錄與次數。
@@ -28,15 +25,6 @@
 - `POST /api/meetings/{id}/reminded`（只限已傳出）、`POST /api/cases/{id}/selections-reminded`（要有有效選材連結且有待選項目，回 `{lastRemindedAt, remindCount}`）。
 - `MeetingNote.ForClient()` 清掉提醒資料，會議紀錄連結用它；`ClientTodoSources.SelectionsShare` 帶連結、建立時間與提醒；等業主處理的選材列現在有 `since`／`waitingDays`。
 - 選材分頁從 `client-todos` 取得選材列的等待天數與提醒紀錄。
-
-## 步驟
-1. [x] schema、store、handler、業主端清除
-2. [x] 前端訊息、按鈕與次數
-3. [x] 前後端測試、README
-
-## 驗證方式
-- 測試：`selection_meeting_reminders_test.go`（次數、等待起算、修改／確認／刪除清除、業主連結與進度頁不外流）、外流掃描加入已提醒會議紀錄與選材、`clientReminders.test.ts`、`MeetingsTab`／`SelectionsTab`／`WaitingOnClient` 元件測試
-- 指令：wf-verify 全套
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與其他提醒相同。

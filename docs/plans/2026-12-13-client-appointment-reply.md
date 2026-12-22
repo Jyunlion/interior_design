@@ -26,13 +26,5 @@
 - 進度連結行程多給 `id` 與 `reply`（狀態、想改時間、留言、姓名）；設計師 `Appointment.reply`。
 - 首頁：活動 `appointment_ok`／`appointment_reschedule`，改期活動附 `appointment` 讓首頁直接按「改成這個時間」與「LINE 回覆業主」；案件摘要 `appointmentRequests` → 提醒標籤「業主想改到場時間 N 個」。
 
-## 步驟
-1. [x] schema、store、API 與測試
-2. [x] 活動、摘要、備份與案件下載
-3. [x] 前端：業主頁回覆、案件與首頁處理、LINE 文字
-
-## 驗證方式
-- `appointments_test.go`（回覆、改期接受／維持、改時間清除、跨案拒絕、限流連結種類）、活動與備份測試；前端 lib 與元件測試；wf-verify 全套。
-
 ## 風險
 - 進度連結行程多露出 `id`（只是本案行程流水號，伺服器檢查屬於該案）。

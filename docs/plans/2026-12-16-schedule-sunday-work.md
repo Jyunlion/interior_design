@@ -18,6 +18,3 @@
 ## 技術設計
 - `crew_assignments.sunday_work BOOLEAN NOT NULL DEFAULT false`（schema.sql 末尾）；`CrewAssignmentInput.SundayWork`、`shareCrew.SundayWork`；備份沿用整表匯出，還原測試種子勾一筆。
 - 前端 `crewAssignmentInput` 加 `sundayWork`；`scheduledCrewsOnDay` 的週日判斷改為 `isSunday && !sundayWork`。
-
-## 驗證方式
-- `schedule_sunday_work_test.go`、`backup_restore_test.go`、`frontend_contract_test.go`；`schedule.test.ts`、`ScheduleTab.test.tsx`、`SharePage.test.tsx`；wf-verify 全套。

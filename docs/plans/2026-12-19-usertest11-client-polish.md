@@ -19,9 +19,6 @@
 - 圖面列只留一個綠色 LINE 動作的來源：檔案連結按鈕改成灰色次要按鈕，綠色只出現在產生後的分享卡；兩張分享卡標題開頭分別是「檔案連結：」與「簽名確認連結：」。
 - 業主確認頁的圖片限制最高 70vh（`object-fit: contain`），直式平面圖不會把簽名區推得太遠。
 
-## 文件整理
-- 無（三份相關計畫的規則與程式碼相符，本次直接更新其中規則）。
-
 ## 假設與決策
 - **PDF 不做內嵌預覽**：LINE 內建瀏覽器（尤其 Android）的 `<iframe>`／`<object>` 多半不顯示 PDF，用 pdf.js 會超過 250 kB 入口預算、後端轉圖要另加相依套件；維持明確的開啟按鈕並說明「看完回到這頁簽名」。
 - **收款發票號碼維持寬鬆**：收款欄位（#98）同時記收據號碼，且沒有統編的工作室也會填，語意不同；進項欄位填了就算可扣抵進項，只可能是統一發票，因此只對進項嚴格驗證。前端另寫 `parseInputInvoiceNo`，後端 `normalizeInputInvoiceNo`，不改 `normalizeReceiptNo`。
@@ -31,16 +28,6 @@
 ## 技術設計
 - 後端：`store/input_invoice.go` `normalizeInputInvoiceNo`（`ExpenseInput.normalized()` 使用）；`httpapi/helpers.go` 新增錯誤訊息對照。不改 schema、API 欄位。
 - 前端：`ShareActions` 加選填 `lineLabel`；`DocumentsTab.tsx`、`DrawingApprovalView.tsx`；`lib/clientItems.ts` 新增 `clientItemOverdueDays`、`clientItemDeadlineText`、`clientItemsDueSummary`，`clientItemsReminder` 加選填 `today`；`lib/receiptNo.ts` 新增 `parseInputInvoiceNo`、`inputInvoiceError`；`ExpensesTab.tsx` 改用 `useFieldError`；`index.css` 結尾加 `.document-preview-link`。
-
-## 步驟
-1. [x] 進項發票號碼前後端驗證與測試 — `backend/internal/store/input_invoice*.go`、`httpapi/expense_invoice_test.go`、`frontend/src/lib/receiptNo*`、`ExpensesTab*`
-2. [x] 自備品逾期天數與測試 — `frontend/src/lib/clientItems*`、`CaseClientItems*`
-3. [x] 圖面連結命名、業主確認頁預覽與測試 — `ShareActions.tsx`、`DocumentsTab*`、`DrawingApprovalView*`、`index.css`
-4. [x] 文件：三份相關計畫規則、本計畫
-
-## 驗證方式
-- 測試：`go test ./internal/store -run TestNormalizeInputInvoiceNo`、`./internal/httpapi -run 'Expense|TaxPeriod'`；vitest `receiptNo`、`ExpensesTab`、`clientItems`、`CaseClientItems`、`DocumentsTab`、`DrawingApprovalView`。
-- 指令：lint、typecheck、`npm run build && npm run size`、`golangci-lint run ./...`。
 
 ## 風險
 - 有人把收據號碼填在進項欄位，現在會被擋下；錯誤訊息已說明格式，沒有統一發票就留空。

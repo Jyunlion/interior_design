@@ -20,7 +20,3 @@
 ## 技術設計
 - `lib/lazyPage.ts`：`lazyPage(importer)` 回傳 lazy 元件並附 `preload()`（失敗靜默）；`loadPage` 在 import 失敗時呼叫 `reloadOnceAfterChunkError`（`sessionStorage` 的 `chunk-reload-at` 記時間）；`whenIdle` 用 `requestIdleCallback`，沒有時退回 2 秒計時。
 - `RequireLogin` 新增選填 `onSignedIn`，確認登入後於閒置時呼叫；`App` 傳入預先載入設計師頁面的函式。
-
-## 驗證方式
-- 入口 JS：242.79 → 165.04 kB gzip；最大 lazy chunk：SharePage 32.3 kB、WithdrawSent 7.8 kB、ReceivablesPage 5.9 kB。
-- `lazyPage.test.tsx`（舊檔不見重新整理一次、30 秒內不重複、過了再允許、離線不重新整理、仍失敗顯示錯誤畫面、預先載入失敗不重新整理）、`RequireLogin.test.tsx`（登入後才預先載入）、`App.test.tsx`（分享連結經延遲載入開啟、不檢查登入）、E2E `stale-chunk.spec.ts`（頁面檔回 HTML 時重新整理一次後開啟）；既有 E2E 全過。

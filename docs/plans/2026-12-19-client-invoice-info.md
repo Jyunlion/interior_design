@@ -22,9 +22,6 @@
 - 業主請款頁：在回報匯款下面一個 `ShareFold`「發票資訊」，沒填過預設展開並提示「要開發票給誰？填一次，之後每期都用這份」；填過顯示摘要（例：公司・木與光股份有限公司・統編 22099131）並收合，展開可修改。送出後顯示「已收到發票資訊」。
 - 複製按鈕：「還沒開發票」每列發票號碼欄下方、案件收款紀錄每列「修改」旁；案件沒填發票資訊時仍可複製（買受人寫業主姓名、標「（未填發票資訊）」）。複製失敗顯示「無法自動複製」提示。
 
-## 文件整理
-- 無（`docs/plans/2026-12-15-uninvoiced-payments.md`、`2026-12-19-tax-period-report.md` 與程式碼相符）。
-
 ## 假設與決策
 - **存在 `cases` 新欄位而非新資料表**：一個案件只有一份發票資訊，備份是整表 `to_jsonb` 傾印，新欄位自動進完整備份與還原，案件 JSON 匯出也透過 `Case.invoiceInfo` 帶到，不必加還原測試的種子資料表。
 - **統一編號檢查碼**依財政部 112 年（2023）公告的新邏輯（因號碼將用罄，檢查邏輯由「可被 10 整除」改為「可被 5 整除」；參考 [Deloitte 稅務新知 2023-05-16](https://www2.deloitte.com/content/dam/Deloitte/tw/Documents/tax/taxnews/tw-taxnews-20230516-1.pdf)、[整理說明](https://hackmd.io/@CynthiaChuang/Check-Tax-ID-Number)）：8 位數字分別乘上權數 1,2,1,2,1,2,4,1，每個乘積的十位數與個位數相加後加總為 Z；Z 可被 5 整除即正確。第 7 位數為 7 時，乘積 28 的 2+8=10 可取 1 或 0，所以 Z 或 Z+1 可被 5 整除都算正確。前後端都驗（`domain.ValidBusinessID`、`lib/invoiceInfo.ts`）。
@@ -55,17 +52,6 @@
   - `GET /api/share/{token}`（`payment` 類、工作室開票時）多 `invoiceInfo: { buyerType, buyerName, taxId, carrier } | null`、`invoiceInfoEnabled: true`。
   - `GET /api/uninvoiced-payments` 每筆多 `invoiceInfo`、`clientName`。
 - 前端：`lib/invoiceInfo.ts`（驗證、正規化、摘要、複製文字、拆稅）、`components/InvoiceInfoFields.tsx`（表單欄位，案件表單與業主頁共用）、`components/CopyInvoiceDetails.tsx`、`components/share/ShareInvoiceInfo.tsx`、`CaseFormPage`、`UninvoicedPayments`、`case/PaymentsTab`、業主請款頁；`inputs.ts` 新增 `invoiceInfoInput`，`frontend_contract_test.go` 加 `InvoiceInfoInput`。
-
-## 步驟
-1. [x] domain 檢查碼與載具驗證與測試 — `backend/internal/domain/invoice_info.go`
-2. [x] schema、store、設計師與業主 API、分享頁、未開發票清單與測試 — `backend/internal/store/invoice_info.go`、`backend/internal/httpapi/invoice_info.go`
-3. [x] leak sweep 加業主發票資訊與另一案資料的 canary
-4. [x] 前端 lib、元件、案件表單、業主請款頁、收支頁與請款頁複製與測試
-5. [x] 文件：README 功能
-
-## 驗證方式
-- 測試：`domain/invoice_info_test.go`、`httpapi/invoice_info_test.go`（設計師存取與清除、驗證 400、業主寫入標 client、非付款連結 400／工作室未開票 400、分享頁只在開票時出現、匯出帶到、未開發票清單帶資訊）、`share_leak_sweep_test.go`、`frontend_contract_test.go`、`lib/invoiceInfo.test.ts`、`CaseFormPage.test.tsx`、`UninvoicedPayments`／`ReceivablesPage.test.tsx`、業主請款頁測試。
-- 指令：wf-verify 相關測試、lint、typecheck、build、size。
 
 ## 風險
 - 業主可覆寫設計師填的資料；以「業主填寫」標示提醒設計師開票前看一眼。

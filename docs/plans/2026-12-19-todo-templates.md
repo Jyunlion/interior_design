@@ -19,9 +19,6 @@
 - #390 面板：有偏移的項目在勾選列下方顯示「到期 2026/12/29（開工前 7 天）」，早於今天加 `badge--overdue`「已過」（照樣帶入）；案件缺該日期時寫「開工前 7 天・案件沒有日期，不帶到期日」，並在清單下方說明缺哪個日期。下方日期欄改名「統一到期日（選填，會取代上面算出的日期）」，填了之後算出的日期加刪除線。
 - #390 設定頁：項目文字框下方收合區「到期日（N 項已設／選填）」，每項一列：基準下拉（不設定／開工前／完工前）＋天數。偏移依項目標題對應，改文字框其他行不會掉設定。
 
-## 文件整理
-- 無（相關計畫 `2026-12-15-client-assigned-todos.md`、`2026-12-15-todo-handoff-refresh.md` 與程式一致）。
-
 ## 假設（重大決策）
 - 範本存成 `studio_todo_templates` 單列表的 JSON 文字（同 `studio_care_guides`）：沒有資料列就用程式內建預設；「恢復預設」刪除該列。新表自動納入備份。
 - 內建 4 個範本：開工前準備（業主）、交屋前（業主）、開工前施工準備（自己，原「常用清單・開工前」）、完工收尾（自己，原「常用清單・完工前」）。每個範本存「預設交辦給業主」，面板依此預選，可改。
@@ -41,18 +38,6 @@
   - `DELETE /api/todo-templates` → 預設 `TodoTemplate[]`
   - `POST /api/cases/{id}/todos/bulk` `{titles, dueOn, dueDates?, forClient}` → `201 {added: Todo[], skipped: number}`
 - 前端：`TodoTemplateSheet.tsx`（案件待辦）、`TodoTemplatesPage.tsx`（`/studio/todo-templates`）、`lib/todoTemplates.ts` 改為草稿轉換與檢查；`inputs.ts` 加 `TodoBulkInput`、`TodoTemplateInput`、`TodoTemplateItemInput`（#390）。`CaseTodos` 由案件頁傳入 `startOn`、`finishOn`。
-
-## 步驟
-1. [x] schema、store、去重與範本測試 — `schema.sql`、`store/todo_templates.go`、`store/todos.go`
-2. [x] httpapi 路由與測試、錯誤訊息、備份種子 — `httpapi/todo_templates.go`、`httpapi/todos.go`、`helpers.go`、`backup_restore_test.go`
-3. [x] 前端 API、面板、設定頁與測試 — `api/*`、`components/case/*`、`pages/TodoTemplatesPage.tsx`、`StudioPage.tsx`、`App.tsx`
-4. [x] 文件：README 功能
-5. [x] #390 到期日偏移：`domain/todo_due.go`、`store/todo_templates.go`、`store/todos.go`、`helpers.go` 錯誤訊息、`lib/todoDueOffset.ts`、`TodoTemplateSheet.tsx`、`TodoTemplatesPage.tsx`、`CaseTodos.tsx`、`CaseDetailPage.tsx`、e2e `todo-templates.spec.ts`
-
-## 驗證方式
-- 測試：`store/todo_templates_test.go`（預設、取代、恢復、驗證）、`httpapi/todo_templates_test.go`（批次新增去重、到期日與對象、他案同名不擋、已完成不擋、驗證錯誤、範本 API）；前端 `TodoTemplateSheet.test.tsx`、`CaseTodos.test.tsx`、`TodoTemplatesPage.test.tsx`、`lib/todoTemplates.test.ts`。
-- #390 測試：`domain/todo_due_test.go`（共用表）、`store/todo_templates_test.go`（預設偏移、字串項目相容、偏移驗證、批次到期日選擇）、`store/todo_templates_legacy_test.go`（舊資料列照樣讀寫）、`httpapi/todo_templates_test.go`（偏移存取、錯誤訊息、逐項到期日、統一到期日優先、長度不符）；前端 `lib/todoDueOffset.test.ts`、`lib/todoTemplates.test.ts`、`TodoTemplateSheet.test.tsx`（算出日期、已過、缺日期、統一日期取代）、`TodoTemplatesPage.test.tsx`、`CaseTodos.test.tsx`；e2e 驗證開工前 7 天、1 天存成正確日期。
-- 指令：相關 `go test`、`vitest`；golangci-lint、`npm run lint`、`typecheck`、`build && size`。
 
 ## 風險
 - 原「常用清單」使用者找不到：入口改名「套用範本」放在待辦標題列，內容保留為預設範本。

@@ -14,9 +14,6 @@
 ## 設計方向
 沿用既有卡片與 `muted` 說明列、`notice` 提示，不新增樣式（`docs/design.md`）。
 
-## 文件整理
-無。
-
 ## 技術設計
 - 分期基準 `MilestoneSplitBase`（一個查詢）：有確認報價＝合約（確認報價＋已同意變更單，`basis=contract`）；否則＝最新報價金額（`basis=quote`）；沒報價＝0。`GET/PUT /api/cases/{id}/payments` 回傳 `splitBase`，`suggested` 改依它計算（`SuggestedPayments`，原 `DefaultPayments`/`contractTotal` 合併）。
 - 報價草稿改價（`UpdateQuoteItems`）時，若案件沒有確認報價且工程款沒有任何一期請過款或收過款，各期依「新金額 ÷ 舊金額」等比例換算、四捨五入，尾數算在最後一期（`scaleAmounts`）。
@@ -27,7 +24,3 @@
 - 報價改價時「金額型」分期也和比例型一樣等比例換算（系統只存金額，無從分辨；等比例能保住設計師排的比例）。
 - 報價未確認時帳務頁不顯示請款按鈕與「該請款了」提示，也不顯示合約捲尺；後端自 #265 起也擋工程款請款（[block-billing-before-confirm](2026-12-15-block-billing-before-confirm.md)）。一旦有任一期請款或收款，分期就不再跟著報價變動。
 - 變更單減少而各期都已請款時，寫「同意後這筆減少會在結算時扣除」（與既有結算單算法一致）；簽後已收超過結算工程總價時改寫多付金額（#387，見 [client-refund-record](2026-12-19-client-refund-record.md)）。
-
-## 驗證方式
-- 後端 `milestone_plan_test.go`（分期基準三種情況、改價跟著調整與請款後凍結、確認後新草稿不動分期、變更單追加／減少／已同意／全部請過的期別）；分享外洩掃描要求變更單連結含 `billing`。
-- 前端 `changeOrderBilling.test.ts`、`moneyLineState.test.ts`、`InstallmentSchedule`、`PaymentOverview`、`PaymentsTab`、`ChangeOrderPage`、`SharePage` 測試；wf-verify 全套。

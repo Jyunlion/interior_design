@@ -22,6 +22,3 @@
 - `lib/useDefaultUnitGuard.ts`：送出前讀項目庫並決定要不要提醒。
 - `components/DefaultUnitNotice.tsx`：提醒卡（`role="alert"`），按鈕 48px。
 - `QuotePage`、`ChangeOrderPage` 在送出鈕流程插入檢查。
-
-## 驗證方式
-- `defaultUnit.test.ts`、`QuotePage.test.tsx`、`ChangeOrderPage.test.tsx`；wf-verify 全套。

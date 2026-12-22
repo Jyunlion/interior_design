@@ -15,6 +15,3 @@
 ## 技術設計
 - 後端：`store.AcceptedCasesInMonth`、`httpapi/accepted_margins_csv.go`。
 - 前端：`acceptedMarginsExportUrl`、`caseMarginPath`／`costVarianceAnchor`（`lib/expenses.ts`），`TradeCostVariance` 依 hash 捲動（同 `WaitingOnClient`）。
-
-## 驗證方式
-- `accepted_margins_csv_test.go`（未登入 401、月份錯誤 400、欄位與留白、代墊不算、未驗收不列、空月份只有表頭）；`MonthlyReportPage.test.tsx`、`ReceivablesPage.test.tsx`、`ExpensesTab.test.tsx`；wf-verify 全套。

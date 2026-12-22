@@ -15,9 +15,6 @@
 - 依 [docs/design.md](../design.md) 師傅連結規則：卡片內在地址下方一個小區塊「今天出工」，大字人數步進器（按鈕 ≥ 44px，沿用 `.crew-labor__stepper`），主按鈕「回報今天出工 N 人」／已回報時「今天改成 N 人」；下方提示「會以「X」回報；更早的日子請打開進場連結」。
 - 步進器抽成 `LaborStepper` 元件，進場連結的出工回報與行程頁共用。
 
-## 文件整理
-- 無需修正。
-
 ## 假設（重大決策，已照建議處理）
 - **署名**：沿用「確認會到」做法，直接用通訊錄師傅名字（行程連結綁定這位師傅），前端送 `name`。
 - **不需要已傳進場連結**：「確認會到」要求設計師已傳進場連結（設計師決定何時通知日期）；出工回報是師傅已經在現場，不需要這個前提。
@@ -32,16 +29,6 @@
   - `ReportCrewScheduleLabor(token, id, CrewScheduleLaborInput{name, workers})`：範圍外（別的師傅、包工、還沒開始）一律 `ErrNotFound`，再呼叫 `ReportCrewLaborDay`。
 - API：`POST /api/share/{token}/visits/{id}/labor`（`limitShareWrite`）→ 行程頁資料；token 錯 404 `link_not_found`，排程不在範圍 404 `visit_not_found`，設計師已改 409。與確認共用 `scheduleVisitAction`。
 - 前端：`CrewScheduleLaborInput` 加到 `types.ts`、`inputs.ts` 與合約測試；`api.reportCrewScheduleLabor`；`share/CrewScheduleLabor.tsx`；`share/LaborStepper.tsx`。
-
-## 步驟
-1. [x] store 與 API、測試 — `crew_my_schedule.go`、`httpapi/crew_my_schedule.go`、`crew_schedule_labor_test.go`
-2. [x] 外洩總掃描加「甲師傅點工單價」canary 與行程頁回報 — `share_leak_sweep_test.go`
-3. [x] 前端型別、client、步進器、行程頁卡片與測試 — `CrewScheduleLabor*`、`LaborStepper.tsx`、`CrewLabor.tsx`
-4. [x] 文件：README、design.md、本計畫
-
-## 驗證方式
-- 測試：`go test ./internal/httpapi -run 'TestCrewSchedule|TestShareLeak|TestFrontendContract'`；vitest `CrewScheduleView`、`CrewScheduleLabor`、`CrewLabor`。
-- 指令：lint、typecheck、`npm run build && npm run size`、`golangci-lint run ./...`。
 
 ## 風險
 - 別名比對到同名不同人時，也能替對方回報出工（與確認會到相同風險）；設計師看得到回報者並可更正刪除。

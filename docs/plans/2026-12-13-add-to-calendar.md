@@ -23,14 +23,5 @@
 - `ical.Calendar` 加 `Download` 模式（不輸出訂閱用的 `X-WR-CALNAME`、`REFRESH-INTERVAL`），`Event.Busy` 輸出 `TRANSP:OPAQUE`。
 - `DayReminders.CrewRequests`：一個查詢（`crew_requests` JOIN 排程、案件，`status = open AND needed_on = 日期`、未封存），沒有 N+1。
 
-## 步驟
-1. [x] `ical` Download／Busy 與測試
-2. [x] 兩個 `.ics` 端點與測試（內容、跳脫、UTC、全天、token 範圍、不外洩）
-3. [x] `day-reminders` 叫料與測試
-4. [x] 前端按鈕、「明天」叫料列與測試
-
-## 驗證方式
-- `ical_test.go`、`share_calendar_test.go`、`day_reminders_test.go`；前端元件測試；wf-verify 全套。
-
 ## 風險
 - LINE 內建瀏覽器對下載支援不一，按不下去時要改用外部瀏覽器開啟；行程改了不會自動更新已存進手機的事件（重新按一次會用同一個 UID 覆蓋，視行事曆 App 而定）。

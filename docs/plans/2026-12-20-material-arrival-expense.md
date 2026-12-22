@@ -15,9 +15,6 @@
 - 已記：列內一行徽章「已記支出 NT$ 12,000」（`badge`），按鈕消失。
 - 案件頁按「已到貨」後列直接變成已到貨列，「記成支出」就在原位，不另跳提示（減少一步，和押金被扣的提示不同，因為這裡每筆都該記）。
 
-## 文件整理
-- 無。
-
 ## 假設
 - 只有已到貨的下訂可以記成支出（未到貨 409）；已記過的再記 409。
 - 帶入：日期＝到貨日、付給誰＝廠商、工種＝下訂工種、備註＝「品項（數量／備註）」，已付款、付款日＝到貨日；金額空白由設計師填。
@@ -38,16 +35,6 @@
   | POST | `/api/material-orders/{id}/expense` | `ExpenseInput` → 201 `MaterialOrder`；未到貨或已記 409、輸入錯 400 |
 - 前端：`api.createMaterialOrderExpense`、`lib/materialOrders.ts` 的 `materialOrderExpenseDraft`；共用元件 `MaterialOrderExpense.tsx`（按鈕＋展開 `ExpenseForm`／已記徽章），案件頁與總表都用。
 - 考慮過：`case_expenses.material_order_id`（支出表多一欄，刪除下訂要處理；押金與請款已採下訂側欄位）；前端先建支出再呼叫連結端點（兩次請求，中途失敗會留下沒關聯的支出）。
-
-## 步驟
-1. [x] schema、store 建立關聯與讀取、store 測試 — `backend/internal/store/material_orders.go`
-2. [x] httpapi 路由與測試（201、409、刪除支出解除關聯、匯出含欄位）、備份還原種子 — `backend/internal/httpapi/material_orders.go`
-3. [x] 前端 API、草稿函式、共用元件、案件頁與總表接上、測試
-4. [x] 文件：README 功能、`docs/design.md`
-
-## 驗證方式
-- `go test ./internal/store/ ./internal/httpapi/ -run 'MaterialOrder|Backup|Restore'`
-- `npx vitest run src/lib/materialOrders.test.ts src/components/case/CaseMaterialOrders.test.tsx src/pages/MaterialOrdersPage.test.tsx`、lint、typecheck、`npm run build && npm run size`、golangci-lint
 
 ## 風險
 - `schema.sql`、`index.css` 常被平行分支修改，只在檔尾追加。

@@ -15,6 +15,3 @@
 
 ## 決策
 - 優先順序：卡片上只有「請款逾期」對應單一分頁且排在其他紅色旗標（變更單超過回覆期限）前面；「等業主 N 項逾期」顯示在案件頁分頁上方的待辦區，哪個分頁都看得到，所以有請款逾期就一律開帳務。業主已回報匯款而不算逾期時維持原行為。
-
-## 驗證方式
-- `measurements.test.ts`、`items.test.ts`、`attention.test.ts`、`LineItemsEditor.test.tsx`、`ChangeOrderPage.test.tsx`、`TomorrowReminders.test.tsx`、`day_reminders_test.go`；wf-verify 全套。

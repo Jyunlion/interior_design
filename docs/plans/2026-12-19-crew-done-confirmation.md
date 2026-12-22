@@ -44,18 +44,6 @@
 - 最近動態：`crew_rework_done`「水電補做完成」。
 - 前端：`CrewDoneReview.tsx`（設計師）、`CrewRework.tsx`（師傅）、`lib/crewDoneReview.ts`（狀態與 LINE 文字）、`todayTasks.ts`、`CaseListPage.tsx`、`RecentActivity.tsx`、`inputs.ts`、`types.ts`、`client.ts`。
 
-## 步驟
-1. [x] schema、store（`crew_done_review.go`、`crew_schedule.go`、`crew_leftover.go`、`photos.go`、`case_reads.go`、`cases.go`、`activity.go`）
-2. [x] httpapi：路由、`shareCrew`、照片可見性、業主摘要
-3. [x] 前端元件、首頁待辦、最近動態
-4. [x] 測試與文件
-5. [x] #388：`openPunchItems` 計數、`ReworkRequestFold`（雙方）、確認完工前的缺失確認框、測試與文件
-
-## 驗證方式
-- 測試：`crew_done_review_test.go`（確認／取消、請補做驗證與 409、補做完成回到待確認、照片可見性、首頁計數與已驗收不算、重送完工清掉確認、最近動態）、`share_leak_sweep_test.go`（補做說明與照片只在同業連結出現）、`backup_restore_test.go`；首頁計數放在既有摘要 SQL，`home_query_count_test.go` 不變照樣通過；前端 `crewDoneReview.test.ts`、`CrewDoneReview.test.tsx`、`SharePage.test.tsx`（補做框與補做完成、已確認完工）、`todayTasks.test.ts`、`RecentActivity.test.tsx`；e2e `crew-done-review.spec.ts`（請補做 → 師傅補做完成 → 確認完工，首頁出現待確認）。
-- #388 測試：`crew_done_review_test.go`（`TestScheduleCountsOpenPunchItemsOfTheSameTrade`：只算同案同工種待改善且未回報的、空白工種與其他案件不算、確認完工仍可、改善後歸零；#392 `TestScheduleOpenPunchItemsMatchTradeSpellings`（水電工程、水電師傅算水電，電工不算，師傅連結同數）與 `TestScheduleQueryCountDoesNotGrowWithPunchItems`；`TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation`）、`crewDoneReview.test.ts`、`CrewDoneReview.test.tsx`（收合的當時要求、缺失確認框先不確認／仍要確認）、`SharePage.test.tsx`（補做完成後與確認後仍看得到）；e2e `crew-done-review.spec.ts` 多驗雙方的「當時要求」。
-- 指令：`go test ./internal/httpapi/ ./internal/store/`（相關測試）、`npx vitest run`（相關檔案）、lint、typecheck、`npm run build && npm run size`。
-
 ## 風險
 - 上線後未驗收案件裡已回報完工的工班都會列成待確認：可逐筆確認或用「稍後」。
 - 補做完成照片與完工照片混在一起：設計師以補做完成時間與說明判斷。

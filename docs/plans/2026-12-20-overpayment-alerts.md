@@ -22,9 +22,6 @@
 - 沿用既有元件：首頁待辦列、`badge--attention` 案件旗標、`notice notice--action`（文字＋小按鈕 ≥ 44px）、收支頁的 `group__link` 清單（同押金待退）；不新增 CSS（見 [design.md](../design.md) 使用體驗）。
 - 錨點捲動沿用材料下訂的寫法（`useLocation().hash` + `scrollIntoView`）。
 
-## 文件整理
-- 無（[client-refund-record](2026-12-19-client-refund-record.md) 與程式碼相符）。
-
 ## 假設與決策
 - **已收顯示淨額**：案件頁、案件卡、帳務與支出分頁的「已收／業主已付」一律是「已收 − 已退款」，和收支頁把退款當負的收入一致；退款金額另以一行小字註明，不另開「已退」欄。`paidTotal` 欄位本身不改（業主分享頁與其他報表沿用），前端用 `netReceived` 計算。
 - **同一條規則**：溢收待退沿用退款功能的 `domain.RefundableAmount(結算餘額, 已退款)`；`caseRefundStates` 批次算（`computeSettlements` 4 次＋退款合計 1 次），案件清單、`openOverpayments`（現金流、年底檢查、新 API）共用，不重寫計算。
@@ -35,16 +32,6 @@
 - `store/client_refunds.go`：`caseRefundStates`、`withRefunds`（掛在 `queryCasesWithSummary`，封存清單也跑）、`OpenOverpayments`；`OpenOverpayment` 加 `archived`。
 - `httpapi/settlements.go`：`GET /api/overpayments`（設計師登入）。
 - 前端：`lib/settlement.ts`（`netReceived`、`refundedNote`、`overpaymentLabel`、`clientRefundsPath`）、`lib/todayTasks.ts`（`overpayments` 任務）、`lib/attention.ts`（旗標）、`components/case/CaseRefundLine.tsx`、`ReceivablesPage` 溢收待退區、`ClientRefunds` 錨點。
-
-## 步驟
-1. [x] store、API 與測試（含查詢預算）
-2. [x] 首頁待辦、案件卡、案件頁、收支頁與測試
-3. [x] e2e 退款流程加案件頁提示與淨額
-4. [x] 文件：README 功能、計畫
-
-## 驗證方式
-- 測試：`httpapi/overpayment_alerts_test.go`（部分退款、封存仍顯示、全數退款歸零、未登入 401、清單與 `/api/overpayments` 查詢數不隨案件增加）、`home_query_count_test.go`；`todayTasks.test.ts`、`attention.test.ts`、`settlement.test.ts`、`CaseRefundLine.test.tsx`、`CaseListPage.test.tsx`、`ReceivablesPage.test.tsx`、`ClientRefunds.test.tsx`；`e2e/client-refund.spec.ts`。
-- 指令：wf-verify 相關測試、golangci-lint、typecheck、lint、build、size。
 
 ## 風險
 - 退款後又刪掉減價變更單時業主反而欠款：溢收待退歸零，已收淨額低於合約，照一般待收處理。

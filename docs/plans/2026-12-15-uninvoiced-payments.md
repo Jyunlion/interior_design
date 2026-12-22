@@ -14,9 +14,6 @@
 ## 設計方向
 沿用收支頁既有 `section-title` + `group` 列表樣式；每列下方一個輸入框與「儲存」小按鈕，手機單手可操作。
 
-## 文件整理
-無
-
 ## 假設
 - 號碼欄沿用 `milestone_payments.receipt_no`（每筆收款紀錄一個號碼），不另開欄位。
 - 已刪除的收款紀錄不列。封存案件仍列出（報稅仍需要）。
@@ -25,15 +22,6 @@
 - `studio_profile.issues_invoices BOOLEAN DEFAULT false`；`Studio.IssuesInvoices`，不出現在業主／工班看到的工作室資料（`ForClients` 清掉）。
 - `GET /api/uninvoiced-payments?month=YYYY-MM`（月份選填）：回傳 `paymentId, milestoneId, caseId, caseName, name, kind, amount, paidOn, method, accountLast5`，依收款日、id 由舊到新。後端不看開關，開關只決定前端是否顯示。
 - 填號碼沿用 `PUT /api/payment-records/{id}`，帶回原本的付款方式與末五碼。
-
-## 步驟
-1. [x] schema、`Studio`、store 查詢與 handler — `backend/internal/store/{schema.sql,studio.go,uninvoiced.go}`、`backend/internal/httpapi/uninvoiced.go`
-2. [x] 前端型別、API、工作室開關、收支頁區塊 — `frontend/src/...`
-3. [x] 前後端測試
-
-## 驗證方式
-- 測試：`uninvoiced_test.go`（排序、月份篩選、填號碼後消失、開關不外流）、`ReceivablesPage.test.tsx`、`StudioPage.test.tsx`
-- 指令：wf-verify 全套
 
 ## 風險
 - 一筆收款開多張發票時只能填一個號碼（30 字內可用逗號分隔）。

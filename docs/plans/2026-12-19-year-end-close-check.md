@@ -22,9 +22,6 @@
 - 沿用 `report` 版頭與年度 `<select>`（44px）；每區塊 `report-section` + `section-title`（右側「N 筆・NT$X」或綠字「✓ 都齊了」），列表用既有 `.group` + `.group__link`（≥ 56px）連到補資料的頁面。每區最多先列 10 筆，其餘按「顯示全部 N 筆」。期別速覽用 `report-table`，期別欄連到 `/money/tax?period=`。新增少量 CSS（`.close-check__ok` 綠字、`.close-check__count` 紅字筆數、`.close-check__period` 44px 期別連結）附加在 `index.css` 結尾。
 - 狀態：載入中不顯示；錯誤 `ErrorText`；全部區塊都 ✓ 時頁首顯示「今年的帳都齊了」。
 
-## 文件整理
-- 無（相關計畫與程式碼相符）。
-
 ## 假設與決策
 - **預設年度**：11、12 月看今年；1、2 月看去年；其他月份（直接開網址）看今年。入口只在 11–2 月顯示。
 - **已請款未收**：沿用收支頁的待收款查詢（`listReceivables`，不含封存案件），只列請款日在該年底以前、到今天仍未收清的，金額為尚欠。
@@ -42,15 +39,6 @@
 - 回應 `{ year, from, to, asOf, issuesInvoices, hasTaxId, uninvoiced, unpaidRequests, missingReceipts, missingInputInvoices, unlistedPayees, periods }`；各清單 `{ count, amount, items }`。
 - API（設計師登入）：`GET /api/reports/year-end?year=YYYY`；年份規則同年度收支總表（400）。
 - 前端：`lib/yearEndCheck.ts`（預設年度、入口是否顯示）、`pages/YearEndCheckPage.tsx`、路由、收支頁入口、`api/client.ts`／`types.ts`。沒有寫入型別，`inputs.ts` 不變；不新增資料表。
-
-## 步驟
-1. [x] store、handler、路由與測試（各區塊條件、台北跨年、期別合計等於期別報表、查詢數）
-2. [x] 前端工具、頁面、入口與測試
-3. [x] 文件：README 功能、計畫索引
-
-## 驗證方式
-- 測試：`httpapi/year_end_check_test.go`、`lib/yearEndCheck.test.ts`、`YearEndCheckPage.test.tsx`、`ReceivablesPage.test.tsx` 入口。
-- 指令：wf-verify 相關測試、lint、typecheck、build、size。
 
 ## 風險
 - 工作室沒開發票時，建材行等廠商也會列在「付款對象不在師傅通訊錄」；區塊說明寫「公司行號可略過」。

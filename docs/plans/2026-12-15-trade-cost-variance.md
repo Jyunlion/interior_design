@@ -21,6 +21,3 @@
 ## 技術設計
 - 後端 `store/monthly_report_accepted.go`：`MonthlyReport.acceptedCases`（`ReportAcceptedCase`：合約、預估成本、沒填成本項目數、支出合計），成本計算與前端 `budgetByTrade` 一致（沒填成本＝成本 0 且金額 > 0）。
 - 前端 `lib/expenses.ts`：`costVariance`、`acceptedCaseMargins`、`acceptedCaseTotals`；`ExpensesTab` 的 `TradeCostVariance`、`MonthlyReportPage` 的 `AcceptedCases`，沿用 `.report-table`。
-
-## 驗證方式
-- `monthly_report_accepted_test.go`（台北月界、已簽／未簽變更單、代墊不算、封存仍列、空月份為空陣列）；`expenses.test.ts`、`ExpensesTab.test.tsx`、`MonthlyReportPage.test.tsx`；wf-verify 全套。

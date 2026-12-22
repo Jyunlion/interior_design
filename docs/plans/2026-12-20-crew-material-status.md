@@ -16,9 +16,6 @@
 - 右側 meta：有晚到時紅字「N 項晚於您進場」並預設展開；否則「N 項未到」或「都已到貨」。
 - 每筆：品項（粗）＋徽章「已到貨 12/19（六）」（confirmed）／「預計 12/25（五）到貨」（requested；晚到時 warning）／「到貨日未定」；第二行灰字數量／備註；晚到時 `text-danger`「預計到貨晚於您進場日」。底部提示「料沒到請直接 LINE 設計師」。
 
-## 文件整理
-- 無。
-
 ## 假設
 - 工種比對：`domain.SameTrade`（去空白後完全相同，空白不比對）；#384 加模糊比對時只要換這個函式。
 - 「您進場日」= 這筆派工自己的 `starts_on`（不是同工種最早一筆），與 `domain.MaterialOrderWarnings` 同規則：預計到貨日晚於進場日才提醒，同一天不算。
@@ -34,17 +31,6 @@
 - httpapi：`shareCrew.materials []shareCrewMaterial{item, note, expectedOn, arrivedOn, lateForCrew}`（`crew_materials.go`），`buildCrew` 多一次查詢，不隨筆數增加。
 - 前端：`ShareCrewMaterial` 型別、`components/share/CrewMaterials.tsx`，`CrewView` 放在叫料之前。
 - 不需 schema 變更、不新增輸入型別。
-
-## 步驟
-1. [x] `domain.SameTrade` 與測試
-2. [x] store 查詢與 httpapi 分享欄位、測試（內容、排序、無廠商、完工後不提醒、查詢數不隨筆數成長）
-3. [x] 分享外洩掃描：材料備註只給師傅 A 與同行唯讀，廠商只給同行唯讀，`vendor` 鍵禁止
-4. [x] 前端元件與測試
-5. [x] 文件：README 師傅連結、`docs/design.md` 師傅連結收合區
-
-## 驗證方式
-- `go test ./internal/domain/ ./internal/httpapi/ -run 'TestSameTrade|TestCrewLink|TestEveryShareLinkHidesDesignerOnlyData|TestMaterialOrders'`
-- `npx vitest run src/components/share/CrewMaterials.test.tsx`、lint、typecheck、`npm run build && npm run size`
 
 ## 風險
 - 工種文字不一致時師傅看不到料（#384 模糊比對會改善）。

@@ -17,10 +17,6 @@
 
 不適用（沒有新畫面）。合併後顯示的工種名稱一律用「第一次出現的寫法」，不顯示正規化後的鍵。
 
-## 文件整理
-
-- 無需修正；`docs/architecture.md`「本專案的架構規則」補一行工種比對規則，README 功能補一行。
-
 ## 假設
 
 - 正規化規則（前後端一致）：
@@ -59,19 +55,6 @@
 | 前端 `lib/expenses.ts` 各工種預算對照 | `trim()` | `tradeKey`，顯示第一次出現的寫法 |
 
 - 查過不需改的：項目庫（`catalog_items`）、常用句（`site_log_phrases`）的 SQL `trade = ?` 是自訂清單的去重，依範圍刻意保留；師傅交接留言（#368 `previousHandoffs`／`nextTrade`）與首頁可能延誤（#365 `delayRisks`）都只看排程日期，不比工種；材料晚到的首頁提醒走 `queryMaterialOrders`，已含在第一列。
-
-## 步驟
-
-1. [x] `domain.TradeKey`／`SameTrade` 與共用測試表 — `backend/internal/domain/trade.go`、`frontend/src/lib/tradeKey.cases.json`
-2. [x] 前端孿生函式與測試 — `frontend/src/lib/tradeKey.ts`
-3. [x] 後端各比對點改用 `TradeKey` — 見上表
-4. [x] 前端各比對點改用 `tradeKey`／`sameTrade` — 見上表
-5. [x] 文件：README 功能、`docs/architecture.md`
-
-## 驗證方式
-
-- 測試：`domain` 表格測試（共用 JSON）；每個套用點至少一個「水電 vs 水電工程」測試（材料、請款時機、施工項目、缺失派工與通訊錄、上次工錢、通訊錄上次工錢、現金流、自備品進場日、通訊錄去重；前端師傅推薦、工錢、自備品、常用句、缺失分組、工種預算）。
-- 指令：`go test ./internal/domain/ ./internal/store/`、`go test ./internal/httpapi/ -run '...'`、`golangci-lint run ./...`、`npx vitest run <相關檔案>`、`npm run lint`、`npm run typecheck`、`npm run build && npm run size`。
 
 ## 風險
 

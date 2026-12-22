@@ -21,6 +21,3 @@
 ## 技術設計
 - `store.CaseMargin` 加 `estimatedCost`、`completed`；`estimatedCostByCase` 由 `estimatedCostByTrade` 加總。
 - 前端 `lib/expenses.ts` 新增 `caseMargins`、`estimatedCost`（用 `budgetByTrade` 加總）、`currentMarginLabel`、`withPercent`；`CaseMarginRows` 給支出分頁用，收支頁用 `CaseMarginSummary`。
-
-## 驗證方式
-- `case_margin_test.go`（報價＋已簽認變更單成本、未簽變更單不算、沒填成本為 0、驗收後 completed）；`expenses.test.ts`、`ExpensesTab.test.tsx`、`ReceivablesPage.test.tsx`；wf-verify 全套。

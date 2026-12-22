@@ -19,6 +19,3 @@
 ## 技術設計
 - 前端 `crewMessage(assignment, link, work, { withPay })`；`ShareActions` 新增 `extra` 插槽放勾選框。
 - `caseSummaryColumns` 加子查詢；分享進度（`share.go`）清成 0。
-
-## 驗證方式
-- `schedule.test.ts`、`ScheduleTab.test.tsx`、`attention.test.ts`；後端 `crew_overdue_report_test.go`（摘要計數、分享進度不外流）；wf-verify 全套。

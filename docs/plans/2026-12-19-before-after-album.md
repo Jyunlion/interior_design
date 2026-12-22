@@ -17,9 +17,6 @@
 - 每組一列：空間名稱、兩張縮圖並排；「上移」「下移」「修改」「刪除」（刪除要點第二次確認），按鈕高度 ≥ 44px。
 - 業主端每組一張卡：上方空間名稱，照片區預設並排兩張（360 寬各約 160 px），下面分段按鈕「施工前／並排／完工後」切換成單張大圖；點照片開全螢幕放大，可左右切換同一組的兩張。
 
-## 文件整理
-- `docs/architecture.md` 資料表數改為 54，列出 `before_after_pairs`。
-
 ## 假設（重大決策）
 - **放在「驗收」分頁**：前後對照是完工後的事，和驗收、點交放在一起；「工地」分頁已有四個分段，360 寬放不下第五個。
 - **業主端不等驗收完成，設計師加了第一組就顯示**：要不要給業主看完全由設計師決定（加了才有），驗收前先放幾組也能當進度亮點。
@@ -32,11 +29,6 @@
 - 資料表 `before_after_pairs (id, case_id, space, before_photo_id → photos ON DELETE CASCADE, after_photo_id → photos ON DELETE CASCADE, position, created_at, updated_at)`；刪案時先刪；自動納入全部備份，還原工具中文表名「完工前後對照」；整案匯出加 `beforeAfter`。
 - API（設計師）：`GET /api/cases/{id}/before-after` → `{pairs, photos:[{id, source, label, takenOn}]}`；`POST /api/cases/{id}/before-after`、`PUT /api/before-after/{id}`（`BeforeAfterPairInput{space, beforePhotoId, afterPhotoId}`）、`DELETE /api/before-after/{id}`、`PUT /api/cases/{id}/before-after/order`（`BeforeAfterOrderInput{pairIds}`，必須剛好是本案全部組）。
 - 進度連結 `progress.beforeAfter`：`[{id, space, beforePhotoId, afterPhotoId}]`；`sharePhotoVisible` 對進度連結多查一次「照片是否在本案對照組」。進度連結查詢預算 +1。
-
-## 驗證方式
-- `before_after_test.go`：建立驗證（空間、同一張、他案照片、收據照片、上限 30）、排序、修改、刪除、刪案、進度連結欄位與照片授權（配對前 404、配對後 200、其他連結仍 404）。
-- 洩漏掃描：乙師傅完工照片放進對照組後只有進度與同業連結看得到，另一張沒配對的完工照片進度連結仍 404；備份還原測試加一組對照。
-- 前端：`CaseBeforeAfter.test.tsx`、`BeforeAfterAlbum.test.tsx`、`lib/beforeAfter.test.ts`。
 
 ## 風險
 - 與平行分支同時改 `schema.sql`、`inputs.ts`、`index.css` 與查詢預算數字，合併時可能衝突，只追加在檔尾。

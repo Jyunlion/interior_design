@@ -23,12 +23,5 @@
 - 前端：`TomorrowReminders` 呼叫一次；沒連結時沿用 `POST /api/schedule/{id}/link`／`POST /api/cases/{id}/progress-link`；文字沿用 `crewMessage`、`appointmentMessage`。`UpcomingCrews`、`UpcomingAppointments` 改為只查今天。
 - 分頁紅點：`summary.openCrewRequests > 0` 時「工地」顯示紅點，`aria-label`「師傅要的東西 N 項待處理」。
 
-## 步驟
-1. [x] 後端 store／API 與測試 — `store/day_reminders.go`、`httpapi/day_reminders.go`
-2. [x] 前端區塊、首頁今天區塊調整、分頁紅點與測試 — `TomorrowReminders.tsx`、`lib/dayReminders.ts`、`CaseDetailPage.tsx`
-
-## 驗證方式
-- `day_reminders_test.go`（只列明天開始且未完工、封存案件不列、帶現有連結、未登入 401、日期錯 400）；前端元件與 lib 測試；wf-verify 全套。
-
 ## 風險
 - 已提醒只記在這台手機；換手機或清瀏覽資料會重來。

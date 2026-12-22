@@ -31,17 +31,6 @@
   - `POST /api/documents/{id}/review`（`{ focus }`）→ review；沒金鑰 503、檢查中 409、AI 失敗 502（額度用完、金鑰錯誤、忙線各有說明）
   - `POST /api/documents/{id}/review/todos`（`{ itemIds }`）→ review
 
-## 步驟
-1. [x] `drawingreview` 套件與測試
-2. [x] schema、store、API 與測試（含備份還原、個資遮蔽）
-3. [x] 前端與測試
-4. [x] 測試站與正式站部署帶入金鑰、範例圖準確度 workflow
-5. [x] 文件
-
-## 驗證方式
-- 後端、前端單元測試與手機寬度實際操作（假的 AI 回應）。
-- `drawing-eval.yml`：合併到 `develop` 且提示詞或範例有改時，用真的 API 跑範例圖，檢查預先埋的問題有沒有被找出來、有沒有亂報尺寸。
-
 ## 風險
 - 建議品質只用自製範例圖驗證過，真實圖面要由設計師試用回饋。
 - 額度用完時 API 會停，畫面會說明原因，其他功能不受影響。

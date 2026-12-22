@@ -24,7 +24,3 @@
 
 ## 技術
 - `lib/schedule.ts`：`crewPrefillLines`、`appendLines`；`SiteLogFormPage.tsx` 載入案件工作日曆並顯示按鈕。
-- 測試：`schedule.test.ts`、`SiteLogFormPage.test.tsx`。
-
-## 文件整理
-- README 功能一行補充。

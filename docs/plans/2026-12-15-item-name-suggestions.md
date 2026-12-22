@@ -21,6 +21,3 @@
 - `lib/catalogSuggestions.ts`：`catalogSuggestions(catalog, typed, trade)`。
 - `components/ItemNameField.tsx`：WAI-ARIA combobox（`role="combobox"`、`aria-expanded`、`aria-activedescendant`、`listbox`／`option`），清單在欄位下方佔版面而非浮層，不蓋住輸入欄；選項 `mousedown` 不搶焦點，每列至少 48px。
 - `LineItemsEditor` 保存已載入的項目庫，`fillFromCatalog` 更新該列。
-
-## 驗證方式
-- `catalogSuggestions.test.ts`（最短 2 字、工種優先、被包含、最多 5 筆）；`LineItemsEditor.test.tsx`（點選帶入全部欄位、搜尋結果、鍵盤選取、Escape、保留數量、選過不再跳出）；`e2e/item-suggestions.spec.ts`（手機尺寸變更單打部分名稱→點建議→單位、單價、工種、規格帶入）；wf-verify 全套。

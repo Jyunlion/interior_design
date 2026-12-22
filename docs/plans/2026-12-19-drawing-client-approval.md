@@ -18,9 +18,6 @@
 - 舊版連結：顯示「這是舊版，設計師已上傳新版」，未確認的舊版不能再簽。
 - 依 [docs/design.md](../design.md) 使用體驗：按鈕 ≥44px、單手操作、zh-TW 文案。
 
-## 文件整理
-- 無（本次依賴的 `docs/architecture.md` 分享連結與簽名段落內容正確）。
-
 ## 假設
 - 每一版（`case_documents.id`）最多一筆確認請求；同一版再次按「請業主確認」沿用同一連結。
 - 已被業主確認的版本不能刪除（它是憑據）；未確認的版本刪除時一併撤銷確認連結。
@@ -39,16 +36,6 @@
   - `GET /api/share/{token}/document`、`/signature` 支援新 kind。
 - 待您處理：`clientTodo` 新 kind `drawing`，來源為最新版、未確認、有有效連結的確認請求；列入 3 天等待提醒（`waitReminderKinds`）。
 - 案件資料下載：`documents[].approval` 自動帶出。
-
-## 步驟
-1. [x] schema、store（請求、確認、提醒、待確認清單、刪除規則）與測試 — `backend/internal/store/`
-2. [x] HTTP 路由、分享頁、待您處理、簽名圖、外洩掃描與備份還原測試 — `backend/internal/httpapi/`
-3. [x] 前端型別、API、文件分頁狀態與提醒、業主端確認頁、待您處理文字 — `frontend/src/`
-4. [x] README 功能、計畫索引
-
-## 驗證方式
-- 測試：`go test ./internal/httpapi/ -run 'DrawingApproval|ShareLeak|Backup'`、相關 vitest。
-- 指令：lint、typecheck、`npm run build && npm run size`。
 
 ## 風險
 - `documentColumns` 改為 JOIN，所有文件查詢都經過；以既有文件測試涵蓋。

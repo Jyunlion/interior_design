@@ -18,7 +18,3 @@
 - 工種不同時不自動帶入（工作範圍不同，工錢不能比），只提示「上次做泥作 NT$ X（…），工種不同沒帶入」。
 - 同工種的其他案件優先於同案件的不同工種；同案件只在同工種裡優先。
 - 名字比對用去頭尾空白後完全相同；沒有議定工錢的排程不算。
-
-## 驗證方式
-- `crew_repeat_pay_test.go`：優先順序、別名比對、明天提醒帶施工項目不含金額、師傅數變多時查詢數不變。
-- `ScheduleTab.test.tsx`（帶入、工種不同只提示、手改不覆蓋）、`crewPay.test.ts`、`dayReminders.test.ts`（8 項上限、不含 NT$）、`CaseCrewClaims.test.tsx` 與 `CrewsPage.test.tsx`（先寫失敗測試）。

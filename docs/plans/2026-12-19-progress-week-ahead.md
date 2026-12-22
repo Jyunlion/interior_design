@@ -26,7 +26,3 @@
 ## 隱私
 - `weekAhead` 只有日期、工種名稱、不施工原因；沒有師傅姓名、電話、備註、工錢。
 - 分享外洩掃描：進度連結必須有 `weekAhead`，並新增 `deniedKeys`（`crewName`、`sundayWork`、`agreedPay`、`dayRate`、`claimedPay`）不得出現。
-
-## 驗證方式
-- `share_week_ahead_test.go`：同工種去重、已完工與已結束的排程不列、全部結束或已驗收時為空；進度連結實際回傳（停工公告、行憲紀念日、週日也上工的木作、週日不上工的油漆、沒有安排）且不含師傅姓名、電話、備註、工錢。
-- `WeekAhead.test.tsx`：收合三天、展開七天、各種不施工文字、之後進場、沒有資料不顯示；`SharePage.test.tsx` 更新標題。

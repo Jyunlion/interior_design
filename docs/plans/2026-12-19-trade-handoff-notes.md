@@ -17,9 +17,6 @@
 - 設計師端：排程分頁該筆工班下方顯示「給下一個工種的話」，按「隱藏（資訊有誤）」後標「已隱藏，師傅看不到」，可「重新給下一個工種看」。
 - 版面依 `docs/design.md` 使用體驗：手機單手、按鈕 ≥44px，沿用 `notice`、`photo-grid`。
 
-## 文件整理
-- README 師傅連結「完工回報」一行補上交接留言。
-
 ## 假設
 - 「下一個工種」= 同案、已回報完工的工班 P 對工班 V：V 開始日 ≥ P 結束日，或與 P 重疊但開始得比 P 晚。所有符合的前面工種都顯示（不只最近一個），依 P 結束日由近到遠排序，最多 5 筆。
 - 留言日期用完工回報時間（台北日期）。
@@ -31,16 +28,6 @@
 - 分享：`shareCrew.handoff`（自己的留言）與 `previousHandoffs`（`trade`、`crewName`、`doneOn`、`note`、`photoIds`）；照片可見性：自己的交接照片，或同案且符合上面規則、未隱藏的前面工種的交接照片。
 - 設計師：`CrewAssignment.handoff`（`note`、`photoIds`、`hiddenAt`）；`PUT /api/schedule/{id}/handoff-hidden` `{hidden}`。
 - 7 天未掛載的分享上傳清理排除 `crew_handoff_assignment_id`。
-
-## 步驟
-1. [x] schema、store（`crew_schedule.go`、`photos.go`、`case_reads.go`、`share_upload_cleanup.go`）
-2. [x] httpapi：`crew_handoff.go`、`share.go`、`progress_docs.go`、`schedule.go`
-3. [x] 前端：`CrewDone.tsx`、`CrewHandoffs.tsx`、`CrewView.tsx`、`CrewHandoffReview.tsx`、`ScheduleTab.tsx`、`inputs.ts`、`types.ts`、`client.ts`
-4. [x] 測試與文件
-
-## 驗證方式
-- 測試：`crew_handoff_test.go`（同案後續可見、前面工種與別案看不到、排序、隱藏、寫入範圍與上限）、`share_leak_sweep_test.go`（丙師傅留言只在甲師傅連結與同業連結出現，別案留言任何連結都不出現）、`backup_restore_test.go`、`share_upload_cleanup_test.go`、`share_limit_test.go`；前端 `CrewHandoffs.test.tsx`、`CrewHandoffReview.test.tsx`、`SharePage.test.tsx`。
-- 指令：`go test ./internal/httpapi/ ./internal/store/`、`npx vitest run`、lint、typecheck、`npm run build && npm run size`。
 
 ## 風險
 - 同案很多工種時卡片變多：限 5 筆。

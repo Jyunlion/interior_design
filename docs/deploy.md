@@ -98,21 +98,7 @@ rm key.json
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。
 - 免費額度估算：壓縮後一個案件約 3～40 KB（簽名圖、LINE 對話占最多），50 個案件約 0.2～2 MB，30 份約 6～60 MB；Cloud Storage 免費層（US 區域）5 GB、每月 5,000 次寫入，每天 1 次寫入、1 次刪除遠低於額度。
-- 還沒設定 LINE 每日整理的排程時，在 Cloud Shell 執行（`JOB_TOKEN` 換成 GitHub secret 的值；Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）：
-
-  ```bash
-  export JOB_TOKEN=GitHub_secret_JOB_TOKEN的值
-  URL=$(gcloud run services describe interior-design --region us-central1 --format 'value(status.url)')
-  gcloud services enable cloudscheduler.googleapis.com
-  gcloud scheduler jobs create http daily-backup \
-    --location=us-central1 \
-    --schedule="0 3 * * *" --time-zone="Asia/Taipei" \
-    --uri="$URL/api/jobs/daily-backup" --http-method=POST \
-    --headers="X-Job-Token=$JOB_TOKEN" \
-    --attempt-deadline=300s
-  gcloud scheduler jobs run daily-backup --location=us-central1
-  ```
-
+- 還沒設定 LINE 每日整理的排程時，照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰），備份就會一起跑。只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。
 - 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
 

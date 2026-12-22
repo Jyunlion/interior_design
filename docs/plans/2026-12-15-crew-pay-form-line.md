@@ -15,8 +15,3 @@
 
 ## 假設（重大決策）
 - 產生連結仍要使用者明確按下，不自動產生（沿用 #267：師傅看得到進場資訊屬「傳給師傅」的動作）。
-
-## 驗證方式
-- `crew_pay_quick_edit_test.go`：編輯排程回應沒連結時 `shareToken` 為空、產生連結後帶出同一個 token、不存在的排程 404。
-- `crewPay.test.ts`：`agreedPayChanged`。
-- `ScheduleTab.test.tsx`：新增帶工錢→LINE 訊息→產生連結後訊息附連結；不填工錢不出現；編輯工錢沒動不出現、改動後附現有連結。
