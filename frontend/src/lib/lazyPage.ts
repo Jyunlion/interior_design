@@ -5,8 +5,8 @@ export const chunkReloadKey = 'chunk-reload-at'
 const reloadGuardMs = 30_000
 const idleFallbackMs = 2000
 
-type PageModule = { default: ComponentType }
-type PageImporter = () => Promise<PageModule>
+type PageModule<P> = { default: ComponentType<P> }
+type PageImporter<P> = () => Promise<PageModule<P>>
 
 function readReloadAt(): number {
   try {
@@ -33,21 +33,21 @@ export function reloadOnceAfterChunkError(now = Date.now()): boolean {
   return true
 }
 
-export function loadPage(importer: PageImporter): Promise<PageModule> {
+export function loadPage<P>(importer: PageImporter<P>): Promise<PageModule<P>> {
   return importer().catch((error: unknown) => {
     if (reloadOnceAfterChunkError()) {
-      return new Promise<PageModule>(() => {})
+      return new Promise<PageModule<P>>(() => {})
     }
     throw error
   })
 }
 
-function settledPage(page: PageModule): Promise<PageModule> {
-  return { then: (resolve: (loaded: PageModule) => void) => resolve(page) } as unknown as Promise<PageModule>
+function settledPage<P>(page: PageModule<P>): Promise<PageModule<P>> {
+  return { then: (resolve: (loaded: PageModule<P>) => void) => resolve(page) } as unknown as Promise<PageModule<P>>
 }
 
-export function lazyPage(importer: PageImporter) {
-  let loaded: PageModule | undefined
+export function lazyPage<P = object>(importer: PageImporter<P>) {
+  let loaded: PageModule<P> | undefined
   const importOnce = () =>
     importer().then((page) => {
       loaded = page

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
+import { lazyCaseTabs, ScheduleTab } from '../components/case/lazyTabs.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const caseData = {
@@ -453,5 +454,41 @@ describe('CaseDetailPage', () => {
     } else {
       expect(fold).toBeUndefined()
     }
+  })
+
+  it('starts loading the tab named in the link before the case data arrives', () => {
+    const preload = vi.spyOn(ScheduleTab, 'preload')
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    render(
+      <MemoryRouter initialEntries={['/cases/1?tab=schedule']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(preload).toHaveBeenCalledTimes(1)
+    preload.mockRestore()
+  })
+
+  it('switches to preloaded tabs without a loading flash', async () => {
+    await Promise.all(lazyCaseTabs.map((tab) => tab.preload()))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).endsWith('/api/cases/1')
+          ? Promise.resolve(new Response(JSON.stringify(caseData), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          : new Promise(() => {}),
+      ),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1?tab=payments']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('tab', { name: '驗收' }))
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(document.querySelector('.case-tab-panel')).not.toBeEmptyDOMElement()
   })
 })
