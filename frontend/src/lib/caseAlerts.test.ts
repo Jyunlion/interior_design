@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseClientTodo, CrewClaim, CrewRequest, Todo } from '../api/types.ts'
-import { caseSummaryAlerts, clientTodoAlerts, crewClaimAlerts, crewRequestAlerts, dueTodoAlerts, mergeCaseAlerts } from './caseAlertSources.ts'
+import { clientTodoAlerts, crewClaimAlerts, crewRequestAlerts, dueTodoAlerts, mergeCaseAlerts } from './caseAlertSources.ts'
+import { caseSummaryAlerts } from './caseSummaryAlerts.ts'
 import { alertTiming, sortCaseAlerts, splitCaseAlerts, type CaseAlert } from './caseAlerts.ts'
 
 const today = '2026-12-15'
@@ -76,8 +77,8 @@ describe('case alert sources', () => {
 
   it('keeps the overdue count from the case when the client list has no overdue payment', () => {
     const c = { id: 1, needsPermit: false, warranty: null, summary: { overduePaymentsCount: 2 } } as Case
-    expect(keys(mergeCaseAlerts(caseSummaryAlerts(c), []))).toEqual(['overduePayments'])
-    const [row] = mergeCaseAlerts(caseSummaryAlerts(c), clientTodoAlerts([clientTodo('payment', 1, { amount: 5, dueOn: '2026-12-01', overdue: true })]))
+    expect(keys(mergeCaseAlerts(caseSummaryAlerts(c), {}))).toEqual(['overduePayments'])
+    const [row] = mergeCaseAlerts(caseSummaryAlerts(c), { 'waiting-client': clientTodoAlerts([clientTodo('payment', 1, { amount: 5, dueOn: '2026-12-01', overdue: true })]) })
     expect(row.amount).toBe(5)
     expect(row.note).toBe('業主還沒開連結')
   })
@@ -116,7 +117,7 @@ describe('case alert sources', () => {
 
   it('lists each open crew request by the day it is needed and sums the claims waiting', () => {
     const requests = [{ id: 1, status: 'open', item: '矽利康', quantity: '2 支', neededOn: '2026-12-18', trade: '泥作', requester: '阿土' }, { id: 2, status: 'handled' }] as CrewRequest[]
-    expect(crewRequestAlerts(requests)).toMatchObject([{ key: 'crew-request-1', title: '矽利康（2 支）', note: '師傅要的東西・泥作 阿土', dueOn: '2026-12-18' }])
+    expect(crewRequestAlerts(requests, today)).toMatchObject([{ key: 'crew-request-1', title: '矽利康（2 支）', note: '師傅要的東西・泥作 阿土', dueOn: '2026-12-18' }])
     expect(crewClaimAlerts([{ amount: 6000 }, { amount: 4000 }] as CrewClaim[])).toMatchObject([{ title: '師傅請款 2 筆', amount: 10000, money: true }])
     expect(crewClaimAlerts([])).toEqual([])
   })
@@ -126,6 +127,6 @@ describe('case alert sources', () => {
       id: 1, needsPermit: true, permitStage: '', acceptedAt: null, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 5, status: 'expiring' },
       summary: { confirmedQuoteTotal: 1, overduePaymentsCount: 1, pendingTransferReports: 2, overpaymentDue: 5, changeOrderWarning: true, waitingCrewIssues: 1, crewChangeDrafts: [3], crewResultsToTell: [4] },
     } as unknown as Case
-    expect(keys(caseSummaryAlerts(c))).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'transfers', 'overduePayments', 'overpayment', 'permit', 'changeTotal', 'warranty'])
+    expect(keys(caseSummaryAlerts(c)).sort()).toEqual(['changeTotal', 'crewChangeDrafts', 'crewIssuesWaiting', 'crewResults', 'overduePayments', 'overpayment', 'permit', 'transfers', 'warranty'])
   })
 })

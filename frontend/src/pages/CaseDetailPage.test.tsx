@@ -323,7 +323,7 @@ describe('CaseDetailPage', () => {
     expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
   })
 
-  it('folds a busy case down to the most urgent alerts, never hiding money or a waiting crew, and opens the rest on demand', async () => {
+  it('folds a busy case down to the most urgent alerts, never hiding money, a waiting crew or what tomorrow’s crew needs, and opens the rest on demand', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') })
     const busy = {
       ...caseData,
@@ -363,14 +363,14 @@ describe('CaseDetailPage', () => {
         </MemoryRouter>,
       )
       const alerts = await screen.findByRole('region', { name: '這個案件要處理的事' })
-      const more = await within(alerts).findByRole('button', { name: /^還有 5 件/ })
+      const more = await within(alerts).findByRole('button', { name: /^還有 4 件/ })
       const titles = () => [...alerts.querySelectorAll('.case-alert__title')].map((title) => title.textContent)
-      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '等業主簽變更單', '請款逾期未付 1 筆', '業主已回報匯款，待確認', '溢收 NT$ 3,000 待退', '師傅請款 1 筆'])
+      expect(titles()).toEqual(['師傅停下來等你回覆 1 件', '等業主簽變更單', '請款逾期未付 1 筆', 'PVC 管（20 支）', '業主已回報匯款，待確認', '溢收 NT$ 3,000 待退', '師傅請款 1 筆'])
       expect(screen.queryByRole('region', { name: '師傅要的東西' })).toBeNull()
 
       fireEvent.click(more)
       expect(titles()).toHaveLength(11)
-      expect(titles().slice(6)).toEqual(['問磁磚', 'PVC 管（20 支）', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'].map((title, index) => (index === 0 ? `待辦：${title}` : title)))
+      expect(titles().slice(7)).toEqual(['問磁磚', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'].map((title, index) => (index === 0 ? `待辦：${title}` : title)))
 
       fireEvent.click(within(alerts).getByRole('button', { name: /^PVC 管/ }))
       const requests = screen.getByRole('region', { name: '師傅要的東西' })

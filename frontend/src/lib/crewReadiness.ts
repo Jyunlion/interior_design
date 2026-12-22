@@ -34,8 +34,16 @@ export function nothingMissingText(caseData: ReadyCase, assignments: ReadyCrew[]
 }
 
 export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), remindedElsewhere: ReadonlySet<number> = new Set()): CrewReadiness[] {
+  return listedReadiness(summary, (crew) => !remindedElsewhere.has(crew.assignmentId) && crew.startsOn > addDays(today, 1) && crew.startsOn <= addDays(today, followUpDays))
+}
+
+export function casePageReadiness(summary: CaseSummary, today: string): CrewReadiness[] {
+  return listedReadiness(summary, (crew) => crew.startsOn > today && crew.startsOn <= addDays(today, followUpDays)).filter((crew) => startsSoon(crew.startsOn, today))
+}
+
+function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadiness) => boolean): CrewReadiness[] {
   const unreported = new Set((summary.delayRisks ?? []).filter((risk) => risk.kind === 'unreported').map((risk) => risk.assignmentId))
-  function shownOnHome(crew: CrewReadiness, gap: ReadinessGap): boolean {
+  function listed(crew: CrewReadiness, gap: ReadinessGap): boolean {
     switch (gap.kind) {
       case 'issue':
       case 'drawing_update':
@@ -43,13 +51,13 @@ export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), rem
       case 'unreported':
         return !unreported.has(gap.id)
       case 'crew':
-        return Boolean(gap.sent) && !remindedElsewhere.has(crew.assignmentId) && crew.startsOn > addDays(today, 1) && crew.startsOn <= addDays(today, followUpDays)
+        return Boolean(gap.sent) && asksToConfirm(crew)
       default:
         return true
     }
   }
   return (summary.crewReadiness ?? [])
-    .map((crew) => ({ ...crew, gaps: crew.gaps.filter((gap) => shownOnHome(crew, gap)) }))
+    .map((crew) => ({ ...crew, gaps: crew.gaps.filter((gap) => listed(crew, gap)) }))
     .filter((crew) => crew.gaps.length > 0)
 }
 
