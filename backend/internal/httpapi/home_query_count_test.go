@@ -23,6 +23,8 @@ func (tc *testClient) busyHomeCase(name string) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID),
 		store.CrewAssignmentInput{Trade: "水電", CrewName: name + "師傅", StartsOn: "2026-12-02", EndsOn: "2026-12-03"}, http.StatusCreated, &crew)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crew.ID), nil, http.StatusOK, nil)
+	demolition := tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", CrewName: name + "拆除", StartsOn: "2026-11-28", EndsOn: "2026-11-29"}))
+	tc.do(http.MethodPost, "/api/share/"+demolition+"/done", map[string]any{"name": name + "拆除", "photoIds": []int64{}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID),
 		store.AppointmentInput{StartsOn: "2026-12-02", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, nil)

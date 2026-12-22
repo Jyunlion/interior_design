@@ -196,6 +196,23 @@ func (list clientList[I, L]) link(ctx context.Context, s *Store, caseID int64) (
 	return link, notFoundIfNoRows(err)
 }
 
+func (list clientList[I, L]) reads(s *Store, caseID int64, link *ListLink, items *[]I, confirmations *[]ListConfirmation[L]) []func(context.Context) error {
+	return []func(context.Context) error{
+		func(ctx context.Context) (err error) {
+			*link, err = list.link(ctx, s, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			*items, err = list.queryItems(ctx, s.db, `case_id = ?`, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			*confirmations, err = list.queryConfirmations(ctx, s.db, `case_id = ? ORDER BY version DESC`, caseID)
+			return err
+		},
+	}
+}
+
 func latestConfirmation[L any](newestFirst []ListConfirmation[L]) *ListConfirmation[L] {
 	if len(newestFirst) == 0 {
 		return nil

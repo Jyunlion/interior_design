@@ -149,28 +149,27 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 }
 
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
-	link, err := outletList.link(ctx, s, caseID)
+	var list OutletList
+	var fromNeeds []string
+	err := s.Together(ctx, append(outletList.reads(s, caseID, &list.ListLink, &list.Outlets, &list.Confirmations),
+		func(ctx context.Context) (err error) {
+			list.Rooms, err = s.measuredRooms(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			fromNeeds, err = s.distinctNames(ctx, `SELECT space FROM client_needs WHERE case_id = ? AND space <> ? ORDER BY id`, caseID, wholeHomeSpace)
+			return err
+		})...)
 	if err != nil {
 		return OutletList{}, err
 	}
-	list := OutletList{ListLink: link}
-	if list.Outlets, err = outletList.queryItems(ctx, s.db, `case_id = ?`, caseID); err != nil {
-		return OutletList{}, err
-	}
-	if list.Confirmations, err = outletList.queryConfirmations(ctx, s.db, `case_id = ? ORDER BY version DESC`, caseID); err != nil {
-		return OutletList{}, err
-	}
 	list.Awaiting = clientListState[Outlet, OutletLine]{items: list.Outlets, confirmed: latestConfirmation(list.Confirmations)}.awaiting()
-	if list.Rooms, err = s.measuredRooms(ctx, caseID); err != nil {
-		return OutletList{}, err
-	}
-	fromNeeds, err := s.distinctNames(ctx, `SELECT space FROM client_needs WHERE case_id = ? AND space <> ? ORDER BY id`, caseID, wholeHomeSpace)
 	for _, space := range fromNeeds {
 		if !slices.Contains(list.Rooms, space) {
 			list.Rooms = append(list.Rooms, space)
 		}
 	}
-	return list, err
+	return list, nil
 }
 
 func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]OutletSource, error) {

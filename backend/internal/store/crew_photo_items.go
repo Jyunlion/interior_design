@@ -61,7 +61,7 @@ func photosWaitingOf(caseID string) string {
 		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', pa.starts_on, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names) ORDER BY pa.starts_on, pa.id)
 			FROM crew_assignments pa JOIN (
 				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names FROM crew_photo_items i
-				WHERE i.case_id = ` + caseID + ` AND i.waived_at IS NULL AND NOT EXISTS (SELECT 1 FROM photos ip WHERE ip.crew_photo_item_id = i.id)
+				WHERE i.case_id = ` + caseID + ` AND i.waived_at IS NULL AND (SELECT ip.id FROM photos ip WHERE ip.crew_photo_item_id = i.id LIMIT 1) IS NULL
 				GROUP BY i.crew_assignment_id) missing ON missing.crew_assignment_id = pa.id)`
 }
 

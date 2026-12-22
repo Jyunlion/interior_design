@@ -222,8 +222,12 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-link-priority](2026-12-22-crew-link-priority.md) | 師傅連結依階段排序，第一屏只留現在要做的事 | #458、#461 |
 | [rough-estimate](2026-12-22-rough-estimate.md) | 畫圖前的工程概算範圍，之後對照正式報價 | #456、#465 |
 | [stale-page-confirm](2026-12-22-stale-page-confirm.md) | 按下同意的一定是螢幕上看到的內容 | #460 |
-| [client-needs-list](2026-12-22-client-needs-list.md) | 需求清單：依空間整理、業主確認、逐項核對 | #462 |
+| [client-needs-list](2026-12-22-client-needs-list.md) | 需求清單：依空間整理、業主確認、逐項核對 | #462、#473 |
 | [crew-date-change](2026-12-22-crew-date-change.md) | 改日期後師傅看得到原本與新的日期，完工後隨時能請款 | #466 |
 | [switch-outlet-list](2026-12-22-switch-outlet-list.md) | 開關插座表：依空間列出、業主確認、水電照著做 | #469 |
 | [trade-work-standards](2026-12-22-trade-work-standards.md) | 各工種施工要求存一次，排程帶入，師傅連結逐條看 | #470 |
 | [client-decision-dates](2026-12-22-client-decision-dates.md) | 業主看得到每項選材哪天前要決定，跟著排程走，設計師可改 | #472 |
+| [outlets-to-quote](2026-12-22-outlets-to-quote.md) | 開關插座數量帶進草稿報價、表改了提醒、搜尋開關插座與需求清單 | #473 |
+| [crew-content-changes](2026-12-22-crew-content-changes.md) | 師傅看過後改了施工要求、交代或開關插座，兩邊都看得到改了哪裡 | #474 |
+| [quote-by-space](2026-12-22-quote-by-space.md) | 報價項目可標空間，業主切換依工種或依空間看小計 | #475 |
+| [designer-pages-after-new-lists](2026-12-22-designer-pages-after-new-lists.md) | 新增多張清單後首頁與案件分頁仍然快，清單備註有筆數上限 | #476 |

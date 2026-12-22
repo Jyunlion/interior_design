@@ -229,6 +229,13 @@ func (s *Store) queryCrewAssignments(ctx context.Context, where string, args ...
 	return assignments, nil
 }
 
+func (s *Store) AssignmentsOfCases(ctx context.Context, caseIDs []int64) ([]CrewAssignment, error) {
+	if len(caseIDs) == 0 {
+		return nil, nil
+	}
+	return s.queryCrewAssignments(ctx, `a.case_id = ANY(?)`, caseIDs)
+}
+
 func (s *Store) ListCaseSchedule(ctx context.Context, caseID int64) ([]CrewAssignment, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err

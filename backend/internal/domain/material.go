@@ -17,11 +17,17 @@ func materialText(text string) string {
 	return materialSigns.Replace(strings.ToLower(compact))
 }
 
-func SameMaterial(name, spec, item, itemSpec string) bool {
-	material, chosen := materialText(name+spec), materialText(itemSpec)
-	if material == materialText(item+itemSpec) || material == chosen {
+type MaterialText struct {
+	name, spec, both string
+}
+
+func NewMaterialText(name, spec string) MaterialText {
+	return MaterialText{name: materialText(name), spec: materialText(spec), both: materialText(name + spec)}
+}
+
+func (material MaterialText) SameAs(chosen MaterialText) bool {
+	if material.both == chosen.both || material.both == chosen.spec {
 		return true
 	}
-	ownSpec := materialText(spec)
-	return ownSpec != "" && ownSpec == chosen && strings.Contains(ownSpec, materialText(name))
+	return material.spec != "" && material.spec == chosen.spec && strings.Contains(material.spec, material.name)
 }

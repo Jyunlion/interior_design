@@ -25,7 +25,7 @@ func TestMaterialKeyIgnoresTypingDifferences(t *testing.T) {
 	}
 }
 
-func TestSameMaterialFindsTheLibraryItemBehindASelection(t *testing.T) {
+func TestMaterialTextFindsTheLibraryItemBehindASelection(t *testing.T) {
 	cases := []struct {
 		name, spec, item, itemSpec string
 		want                       bool
@@ -38,8 +38,8 @@ func TestSameMaterialFindsTheLibraryItemBehindASelection(t *testing.T) {
 		{"地磚", "冠軍 60x60", "地磚", "冠軍 30x60", false},
 	}
 	for _, tc := range cases {
-		if got := SameMaterial(tc.name, tc.spec, tc.item, tc.itemSpec); got != tc.want {
-			t.Errorf("SameMaterial(%q, %q, %q, %q) = %v", tc.name, tc.spec, tc.item, tc.itemSpec, got)
+		if got := NewMaterialText(tc.name, tc.spec).SameAs(NewMaterialText(tc.item, tc.itemSpec)); got != tc.want {
+			t.Errorf("%q %q same as %q %q = %v", tc.name, tc.spec, tc.item, tc.itemSpec, got)
 		}
 	}
 }

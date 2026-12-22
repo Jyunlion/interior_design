@@ -84,6 +84,17 @@ type unorderedMaterial struct {
 	Trade    string `json:"trade"`
 	Vendor   string `json:"vendor"`
 	LeadDays int    `json:"leadDays"`
+
+	text domain.MaterialText
+}
+
+func (m *unorderedMaterial) UnmarshalJSON(raw []byte) error {
+	type plain unorderedMaterial
+	if err := json.Unmarshal(raw, (*plain)(m)); err != nil {
+		return err
+	}
+	m.text = domain.NewMaterialText(m.Name, m.Spec)
+	return nil
 }
 
 type caseCrewStart struct {
@@ -164,9 +175,8 @@ func (work orderingWork) firstStart(caseID int64, trade string) string {
 func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder {
 	order := SelectionToOrder{SelectionID: selection.ID, Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade,
 		PriceUnsigned: selection.PriceUnsigned, PreviouslyItem: selection.PreviouslyItem}
-	if i := slices.IndexFunc(work.Materials, func(m unorderedMaterial) bool {
-		return materialOfSelection(m.Name, m.Spec, selection.Item, selection.Spec)
-	}); i >= 0 {
+	chosen := selectedMaterialText(selection.Item, selection.Spec)
+	if i := slices.IndexFunc(work.Materials, func(m unorderedMaterial) bool { return m.text.SameAs(chosen) }); i >= 0 {
 		material := work.Materials[i]
 		order.Vendor, order.LeadDays = material.Vendor, material.LeadDays
 		if order.Trade == "" {
@@ -179,10 +189,14 @@ func (work orderingWork) toOrder(selection unorderedSelection) SelectionToOrder 
 }
 
 func materialOfSelection(name, spec, item, itemSpec string) bool {
-	if itemSpec == sameAsProposalPhoto {
-		itemSpec = ""
+	return domain.NewMaterialText(name, spec).SameAs(selectedMaterialText(item, itemSpec))
+}
+
+func selectedMaterialText(item, spec string) domain.MaterialText {
+	if spec == sameAsProposalPhoto {
+		spec = ""
 	}
-	return domain.SameMaterial(name, spec, item, itemSpec)
+	return domain.NewMaterialText(item, spec)
 }
 
 func sortByOrderDay(orders []SelectionToOrder) {

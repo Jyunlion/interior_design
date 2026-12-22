@@ -217,3 +217,60 @@ func TestSeededDesignDocumentsWaitOnActiveCasesAndAreAnsweredOnArchivedOnes(t *t
 		t.Fatalf("seeded %d materials, error %v", len(materials), err)
 	}
 }
+
+func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	dataStore.SetClock(func() time.Time { return time.Date(2026, 12, 15, 4, 0, 0, 0, time.UTC) })
+	cases, err := dataStore.ListCases(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	movedDates, drawingUpdates, contentChanges := 0, 0, 0
+	for _, c := range cases {
+		needs, err := dataStore.CaseNeeds(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outlets, err := dataStore.CaseOutlets(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(needs.Needs) != 20 || !needs.Awaiting || len(needs.Confirmations) != 2 || needs.ShareToken == "" {
+			t.Errorf("case %d needs: %d lines, awaiting %v, %d confirmations", c.ID, len(needs.Needs), needs.Awaiting, len(needs.Confirmations))
+		}
+		if len(outlets.Outlets) != 40 || !outlets.Awaiting || len(outlets.Confirmations) != 2 || outlets.ShareToken == "" {
+			t.Errorf("case %d outlets: %d lines, awaiting %v, %d confirmations", c.ID, len(outlets.Outlets), outlets.Awaiting, len(outlets.Confirmations))
+		}
+		selections, err := dataStore.ListSelections(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(store.OpenDecisions(selections)) == 0 {
+			t.Errorf("case %d has no selection with a decision date", c.ID)
+		}
+		schedule, err := dataStore.ListCaseSchedule(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, assignment := range schedule {
+			if len(assignment.Standards) != 3 {
+				t.Fatalf("case %d assignment %d has %d work standards", c.ID, assignment.ID, len(assignment.Standards))
+			}
+			if assignment.DateChange != nil {
+				movedDates++
+			}
+			if assignment.ContentChange != nil {
+				contentChanges++
+			}
+		}
+		statuses, err := dataStore.CrewDrawingStatuses(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		drawingUpdates += len(statuses)
+	}
+	if len(cases) == 0 || movedDates == 0 || drawingUpdates == 0 || contentChanges == 0 {
+		t.Fatalf("%d active cases, %d moved dates, %d drawing updates, %d content changes", len(cases), movedDates, drawingUpdates, contentChanges)
+	}
+}

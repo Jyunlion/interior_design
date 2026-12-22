@@ -365,6 +365,78 @@ var seedStatements = []string{
 	 SELECT md5('drawing-' || a.document_id), d.case_id, 'drawing_approval', a.document_id, a.requested_at
 	 FROM document_approvals a JOIN case_documents d ON d.id = a.document_id`,
 
+	`UPDATE case_documents d SET needs_crew_check = TRUE, note = '插座位置調整', revision_trades = d.trades
+	 FROM cases c WHERE c.id = d.case_id AND c.archived_at IS NULL AND d.version = 2 AND d.category = 'drawing'`,
+
+	`UPDATE share_links SET first_opened_at = created_at, last_opened_at = created_at, open_count = 1 WHERE kind = 'crew' AND target_id % 2 = 0`,
+
+	`INSERT INTO crew_drawing_views (case_id, document_id, crew_assignment_id, trade, crew_name, viewed_at, viewed_by)
+	 SELECT d.case_id, d.id, a.id, a.trade, a.crew_name, :now, a.crew_name
+	 FROM case_documents d JOIN crew_assignments a ON a.case_id = d.case_id WHERE d.needs_crew_check AND a.id % 3 = 0`,
+
+	`UPDATE materials SET lead_days = 7 + id % 30, name = CASE WHEN id <= 5 THEN '壁磚 ' || id ELSE name END, spec = CASE WHEN id <= 5 THEN '款式 ' || id ELSE spec END`,
+
+	`UPDATE material_selections s SET decide_by_set = CASE WHEN s.id % 5 = 0 THEN to_char(:day::date + 7, 'YYYY-MM-DD') END, decide_seen_on = to_char(:day::date + 3, 'YYYY-MM-DD')
+	 WHERE s.status = 'draft'`,
+
+	`INSERT INTO selection_take_backs (case_id, selection_id, location, item, answer, spec, client_comment, answered_at, answered_by, taken_back_at, taken_back_by)
+	 SELECT s.case_id, s.id, s.location, s.item, 'confirmed', s.spec, '想再看一次', :now, '業主', :now, '業主'
+	 FROM material_selections s WHERE s.status = 'draft' AND s.id % 5 = 0`,
+
+	`INSERT INTO studio_work_standards (id, lists, updated_at)
+	 SELECT 1, json_agg(json_build_object('trade', trade, 'lines', json_build_array('完成面先做保護', '尺寸有疑問先問設計師', '每天收工前清理')))::text, :now FROM unnest(` + tradeList + `) trade`,
+
+	`UPDATE crew_assignments SET work_standards = '["完成面先做保護","尺寸有疑問先問設計師","每天收工前清理"]',
+	        known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE, dates_seen_at = confirmed_at`,
+
+	`UPDATE crew_assignments SET known_starts_on = to_char(starts_on::date - 2, 'YYYY-MM-DD'), known_ends_on = to_char(ends_on::date - 2, 'YYYY-MM-DD'),
+	        dates_changed_at = :now, dates_seen_at = NULL, confirmed_at = NULL, confirmed_by = '' WHERE done_at IS NULL AND id % 2 = 0`,
+
+	`INSERT INTO crew_photo_items (case_id, crew_assignment_id, position, name, created_at)
+	 SELECT a.case_id, a.id, i - 1, '封板前管線 ' || i, a.created_at FROM crew_assignments a CROSS JOIN generate_series(1, 4) i WHERE a.trade IN ('水電', '泥作')`,
+
+	`INSERT INTO photos (case_id, file_name, content_type, crew_photo_item_id, link_upload, created_at)
+	 SELECT i.case_id, 'photo-item-' || i.id || '.jpg', 'image/jpeg', i.id, true, i.created_at FROM crew_photo_items i WHERE i.id % 4 <> 0`,
+
+	`UPDATE case_expenses e SET expected_pay_on = to_char(:day::date - 3 + (e.id % 14)::int, 'YYYY-MM-DD') WHERE e.paid = 0 AND e.id % 2 = 0`,
+
+	`INSERT INTO client_needs (case_id, space, text, priority, client_note, added_by_client, status, skip_reason, needs_review, created_at)
+	 SELECT c.id, (ARRAY['客廳','主臥','廚房','全室'])[i % 4 + 1], '需求 ' || i || '：收納要夠', (ARRAY['must','want','budget'])[i % 3 + 1],
+	        CASE WHEN i % 6 = 0 THEN '最好靠近門口' ELSE '' END, i > 18, (ARRAY['open','planned','skipped'])[i % 3 + 1], CASE WHEN i % 3 = 2 THEN '超出預算' ELSE '' END,
+	        i > 18 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 20) i ORDER BY c.id, i`,
+
+	`INSERT INTO client_need_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT n.case_id, v, json_agg(json_build_object('id', n.id, 'space', n.space, 'text', n.text, 'priority', n.priority, 'note', n.client_note,
+	        'addedByClient', n.added_by_client, 'skipReason', n.skip_reason) ORDER BY n.id)::text, c.created_at, c.client_name
+	 FROM client_needs n JOIN cases c ON c.id = n.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR n.id % 20 < 15
+	 GROUP BY n.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_need_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['客廳','主臥','廚房','次臥'])[i % 4 + 1], (ARRAY['雙插','單切開關','網路'])[i % 3 + 1], i % 3 + 1, CASE WHEN i % 5 <> 0 THEN 30 + i END, '用途 ' || i, '',
+	        CASE WHEN i % 10 = 0 THEN '再高一點' ELSE '' END, i > 38, i > 38 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 40) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_outlet_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT o.case_id, v, json_agg(json_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity, 'heightCm', o.height_cm, 'purpose', o.purpose,
+	        'note', o.note, 'clientNote', o.client_note, 'addedByClient', o.added_by_client) ORDER BY o.id)::text, c.created_at, c.client_name
+	 FROM case_outlets o JOIN cases c ON c.id = o.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR o.id % 40 < 35
+	 GROUP BY o.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_outlet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
+	 SELECT id, case_id, content, content FROM (
+	        SELECT a.id, a.case_id, jsonb_build_object('note', a.note, 'standards', '["完成面先做保護"]'::jsonb, 'outlets', CASE WHEN a.trade = '水電' THEN
+	               (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', 1, 'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id)
+	                FROM case_outlets o WHERE o.case_id = a.case_id) ELSE '[]'::jsonb END)::text AS content
+	        FROM crew_assignments a) seen`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets']) kind`,
+
 	`UPDATE share_links SET sent_at = created_at WHERE target_id % 10 <> 0`,
 
 	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
