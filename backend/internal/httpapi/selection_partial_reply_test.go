@@ -48,7 +48,7 @@ func TestClientAnswersSomeSelectionsAndLeavesTheRestWaiting(t *testing.T) {
 	}
 	assertCrewSelections(t, sc.crewSelections(crewLink), []shareCrewSelection{
 		{Location: "客浴", Item: "壁磚", PhotoIDs: []int64{}, Waiting: true},
-		{Location: "客廳", Item: "地板", Spec: "超耐磨", PhotoIDs: []int64{}},
+		{Location: "客廳", Item: "地板", Spec: "超耐磨", PhotoIDs: []int64{}, PriceUnsigned: true},
 	})
 	todo := todoOfKind(t, sc.designerTodos(sc.caseID), todoSelections)
 	if todo.Count != 1 || todo.Since == nil || !todo.Since.Equal(repliedAt) || todo.LastRemindedAt != nil || todo.RemindCount != 0 {
