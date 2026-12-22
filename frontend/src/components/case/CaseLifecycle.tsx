@@ -53,6 +53,7 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
   return (
     <section className="stack case-lifecycle">
       <ErrorText message={error} />
+      {caseData.archiveReason && <p>暫不進行的原因：{caseData.archiveReason}</p>}
       <div className="button-row">
         <button type="button" className="button button--secondary" disabled={busy} onClick={restore}>
           還原案件

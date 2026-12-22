@@ -88,11 +88,7 @@ func (a *api) writeEventFile(w http.ResponseWriter, filename string, event ical.
 }
 
 func shareURL(r *http.Request, token string) string {
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host + "/s/" + token
+	return requestOrigin(r) + sharePathPrefix + token
 }
 
 func crewVisitEvent(assignment store.CrewAssignment, link string) ical.Event {

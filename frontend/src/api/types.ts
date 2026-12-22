@@ -75,6 +75,8 @@ export type CaseSummary = {
   overdueClientTodos?: number
   clientRemindsDue?: number
   openClientRequests?: number
+  openQuoteQuestions?: number
+  openAgreementQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number
@@ -96,6 +98,7 @@ export type CaseSummary = {
   refundedTotal?: number
   overpaymentDue?: number
   drawingRemindsDue?: number
+  drawingRemindsBlocking?: number
   selectionRemindsDue?: number
   feedbackDue?: number
   invoiceReady?: number
@@ -143,6 +146,7 @@ export type Case = CaseInput & {
   createdAt: string
   updatedAt: string
   archivedAt: string | null
+  archiveReason?: string
   acceptedAt: string | null
   acceptedBy: string
   acceptanceSigned: boolean
@@ -586,7 +590,10 @@ export type CaseDocument = {
   createdAt: string
   latest: boolean
   approval?: DocumentApproval | null
+  trades?: string[]
 }
+
+export type DocumentTradesInput = { trades: string[] }
 
 export type DocumentApproval = {
   requestedAt: string
@@ -636,6 +643,7 @@ export type DocumentUpload = {
   note: string
   groupId?: number
   clientVisible: boolean
+  trades?: string[]
 }
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement'
@@ -1948,7 +1956,7 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount }
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount; drawings?: string[] }
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
@@ -2082,7 +2090,69 @@ export type ClientIntake = ClientIntakeAnswers & {
   openCount: number
   lastRemindedAt: string | null
   remindCount: number
+  pausedAt?: string | null
+  pauseReason?: string
 }
+
+export type LeadStep =
+  | 'intake_waiting'
+  | 'intake_submitted'
+  | 'case_created'
+  | 'measured'
+  | 'agreement_sent'
+  | 'agreement_signed'
+  | 'proposal_sent'
+  | 'proposal_chosen'
+  | 'quote_sent'
+
+export type LeadActionKind =
+  | 'send_intake'
+  | 'remind_intake'
+  | 'create_case'
+  | 'measure'
+  | 'start_agreement'
+  | 'edit_agreement'
+  | 'open_agreement'
+  | 'start_proposal'
+  | 'edit_proposal'
+  | 'open_proposal'
+  | 'start_quote'
+  | 'edit_quote'
+  | 'open_quote'
+  | 'remind_client'
+  | 'answer_client'
+
+export type LeadKind = 'intake' | 'case'
+
+export type Lead = {
+  kind: LeadKind
+  id: number
+  name: string
+  clientName?: string
+  token?: string
+  step: LeadStep
+  waitingFor: 'client' | 'designer'
+  idleDays: number
+  stale: boolean
+  expired?: boolean
+  budget?: number
+  budgetText?: string
+  action: { kind: LeadActionKind; targetId?: number }
+  reminder?: CaseClientTodo
+  lastRemindedAt?: string
+  remindCount?: number
+  nextAppointment?: { startsOn: string; startsAt: string; title: string }
+}
+
+export type PausedLead = { kind: LeadKind; id: number; name: string; reason: string; pausedAt: string }
+
+export type LeadYear = { came: number; design: number; construction: number }
+
+export type LeadBoard = { leads: Lead[]; paused: PausedLead[]; year: LeadYear }
+
+export type StaleLead = { kind: LeadKind; id: number; name: string }
+
+export type LeadPauseInput = { reason: string }
 
 export type ClientIntakeForm = ClientIntakeAnswers & {
   label: string

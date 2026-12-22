@@ -77,6 +77,7 @@ type upcomingDrawing struct {
 	ID      int64  `json:"id"`
 	Title   string `json:"title"`
 	Version int64  `json:"version"`
+	Trades  string `json:"trades"`
 }
 
 type upcomingIssue struct {
@@ -100,7 +101,7 @@ const upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL),
-		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version) ORDER BY da.requested_at, d.id)
+		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
 			WHERE d.case_id = cases.id AND da.confirmed_at IS NULL
 				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
@@ -136,6 +137,7 @@ func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder],
 		orders := openOrders[cases[i].ID]
 		cases[i].Summary.CrewReadiness = crewReadiness(*cases[i].upcoming, orders, today)
 		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(cases[i].Summary.CrewReadiness, orders)
+		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(cases[i].Summary.CrewReadiness, cases[i].Summary.DrawingRemindsDueIDs)
 	}
 }
 
@@ -149,7 +151,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, today string) []Cr
 		gaps := []ReadinessGap{}
 		gaps = append(gaps, selectionGaps(crew, work)...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
-		gaps = append(gaps, drawingGaps(work.Drawings)...)
+		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, precedingTradeGaps(crew, work.Crews, today)...)
 		gaps = append(gaps, issueGaps(crew, work.Issues)...)
 		if !crew.Confirmed {
@@ -202,9 +204,12 @@ func materialMayMissCrew(expectedOn, startsOn, today string) bool {
 	return expectedOn < today || expectedOn > startsOn || startsOn <= shiftDate(today, materialDueBeforeCrewDays)
 }
 
-func drawingGaps(drawings []upcomingDrawing) []ReadinessGap {
+func drawingGaps(crew upcomingWorkCrew, drawings []upcomingDrawing) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, drawing := range drawings {
+		if drawing.Trades != "" && !taggedForTrade(splitLines(drawing.Trades), crew.Trade) {
+			continue
+		}
 		gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version)}})
 	}
 	return gaps
@@ -237,15 +242,31 @@ func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 	return gaps
 }
 
-func countBlockingWarnings(readiness []CrewReadiness, orders []MaterialOrder) int {
-	blocking := map[int64]bool{}
+func gapIDs(readiness []CrewReadiness, kind ReadinessGapKind) map[int64]bool {
+	ids := map[int64]bool{}
 	for _, crew := range readiness {
 		for _, gap := range crew.Gaps {
-			if gap.Kind == GapMaterial {
-				blocking[gap.ID] = true
+			if gap.Kind == kind {
+				ids[gap.ID] = true
 			}
 		}
 	}
+	return ids
+}
+
+func countBlockingDrawings(readiness []CrewReadiness, due []int64) int {
+	blocking := gapIDs(readiness, GapDrawing)
+	count := 0
+	for _, id := range due {
+		if blocking[id] {
+			count++
+		}
+	}
+	return count
+}
+
+func countBlockingWarnings(readiness []CrewReadiness, orders []MaterialOrder) int {
+	blocking := gapIDs(readiness, GapMaterial)
 	count := 0
 	for _, order := range orders {
 		if blocking[order.ID] && len(order.Warnings) > 0 {

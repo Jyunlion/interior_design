@@ -1,4 +1,4 @@
-import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SelectionTradeInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
+import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, DocumentTradesInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SelectionTradeInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
 import type { ClientErrorInput } from './types.ts'
 import type { ClientRequestInput, ClientRequestReplyInput } from './types.ts'
 import type { QuoteBundleInput, QuoteBundleNameInput } from './types.ts'
@@ -20,6 +20,7 @@ export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: 
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true })
 export const selectionTradeInput = only<SelectionTradeInput>({ trade: true })
+export const documentTradesInput = only<DocumentTradesInput>({ trades: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true, invoiceNo: true })
 export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
@@ -82,6 +83,8 @@ export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: tr
 const intakeLifestyle = only<IntakeLifestyle>({ adults: true, children: true, elders: true, pets: true, cooking: true, storage: true, keepItems: true, keepNote: true, stylesLiked: true, stylesDisliked: true, styleNote: true })
 const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, budgetText: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
 export const clientIntakeInput = (input: ClientIntakeInput) => clientIntakeFields({ ...input, lifestyle: intakeLifestyle(input.lifestyle) })
+import type { LeadPauseInput } from './types.ts'
+export const leadPauseInput = only<LeadPauseInput>({ reason: true })
 import type { ExtraRevisionInput, ValidUntilInput } from './types.ts'
 export const validUntilInput = only<ValidUntilInput>({ validUntil: true })
 export const extraRevisionInput = only<ExtraRevisionInput>({ number: true })

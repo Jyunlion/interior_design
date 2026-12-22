@@ -35,18 +35,19 @@ type gzipEntry struct {
 
 type staticSite struct {
 	root       *os.Root
+	shareMetas shareMetaLookup
 	mu         sync.Mutex
 	gzipped    map[string]gzipEntry
 	shareIndex shareIndexEntry
 }
 
-func spaHandler(dir string) http.Handler {
+func spaHandler(dir string, shareMetas shareMetaLookup) http.Handler {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		slog.Error("open static dir", "dir", dir, "error", err)
 		return http.NotFoundHandler()
 	}
-	return &staticSite{root: root, gzipped: map[string]gzipEntry{}}
+	return &staticSite{root: root, shareMetas: shareMetas, gzipped: map[string]gzipEntry{}}
 }
 
 func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {

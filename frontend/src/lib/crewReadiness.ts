@@ -30,7 +30,7 @@ export function homeReadiness(summary: CaseSummary, today = todayInTaipei(), rem
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'drawing'): boolean {
+export function readinessCovers(summary: CaseSummary, kind: 'selections'): boolean {
   return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
 }
 

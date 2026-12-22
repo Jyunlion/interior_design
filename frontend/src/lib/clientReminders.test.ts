@@ -7,7 +7,6 @@ import {
   meetingReminderMessage,
   meetingTodoMeeting,
   meetingWaitingDays,
-  intakeNeedsReminder,
   intakeReminderMessage,
   expiryNeedsReminder,
   quoteReminderMessage,
@@ -34,6 +33,10 @@ describe('quote reminders', () => {
     expect(quoteReminderMessage({ name: '王先生 信義區', clientName: '王先生' }, quote, 'https://x/s/t')).toMatch(/^您好，/)
   })
 
+  it('leaves the deadline out when the quote has none', () => {
+    expect(quoteReminderMessage({ name: '信義區', clientName: '王先生' }, { validUntil: '', expired: false }, 'https://x/s/t')).toMatch(/^王先生您好，之前傳給您的報價不知道您看過了嗎，/)
+  })
+
   it('asks about updating an expired quote without the signing link', () => {
     const text = quoteReminderMessage({ name: '林宅', clientName: '林太太' }, { validUntil: '2026-12-10', expired: true }, 'https://x/s/t')
     expect(text).toMatch(/^林太太您好，之前傳給您的報價有效期限到 12\/10（四），已經過期了。/)
@@ -43,15 +46,6 @@ describe('quote reminders', () => {
 })
 
 describe('intake reminders', () => {
-  const now = new Date('2026-12-15T02:00:00Z')
-
-  it('reminds about unfilled links two days after they were made', () => {
-    expect(intakeNeedsReminder({ status: 'waiting', createdAt: '2026-12-13T02:00:00Z' }, now)).toBe(true)
-    expect(intakeNeedsReminder({ status: 'waiting', createdAt: '2026-12-13T02:00:01Z' }, now)).toBe(false)
-    expect(intakeNeedsReminder({ status: 'submitted', createdAt: '2026-12-01T02:00:00Z' }, now)).toBe(false)
-    expect(intakeNeedsReminder({ status: 'disabled', createdAt: '2026-12-01T02:00:00Z' }, now)).toBe(false)
-  })
-
   it('uses the label the designer gave as greeting', () => {
     expect(intakeReminderMessage('王小姐', 'https://x/s/i')).toMatch(/^王小姐您好，之前傳給您的裝修需求調查.*\nhttps:\/\/x\/s\/i$/s)
     expect(intakeReminderMessage('', 'https://x/s/i')).toMatch(/^您好，/)

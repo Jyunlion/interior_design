@@ -73,17 +73,22 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	today := dateOnlyIn(a.store.Now())
 	entries := make([]designerClientTodo, len(todos))
 	for i, todo := range todos {
-		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
-			RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount}
-		if todo.since != nil {
-			entry.WaitingDays = int(today.Sub(dateOnlyIn(*todo.since)).Hours() / 24)
-		}
+		entry := designerTodo(todo, today)
 		if opened, ok := lastOpened[linkOpenKey{todoShareKinds[todo.Kind], todo.targetID}]; ok {
 			entry.OpenedAt = &opened
 		}
 		entries[i] = entry
 	}
 	return entries, nil
+}
+
+func designerTodo(todo clientTodo, today time.Time) designerClientTodo {
+	entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
+		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount}
+	if todo.since != nil {
+		entry.WaitingDays = taipeiDaysBetween(*todo.since, today)
+	}
+	return entry
 }
 
 func dateOnlyIn(t time.Time) time.Time {
@@ -104,9 +109,10 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	for i := range cases {
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
-		reminds := countRemindsDue(todos, today)
+		reminds := countRemindsDue(withoutQuestioned(todos, cases[i].Summary), today)
 		cases[i].Summary.ClientRemindsDue = reminds.total
-		cases[i].Summary.DrawingRemindsDue = reminds.drawings
+		cases[i].Summary.DrawingRemindsDue = len(reminds.drawings)
+		cases[i].Summary.DrawingRemindsDueIDs = reminds.drawings
 		cases[i].Summary.SelectionRemindsDue = reminds.selections
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}

@@ -99,6 +99,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('材料庫', '/catalog/materials')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
     await designer.open('搜尋', `/search?q=${suffix}`)
+    await designer.open('洽談中的客人', '/intakes')
     await designer.open('工作室資料', '/studio')
     await designer.open('保養須知', '/studio/care-guides')
     await designer.open('待辦範本', '/studio/todo-templates')

@@ -114,6 +114,10 @@ func seedEveryBackupTable(tc *testClient) {
 	intakeReference := uploadedPhotoID(tc.anonymous(), "/api/share/"+intake.Token+"/intake-photos")
 	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswersWithReference(intakePhoto["id"], intakeReference), http.StatusOK, nil)
 
+	pausedIntake := tc.newIntake("張先生", "")
+	tc.pause(fmt.Sprintf("/api/client-intakes/%d", pausedIntake.ID), "預算差太多", http.StatusNoContent)
+	tc.pause(fmt.Sprintf("/api/cases/%d", tc.newCase("張宅")), "改找統包", http.StatusNoContent)
+
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)
@@ -174,7 +178,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
-	floorPlan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	floorPlan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing", "trades": "水電"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
 	floorPlanToken := tc.requestDrawingApproval(floorPlan.ID, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", floorPlan.ID), nil, http.StatusOK, nil)
 	drawingSignature, _ := signaturePNG(tc.t)

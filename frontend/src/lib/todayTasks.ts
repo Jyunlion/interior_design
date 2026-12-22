@@ -1,12 +1,14 @@
-import type { Case, CaseSummary, OpenOverpayment, Payable, StopNotice } from '../api/types.ts'
+import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
+import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
+import { leadsPath, leadTitle } from './leads.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
@@ -16,14 +18,14 @@ import { clientRefundsPath } from './settlement.ts'
 export type TodayFocus = 'crewIssuesWaiting' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
   focus?: TodayFocus
 }
 
-type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'stopNotice' | 'resume' | TodayFocus
+type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
@@ -35,6 +37,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'crewReadiness',
   'remind',
   'drawings',
+  'leads',
   'clientItems',
   'materialOrders',
   'crewClaims',
@@ -70,9 +73,9 @@ function total(entries: CaseCount[]): number {
   return entries.reduce((sum, entry) => sum + entry.count, 0)
 }
 
-export function caseNames(cases: Pick<Case, 'name'>[]): string {
+export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
   const names = cases.map((c) => c.name)
-  return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} 案` : names.join('、')
+  return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} ${unit}` : names.join('、')
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
@@ -93,7 +96,7 @@ export function remindCount(summary: CaseSummary): number {
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
-  return readinessCovers(summary, 'drawing') ? 0 : (summary.drawingRemindsDue ?? 0)
+  return Math.max(0, (summary.drawingRemindsDue ?? 0) - (summary.drawingRemindsBlocking ?? 0))
 }
 
 export function materialChaseCount(summary: CaseSummary): number {
@@ -129,7 +132,7 @@ function clientReplyTab(summary: CaseSummary): string {
   if (summary.pendingTransferReports) {
     return 'payments'
   }
-  return summary.appointmentRequests ? 'schedule' : 'changes'
+  return summary.appointmentRequests ? 'schedule' : openRequestTab(summary)
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
@@ -248,7 +251,19 @@ function resumeTasks(notices: StopNotice[]): TodayTask[] {
     }))
 }
 
-export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(), notices: StopNotice[] = [], overpayments: OpenOverpayment[] = []): TodayTask[] {
+function quietLeads(leads: StaleLead[], cases: Case[]): StaleLead[] {
+  const listedElsewhere = new Set(cases.filter((c) => (c.summary.clientRemindsDue ?? 0) > 0 || clientReplyCount(c.summary) > 0).map((c) => c.id))
+  return leads.filter((lead) => lead.kind === 'intake' || !listedElsewhere.has(lead.id))
+}
+
+export function todayTasks(
+  cases: Case[],
+  due: Payable[],
+  today = todayInTaipei(),
+  notices: StopNotice[] = [],
+  overpayments: OpenOverpayment[] = [],
+  staleLeads: StaleLead[] = [],
+): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
   if (billing.length > 0) {
@@ -309,6 +324,15 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const drawings = countsBy(cases, drawingRemindCount)
   if (drawings.length > 0) {
     tasks.push(caseTask('drawings', drawings, `${focusLabels.drawings} ${total(drawings)} 份`))
+  }
+  const quiet = quietLeads(staleLeads, cases)
+  if (quiet.length > 0) {
+    tasks.push({
+      key: 'leads',
+      label: `${quiet.length} 位洽談中的客人超過 7 天沒動`,
+      detail: caseNames(quiet.map((lead) => ({ name: leadTitle(lead) })), '位'),
+      to: leadsPath,
+    })
   }
   const clientItems = countsBy(cases, clientItemsDueCount)
   if (clientItems.length > 0) {

@@ -100,6 +100,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - 設定全來自環境變數（清單見 deploy.md），在 `cmd/server` 讀取後用建構函式傳入，不用全域變數。
 - 分享頁送出的姓名一律用 `store.signerName`（必填、最多 40 字，超過就退回，不偷偷截短）；新的分享頁寫入路由要加進 `share_text_limits_test.go`（列出文字欄位，或列為沒有文字），漏列測試會失敗。
+- 新的 `ShareKind` 要在 `httpapi/share_meta.go` 加預覽標題與說明（LINE 聊天列表看得到，不放個資），漏列測試會失敗。
 - `store` 回傳 `ErrNotFound`、`ErrWrongState`、`ErrInvalid`，`httpapi` 轉成狀態碼與中文訊息。
 - 日誌：`log/slog` JSON 寫 stdout（`applog`），每個請求一行，路徑裡的分享 token 會遮掉（`redactPath`）；不記錄密碼與業主個資。
 - 外部呼叫（AI API、GCS）都設逾時並傳 `context.Context`。

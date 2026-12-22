@@ -207,7 +207,7 @@ function CaseListPage() {
         )}
         {!archived && (
           <Link className="button button--quiet" to="/intakes">
-            新客需求調查
+            洽談中的客人
           </Link>
         )}
         {!archived && (

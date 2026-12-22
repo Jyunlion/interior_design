@@ -152,6 +152,32 @@ describe('DesignAgreementPage', () => {
     expect(screen.queryByText(/業主現在仍能簽/)).toBeNull()
   })
 
+  it('says the older version stays closed before a newer one is deleted', async () => {
+    const second = { ...sent, id: 5, version: 2, shareToken: 'new' }
+    serve(second, [second, { ...sent, superseded: true }])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '刪除這一版' }))
+    expect(await screen.findByText('第 1 版不會自動重新開放簽名；要請業主改簽第 1 版，刪除後打開它按「重新傳給業主」。')).toBeInTheDocument()
+  })
+
+  it('says a signed older version keeps applying before the newer one is deleted', async () => {
+    const second = { ...sent, id: 5, version: 2, shareToken: 'new' }
+    serve(second, [second, { ...sent, superseded: true, status: 'confirmed' }])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '刪除這一版' }))
+    expect(await screen.findByText('業主簽過的第 1 版不變，繼續有效。')).toBeInTheDocument()
+  })
+
+  it('reopens a closed version with a new link only when the designer resends it', async () => {
+    serve({ ...sent, id: 5, shareToken: undefined })
+    renderPage()
+    expect(await screen.findByText('這一版的連結已停用，業主現在不能簽。')).toBeInTheDocument()
+    expect(sends()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '重新傳給業主' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(sends()).toHaveLength(1)
+  })
+
   it('asks to fill in the blank left in the sample terms before sending', async () => {
     serve({ ...draft, unitPrice: 3500, terms: '5. 如果中途停止委託，已完成的部分怎麼計費、圖面怎麼交付：＿＿＿＿' })
     renderPage()

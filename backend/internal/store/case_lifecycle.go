@@ -11,7 +11,7 @@ func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
 }
 
 func (s *Store) UnarchiveCase(ctx context.Context, id int64) (Case, error) {
-	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = NULL, updated_at = ? WHERE id = ?`, s.timestamp())
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = NULL, archive_reason = '', updated_at = ? WHERE id = ?`, s.timestamp())
 }
 
 func (s *Store) setCaseArchived(ctx context.Context, id int64, query, now string) (Case, error) {
