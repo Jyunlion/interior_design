@@ -3,7 +3,7 @@
 - 日期：2026-12-22
 - 狀態：完成
 - 需求：#487；接 [simpler-home](2026-12-22-simpler-home.md)、[simpler-case-page](2026-12-22-simpler-case-page.md)、[case-page-alerts](2026-12-22-case-page-alerts.md)
-- PR：待補
+- PR：[#556](https://github.com/Jyunlion/interior_design/pull/556)
 
 ## 目標
 
