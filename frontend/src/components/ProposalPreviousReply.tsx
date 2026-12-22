@@ -52,7 +52,7 @@ function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
     <details className="card previous-reply" open>
       <summary>業主對第 {reply.version} 版的回覆</summary>
       <p>
-        選了「<strong>{chosenOptionName(reply)}</strong>」 <span className="muted">{formatShortDateTime(reply.confirmedAt)}</span>
+        選了「<strong>{chosenOptionName(reply)}</strong>」 <span className="muted">{formatShortDateTime(reply.confirmedAt ?? reply.updatedAt)}</span>
       </p>
       {reply.comment && <p className="pre-wrap">留言：{reply.comment}</p>}
       <ReplyPhotos label="不要" photos={repliedPhotos(reply.options, 'dislike')} />
