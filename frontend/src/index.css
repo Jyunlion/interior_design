@@ -5304,6 +5304,8 @@ html.share-large .share-page {
   padding: 10px 16px max(16px, env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: 1px solid var(--rule);
+}
+
 .action-bar__inner > .action-bar__next {
   flex: 0 1 auto;
   min-width: 0;
@@ -5326,4 +5328,5 @@ html.share-large .share-page {
   overflow-x: auto;
 [id^='site-log-'] {
   scroll-margin-top: 72px;
+}
 }
