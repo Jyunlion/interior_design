@@ -7,7 +7,8 @@ type Created = { id: number }
 test('an edit while the page is open refuses only that item, and a mistaken tap can be taken back', async ({ page, browser }) => {
   const failures = failedApiCalls(page)
   await logIn(page)
-  const { id: caseId } = await apiCall<Created>(page, 'POST', '/cases', { name: `E2E 選材改過 ${uniqueSuffix()}` })
+  const caseName = `E2E 選材改過 ${uniqueSuffix()}`
+  const { id: caseId } = await apiCall<Created>(page, 'POST', '/cases', { name: caseName })
   const input = (location: string, item: string, spec: string, priceDelta: number | null) => ({ location, item, spec, note: '', trade: '泥作', photoIds: [], priceDelta })
   const add = (...args: Parameters<typeof input>) => apiCall<Created>(page, 'POST', `/cases/${caseId}/selections`, input(...args))
   const floor = await add('客廳', '地板', '超耐磨木地板 淺橡木色 編號 QS-2208', 12000)
@@ -43,6 +44,7 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
     await expect(clientPage.getByText('已收回「客浴・淋浴間壁磚」的回覆，設計師會看到。請在下面重新選。')).toBeInViewport()
     await expect(item('客浴・淋浴間壁磚').getByRole('radio', { checked: true })).toHaveCount(0)
     await page.goto('/')
+    await page.getByRole('region', { name: '業主與師傅最近的回覆' }).getByRole('button', { name: new RegExp(caseName) }).click()
     await expect(page.getByRole('link', { name: /收回了 客浴 淋浴間壁磚的確認（霧面灰 30x60）/ })).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=selections`)
     await expect(page.getByText('目前有 1 項待業主確認。')).toBeVisible()

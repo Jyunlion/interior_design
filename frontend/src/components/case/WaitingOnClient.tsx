@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { expiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
+import { expiryLabel, sentTodos, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
@@ -189,11 +189,14 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   if (todos.length === 0 || !open) {
     return null
   }
+  const waiting = sentTodos(todos).filter((todo) => !cannotSign(todo)).length
+  const unsent = todos.length - sentTodos(todos).length
   const sorted = [...todos].sort((a, b) => Number(b.overdue) - Number(a.overdue))
   return (
     <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">
       <h2 id="waiting-client-title" className="section-title">
-        等業主處理 <span className="badge badge--attention">{todos.length}</span>
+        等業主處理 {waiting > 0 && <span className="badge badge--attention">{waiting}</span>}{' '}
+        {unsent > 0 && <span className="muted">另有 {unsent} 件連結還沒傳</span>}
       </h2>
       <ul className="group">
         {sorted.map((todo) => (

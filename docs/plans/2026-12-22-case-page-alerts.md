@@ -18,16 +18,14 @@
 - 同類的錢併成一列（逾期請款、師傅請款），寫筆數與總額，細節在分頁或展開的區塊。
 - 7 天內到期或已逾期的案件待辦也列入；交辦業主的待辦只算在等業主。
 - 提醒種類沒有減少，首頁的「稍後」不影響案件頁。
-- 案件卡：同一件事只留最能動手的標籤，最多 4 個，錢與師傅停工不收；篩選中的那件事寫成原因，不再重複成標籤。
-- 最近回覆：依案件分組，最新在前，各則連到自己的位置。
+- 案件卡與最近回覆：見 [simpler-home](2026-12-22-simpler-home.md)（#477）。
 - 需求調查：從業主送出那天算等待天數；建案或「暫不進行」後不再提醒。
 
 ## 重大決策（已照建議處理）
 - 案件頁提醒改成一行一件，細節點一下才展開；區塊照常載入，要求數與查詢數不變。
-- 首頁篩選後點案件卡，直達那件事，而不是案件最急的那件。
 - 約見面只產生 LINE 文字，不記錄是否約好，所以天數會算到建案為止。
 
 ## 技術設計
 - `lib/caseAlerts.ts`：`CaseAlert` 型別、排序與收合。`lib/caseSummaryAlerts.ts`：由案件摘要算出的提醒；`lib/caseAlertSources.ts`：各區塊回報的提醒；`lib/caseAlertLines.ts`：合併重複的列。`lib/useCaseAlerts.ts`：合併摘要與各區塊以 `onAlerts` 回報的提醒，同 key 以區塊回報的為準。
 - `lib/useCaseSection.ts`：哪個區塊展開（點列或 `#錨點`）。
-- `lib/attention.ts`：`cardFlags`；`lib/todayTasks.ts`：`focusReason`、`focusPath`；`lib/recentActivity.ts`：`groupActivities`。
+- `lib/todayTasks.ts`：`focusReason`、`focusPath`；`lib/recentActivity.ts`：`groupActivities`。

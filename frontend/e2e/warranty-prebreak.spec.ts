@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -55,15 +55,15 @@ test('warranty ending within 30 days shows on home until the LINE invite is sent
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address: '', startOn: '', warrantyStart: start, warrantyMonths })
   const { client, clientPage, clientFailures } = await openClient(browser)
-  const homeTask = page.getByRole('link', { name: new RegExp(`保固 ${daysLeft} 天後到期：${caseName}`) })
+  const warrantyTask = page.getByRole('link', { name: new RegExp(`保固 ${daysLeft} 天後到期：${caseName}`) })
 
   await test.step('home lists the case whose warranty ends soon', async () => {
-    await page.goto('/')
-    await expect(homeTask).toBeVisible()
+    await openHome(page)
+    await expect(warrantyTask).toBeVisible()
   })
 
   await test.step('designer prepares the link and sends the LINE invite from the case page', async () => {
-    await homeTask.click()
+    await warrantyTask.click()
     await expect(page).toHaveURL(new RegExp(`/cases/${created.id}`))
     await page.getByRole('button', { name: '準備進度連結' }).click()
     const invite = page.getByRole('link', { name: '傳 LINE 邀業主檢查並報修' })
@@ -74,10 +74,10 @@ test('warranty ending within 30 days shows on home until the LINE invite is sent
   })
 
   await test.step('the home item is gone', async () => {
-    await page.goto('/')
+    await openHome(page)
     await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
     await expect(page.getByText(caseName).first()).toBeVisible()
-    await expect(homeTask).toHaveCount(0)
+    await expect(warrantyTask).toHaveCount(0)
   })
 
   await test.step('client progress link shows the warranty end date and the report prompt', async () => {
@@ -176,13 +176,13 @@ test('home reminds about unsent stop-work notices until every applied case has i
     dayRate: null,
   })
   const card = page.getByRole('article', { name: title })
-  const homeTask = (count: number) => page.getByRole('link', { name: new RegExp(`${title}：還有 ${count} 案沒通知`) })
+  const noticeTask = (count: number) => page.getByRole('link', { name: new RegExp(`${title}：還有 ${count} 案沒通知`) })
   const row = (name: string) => card.getByRole('listitem').filter({ hasText: name })
 
   await test.step('home shows both cases as not yet notified', async () => {
     await applyNotice(page, title, startsOn, endsOn, [names.crewed, names.plain])
-    await page.goto('/')
-    await expect(homeTask(2)).toBeVisible()
+    await openHome(page)
+    await expect(noticeTask(2)).toBeVisible()
     await page.goto('/studio/stop-notices')
     await expect(card).toContainText('還有 2 案沒通知完')
     await card.getByRole('button', { name: '傳給業主與師傅' }).click()
@@ -193,15 +193,15 @@ test('home reminds about unsent stop-work notices until every applied case has i
   await test.step('a case with a crew stays unnotified until both texts are copied', async () => {
     await copiedText(page, row(names.crewed), `${names.crewed}業主訊息`)
     await expect(row(names.crewed).getByText('業主已傳')).toBeVisible()
-    await page.goto('/')
-    await expect(homeTask(2)).toBeVisible()
+    await openHome(page)
+    await expect(noticeTask(2)).toBeVisible()
     await page.goto('/studio/stop-notices')
     await card.getByRole('button', { name: '傳給業主與師傅' }).click()
     await expect(row(names.crewed).getByText('業主已傳')).toBeVisible()
     await copiedText(page, row(names.crewed), `${names.crewed}拆除師傅訊息`)
     await expect(row(names.crewed).getByText(`${crewName}已傳`)).toBeVisible()
-    await page.goto('/')
-    await expect(homeTask(1)).toBeVisible()
+    await openHome(page)
+    await expect(noticeTask(1)).toBeVisible()
   })
 
   await test.step('copying the last client text clears the home reminder', async () => {
@@ -211,7 +211,7 @@ test('home reminds about unsent stop-work notices until every applied case has i
     await copiedText(page, row(names.plain), `${names.plain}業主訊息`)
     await expect(row(names.plain).getByText('業主已傳')).toBeVisible()
     await expect(card).not.toContainText('沒通知完')
-    await page.goto('/')
+    await openHome(page)
     await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: new RegExp(`${title}：還有`) })).toHaveCount(0)
   })

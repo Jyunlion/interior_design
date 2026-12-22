@@ -18,7 +18,9 @@ function openedText(opened: ClientIntake[]): string {
   return `${opened.length} 位新客看過需求調查、還沒填`
 }
 
-function IntakeNotice() {
+type Props = { onWaiting?: (intakeIds: number[]) => void }
+
+function IntakeNotice({ onWaiting }: Props) {
   const [intakes, setIntakes] = useState<ClientIntake[]>([])
   const [visits, setVisits] = useState<Appointment[]>([])
   const [arranging, setArranging] = useState(false)
@@ -34,6 +36,8 @@ function IntakeNotice() {
   }, [])
 
   useEffect(load, [load])
+
+  useEffect(() => onWaiting?.(awaitingCase(intakes).map(({ id }) => id)), [intakes, onWaiting])
 
   useEffect(() => {
     api
@@ -75,13 +79,14 @@ function IntakeNotice() {
           <span>
             {waiting.length} 位新客填好需求調查了
             {waitedDays > 0 && <strong className="text-warning">，最久已等 {waitedDays} 天</strong>}
+            {opened.length > 0 && <span className="muted">；{openedText(opened)}</span>}
           </span>
           <Link className="button button--secondary button--small" to="/intakes">
             查看
           </Link>
         </p>
       )}
-      {opened.length > 0 && (
+      {opened.length > 0 && waiting.length < 2 && (
         <p className="notice notice--action">
           <span>{openedText(opened)}</span>
           <Link className="button button--secondary button--small" to={opened.length === 1 ? `/intakes?open=${opened[0].id}` : '/intakes'}>

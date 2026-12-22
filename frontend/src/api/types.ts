@@ -89,6 +89,7 @@ export type CaseSummary = {
   overdueDeposits?: number
   depositsMissingRefundDate?: number
   openCrewRequests?: number
+  nextCrewRequest?: NextCrewRequest
   openCrewIssues?: number
   waitingCrewIssues?: number
   appointmentRequests?: number
@@ -135,6 +136,8 @@ export type CaseSummary = {
   payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
 }
+
+export type NextCrewRequest = { item: string; quantity?: string; neededOn?: string }
 
 export type DelayRisk = {
   kind: 'finishSoon' | 'afterFinish' | 'unreported'
@@ -2221,9 +2224,7 @@ export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMess
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
-export type CrewRequestReminder = CrewRequest & { caseName: string }
-
-export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[]; crewRequests: CrewRequestReminder[] }
+export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[] }
 
 export type SettlementTransfer = {
   lines: { name: string; due: number; reported: number }[]

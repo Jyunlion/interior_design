@@ -70,53 +70,37 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 	}
 }
 
-func TestDayRemindersListsOpenCrewRequestsNeededThatDay(t *testing.T) {
+func TestCaseSummaryNamesTheCrewRequestNeededFirst(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()
 	home := tc.newCase("王宅")
-	other := tc.newCase("林宅")
 	plumbing := tc.crewLink(home, "水電")
-	carpentry := tc.crewLink(other, "木作")
-	request := func(token, item, neededOn string) store.CrewRequest {
-		crew.do(http.MethodPost, "/api/share/"+token+"/crew-requests", map[string]any{"name": "李師傅", "item": item, "quantity": "10 支", "neededOn": neededOn}, http.StatusCreated, nil)
-		for _, caseID := range []int64{home, other} {
-			var listed []store.CrewRequest
-			tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/crew-requests", caseID), nil, http.StatusOK, &listed)
-			for _, created := range listed {
-				if created.Item == item {
-					return created
-				}
-			}
+	if next := tc.caseSummary(home).NextCrewRequest; next != nil {
+		t.Fatalf("case without requests = %+v", next)
+	}
+	request := func(item, neededOn string) {
+		crew.do(http.MethodPost, "/api/share/"+plumbing+"/crew-requests", map[string]any{"name": "李師傅", "item": item, "quantity": "10 支", "neededOn": neededOn}, http.StatusCreated, nil)
+	}
+	request("插座", "")
+	if next := tc.caseSummary(home).NextCrewRequest; next == nil || *next != (store.NextCrewRequest{Item: "插座", Quantity: "10 支"}) {
+		t.Fatalf("request without a date = %+v", next)
+	}
+	request("開關面板", "2026-12-15")
+	request("PVC 管", "2026-12-14")
+	if next := tc.caseSummary(home).NextCrewRequest; next == nil || *next != (store.NextCrewRequest{Item: "PVC 管", Quantity: "10 支", NeededOn: "2026-12-14"}) {
+		t.Fatalf("first needed = %+v", next)
+	}
+	var listed []store.CrewRequest
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/crew-requests", home), nil, http.StatusOK, &listed)
+	for _, created := range listed {
+		if created.Item == "PVC 管" {
+			tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", created.ID), map[string]any{"reply": "明天帶過去"}, http.StatusOK, nil)
 		}
-		t.Fatalf("crew request %q not created", item)
-		return store.CrewRequest{}
 	}
-	pipe := request(plumbing, "PVC 管", "2026-12-14")
-	handled := request(plumbing, "水電膠帶", "2026-12-14")
-	request(plumbing, "開關面板", "2026-12-15")
-	request(plumbing, "插座", "")
-	archived := request(carpentry, "角材", "2026-12-14")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", handled.ID), map[string]any{"reply": "明天帶過去"}, http.StatusOK, nil)
-
-	var reminders store.DayReminders
-	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
-	if len(reminders.CrewRequests) != 2 || reminders.CrewRequests[0].ID != pipe.ID || reminders.CrewRequests[1].ID != archived.ID {
-		t.Fatalf("crew requests = %+v", reminders.CrewRequests)
-	}
-	first := reminders.CrewRequests[0]
-	if first.CaseName != "王宅" || first.CaseID != home || first.Trade != "水電" || first.Item != "PVC 管" || first.Quantity != "10 支" || first.PhotoIDs == nil {
-		t.Fatalf("first crew request = %+v", first)
-	}
-
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", other), nil, http.StatusOK, nil)
-	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
-	if len(reminders.CrewRequests) != 1 || reminders.CrewRequests[0].ID != pipe.ID {
-		t.Fatalf("archived case requests should be hidden: %+v", reminders.CrewRequests)
-	}
-	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-20", nil, http.StatusOK, &reminders)
-	if reminders.CrewRequests == nil || len(reminders.CrewRequests) != 0 {
-		t.Fatalf("empty day = %+v", reminders.CrewRequests)
+	summary := tc.caseSummary(home)
+	if summary.OpenCrewRequests != 2 || summary.NextCrewRequest == nil || summary.NextCrewRequest.Item != "開關面板" {
+		t.Fatalf("after handling the first = %d open, next %+v", summary.OpenCrewRequests, summary.NextCrewRequest)
 	}
 }

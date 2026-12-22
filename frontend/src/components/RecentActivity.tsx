@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Activity, ActivityKind } from '../api/types.ts'
+import type { Activity, ActivityKind, Case } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
 import { askedDocumentTab } from '../lib/clientRequests.ts'
 import { listPath } from '../lib/clientList.ts'
@@ -10,7 +10,7 @@ import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatDateTime } from '../lib/format.ts'
 import { needsPath } from '../lib/needs.ts'
-import { groupActivities, type ActivityGroup } from '../lib/recentActivity.ts'
+import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
@@ -115,6 +115,10 @@ function activityPath(activity: Activity): string {
   return `/cases/${activity.caseId}?tab=${tab}`
 }
 
+function activityTitle(activity: Activity): string {
+  return [activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')
+}
+
 function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
@@ -157,7 +161,6 @@ function activityDetail(activity: Activity): string {
 }
 
 const shownGroups = 5
-const shownPerCase = 2
 
 function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boolean }) {
   return (
@@ -165,7 +168,7 @@ function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boole
       <Link className="group__link" to={activityPath(activity)}>
         <span className="group__main">
           <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
-            {[activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
+            {activityTitle(activity)}
           </span>
           {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
           {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
@@ -190,8 +193,8 @@ function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boole
 }
 
 function ActivityGroupItem({ group }: { group: ActivityGroup }) {
-  const [all, setAll] = useState(false)
-  const { activities } = group
+  const [open, setOpen] = useState(false)
+  const { activities, caseName } = group
   if (activities.length === 1) {
     return (
       <li>
@@ -199,30 +202,35 @@ function ActivityGroupItem({ group }: { group: ActivityGroup }) {
       </li>
     )
   }
-  const foldable = activities.length > shownPerCase + 1
-  const rows = foldable && !all ? activities.slice(0, shownPerCase) : activities
   return (
     <li>
-      <h3 className="activity-case">
-        {group.caseName} <span className="muted">{activities.length} 則</span>
-      </h3>
-      <ul className="activity-case__rows">
-        {rows.map((activity, index) => (
-          <li key={`${activity.kind}-${activity.at}-${index}`}>
-            <ActivityRow activity={activity} grouped />
-          </li>
-        ))}
-      </ul>
-      {foldable && (
-        <button type="button" className="button button--quiet button--small" aria-expanded={all} aria-label={`${all ? '收起' : `還有 ${activities.length - shownPerCase} 則`}：${group.caseName}`} onClick={() => setAll(!all)}>
-          {all ? '收起' : `還有 ${activities.length - shownPerCase} 則`}
-        </button>
+      <button type="button" className="list__button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="group__main">
+          <span className="group__title">
+            {caseName} <span className="muted">{activities.length} 則</span>
+          </span>
+          {!open && <span className={`activity-latest ${isWarning(activities[0]) ? 'text-danger' : 'muted'}`}>{activityTitle(activities[0])}</span>}
+        </span>
+        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <ul className="activity-case__rows" aria-label={caseName}>
+          {activities.map((activity, index) => (
+            <li key={`${activity.kind}-${activity.at}-${index}`}>
+              <ActivityRow activity={activity} grouped />
+            </li>
+          ))}
+        </ul>
       )}
     </li>
   )
 }
 
-function RecentActivity() {
+type Props = { cases?: Case[]; waitingIntakes?: number[] }
+
+const none: never[] = []
+
+function RecentActivity({ cases = none, waitingIntakes = none }: Props) {
   const [activities, setActivities] = useState<Activity[]>([])
 
   useEffect(() => {
@@ -232,7 +240,8 @@ function RecentActivity() {
       .catch(() => setActivities([]))
   }, [])
 
-  if (activities.length === 0) {
+  const unlisted = withoutListed(activities, cases, waitingIntakes)
+  if (unlisted.length === 0) {
     return null
   }
   return (
@@ -241,7 +250,7 @@ function RecentActivity() {
         業主與師傅最近的回覆 <span className="muted">14 天內</span>
       </h2>
       <ul className="group">
-        {groupActivities(activities)
+        {groupActivities(unlisted)
           .slice(0, shownGroups)
           .map((group) => (
             <ActivityGroupItem key={group.key} group={group} />

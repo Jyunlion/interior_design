@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Case, OpenOverpayment } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
 import StudioSetupCard from '../components/StudioSetupCard.tsx'
-import DueTodos from '../components/DueTodos.tsx'
 import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
@@ -17,21 +16,17 @@ import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
-import CaseRemindButton from '../components/CaseRemindButton.tsx'
-import { cardFlags, caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
-import { focusCounts, focusLabels, focusPath, focusReason, todayTaskRowId, type TodayFocus } from '../lib/todayTasks.ts'
+import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, type CaseStage } from '../lib/attention.ts'
+import { todayInTaipei } from '../lib/format.ts'
+import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { netReceived } from '../lib/settlement.ts'
-import { revealField, revealHeading } from '../lib/reveal.ts'
-import '../styles/case-list.css'
+import { useHomeTasks } from '../lib/useHomeTasks.ts'
 
-type CardProps = { c: Case; focus: TodayFocus | null; onReminded: (caseId: number) => void }
-
-function CaseCard({ c, focus, onReminded }: CardProps) {
-  const { shown, more } = cardFlags(c, focus)
+function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
   const stage = caseStage(c)
   return (
     <li>
-      <Link className="case-card" to={focus ? focusPath(c, focus) : caseCardPath(c)}>
+      <Link className="case-card" to={caseCardPath(c)}>
         <span className="case-card__top">
           <span className="group__main">
             <span className="group__title">{c.name}</span>
@@ -42,80 +37,43 @@ function CaseCard({ c, focus, onReminded }: CardProps) {
             ›
           </span>
         </span>
-        {focus && <span className="case-card__reason">{focusReason(c, focus)}</span>}
         {c.summary.contractTotal > 0 ? (
-          <TapeMeasure total={c.summary.contractTotal} filled={netReceived(c.summary)} />
+          <TapeMeasure label="已收" total={c.summary.contractTotal} filled={netReceived(c.summary)} />
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
-        {shown.length > 0 && (
+        {urgent + waiting + later > 0 && (
           <span className="case-card__flags">
-            {shown.map((flag) => (
-              <span key={flag.label} className={`badge${flag.tone === 'info' ? '' : ` badge--${flag.tone === 'danger' ? 'overdue' : 'attention'}`}`}>
-                {flag.label}
-              </span>
-            ))}
-            {more > 0 && <span className="case-card__more">還有 {more} 項</span>}
+            {urgent > 0 && <span className="badge badge--overdue">先處理 {urgent} 項</span>}
+            {waiting > 0 && <span className="badge">等業主 {waiting} 件</span>}
+            {later > 0 && <span className="badge">其他 {later} 項</span>}
           </span>
         )}
       </Link>
-      {c.summary.clientRemindsDue === 1 &&
-        (c.summary.clientRemindsExpired ? (
-          <div className="case-card__remind">
-            <Link className="button button--primary button--small" to={`/cases/${c.id}#${waitingClientAnchor}`} aria-label={`已過期，先延長期限：${c.name}`}>
-              已過期，先延長期限
-            </Link>
-          </div>
-        ) : (
-          <CaseRemindButton caseData={c} onReminded={onReminded} />
-        ))}
     </li>
   )
 }
 
-function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
-  return !focus || focusCounts[focus](c.summary) > 0
-}
+const noCases: Case[] = []
 
-const focusEmpty: Record<TodayFocus, string> = {
-  crewIssuesWaiting: '目前沒有停下來等你回覆的師傅。',
-  crewIssues: '目前沒有待處理的現場問題。',
-  drawingUpdates: '改過的圖面和施工內容，快進場和施工中的師傅都看過了。',
-  crewChangeDrafts: '目前沒有讓師傅停工等著的變更單草稿。',
-  crewResults: '業主的回覆都告訴師傅了。',
-  unsentShares: '做好的連結都傳給業主了。',
-  selectionsToRedo: '目前沒有業主都不喜歡、要補選項的選材。',
-  selectionsToPrice: '目前沒有還沒開變更單的選材價差。',
-  changeDrafts: '目前沒有還沒傳給業主的變更單草稿。',
-  quoteCredit: '目前沒有因為設計費折抵變了而不能簽的報價。',
-  delayRisk: '目前沒有可能延誤的案件。',
-  crewReadiness: '接下來 7 天進場的工班沒有缺東西。',
-  warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',
-  remind: '目前沒有該提醒業主的案件。',
-  drawings: '目前沒有等業主確認超過 3 天的圖面。',
-  unpaidLabor: '目前沒有還沒記工資的點工。',
-  feedback: '目前沒有等回饋的驗收案件。',
-  crewClaims: '目前沒有待核對的師傅請款。',
-  clientReplies: '目前沒有待看的業主回覆。',
-  clientItems: '目前沒有快到期的業主自備品。',
-  materialOrders: '目前沒有逾期或晚於進場的材料。',
-  crewInsurance: '目前沒有意外險快到期的排程師傅。',
-  crewDone: '目前沒有等確認的師傅完工回報。',
-  designSteps: '目前沒有快到期的設計步驟。',
-  selectionsToOrder: '目前沒有這幾天要下訂的選材。',
+function owedRefunds(cases: Case[]): OpenOverpayment[] {
+  return cases.filter(({ summary }) => summary.overpaymentDue).map(({ id, name, archivedAt, summary }) => ({ caseId: id, caseName: name, amount: summary.overpaymentDue ?? 0, archived: Boolean(archivedAt) }))
 }
 
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
-  const [focus, setFocus] = useState<TodayFocus | null>(null)
+  const [setupShown, setSetupShown] = useState(false)
+  const [backupShown, setBackupShown] = useState(false)
+  const [waitingIntakes, setWaitingIntakes] = useState<number[]>([])
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const archived = searchParams.get('archived') === 'true'
-  const filtered = useRef<HTMLHeadingElement>(null)
-  const leftFocus = useRef<TodayFocus | null>(null)
+  const listed = cases ?? noCases
+  const tasks = useHomeTasks(listed, !archived)
+  const ownTasks = useMemo(() => homeTasks({ cases: listed, overpayments: owedRefunds(listed) }, todayInTaipei()), [listed])
 
   useEffect(() => {
     api
@@ -123,16 +81,6 @@ function CaseListPage() {
       .then(setCases)
       .catch((failure) => setError(errorMessage(failure)))
   }, [archived])
-
-  useEffect(() => {
-    if (focus) {
-      leftFocus.current = focus
-      revealHeading(filtered.current)
-    } else if (leftFocus.current) {
-      revealField(document.getElementById(todayTaskRowId(leftFocus.current)))
-      leftFocus.current = null
-    }
-  }, [focus])
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -145,13 +93,11 @@ function CaseListPage() {
     )
   }
 
-  const showTodayTasks = !archived && !query && stage === 'all'
-  const showHomeWidgets = showTodayTasks && !focus
-  const visible = (cases ?? []).filter(
-    (c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage) && matchesFocus(c, focus),
-  )
-  const urgent = archived ? [] : focus ? visible : visible.filter(needsAttention)
-  const others = visible.filter((c) => !urgent.includes(c))
+  const showHomeWidgets = !archived && !query && stage === 'all'
+  const urgentFirst = (c: Case) => (caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
+  const visible = listed.filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
+  const cardTasks = archived ? ownTasks : tasks.visible
+  const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
   const firstDay = useFirstDay(cases, showHomeWidgets)
 
   return (
@@ -181,60 +127,40 @@ function CaseListPage() {
           )}
         </>
       )}
-      {!archived && focus && (
-        <div className="chip-row" role="group" aria-label="快速篩選">
-          <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
-            {focusLabels[focus]} ✕
-          </button>
-        </div>
-      )}
       {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
-      {showTodayTasks && cases && <TodayTasks cases={cases} focus={focus} onFocus={setFocus} />}
-      {!archived && showHomeWidgets && firstDay === null && <StudioSetupCard />}
-      {!archived && showHomeWidgets && <DueTodos />}
-      {!archived && showHomeWidgets && <IntakeNotice />}
-      {!archived && showHomeWidgets && <UpcomingAppointments />}
-      {!archived && showHomeWidgets && <UpcomingCrews />}
-      {!archived && showHomeWidgets && <TomorrowReminders />}
-      {!archived && showHomeWidgets && <BackupReminder />}
+      {showHomeWidgets && (
+        <TodayTasks cases={listed} list={tasks} notices={notices} onReminded={markReminded}>
+          {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
+          <BackupReminder onShown={setBackupShown} />
+        </TodayTasks>
+      )}
+      {showHomeWidgets && <IntakeNotice onWaiting={setWaitingIntakes} />}
+      {showHomeWidgets && <UpcomingAppointments />}
+      {showHomeWidgets && <UpcomingCrews />}
+      {showHomeWidgets && <TomorrowReminders />}
       {cases && cases.length > 0 && visible.length === 0 && (
-        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : focus ? focusEmpty[focus] : '這個階段沒有案件。'}</p>
+        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
       )}
       {query.trim() && (
         <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
           在日誌、變更單、待辦等所有紀錄搜尋「{query.trim()}」
         </Link>
       )}
-      {urgent.length > 0 && (
-        <>
-          <div className="case-list__head">
-            <h2 ref={filtered} tabIndex={focus ? -1 : undefined} className="section-title case-list__title">
-              {focus ? focusLabels[focus] : '需要處理'} <span className="muted">{urgent.length} 案</span>
+      {visible.length > 0 && (
+        <section className="stack" aria-label="案件清單">
+          {showHomeWidgets && (
+            <h2 className="section-title">
+              所有案件 <span className="muted">{visible.length} 案</span>
             </h2>
-            {focus && (
-              <button type="button" className="button button--quiet button--small" onClick={() => setFocus(null)}>
-                看全部案件
-              </button>
-            )}
-          </div>
+          )}
           <ul className="group">
-            {urgent.map((c) => (
-              <CaseCard key={c.id} c={c} focus={focus} onReminded={markReminded} />
+            {visible.map((c) => (
+              <CaseCard key={c.id} c={c} counts={caseCounts(cardTasks, c)} />
             ))}
           </ul>
-        </>
+        </section>
       )}
-      {!archived && showHomeWidgets && <RecentActivity />}
-      {others.length > 0 && (
-        <>
-          {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
-          <ul className="group">
-            {others.map((c) => (
-              <CaseCard key={c.id} c={c} focus={focus} onReminded={markReminded} />
-            ))}
-          </ul>
-        </>
-      )}
+      {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
       <div className="button-row button-row--split button-row--links">
         {!archived && (
           <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>

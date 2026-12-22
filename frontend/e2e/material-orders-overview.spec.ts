@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer reviews unarrived materials across two cases, filters by vendor and marks one arrived then undoes it', async ({ page }) => {
@@ -39,9 +39,8 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   const lateRow = page.getByRole('listitem').filter({ hasText: lateItem })
 
   await test.step('home links to the overview because two cases are involved', async () => {
-    await page.goto('/')
-    const today = page.getByRole('region', { name: '今天要做的事' })
-    await today.getByRole('link', { name: /材料到貨要追 \d+ 項/ }).click()
+    const today = await openHome(page)
+    await today.getByRole('link', { name: /^材料到貨要追 \d+ 項，一起看/ }).click()
     await expect(page).toHaveURL(/\/materials$/)
     await expect(page.getByRole('heading', { name: '材料未到貨', level: 1 })).toBeVisible()
   })

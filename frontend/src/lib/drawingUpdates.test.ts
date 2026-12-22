@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, CrewDrawingStatus, UnseenDrawing } from '../api/types.ts'
-import { caseFlags, caseCardPath } from './attention.ts'
+import { caseCardPath } from './attention.ts'
 import { caseSummaryAlerts } from './caseSummaryAlerts.ts'
 import { homeReadiness } from './crewReadiness.ts'
 import { crewDrawingStatusText, crewsNotSeen, drawingUpdateMessage, previousApprovalText, revisionNote } from './drawingUpdates.ts'
@@ -70,7 +70,7 @@ describe('reminders', () => {
     expect(task).toMatchObject({ key: 'drawingUpdates', label: '圖面更新，師傅還沒看過 1 組', detail: '林宅・水電 阿明：配電圖 第 3 版，另有 1 筆', to: '/cases/7?tab=documents#document-10' })
     expect(snoozeOptions(task, '2026-12-22').map((option) => option.label)).toEqual(['明天'])
     const both = todayTasks([lin, caseWith(8, '陳宅', { unseenDrawings: [unseen()] })], [], '2026-12-22')
-    expect(both[0]).toMatchObject({ label: '圖面更新，師傅還沒看過 2 組', detail: '林宅、陳宅', focus: 'drawingUpdates' })
+    expect(both[0]).toMatchObject({ label: '圖面更新，師傅還沒看過 2 組', detail: '林宅、陳宅' })
   })
 
   it('is not told a second time as something missing before the crew comes', () => {
@@ -78,12 +78,12 @@ describe('reminders', () => {
     expect(homeReadiness(summary, '2026-12-22')).toEqual([])
   })
 
-  it('shows once on the case page and on the case card', () => {
+  it('shows once on the case page and once on home', () => {
     const lin = caseWith(7, '林宅', { unseenDrawings: [unseen({ startsOn: '2026-01-05' })] })
     const alerts = caseSummaryAlerts(lin)
     expect(alerts).toHaveLength(1)
     expect(alerts[0]).toMatchObject({ key: 'drawingUpdates', timing: '施工中', opens: { to: '/cases/7?tab=documents#document-10' } })
-    expect(caseFlags(lin).map((flag) => flag.label)).toEqual(['圖面更新，師傅還沒看過 1 組'])
+    expect(todayTasks([lin], []).map(({ label }) => label)).toEqual(['圖面更新，師傅還沒看過 1 組'])
     expect(caseCardPath(lin)).toBe('/cases/7?tab=documents')
   })
 })

@@ -15,7 +15,7 @@ export type CaseAlertSource = CaseSection | 'settlement'
 
 type CaseAlertTarget = { section: CaseSection } | { tab: CaseTabKey | SiteView | MoneyView | QuoteView } | { to: string }
 
-export type AlertLine = { kind: string; all: string; name: string; short: string; detail: string }
+export type AlertLine = { kind: string; all: string; name: string; short: string; detail: string; total?: number }
 
 export type CaseAlert = {
   key: string

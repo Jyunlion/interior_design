@@ -22,13 +22,13 @@ function joined(texts: string[]): string {
   return names.length > namesShown ? `${names.slice(0, namesShown).join('、')}等` : names.join('、')
 }
 
-function combined(rows: LineAlert[], key: string, name: string, note: string, today: string): CaseAlert {
+function combined(rows: LineAlert[], key: string, name: string, note: string, today: string, count = rows.length): CaseAlert {
   const sorted = sortCaseAlerts(rows, today)
   const overdue = rows.filter((row) => alertOverdue(row, today)).length
   return {
     ...sorted[0],
     key,
-    title: `${name} ${rows.length} 件`,
+    title: `${name} ${count} 件`,
     note: [overdue > 0 && overdue < rows.length && `${overdue} 件逾期`, note].filter(Boolean).join('・') || undefined,
     onSite: rows.some((row) => row.onSite),
     line: undefined,
@@ -39,7 +39,7 @@ function combineKind(rows: LineAlert[], today: string): CaseAlert[] {
   const [{ line }] = rows
   const sameName = groupBy(rows, (row) => row.line.name)
   if (sameName.length >= manyLines) {
-    return [combined(rows, `lines-${line.kind}`, line.all, joined(sortCaseAlerts(rows, today).map((row) => row.line?.short ?? '')), today)]
+    return [combined(rows, `lines-${line.kind}`, line.all, joined(sortCaseAlerts(rows, today).map((row) => row.line?.short ?? '')), today, line.total)]
   }
   return sameName.map((same) => {
     const [first] = same

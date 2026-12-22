@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('designer plans the design steps, the client follows them until construction starts', async ({ page, browser }) => {
@@ -78,9 +78,8 @@ test('home lists a design step that is due and opens the schedule', async ({ pag
   await logIn(page)
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '', clientPhone: '', address: '', startOn: '' })
   await apiCall(page, 'POST', `/cases/${caseId}/design-steps`, { name: '平面配置', dueOn: taipeiToday(), kind: 'layout', done: false })
-  await page.goto('/')
-  await expect(page.getByText(/設計步驟到期/).first()).toBeVisible()
-  const card = page.getByRole('link').filter({ hasText: caseName }).filter({ hasText: '設計：平面配置' }).first()
+  await openHome(page)
+  const card = homeTask(page, caseName, '設計步驟到期：平面配置')
   await expect(card).toBeVisible()
   await card.click()
   await expect(page.getByRole('checkbox', { name: '平面配置已完成' })).toBeVisible()

@@ -11,6 +11,21 @@ export async function logIn(page: Page) {
   await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
 }
 
+export async function openHome(page: Page): Promise<Locator> {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const today = page.getByRole('region', { name: '今天要做的事' })
+  const closed = today.locator('button[aria-expanded="false"]').filter({ hasNotText: '已延後' })
+  while ((await closed.count()) > 0) {
+    await closed.first().click()
+  }
+  return today
+}
+
+export function homeTask(page: Page, about: string, text: RegExp | string): Locator {
+  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasText: about }).filter({ hasText: text })
+}
+
 export async function skipStudioGateIfShown(page: Page, done: Locator) {
   const skip = page.getByRole('button', { name: '先不填，照樣傳' })
   await expect(skip.or(done).first()).toBeVisible()

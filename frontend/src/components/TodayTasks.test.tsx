@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../api/types.ts'
+import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import TodayTasks from './TodayTasks.tsx'
 
 function billingCase(name: string, summary: Record<string, unknown> = { billingReady: 1 }): Case {
@@ -22,10 +24,20 @@ function stubApi(snoozes: unknown[]) {
   return calls
 }
 
-function renderTasks(cases: Case[]) {
+function Home({ cases, notices, children }: { cases: Case[]; notices?: string[]; children?: ReactNode }) {
+  return (
+    <TodayTasks cases={cases} list={useHomeTasks(cases, true)} notices={notices} onReminded={() => {}}>
+      {children}
+    </TodayTasks>
+  )
+}
+
+function renderTasks(cases: Case[], notices?: string[], children?: ReactNode) {
   return render(
     <MemoryRouter>
-      <TodayTasks cases={cases} focus={null} onFocus={() => {}} />
+      <Home cases={cases} notices={notices}>
+        {children}
+      </Home>
     </MemoryRouter>,
   )
 }
@@ -100,5 +112,70 @@ describe('TodayTasks snooze', () => {
     fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：林宅・可能延誤' }))
     expect(screen.getByRole('button', { name: '明天 12/20 再提醒：林宅・可能延誤' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /下週一/ })).toBeNull()
+  })
+})
+
+describe('TodayTasks groups', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const inCase = (id: number, name: string, summary: Record<string, unknown>) => ({ id, name, warranty: null, finishOn: '', acceptedAt: null, needsPermit: false, summary }) as unknown as Case
+  const titles = (list: HTMLElement) => [...list.querySelectorAll('.group__title')].map((title) => title.textContent)
+
+  it('shows the first five urgent things and opens the rest in place', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], paymentOverdueDays: 3, pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
+    const more = await screen.findByRole('button', { name: '還有 2 件要先處理' })
+    const urgent = more.closest('ul') as HTMLElement
+    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件', '請款逾期 3 天', '業主已回報匯款，待確認 1 筆'])
+    fireEvent.click(more)
+    expect(titles(urgent).slice(5)).toEqual(['可以請款 1 期', '押金到期未退 1 筆'])
+    fireEvent.click(screen.getByRole('button', { name: '收起' }))
+    expect(titles(urgent)).toHaveLength(5)
+  })
+
+  it('does not fold a single leftover row', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
+    expect(await screen.findByText('押金到期未退 1 筆')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /件要先處理/ })).toBeNull()
+  })
+
+  it('merges the rest into groups that say what is inside and open in place, with snooze on each row', async () => {
+    const calls = stubApi([])
+    renderTasks([inCase(1, '林宅', { clientTodos: 5, clientRemindsDue: 2, pendingCrewClaims: 2, crewDoneToConfirm: 1, openPunchItems: 4, unpaidLabor: 1, unpaidLaborAmount: 2500 })])
+    const list = await screen.findByRole('list', { name: '不急的事' })
+    expect(titles(list)).toEqual(['該提醒業主 2 件', '等你回覆 3 件', '其他提醒 5 件'])
+    const reply = screen.getByRole('button', { name: /^等你回覆 3 件/ })
+    expect(reply).toHaveTextContent('師傅請款待核對 2 筆、師傅完工待確認 1 項')
+    fireEvent.click(reply)
+    expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項\s?林宅/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
+    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：師傅請款待核對 2 筆' }))
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：師傅請款待核對 2 筆/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /師傅請款待核對/ })).toBeNull())
+    expect(calls.some(({ method, body }) => method === 'PUT' && body.includes('"taskKey":"crewClaims"'))).toBe(true)
+    expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項/ })).toBeInTheDocument()
+  })
+
+  it('says that snoozing a row covers every case behind it', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { billingReady: 1 }), inCase(2, '陳宅', { billingReady: 2 })])
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 3 期' }))
+    expect(screen.getByText('2 案都延後')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '還有 1 案：可以請款 3 期' }))
+    expect(screen.getByRole('link', { name: '可以請款 3 期，一起看 ›' })).toHaveAttribute('href', '/money')
+  })
+
+  it('folds the studio and backup notices into 其他提醒, but shows a lone notice as it is', async () => {
+    stubApi([])
+    const { unmount } = renderTasks([inCase(1, '林宅', { openPunchItems: 1 })], ['備份資料'], <p>下載備份</p>)
+    const others = await screen.findByRole('button', { name: /^其他提醒 2 件/ })
+    expect(others).toHaveTextContent('驗收缺失 1 項、備份資料')
+    expect(screen.getByText('下載備份')).not.toBeVisible()
+    fireEvent.click(others)
+    expect(screen.getByText('下載備份')).toBeVisible()
+    unmount()
+    renderTasks([inCase(1, '林宅', {})], ['備份資料'], <p>下載備份</p>)
+    expect(await screen.findByText('下載備份')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: '今天要做的事' })).toBeNull()
   })
 })

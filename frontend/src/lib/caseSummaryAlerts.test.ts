@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseClientTodo, CaseSummary, CrewReadiness, CrewRequest, Todo } from '../api/types.ts'
-import { caseFlags } from './attention.ts'
+import { clientTodosWaiting } from './attention.ts'
 import { combineLines } from './caseAlertLines.ts'
 import { clientTodoAlerts, crewRequestAlerts, dueTodoAlerts, mergeCaseAlerts } from './caseAlertSources.ts'
 import { alertTiming, sortCaseAlerts, splitCaseAlerts, type CaseAlert } from './caseAlerts.ts'
 import { caseSummaryAlerts, homeTaskAlerts } from './caseSummaryAlerts.ts'
 import { todayInTaipei } from './format.ts'
+import { homeTasks } from './homeTasks.ts'
 import { addDays } from './schedule.ts'
 import { focusCounts, todayTaskOrder, todayTasks, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 
@@ -61,9 +62,28 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>,
   crewInsurance: { crewInsuranceDue: 1 },
   feedback: { feedbackDue: 1 },
   invoiceReady: { invoiceReady: 1 },
+  overduePayments: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },
+  transferReports: { pendingTransferReports: 1 },
+  clientLate: { clientTodos: 1, clientRemindsDue: 1, clientRemindsExpired: 1 },
+  todos: { overdueTodos: 1 },
+  crewRequests: { openCrewRequests: 1 },
+  crewReports: { overdueCrewReports: 1 },
+  repairs: { openRepairs: 1 },
+  lateFinish: {},
+  punch: { openPunchItems: 2 },
+  permit: { confirmedQuoteTotal: 500000 },
+  overdueDeposits: { overdueDeposits: 1 },
+  depositDates: { depositsMissingRefundDate: 1 },
+  changeTotal: { changeOrderWarning: true },
 }
 
-const sampleCase = (group: keyof typeof homeSamples) => caseWith(homeSamples[group], group === 'warrantyCheckin' ? { warranty: expiringWarranty } : {})
+const caseFields: Partial<Record<TaskGroup, Partial<Case>>> = {
+  warrantyCheckin: { warranty: expiringWarranty },
+  lateFinish: { finishOn: addDays(today, -3) },
+  permit: { needsPermit: true },
+}
+
+const sampleCase = (group: keyof typeof homeSamples) => caseWith(homeSamples[group], caseFields[group])
 
 const notAReminder = 'only a total or a detail of another reminder'
 
@@ -73,7 +93,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   refundedTotal: notAReminder, changeOpened: notAReminder, changeWaitingDays: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
   openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
-  payablesDueAmount: notAReminder, payablesDueOn: notAReminder,
+  payablesDueAmount: notAReminder, payablesDueOn: notAReminder, nextCrewRequest: notAReminder,
   pendingChangeTotal: { pendingChangeTotal: 3000, clientTodos: 1 },
   changeOrderWarning: { changeOrderWarning: true },
   overduePaymentsCount: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },
@@ -152,13 +172,14 @@ describe('the case page lists everything home counts', () => {
     expect(left).toEqual(['leads', 'stopNotice', 'resume'])
   })
 
-  it.each(['payables', 'billing', 'overpayments', 'invoiceReady'] as const)('%s, which home shows outside the case filter', (group) => {
+  it.each(['payables', 'billing', 'overpayments', 'invoiceReady', 'todos', 'lateFinish', 'permit'] as const)('%s, which home counts in its own way', (group) => {
     expect(likes(caseSummaryAlerts(sampleCase(group), today))).toEqual([group])
   })
 
   it('opens the quote whose design fee credit changed and no longer says it waits for the client', () => {
     expect(likes(caseSummaryAlerts(sampleCase('quoteCredit'), today))).toEqual(['quoteCredit'])
-    expect(caseFlags(sampleCase('quoteCredit'), today).map(({ label }) => label)).toEqual(['設計費折抵變了，報價不能簽'])
+    expect(todayTasks([sampleCase('quoteCredit')], [], today).map(({ key }) => key)).toEqual(['quoteCredit'])
+    expect(clientTodosWaiting(sampleCase('quoteCredit').summary)).toBe(0)
     expect(caseSummaryAlerts(sampleCase('quoteCredit'), today)).toContainEqual(
       expect.objectContaining({ title: '設計費折抵變了，報價要更新才能簽 1 份', opens: { to: '/quotes/6?case=7' } }),
     )
@@ -167,15 +188,16 @@ describe('the case page lists everything home counts', () => {
   it('has at least as many rows as home for a case where everything happens at once', () => {
     const c = caseWith(Object.assign({}, ...Object.values(homeSamples), homeSamples.crewIssuesWaiting, { openCrewIssues: 2 }), { warranty: expiringWarranty })
     const listed = new Set(caseSummaryAlerts(c, today).map(({ key, like }) => (key === 'waitingClient' ? 'client' : like)))
-    const waiting = ['unsentShares', 'remind', 'drawings', 'clientItems']
+    const waiting = ['unsentShares', 'remind', 'clientLate', 'drawings', 'clientItems']
     for (const { key } of todayTasks([c], [], today)) {
       expect(listed).toContain(waiting.includes(key) ? 'client' : key)
     }
   })
 
-  it.each(Object.entries(flagSamples).filter(([, sample]) => sample !== notAReminder))('the case card flag for %s', (_, sample) => {
+  it.each(Object.entries(flagSamples).filter(([, sample]) => sample !== notAReminder))('home and the case page both show %s', (field, sample) => {
     const c = caseWith(sample as Sample)
-    expect(caseSummaryAlerts(c, today).length).toBeGreaterThanOrEqual(Math.min(1, caseFlags(c, today).length))
+    const loadedForAllCases = ['overdueTodos', 'overpaymentDue', 'payablesDue'].includes(field)
+    expect(homeTasks({ cases: [c] }, today).length + clientTodosWaiting(c.summary) > 0 || loadedForAllCases).toBe(true)
     expect(caseSummaryAlerts(c, today)).not.toEqual([])
   })
 

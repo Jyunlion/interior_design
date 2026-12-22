@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; shareToken: string }[] }
@@ -55,7 +55,7 @@ test('a case finishing soon with an unfinished crew shows on home as possibly de
   })
   await setFinishDate(page, caseId, taipeiDaysFromToday(3))
 
-  await page.goto('/')
+  await openHome(page)
   const task = page.getByRole('link', { name: new RegExp(`${caseName}・可能延誤`) })
   await expect(task).toBeVisible()
   await expect(task).toContainText('還有 1 組工班沒完工')
