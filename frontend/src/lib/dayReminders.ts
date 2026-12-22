@@ -41,5 +41,5 @@ export function crewReminderMessage(crew: CrewReminder, token: string): string {
 }
 
 export function appointmentReminderMessage(appointment: AppointmentReminder, token: string): string {
-  return appointmentMessage({ name: appointment.caseName, clientName: appointment.clientName, address: appointment.caseAddress }, appointment, shareUrl(token))
+  return appointmentMessage({ name: appointment.caseName, clientName: appointment.clientName, address: appointment.caseAddress }, appointment, token && shareUrl(token))
 }

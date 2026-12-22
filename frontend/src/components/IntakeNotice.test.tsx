@@ -125,6 +125,33 @@ describe('IntakeNotice', () => {
     expect(screen.queryByText(/已等/)).toBeNull()
   })
 
+  it('keeps listing the meeting once after the case exists, and links to the case', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T02:00:00Z') })
+    const visit = { id: 7, caseId: 4, caseName: '吳宅', startsOn: '2026-12-26', startsAt: '14:00', title: '初次見面', place: '', note: '', agreed: true, prospect: true, reply: null, createdAt: '' }
+    renderNotice((_method, url) => {
+      if (url.startsWith('/api/appointments')) {
+        expect(url).toContain('from=2026-12-24')
+        return [visit, { ...visit, id: 8, startsOn: '2026-12-30', title: '丈量' }, { ...visit, id: 9, caseId: 5, caseName: '已簽約宅', prospect: undefined }]
+      }
+      return [{ ...answered, status: 'converted', caseId: 4, meetingOn: '2026-12-26', meetingAt: '14:00' }]
+    })
+    expect(await screen.findByText('吳宅 12/26（六） 14:00 初次見面')).toBeInTheDocument()
+    expect(screen.getAllByText(/12\/26|12\/30/)).toHaveLength(1)
+    expect(screen.getByRole('link', { name: '查看' })).toHaveAttribute('href', '/cases/4?tab=schedule')
+  })
+
+  it('counts a meeting that is still an intake only once and lists the earliest first', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T02:00:00Z') })
+    const visit = { id: 7, caseId: 4, caseName: '吳宅', startsOn: '2026-12-26', startsAt: '14:00', title: '初次見面', place: '', note: '', agreed: true, prospect: true, reply: null, createdAt: '' }
+    renderNotice((_method, url) =>
+      url.startsWith('/api/appointments')
+        ? [visit, { ...visit, id: 0, caseId: 0, intakeId: 1, caseName: '王美麗', startsOn: '2026-12-28', startsAt: '' }]
+        : [{ ...answered, meetingOn: '2026-12-28' }],
+    )
+    expect(await screen.findByText('吳宅 12/26（六） 14:00 初次見面，另有 1 位也有約')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看' })).toHaveAttribute('href', '/intakes')
+  })
+
   it('asks for the next step after the day and stops asking once answered', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T02:00:00Z') })
     let paused = false

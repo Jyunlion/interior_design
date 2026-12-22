@@ -112,3 +112,61 @@ func TestPausedOrClearedIntakeMeetingLeavesTheAppointments(t *testing.T) {
 		t.Fatalf("a cleared meeting is gone: %v", got)
 	}
 }
+
+func (tc *testClient) caseFromAgreedMeeting(on, at, caseAddress string) store.Case {
+	tc.t.Helper()
+	intake := tc.newIntake("吳小姐", "")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	tc.setIntakeMeeting(intake.ID, on, at, http.StatusOK)
+	var c store.Case
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), map[string]any{"name": "吳宅", "address": caseAddress}, http.StatusCreated, &c)
+	return c
+}
+
+func TestCarriedMeetingStaysAgreedUntilItsTimeChanges(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 22, 2, 0, 0, 0, time.UTC)
+	tc.login()
+	c := tc.caseFromAgreedMeeting("2026-12-26", "14:00", "")
+	visits := tc.visitsOn("2026-12-26")
+	if len(visits) != 1 {
+		t.Fatalf("visits = %+v", visits)
+	}
+	carried := visits[0]
+	if !carried.Agreed || !carried.Prospect || carried.Reply != nil || carried.StartsAt != "14:00" || carried.Place != "台北市大安區復興南路 1 號" {
+		t.Fatalf("carried = %+v", carried)
+	}
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &link)
+	client := tc.anonymous()
+	if shared := client.shareView(link.Token).Progress.Appointments; len(shared) != 1 || !shared[0].Agreed || shared[0].Reply != nil {
+		t.Fatalf("shared = %+v", shared)
+	}
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	for _, activity := range activities {
+		if activity.Kind == store.ActivityAppointmentOK {
+			t.Fatalf("the client never replied: %+v", activity)
+		}
+	}
+
+	path := fmt.Sprintf("/api/appointments/%d", carried.ID)
+	input := store.AppointmentInput{StartsOn: "2026-12-26", StartsAt: "15:00", Title: carried.Title, Place: carried.Place}
+	var moved store.Appointment
+	tc.do(http.MethodPut, path, input, http.StatusOK, &moved)
+	if moved.Agreed || moved.Reply != nil {
+		t.Fatalf("a moved meeting needs a reply: %+v", moved)
+	}
+}
+
+func TestCarriedMeetingLeavesThePlaceToTheCaseAddress(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 22, 2, 0, 0, 0, time.UTC)
+	tc.login()
+	tc.caseFromAgreedMeeting("2026-12-26", "14:00", "台北市大安區復興南路 1 號 5 樓")
+	if visits := tc.visitsOn("2026-12-26"); len(visits) != 1 || visits[0].Place != "" {
+		t.Fatalf("visits = %+v", visits)
+	}
+}

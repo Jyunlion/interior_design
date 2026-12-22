@@ -8,7 +8,7 @@ import OnsiteAppointments from './OnsiteAppointments.tsx'
 const noop = () => undefined
 
 function appointment(patch: Partial<ShareAppointment>): ShareAppointment {
-  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', reply: null, ...patch }
+  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null, ...patch }
 }
 
 describe('OnsiteAppointments', () => {
@@ -53,6 +53,15 @@ describe('OnsiteAppointments', () => {
   it('renders nothing without upcoming appointments', () => {
     const { container } = render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[]} />)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('shows an agreed appointment as arranged and only offers to change it', () => {
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ agreed: true })]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('已經約好這個時間')
+    expect(screen.queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
+    expect(screen.getByLabelText('您的姓名')).toBeInTheDocument()
   })
 
   it('sends a reschedule request with a quick date and shows the reply status', async () => {

@@ -103,6 +103,14 @@ test('prospect fills the intake link with a photo and the designer turns it into
     return Number(new URL(page.url()).pathname.split('/').pop())
   })
 
+  await test.step('the agreed meeting stays agreed in the case', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    const visits = page.getByRole('region', { name: '業主到場' })
+    await expect(visits.getByText('初次見面')).toBeVisible()
+    await expect(visits.getByText('已約好', { exact: true })).toBeVisible()
+    await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
+  })
+
   await test.step('condition and reference photos land in separate site logs', async () => {
     await page.goto(`/cases/${caseId}?tab=logs`)
     const log = page.getByRole('listitem').filter({ hasText: '新客需求調查附的現況照片（1 張）' })

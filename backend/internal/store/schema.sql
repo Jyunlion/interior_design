@@ -1420,3 +1420,4 @@ CREATE TABLE IF NOT EXISTS client_need_confirmations (
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS content_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS content_changed_at TEXT;
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL DEFAULT FALSE;
