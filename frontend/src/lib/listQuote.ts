@@ -3,7 +3,7 @@ import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
 import type { ChangeOrderDraft } from './drafts.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { appendReplacingBlanks, blankItem, fromCatalog, type DraftItem } from './items.ts'
+import { insertInSiteOrder, blankItem, fromCatalog, type DraftItem } from './items.ts'
 
 export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; count: number }[] }
 
@@ -161,7 +161,7 @@ export function applyPlans(list: QuoteList, items: DraftItem[], plans: QuotePlan
     const plan = updates.get(item.key)
     return plan ? withSource(list, { ...item, quantity: formatQuantity(parseQuantity(plan.quantity) ?? 0) }, plan.count.kind, plan.count.count) : item
   })
-  return appendReplacingBlanks(
+  return insertInSiteOrder(
     updated,
     plans.filter((plan) => !plan.reuse).map((plan) => plannedLine(list, plan)),
   )

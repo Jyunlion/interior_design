@@ -1,5 +1,6 @@
 import type { CatalogItem, LineItem } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
+import { sameTrade, tradeKey as canonicalTrade } from './tradeKey.ts'
 
 export type ListQuoteSource = { kind: string; count: number }
 
@@ -211,7 +212,8 @@ const siteOrder: string[][] = [
 const unknownTradeStage = siteOrder.length - 1.5
 
 export function siteStage(trade: string): number {
-  const stage = siteOrder.findIndex((keywords) => keywords.some((keyword) => trade.includes(keyword)))
+  const name = canonicalTrade(trade)
+  const stage = siteOrder.findIndex((keywords) => keywords.some((keyword) => name.includes(keyword)))
   return stage === -1 ? unknownTradeStage : stage
 }
 
@@ -219,6 +221,26 @@ export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
   const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
   const ordered = trades.map((trade, index) => ({ trade, index, stage: siteStage(trade) })).sort((a, b) => a.stage - b.stage || a.index - b.index)
   return ordered.flatMap(({ trade }) => items.filter((item) => tradeKey(item.trade) === trade))
+}
+
+function siteOrderIndex(items: DraftItem[], added: DraftItem): number {
+  const trade = tradeKey(added.trade)
+  const lastOfTrade = items.findLastIndex((item) => tradeKey(item.trade) === trade)
+  if (lastOfTrade >= 0) {
+    return lastOfTrade + 1
+  }
+  const sections = [...new Set(items.map((item) => tradeKey(item.trade)))]
+  const sameWork = sections.findLastIndex((section) => sameTrade(section, trade))
+  const before = sameWork >= 0 ? sameWork : sections.findLastIndex((section) => siteStage(section) <= siteStage(trade))
+  const next = sections[before + 1]
+  return next === undefined ? items.length : items.findIndex((item) => tradeKey(item.trade) === next)
+}
+
+export function insertInSiteOrder(items: DraftItem[], added: DraftItem[]): DraftItem[] {
+  return added.reduce(
+    (placed, item) => placed.toSpliced(siteOrderIndex(placed, item), 0, item),
+    items.filter((item) => !isUntouchedBlank(item)),
+  )
 }
 
 export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {

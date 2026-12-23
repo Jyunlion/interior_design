@@ -1,7 +1,7 @@
 import type { CatalogItem, Measurement } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
 import { formatQuantity } from './format.ts'
-import { appendReplacingBlanks, blankItem, fromCatalog, type DraftItem } from './items.ts'
+import { insertInSiteOrder, blankItem, fromCatalog, type DraftItem } from './items.ts'
 import { sumMeasurements, unitKind, type MeasuredSum, type MeasurementKind } from './measurements.ts'
 import { roomsNamedIn } from './roomNames.ts'
 import { sameTrade } from './tradeKey.ts'
@@ -230,7 +230,7 @@ export function countText({ added, updated }: PlanCounts): string {
 export function applyPlans(drafts: DraftItem[], plans: WorkPlan[]): DraftItem[] {
   const updates = new Map(plans.filter((plan) => plan.choice === 'update').flatMap((plan) => [...plan.replacement.updates]))
   const updated = drafts.map((item) => ({ ...item, quantity: updates.get(item.key) ?? item.quantity }))
-  return appendReplacingBlanks(
+  return insertInSiteOrder(
     updated,
     plans.flatMap((plan) => addedLines(plan).map((line) => newLine(plan.work, line))),
   )

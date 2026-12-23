@@ -130,7 +130,7 @@ describe('answering documents one after another from the progress link', () => {
     open('/s/progress-token')
     fireEvent.click(await screen.findByRole('link', { name: '先問設計師' }))
     expect(await screen.findByRole('button', { name: '送給設計師' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '簽名前想問的' })).toHaveFocus()
+    await vi.waitFor(() => expect(screen.getByRole('heading', { name: '簽名前想問的' })).toHaveFocus())
   })
 
   it('carries the name typed on the progress page to the next document without a button', async () => {

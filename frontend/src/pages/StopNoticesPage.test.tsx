@@ -197,7 +197,7 @@ describe('StopNoticesPage', () => {
     expect(within(section).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
 
     fireEvent.click(within(section).getByRole('button', { name: /^請款 NT\$ [\d,]+：林宅第 1 期$/ }))
-    const payLine = await within(section).findByRole('link', { name: '傳到 LINE' })
+    const payLine = await within(section).findByRole('link', { name: /^傳到 LINE：.+ NT\$\s300,000$/ })
     const payText = decodeURIComponent(payLine.getAttribute('href')?.split('text=')[1] ?? '')
     expect(payText).toContain('「林宅」開工款 NT$ 300,000 請款通知')
     expect(payText).toContain('/s/paytoken')

@@ -449,7 +449,7 @@ describe('CaseDetailPage', () => {
     )
     expect(await screen.findByRole('region', { name })).toBeInTheDocument()
     await settleEffects()
-    expect(scrolled).toContain(anchor)
+    await vi.waitFor(() => expect(scrolled).toContain(anchor))
   })
 
   it.each(['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch'])(

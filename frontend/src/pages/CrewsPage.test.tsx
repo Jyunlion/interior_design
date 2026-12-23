@@ -513,7 +513,7 @@ describe('CrewContactPage', () => {
     const card = await screen.findByRole('region', { name: '師傅我的行程' })
     fireEvent.click(within(card).getByRole('button', { name: '產生我的行程連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
-    expect(scrolled).toEqual([line.closest('.share-actions')])
+    await vi.waitFor(() => expect(scrolled).toEqual([line.closest('.share-actions')]))
     expect(requests).toContain('POST /api/crew-contacts/1/schedule-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您在我這邊所有案子接下來的進場行程')

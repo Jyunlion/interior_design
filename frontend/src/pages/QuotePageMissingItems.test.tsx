@@ -99,6 +99,13 @@ describe('QuotePage missing items', () => {
     expect(calls.some(({ path }) => path.endsWith('/send'))).toBe(false)
   })
 
+  it('puts each added trade where it belongs on site', async () => {
+    renderQuote()
+    fireEvent.click(await screen.findByRole('button', { name: '加入報價：清潔' }))
+    fireEvent.click(screen.getByRole('button', { name: '加入報價：保護' }))
+    expect([...document.querySelectorAll('.item-row__name .badge:first-child')].map((badge) => badge.textContent)).toEqual(['保護', '水電', '清潔'])
+  })
+
   it('never blocks sending', async () => {
     const calls = renderQuote()
     await screen.findByRole('button', { name: /可能漏了 2 項/ })

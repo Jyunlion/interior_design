@@ -23,7 +23,7 @@ function StudioGateNotice({ gate }: { gate: StudioGate }) {
         <p key={gap}>{gap}</p>
       ))}
       <div className="button-row button-row--split">
-        <Link className="button button--secondary" to={studioLink(window.location.pathname + window.location.search)}>
+        <Link className="button button--secondary" to={studioLink(window.location.pathname + window.location.search + window.location.hash)}>
           填工作室資料
         </Link>
         <button type="button" className="button button--quiet" onClick={gate.skip}>

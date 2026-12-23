@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { appendReplacingBlanks, itemToMeasure, type DraftItem } from '../lib/items.ts'
+import { insertInSiteOrder, itemToMeasure, type DraftItem } from '../lib/items.ts'
 import { habitText, type MissingItem } from '../lib/missingItems.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import type { MissingItemsState } from '../lib/useMissingItems.ts'
@@ -51,9 +51,9 @@ function MissingItems({ missing, items, onChange, onFillQuantity }: Props) {
   const shown = showAll ? main : main.slice(0, shownAtFirst)
 
   function add(item: MissingItem) {
-    const draft = itemToMeasure(item, item.unitPrice)
-    onChange(appendReplacingBlanks(items, [draft]))
-    setAdded({ key: draft.key, name: item.name })
+    const line = itemToMeasure(item, item.unitPrice)
+    onChange(insertInSiteOrder(items, [line]))
+    setAdded({ key: line.key, name: item.name })
   }
 
   return (

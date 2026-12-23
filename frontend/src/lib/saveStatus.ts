@@ -14,3 +14,13 @@ export function saveStatusText(state: SaveState, dirty: boolean, stashedAt: Date
   }
   return state.phase === 'saved' ? `已儲存 ${clock.format(state.at)}，沒有未儲存的變更` : '沒有未儲存的變更'
 }
+
+export function shortSaveStatus(state: SaveState, dirty: boolean): string {
+  if (state.phase === 'saving') {
+    return '儲存中…'
+  }
+  if (dirty || state.phase === 'failed') {
+    return '尚未儲存'
+  }
+  return state.phase === 'saved' ? `已儲存 ${clock.format(state.at)}` : '已儲存'
+}
