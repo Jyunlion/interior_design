@@ -10,7 +10,7 @@ async function addVisit(page: Page, caseId: number, title: string, days: number)
   await apiCall(page, 'POST', `/cases/${caseId}/appointments`, { startsOn: taipeiDaysFromToday(days), startsAt: '14:00', title, place: '', note: '', agreed: false })
 }
 
-test('a busy client sees the most urgent things first and everything else folded', async ({ page, browser }) => {
+test('a busy client sees the most urgent things first and everything else folded', { tag: '@iphone' }, async ({ page, browser }) => {
   const caseName = `E2E 業主頁順序 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
@@ -35,7 +35,7 @@ test('a busy client sees the most urgent things first and everything else folded
 
   await test.step('the list is on the first screen, by date, four at a time', async () => {
     await clientPage.goto(`/s/${token}`)
-    await expect(todos.getByRole('heading', { name: '待您處理 7' })).toBeInViewport()
+    await expect(todos.getByRole('heading', { name: '先處理這 4 件，其他不急 共 7 件' })).toBeInViewport()
     await expect(shown).toHaveCount(4)
     await expect(shown.nth(0)).toContainText('丈量')
     await expect(shown.nth(0)).toBeInViewport()
@@ -43,7 +43,7 @@ test('a busy client sees the most urgent things first and everything else folded
     await expect(shown.nth(2)).toContainText('給鑰匙')
     await expect(shown.nth(3)).toContainText('找大樓管委會蓋章')
     const headings = await clientPage.getByRole('heading', { level: 2 }).allTextContents()
-    expect(headings[0]).toContain('待您處理')
+    expect(headings[0]).toContain('先處理這 4 件')
     await todos.getByRole('button', { name: '還有 3 件' }).click()
     await expect(shown).toHaveCount(7)
     await expect(shown.last()).toContainText('選門把')

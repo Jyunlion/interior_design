@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientTodo, ShareAppointment } from '../api/types.ts'
-import { clientTodoDueText, clientTodoEntries, foldedEntryKeys } from './clientTodoList.ts'
+import { clientTodoDueText, clientTodoEntries, foldedEntryKeys, nextStep, todosHeading, waitingForDesigner } from './clientTodoList.ts'
 
 const today = '2026-12-22'
 const change = { stepId: 1, name: '施工圖', from: '2026-12-20', dueOn: '2026-12-28' }
@@ -24,7 +24,6 @@ describe('clientTodoEntries', () => {
       todo({ kind: 'selections', token: 's', decisions: [{ location: '', item: '磁磚', by: '2026-12-23' }, { location: '', item: '地板', by: '' }] }),
     ]
     expect(clientTodoEntries(todos, [visit({})], [change], today).map((entry) => entry.key)).toEqual([
-      'quote-q',
       'selections-s',
       'appointment-1',
       'payment-soon',
@@ -39,6 +38,52 @@ describe('clientTodoEntries', () => {
     const reply = { status: 'ok' as const, by: '王太太', at: '', startsOn: '', startsAt: '', message: '' }
     const visits = [visit({ id: 1, startsOn: '2026-12-21' }), visit({ id: 2, reply }), visit({ id: 3, agreed: true }), visit({ id: 4 })]
     expect(clientTodoEntries([], visits, [], today).map((entry) => entry.key)).toEqual(['appointment-4'])
+  })
+})
+
+describe('waitingForDesigner', () => {
+  it('keeps what only the designer can move out of the client list', () => {
+    const expired = todo({ kind: 'quote', token: 'q', dueOn: '2026-12-16', overdue: true })
+    const agreement = todo({ kind: 'design_agreement', token: 'a', dueOn: '2026-12-16', overdue: true })
+    const reported = todo({ kind: 'payment', token: 'p', amount: 300, transferReported: true, reportedAmount: 300 })
+    const partly = todo({ kind: 'payment', token: 'p2', amount: 300, transferReported: true, reportedAmount: 100 })
+    const late = todo({ kind: 'payment', token: 'p3', dueOn: '2026-12-16', overdue: true })
+    const todos = [expired, agreement, reported, partly, late]
+    expect(waitingForDesigner(todos)).toEqual([expired, agreement, reported])
+    expect(clientTodoEntries(todos, [], [], today).map((entry) => entry.key)).toEqual(['payment-p3', 'payment-p2'])
+  })
+})
+
+describe('todosHeading', () => {
+  const heading = (todos: ClientTodo[]) => {
+    const entries = clientTodoEntries(todos, [], [], today)
+    return todosHeading(entries, foldedEntryKeys(entries), today)
+  }
+
+  it('says the rest can wait only when none of it is due within a week', () => {
+    const undated = Array.from({ length: 6 }, (_, index) => todo({ token: `d${index}` }))
+    expect(heading(undated)).toBe('先處理這 4 件，其他不急')
+    expect(heading(undated.map((entry) => ({ ...entry, kind: 'payment', dueOn: '2026-12-24' })))).toBe('先處理這 4 件')
+    expect(heading(undated.slice(0, 5))).toBe('待您處理')
+  })
+})
+
+describe('nextStep', () => {
+  const left = (...todos: ClientTodo[]) => ({ todos, appointments: [], designDateChanges: [] })
+
+  it('names the most urgent thing left, without the page she is on or what waits for the designer', () => {
+    const expired = todo({ kind: 'quote', token: 'q', dueOn: '2026-12-16', overdue: true })
+    const selections = todo({ kind: 'selections', token: 's', count: 2, decisions: [{ location: '', item: '磁磚', by: '2026-12-23' }] })
+    const needs = todo({ kind: 'needs', title: '需求清單', token: 'n' })
+    expect(nextStep(left(expired, needs, selections), 's', today)).toEqual({ title: '確認需求清單', detail: '需求清單', token: 'n' })
+    expect(nextStep(left(expired, needs, selections), 'n', today)).toEqual({ title: '確認選材', detail: '2 項待選，最好在 12/23（三）前決定', token: 's' })
+    expect(nextStep(left(expired, needs), 'n', today)).toBeNull()
+  })
+
+  it('sends her to the progress page for what is answered there, and skips what has no link yet', () => {
+    expect(nextStep(left(todo({ kind: 'meeting', title: '討論' }), todo({ kind: 'task', id: 3, title: '選門把', dueOn: '2027-02-01' })), 'x', today)).toEqual({ title: '設計師請您', detail: '選門把，請於 2/1（一）前完成' })
+    expect(nextStep({ todos: [], appointments: [visit({})], designDateChanges: [change] }, 'x', today)).toEqual({ title: '請您到場', detail: '丈量，12/24（四）' })
+    expect(nextStep({ todos: [], designDateChanges: [change] }, 'x', today)).toEqual({ title: '看改過的日期', detail: '施工圖' })
   })
 })
 

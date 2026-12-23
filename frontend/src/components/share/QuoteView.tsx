@@ -11,6 +11,7 @@ import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import PriorEstimateNote from './PriorEstimateNote.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
@@ -69,6 +70,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {installments && <InstallmentSchedule plan={installments} quoteTotal={quote.total} />}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
+      {quote.status === 'sent' && quote.expired && questions && questions.items.length > 0 && <NextStep />}
       {quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly && (
         <ConfirmForm
           label="我確認這份報價"
@@ -84,6 +86,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
             {quote.confirmedBy} 已於 {formatDateTime(quote.confirmedAt)} 確認
           </p>
           {quote.signed && <SignatureImage src={signatureSrc ?? shareSignatureUrl(token)} name={quote.confirmedBy} />}
+          {!readOnly && <NextStep />}
           {!readOnly && <QuoteNextSteps startOn={startOn} installments={installments} />}
         </>
       )}

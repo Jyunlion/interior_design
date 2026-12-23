@@ -5,6 +5,7 @@ import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { handoverSignedLine } from '../../lib/handover.ts'
+import { useReturnedFrom } from '../../lib/progressVisit.ts'
 import { SharedSignerFieldContext, useClientSignerFieldState } from '../../lib/signerName.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
@@ -48,6 +49,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
   const [opened, openDocument, closeDocument] = useOpenedDocument()
   const signer = useClientSignerFieldState(repliedName(progress))
   useSectionHash(!opened)
+  const returnedFrom = useReturnedFrom()
   const startReport = () => {
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
@@ -69,6 +71,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           appointments={progress.appointments}
           designChanges={progress.designDateChanges}
           accepted={Boolean(progress.acceptedAt)}
+          returnedFrom={returnedFrom}
           onUpdated={onUpdated}
         />
         {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}

@@ -4,6 +4,7 @@ import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, li
 import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import ShareFold from './ShareFold.tsx'
 
 function reportedPending(lines: ShareMoneyLine[]): number {
@@ -50,9 +51,9 @@ function MoneyLines({ lines, today, shares }: { lines: ShareMoneyLine[]; today: 
       {lines.map((line, index) => (
         <li key={`${line.name}-${index}`}>
           {line.token ? (
-            <a className="group__link" href={`/s/${line.token}`}>
+            <DocumentLink className="group__link" token={line.token}>
               <LineBody line={line} today={today} share={shares?.[index]} />
-            </a>
+            </DocumentLink>
           ) : (
             <div className="group__link">
               <LineBody line={line} today={today} share={shares?.[index]} />
@@ -118,7 +119,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
       </span>
     </>
   )
-  return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
+  return <li>{line.token ? <DocumentLink className="group__link" token={line.token}>{body}</DocumentLink> : <div className="group__link">{body}</div>}</li>
 }
 
 function singleDeadline(line: ShareMoneyLine, dueOn: string): string {

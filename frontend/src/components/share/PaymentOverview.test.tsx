@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ShareMoney } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
+import { renderInRouter as render } from '../../test/router.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 
 const empty = { lines: [], total: 0, paid: 0, remaining: 0 }

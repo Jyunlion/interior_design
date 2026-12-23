@@ -16,6 +16,8 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import DocumentLink from './DocumentLink.tsx'
+import NextStep from './NextStep.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -90,9 +92,9 @@ function ReplyElsewhere({ order }: { order: ChangeOrder }) {
     <div className="notice notice--action stack no-print">
       <p>這份變更單還在等您回覆。請用設計師在 LINE 傳給您的「變更單簽認連結」同意或不同意。</p>
       {order.shareToken && (
-        <a className="button button--primary button--small" href={`/s/${order.shareToken}`}>
+        <DocumentLink className="button button--primary button--small" token={order.shareToken}>
           前往回覆
-        </a>
+        </DocumentLink>
       )}
     </div>
   )
@@ -148,6 +150,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
   return (
     <section ref={top} className="stack">
       {submitted && order.status !== 'sent' && <DecisionSent order={order} finishOn={finishOn} />}
+      {order.status !== 'sent' && !readOnly && <NextStep />}
       <h2>
         #{order.number} {order.title}
       </h2>

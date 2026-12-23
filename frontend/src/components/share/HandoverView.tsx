@@ -5,12 +5,15 @@ import { formatDateTime } from '../../lib/format.ts'
 import { handoverItemLabel } from '../../lib/handover.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { useReloadWhenChanged, useSeenContent, useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps & { handover: Handover; progressToken?: string }) {
   const confirm = useShareConfirm(token)
+  const cameFromProgress = Boolean(useProgressVisit().token)
   const seen = useSeenContent()
   const reloadWhenChanged = useReloadWhenChanged()
   const [ticks, setTicks] = useState<Record<number, boolean>>({})
@@ -86,7 +89,8 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
             {handover.signedBy} 已於 {formatDateTime(handover.signedAt)} 簽收以上 {handover.items.length} 項
           </p>
           {handover.signed && <SignatureImage src={shareSignatureUrl(token)} name={handover.signedBy} />}
-          {progressToken && (
+          <NextStep />
+          {progressToken && !cameFromProgress && (
             <div className="stack no-print">
               <a className="button button--primary" href={`/s/${progressToken}`}>
                 查看保固卡與保養須知

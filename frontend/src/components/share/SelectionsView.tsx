@@ -5,16 +5,19 @@ import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, takeBackBlockedText, type SelectionGroup } from '../../lib/selections.ts'
+import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, takeBackBlockedText, takeBackSummary, type SelectionGroup, type TakeBackSummary } from '../../lib/selections.ts'
 import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
 import DecideBy from './DecideBy.tsx'
+import NextStep from './NextStep.tsx'
+import ShareFold from './ShareFold.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 const maxComment = 500
+const shownConfirmed = 3
 
 function SelectionDetails({ token, selection, priceMissing = false }: { token: string; selection: Selection; priceMissing?: boolean }) {
   const title = selectionTitle(selection)
@@ -150,39 +153,77 @@ function submitHint(rejected: number, answered: number): string {
   return rejected > 0 ? `${confirmed}不喜歡的項目，設計師會再找新的給您。` : confirmed
 }
 
-function ReplySent({ reply, waiting, takeBackUntil, onTakeBack }: { reply: ReplyReview; waiting: string[]; takeBackUntil?: string; onTakeBack: () => void }) {
+function quoted(titles: string[]): string {
+  return titles.map((title) => `「${title}」`).join('、')
+}
+
+function TakeBackNote({ summary: { until, open, blocked }, onTakeBack }: { summary: TakeBackSummary; onTakeBack: () => void }) {
+  return (
+    <>
+      {open.length > 0 && (
+        <div className="selection-take-back">
+          <span>
+            按錯了？{blocked.length > 0 && `其中 ${open.length} 項 `}
+            {formatShortDateTime(until)} 前可以收回。
+          </span>
+          <button type="button" className="button button--secondary button--small" onClick={onTakeBack}>
+            看可以收回的項目
+          </button>
+        </div>
+      )}
+      {blocked.map(({ reason, titles }) => (
+        <p key={reason}>
+          {quoted(titles)}：{reason}
+        </p>
+      ))}
+    </>
+  )
+}
+
+function ConfirmedItems({ items }: { items: Selection[] }) {
+  if (items.length === 0) {
+    return null
+  }
+  const list = (
+    <ul>
+      {items.map((selection) => (
+        <li key={selection.id}>
+          {selectionTitle(selection)}：{selection.spec}
+        </li>
+      ))}
+    </ul>
+  )
+  if (items.length > shownConfirmed) {
+    return (
+      <details>
+        <summary>您確認了 {items.length} 項（看是哪幾項）</summary>
+        {list}
+      </details>
+    )
+  }
+  return (
+    <div>
+      <p>您確認了 {items.length} 項：</p>
+      {list}
+    </div>
+  )
+}
+
+function ReplySent({ reply, waiting, takeBack, onTakeBack }: { reply: ReplyReview; waiting: string[]; takeBack: TakeBackSummary; onTakeBack: () => void }) {
   if (reply.confirmed.length + reply.rejected.length === 0) {
     return null
   }
   return (
     <div className="notice notice--done selection-sent" role="status">
       <strong>已送出，設計師會收到通知</strong>
-      {reply.confirmed.length > 0 && (
-        <div>
-          <p>您確認了 {reply.confirmed.length} 項：</p>
-          <ul>
-            {reply.confirmed.map((selection) => (
-              <li key={selection.id}>
-                {selectionTitle(selection)}：{selection.spec}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ConfirmedItems items={reply.confirmed} />
       {reply.rejected.length > 0 && (
         <p>
           請設計師再找 {reply.rejected.length} 項：{reply.rejected.join('、')}
         </p>
       )}
       <p>{waiting.length > 0 ? `還有 ${waiting.length} 項等您回覆：${waiting.join('、')}` : '每一項都回覆了，沒有等您確認的選材。'}</p>
-      {takeBackUntil && (
-        <div className="selection-take-back">
-          <span>按錯了？{formatShortDateTime(takeBackUntil)} 前可以收回。</span>
-          <button type="button" className="button button--secondary button--small" onClick={onTakeBack}>
-            看可以收回的項目
-          </button>
-        </div>
-      )}
+      <TakeBackNote summary={takeBack} onTakeBack={onTakeBack} />
     </div>
   )
 }
@@ -219,7 +260,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   const [takenBack, setTakenBack] = useState('')
   const top = useRef<HTMLElement>(null)
   const answered = useRef<HTMLDivElement>(null)
-  const justAnswered = selections.find((selection) => sent?.answeredIds.includes(selection.id) && canTakeBack(selection))
+  const answeredIds = sent?.answeredIds ?? []
 
   useEffect(() => {
     if (sent || takenBack) {
@@ -233,6 +274,14 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
     setTakenBack('')
     setAnswers(Object.fromEntries(review.changed.flatMap(({ key, answered }) => (answered ? [[key, { ...unanswered, comment: answered.comment }]] : []))))
     onUpdated(view)
+  }
+
+  function showAnswered() {
+    const fold = answered.current?.closest('details')
+    if (fold) {
+      fold.open = true
+    }
+    revealHeading(answered.current)
   }
 
   async function sendAnswers(name: string): Promise<ShareView> {
@@ -255,12 +304,13 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   return (
     <section ref={top} className="stack">
       {sent && <ReplyRefused reply={sent} />}
-      {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} takeBackUntil={justAnswered?.takeBackUntil} onTakeBack={() => revealHeading(answered.current)} />}
+      {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} takeBack={takeBackSummary(selections.filter(({ id }) => answeredIds.includes(id)))} onTakeBack={showAnswered} />}
       {takenBack && (
         <p className="notice notice--done" role="status">
           已收回「{takenBack}」的回覆，設計師會看到。請在下面重新選。
         </p>
       )}
+      {(answeredIds.length > 0 || (groups.length === 0 && selections.length > 0)) && <NextStep key={answeredIds.join()} />}
       {selections.length === 0 && <p className="muted">目前沒有選材紀錄。</p>}
       {groups.length > 0 && (
         <p className="muted">
@@ -285,46 +335,6 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
         </ul>
       )}
       {showsPrice && <PriceTotal picks={picks} taxRate={taxRate} />}
-      {redoing.length + confirmed.length > 0 && (
-        <div ref={answered} className="stack selection-answered" tabIndex={-1}>
-          {redoing.length > 0 && (
-            <ul className="group" aria-label="設計師再找的選材">
-              {redoing.map((selection) => (
-                <li key={selection.id} className="group__item">
-                  <div className="row">
-                    <span className="group__title">{selectionTitle(selection)}</span>
-                    <span className="badge badge--warning">設計師再找</span>
-                  </div>
-                  <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && !takeBackBlockedText(selection) && '改變主意的話，請直接跟設計師說。'}</p>
-                  {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
-                  <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {confirmed.length > 0 && (
-            <ul className="group" aria-label="已確認的選材">
-              {confirmed.map((selection) => (
-                <li key={selection.id} className="group__item">
-                  <div className="row">
-                    <span className="group__title">{selectionTitle(selection)}</span>
-                    <span className="badge badge--paid">已確認</span>
-                  </div>
-                  <SelectionDetails token={token} selection={selection} />
-                  {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
-                  {selection.confirmedAt && (
-                    <p className="hint">
-                      {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
-                    </p>
-                  )}
-                  <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}
@@ -341,6 +351,48 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           onConfirm={sendAnswers}
           onUpdated={handleSent}
         />
+      )}
+      {redoing.length + confirmed.length > 0 && (
+        <ShareFold id="selections-answered-title" title="已回覆的選材" meta={`${redoing.length + confirmed.length} 項`} open={groups.length === 0}>
+          <div ref={answered} className="stack selection-answered" tabIndex={-1}>
+            {redoing.length > 0 && (
+              <ul className="group" aria-label="設計師再找的選材">
+                {redoing.map((selection) => (
+                  <li key={selection.id} className="group__item">
+                    <div className="row">
+                      <span className="group__title">{selectionTitle(selection)}</span>
+                      <span className="badge badge--warning">設計師再找</span>
+                    </div>
+                    <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && !takeBackBlockedText(selection) && '改變主意的話，請直接跟設計師說。'}</p>
+                    {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
+                    <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {confirmed.length > 0 && (
+              <ul className="group" aria-label="已確認的選材">
+                {confirmed.map((selection) => (
+                  <li key={selection.id} className="group__item">
+                    <div className="row">
+                      <span className="group__title">{selectionTitle(selection)}</span>
+                      <span className="badge badge--paid">已確認</span>
+                    </div>
+                    <SelectionDetails token={token} selection={selection} />
+                    {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
+                    {selection.confirmedAt && (
+                      <p className="hint">
+                        {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
+                      </p>
+                    )}
+                    <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
+          </div>
+        </ShareFold>
       )}
     </section>
   )

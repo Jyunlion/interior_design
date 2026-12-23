@@ -1,12 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
+import { useProgressVisit } from '../../lib/progressVisit.ts'
+import { revealHeading } from '../../lib/reveal.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 
@@ -120,9 +123,9 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
           <p className={`request-outcome request-outcome--${outcome}`}>
             已整理成變更單 #{order.number}：<strong>{outcomeText[outcome]}</strong>
           </p>
-          <a className={`button button--small ${outcome === 'awaiting' ? 'button--primary' : 'button--secondary'}`} href={`/s/${order.shareToken}`}>
+          <DocumentLink className={`button button--small ${outcome === 'awaiting' ? 'button--primary' : 'button--secondary'}`} token={order.shareToken}>
             {outcome === 'awaiting' ? `查看並簽認變更單 #${order.number}` : `查看變更單 #${order.number}`}
-          </a>
+          </DocumentLink>
         </div>
       )
     }
@@ -132,7 +135,17 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
 }
 
 function ClientRequestSection({ token, requests, changeOrders, canRequest, beforeSigning = false, onUpdated }: ClientRequestSectionProps) {
-  const [writing, setWriting] = useState(false)
+  const { asking } = useProgressVisit()
+  const [askedFor] = useState(asking && beforeSigning && canRequest && requests.length === 0)
+  const [writing, setWriting] = useState(askedFor)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (askedFor) {
+      revealHeading(title.current)
+    }
+  }, [askedFor])
+
   if (!canRequest && requests.length === 0) {
     return null
   }
@@ -190,7 +203,9 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
   if (beforeSigning) {
     return (
       <>
-        <h2>簽名前想問的</h2>
+        <h2 ref={title} tabIndex={-1}>
+          簽名前想問的
+        </h2>
         {body}
       </>
     )
