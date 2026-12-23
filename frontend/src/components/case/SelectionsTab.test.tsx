@@ -82,7 +82,7 @@ describe('SelectionsTab', () => {
     const added = (await screen.findByText('客浴・地磚')).closest('li') as HTMLElement
     expect(within(added).getByText('待確認')).toBeTruthy()
     expect(within(added).getByRole('status')).toHaveTextContent('已加入')
-    expect(scrolled).toContain('selection-2')
+    await vi.waitFor(() => expect(scrolled).toContain('selection-2'))
     expect(screen.getByText(/目前有 1 項待業主確認/)).toBeTruthy()
     expect(onChanged).toHaveBeenCalledTimes(1)
   })

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../api/types.ts'
 import type { HomeItem, HomeTask } from '../lib/homeTasks.ts'
+import { meetsSoon } from '../lib/meetingAgenda.ts'
 import { snoozeOptions, type SnoozeOption } from '../lib/taskSnooze.ts'
 import type { TaskGroup } from '../lib/todayTasks.ts'
+import AgendaLink from './AgendaLink.tsx'
 import CaseRemindButton from './CaseRemindButton.tsx'
 
 const remindable: readonly TaskGroup[] = ['remind', 'drawings', 'clientLate']
@@ -66,6 +68,7 @@ function ItemRow({ home, item, first, cases, today, onSnooze, onReminded }: { ho
       {snoozing && <SnoozeOptions scope={several ? `只延後這一${unit}` : ''} subject={item.name} options={options} onSnooze={(until) => onSnooze(home, [item], until)} />}
       {snoozing && several && <SnoozeOptions scope={`${items.length} ${unit}都延後`} subject={`${items.length} ${unit}，${task.label}`} options={options} onSnooze={(until) => onSnooze(home, items, until)} />}
       <RemindOne group={group} item={item} cases={cases} onReminded={onReminded} />
+      {group === 'designSteps' && item.caseId && meetsSoon(item.dueOn, today) && <AgendaLink caseId={item.caseId} name={cases.find(({ id }) => id === item.caseId)?.name ?? item.name} />}
     </>
   )
 }

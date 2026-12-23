@@ -283,3 +283,6 @@ export const crewPriceUseInput = only<CrewPriceUseInput>({ revision: true, used:
 const crewLinePriceInput = only<CrewLinePriceInput>({ lineId: true, unitPrice: true, declined: true })
 const crewPriceReplyFields = only<CrewPriceReplyInput>({ mode: true, lines: true, lumpSum: true, withMaterials: true, validUntil: true, remark: true, submit: true, seen: true })
 export const crewPriceReplyInput = (input: CrewPriceReplyInput) => crewPriceReplyFields({ ...input, lines: input.lines.map(crewLinePriceInput) })
+import type { AgendaLineInput, AgendaOwnLineInput } from './types.ts'
+export const agendaOwnLineInput = only<AgendaOwnLineInput>({ title: true })
+export const agendaLineInput = only<AgendaLineInput>({ key: true, title: true, outcome: true, decision: true, dropped: true, move: true })

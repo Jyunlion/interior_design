@@ -100,7 +100,7 @@ describe('DesignScheduleTab', () => {
     render(<DesignScheduleTab caseData={caseData} />)
     fireEvent.click(await screen.findByRole('button', { name: '傳設計時程給業主' }))
     const link = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(revealed).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }))
+    await vi.waitFor(() => expect(revealed).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' })))
     const text = decodeURIComponent(link.getAttribute('href') ?? '')
     expect(text).toContain('▶ 丈量：預計 12/9（三）')
     expect(text).toContain('/s/tok123')

@@ -154,7 +154,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **給業主確認的清單**（需求清單、開關插座表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
 - 要業主確認的內容都要有不同意的出口：清單是「先不要做，請設計師修改」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
-- 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列。
+- 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列；[開會前準備單](plans/2026-12-23-meeting-agenda.md)會自動帶到，只要在 `agendaLine` 給它一個業主看得懂的名稱。
 
 **輸入元件**
 - 公分尺寸一律走 `useCmFields`＋`SizeQuestions`（判斷在 `lib/sizeCheck.ts`）：超出常見範圍先問「是不是 180 公分？」，一鍵改正，也能按「沒錯」保留；只有存不進去的值才擋。不要悄悄截成上限。

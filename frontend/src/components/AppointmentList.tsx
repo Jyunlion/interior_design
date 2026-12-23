@@ -1,8 +1,12 @@
 import { Link } from 'react-router'
 import type { Appointment } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
+import { todayInTaipei } from '../lib/format.ts'
+import { meetsSoon } from '../lib/meetingAgenda.ts'
+import AgendaLink from './AgendaLink.tsx'
 
 function AppointmentList({ appointments }: { appointments: Appointment[] }) {
+  const today = todayInTaipei()
   return (
     <ul className="group">
       {appointments.map((appointment) => (
@@ -19,6 +23,7 @@ function AppointmentList({ appointments }: { appointments: Appointment[] }) {
               ›
             </span>
           </Link>
+          {!appointment.intakeId && meetsSoon(appointment.startsOn, today) && <AgendaLink caseId={appointment.caseId} name={appointment.caseName} />}
         </li>
       ))}
     </ul>

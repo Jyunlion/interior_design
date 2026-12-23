@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem } from '../../api/types.ts'
+import { settleEffects } from '../../test/settle.ts'
 import CaseHandover from './CaseHandover.tsx'
 
 const caseData = { id: 3, name: '信義區 陳宅', clientName: '王太太' } as Case
@@ -68,6 +69,7 @@ describe('CaseHandover', () => {
     stubApi({ ...empty, items: [item(1, '大門鑰匙')], token: 'old' })
     renderCard()
     await screen.findByText('點交連結')
+    await settleEffects()
     expect(revealed).not.toHaveBeenCalled()
     cleanup()
 
@@ -75,7 +77,7 @@ describe('CaseHandover', () => {
     renderCard()
     fireEvent.click(await screen.findByRole('button', { name: '點交連結給業主' }))
     await screen.findByText('點交連結')
-    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
+    await vi.waitFor(() => expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' })))
   })
 
   it('creates the link once there are items and shows how many the client ticked', async () => {

@@ -1,0 +1,91 @@
+name: Warm caches
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - backend/go.mod
+      - backend/go.sum
+      - frontend/package-lock.json
+      - .github/workflows/warm-cache.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - backend/go.mod
+      - backend/go.sum
+      - frontend/package-lock.json
+      - .github/workflows/warm-cache.yml
+  schedule:
+    - cron: '17 19 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: warm-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.mod', 'backend/go.sum') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          go vet ./...
+          go test -run '^$' ./...
+          go build -o /dev/null ./cmd/server
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('frontend/package-lock.json') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell "$BROWSER"
+          mkdir -p ~/.cache/playwright-debs
+          cp /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/

@@ -37,6 +37,8 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 	tc.do(http.MethodPut, casePath+"/measurements", map[string]any{"items": []map[string]any{{"name": "客廳", "lengthCm": 500, "widthCm": 400}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, casePath+"/payments", map[string]any{"milestones": []map[string]any{{"name": "訂金", "amount": 15000}}}, http.StatusOK, nil)
 
+	tc.addAgendaLine(doomed.ID, "窗簾")
+
 	var withSummary store.CaseWithSummary
 	tc.do(http.MethodGet, casePath, nil, http.StatusOK, &withSummary)
 	if withSummary.Summary.SignedDocumentsCount != 1 {

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
 import { meetingReminderMessage, meetingWaitingDays, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { agendaPath, meetingAnchor } from '../../lib/agendaPath.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -14,6 +17,7 @@ import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
+  const { hash } = useLocation()
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -30,6 +34,11 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    const written = loaded && hash.startsWith(`#${meetingAnchor('')}`) ? document.getElementById(hash.slice(1)) : null
+    return written ? revealWhenSettled(written) : undefined
+  }, [loaded, hash])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -59,9 +68,14 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
           }}
         />
       ) : (
-        <button type="button" className="button button--primary button--block" onClick={() => setAdding(true)}>
-          新增會議紀錄
-        </button>
+        <div className="button-row button-row--split">
+          <Link className="button button--secondary" to={agendaPath(caseData.id)}>
+            準備這次要談的
+          </Link>
+          <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+            新增會議紀錄
+          </button>
+        </div>
       )}
       {loaded && notes.length === 0 && !adding && (
         <p className="empty">現場或電話討論後，把決定的事寫下來傳給業主確認，之後有爭議時就有書面依據。</p>
@@ -106,7 +120,7 @@ function MeetingRow({ caseData, note, run }: RowProps) {
   }
 
   return (
-    <li className="group__item">
+    <li id={meetingAnchor(note.id)} className="group__item">
       <div className="row">
         <span className="group__title">{note.title}</span>
         <StatusBadge status={note.status} />
