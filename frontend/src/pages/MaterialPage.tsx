@@ -7,6 +7,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import MoneyReading from '../components/MoneyReading.tsx'
 import MaterialDelete from '../components/MaterialDelete.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import { telHref } from '../lib/crews.ts'
 import { formatShortDateTime, parseMoney } from '../lib/format.ts'
@@ -127,14 +128,7 @@ function MaterialPage() {
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增材料' : '材料'} backTo={materialsPath} />
       {!loaded && <ErrorText message={error} />}
-      {restored && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
-          <button type="button" className="button button--secondary button--small" onClick={() => startOver(emptyMaterialForm)}>
-            清空重寫
-          </button>
-        </div>
-      )}
+      {restored && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的內容。`} action="清空重寫" onDiscard={() => startOver(emptyMaterialForm)} />}
       {loaded && (
         <form className="stack" onSubmit={handleSubmit} noValidate>
           <div {...control('photos')} tabIndex={-1} role="group" aria-label="材料照片">

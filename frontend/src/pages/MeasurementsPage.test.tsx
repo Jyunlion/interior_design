@@ -227,6 +227,7 @@ describe('MeasurementsPage', () => {
       await editWidthAndLeave('450')
       renderPage()
       fireEvent.click(await screen.findByRole('button', { name: '放棄修改' }))
+      fireEvent.click(screen.getByRole('button', { name: '確定放棄修改' }))
       expect(screen.getByLabelText('寬 cm')).toHaveValue('410')
       expect(localStorage.getItem('measurementDraft:7')).toBeNull()
     })
@@ -246,6 +247,7 @@ describe('MeasurementsPage', () => {
       expect(screen.getByLabelText('寬 cm')).toHaveValue('450')
       expect(server.puts).toEqual([])
       fireEvent.click(screen.getByRole('button', { name: '放棄修改' }))
+      fireEvent.click(screen.getByRole('button', { name: '確定放棄修改' }))
       expect(screen.getByLabelText('寬 cm')).toHaveValue('500')
     })
 

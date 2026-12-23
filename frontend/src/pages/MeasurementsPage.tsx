@@ -10,6 +10,7 @@ import MeasurementOpenings from '../components/MeasurementOpenings.tsx'
 import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
 import {
@@ -206,14 +207,7 @@ function MeasurementsPage() {
       {conflict && (
         <MeasurementConflict saved={savedSpaces} local={conflict} onUseLocal={() => continueUnsaved(conflict)} onUseSaved={discardUnsaved} />
       )}
-      {restoredAt && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的丈量。</span>
-          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={discardUnsaved}>
-            放棄修改
-          </button>
-        </div>
-      )}
+      {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的丈量。`} action="放棄修改" disabled={busy} onDiscard={discardUnsaved} />}
       {drafts && (
         <form className="stack" onSubmit={handleSubmit}>
           {drafts.length === 0 ? (
