@@ -14,6 +14,11 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 		"DELETE /api/meetings/{id}":        a.deleteMeeting,
 		"POST /api/meetings/{id}/send":     a.sendMeeting,
 		"POST /api/meetings/{id}/reminded": a.recordMeetingReminder,
+
+		"GET /api/cases/{id}/meeting-agenda":           listAction(a.store.CaseMeetingAgenda),
+		"POST /api/cases/{id}/meeting-agenda/lines":    listInput(a.store.AddAgendaLine),
+		"PUT /api/cases/{id}/meeting-agenda/lines":     listInput(a.store.SaveAgendaLine),
+		"POST /api/cases/{id}/meeting-agenda/meetings": listAction(a.store.CreateMeetingFromAgenda),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

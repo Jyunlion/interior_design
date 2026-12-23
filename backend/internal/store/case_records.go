@@ -56,6 +56,8 @@ type CaseRecords struct {
 	SelectionTakeBacks []SelectionTakeBack `json:"selectionTakeBacks"`
 
 	CrewPrices []CrewPriceRequest `json:"crewPrices"`
+
+	MeetingAgenda []AgendaEdit `json:"meetingAgenda"`
 }
 
 type caseRecordSets struct {
@@ -109,6 +111,7 @@ type caseRecordSets struct {
 
 	selectionTakeBacks byCase[SelectionTakeBack]
 	crewPrices         byCase[CrewPriceRequest]
+	meetingAgenda      byCase[AgendaEdit]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -199,6 +202,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
 		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
 		func() (err error) { sets.selectionTakeBacks, err = s.listSelectionTakeBacks(ctx, scope); return err },
+		func() (err error) { sets.meetingAgenda, err = s.listAgendaEdits(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -260,5 +264,6 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 		CrewPrices:         sets.crewPrices.of(caseID),
+		MeetingAgenda:      sets.meetingAgenda.of(caseID),
 	}
 }

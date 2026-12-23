@@ -140,19 +140,24 @@ func (s *Store) CreateMeeting(ctx context.Context, caseID int64, input MeetingIn
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO meeting_notes (case_id, held_on, title, attendees, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.HeldOn, input.Title, input.Attendees, input.Body, MeetingDraft, now).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert meeting: %w", err)
-		}
-		return touchCase(ctx, tx, caseID, now)
+		id, err = insertMeeting(ctx, tx, caseID, input, s.timestamp())
+		return err
 	})
 	if err != nil {
 		return MeetingNote{}, err
 	}
 	return s.GetMeeting(ctx, id)
+}
+
+func insertMeeting(ctx context.Context, tx *Tx, caseID int64, input MeetingInput, now string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO meeting_notes (case_id, held_on, title, attendees, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.HeldOn, input.Title, input.Attendees, input.Body, MeetingDraft, now).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert meeting: %w", err)
+	}
+	return id, touchCase(ctx, tx, caseID, now)
 }
 
 func meetingState(ctx context.Context, tx *Tx, id int64) (int64, MeetingStatus, error) {

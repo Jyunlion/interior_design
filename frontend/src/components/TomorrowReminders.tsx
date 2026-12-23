@@ -14,6 +14,7 @@ import {
 import { todayInTaipei } from '../lib/format.ts'
 import { addDays, schedulePath } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import AgendaLink from './AgendaLink.tsx'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -157,6 +158,7 @@ function TomorrowReminders() {
         title={`業主到場：${appointment.title}`}
         detail={[appointment.caseName, appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
         status={<AppointmentReplyBadge appointment={appointment} />}
+        below={<AgendaLink caseId={appointment.caseId} name={appointment.caseName} />}
         reminded={reminded.includes(key)}
         who={`業主${appointment.title}`}
         message={token || appointment.agreed ? appointmentReminderMessage(appointment, token) : null}

@@ -118,6 +118,15 @@ func (s *Store) CaseFinalDesign(ctx context.Context, caseID int64) (FinalDesign,
 	if err != nil {
 		return FinalDesign{}, err
 	}
+	found, err := s.readFinalSources(ctx, c)
+	if err != nil {
+		return FinalDesign{}, err
+	}
+	return found.finalDesign(), nil
+}
+
+func (s *Store) readFinalSources(ctx context.Context, c Case, extra ...func(context.Context) error) (finalSources, error) {
+	caseID := c.ID
 	found := finalSources{ClientTodoSources: &ClientTodoSources{}, orderTrades: map[int64][]string{}}
 	reads := append(s.finalReads(caseID, &found),
 		func(ctx context.Context) error { return s.readFinalCrews(ctx, caseID, &found.crews) },
@@ -127,10 +136,7 @@ func (s *Store) CaseFinalDesign(ctx context.Context, caseID int64) (FinalDesign,
 				(SELECT COUNT(*) FROM case_outlets WHERE case_id = c.id AND needs_review), (SELECT COUNT(*) FROM case_cabinets WHERE case_id = c.id AND needs_review)
 				FROM cases c WHERE c.id = ?`, caseID).Scan(&found.unreviewed.needs, &found.unreviewed.outlets, &found.unreviewed.cabinets)
 		})
-	if err := s.Together(WithLoadedCase(ctx, c), reads...); err != nil {
-		return FinalDesign{}, err
-	}
-	return found.finalDesign(), nil
+	return found, s.Together(WithLoadedCase(ctx, c), append(reads, extra...)...)
 }
 
 func (s *Store) readFinalCrews(ctx context.Context, caseID int64, crews *[]FinalCrew) error {
@@ -178,10 +184,7 @@ func (found finalSources) listsElsewhere(kind FinalKind, unsigned []UnsignedDraw
 func (found finalSources) byFirstCrew(things []openThing) []OpenFinalItem {
 	open := []OpenFinalItem{}
 	for _, thing := range things {
-		item := OpenFinalItem{ReadinessGap: thing.gap}
-		if i := slices.IndexFunc(found.crews, func(crew FinalCrew) bool { return thing.concerns(crew.Trade) }); i >= 0 {
-			item.Crew = &found.crews[i]
-		}
+		item := OpenFinalItem{ReadinessGap: thing.gap, Crew: found.firstCrew(thing)}
 		if i := slices.IndexFunc(open, item.joins); i >= 0 {
 			open[i].Names = append(open[i].Names, item.Names...)
 			continue
@@ -190,6 +193,14 @@ func (found finalSources) byFirstCrew(things []openThing) []OpenFinalItem {
 	}
 	slices.SortStableFunc(open, func(a, b OpenFinalItem) int { return cmp.Compare(a.neededOn(), b.neededOn()) })
 	return open
+}
+
+func (found finalSources) firstCrew(thing openThing) *FinalCrew {
+	i := slices.IndexFunc(found.crews, func(crew FinalCrew) bool { return thing.concerns(crew.Trade) })
+	if i < 0 {
+		return nil
+	}
+	return &found.crews[i]
 }
 
 func (item OpenFinalItem) neededOn() string {
