@@ -8,16 +8,28 @@
 }
 
 .crew-changes h2,
-.crew-changes h3 {
+.crew-changes h3,
+.crew-rework__changes h3 {
   margin: 0;
   font-size: 1.125rem;
 }
 
-.crew-changes h3 {
+.crew-changes h3,
+.crew-rework__changes h3 {
   font-size: 1rem;
 }
 
-.crew-changes ul {
+.crew-rework__changes {
+  display: grid;
+  gap: 8px;
+}
+
+.crew-rework__changes p {
+  margin: 0;
+}
+
+.crew-changes ul,
+.crew-rework__changes ul {
   display: grid;
   gap: 4px;
   margin: 4px 0 0;
@@ -25,7 +37,8 @@
   overflow-wrap: anywhere;
 }
 
-.crew-changes li {
+.crew-changes li,
+.crew-rework__changes li {
   white-space: pre-wrap;
 }
 

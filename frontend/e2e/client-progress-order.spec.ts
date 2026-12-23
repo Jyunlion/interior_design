@@ -90,6 +90,7 @@ test('a busy client sees the most urgent things first and everything else folded
   await test.step('printing shows what was folded', async () => {
     await clientPage.goto('about:blank')
     await clientPage.goto(`/s/${token}`)
+    await expect(clientPage.getByText('更早的日誌 2 篇')).toBeVisible()
     await expect(clientPage.getByText('拆除完成')).toBeHidden()
     await clientPage.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
     await clientPage.emulateMedia({ media: 'print' })

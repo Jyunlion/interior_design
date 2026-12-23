@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useContext, useState } from 'react'
+import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted } from '../../lib/crewFocus.ts'
@@ -8,6 +8,7 @@ import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
 import { crewPayAckPending } from '../../lib/crewPay.ts'
 import { daysBetween } from '../../lib/todos.ts'
+import { revealHeading } from '../../lib/reveal.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
@@ -208,6 +209,19 @@ function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
   )
 }
 
+function useRevealWhenReported(crew: ShareCrew) {
+  const result = useRef<HTMLElement>(null)
+  const reported = crew.rework?.doneAt ?? crew.doneAt
+  const shown = useRef(reported)
+  useEffect(() => {
+    if (reported && reported !== shown.current) {
+      revealHeading(result.current)
+    }
+    shown.current = reported
+  }, [reported])
+  return result
+}
+
 function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
   const confirm = useShareConfirm(token)
   const [claimOffered, setClaimOffered] = useState(false)
@@ -216,6 +230,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   const [nameKnown] = useState(signer.initial !== '')
   const today = todayInTaipei()
   const focus = crewFocus(crew, today)
+  const result = useRevealWhenReported(crew)
   const started = hasStarted(crew, today)
   const tomorrow = daysBetween(today, crew.startsOn) === 1
   const beenThere = crew.doneAt !== null || crew.startsOn < today
@@ -238,7 +253,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     ),
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
-    contentUpdate: crew.contentUpdate && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
+    contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
     pay: <CrewPayAck {...page} main={focus === 'pay'} />,
     go: focus === 'go' && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={focus === 'labor'} />,
@@ -285,7 +300,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     calendar: !done && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />,
   }
   return (
-    <section className="stack crew-share">
+    <section className="stack crew-share" ref={result} tabIndex={-1}>
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
       {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>

@@ -2011,7 +2011,16 @@ export type CrewScheduleVisit = {
   workHours?: string
   offDays?: OffDay[]
   fingerprint?: string
+  needs?: CrewNeed[]
 }
+
+export type CrewNeed = {
+  kind: 'rework' | 'leftover' | 'punch' | 'photos' | 'content' | 'returned' | 'claim'
+  count?: number
+  sections?: (UnseenCrewChange['sections'][number] | 'drawings')[]
+}
+
+export type CrewFinishedVisit = { id: number; trade: string; caseName: string; doneOn: string; crewToken: string; needs?: CrewNeed[] }
 
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 
@@ -2022,6 +2031,7 @@ export type CrewScheduleShare = {
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
+    finished?: CrewFinishedVisit[]
     insurance?: CrewInsuranceInput
   }
 }

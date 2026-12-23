@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CrewStatementClaim, CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
-import { claimMonthDay, statementClaimStatus } from '../../lib/crewClaims.ts'
+import { claimMonthDay, crewClaimsTotal, statementClaimStatus } from '../../lib/crewClaims.ts'
 import { formatDate, unbrokenMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
@@ -52,6 +52,7 @@ function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
 }
 
 function CrewStatementView({ statement, children }: { statement: CrewStatementShare['statement']; children?: ReactNode }) {
+  const pending = statement.claims.filter((claim) => claim.status === 'pending')
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項。</p>
@@ -68,6 +69,15 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
             <Money amount={statement.paidTotal} />
           </dd>
         </div>
+        {pending.length > 0 && (
+          <div className="statement-totals__pending">
+            <dt>待核對 {pending.length} 筆，共</dt>
+            <dd>
+              <Money amount={crewClaimsTotal(pending)} />
+            </dd>
+            <dd className="muted">設計師核對後才會算進未付合計</dd>
+          </div>
+        )}
       </dl>
       {children}
       <OpenClaims claims={statement.claims} />

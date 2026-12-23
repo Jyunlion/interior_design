@@ -19,6 +19,7 @@ const (
 	CrewSectionStandards CrewContentSection = "standards"
 	CrewSectionNote      CrewContentSection = "note"
 	CrewSectionOutlets   CrewContentSection = "outlets"
+	CrewSectionDrawings  CrewContentSection = "drawings"
 )
 
 type CrewContent struct {
@@ -209,7 +210,7 @@ func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
 type doneContent string
 
 const (
-	doneAsShownToCrew doneContent = `CASE WHEN v.shown = '' THEN excluded.done ELSE v.shown END`
+	doneAsShownToCrew doneContent = `CASE WHEN v.shown = '' THEN excluded.done ELSE v.shown END, known = v.shown`
 	doneAsPlanned     doneContent = `excluded.done`
 )
 
