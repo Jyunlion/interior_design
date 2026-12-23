@@ -1,0 +1,51 @@
+.claim-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+
+.claim-pay__figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.claim-pay__figures dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.claim-pay__figures dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.claim-pay p {
+  margin: 0;
+}
+
+.claim-pay__over {
+  font-weight: 700;
+}
+
+.claim-choice .segmented {
+  margin-top: 8px;
+}
+
+.claim-choice .segmented__option {
+  padding: 6px 4px;
+}
+
+.claim-choice .segmented__option--active {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.claim-choice__amount {
+  display: block;
+}

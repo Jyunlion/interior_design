@@ -824,6 +824,8 @@ export const api = {
   },
   submitCrewClaim: (token: string, input: CrewClaimInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-claims`, crewClaimInput(input)),
+  withdrawCrewClaim: (token: string, id: number) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-claims/${id}/withdraw`),
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>

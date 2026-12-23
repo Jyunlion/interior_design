@@ -149,7 +149,8 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 處理完的卡片（`CaseCrewRequests`、`CaseCrewIssues`、結算單匯款等）：同一張卡變成確認狀態（`ShareActions` 傳到 LINE＋複製文字＋完成），不直接消失。清單列按完成後原地變狀態並可復原，重新整理才消失。
 - 自動建議（例如網銀對帳）：一筆一按確認，不自動記錄；分不清是哪一筆就不預選；可略過也可復原。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
-- 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：平常一行數字，點開才列收入與各工種成本。還有工種不知道成本時寫「最多」並列出是哪幾個，不寫成確定的數字。
+- 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：平常一行數字，點開才列收入與各工種成本。還有工種不知道成本或材料費時寫「最多」，並用一行列出是哪個工種、缺什麼，不寫成確定的數字。
+- 師傅請款核對（`ClaimPay`、`ClaimAmountChoice`，[crew-agreed-pay](plans/2026-12-15-crew-agreed-pay.md)）：議定、已付、還剩三個數字放在按鈕上方。超過議定時金額先留空，兩個選項一樣重，由設計師選要記多少，不預選也不擋。
 - 不是每天要處理的長清單（收支頁的還沒開發票、最近已付）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
 
 **給業主確認的清單**（需求清單、開關插座表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
-import { committedCost, committedText, expectedMargin, marginFigure, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
+import { committedCost, committedText, expectedMargin, marginFigure, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
 import { caseProfitAnchor } from '../lib/expenses.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
@@ -48,10 +48,11 @@ function CaseProfit({ caseId, profit, onSeen }: Props) {
 }
 
 function Headline({ profit }: { profit: Profit }) {
-  const margin = expectedMargin(profit.revenue, profit.cost, profit.unknownTrades.length)
+  const margin = expectedMargin(profit.revenue, profit.cost, profit.atMost)
   const since = sinceSigning(profit)
   const over = overBudgetText(profit)
   const unknown = unknownTradesText(profit)
+  const materials = missingMaterialsText(profit)
   const { level } = profit
   return (
     <span className="case-profit__summary">
@@ -59,6 +60,7 @@ function Headline({ profit }: { profit: Profit }) {
         預估毛利 {margin ? <strong className={level ? 'text-danger' : undefined}>{`${margin.atMost ? '最多 ' : ''}${marginFigure(margin)}`}</strong> : <span className="muted">還算不出來</span>}
       </span>
       {level && <span className="text-danger">{profitLevelText(profit)}</span>}
+      {materials && <span className="text-warning">{materials}</span>}
       {unknown && <span>{unknown}</span>}
       {over && <span>{over}</span>}
       {since && <span>{signingText(since)}</span>}
@@ -97,7 +99,7 @@ function Figure({ label, amount, total = false }: { label: string; amount: numbe
 }
 
 function TradeCosts({ profit }: { profit: Profit }) {
-  const { cost, uncostedDeductions, unknownTrades } = profit
+  const { cost, uncostedDeductions, unknownTrades, atMost } = profit
   return (
     <section className="case-profit__section" aria-label="各工種成本">
       <h3 className="case-profit__title">各工種成本</h3>
@@ -107,9 +109,10 @@ function TradeCosts({ profit }: { profit: Profit }) {
         ))}
       </ul>
       <dl className="case-profit__figures">
-        <Figure label={unknownTrades.length > 0 ? '合計（已知的）' : '合計'} amount={cost} total />
+        <Figure label={atMost ? '合計（已知的）' : '合計'} amount={cost} total />
       </dl>
       {unknownTrades.length > 0 && <p className="hint">還不知道成本的工種，記下談好的工錢或支出就會算進來。</p>}
+      {missingMaterialsText(profit) && <p className="hint">記下材料支出或訂料的金額，就會算進來。</p>}
       {uncostedDeductions > 0 && <p className="hint">有 {uncostedDeductions} 項追減找不到原本的成本，省下的成本沒有算進來。</p>}
     </section>
   )
@@ -117,6 +120,7 @@ function TradeCosts({ profit }: { profit: Profit }) {
 
 function TradeCost({ trade }: { trade: TradeProfit }) {
   const committed = committedText(trade)
+  const materials = tradeMaterialsText(trade)
   const byQuote = trade.cost > committedCost(trade)
   return (
     <li className="case-profit__trade">
@@ -126,7 +130,7 @@ function TradeCost({ trade }: { trade: TradeProfit }) {
           <span className="badge badge--warning">還不知道成本</span>
         ) : (
           <span>
-            {trade.unknown && <span className="muted">至少 </span>}
+            {(trade.unknown || trade.materialsMissing) && <span className="muted">至少 </span>}
             <Money amount={trade.cost} />
           </span>
         )}
@@ -137,9 +141,9 @@ function TradeCost({ trade }: { trade: TradeProfit }) {
           {trade.missingCost > 0 ? '比報價還多' : '超出預算'} {unbrokenMoney(trade.over)}
         </span>
       )}
-      {trade.below > 0 && <span className="muted">比報價成本少 {unbrokenMoney(trade.below)}；材料如果另外買，還要再扣</span>}
+      {trade.below > 0 && <span className="muted">比報價成本少 {unbrokenMoney(trade.below)}{!materials && '；材料如果另外買，還要再扣'}</span>}
       {trade.otherPayees > 0 && <span className="muted">其中 {unbrokenMoney(trade.otherPayees)} 不是付給談好的師傅，另外加上去</span>}
-      {trade.openOrders > 0 && <span className="muted">還有 {trade.openOrders} 筆材料訂單沒記金額</span>}
+      {materials && <span className="text-warning">材料費還沒記齊：{materials}</span>}
     </li>
   )
 }

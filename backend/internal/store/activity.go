@@ -48,6 +48,7 @@ const (
 	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
 	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
+	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
 )
 
 type Activity struct {
@@ -187,6 +188,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
 		   WHERE kc.created_at > ? AND kc.status = ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || ' NT$ ' || to_char(kc.amount, 'FM999,999,999,990'),
+		          kc.claimant, kc.resolved_at, kc.description, kc.id
+		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.resolved_at > ? AND kc.status = ? AND c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = kc.id)
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '新客需求調查',
 		          CASE WHEN ci.updated_at = ci.submitted_at THEN '填好需求調查' ELSE '修改了需求調查' END,
 		          ci.contact_name, ci.updated_at, '', ci.id
@@ -279,6 +285,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewIssue, since, CrewIssueOpen,
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		ActivityCrewClaim, since, CrewClaimPending,
+		ActivityCrewClaimWithdrawn, since, CrewClaimWithdrawn,
 		ActivityIntakeSubmitted, since,
 		ActivityClientTodoDone, since,
 		ActivityCrewPayAck, since,

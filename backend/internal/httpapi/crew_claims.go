@@ -35,6 +35,7 @@ func (a *api) registerCrewClaims(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("POST /api/share/{token}/crew-claim-photos", a.limitShareWrite(a.uploadCrewClaimPhoto))
 	mux.HandleFunc("POST /api/share/{token}/crew-claims", a.limitShareWrite(a.submitCrewClaim))
+	mux.HandleFunc("POST /api/share/{token}/crew-claims/{id}/withdraw", a.limitShareWrite(a.withdrawCrewClaim))
 }
 
 func (a *api) shareCrewClaims(ctx context.Context, assignment store.CrewAssignment) ([]shareCrewClaim, error) {
@@ -136,4 +137,21 @@ func (a *api) submitCrewClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusCreated, view, err)
+}
+
+func (a *api) withdrawCrewClaim(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.WithdrawCrewClaim(r.Context(), assignment, id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
 }
