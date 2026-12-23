@@ -85,7 +85,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
     return null
   }
   const days = assignment.laborDays ?? []
-  const line = designerLaborLine(assignment.dayRate, days, assignment.claimedPay)
+  const line = designerLaborLine(assignment.dayRate, days, assignment.chargedPay ?? assignment.claimedPay)
   const save = (workOn: string, workers: number, note: string) => run(() => api.setCrewLaborDay(assignment.id, workOn, { workers, note }))
 
   return (

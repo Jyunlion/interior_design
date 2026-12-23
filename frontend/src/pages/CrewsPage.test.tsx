@@ -269,7 +269,7 @@ describe('CrewContactPage', () => {
       payeeSuggestions: [],
       lastPays: [],
       recentPaid: [],
-      claims: [...pendingClaims, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
+      claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -284,7 +284,7 @@ describe('CrewContactPage', () => {
         const url = String(input)
         calls.push({ url, body: init?.body ? String(init.body) : undefined })
         if (url.endsWith('/crew-contacts/1/claims/record')) {
-          current = { ...detail, claims: detail.claims.map((item) => (item.status === 'pending' ? { ...item, status: 'paid' as const } : item)) }
+          current = { ...detail, claims: detail.claims.map((item) => (item.status === 'pending' && item.id !== 23 ? { ...item, status: 'paid' as const } : item)) }
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(current))
@@ -298,8 +298,10 @@ describe('CrewContactPage', () => {
       </MemoryRouter>,
     )
     const claims = await screen.findByRole('region', { name: '師傅請款' })
-    fireEvent.click(within(claims).getByRole('button', { name: '全部記成支出（2 筆・NT$ 15,000）' }))
-    const confirm = within(claims).getByRole('group', { name: '全部記成支出' })
+    expect(within(claims).getByText('這筆超過 NT$ 1,000')).toBeInTheDocument()
+    fireEvent.click(within(claims).getByRole('button', { name: '一次記成支出（2 筆・NT$ 15,000）' }))
+    const confirm = within(claims).getByRole('group', { name: '一次記成支出' })
+    expect(within(confirm).getByText('另外 1 筆超過議定的工錢，請單筆核對。')).toBeInTheDocument()
     expect(within(confirm).getByText('NT$ 15,000')).toBeInTheDocument()
     fireEvent.click(within(confirm).getByLabelText('已付款（這幾筆都已經匯給師傅）'))
     fireEvent.change(within(confirm).getByLabelText(/付款日/), { target: { value: '2026-12-01' } })
@@ -310,10 +312,10 @@ describe('CrewContactPage', () => {
     expect(decodeURIComponent(within(done).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/1 匯出）：\n・林辦公室 冷氣 NT$ 12,000 室內機安裝\n・王宅 水電 NT$ 3,000 追加插座\n合計 NT$ 15,000，對帳單會顯示「已付」。對帳單：\n',
     )
-    await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(0))
-    expect(within(claims).getByText('3 筆')).toBeInTheDocument()
+    await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(1))
+    expect(within(claims).getByText('4 筆・1 筆待核對')).toBeInTheDocument()
     fireEvent.click(within(done).getByRole('button', { name: '完成' }))
-    expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
+    expect(within(claims).queryByRole('button', { name: /[部次]記成支出/ })).not.toBeInTheDocument()
   })
 
   it('sets one expected pay date for all claims recorded as unpaid', async () => {

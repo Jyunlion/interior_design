@@ -589,7 +589,7 @@ function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
     return null
   }
   const ordered = Boolean(assignment.workOrders?.length)
-  const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.claimedPay)
+  const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.chargedPay ?? assignment.claimedPay)
   const ack = designerPayAckLine(terms, assignment.payAck)
   return (
     <div className="crew-row__pay-line">

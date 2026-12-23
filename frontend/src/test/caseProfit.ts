@@ -5,5 +5,5 @@ export function makeTrade(trade: string, parts: Partial<TradeProfit> = {}): Trad
 }
 
 export function makeProfit(parts: Partial<CaseProfit> = {}): CaseProfit {
-  return { completed: false, revenue: 0, changeRevenue: 0, cost: 0, profit: 0, changeProfit: 0, unknownTrades: [], uncostedDeductions: 0, signing: null, trades: [], designFeeTotal: 0, targetPercent: 20, level: '', seenLevel: '', ...parts }
+  return { completed: false, revenue: 0, changeRevenue: 0, cost: 0, profit: 0, changeProfit: 0, unknownTrades: [], atMost: false, uncostedDeductions: 0, signing: null, trades: [], designFeeTotal: 0, targetPercent: 20, level: '', seenLevel: '', ...parts }
 }

@@ -1,11 +1,12 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { payBalance } from './payBalance.ts'
 import { tradeKey } from './tradeKey.ts'
 import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
-  return Math.max(0, pay.agreed - pay.claimed)
+  return payBalance(pay.agreed, pay.claimed).left
 }
 
 export function crewPayLine(pay: ShareCrewPay): string {
@@ -20,9 +21,9 @@ export function claimOverAgreed(pay: ShareCrewPay | null | undefined, amount: nu
 }
 
 export function designerPayLine(agreed: number, claimed: number): { text: string; over: boolean } {
-  const over = claimed > agreed
-  const rest = over ? `超過 ${formatMoney(claimed - agreed)}` : `還可請 ${formatMoney(agreed - claimed)}`
-  return { text: `議定工錢 ${formatMoney(agreed)}・師傅已請 ${formatMoney(claimed)}・${rest}`, over }
+  const { left, over } = payBalance(agreed, claimed)
+  const rest = over > 0 ? `超過 ${formatMoney(over)}` : `還可請 ${formatMoney(left)}`
+  return { text: `議定工錢 ${formatMoney(agreed)}・師傅已請 ${formatMoney(claimed)}・${rest}`, over: over > 0 }
 }
 
 export type PayTerms = { amount: number; perDay: boolean }

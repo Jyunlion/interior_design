@@ -14,10 +14,11 @@ import (
 type CrewClaimStatus string
 
 const (
-	CrewClaimPending  CrewClaimStatus = "pending"
-	CrewClaimRecorded CrewClaimStatus = "recorded"
-	CrewClaimReturned CrewClaimStatus = "returned"
-	CrewClaimPaid     CrewClaimStatus = "paid"
+	CrewClaimPending   CrewClaimStatus = "pending"
+	CrewClaimRecorded  CrewClaimStatus = "recorded"
+	CrewClaimReturned  CrewClaimStatus = "returned"
+	CrewClaimWithdrawn CrewClaimStatus = "withdrawn"
+	CrewClaimPaid      CrewClaimStatus = "paid"
 )
 
 const (
@@ -66,11 +67,13 @@ type CrewClaim struct {
 	ReturnReason     string          `json:"returnReason"`
 	ExpenseID        *int64          `json:"expenseId"`
 	ExpensePaid      bool            `json:"expensePaid"`
+	ExpenseAmount    *int64          `json:"expenseAmount"`
 	CreatedAt        time.Time       `json:"createdAt"`
 	ResolvedAt       *time.Time      `json:"resolvedAt"`
 	PhotoIDs         []int64         `json:"photoIds"`
 	ResubmittedFrom  *int64          `json:"resubmittedFrom"`
 	Resubmitted      bool            `json:"resubmitted"`
+	Pay              CrewClaimPay    `json:"pay"`
 }
 
 func (claim CrewClaim) CrewStatus() CrewClaimStatus {
@@ -88,8 +91,8 @@ func (claim CrewClaim) Payee() string {
 }
 
 const crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason,
-	k.expense_id, COALESCE(e.paid, 0) = 1, k.created_at, k.resolved_at, k.resubmitted_from,
-	EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id)`
+	k.expense_id, COALESCE(e.paid, 0) = 1, e.amount, k.created_at, k.resolved_at, k.resubmitted_from,
+	EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id), ` + crewClaimPayColumns
 
 const crewClaimFrom = ` FROM crew_claims k JOIN crew_assignments a ON a.id = k.crew_assignment_id LEFT JOIN case_expenses e ON e.id = k.expense_id`
 
@@ -118,12 +121,18 @@ func scanCrewClaim(row interface{ Scan(...any) error }) (CrewClaim, error) {
 	var claim CrewClaim
 	var createdAt string
 	var resolvedAt sql.NullString
-	var expenseID, resubmittedFrom sql.NullInt64
-	if err := row.Scan(&claim.ID, &claim.CaseID, &claim.CrewAssignmentID, &claim.Trade, &claim.CrewName, &claim.Amount, &claim.Description,
-		&claim.Claimant, &claim.Status, &claim.ReturnReason, &expenseID, &claim.ExpensePaid, &createdAt, &resolvedAt,
-		&resubmittedFrom, &claim.Resubmitted); err != nil {
+	var expenseID, expenseAmount, resubmittedFrom sql.NullInt64
+	var pay crewClaimPayScan
+	if err := row.Scan(append([]any{&claim.ID, &claim.CaseID, &claim.CrewAssignmentID, &claim.Trade, &claim.CrewName, &claim.Amount, &claim.Description,
+		&claim.Claimant, &claim.Status, &claim.ReturnReason, &expenseID, &claim.ExpensePaid, &expenseAmount, &createdAt, &resolvedAt,
+		&resubmittedFrom, &claim.Resubmitted}, pay.targets()...)...); err != nil {
 		return CrewClaim{}, err
 	}
+	var err error
+	if claim.Pay, err = pay.of(claim.Trade); err != nil {
+		return CrewClaim{}, err
+	}
+	claim.ExpenseAmount = nullableID(expenseAmount)
 	claim.ExpenseID = nullableID(expenseID)
 	claim.ResubmittedFrom = nullableID(resubmittedFrom)
 	claim.CreatedAt = mustParseTime(createdAt)
@@ -216,6 +225,14 @@ func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, 
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		var resubmittedFrom int64
+		if input.ResubmittedFrom != nil {
+			resubmittedFrom = *input.ResubmittedFrom
+			if err := replaceCrewClaim(ctx, tx, assignment.ID, resubmittedFrom, now); err != nil {
+				return err
+			}
+		}
 		var pending int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM crew_claims WHERE crew_assignment_id = ? AND status = ?`, assignment.ID, CrewClaimPending).Scan(&pending); err != nil {
@@ -224,14 +241,6 @@ func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, 
 		if pending >= maxPendingCrewClaims {
 			return fmt.Errorf("%w: too many pending crew claims", ErrWrongState)
 		}
-		var resubmittedFrom int64
-		if input.ResubmittedFrom != nil {
-			resubmittedFrom = *input.ResubmittedFrom
-			if err := lockResubmittableCrewClaim(ctx, tx, assignment.ID, resubmittedFrom); err != nil {
-				return err
-			}
-		}
-		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO crew_claims (case_id, crew_assignment_id, amount, description, claimant, status, created_at, resubmitted_from)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -250,25 +259,58 @@ func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, 
 	return s.GetCrewClaim(ctx, id)
 }
 
-func lockResubmittableCrewClaim(ctx context.Context, tx *Tx, assignmentID, id int64) error {
-	var status CrewClaimStatus
-	var resubmitted bool
-	err := tx.QueryRowContext(ctx,
-		`SELECT status, EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id) FROM crew_claims k
-		 WHERE k.id = ? AND k.crew_assignment_id = ? FOR UPDATE`, id, assignmentID).Scan(&status, &resubmitted)
-	if errors.Is(err, sql.ErrNoRows) {
+func replaceCrewClaim(ctx context.Context, tx *Tx, assignmentID, id int64, now string) error {
+	status, err := lockOwnCrewClaim(ctx, tx, assignmentID, id)
+	if errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%w: claim %d does not belong to this link", ErrInvalid, id)
 	}
 	if err != nil {
-		return fmt.Errorf("lock resubmitted crew claim: %w", err)
+		return err
 	}
-	if status != CrewClaimReturned {
-		return fmt.Errorf("%w: only returned claims can be resubmitted", ErrWrongState)
+	var resubmitted bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM crew_claims WHERE resubmitted_from = ?)`, id).Scan(&resubmitted); err != nil {
+		return fmt.Errorf("find resubmitted crew claim: %w", err)
 	}
-	if resubmitted {
+	switch {
+	case resubmitted:
 		return fmt.Errorf("%w: crew claim was already resubmitted", ErrWrongState)
+	case status == CrewClaimPending:
+		return withdrawCrewClaim(ctx, tx, id, now)
+	case status == CrewClaimRecorded:
+		return fmt.Errorf("%w: the designer already handled this claim", ErrContentChanged)
+	default:
+		return nil
+	}
+}
+
+func lockOwnCrewClaim(ctx context.Context, tx *Tx, assignmentID, id int64) (CrewClaimStatus, error) {
+	var status CrewClaimStatus
+	err := tx.QueryRowContext(ctx, `SELECT status FROM crew_claims WHERE id = ? AND crew_assignment_id = ? FOR UPDATE`, id, assignmentID).Scan(&status)
+	return status, notFoundIfNoRows(err)
+}
+
+func withdrawCrewClaim(ctx context.Context, tx *Tx, id int64, now string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, resolved_at = ? WHERE id = ?`, CrewClaimWithdrawn, now, id); err != nil {
+		return fmt.Errorf("withdraw crew claim: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) WithdrawCrewClaim(ctx context.Context, assignment CrewAssignment, id int64) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		status, err := lockOwnCrewClaim(ctx, tx, assignment.ID, id)
+		if err != nil || status == CrewClaimWithdrawn {
+			return err
+		}
+		if status != CrewClaimPending {
+			return fmt.Errorf("%w: the designer already handled this claim", ErrContentChanged)
+		}
+		now := s.timestamp()
+		if err := withdrawCrewClaim(ctx, tx, id, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, assignment.CaseID, now)
+	})
 }
 
 func claimCrewClaimPhotos(ctx context.Context, tx *Tx, assignmentID int64, photoIDs []int64, claimID, resubmittedFrom int64) error {
@@ -371,8 +413,11 @@ func lockPendingCrewClaim(ctx context.Context, tx *Tx, id int64) error {
 	if err := tx.QueryRowContext(ctx, `SELECT status FROM crew_claims WHERE id = ? FOR UPDATE`, id).Scan(&status); err != nil {
 		return notFoundIfNoRows(err)
 	}
+	if status == CrewClaimWithdrawn {
+		return fmt.Errorf("%w: the crew withdrew this claim", ErrWrongState)
+	}
 	if status != CrewClaimPending {
-		return fmt.Errorf("%w: crew claim is %s", ErrWrongState, status)
+		return fmt.Errorf("%w: this claim is already handled", ErrWrongState)
 	}
 	return nil
 }
@@ -403,12 +448,13 @@ type CrewContactClaim struct {
 	Status           CrewClaimStatus `json:"status"`
 	ReturnReason     string          `json:"returnReason"`
 	CreatedAt        time.Time       `json:"createdAt"`
+	Pay              CrewClaimPay    `json:"pay"`
 }
 
 func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewContactClaim, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT cl.id, cl.case_id, c.name, cl.crew_assignment_id, a.crew_name, cl.claimant,
-		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id), a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at
+		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id), a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at, `+crewClaimPayColumns+`
 		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
 		 JOIN crew_contacts k ON `+crewClaimMatch+`
 		 LEFT JOIN case_expenses e ON e.id = cl.expense_id
@@ -424,10 +470,14 @@ func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewC
 		var claim CrewContactClaim
 		var paid bool
 		var createdAt string
-		if err := rows.Scan(&claim.ID, &claim.CaseID, &claim.CaseName, &claim.CrewAssignmentID, &claim.CrewName, &claim.Claimant,
+		var pay crewClaimPayScan
+		if err := rows.Scan(append([]any{&claim.ID, &claim.CaseID, &claim.CaseName, &claim.CrewAssignmentID, &claim.CrewName, &claim.Claimant,
 			&claim.Resubmitted, &claim.Trade, &claim.Amount, &claim.Description, &claim.Status,
-			&claim.ReturnReason, &paid, &createdAt); err != nil {
+			&claim.ReturnReason, &paid, &createdAt}, pay.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew contact claim: %w", err)
+		}
+		if claim.Pay, err = pay.of(claim.Trade); err != nil {
+			return nil, err
 		}
 		claim.Status = CrewClaim{Status: claim.Status, ExpensePaid: paid}.CrewStatus()
 		claim.CreatedAt = mustParseTime(createdAt)

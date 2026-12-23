@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactClaim } from '../api/types.ts'
+import { claimOver } from '../lib/claimPay.ts'
 import { crewClaimsBatchReply, crewClaimsTotal } from '../lib/crewClaims.ts'
 import { claimExpectedPayHint, expectedPayOnError } from '../lib/expenses.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -28,7 +29,9 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [recorded, setRecorded] = useState<Recorded | null>(null)
-  const pending = claims.filter((claim) => claim.status === 'pending')
+  const waiting = claims.filter((claim) => claim.status === 'pending')
+  const pending = waiting.filter((claim) => claimOver(claim) === 0)
+  const setAside = waiting.length - pending.length
 
   if (recorded) {
     return (
@@ -92,16 +95,23 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
     }
   }
 
+  const title = setAside > 0 ? '一次記成支出' : '全部記成支出'
+  const setAsideNote = setAside > 0 && <p className="hint">另外 {setAside} 筆超過議定的工錢，請單筆核對。</p>
+
   if (!confirming) {
     return (
-      <button type="button" className="button button--primary button--block" onClick={() => setConfirming(true)}>
-        全部記成支出（{pending.length} 筆・{formatMoney(total)}）
-      </button>
+      <>
+        <button type="button" className="button button--primary button--block" onClick={() => setConfirming(true)}>
+          {title}（{pending.length} 筆・{formatMoney(total)}）
+        </button>
+        {setAsideNote}
+      </>
     )
   }
   return (
-    <div className="card stack" role="group" aria-label="全部記成支出">
-      <h3 className="section-title">全部記成支出</h3>
+    <div className="card stack" role="group" aria-label={title}>
+      <h3 className="section-title">{title}</h3>
+      {setAsideNote}
       <ul className="group">
         {pending.map((claim) => (
           <li key={claim.id} className="group__item">
@@ -109,6 +119,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
               <span className="group__main">
                 <span className="group__title">{claim.caseName}</span>
                 <span className="muted">{[claim.trade, claim.description].filter(Boolean).join('・')}</span>
+                {claim.pay?.agreed === null && <span className="text-warning">還沒議定工錢</span>}
               </span>
               <Money amount={claim.amount} />
             </div>

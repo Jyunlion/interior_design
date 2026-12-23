@@ -53,6 +53,7 @@ const verbs: Record<ActivityKind, string> = {
   outlets_change_asked: '請你修改開關插座表',
   cabinets_change_asked: '請你修改櫃體表',
   item_sizes_filled: '填了',
+  crew_claim_withdrawn: '撤回請款',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -93,11 +94,13 @@ const tabs: Record<ActivityKind, string> = {
   outlets_change_asked: '',
   cabinets_change_asked: '',
   item_sizes_filled: '',
+  crew_claim_withdrawn: '',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
   crew_request: crewRequestsAnchor,
   crew_claim: crewClaimsAnchor,
+  crew_claim_withdrawn: crewClaimsAnchor,
   client_todo_done: caseTodosAnchor,
 }
 
@@ -181,7 +184,7 @@ function detailLabel(kind: ActivityKind): string {
 }
 
 function activityDetail(activity: Activity): string {
-  return activity.kind === 'crew_issue' || activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
+  return activity.kind === 'crew_issue' || activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'crew_claim_withdrawn' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
 const shownGroups = 5
