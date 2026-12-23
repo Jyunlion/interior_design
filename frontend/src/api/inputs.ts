@@ -256,3 +256,19 @@ export const confirmCabinetsInput = (input: ConfirmCabinetsInput) =>
   confirmCabinetsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(cabinetAdditionInput) })
 import type { UnneededItemsInput } from './types.ts'
 export const unneededItemsInput = only<UnneededItemsInput>({ keys: true, unneeded: true })
+
+import type { CrewLinePriceInput, CrewPriceAskInput, CrewPriceCrewsInput, CrewPriceLineInput, CrewPriceQuantitiesInput, CrewPriceQuantity, CrewPriceReplyInput, CrewPriceSeen, CrewPriceSeenInput, CrewPriceUseInput } from './types.ts'
+const crewPriceLineInput = only<CrewPriceLineInput>({ name: true, spec: true, space: true, unit: true, quantityMilli: true })
+const crewPriceAskFields = only<CrewPriceAskInput>({ trade: true, location: true, note: true, lines: true, crewContactIds: true })
+export const crewPriceAskInput = (input: CrewPriceAskInput) => crewPriceAskFields({ ...input, lines: input.lines.map(crewPriceLineInput) })
+export const crewPriceCrewsInput = only<CrewPriceCrewsInput>({ crewContactIds: true })
+const crewPriceQuantity = only<CrewPriceQuantity>({ id: true, unit: true, quantityMilli: true })
+const crewPriceQuantitiesFields = only<CrewPriceQuantitiesInput>({ lines: true })
+export const crewPriceQuantitiesInput = (input: CrewPriceQuantitiesInput) => crewPriceQuantitiesFields({ lines: input.lines.map(crewPriceQuantity) })
+const crewPriceSeen = only<CrewPriceSeen>({ id: true, revision: true })
+const crewPriceSeenFields = only<CrewPriceSeenInput>({ quotes: true })
+export const crewPriceSeenInput = (input: CrewPriceSeenInput) => crewPriceSeenFields({ quotes: input.quotes.map(crewPriceSeen) })
+export const crewPriceUseInput = only<CrewPriceUseInput>({ revision: true, used: true })
+const crewLinePriceInput = only<CrewLinePriceInput>({ lineId: true, unitPrice: true, declined: true })
+const crewPriceReplyFields = only<CrewPriceReplyInput>({ mode: true, lines: true, lumpSum: true, withMaterials: true, validUntil: true, remark: true, submit: true, seen: true })
+export const crewPriceReplyInput = (input: CrewPriceReplyInput) => crewPriceReplyFields({ ...input, lines: input.lines.map(crewLinePriceInput) })

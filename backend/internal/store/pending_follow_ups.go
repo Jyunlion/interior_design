@@ -18,6 +18,9 @@ type pendingFollowUps struct {
 
 	CabinetsReview int `json:"cabinetsReview"`
 
+	CrewPricesBack   int   `json:"crewPricesBack"`
+	CrewPricesOpenIn int64 `json:"crewPricesOpenIn"`
+
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
 
@@ -51,6 +54,8 @@ const pendingFollowUpsColumn = `
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
 		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
 		'cabinetsReview', (SELECT COUNT(*) FROM case_cabinets k WHERE k.case_id = cases.id AND k.needs_review),
+		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
+		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed))
 	END`
 
@@ -72,5 +77,8 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.OutletsToReview = pending.OutletsReview
 	summary.CabinetsToReview = pending.CabinetsReview
 	summary.SizesToReview = pending.SizesReview
+	if pending.CrewPricesBack > 0 {
+		summary.CrewPricesBack, summary.CrewPricesOpenIn = pending.CrewPricesBack, pending.CrewPricesOpenIn
+	}
 	return nil
 }

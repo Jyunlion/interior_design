@@ -16,6 +16,16 @@ import (
 
 var frontendInputTypes = map[string]any{
 	"DesignStepsStartInput":      store.DesignStepsStartInput{},
+	"CrewPriceAskInput":          store.CrewPriceAskInput{},
+	"CrewPriceLineInput":         store.CrewPriceLineInput{},
+	"CrewPriceCrewsInput":        store.CrewPriceCrewsInput{},
+	"CrewPriceQuantitiesInput":   store.CrewPriceQuantitiesInput{},
+	"CrewPriceSeen":              store.CrewPriceSeen{},
+	"CrewPriceSeenInput":         store.CrewPriceSeenInput{},
+	"CrewPriceUseInput":          store.CrewPriceUseInput{},
+	"CrewPriceQuantity":          store.CrewPriceQuantity{},
+	"CrewPriceReplyInput":        store.CrewPriceReplyInput{},
+	"CrewLinePriceInput":         store.CrewLinePriceInput{},
 	"DesignStepInput":            store.DesignStepInput{},
 	"DesignStepUpdateInput":      store.DesignStepUpdateInput{},
 	"DesignStepsDoneInput":       store.DesignStepsDoneInput{},

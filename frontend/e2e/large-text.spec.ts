@@ -47,6 +47,12 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
   const crew = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
   const contact = await apiCall<{ id: number }>(page, 'POST', '/crew-contacts', { name: `阿川${suffix}`, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   const schedule = await apiCall<{ token: string }>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
+  const asked = await apiCall<{ requests: { quotes: { shareToken: string }[] }[] }>(page, 'POST', `/cases/${caseId}/crew-prices`, {
+    trade: '水電', location: '台北市大安區・12樓・沒電梯', note: '停車在後巷，請走側門進場並先通知管理室', crewContactIds: [contact.id],
+    lines: [{ name: '廚房專用迴路與插座整體更新含壁面開槽', spec: '國際牌星光系列雙插附接地', space: '廚房與後陽台', unit: '處', quantityMilli: 1234500 }],
+  })
+  const crewPrice = asked.requests[0].quotes[0].shareToken
+  await apiCall(page, 'POST', `/share/${crewPrice}/crew-price`, { mode: 'unit', lines: [{ lineId: 1, unitPrice: 85333, declined: false }], lumpSum: 0, withMaterials: true, validUntil: '', remark: '不含面板', submit: false, seen: [] })
 
   const agreement = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
   await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, designAgreementInput)
@@ -83,7 +89,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
 
   const intake = await apiCall<{ token: string }>(page, 'POST', '/client-intakes', { label: `陳小姐與陳先生信義區老屋全室翻新${suffix}`, note: '' })
 
-  const links = { 需求調查: intake.token, 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 開關插座表: outletsShare.shareToken, 櫃體表: cabinetsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  const links = { 需求調查: intake.token, 同業唯讀: peer.token, 請款: payment.shareToken, 選材: selections.token, 師傅對帳單: statement.token, 結算單: settlement.shareToken, 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 概算: sentEstimate.shareToken, 需求清單: needsShare.shareToken, 開關插座表: outletsShare.shareToken, 櫃體表: cabinetsShare.shareToken, 師傅連結: crew.token, 我的行程: schedule.token, 師傅詢價: crewPrice }
   const { client, clientPage } = await openClient(browser)
   await clientPage.route('**/api/share/*', async (route) => {
     const response = await route.fetch()

@@ -58,6 +58,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   const contact = await apiCall<Id>(page, 'POST', '/crew-contacts', { name: crewName, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   const { token: scheduleToken } = await apiCall<Link>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
   const { token: statementToken } = await apiCall<Link>(page, 'POST', `/crew-contacts/${contact.id}/statement-link`)
+  const asked = await apiCall<{ requests: { quotes: Shared[] }[] }>(page, 'POST', `/cases/${caseId}/crew-prices`, { trade: '水電', location: '台北市大安區', note: '請先看現場', lines: [{ name: '廚房專用迴路', spec: '', space: '', unit: '處', quantityMilli: 3000 }], crewContactIds: [contact.id] })
+  const crewPriceToken = asked.requests[0].quotes[0].shareToken
   const uploaded = await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name: 'pipes.png', mimeType: 'image/png', buffer: png } } })
   expect(uploaded.ok()).toBe(true)
   const photo = (await uploaded.json()) as Id
@@ -121,6 +123,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     }
     await designer.open('新增案件', '/cases/new')
     await designer.open('報價編輯', `/quotes/${draftQuote.id}`)
+    await page.getByText('師傅報價', { exact: true }).click()
+    await page.getByRole('button', { name: '再問別的工種' }).click()
+    await designer.check('報價編輯的師傅報價與詢價表單')
     await page.getByRole('button', { name: '從項目庫加入' }).click()
     await expect(page.getByRole('dialog', { name: '從項目庫加入' })).toBeVisible()
     await designer.check('報價編輯的項目庫面板')
@@ -148,6 +153,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await shared.check('需求清單補充')
     await openShared('開關插座表分享頁', outletsToken)
     await openShared('櫃體表分享頁', cabinetsToken)
+    await openShared('師傅詢價分享頁', crewPriceToken)
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')

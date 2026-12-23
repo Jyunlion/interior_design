@@ -229,8 +229,12 @@ func (tc *testClient) crewForms() []shareTextForm {
 	punch := tc.punchItem(caseID, store.PunchItemInput{Description: "牆面刮傷", Trade: "批土"})
 	covered := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "冷氣", CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06"}, "冷媒管走向")
 	revisedToken, revised := tc.waitingDrawing(caseID, crew("磁磚"))
+	priced := tc.askPrices(caseID, "水電", []int64{contact.ID}, priceLine("插座", "個", 1000)).Quotes[0].ShareToken
+	price := unitPrices(true, 500)
+	price.Seen, price.ValidUntil, price.Remark = []string{client.shareView(priced).Fingerprint}, "2027-06-30", "不含開關面板"
 	return []shareTextForm{
 		{route: "POST /api/share/{token}/drawing-views", token: revisedToken, input: store.DrawingViewInput{Name: "阿明", DocumentID: revised.ID}},
+		{route: "POST /api/share/{token}/crew-price", token: priced, input: price},
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
 		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
 		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},

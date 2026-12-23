@@ -88,6 +88,8 @@ export type CaseSummary = {
   cabinetsToReview?: number
   cabinetRemindsDue?: number
   sizesToReview?: number
+  crewPricesBack?: number
+  crewPricesOpenIn?: number
   openQuoteQuestions?: number
   openAgreementQuestions?: number
   depositsOutstanding?: number
@@ -776,7 +778,7 @@ export type DocumentUpload = {
   affectsCrews?: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate' | 'needs' | 'outlets' | 'cabinets'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement' | 'estimate' | 'needs' | 'outlets' | 'cabinets' | 'crew_price'
 
 export type PeerCase = {
   case: Case
@@ -842,6 +844,7 @@ export type ShareView = {
   peer?: PeerCase
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; acceptedAt?: string; workCalendar?: WorkCalendar }
   stopNotices?: ShareStopNotice[]
+  crewPrice?: CrewPriceSheet
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
@@ -2562,7 +2565,7 @@ export type CrewClaimBatchRecordInput = {
 
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
 
-export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean }
+export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean; fromPriceQuote?: boolean }
 
 export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract' }
 
@@ -3546,4 +3549,108 @@ export type ShareCrewCabinets = {
   confirmedAt: string | null
   version?: number
   revising?: boolean
+}
+
+export type CrewPriceMode = 'unit' | 'lump'
+
+export type CrewPriceLine = {
+  id: number
+  name: string
+  spec: string
+  space: string
+  unit: string
+  quantityMilli: number
+  askedUnit: string
+  askedQuantityMilli: number
+}
+
+export type CrewPriceAnswer = {
+  mode: CrewPriceMode
+  lines: { lineId: number; unitPrice: number; declined: boolean; pricedUnit: string; pricedQuantityMilli: number }[]
+  lumpSum: number
+  withMaterials: boolean | null
+  validUntil: string
+  remark: string
+}
+
+export type CrewPricedLine = {
+  lineId: number
+  state: 'priced' | 'lump' | 'missing' | 'declined' | 'unit_changed'
+  unitPrice: number
+  amount: number
+  pricedUnit: string
+  pricedQuantityMilli: number
+  quantityChanged: boolean
+}
+
+export type CrewPriceResult = { total: number; unpriced: number; outdated: boolean; lines: CrewPricedLine[] }
+
+export type CrewPriceQuote = {
+  id: number
+  crewContactId: number
+  crewName: string
+  shareToken: string
+  sentAt: string | null
+  openedAt: string | null
+  submittedAt: string | null
+  revision: number
+  unseen: boolean
+  used: boolean
+  changedAfterUse: boolean
+  usedTotal: number
+  answer: CrewPriceAnswer | null
+  result: CrewPriceResult | null
+}
+
+export type CrewPriceRequest = {
+  id: number
+  trade: string
+  location: string
+  note: string
+  lines: CrewPriceLine[]
+  quotes: CrewPriceQuote[]
+  createdAt: string
+}
+
+export type CaseCrewPrices = { location: string; requests: CrewPriceRequest[] }
+
+export type CrewPriceSheet = {
+  trade: string
+  crewName: string
+  location: string
+  note: string
+  lines: CrewPriceLine[]
+  answer: CrewPriceAnswer | null
+  unsent: boolean
+  submittedAt: string | null
+  used: boolean
+}
+
+export type CrewPriceLineInput = { name: string; spec: string; space: string; unit: string; quantityMilli: number }
+
+export type CrewPriceAskInput = { trade: string; location: string; note: string; lines: CrewPriceLineInput[]; crewContactIds: number[] }
+
+export type CrewPriceQuantity = { id: number; unit: string; quantityMilli: number }
+
+export type CrewPriceCrewsInput = { crewContactIds: number[] }
+
+export type CrewPriceQuantitiesInput = { lines: CrewPriceQuantity[] }
+
+export type CrewPriceSeen = { id: number; revision: number }
+
+export type CrewPriceSeenInput = { quotes: CrewPriceSeen[] }
+
+export type CrewPriceUseInput = { revision: number; used: boolean }
+
+export type CrewLinePriceInput = { lineId: number; unitPrice: number; declined: boolean }
+
+export type CrewPriceReplyInput = {
+  mode: CrewPriceMode
+  lines: CrewLinePriceInput[]
+  lumpSum: number
+  withMaterials: boolean | null
+  validUntil: string
+  remark: string
+  submit: boolean
+  seen: string[]
 }

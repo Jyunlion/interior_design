@@ -18,6 +18,7 @@ import PrintButton from '../components/share/PrintButton.tsx'
 import OutletsView from '../components/share/OutletsView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
+import CrewPriceView from '../components/share/CrewPriceView.tsx'
 import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
 import ClientIntakeView from '../components/share/ClientIntakeView.tsx'
 import CrewStatementView from '../components/share/CrewStatementView.tsx'
@@ -63,6 +64,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   needs: '需求清單',
   outlets: '開關插座表',
   cabinets: '櫃體表',
+  crew_price: '請師傅報價',
 }
 
 function kindLabel(view: ShareView): string {
@@ -137,7 +139,7 @@ function SharedDocument({ token }: { token: string }) {
 }
 
 function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
-  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
+  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
   const { state } = useLocation()
   const visit = useMemo(() => (view.kind === 'progress' ? { token, here: true, asking: false } : visitFromState(state)), [view.kind, token, state])
@@ -176,6 +178,24 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
         <ContentChangedNotice />
         <StopNoticeBanners notices={view.stopNotices} />
         <CrewScheduleView token={token} schedule={view.schedule} onUpdated={setView} />
+        {view.studio && <StudioFooter studio={view.studio} />}
+      </main>
+    )
+  }
+
+  if (view.kind === 'crew_price') {
+    return (
+      <main className="page share-page share-page--crew">
+        <header className="doc-header">
+          <LargeTextToggle />
+          <p className="doc-header__kind">
+            {view.studio?.name && `${view.studio.name}・`}
+            {kindLabel(view)}
+          </p>
+          <h1>{view.crewPrice?.crewName}</h1>
+        </header>
+        <ContentChangedNotice />
+        {view.crewPrice && <CrewPriceView token={token} sheet={view.crewPrice} onUpdated={setView} />}
         {view.studio && <StudioFooter studio={view.studio} />}
       </main>
     )

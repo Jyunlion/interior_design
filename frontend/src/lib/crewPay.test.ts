@@ -34,6 +34,12 @@ describe('crewPay', () => {
     expect(lastPayHint(last, '水電', true)).toEqual({ text: '上次包工 NT$ 65,000（王宅 11/3），算法不同沒帶入', prefill: null })
   })
 
+  it('says when the amount is the crew price used in this case', () => {
+    const used = { amount: 75060, trade: '水電', caseId: 3, caseName: '王宅', startsOn: '2026-12-20', fromPriceQuote: true }
+    expect(lastPayHint(used, '水電工程')).toEqual({ text: '這案採用的師傅報價 NT$ 75,060（12/20 報），已帶入，可以改', prefill: 75060 })
+    expect(lastPayHint(used, '水電', true)?.prefill).toBeNull()
+  })
+
   it('labels a last day rate and prefills it only in day-rate mode', () => {
     const last = { amount: 2500, trade: '泥作', caseId: 3, caseName: '王宅', startsOn: '2026-11-03', perDay: true }
     expect(lastPayHint(last, '泥作', true)).toEqual({ text: '上次 點工每工 NT$ 2,500（王宅 11/3），已帶入，可以改', prefill: 2500 })

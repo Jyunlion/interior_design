@@ -15,6 +15,8 @@ type CrewLastPay struct {
 	CaseName string `json:"caseName"`
 	StartsOn string `json:"startsOn"`
 	PerDay   bool   `json:"perDay"`
+
+	FromPriceQuote bool `json:"fromPriceQuote"`
 }
 
 func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, trade string) (*CrewLastPay, error) {
@@ -45,6 +47,13 @@ func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, t
 		})
 	if err != nil {
 		return nil, err
+	}
+	if sameTrade != nil && sameTrade.CaseID == caseID {
+		return sameTrade, nil
+	}
+	used, err := s.usedCrewPrice(ctx, caseID, crewName, trade)
+	if err != nil || used != nil {
+		return used, err
 	}
 	if sameTrade != nil {
 		return sameTrade, nil
