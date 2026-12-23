@@ -10,7 +10,7 @@ async function addVisit(page: Page, caseId: number, title: string, days: number)
   await apiCall(page, 'POST', `/cases/${caseId}/appointments`, { startsOn: taipeiDaysFromToday(days), startsAt: '14:00', title, place: '', note: '', agreed: false })
 }
 
-test('a busy client sees the most urgent things first and everything else folded', async ({ page, browser }) => {
+test('a busy client sees the most urgent things first and everything else folded', { tag: '@iphone' }, async ({ page, browser }) => {
   const caseName = `E2E 業主頁順序 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
