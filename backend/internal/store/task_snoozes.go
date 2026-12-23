@@ -15,7 +15,7 @@ const (
 	maxSnoozeDays             = 14
 )
 
-var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewResults": true,
+var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewResults": true, "workOrders": true,
 	"overduePayments": true, "transferReports": true, "clientLate": true, "crewRequests": true, "todos": true}
 
 var neverSnoozed = map[string]bool{"crewIssuesWaiting": true, "crewChangeDrafts": true}

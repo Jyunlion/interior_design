@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CaseCrewAssignment, CrewContentChange, CrewDrawingStatus } from '../api/types.ts'
+import type { CaseCrewAssignment, CrewCabinetLine, CrewContentChange, CrewDrawingStatus } from '../api/types.ts'
 import { changeSections, doneChangeReworkNote, changesSeenText, crewNewsMessage, crewNewsTitle, newsAfterSaving, standardChanges, unseenChangeText } from './crewChanges.ts'
 
 const dates = { startsOn: '2026-12-22', endsOn: '2026-12-22' }
@@ -102,5 +102,15 @@ describe('newsAfterSaving', () => {
     expect(newsAfterSaving({ ...crew, crewName: '阿土' }, saved)).not.toBeNull()
     expect(newsAfterSaving({ ...crew, contentChange: { standards } }, saved)).toBeNull()
     expect(newsAfterSaving({ ...crew, contentChange: { standards } }, { ...crew, shareToken: 'tok' })).toBeNull()
+  })
+})
+
+describe('cabinet changes', () => {
+  const cabinet = (id: number, kind: string) => ({ id, space: '玄關', name: `櫃${id}`, kind, form: '高櫃', widthCm: 100, depthCm: 40, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }) as CrewCabinetLine
+  const added = (kinds: string[]) => changeSections({ cabinets: { before: [], after: kinds.map((kind, index) => cabinet(index, kind)) } })[0].lines
+
+  it('counts by maker when one crew hears about more than one kind', () => {
+    expect(added(['木作', '木作', '木作', '木作'])).toEqual(['新增 4 座'])
+    expect(added(['系統櫃', '系統櫃', '系統櫃', '廚具', '業主想加'])).toEqual(['新增 5 座（系統櫃 3、廚具 1、業主想加 1）'])
   })
 })

@@ -5,7 +5,7 @@ import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
-import { profitTrades } from '../../lib/caseProfit.ts'
+import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedPayOnError, expensePayable, grossMargin, missingEstimateLabel, paidBatchOf, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
@@ -232,8 +232,10 @@ function UnrecordedCosts({ profit }: { profit: Profit }) {
   const sum = (pick: (trade: TradeProfit) => number) => profit.trades.reduce((total, trade) => total + pick(trade), 0)
   const missing = sum((trade) => trade.missingCost)
   const unrecorded = sum((trade) => trade.pendingClaims + trade.agreedLeft)
+  const materials = missingMaterialsText(profit)
   return (
     <>
+      {materials && <p className="notice notice--warning">{materials}，實際毛利會再少一些。</p>}
       {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本，預估毛利會偏高。</p>}
       {unrecorded > 0 && (
         <p className="hint">

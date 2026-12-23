@@ -1,14 +1,14 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import type { AgendaLine } from '../api/types.ts'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import ActionBar from '../components/ActionBar.tsx'
 import AgendaLineRow from '../components/AgendaLineRow.tsx'
+import AgendaPicker from '../components/AgendaPicker.tsx'
 import AgendaShare from '../components/AgendaShare.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { meetingAnchor } from '../lib/agendaPath.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { agendaBackPath, agendaEdit, agendaTitleLimit, agendaWhen, lineScreen, talkedCount } from '../lib/meetingAgenda.ts'
+import { type AgendaView, agendaBackPath, agendaEdit, agendaTitleLimit, agendaWhen, askedAgendaView, firstAgendaView } from '../lib/meetingAgenda.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { useMeetingAgenda } from '../lib/useMeetingAgenda.ts'
 import '../styles/meeting-agenda.css'
@@ -39,38 +39,22 @@ function AddLine({ busy, onAdd }: { busy: boolean; onAdd: (title: string) => Pro
   )
 }
 
-type SideProps = { caseId: number; line: AgendaLine; label: string; busy: boolean; onBack: () => void }
-
-function SideLine({ caseId, line, label, busy, onBack }: SideProps) {
-  const screen = lineScreen(caseId, line)
-  return (
-    <li className="agenda-side">
-      <span className="agenda-side__text">
-        <span>{line.title}</span>
-        {line.decision && <span className="muted">{line.decision}</span>}
-        {screen && (
-          <Link className="agenda-line__screen" to={screen.to}>
-            {screen.label} ›
-          </Link>
-        )}
-      </span>
-      <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`${label}：${line.title}`} onClick={onBack}>
-        {label}
-      </button>
-    </li>
-  )
-}
-
 function MeetingAgendaPage() {
   const caseId = Number(useParams().caseId)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { caseData, agenda, error, busy, answer, flush, save, add, createMeeting } = useMeetingAgenda(caseId)
-  const [openKey, setOpenKey] = useState('')
+  const { caseData, agenda, error, busy, answer, flush, pick, save, add, createMeeting } = useMeetingAgenda(caseId)
+  const [needsAnswer, setNeedsAnswer] = useState(false)
   const [sharing, setSharing] = useState(false)
 
+  const [landing, setLanding] = useState<AgendaView | null>(null)
+
+  if (agenda && !landing) {
+    setLanding(firstAgendaView(agenda.lines))
+  }
+
   const header = <PageHeader title="這次要談的" backTo={agendaBackPath(params, caseId)} />
-  if (!caseData || !agenda) {
+  if (!caseData || !agenda || !landing) {
     return (
       <main className="page">
         {header}
@@ -86,14 +70,49 @@ function MeetingAgendaPage() {
     }
   }
 
-  const { lines, dropped, talked, next, lastMeeting } = agenda
-  const answered = talkedCount(lines)
-  const putBack = (line: AgendaLine) => () => void save(agendaEdit(line, { outcome: '', decision: '' }))
+  const { lines, next, lastMeeting } = agenda
+  const view = askedAgendaView(params) ?? landing
+  const picked = lines.filter((line) => line.picked)
+  const discussed = picked.some(({ outcome }) => outcome !== '')
+  const tellable = picked.some(({ outcome }) => outcome !== 'talked')
+
+  function show(chosen: AgendaView) {
+    void flush()
+    setNeedsAnswer(false)
+    setParams((current) => new URLSearchParams([...[...current].filter(([key]) => key !== 'view'), ['view', chosen]]), { replace: true })
+    window.scrollTo({ top: 0 })
+  }
+
+  function finish() {
+    if (discussed) {
+      void writeMinutes()
+      return
+    }
+    show('record')
+    setNeedsAnswer(true)
+  }
+
+  const views: { key: AgendaView; label: string }[] = [
+    { key: 'pick', label: '挑要談的' },
+    { key: 'record', label: `開會時記（${picked.length}）` },
+  ]
   return (
     <main className="page page--with-bar">
       {header}
       <p className="muted">{[caseData.name, agendaWhen(next, todayInTaipei()), next?.title].filter(Boolean).join('・')}</p>
+      <div className="segmented agenda-views" role="group" aria-label="會前與開會時">
+        {views.map(({ key, label }) => (
+          <button key={key} type="button" aria-pressed={view === key} className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} onClick={() => show(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <ErrorText message={error} />
+      {needsAnswer && view === 'record' && !discussed && picked.length > 0 && (
+        <p className="notice" role="status">
+          先在談過的事按「談過了」，再按「整理成會議紀錄」。
+        </p>
+      )}
       {lastMeeting && (
         <details className="agenda-fold">
           <summary>
@@ -102,60 +121,40 @@ function MeetingAgendaPage() {
           <p className="pre-wrap">{lastMeeting.body}</p>
         </details>
       )}
-      {lines.length === 0 && <p className="empty">沒有等業主決定的事。</p>}
-      {lines.length > 0 && (
+      {view === 'pick' && <AgendaPicker lines={lines} busy={busy} onPick={pick} />}
+      {view === 'record' && picked.length === 0 && (
+        <div className="empty stack">
+          <p>還沒有要談的事。先挑幾件，或在下面自己加。</p>
+          <button type="button" className="button button--secondary" onClick={() => show('pick')}>
+            挑要談的
+          </button>
+        </div>
+      )}
+      {view === 'record' && picked.length > 0 && (
         <ul className="group" aria-label="這次要談的">
-          {lines.map((line) => (
+          {picked.map((line) => (
             <AgendaLineRow
               key={line.key}
               caseId={caseId}
               line={line}
-              open={openKey === line.key}
               busy={busy}
-              onOpen={(open) => setOpenKey(open ? line.key : '')}
               onAnswer={answer}
               onLeave={() => void flush()}
-              onChange={(change) => {
-                setOpenKey('')
-                void save(agendaEdit(line, change))
-              }}
+              onMove={(move) => void save(agendaEdit(line, { move }))}
+              onDrop={() => pick([line], false)}
             />
           ))}
         </ul>
       )}
       <AddLine busy={busy} onAdd={add} />
-      {talked.length > 0 && (
-        <section className="stack" aria-labelledby="agenda-talked">
-          <h2 id="agenda-talked" className="section-title">
-            上次談過，還沒定案
-          </h2>
-          <ul className="group">
-            {talked.map((line) => (
-              <SideLine key={line.key} caseId={caseId} line={line} label="這次再談" busy={busy} onBack={putBack(line)} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {dropped.length > 0 && (
-        <details className="agenda-fold">
-          <summary>這次不談 {dropped.length} 件</summary>
-          <ul className="group">
-            {dropped.map((line) => (
-              <SideLine key={line.key} caseId={caseId} line={line} label="放回來" busy={busy} onBack={putBack(line)} />
-            ))}
-          </ul>
-        </details>
-      )}
-      {sharing && <AgendaShare caseData={caseData} agenda={agenda} onClose={() => setSharing(false)} />}
+      {sharing && <AgendaShare caseData={caseData} next={next} lines={picked} onClose={() => setSharing(false)} />}
       <ActionBar>
-        <button type="button" className="button button--secondary" disabled={lines.length === 0 || sharing} onClick={() => setSharing(true)}>
+        <button type="button" className={`button button--${view === 'pick' ? 'primary' : 'secondary'}`} disabled={!tellable || sharing} onClick={() => setSharing(true)}>
           先傳給業主
         </button>
-        {answered > 0 && (
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void writeMinutes()}>
-            整理成會議紀錄
-          </button>
-        )}
+        <button type="button" className={`button button--${view === 'pick' ? 'secondary' : 'primary'}`} disabled={busy} onClick={finish}>
+          整理成會議紀錄
+        </button>
       </ActionBar>
     </main>
   )

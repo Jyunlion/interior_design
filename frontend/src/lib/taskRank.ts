@@ -7,7 +7,7 @@ export type Urgency = 'site' | 'soon' | 'money' | 'later'
 
 const urgencies: readonly Urgency[] = ['site', 'soon', 'money', 'later']
 
-const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults']
+const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'workOrders']
 
 const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'transferReports', 'billing', 'overdueDeposits', 'crewClaims', 'unpaidLabor', 'overpayments']
 

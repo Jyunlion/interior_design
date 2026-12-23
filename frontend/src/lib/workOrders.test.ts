@@ -122,8 +122,14 @@ describe('work order wording', () => {
     )
   })
 
+  it('tells the crew when the order was changed after they said what was wrong', () => {
+    const answered = { ...waiting, version: 1, asked: { objection: '少算清運', objectedBy: '阿明', objectedAt: '2026-12-21T00:00:00Z', before: agreed } }
+    expect(payMessageLine({ agreedPay: null, dayRate: null, workOrders: [answered] })).toBe('改過的發包單 NT$ 6,000（含料），沒問題請在連結按「發包單我確認」')
+    expect(orderStatus(answered)).toEqual({ text: '照師傅說的改了，等他確認', tone: 'muted' })
+  })
+
   it('stops asking the crew once they confirmed or said what is wrong', () => {
-    const shared = { ...waiting, extra: false }
+    const shared = { ...waiting, extra: false, asked: undefined }
     expect(crewPayAckPending({ pay: null, workOrders: [shared] })).toBe(true)
     expect(crewPayAckPending({ pay: null, workOrders: [{ ...shared, objectedAt: '2026-12-21T00:00:00Z' }] })).toBe(false)
     expect(crewPayAckPending({ pay: null, workOrders: [{ ...shared, confirmedAt: '2026-12-21T00:00:00Z' }] })).toBe(false)

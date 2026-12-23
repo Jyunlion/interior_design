@@ -41,6 +41,7 @@ const (
 	agendaKeySeparator     = ":"
 	agendaOwnPrefix        = string(AgendaOwn) + agendaKeySeparator
 	agendaPromisePrefix    = string(AgendaPromise) + agendaKeySeparator
+	agendaUrgentDays       = 7
 	agendaLaterHeading     = "下次再談"
 	meetingNoteSeparator   = "："
 )
@@ -62,7 +63,11 @@ type AgendaLine struct {
 	Decision string        `json:"decision"`
 	Deferred bool          `json:"deferred,omitempty"`
 	LastNote string        `json:"lastNote,omitempty"`
+	Talked   bool          `json:"talked,omitempty"`
 	Closed   bool          `json:"closed,omitempty"`
+
+	Picked  bool `json:"picked"`
+	Leaving bool `json:"leaving,omitempty"`
 
 	rank int64
 }
@@ -72,6 +77,7 @@ type AgendaEdit struct {
 	Title     string        `json:"title"`
 	Outcome   AgendaOutcome `json:"outcome"`
 	Decision  string        `json:"decision"`
+	Picked    bool          `json:"picked"`
 	Dropped   bool          `json:"dropped"`
 	SettledAt *time.Time    `json:"settledAt,omitempty"`
 
@@ -95,8 +101,6 @@ type LastMeeting struct {
 
 type MeetingAgenda struct {
 	Lines       []AgendaLine       `json:"lines"`
-	Dropped     []AgendaLine       `json:"dropped"`
-	Talked      []AgendaLine       `json:"talked"`
 	Next        *AgendaAppointment `json:"next"`
 	LastMeeting *LastMeeting       `json:"lastMeeting"`
 
@@ -111,6 +115,7 @@ type agendaSources struct {
 	meetings []MeetingNote
 	edits    []AgendaEdit
 	next     *AgendaAppointment
+	today    string
 }
 
 func (edit AgendaEdit) ownWords() bool {
@@ -122,7 +127,7 @@ func (s *Store) CaseMeetingAgenda(ctx context.Context, caseID int64) (MeetingAge
 	if err != nil {
 		return MeetingAgenda{}, err
 	}
-	var sources agendaSources
+	sources := agendaSources{today: s.today()}
 	final, err := s.readFinalSources(ctx, c,
 		func(ctx context.Context) error { return s.readOpenMusts(ctx, caseID, &sources.needs) },
 		func(ctx context.Context) error { return s.readOpenRequests(ctx, caseID, &sources.requests) },
@@ -184,11 +189,11 @@ func (s *Store) nextAppointment(ctx context.Context, caseID int64) (*AgendaAppoi
 func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[AgendaEdit], error) {
 	where, args := scope.filter("case_id")
 	edits := byCase[AgendaEdit]{}
-	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, dropped, rank, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
+	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, picked, dropped, rank, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
 		func(row rowScanner) error {
 			var edit AgendaEdit
 			var settledAt sql.NullString
-			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Dropped, &edit.rank, &settledAt)
+			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Picked, &edit.Dropped, &edit.rank, &settledAt)
 			edit.SettledAt = parseTime(settledAt)
 			edits.add(edit.caseID, edit)
 			return err
@@ -197,7 +202,7 @@ func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[Ag
 }
 
 func (sources agendaSources) agenda() MeetingAgenda {
-	agenda := MeetingAgenda{Lines: []AgendaLine{}, Dropped: []AgendaLine{}, Talked: []AgendaLine{}, Next: sources.next, edits: sources.edits}
+	agenda := MeetingAgenda{Lines: []AgendaLine{}, Next: sources.next, edits: sources.edits}
 	if len(sources.meetings) > 0 {
 		last := sources.meetings[0]
 		agenda.LastMeeting = &LastMeeting{ID: last.ID, HeldOn: last.HeldOn, Title: last.Title, Body: last.Body}
@@ -207,46 +212,62 @@ func (sources agendaSources) agenda() MeetingAgenda {
 		edits[edit.Key] = edit
 	}
 	derived := map[string]bool{}
+	urgent := sources.urgentUntil()
 	for _, line := range sources.derivedLines() {
 		derived[line.Key] = true
-		edit, edited := edits[line.Key]
-		if edited {
-			line = line.with(edit)
-		}
-		agenda.place(line, edit)
+		agenda.Lines = append(agenda.Lines, line.with(edits[line.Key], urgent))
 	}
 	for _, edit := range sources.edits {
 		if derived[edit.Key] || !edit.shownWithoutSource() {
 			continue
 		}
-		agenda.place(edit.line(), edit)
+		agenda.Lines = append(agenda.Lines, edit.line().with(edit, urgent))
 	}
 	agenda.Lines = append(agenda.Lines, sources.promises()...)
 	slices.SortStableFunc(agenda.Lines, func(a, b AgendaLine) int { return cmp.Compare(a.rank, b.rank) })
 	return agenda
 }
 
-func (agenda *MeetingAgenda) place(line AgendaLine, edit AgendaEdit) {
-	switch {
-	case edit.SettledAt != nil && edit.Outcome == AgendaTalked:
-		agenda.Talked = append(agenda.Talked, line)
-	case edit.SettledAt == nil && edit.Dropped:
-		agenda.Dropped = append(agenda.Dropped, line)
-	default:
-		agenda.Lines = append(agenda.Lines, line)
-	}
-}
-
-func (line AgendaLine) with(edit AgendaEdit) AgendaLine {
+func (line AgendaLine) with(edit AgendaEdit, urgent string) AgendaLine {
 	switch {
 	case edit.SettledAt == nil:
 		line.Outcome, line.Decision, line.rank = edit.Outcome, edit.Decision, edit.rank
 	case edit.Outcome == AgendaTalked:
-		line.Outcome, line.Decision = edit.Outcome, edit.Decision
+		line.Talked, line.LastNote = true, edit.Decision
 	case edit.Outcome == AgendaLater:
 		line.Deferred, line.LastNote = true, edit.Decision
 	}
+	line.Picked = edit.picks(line, urgent)
+	line.Leaving = edit.Dropped && edit.ownWords()
 	return line
+}
+
+func (sources agendaSources) urgentUntil() string {
+	meetsOn := sources.today
+	if sources.next != nil {
+		meetsOn = sources.next.StartsOn
+	}
+	day, err := time.Parse(time.DateOnly, meetsOn)
+	if err != nil {
+		return meetsOn
+	}
+	return day.AddDate(0, 0, agendaUrgentDays).Format(time.DateOnly)
+}
+
+func (edit AgendaEdit) picks(line AgendaLine, urgent string) bool {
+	switch {
+	case edit.Dropped:
+		return false
+	case edit.Picked:
+		return true
+	case edit.SettledAt == nil && (edit.Outcome != AgendaUntouched || edit.Decision != "" || edit.rank != 0):
+		return true
+	case line.Talked:
+		return false
+	case line.Kind == AgendaRequest || line.Kind == AgendaOwn || line.Deferred:
+		return true
+	}
+	return line.DueOn != "" && line.DueOn <= urgent
 }
 
 func (edit AgendaEdit) shownWithoutSource() bool {
@@ -257,8 +278,11 @@ func (edit AgendaEdit) shownWithoutSource() bool {
 }
 
 func (edit AgendaEdit) line() AgendaLine {
-	line := AgendaLine{Key: edit.Key, Kind: AgendaOwn, Title: edit.Title, Closed: !edit.ownWords()}
-	return line.with(edit)
+	kind := AgendaOwn
+	if strings.HasPrefix(edit.Key, agendaPromisePrefix) {
+		kind = AgendaPromise
+	}
+	return AgendaLine{Key: edit.Key, Kind: kind, Title: edit.Title, Closed: !edit.ownWords()}
 }
 
 func (sources agendaSources) derivedLines() []AgendaLine {

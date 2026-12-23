@@ -7,8 +7,8 @@ export const untradedLabel = '未分工種'
 
 export type ExpectedMargin = Margin & { atMost: boolean }
 
-export function expectedMargin(revenue: number, cost: number, unknownTrades: number): ExpectedMargin | null {
-  return cost > 0 ? { ...grossMargin(revenue, cost), atMost: unknownTrades > 0 } : null
+export function expectedMargin(revenue: number, cost: number, atMost: boolean): ExpectedMargin | null {
+  return cost > 0 ? { ...grossMargin(revenue, cost), atMost } : null
 }
 
 export function marginFigure({ amount, percent }: Margin): string {
@@ -28,6 +28,16 @@ export function profitTrades({ trades }: CaseProfit): TradeProfit[] {
 
 export function unknownTradesText({ unknownTrades }: CaseProfit): string {
   return unknownTrades.length > 0 ? `至少少算 ${unknownTrades.length} 個工種的成本：${unknownTrades.map(tradeName).join('、')}` : ''
+}
+
+export function tradeMaterialsText({ materialsExcluded, materialsMissing, openOrders }: TradeProfit): string {
+  const parts = [materialsExcluded ? '不含料' : '', openOrders > 0 ? `${openOrders} 筆訂料沒記金額` : '', openOrders > 0 && !materialsMissing ? '先照報價成本算' : '']
+  return parts.filter(Boolean).join('，')
+}
+
+export function missingMaterialsText({ trades }: CaseProfit): string {
+  const waiting = trades.filter((t) => !t.unknown && tradeMaterialsText(t))
+  return waiting.length > 0 ? `材料費還沒記齊：${waiting.map((t) => `${tradeName(t.trade)}（${tradeMaterialsText(t)}）`).join('、')}` : ''
 }
 
 export function overBudgetText({ trades }: CaseProfit): string {
@@ -60,8 +70,8 @@ export function quotedCostText({ estimatedCost, missingCost }: TradeProfit): str
 
 export type SinceSigning = { signed: Margin; changes: number; costs: number; total: number }
 
-export function sinceSigning({ signing, unknownTrades, profit, changeProfit }: CaseProfit): SinceSigning | null {
-  if (!signing || signing.missingCost > 0 || unknownTrades.length > 0) {
+export function sinceSigning({ signing, atMost, profit, changeProfit }: CaseProfit): SinceSigning | null {
+  if (!signing || signing.missingCost > 0 || atMost) {
     return null
   }
   const total = profit - signing.profit

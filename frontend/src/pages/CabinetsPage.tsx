@@ -28,6 +28,7 @@ function CabinetsPage() {
   const [params] = useSearchParams()
   const crewNews = useListCrews(caseId, 'cabinets', listed)
   const [waiting, ...others] = crewNews.crews
+  const held = listed?.awaiting ?? false
   const spacesOf = (list: CabinetList) => spaceChoices(list.cabinets.map((cabinet) => cabinet.space), list.rooms)
   const add = (run: RunChange<CabinetList>) => (cabinets: CabinetInput[]) => run(() => cabinetsApi.add(caseId, cabinets))
 
@@ -77,8 +78,9 @@ function CabinetsPage() {
       )}
       version={(lines) => <CabinetVersion lines={lines} />}
       onListed={setListed}
-      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="櫃子已經做好，要請他回來修改或重做。" />}
+      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="櫃子已經做好，要請他回來修改或重做。" held={held} />}
       extraAction={
+        !held &&
         waiting &&
         others.length === 0 &&
         !crewNews.news && (

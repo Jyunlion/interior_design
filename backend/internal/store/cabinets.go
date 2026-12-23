@@ -40,8 +40,9 @@ const (
 )
 
 var (
-	cabinetKinds = []CabinetKind{CabinetSystem, CabinetCarpentry, CabinetKitchen}
-	cabinetForms = []CabinetForm{CabinetTall, CabinetMid, CabinetLow, CabinetWall}
+	cabinetKinds    = []CabinetKind{CabinetSystem, CabinetCarpentry, CabinetKitchen}
+	kindsOfOneMaker = []CabinetKind{CabinetSystem, CabinetKitchen}
+	cabinetForms    = []CabinetForm{CabinetTall, CabinetMid, CabinetLow, CabinetWall}
 )
 
 var _ clientListItem[CabinetLine] = Cabinet{}
@@ -365,6 +366,21 @@ type CrewCabinets struct {
 
 func buildsCabinets(trade string) bool {
 	return slices.ContainsFunc(cabinetKinds, func(kind CabinetKind) bool { return domain.SameTrade(trade, string(kind)) })
+}
+
+func cabinetsConcerning(trade string, listed []CrewCabinetLine) func(CrewCabinetLine) bool {
+	makes := func(line CrewCabinetLine) bool { return domain.SameTrade(trade, string(line.Kind)) }
+	if !slices.ContainsFunc(listed, makes) {
+		return func(CrewCabinetLine) bool { return true }
+	}
+	mayMakeAll := slices.ContainsFunc(kindsOfOneMaker, func(kind CabinetKind) bool { return domain.SameTrade(trade, string(kind)) })
+	return func(line CrewCabinetLine) bool {
+		return makes(line) || line.Kind == CabinetRequested || (mayMakeAll && slices.Contains(kindsOfOneMaker, line.Kind))
+	}
+}
+
+func cabinetsWhere(lines []CrewCabinetLine, keep func(CrewCabinetLine) bool) []CrewCabinetLine {
+	return slices.DeleteFunc(slices.Clone(lines), func(line CrewCabinetLine) bool { return !keep(line) })
 }
 
 func (s *Store) CrewCabinets(ctx context.Context, assignment CrewAssignment) (*CrewCabinets, error) {

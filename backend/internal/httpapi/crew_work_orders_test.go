@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -357,4 +358,104 @@ func TestWorkOrdersAreExportedHiddenFromPeersAndDeleted(t *testing.T) {
 	}
 	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", env.caseID), nil, http.StatusOK, nil)
 	env.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", env.caseID), nil, http.StatusNoContent, nil)
+}
+
+func TestWorkOutsideTheWorkOrderIsMarkedEverywhere(t *testing.T) {
+	t.Parallel()
+	env := newWorkOrderEnv(t, nil)
+	env.confirmedQuoteVersion(env.caseID, item("水電", "插座", "個", 4000, 77777))
+	env.signChange("加插座", item("水電", "插座", "個", 2000, 98765))
+	type marks struct{ page, message map[string]store.CrewWorkPay }
+	read := func() marks {
+		found := marks{page: map[string]store.CrewWorkPay{}, message: map[string]store.CrewWorkPay{}}
+		for _, work := range env.crew.shareView(env.token).Crew.Work.Items {
+			found.page[fmt.Sprintf("%s %d", work.Name, work.QuantityMilli)] = work.ExtraPay
+		}
+		var link crewLinkResponse
+		env.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", env.visit), nil, http.StatusOK, &link)
+		for _, line := range link.Work.Items {
+			found.message[fmt.Sprintf("%s %d", line.Name, line.QuantityMilli)] = line.ExtraPay
+		}
+		return found
+	}
+	want := func(step string, page, message map[string]store.CrewWorkPay) {
+		t.Helper()
+		if got := read(); !maps.Equal(got.page, page) || !maps.Equal(got.message, message) {
+			t.Fatalf("%s: %+v", step, got)
+		}
+	}
+	want("without a work order", map[string]store.CrewWorkPay{"插座 4000": "", "插座 2000": ""}, map[string]store.CrewWorkPay{"插座 6000": ""})
+	base := env.saveWorkOrder(env.visit, workOrder(30000), http.StatusOK)
+	open := map[string]store.CrewWorkPay{"插座 4000": "", "插座 2000": store.CrewWorkPayOpen}
+	want("left out of the work order", open, open)
+
+	extra := env.caseScheduleEntry(env.caseID, env.visit).WorkOrderExtras
+	env.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/work-orders/skip", env.visit), store.CrewWorkOrderSkipInput{SourceKeys: []string{extra[0].SourceKey}}, http.StatusOK, nil)
+	unpaid := map[string]store.CrewWorkPay{"插座 4000": "", "插座 2000": store.CrewWorkPayNone}
+	want("said to need no extra pay", unpaid, unpaid)
+
+	added := workOrder(33000)
+	added.BasedOn, added.Lines = base.WorkOrders[0].ID, append(added.Lines, extra...)
+	saved := env.saveWorkOrder(env.visit, added, http.StatusOK)
+	covered, together := map[string]store.CrewWorkPay{"插座 4000": "", "插座 2000": ""}, map[string]store.CrewWorkPay{"插座 6000": ""}
+	want("added to the work order", covered, together)
+
+	env.confirm(saved, http.StatusOK)
+	env.signChange("加面板", item("水電", "面板", "個", 3000, 98765))
+	waiting := env.caseScheduleEntry(env.caseID, env.visit).WorkOrderExtras
+	other := env.assign(env.caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿德", StartsOn: "2026-12-17"})
+	theirs := workOrder(9000)
+	theirs.Lines = waiting
+	theirsSaved := env.saveWorkOrder(other, theirs, http.StatusOK)
+	covered["面板 3000"], together["面板 3000"] = store.CrewWorkPayNone, store.CrewWorkPayNone
+	want("another crew of the trade does it", covered, together)
+
+	theirs.BasedOn, theirs.Lines = theirsSaved.WorkOrders[0].ID, workOrder(9000).Lines
+	env.anonymous().answerWorkOrder(env.assignmentLink(other), theirs.BasedOn, "confirm", workOrderConfirmRequest{Name: "阿德"}, http.StatusOK)
+	env.saveWorkOrder(other, theirs, http.StatusOK)
+	covered["面板 3000"], together["面板 3000"] = store.CrewWorkPayOpen, store.CrewWorkPayOpen
+	want("dropped from the newest version", covered, together)
+	if extras := env.caseScheduleEntry(env.caseID, env.visit).WorkOrderExtras; len(extras) != 1 {
+		t.Fatalf("the designer is not asked about a dropped line: %+v", extras)
+	}
+}
+
+func TestCrewSeesWhatChangedAfterItsObjection(t *testing.T) {
+	t.Parallel()
+	env := newWorkOrderEnv(t, nil)
+	saved := env.saveWorkOrder(env.visit, workOrder(70000), http.StatusOK)
+	object := func(id int64, reason string) {
+		env.crew.answerWorkOrder(env.token, id, "object", store.CrewWorkOrderObjectionInput{Name: "阿明", Reason: reason}, http.StatusOK)
+	}
+	change := func(from store.CrewAssignment, total int64) store.CrewAssignment {
+		next := workOrder(total)
+		next.BasedOn = from.WorkOrders[len(from.WorkOrders)-1].ID
+		return env.saveWorkOrder(env.visit, next, http.StatusOK)
+	}
+	shown := func() shareWorkOrder { return env.crew.shareView(env.token).Crew.WorkOrders[0] }
+	object(saved.WorkOrders[0].ID, "講好不含燈具")
+	if shown().Asked != nil {
+		t.Fatalf("not answered yet: %+v", shown().Asked)
+	}
+	second := change(saved, 65000)
+	third := change(second, 64000)
+	if asked := shown().Asked; asked == nil || asked.Objection != "講好不含燈具" || asked.ObjectedBy != "阿明" || asked.Before.Total != 70000 || shown().Total != 64000 || shown().ObjectedAt != nil {
+		t.Fatalf("answered objection = %+v", asked)
+	}
+	if third.WorkOrders[0].Asked == nil {
+		t.Fatal("the designer no longer sees what this version answers")
+	}
+	object(third.WorkOrders[0].ID, "還少算清運")
+	fourth := change(third, 66000)
+	if asked := shown().Asked; asked.Objection != "還少算清運" || asked.Before.Total != 64000 {
+		t.Fatalf("second objection = %+v", asked)
+	}
+	env.confirm(fourth, http.StatusOK)
+	if shown().Asked != nil {
+		t.Fatal("a confirmed work order needs no comparison")
+	}
+	fifth := change(fourth, 60000)
+	if asked := shown().Asked; asked != nil || fifth.WorkOrders[1].Asked != nil || shown().Before.Total != 66000 {
+		t.Fatalf("a change after confirming answers no objection: %+v", asked)
+	}
 }

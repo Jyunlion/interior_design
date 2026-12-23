@@ -34,7 +34,7 @@ const overspent = makeProfit({
   level: 'below_target',
   trades: [
     makeTrade('木作', { quoted: 180000, estimatedCost: 150000, spent: 30000, cost: 150000 }),
-    makeTrade('水電', { quoted: 200000, estimatedCost: 120000, spent: 90000, pendingClaims: 20000, agreedLeft: 60000, otherPayees: 5000, openOrders: 1, cost: 170000, over: 50000 }),
+    makeTrade('水電', { quoted: 200000, estimatedCost: 120000, spent: 90000, pendingClaims: 20000, agreedLeft: 60000, otherPayees: 5000, openOrders: 1, materialsMissing: true, cost: 170000, over: 50000 }),
   ],
 })
 
@@ -60,7 +60,7 @@ describe('CaseProfit', () => {
     expect(income).toHaveTextContent('設計費 NT$ 50,000 另外算，不在這個毛利裡。')
     const trades = within(screen.getByRole('region', { name: '各工種成本', hidden: true })).getAllByRole('listitem', { hidden: true })
     expect(trades.map((row) => row.textContent?.replace(/\u2060/g, '').replace(/\s/g, ' '))).toEqual([
-      '水電NT$ 170,000已記支出 NT$ 90,000、師傅請款待核對 NT$ 20,000、談好還沒請款 NT$ 60,000；報價成本 NT$ 120,000超出預算 NT$ 50,000其中 NT$ 5,000 不是付給談好的師傅，另外加上去還有 1 筆材料訂單沒記金額',
+      '水電至少 NT$ 170,000已記支出 NT$ 90,000、師傅請款待核對 NT$ 20,000、談好還沒請款 NT$ 60,000；報價成本 NT$ 120,000超出預算 NT$ 50,000其中 NT$ 5,000 不是付給談好的師傅，另外加上去材料費還沒記齊：1 筆訂料沒記金額',
       '木作NT$ 150,000先用報價成本 NT$ 150,000；目前已記支出 NT$ 30,000',
     ])
     expect(screen.getByRole('region', { name: '和簽約時比', hidden: true })).toHaveTextContent('簽約時預估毛利NT$ 90,000變更單帶來的毛利NT$ 20,000成本比預估多-NT$ 50,000現在預估毛利NT$ 60,000')
@@ -72,6 +72,7 @@ describe('CaseProfit', () => {
       cost: 100000,
       profit: 200000,
       unknownTrades: ['泥作', ''],
+      atMost: true,
       signing: { revenue: 300000, cost: 100000, profit: 200000, missingCost: 2 },
       trades: [makeTrade('水電', { quoted: 150000, estimatedCost: 100000, cost: 100000 }), makeTrade('泥作', { quoted: 100000, missingCost: 1, unknown: true }), makeTrade('', { quoted: 50000, missingCost: 1, unknown: true })],
     })
@@ -83,8 +84,29 @@ describe('CaseProfit', () => {
     expect(screen.queryByRole('region', { name: '和簽約時比', hidden: true })).toBeNull()
   })
 
+  it('says in one message which materials are not in the number', () => {
+    show(
+      makeProfit({
+        revenue: 580000,
+        cost: 420000,
+        profit: 160000,
+        atMost: true,
+        signing: { revenue: 580000, cost: 420000, profit: 160000, missingCost: 0 },
+        trades: [
+          makeTrade('水電', { quoted: 200000, estimatedCost: 158000, agreedLeft: 158000, cost: 158000, openOrders: 2, materialsExcluded: true, materialsMissing: true }),
+          makeTrade('泥作', { quoted: 180000, estimatedCost: 120000, cost: 120000, openOrders: 1 }),
+          makeTrade('油漆', { quoted: 100000, estimatedCost: 80000, agreedLeft: 70000, cost: 70000, below: 10000, materialsExcluded: true, materialsMissing: true }),
+        ],
+      }),
+    )
+    expect(summary()).toHaveTextContent('預估毛利 最多 NT$ 160,000（27.6%）')
+    expect(summary()).toHaveTextContent('材料費還沒記齊：水電（不含料，2 筆訂料沒記金額）、泥作（1 筆訂料沒記金額，先照報價成本算）、油漆（不含料）')
+    expect(summary()).not.toHaveTextContent('簽約時')
+    expect(screen.queryByText(/材料如果另外買/)).toBeNull()
+  })
+
   it('gives no number at all when no cost is known', () => {
-    show(makeProfit({ revenue: 100000, profit: 100000, unknownTrades: ['水電'], trades: [makeTrade('水電', { quoted: 100000, missingCost: 1, unknown: true })] }))
+    show(makeProfit({ revenue: 100000, profit: 100000, unknownTrades: ['水電'], atMost: true, trades: [makeTrade('水電', { quoted: 100000, missingCost: 1, unknown: true })] }))
     expect(summary()).toHaveTextContent('預估毛利 還算不出來')
     expect(summary()).not.toHaveTextContent('100,000')
   })
