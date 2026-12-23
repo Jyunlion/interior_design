@@ -160,13 +160,6 @@ a {
   min-width: 0;
 }
 
-.group__aside.trade-budget__left {
-  flex-direction: row;
-  align-items: baseline;
-  gap: 4px;
-  white-space: nowrap;
-}
-
 .selection--declined .group__title,
 .selection--declined p {
   color: var(--muted);
@@ -220,10 +213,6 @@ a {
 
 .milestone-draft > .input {
   min-width: 0;
-}
-
-.trade-budget__left .badge {
-  gap: 4px;
 }
 
 .ledger-export,
@@ -3671,18 +3660,6 @@ html {
 .waiting-client__actions {
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.figure-list > .figure-list__pending {
-  font-size: 0.875rem;
-}
-
-.figure-list__pending dd {
-  color: var(--muted);
-}
-
-.margin-current--pending {
-  font-size: 0.8125rem;
 }
 
 .share-page--crew .doc-header__kind {

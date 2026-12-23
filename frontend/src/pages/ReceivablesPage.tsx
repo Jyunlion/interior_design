@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CaseMargin, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
@@ -17,7 +17,8 @@ import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
-import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { caseMarginPath, duePayables, duePayableText, grossMargin, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { expectedMargin } from '../lib/caseProfit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { billingDuePath } from '../lib/billingTrigger.ts'
 import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
@@ -819,7 +820,7 @@ function ReceivablesPage() {
                 {overview.margins.map((m) => (
                   <li key={m.caseId}>
                     <Link className="group__link" to={caseMarginPath(m.caseId, m.completed)}>
-                      <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal - (m.contractTax ?? 0), m.estimatedCost, m.expenseTotal, m.completed)} />
+                      {m.completed ? <FinishedCaseMargin margin={m} /> : <ExpectedCaseMargin margin={m} />}
                       <span className="chevron" aria-hidden="true">
                         ›
                       </span>
@@ -877,39 +878,44 @@ function ReceivablesPage() {
   )
 }
 
-function estimateText(margins: CaseMargins): string {
-  return margins.estimate ? withPercent('預估毛利', margins.estimate) : `預估毛利：${missingEstimateLabel}`
-}
-
-function CaseMarginSummary({ caseName, expenseTotal, margins }: { caseName: string; expenseTotal: number; margins: CaseMargins }) {
-  const { estimate, current, completed } = margins
-  const headline = completed ? current : estimate
+function ExpectedCaseMargin({ margin: m }: { margin: CaseMargin }) {
+  const expected = expectedMargin(m.contractTotal - (m.contractTax ?? 0), m.expectedCost, m.unknownTrades)
   return (
     <>
       <span className="group__main">
-        <span className="group__title">{caseName}</span>
-        <span className="muted">{completed ? withPercent(currentMarginLabel(true), current) : estimateText(margins)}</span>
-        <span className={completed ? 'muted' : 'muted margin-current--pending'}>
-          {completed ? (
+        <span className="group__title">{m.caseName}</span>
+        <span className="muted">{expected ? withPercent(expected.atMost ? '預估毛利最多' : '預估毛利', expected) : '預估毛利：還算不出來'}</span>
+        <span className="muted">
+          {m.unknownTrades > 0 && `少算 ${m.unknownTrades} 個工種，`}已記支出 <Money amount={m.expenseTotal} />
+        </span>
+      </span>
+      {expected && <Money amount={expected.amount} />}
+    </>
+  )
+}
+
+function FinishedCaseMargin({ margin: m }: { margin: CaseMargin }) {
+  const revenue = m.contractTotal - (m.contractTax ?? 0)
+  const actual = grossMargin(revenue, m.expenseTotal)
+  const estimate = m.estimatedCost > 0 ? grossMargin(revenue, m.estimatedCost) : null
+  return (
+    <>
+      <span className="group__main">
+        <span className="group__title">{m.caseName}</span>
+        <span className="muted">{withPercent('實際毛利', actual)}</span>
+        <span className="muted">
+          {estimate ? (
             <>
-              {estimateText(margins)}
-              {estimate && (
-                <>
-                  {' '}
-                  <Money amount={estimate.amount} />
-                </>
-              )}
+              {withPercent('預估毛利', estimate)} <Money amount={estimate.amount} />
             </>
           ) : (
-            <>
-              {withPercent(currentMarginLabel(false), current)} <Money amount={current.amount} />
-            </>
+            `預估毛利：${missingEstimateLabel}`
           )}
-          ，已記支出 <Money amount={expenseTotal} />
+          ，已記支出 <Money amount={m.expenseTotal} />
         </span>
-        {completed && <span className="margin-variance-link">看各工種預估成本對照</span>}
+        <span className="margin-variance-link">看各工種預估成本對照</span>
       </span>
-      {headline && <Money amount={headline.amount} />}
+      <Money amount={actual.amount} />
     </>
   )
 }

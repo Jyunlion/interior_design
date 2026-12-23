@@ -34,7 +34,7 @@ export async function openClient(browser: Browser): Promise<{ client: BrowserCon
   return { client, clientPage, clientFailures: failedApiCalls(clientPage) }
 }
 
-type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number }
+type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number; unitCost?: number }
 
 export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
   const response = await page.request.fetch(`/api${path}`, { method, data })
@@ -56,6 +56,7 @@ export async function seedSentQuote(page: Page, caseName: string, items: SeedIte
     unit: item.unit,
     quantityMilli: item.quantity * 1000,
     unitPrice: item.unitPrice,
+    unitCost: item.unitCost ?? 0,
     brandModel: '',
     note: '',
   }))

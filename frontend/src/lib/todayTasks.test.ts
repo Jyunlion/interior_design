@@ -158,6 +158,8 @@ describe('todayTasks', () => {
     ['crewRequests', { openCrewRequests: 2, nextCrewRequest: { item: '矽利康', quantity: '2 支', neededOn: '2026-12-19' } }, '師傅要的：矽利康（2 支），明天要（共 2 項）'],
     ['crewReports', { overdueCrewReports: 2 }, '師傅沒回報完工 2 組'],
     ['changeTotal', { changeOrderWarning: true }, '追加減已超過原報價 20%'],
+    ['profitDrop', { profitDrop: { level: 'below_target', profit: 15000, revenue: 100000, targetPercent: 20 } }, '預估毛利剩 15%，低於目標 20%'],
+    ['profitDrop', { profitDrop: { level: 'loss', profit: -10000, revenue: 100000, targetPercent: 20, atMost: true } }, '照現在的成本至少會虧 NT$ 10,000'],
     ['drawings', { clientRemindsDue: 1, drawingRemindsDue: 1 }, '圖面該提醒業主確認 1 份'],
     ['clientReplies', { appointmentRequests: 1, openClientRequests: 2 }, '業主提問或調整 2 項、業主想改到場時間 1 個'],
     ['materialOrders', { materialOrdersOverdue: 1, materialOrdersLate: 2 }, '材料逾期未到 1 項、材料到貨晚於進場 2 項'],

@@ -169,6 +169,8 @@ type CaseSummary struct {
 
 	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
 
+	ProfitDrop *ProfitDrop `json:"profitDrop,omitempty"`
+
 	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 }

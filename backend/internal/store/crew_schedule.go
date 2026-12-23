@@ -143,6 +143,17 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 	return input, nil
 }
 
+func (input CrewAssignmentInput) agreedPayFor(workerDays int64) (int64, bool) {
+	switch {
+	case input.DayRate != nil:
+		return *input.DayRate * workerDays, true
+	case input.AgreedPay != nil:
+		return *input.AgreedPay, true
+	default:
+		return 0, false
+	}
+}
+
 func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, error) {
 	var a CrewAssignment
 	var confirmedAt, doneAt, rescheduleAt sql.NullString

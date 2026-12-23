@@ -4,13 +4,14 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
+import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
+import { profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedPayOnError, expensePayable, grossMargin, missingEstimateLabel, paidBatchOf, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
-import CaseMarginRows from '../CaseMarginRows.tsx'
+import CaseProfit from '../CaseProfit.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
@@ -31,20 +32,11 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(Boolean(prefill))
-  const [quotes, setQuotes] = useState<Quote[]>([])
-  const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
+  const [profit, setProfit] = useState<Profit | null>(null)
   const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api
-      .listQuotes(caseData.id)
-      .then(setQuotes)
-      .catch(() => setQuotes([]))
-    api
-      .listChangeOrders(caseData.id)
-      .then(setChangeOrders)
-      .catch(() => setChangeOrders([]))
     api
       .listCrewContacts()
       .then(setContacts)
@@ -59,9 +51,21 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
         setLoaded(true)
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .getCaseProfit(caseData.id)
+      .then((loadedProfit) => setProfit(loadedProfit?.trades ? loadedProfit : null))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  const seen = useCallback(
+    (seenProfit: Profit | null) => {
+      setProfit(seenProfit)
+      onChanged()
+    },
+    [onChanged],
+  )
 
   const run: Run = async (action) => {
     try {
@@ -84,8 +88,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const advances = advanceTotals(expenses)
   const expenseTotal = costs.reduce((sum, e) => sum + e.amount, 0)
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
-  const estimate = estimatedCost(quotes, changeOrders)
-  const margins = caseMargins(contractTotal - contractTax, estimate.cost, expenseTotal, Boolean(caseData.acceptedAt || caseData.archivedAt))
+  const completed = Boolean(caseData.acceptedAt || caseData.archivedAt)
   const payees = totalsByPayee(expenses)
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
@@ -93,12 +96,13 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     contacts,
     onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
-  const trades = costs.length > 0 ? budgetByTrade(quotes, changeOrders, costs) : []
+  const trades = completed && profit && costs.length > 0 ? profitTrades(profit) : []
 
   return (
     <section className="stack">
       <ErrorText message={error} />
       <p className="hint">只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
+      {profit && !completed && <CaseProfit caseId={caseData.id} profit={profit} onSeen={seen} />}
       <dl className="figure-list" aria-label="收支">
         <div>
           <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
@@ -148,9 +152,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             </dd>
           </div>
         )}
-        <CaseMarginRows margins={margins} />
+        {completed && <FinishedMargins revenue={contractTotal - contractTax} spent={expenseTotal} profit={profit} />}
       </dl>
-      {margins.estimate && estimate.missingCost > 0 && <p className="hint">報價還有 {estimate.missingCost} 項沒填成本，實際毛利會比預估低。</p>}
+      {completed && profit && <UnrecordedCosts profit={profit} />}
       {advances.unbilled > 0 && (
         <p className="notice notice--warning" role="status">
           還有 {advances.unbilledCount} 筆代墊款 <Money amount={advances.unbilled} /> 沒向業主請款。{' '}
@@ -175,7 +179,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           ＋ 記一筆支出
         </button>
       )}
-      {trades.length > 0 && (margins.completed ? <TradeCostVariance trades={trades} /> : <TradeBudgets trades={trades} />)}
+      {trades.length > 0 && <TradeCostVariance trades={trades} />}
       {payees.length > 1 && (
         <section className="stack" aria-label="依對象小計">
           <h2 className="section-title">依對象小計</h2>
@@ -206,6 +210,42 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   )
 }
 
+function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: number; profit: Profit | null }) {
+  const estimatedCost = (profit?.trades ?? []).reduce((sum, trade) => sum + trade.estimatedCost, 0)
+  const estimate = estimatedCost > 0 ? grossMargin(revenue, estimatedCost) : null
+  const actual = grossMargin(revenue, spent)
+  return (
+    <>
+      <div>
+        <dt>{estimate ? withPercent('預估毛利', estimate) : '預估毛利'}</dt>
+        <dd>{estimate ? <Money amount={estimate.amount} /> : <span className="muted">{missingEstimateLabel}</span>}</dd>
+      </div>
+      <div className="figure-list__total">
+        <dt>{withPercent('實際毛利', actual)}</dt>
+        <dd>
+          <Money amount={actual.amount} />
+        </dd>
+      </div>
+    </>
+  )
+}
+
+function UnrecordedCosts({ profit }: { profit: Profit }) {
+  const sum = (pick: (trade: TradeProfit) => number) => profit.trades.reduce((total, trade) => total + pick(trade), 0)
+  const missing = sum((trade) => trade.missingCost)
+  const unrecorded = sum((trade) => trade.pendingClaims + trade.agreedLeft)
+  return (
+    <>
+      {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本，預估毛利會偏高。</p>}
+      {unrecorded > 0 && (
+        <p className="hint">
+          還有 <Money amount={unrecorded} /> 是師傅請款待核對或談好還沒請款，沒記進支出，實際毛利會再少一些。
+        </p>
+      )}
+    </>
+  )
+}
+
 function VarianceCells({ row }: { row: CostVarianceRow }) {
   const uncosted = row.estimatedCost === 0 && row.missingCost > 0
   return (
@@ -228,7 +268,7 @@ function VarianceCells({ row }: { row: CostVarianceRow }) {
   )
 }
 
-function TradeCostVariance({ trades }: { trades: TradeBudget[] }) {
+function TradeCostVariance({ trades }: { trades: TradeProfit[] }) {
   const { rows, total } = costVariance(trades)
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${costVarianceAnchor}`
@@ -272,52 +312,6 @@ function TradeCostVariance({ trades }: { trades: TradeBudget[] }) {
         </tfoot>
       </table>
       {total.missingCost > 0 && <p className="hint">有 {total.missingCost} 項報價沒填成本，那幾個工種的差額只供參考，不標紅。</p>}
-    </section>
-  )
-}
-
-function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
-  return (
-    <section className="stack" aria-label="各工種預算">
-      <h2 className="section-title">
-        各工種預算 <span className="muted">報價加已簽變更單，對照已記支出</span>
-      </h2>
-      <ul className="group">
-        {trades.map((t) => (
-          <li key={t.trade} className="group__link">
-            <span className="group__main">
-              <span className="group__title">{t.trade}</span>
-              <span className="muted">
-                報價 <Money amount={t.budget} />
-                {t.estimatedCost > 0 && (
-                  <>
-                    ，預估成本 <Money amount={t.estimatedCost} />
-                  </>
-                )}
-                ，已支出 <Money amount={t.spent} />
-              </span>
-              {t.estimatedCost > 0 && t.missingCost === 0 && t.spent > t.estimatedCost && (
-                <span className="text-danger">
-                  比預估成本多 <Money amount={t.spent - t.estimatedCost} />
-                </span>
-              )}
-            </span>
-            <span className="group__aside trade-budget__left">
-              {t.remaining < 0 ? (
-                <span className="badge badge--overdue">
-                  超支{' '}
-                  <Money amount={-t.remaining} />
-                </span>
-              ) : (
-                <>
-                  剩{' '}
-                  <Money amount={t.remaining} />
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

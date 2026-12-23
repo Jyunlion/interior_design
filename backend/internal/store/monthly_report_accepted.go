@@ -52,42 +52,14 @@ func (s *Store) withEstimatedCosts(ctx context.Context, cases []ReportAcceptedCa
 	if len(cases) == 0 {
 		return cases, nil
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT q.case_id, li.quantity_milli, li.unit_price, li.unit_cost
-		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id JOIN cases c ON c.id = q.case_id
-		 WHERE c.accepted_at >= ? AND c.accepted_at < ? AND q.status = ?
-		   AND q.version = (SELECT MAX(latest.version) FROM quotes latest WHERE latest.case_id = q.case_id AND latest.status = ?)
-		 UNION ALL
-		 SELECT o.case_id, li.quantity_milli, li.unit_price, li.unit_cost
-		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id JOIN cases c ON c.id = o.case_id
-		 WHERE c.accepted_at >= ? AND c.accepted_at < ? AND o.status = ?`,
-		ownerQuote, formatTime(from), formatTime(to), QuoteConfirmed, QuoteConfirmed,
-		ownerChangeOrder, formatTime(from), formatTime(to), ChangeOrderApproved)
+	profits, err := s.caseProfits(ctx, `c.accepted_at >= ? AND c.accepted_at < ?`, formatTime(from), formatTime(to))
 	if err != nil {
-		return nil, fmt.Errorf("sum accepted case costs: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	index := map[int64]int{}
-	for i, c := range cases {
-		index[c.CaseID] = i
-	}
-	for rows.Next() {
-		var caseID, quantityMilli, unitPrice, unitCost int64
-		if err := rows.Scan(&caseID, &quantityMilli, &unitPrice, &unitCost); err != nil {
-			return nil, fmt.Errorf("scan accepted case cost: %w", err)
+	for i := range cases {
+		if profit := profits[cases[i].CaseID]; profit != nil {
+			cases[i].EstimatedCost, cases[i].MissingCostItems = profit.EstimatedCost()
 		}
-		i, ok := index[caseID]
-		if !ok {
-			continue
-		}
-		if unitCost > 0 {
-			cases[i].EstimatedCost += domain.LineItem{QuantityMilli: quantityMilli, UnitPrice: unitCost}.Amount()
-		} else if (domain.LineItem{QuantityMilli: quantityMilli, UnitPrice: unitPrice}).Amount() > 0 {
-			cases[i].MissingCostItems++
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate accepted case costs: %w", err)
 	}
 	return cases, nil
 }

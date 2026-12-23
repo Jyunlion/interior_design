@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, budgetByTrade, costVariance, duePayableText, duePayables, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import type { Expense, Payable } from '../api/types.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
@@ -16,29 +16,6 @@ describe('totalsByPayee', () => {
   })
 })
 
-describe('caseMargins', () => {
-  it('estimates from quoted costs and keeps the current margin separate', () => {
-    expect(caseMargins(300000, 150000, 60000, false)).toEqual({ estimate: { amount: 150000, percent: 50 }, current: { amount: 240000, percent: 80 }, completed: false })
-  })
-
-  it('has no estimate when the quote has no costs', () => {
-    expect(caseMargins(300000, 0, 60000, true).estimate).toBeNull()
-  })
-
-  it('sums costs from the latest confirmed quote and approved change orders only', () => {
-    const item = (amount: number, unitCost?: number) => ({ trade: '水電', amount, quantityMilli: 2000, unitCost }) as LineItemView
-    const quotes = [
-      { version: 1, status: 'confirmed', items: [item(100000, 99999)] },
-      { version: 2, status: 'confirmed', items: [item(200000, 60000), item(50000)] },
-    ] as Quote[]
-    const orders = [
-      { status: 'approved', items: [item(40000, 10000)] },
-      { status: 'sent', items: [item(40000, 10000)] },
-    ] as ChangeOrder[]
-    expect(estimatedCost(quotes, orders)).toEqual({ cost: 140000, missingCost: 1 })
-  })
-})
-
 describe('grossMargin', () => {
   it('rounds the margin to one decimal', () => {
     expect(grossMargin(300000, 200000)).toEqual({ amount: 100000, percent: 33.3 })
@@ -48,44 +25,8 @@ describe('grossMargin', () => {
     expect(grossMargin(0, 5000)).toEqual({ amount: -5000, percent: null })
   })
 
-  it('compares quoted amounts with spending per trade in site order', () => {
-    const item = (trade: string, amount: number) => ({ trade, amount }) as LineItemView
-    const quotes = [
-      { version: 1, status: 'confirmed', items: [item('水電', 999999)] },
-      { version: 2, status: 'confirmed', items: [item('水電', 100000), item('泥作', 200000), item(' ', 5000)] },
-    ] as Quote[]
-    const changeOrders = [
-      { status: 'approved', items: [item('水電', 20000), item('泥作', -50000)] },
-      { status: 'sent', items: [item('木作', 80000)] },
-    ] as ChangeOrder[]
-    const expenses = [
-      { ...expense(1, '阿明', 90000), trade: '水電' },
-      { ...expense(2, '阿明', 40000), trade: '水電工程 ' },
-      { ...expense(3, '油漆行', 30000), trade: '油漆' },
-      { ...expense(4, '雜支', 1000), trade: '' },
-    ]
-    expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
-      { trade: '水電', budget: 120000, spent: 130000, remaining: -10000, estimatedCost: 0, missingCost: 2 },
-      { trade: '泥作', budget: 150000, spent: 0, remaining: 150000, estimatedCost: 0, missingCost: 1 },
-      { trade: '油漆', budget: 0, spent: 30000, remaining: -30000, estimatedCost: 0, missingCost: 0 },
-      { trade: '未分工種', budget: 5000, spent: 1000, remaining: 4000, estimatedCost: 0, missingCost: 1 },
-    ])
-    expect(budgetByTrade([], changeOrders, expenses)).toEqual([])
-  })
-
-  it('adds up the estimated cost per trade from quote and approved change order costs', () => {
-    const item = (trade: string, quantityMilli: number, unitPrice: number, unitCost: number) =>
-      ({ trade, quantityMilli, unitPrice, unitCost, amount: Math.round((quantityMilli * unitPrice) / 1000) }) as LineItemView
-    const quotes = [{ version: 1, status: 'confirmed', items: [item('泥作', 10000, 4500, 3500), item('泥作', 1000, 2000, 0)] }] as Quote[]
-    const changeOrders = [{ status: 'approved', items: [item('泥作', -2000, 4500, 3500)] }] as ChangeOrder[]
-    const expenses = [{ ...expense(1, '阿明', 30000), trade: '泥作' }]
-    expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
-      { trade: '泥作', budget: 38000, spent: 30000, remaining: 8000, estimatedCost: 28000, missingCost: 1 },
-    ])
-  })
-
   it('compares estimated cost with spending per trade, flagging overruns only when every item has a cost', () => {
-    const trade = (name: string, estimatedCost: number, spent: number, missingCost = 0) => ({ trade: name, budget: 0, spent, remaining: 0, estimatedCost, missingCost })
+    const trade = (name: string, estimatedCost: number, spent: number, missingCost = 0) => ({ trade: name, spent, estimatedCost, missingCost })
     const variance = costVariance([trade('水電', 100000, 120000), trade('木作', 90000, 95000, 1), trade('油漆', 0, 30000)])
     expect(variance.rows.map((r) => [r.trade, r.difference, r.over])).toEqual([
       ['水電', 20000, true],

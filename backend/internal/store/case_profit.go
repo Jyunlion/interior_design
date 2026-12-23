@@ -1,0 +1,254 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type CaseProfitReport struct {
+	domain.CaseProfit
+	DesignFeeTotal int64              `json:"designFeeTotal"`
+	TargetPercent  int                `json:"targetPercent"`
+	Level          domain.ProfitLevel `json:"level"`
+	SeenLevel      domain.ProfitLevel `json:"seenLevel"`
+}
+
+type profitContractRow struct {
+	Total int64             `json:"total"`
+	Tax   int64             `json:"tax"`
+	Items []domain.LineItem `json:"items"`
+}
+
+type profitExpenseRow struct {
+	Trade        string `json:"trade"`
+	Payee        string `json:"payee"`
+	Amount       int64  `json:"amount"`
+	AssignmentID int64  `json:"assignmentId"`
+}
+
+type profitCrewRow struct {
+	ID            int64 `json:"id"`
+	Done          bool  `json:"done"`
+	WorkerDays    int64 `json:"workerDays"`
+	PendingClaims int64 `json:"pendingClaims"`
+	CrewAssignmentInput
+}
+
+type caseProfitRow struct {
+	Completed  bool                `json:"completed"`
+	SeenLevel  domain.ProfitLevel  `json:"seenLevel"`
+	Target     int                 `json:"target"`
+	DesignFees int64               `json:"designFees"`
+	Quote      *profitContractRow  `json:"quote"`
+	Changes    []profitContractRow `json:"changes"`
+	Expenses   []profitExpenseRow  `json:"expenses"`
+	Crews      []profitCrewRow     `json:"crews"`
+	Orders     []string            `json:"orders"`
+}
+
+const profitItemsOf = `(SELECT json_agg(json_build_object('trade', li.trade, 'name', li.name, 'unit', li.unit, 'quantityMilli', li.quantity_milli, 'unitPrice', li.unit_price, 'unitCost', li.unit_cost)
+	ORDER BY li.position) FROM line_items li WHERE li.owner_kind = `
+
+const caseProfitColumn = `json_build_object(
+	'completed', c.accepted_at IS NOT NULL OR c.archived_at IS NOT NULL,
+	'seenLevel', c.profit_level_seen,
+	'target', COALESCE((SELECT target_margin_percent FROM studio_profile WHERE id = 1), ?),
+	'designFees', COALESCE((SELECT SUM(m.amount) FROM payment_milestones m WHERE m.case_id = c.id AND m.kind = '` + string(MilestoneDesign) + `'), 0),
+	'quote', (SELECT json_build_object('total', q.total, 'tax', q.tax, 'items', ` + profitItemsOf + `'` + string(ownerQuote) + `' AND li.owner_id = q.id))
+		FROM quotes q WHERE q.case_id = c.id AND q.status = '` + string(QuoteConfirmed) + `' ORDER BY q.version DESC LIMIT 1),
+	'changes', (SELECT json_agg(json_build_object('total', o.total, 'tax', o.tax, 'items', ` + profitItemsOf + `'` + string(ownerChangeOrder) + `' AND li.owner_id = o.id)) ORDER BY o.id)
+		FROM change_orders o WHERE o.case_id = c.id AND o.status = '` + string(ChangeOrderApproved) + `'),
+	'expenses', (SELECT json_agg(json_build_object('trade', e.trade, 'payee', e.payee, 'amount', e.amount, 'assignmentId', COALESCE((SELECT k.crew_assignment_id FROM crew_claims k WHERE k.expense_id = e.id), 0)) ORDER BY e.id)
+		FROM case_expenses e WHERE e.case_id = c.id AND NOT e.reimbursable),
+	'crews', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'crewPhone', a.crew_phone, 'endsOn', a.ends_on, 'done', a.done_at IS NOT NULL,
+			'agreedPay', a.agreed_pay, 'dayRate', a.day_rate,
+			'workerDays', COALESCE((SELECT SUM(d.workers) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), 0),
+			'pendingClaims', COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = '` + string(CrewClaimPending) + `'), 0)) ORDER BY a.starts_on, a.id)
+		FROM crew_assignments a WHERE a.case_id = c.id),
+	'orders', (SELECT json_agg(mo.trade ORDER BY mo.id) FROM material_orders mo WHERE mo.case_id = c.id AND mo.expense_id IS NULL))`
+
+const crewNamesQuery = `SELECT 0, CAST((SELECT json_agg(json_build_object('name', k.name, 'aliases', k.aliases, 'phone', k.phone) ORDER BY k.id) FROM crew_contacts k) AS TEXT)`
+
+type crewNames struct {
+	byName  map[string]string
+	byPhone map[string]string
+}
+
+func (names crewNames) keyOf(name, phone string) string {
+	plain := plainCrewName(name)
+	if key, ok := names.byName[plain]; ok {
+		return key
+	}
+	if key, ok := names.byPhone[phoneDigits(phone)]; ok {
+		return key
+	}
+	return plain
+}
+
+func (names *crewNames) UnmarshalJSON(raw []byte) error {
+	var contacts []struct {
+		Name    string `json:"name"`
+		Aliases string `json:"aliases"`
+		Phone   string `json:"phone"`
+	}
+	if err := json.Unmarshal(raw, &contacts); err != nil {
+		return err
+	}
+	names.byName, names.byPhone = map[string]string{}, map[string]string{}
+	for _, contact := range contacts {
+		key := plainCrewName(contact.Name)
+		for _, known := range append([]string{contact.Name}, strings.Split(contact.Aliases, "\n")...) {
+			if plain := plainCrewName(known); plain != "" {
+				names.byName[plain] = key
+			}
+		}
+		if digits := phoneDigits(contact.Phone); digits != "" {
+			names.byPhone[digits] = key
+		}
+	}
+	return nil
+}
+
+func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitInput {
+	input := domain.CaseProfitInput{
+		Completed: row.Completed, OpenOrderTrades: row.Orders,
+	}
+	if row.Quote != nil {
+		input.Quote = domain.ProfitContract{Revenue: row.Quote.Total - row.Quote.Tax, Items: row.Quote.Items}
+	}
+	for _, change := range row.Changes {
+		input.Changes.Revenue += change.Total - change.Tax
+		input.Changes.Items = append(input.Changes.Items, change.Items...)
+	}
+	for _, expense := range row.Expenses {
+		input.Expenses = append(input.Expenses, domain.ProfitExpense{Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID})
+	}
+	for _, crew := range row.Crews {
+		agreed, _ := crew.agreedPayFor(crew.WorkerDays)
+		daysOver := crew.DayRate != nil && agreed > 0 && crew.EndsOn < today
+		input.Crews = append(input.Crews, domain.ProfitCrew{
+			AssignmentID: crew.ID, Trade: crew.Trade, Crew: names.keyOf(crew.CrewName, crew.CrewPhone), Agreed: agreed, HasAgreement: agreed > 0,
+			StillOpen: !crew.Done && crew.AgreedPay == nil && !daysOver, PendingClaims: crew.PendingClaims,
+		})
+	}
+	return input
+}
+
+func (row caseProfitRow) report(names crewNames, today string) *CaseProfitReport {
+	if row.Quote == nil && len(row.Changes) == 0 {
+		return nil
+	}
+	profit := domain.CaseProfitOf(row.input(names, today))
+	return &CaseProfitReport{CaseProfit: profit, DesignFeeTotal: row.DesignFees, TargetPercent: row.Target, Level: profit.DropLevel(row.Target), SeenLevel: row.SeenLevel}
+}
+
+func (s *Store) caseProfits(ctx context.Context, where string, args ...any) (map[int64]*CaseProfitReport, error) {
+	rows := map[int64]caseProfitRow{}
+	var names crewNames
+	query := `SELECT c.id, CAST(` + caseProfitColumn + ` AS TEXT) FROM cases c WHERE ` + where + ` UNION ALL ` + crewNamesQuery
+	err := eachRow(ctx, s.db, "case profits", query, slices.Concat([]any{DefaultTargetMarginPercent}, args), func(scanned rowScanner) error {
+		var caseID int64
+		var raw sql.NullString
+		if err := scanned.Scan(&caseID, &raw); err != nil || !raw.Valid {
+			return err
+		}
+		if caseID == 0 {
+			return json.Unmarshal([]byte(raw.String), &names)
+		}
+		var row caseProfitRow
+		err := json.Unmarshal([]byte(raw.String), &row)
+		rows[caseID] = row
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	today := s.today()
+	reports := make(map[int64]*CaseProfitReport, len(rows))
+	for caseID, row := range rows {
+		reports[caseID] = row.report(names, today)
+	}
+	return reports, nil
+}
+
+func (s *Store) CaseProfit(ctx context.Context, caseID int64) (*CaseProfitReport, error) {
+	reports, err := s.caseProfits(ctx, `c.id = ?`, caseID)
+	if err != nil {
+		return nil, err
+	}
+	report, found := reports[caseID]
+	if !found {
+		return nil, ErrNotFound
+	}
+	return report, nil
+}
+
+func (s *Store) SeeCaseProfit(ctx context.Context, caseID int64) (*CaseProfitReport, error) {
+	report, err := s.CaseProfit(ctx, caseID)
+	if err != nil || report == nil || report.Level == report.SeenLevel {
+		return report, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE cases SET profit_level_seen = ? WHERE id = ?`, report.Level, caseID); err != nil {
+		return nil, fmt.Errorf("see case profit: %w", err)
+	}
+	report.SeenLevel = report.Level
+	return report, nil
+}
+
+func (s *Store) ListCasesWithProfit(ctx context.Context, archived bool, also ...CaseEnricher) ([]CaseWithSummary, error) {
+	if archived {
+		return s.ListCases(ctx, archived, also...)
+	}
+	var cases []CaseWithSummary
+	var reports map[int64]*CaseProfitReport
+	err := s.TogetherWithMain(ctx,
+		readInto(&cases, func(ctx context.Context) ([]CaseWithSummary, error) { return s.ListCases(ctx, archived, also...) }),
+		readInto(&reports, func(ctx context.Context) (map[int64]*CaseProfitReport, error) {
+			return s.caseProfits(ctx, `c.archived_at IS NULL AND c.accepted_at IS NULL`)
+		}))
+	if err != nil {
+		return nil, err
+	}
+	addProfitDrops(cases, reports)
+	return cases, nil
+}
+
+func (s *Store) AddProfitDrops(ctx context.Context, cases []CaseWithSummary) error {
+	building := []int64{}
+	for _, c := range cases {
+		if c.ArchivedAt == nil && c.AcceptedAt == nil && c.Summary.ConfirmedQuoteTotal != 0 {
+			building = append(building, c.ID)
+		}
+	}
+	if len(building) == 0 {
+		return nil
+	}
+	reports, err := s.caseProfits(ctx, `c.id = ANY(?)`, building)
+	if err != nil {
+		return err
+	}
+	addProfitDrops(cases, reports)
+	return nil
+}
+
+func addProfitDrops(cases []CaseWithSummary, reports map[int64]*CaseProfitReport) {
+	for i := range cases {
+		if report := reports[cases[i].ID]; report != nil && report.Level.WorseThan(report.SeenLevel) {
+			cases[i].Summary.ProfitDrop = &ProfitDrop{Level: report.Level, Profit: report.Profit, Revenue: report.Revenue, TargetPercent: report.TargetPercent, AtMost: len(report.UnknownTrades) > 0}
+		}
+	}
+}
+
+type ProfitDrop struct {
+	Level         domain.ProfitLevel `json:"level"`
+	Profit        int64              `json:"profit"`
+	Revenue       int64              `json:"revenue"`
+	TargetPercent int                `json:"targetPercent"`
+	AtMost        bool               `json:"atMost,omitempty"`
+}

@@ -112,6 +112,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(figures).toContainText('合約金額（含稅）')
     await expect(figures).toContainText('NT$ 96,600')
     await expect(figures).toContainText('毛利以未稅 NT$ 92,000 計算')
+    await expect(page.locator('#profit')).toContainText('合計NT$ 92,000')
   })
 
   const settlementLink = await test.step('designer issues the settlement with tax-included totals', async () => {

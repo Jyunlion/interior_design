@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -8,12 +9,14 @@ import (
 
 func (a *api) registerExpenses(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/expenses":  a.listExpenses,
-		"POST /api/cases/{id}/expenses": a.createExpense,
-		"PUT /api/expenses/{id}":        a.updateExpense,
-		"DELETE /api/expenses/{id}":     a.deleteExpense,
-		"POST /api/expenses/paid":       a.markExpensesPaid,
-		"GET /api/payables/due":         a.listDuePayables,
+		"GET /api/cases/{id}/expenses":     a.listExpenses,
+		"POST /api/cases/{id}/expenses":    a.createExpense,
+		"GET /api/cases/{id}/profit":       a.caseProfitWith(a.store.CaseProfit),
+		"POST /api/cases/{id}/profit/seen": a.caseProfitWith(a.store.SeeCaseProfit),
+		"PUT /api/expenses/{id}":           a.updateExpense,
+		"DELETE /api/expenses/{id}":        a.deleteExpense,
+		"POST /api/expenses/paid":          a.markExpensesPaid,
+		"GET /api/payables/due":            a.listDuePayables,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -27,6 +30,17 @@ func (a *api) listExpenses(w http.ResponseWriter, r *http.Request) {
 	}
 	expenses, err := a.store.ListExpenses(r.Context(), id)
 	respond(w, http.StatusOK, expenses, err)
+}
+
+func (a *api) caseProfitWith(read func(context.Context, int64) (*store.CaseProfitReport, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+		report, err := read(r.Context(), id)
+		respond(w, http.StatusOK, report, err)
+	}
 }
 
 func (a *api) createExpense(w http.ResponseWriter, r *http.Request) {
