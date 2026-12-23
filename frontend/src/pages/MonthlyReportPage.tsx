@@ -57,7 +57,7 @@ function Summary({ report }: { report: MonthlyReport }) {
         </dd>
       </div>
       <div className="report-summary__total">
-        <dt>本月淨收</dt>
+        <dt>本月收到減付出</dt>
         <dd>
           <Money amount={report.net} />
         </dd>

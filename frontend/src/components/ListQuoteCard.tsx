@@ -89,7 +89,7 @@ function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: Quote
         ))}
       </ul>
       {note && <p className="hint">{note}</p>}
-      {quote.status === 'sent' && <p className="hint">報價已經傳給業主，不會自動改。要改請到報價撤回，更新後再傳一次。</p>}
+      {quote.status === 'sent' && <p className="hint">報價已經傳給業主，不會自動改。要改請到報價按「收回來改」，更新後再傳一次。</p>}
       {quote.status === 'confirmed' && <p className="hint">業主確認過的報價不會改，數量有增減請開變更單。已經開過就不用再開。</p>}
       {quote.status === 'confirmed' ? (
         <Link className="button button--secondary" to={`/cases/${caseId}/change-orders/new`} state={changeOrderFor(list, changes, missing)}>

@@ -113,7 +113,7 @@ describe('QuotePage design credit', () => {
     serve({ ...credited, status: 'sent', shareToken: 'tok', designCreditOutdated: true, signedDesignFee: { agreementId: 5, version: 2, total: 105000, unpaid: 0, credit: 20000 } })
     renderPage()
     const notice = await screen.findByText(/業主簽了新版設計委託單，折抵改為 NT\$ 20,000/)
-    expect(notice.parentElement).toHaveTextContent('撤回修改')
+    expect(notice.parentElement).toHaveTextContent('收回來改')
     expect(await screen.findAllByRole('link', { name: '傳到 LINE' })).toHaveLength(1)
   })
 

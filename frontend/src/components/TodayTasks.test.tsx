@@ -128,35 +128,48 @@ describe('TodayTasks snooze', () => {
 })
 
 describe('TodayTasks groups', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
 
   const inCase = (id: number, name: string, summary: Record<string, unknown>) => ({ id, name, warranty: null, finishOn: '', acceptedAt: null, needsPermit: false, summary }) as unknown as Case
   const titles = (list: HTMLElement) => [...list.querySelectorAll('.group__title')].map((title) => title.textContent)
 
-  it('shows the first five urgent things and opens the rest in place', async () => {
+  it('shows the first three urgent things and opens the rest in place', async () => {
     stubApi([])
     renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], paymentOverdueDays: 3, pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
-    const more = await screen.findByRole('button', { name: '還有 2 件要先處理' })
+    const more = await screen.findByRole('button', { name: '還有 4 件' })
     const urgent = more.closest('ul') as HTMLElement
-    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件', '請款逾期 3 天', '業主已回報匯款，待確認 1 筆'])
+    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件'])
     fireEvent.click(more)
-    expect(titles(urgent).slice(5)).toEqual(['可以請款 1 期', '押金到期未退 1 筆'])
+    expect(titles(urgent).slice(3)).toEqual(['請款逾期 3 天', '業主已回報匯款，待確認 1 筆', '可以請款 1 期', '押金到期未退 1 筆'])
     fireEvent.click(screen.getByRole('button', { name: '收起' }))
-    expect(titles(urgent)).toHaveLength(5)
+    expect(titles(urgent)).toHaveLength(3)
+  })
+
+  it('puts people waiting on an answer right after a standstill and before money and dates', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T04:00:00Z'))
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { billingReady: 1, overdueDeposits: 1, workOrdersQuestioned: [8], selectionsToRedo: 1, openCrewRequests: 1, nextCrewRequest: { item: '矽利康', quantity: '', neededOn: '2026-12-20' } }), inCase(2, '陳宅', { listsAsked: ['cabinets'] })])
+    fireEvent.click(await screen.findByRole('button', { name: '還有 3 件' }))
+    const urgent = screen.getByRole('button', { name: '收起' }).closest('ul') as HTMLElement
+    expect(titles(urgent)).toEqual(['業主回覆待看 1 件', '師傅說發包單不對 1 份', '業主都不喜歡，要補新選項 1 項', '師傅要的：矽利康，逾期 2 天', '可以請款 1 期', '押金到期未退 1 筆'])
   })
 
   it('does not fold a single leftover row', async () => {
     stubApi([])
-    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
+    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, billingReady: 1, pendingTransferReports: 1, overdueDeposits: 1 })])
     expect(await screen.findByText('押金到期未退 1 筆')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /件要先處理/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^還有/ })).toBeNull()
   })
 
   it('merges the rest into groups that say what is inside and open in place, with snooze on each row', async () => {
     const calls = stubApi([])
     renderTasks([inCase(1, '林宅', { clientTodos: 5, clientRemindsDue: 2, pendingCrewClaims: 2, crewDoneToConfirm: 1, openPunchItems: 4, unpaidLabor: 1, unpaidLaborAmount: 2500 })])
     const list = await screen.findByRole('list', { name: '不急的事' })
-    expect(titles(list)).toEqual(['該提醒業主 2 件', '等你回覆 3 件', '其他提醒 5 件'])
+    expect(titles(list)).toEqual(['該提醒業主 2 件', '等你回覆', '其他提醒'])
     const reply = screen.getByRole('button', { name: /^等你回覆 3 件/ })
     expect(reply).toHaveTextContent('師傅請款待核對 2 筆、師傅完工待確認 1 項')
     fireEvent.click(reply)

@@ -2,25 +2,24 @@ import { useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CaseMargin, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
+import CaseMargins from '../components/CaseMargins.tsx'
 import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import MoneyFold from '../components/MoneyFold.tsx'
+import MoreRows from '../components/MoreRows.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import PayeeContactLink from '../components/PayeeContactLink.tsx'
-import PaidOnField from '../components/PaidOnField.tsx'
+import PayablesList from '../components/PayablesList.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
-import { caseMarginPath, duePayables, duePayableText, grossMargin, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
-import { expectedMargin, tradeName } from '../lib/caseProfit.ts'
-import { lineShareUrl } from '../lib/share.ts'
+import { paidBatchOf, type PaidBatch } from '../lib/expenses.ts'
 import { billingDuePath } from '../lib/billingTrigger.ts'
 import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDayRange } from '../lib/schedule.ts'
@@ -28,10 +27,17 @@ import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingN
 import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { foldRows } from '../lib/foldRows.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { defaultYearEndYear, showYearEndEntry } from '../lib/yearEndCheck.ts'
 import { clientRefundsPath } from '../lib/settlement.ts'
 import { overpaymentsAnchor } from '../lib/todayTasks.ts'
+
+const moneyTools = [
+  { to: '/money/reconcile', title: '對帳', hint: '貼上網銀或信用卡明細' },
+  { to: '/money/cash-flow', title: '未來 60 天現金流', hint: '每週預計收付' },
+  { to: '/crews', title: '師傅通訊錄', hint: '付款紀錄、對帳單' },
+]
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -43,41 +49,42 @@ function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; 
 
   return (
     <section className="stack" aria-label="匯出給會計">
-      <h2 className="section-title">匯出給會計</h2>
       {showYearEndEntry(todayInTaipei()) && (
         <Link className="button" to={`/money/year-end?year=${defaultYearEndYear(todayInTaipei())}`}>
           年底結帳檢查（{defaultYearEndYear(todayInTaipei())}）
         </Link>
       )}
-      <div className="grid-2">
-        <label className="field">
-          <span>月份</span>
-          <input className="input" type="month" value={month} max={currentMonth} onChange={(e) => setMonth(e.target.value)} />
-        </label>
-        <a
-          className={`button button--secondary ledger-export${valid ? '' : ' is-disabled'}`}
-          href={valid ? ledgerExportUrl(month) : undefined}
-          aria-disabled={!valid}
-          download
-        >
-          下載收支 CSV
-        </a>
-      </div>
-      <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
-        看月報（可列印／存 PDF）
-      </Link>
-      <Link className="button button--secondary" to="/money/year">
-        年度收支總表（報稅、對帳）
-      </Link>
-      <Link className="button button--secondary" to="/money/payees">
-        付款對象年度彙總（扣繳憑單）
-      </Link>
-      {issuesInvoices && (
-        <Link className="button button--secondary" to="/money/tax">
-          營業稅期別（報 401 參考）
+      <MoneyFold title="匯出給會計">
+        <div className="grid-2">
+          <label className="field">
+            <span>月份</span>
+            <input className="input" type="month" value={month} max={currentMonth} onChange={(e) => setMonth(e.target.value)} />
+          </label>
+          <a
+            className={`button button--secondary ledger-export${valid ? '' : ' is-disabled'}`}
+            href={valid ? ledgerExportUrl(month) : undefined}
+            aria-disabled={!valid}
+            download
+          >
+            下載收支 CSV
+          </a>
+        </div>
+        <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
+          看月報（可列印／存 PDF）
         </Link>
-      )}
-      <p className="hint">CSV 含還沒付的支出。</p>
+        <Link className="button button--secondary" to="/money/year">
+          年度收支總表（報稅、對帳）
+        </Link>
+        <Link className="button button--secondary" to="/money/payees">
+          付款對象年度彙總（扣繳憑單）
+        </Link>
+        {issuesInvoices && (
+          <Link className="button button--secondary" to="/money/tax">
+            營業稅期別（報 401 參考）
+          </Link>
+        )}
+        <p className="hint">CSV 含還沒付的支出。</p>
+      </MoneyFold>
     </section>
   )
 }
@@ -134,9 +141,9 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
         <span className="muted">上個月 <Money amount={overview.spentLastMonth} /></span>
       </div>
       <div className="figure">
-        <span className="figure__label">{monthLabel(overview.month)}淨收</span>
+        <span className="figure__label">{monthLabel(overview.month)}收到減付出</span>
         <Money className="figure__value" amount={overview.collectedThisMonth - overview.spentThisMonth} />
-        <span className="muted">已收扣掉支出</span>
+        <span className="muted">不是賺的錢，毛利看下面</span>
       </div>
       <div className="figure figure--wide">
         <span className="figure__label">應付還沒付</span>
@@ -149,58 +156,6 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
         <span className="muted">進行中案件還沒請款的合約金額</span>
       </div>
     </section>
-  )
-}
-
-function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: (paidOn: string) => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [paidOn, setPaidOn] = useState(todayInTaipei)
-
-  if (confirming) {
-    return (
-      <div className="stack">
-        <p>
-          確定已付給{dues.payee}共 <Money amount={dues.total} />（{dues.items.length} 筆）？
-        </p>
-        <PaidOnField value={paidOn} onChange={setPaidOn} />
-        <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={busy || !validPaidOn(paidOn)}
-            onClick={async () => {
-              setBusy(true)
-              await onPaid(paidOn)
-              setBusy(false)
-              setConfirming(false)
-            }}
-          >
-            確定已付
-          </button>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div className="button-row">
-      <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
-        傳對帳明細給{dues.payee}
-      </a>
-      <button
-        type="button"
-        className="button button--secondary button--small"
-        onClick={() => {
-          setPaidOn(todayInTaipei())
-          setConfirming(true)
-        }}
-      >
-        全部標記已付
-      </button>
-    </div>
   )
 }
 
@@ -223,12 +178,14 @@ function BillingReadySection({ ready, onChanged }: { ready: BillingReadyMileston
   const gate = useStudioGate('payment')
   const total = ready.reduce((sum, r) => sum + r.amount, 0)
   const groups = billingByCase(ready)
+  const [allShown, setAllShown] = useState(false)
+  const { first: firstGroups, hidden } = foldRows(groups, 3)
   return (
     <section className="stack" aria-label="可以請款">
       <h2 className="section-title">
         可以請款 <span className="muted">請款條件已達成，共 {formatMoney(total)}</span>
       </h2>
-      {groups.map((group) => {
+      {(allShown ? groups : firstGroups).map((group) => {
         const first = group.items[0]
         const pending = group.items.filter((r) => !requestedIds.includes(r.milestoneId))
         return (
@@ -272,6 +229,11 @@ function BillingReadySection({ ready, onChanged }: { ready: BillingReadyMileston
           </div>
         )
       })}
+      {hidden > 0 && (
+        <ul className="group">
+          <MoreRows hidden={hidden} open={allShown} onToggle={() => setAllShown(!allShown)} />
+        </ul>
+      )}
       <StudioGateNotice gate={gate} />
     </section>
   )
@@ -364,37 +326,37 @@ function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]
 }
 
 function DepositsDueSection({ total, deposits }: { total: number; deposits: DepositDue[] }) {
+  const [open, setOpen] = useState(() => deposits.some((d) => d.overdue))
   return (
     <section className="stack" aria-label="押金待退">
-      <h2 className="section-title">
-        押金待退 <Money amount={total} />
-      </h2>
-      <ul className="group">
-        {deposits.map((d) => (
-          <li key={d.depositId}>
-            <Link className="group__link" to={`/cases/${d.caseId}?tab=deposits`}>
-              <span className="group__main">
-                <span className="group__title">
-                  {d.caseName}・{d.payee}
-                  {d.overdue && (
-                    <>
-                      {' '}
-                      <span className="badge badge--overdue">到期未退</span>
-                    </>
-                  )}
+      <MoneyFold title="押金待退" count={deposits.length} total={total} open={open} onOpenChange={setOpen}>
+        <ul className="group">
+          {deposits.map((d) => (
+            <li key={d.depositId}>
+              <Link className="group__link" to={`/cases/${d.caseId}?tab=deposits`}>
+                <span className="group__main">
+                  <span className="group__title">
+                    {d.caseName}・{d.payee}
+                    {d.overdue && (
+                      <>
+                        {' '}
+                        <span className="badge badge--overdue">到期未退</span>
+                      </>
+                    )}
+                  </span>
+                  <span className="muted">
+                    {formatPlanDay(d.paidOn)} 付{d.expectedRefundOn ? `，預計 ${formatPlanDay(d.expectedRefundOn)} 退` : '，未填預計退還日'}
+                  </span>
                 </span>
-                <span className="muted">
-                  {formatPlanDay(d.paidOn)} 付{d.expectedRefundOn ? `，預計 ${formatPlanDay(d.expectedRefundOn)} 退` : '，未填預計退還日'}
+                <Money amount={d.amount} />
+                <span className="chevron" aria-hidden="true">
+                  ›
                 </span>
-              </span>
-              <Money amount={d.amount} />
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </MoneyFold>
     </section>
   )
 }
@@ -419,80 +381,6 @@ function OverpaymentsSection({ open }: { open: OpenOverpayments }) {
               </span>
             </Link>
           </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function DuePayableRow({ payable, today, onPaid }: { payable: Payable; today: string; onPaid: (paidOn: string) => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [paidOn, setPaidOn] = useState(today)
-  return (
-    <li>
-      <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
-        <span className="group__main">
-          <span className="group__title">{[payable.payee, payable.caseName, payable.trade].filter(Boolean).join('・')}</span>
-          <span className={payable.dueOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable, today)}</span>
-        </span>
-        <Money amount={payable.amount} />
-        <span className="chevron" aria-hidden="true">
-          ›
-        </span>
-      </Link>
-      {confirming ? (
-        <div className="stack due-payable__confirm">
-          <p>
-            確定已付給{payable.payee} <Money amount={payable.amount} />？
-          </p>
-          <PaidOnField value={paidOn} onChange={setPaidOn} />
-          <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
-              取消
-            </button>
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={busy || !validPaidOn(paidOn)}
-              onClick={async () => {
-                setBusy(true)
-                await onPaid(paidOn)
-                setBusy(false)
-                setConfirming(false)
-              }}
-            >
-              確定已付
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="overdue-nudge">
-          <button
-            type="button"
-            className="button button--secondary button--small"
-            onClick={() => {
-              setPaidOn(todayInTaipei())
-              setConfirming(true)
-            }}
-          >
-            標記已付
-          </button>
-        </div>
-      )}
-    </li>
-  )
-}
-
-function DuePayablesSection({ due, today, onPaid }: { due: Payable[]; today: string; onPaid: (payable: Payable, paidOn: string) => Promise<void> }) {
-  return (
-    <section className="stack" aria-label="該付款了">
-      <h3 className="section-title">
-        該付款了 <span className="muted">已到付款日，共 {formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}</span>
-      </h3>
-      <ul className="group">
-        {due.map((p) => (
-          <DuePayableRow key={p.expenseId} payable={p} today={today} onPaid={(paidOn) => onPaid(p, paidOn)} />
         ))}
       </ul>
     </section>
@@ -582,7 +470,8 @@ function ReceivablesPage() {
     }
   }, [invoicesShown, hash])
   const today = todayInTaipei()
-  const due = duePayables(overview?.payables ?? [], today)
+  const overdue = overduePayments(overview?.receivables ?? [])
+  const notOverdue = (overview?.receivables ?? []).filter((r) => !overdue.includes(r))
 
   function jumpToUninvoiced() {
     flushSync(() => setUninvoicedOpen(true))
@@ -618,47 +507,24 @@ function ReceivablesPage() {
         <>
           {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} onJump={jumpToUninvoiced} />}
           <Figures overview={overview} />
-          {overduePayments(overview.receivables).length > 0 && (
-            <OverdueSection overdue={overduePayments(overview.receivables)} studio={studioInfo} onReminded={recordReminder} />
+          {overview.margins.length > 0 && <CaseMargins margins={overview.margins} />}
+          {overdue.length > 0 && (
+            <OverdueSection overdue={overdue} studio={studioInfo} onReminded={recordReminder} />
           )}
-          <ul className="group" aria-label="對帳">
-            <li>
-              <Link className="group__link" to="/money/reconcile">
-                <span className="group__main">
-                  <span className="group__title">對帳</span>
-                  <span className="muted">貼上網銀或信用卡明細</span>
-                </span>
-                <span className="chevron" aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
-          </ul>
-          <ul className="group" aria-label="現金流預估">
-            <li>
-              <Link className="group__link" to="/money/cash-flow">
-                <span className="group__main">
-                  <span className="group__title">未來 60 天現金流</span>
-                  <span className="muted">每週預計收付</span>
-                </span>
-                <span className="chevron" aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
-          </ul>
-          <ul className="group" aria-label="師傅通訊錄">
-            <li>
-              <Link className="group__link" to="/crews">
-                <span className="group__main">
-                  <span className="group__title">師傅通訊錄</span>
-                  <span className="muted">付款紀錄、對帳單</span>
-                </span>
-                <span className="chevron" aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
+          <ul className="group" aria-label="對帳與付款工具">
+            {moneyTools.map(({ to, title, hint }) => (
+              <li key={to}>
+                <Link className="group__link" to={to}>
+                  <span className="group__main">
+                    <span className="group__title">{title}</span>
+                    <span className="muted">{hint}</span>
+                  </span>
+                  <span className="chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
           {upcomingBillingNotices(stopNotices, today).map((notice) => (
@@ -717,44 +583,46 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
-          <section className="stack" aria-label="待收款">
-            <h2 className="section-title">
-              待收款 <span className="muted">請款越久越上面</span>
-            </h2>
-            {overview.receivables.length === 0 ? (
-              <p className="empty">目前沒有已請款未收的款項。</p>
-            ) : (
-              <ul className="group">
-                {overview.receivables.map((r) => (
-                  <li key={r.milestoneId}>
-                    <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
-                      <span className="group__main">
-                        <span className="group__title">
-                          {r.caseName}・{r.name}
-                        </span>
-                        <span className="row">
-                          <StatusBadge status={r.status} />
-                          {r.kind === 'advance' && <span className="badge">代墊</span>}
-                          <span className="muted">
-                            {formatDate(r.requestedAt)} 請款{outstandingDaysText(r.daysOutstanding)}
+          {(notOverdue.length > 0 || overdue.length === 0) && (
+            <section className="stack" aria-label="待收款">
+              <h2 className="section-title">
+                待收款 <span className="muted">{overdue.length > 0 ? '逾期的在上面，這裡不重複列' : '請款越久越上面'}</span>
+              </h2>
+              {notOverdue.length === 0 ? (
+                <p className="empty">目前沒有已請款未收的款項。</p>
+              ) : (
+                <ul className="group">
+                  {notOverdue.map((r) => (
+                    <li key={r.milestoneId}>
+                      <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                        <span className="group__main">
+                          <span className="group__title">
+                            {r.caseName}・{r.name}
                           </span>
-                        </span>
-                        {(r.paidAmount ?? 0) > 0 && (
-                          <span className="text-warning">
-                            已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                          <span className="row">
+                            <StatusBadge status={r.status} />
+                            {r.kind === 'advance' && <span className="badge">代墊</span>}
+                            <span className="muted">
+                              {formatDate(r.requestedAt)} 請款{outstandingDaysText(r.daysOutstanding)}
+                            </span>
                           </span>
-                        )}
-                      </span>
-                      <Money amount={r.amount} />
-                      <span className="chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                          {(r.paidAmount ?? 0) > 0 && (
+                            <span className="text-warning">
+                              已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                            </span>
+                          )}
+                        </span>
+                        <Money amount={r.amount} />
+                        <span className="chevron" aria-hidden="true">
+                          ›
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {justPaid && (
             <section className="stack" aria-label="付款通知">
               <PaymentNotice
@@ -765,39 +633,7 @@ function ReceivablesPage() {
               />
             </section>
           )}
-          {overview.payables.length > 0 && (
-            <section className="stack" aria-label="應付款" id="payables">
-              <h2 className="section-title">
-                應付款 <span className="muted">依對象合計，可傳對帳明細</span>
-              </h2>
-              {due.length > 0 && <DuePayablesSection due={due} today={today} onPaid={(payable, paidOn) => markPaid([payable], paidOn)} />}
-              {payablesByPayee(overview.payables).map((dues) => (
-                <div key={dues.payee} className="card stack">
-                  <div className="row">
-                    <PayeeContactLink payee={dues.payee} trades={[...new Set(dues.items.map((item) => item.trade).filter(Boolean))]} contacts={contacts} />
-                    <Money amount={dues.total} />
-                  </div>
-                  <ul className="group">
-                    {dues.items.map((p) => (
-                      <li key={p.expenseId}>
-                        <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
-                          <span className="group__main">
-                            <span className="group__title">{[p.caseName, p.trade].filter(Boolean).join('・')}</span>
-                            <span className="muted">{formatDate(p.spentOn)}</span>
-                          </span>
-                          <Money amount={p.amount} />
-                          <span className="chevron" aria-hidden="true">
-                            ›
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues.items, paidOn)} />
-                </div>
-              ))}
-            </section>
-          )}
+          {overview.payables.length > 0 && <PayablesList payables={overview.payables} contacts={contacts} today={today} openDue={hash === '#payables'} onPaid={markPaid} />}
           {overview.recentlyPaid.length > 0 && (
             <section className="stack" aria-label="最近已付">
               <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={overview.recentlyPaid.reduce((sum, { amount }) => sum + amount, 0)} hint="30 天內付的，可傳付款通知。">
@@ -805,117 +641,52 @@ function ReceivablesPage() {
               </MoneyFold>
             </section>
           )}
-          {overview.margins.length > 0 && (
-            <section className="stack" aria-label="各案毛利">
-              <h2 className="section-title">
-                各案毛利 <span className="muted">驗收前看預估，驗收後看實際</span>
-              </h2>
-              <ul className="group">
-                {overview.margins.map((m) => (
-                  <li key={m.caseId}>
-                    <Link className="group__link" to={caseMarginPath(m.caseId, m.completed)}>
-                      {m.completed ? <FinishedCaseMargin margin={m} /> : <ExpectedCaseMargin margin={m} />}
-                      <span className="chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           {studio?.issuesInvoices && <UninvoicedPayments onAllCount={setUninvoicedCount} onFilled={uninvoicedFilled} open={uninvoicedOpen} onOpenChange={setUninvoicedOpen} />}
           <section className="stack" aria-label="本月已收">
-            <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
-            {(overview.collectedByMethod ?? []).length > 0 && (
-              <ul className="method-totals" aria-label="依付款方式">
-                {(overview.collectedByMethod ?? []).map((total) => (
-                  <li key={total.method || 'unrecorded'} className="method-totals__item">
-                    <span className="muted">
-                      {paymentMethodLabel(total.method)} {total.count} 筆
-                    </span>
-                    <Money amount={total.amount} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {overview.collections.length === 0 ? (
-              <p className="empty">這個月還沒有記錄收款。</p>
-            ) : (
-              <ul className="group">
-                {overview.collections.map((c) => (
-                  <li key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
-                    <Link className="group__link" to={c.refundId ? `/cases/${c.caseId}/settlement` : `/cases/${c.caseId}?tab=payments`}>
-                      <span className="group__main">
-                        <span className="group__title">
-                          {c.caseName}・{c.name}
-                        </span>
-                        <span className="muted">
-                          {c.refundId ? `${formatDate(c.paidAt)} 退給業主` : `${formatDate(c.paidAt)} 收款${c.kind === 'advance' ? '（代墊款）' : ''}`}
-                        </span>
+            <MoneyFold title={`${monthLabel(overview.month)}已收`} count={overview.collections.length} total={overview.collectedThisMonth}>
+              {(overview.collectedByMethod ?? []).length > 0 && (
+                <ul className="method-totals" aria-label="依付款方式">
+                  {(overview.collectedByMethod ?? []).map((total) => (
+                    <li key={total.method || 'unrecorded'} className="method-totals__item">
+                      <span className="muted">
+                        {paymentMethodLabel(total.method)} {total.count} 筆
                       </span>
-                      <Money amount={c.paidAmount} />
-                      <span className="chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <Money amount={total.amount} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {overview.collections.length === 0 ? (
+                <p className="empty">這個月還沒有記錄收款。</p>
+              ) : (
+                <ul className="group">
+                  {overview.collections.map((c) => (
+                    <li key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+                      <Link className="group__link" to={c.refundId ? `/cases/${c.caseId}/settlement` : `/cases/${c.caseId}?tab=payments`}>
+                        <span className="group__main">
+                          <span className="group__title">
+                            {c.caseName}・{c.name}
+                          </span>
+                          <span className="muted">
+                            {c.refundId ? `${formatDate(c.paidAt)} 退給業主` : `${formatDate(c.paidAt)} 收款${c.kind === 'advance' ? '（代墊款）' : ''}`}
+                          </span>
+                        </span>
+                        <Money amount={c.paidAmount} />
+                        <span className="chevron" aria-hidden="true">
+                          ›
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </MoneyFold>
           </section>
           <LedgerExport currentMonth={overview.month} issuesInvoices={studio?.issuesInvoices ?? false} />
         </>
       )}
       <AppNav />
     </main>
-  )
-}
-
-function materialsPending({ materialTrades = [] }: CaseMargin): string {
-  return materialTrades.length > 0 ? `${materialTrades.map(tradeName).join('、')}材料費還沒記齊，` : ''
-}
-
-function ExpectedCaseMargin({ margin: m }: { margin: CaseMargin }) {
-  const expected = expectedMargin(m.contractTotal - (m.contractTax ?? 0), m.expectedCost, m.atMost ?? false)
-  return (
-    <>
-      <span className="group__main">
-        <span className="group__title">{m.caseName}</span>
-        <span className="muted">{expected ? withPercent(expected.atMost ? '預估毛利最多' : '預估毛利', expected) : '預估毛利：還算不出來'}</span>
-        <span className="muted">
-          {m.unknownTrades > 0 && `少算 ${m.unknownTrades} 個工種，`}
-          {materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
-        </span>
-      </span>
-      {expected && <Money amount={expected.amount} />}
-    </>
-  )
-}
-
-function FinishedCaseMargin({ margin: m }: { margin: CaseMargin }) {
-  const revenue = m.contractTotal - (m.contractTax ?? 0)
-  const actual = grossMargin(revenue, m.expenseTotal)
-  const estimate = m.estimatedCost > 0 ? grossMargin(revenue, m.estimatedCost) : null
-  return (
-    <>
-      <span className="group__main">
-        <span className="group__title">{m.caseName}</span>
-        <span className="muted">{withPercent('實際毛利', actual)}</span>
-        <span className="muted">
-          {estimate ? (
-            <>
-              {withPercent('預估毛利', estimate)} <Money amount={estimate.amount} />
-            </>
-          ) : (
-            `預估毛利：${missingEstimateLabel}`
-          )}
-          ，{materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
-        </span>
-        <span className="margin-variance-link">看各工種預估成本對照</span>
-      </span>
-      <Money amount={actual.amount} />
-    </>
   )
 }
 

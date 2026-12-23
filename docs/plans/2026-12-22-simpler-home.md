@@ -2,7 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
-- 需求：#477；接 [home-today-list](2026-12-15-home-today-list.md)、[case-alerts-complete](2026-12-22-case-alerts-complete.md)、[home-task-snooze](2026-12-19-home-task-snooze.md)
+- 需求：#477；區塊順序、先列幾件與急迫順序已由 [home-today-first](2026-12-23-home-today-first.md) 更新；接 [home-today-list](2026-12-15-home-today-list.md)、[case-alerts-complete](2026-12-22-case-alerts-complete.md)、[home-task-snooze](2026-12-19-home-task-snooze.md)
 - PR：[#550](https://github.com/Jyunlion/interior_design/pull/550)
 
 ## 目標

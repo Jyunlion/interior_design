@@ -46,7 +46,9 @@ import ErrorText from '../ErrorText.tsx'
 import ItemActionsMenu from '../ItemActionsMenu.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
+import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import ShareActions from '../ShareActions.tsx'
+import UnsavedEdits from '../UnsavedEdits.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
@@ -253,27 +255,28 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {assignments && assignments.length > 0 && (
         <ul className="group">
           {assignments.map((assignment) => (
-            <AssignmentRow
-              key={orderVisitId === assignment.id ? `order-${assignment.id}` : assignment.id}
-              assignment={assignment}
-              knownCrews={crews}
-              contacts={contacts}
-              photoLists={photoLists}
-              workStandards={workStandards}
-              listedElsewhere={listedPhotoNames(assignments, assignment.id)}
-              formNeeds={formNeeds}
-              past={assignment.endsOn < today}
-              run={run}
-              findOpen={findOpen}
-              calendar={caseData.workCalendar}
-              caseData={caseData}
-              readiness={readiness.find((crew) => crew.assignmentId === assignment.id)}
-              crews={assignments}
-              today={today}
-              justAdded={created?.id === assignment.id}
-              startOrder={orderVisitId === assignment.id}
-              onReminded={onChanged}
-            />
+            <UnsavedEdits key={orderVisitId === assignment.id ? `order-${assignment.id}` : assignment.id}>
+              <AssignmentRow
+                assignment={assignment}
+                knownCrews={crews}
+                contacts={contacts}
+                photoLists={photoLists}
+                workStandards={workStandards}
+                listedElsewhere={listedPhotoNames(assignments, assignment.id)}
+                formNeeds={formNeeds}
+                past={assignment.endsOn < today}
+                run={run}
+                findOpen={findOpen}
+                calendar={caseData.workCalendar}
+                caseData={caseData}
+                readiness={readiness.find((crew) => crew.assignmentId === assignment.id)}
+                crews={assignments}
+                today={today}
+                justAdded={created?.id === assignment.id}
+                startOrder={orderVisitId === assignment.id}
+                onReminded={onChanged}
+              />
+            </UnsavedEdits>
           ))}
         </ul>
       )}
@@ -821,6 +824,8 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     })
   }
 
+  const askThenSend = useGuardedSend(() => sendToCrew())
+
   const fold = crewFold(assignment, crews, today, unseen, missing)
   const [startsOpen] = useState(fold === null || justAdded || startOrder)
   const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
@@ -909,11 +914,11 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
           caseData={caseData}
           readiness={missing}
           crewStatus={status}
-          onSendToCrew={canSendToCrew ? () => sendToCrew() : undefined}
+          onSendToCrew={canSendToCrew ? askThenSend : undefined}
           onChanged={onReminded}
         />
       )}
-      {unseen && <CrewNewsNotice text={unseen} who={who} onTell={sharing ? undefined : () => sendToCrew()} action={{ text: '傳給師傅', label: `傳給師傅：${unseen}` }} />}
+      {unseen && <CrewNewsNotice text={unseen} who={who} onTell={sharing ? undefined : askThenSend} action={{ text: '傳給師傅', label: `傳給師傅：${unseen}` }} />}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
@@ -945,7 +950,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
       <CrewDoneReview assignment={assignment} run={run} />
       <div className="button-row crew-card__actions">
         {canSendToCrew && !askedInReadiness && (
-          <button type="button" className={`button ${past ? 'button--secondary' : 'button--line'} button--small`} onClick={() => sendToCrew()}>
+          <button type="button" className={`button ${past ? 'button--secondary' : 'button--line'} button--small`} onClick={() => askThenSend()}>
             傳給師傅
           </button>
         )}

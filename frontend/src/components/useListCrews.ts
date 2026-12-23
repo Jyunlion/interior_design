@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CaseCrewAssignment } from '../api/types.ts'
+import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import type { CrewNews } from '../lib/crewChanges.ts'
 
 export type ListCrews = {
@@ -32,7 +33,7 @@ export function useListCrews(caseId: number, section: 'outlets' | 'cabinets', li
     }
   }, [caseId, list])
 
-  async function tell(crew: CaseCrewAssignment) {
+  const tell = useGuardedSend(async (crew: CaseCrewAssignment) => {
     setBusy(true)
     try {
       setTold({ crew, token: (await api.crewAssignmentLink(crew.id)).token })
@@ -41,10 +42,10 @@ export function useListCrews(caseId: number, section: 'outlets' | 'cabinets', li
       setError(errorMessage(failure))
     }
     setBusy(false)
-  }
+  })
 
   const crews = schedule.filter((crew) => crew.contentChange?.[section])
   const finished = schedule.filter((crew) => crew.doneChange?.[section])
   const latest = told && crews.find(({ id }) => id === told.crew.id)
-  return { crews, finished, news: told && latest ? { assignment: latest, before: latest.dateChange, token: told.token } : null, busy, error, tell: (crew) => void tell(crew) }
+  return { crews, finished, news: told && latest ? { assignment: latest, before: latest.dateChange, token: told.token } : null, busy, error, tell }
 }

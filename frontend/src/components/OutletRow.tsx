@@ -1,5 +1,5 @@
 import type { Outlet, OutletInput } from '../api/types.ts'
-import { heightText, outletListed, requestedKind, usualHeight } from '../lib/outlets.ts'
+import { heightText, outletListed, outletTitle, requestedKind, usualHeight } from '../lib/outlets.ts'
 import ListItemPanel from './ListItemPanel.tsx'
 import OutletFields from './OutletFields.tsx'
 
@@ -41,6 +41,7 @@ function OutletRow({ outlet, others, spaces, confirmed, open, onToggle, onSave, 
       {open && (
         <ListItemPanel
           start={startingDraft(outlet)}
+          what={outletTitle(requested ? startingDraft(outlet) : outlet)}
           spaces={spaces}
           confirmed={confirmed}
           fields={(draft, onChange) => <OutletFields value={draft} onChange={onChange} />}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
@@ -38,6 +38,7 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
@@ -128,6 +129,11 @@ function QuotePage() {
   const payments = paymentsInfo.value
   const typed = useRef(0)
   const sending = useSingleRun()
+  const [takenBack, setTakenBack] = useState(false)
+  const [askingPrices, setAskingPrices] = useState(false)
+  const [itemsKept, setItemsKept] = useState(false)
+  const excelLink = useRef<HTMLAnchorElement>(null)
+  const savedForExcel = useRef(false)
   const [settingMilestones, setSettingMilestones] = useState(false)
   const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
@@ -145,6 +151,7 @@ function QuotePage() {
       .getQuote(quoteId)
       .then((loaded) => {
         setQuote(loaded)
+        setItemsKept(loaded.items.length > 0)
         const local = loadLocalQuote(loaded)
         if (local) {
           setDrafts(local.drafts)
@@ -188,6 +195,9 @@ function QuotePage() {
 
   function apply(updated: Quote) {
     setQuote(updated)
+    if (!askingPrices) {
+      setItemsKept(updated.items.length > 0)
+    }
     setDrafts(toDraftItems(updated.items))
     setTerms(updated.terms)
     setDiscount(discountText(updated.discount))
@@ -286,6 +296,20 @@ function QuotePage() {
     if (quote && (await save())) {
       await refreshPayments(quote.caseId)
     }
+  }
+
+  function saveBeforeExcel(event: MouseEvent) {
+    if (quote?.status !== 'draft' || !dirty || savedForExcel.current) {
+      savedForExcel.current = false
+      return
+    }
+    event.preventDefault()
+    void save().then((saved) => {
+      if (saved) {
+        savedForExcel.current = true
+        excelLink.current?.click()
+      }
+    })
   }
 
   async function send(caseId: number) {
@@ -457,7 +481,8 @@ function QuotePage() {
   async function withdraw() {
     try {
       apply(await api.withdrawQuote(quoteId))
-      setNotice('已撤回，舊連結已失效')
+      setNotice('')
+      setTakenBack(true)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -498,6 +523,11 @@ function QuotePage() {
   const unpriced = unpricedItems(drafts)
   const withoutQuantity = itemsWithoutQuantity(drafts)
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
+
+  const pricesFirst = quote.status === 'draft' && itemsKept
+  const crewPrices = (
+    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} />
+  )
 
   return (
     <main className="page page--with-bar">
@@ -557,6 +587,8 @@ function QuotePage() {
       )}
       {quote.status === 'draft' && <ListQuoteNotice list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />}
       {quote.status === 'draft' && <ListQuoteNotice list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />}
+      {pricesFirst && crewPrices}
+      {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           editorRef={editor}
@@ -594,7 +626,7 @@ function QuotePage() {
           <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
         </div>
       )}
-      <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} onChange={changeItems} />
+      {!pricesFirst && crewPrices}
       <QuoteMargin
         drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
         discount={amounts.discount + amounts.designCredit}
@@ -677,10 +709,10 @@ function QuotePage() {
           onPreset={(preset) => void applyPreset(quote.caseId, preset)}
         />
       )}
-      <a className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download>
+      <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
         下載 Excel
       </a>
-      {quote.status === 'draft' && dirty && <p className="hint">Excel 只會有已儲存的內容，先按儲存再下載。</p>}
+      {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
       </div>
       {quote.status === 'draft' && checkThenSend.failed && (
         <LoadRetryNotice text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />

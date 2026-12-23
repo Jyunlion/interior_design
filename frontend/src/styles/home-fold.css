@@ -1,0 +1,54 @@
+.home-fold {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.home-fold__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.home-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-fold__summary::after {
+  content: "▾";
+}
+
+.home-fold[open] > .home-fold__summary::after {
+  content: "▴";
+}
+
+.home-fold[open] .home-fold__line {
+  display: none;
+}
+
+.home-fold__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.home-fold__meta,
+.home-fold__line {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.home-fold__line {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-fold__body {
+  padding: 4px 12px 12px;
+}

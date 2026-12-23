@@ -752,6 +752,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ClientItemsDue = 0
 	summary.MaterialOrdersOverdue = 0
 	summary.MaterialOrdersLate = 0
+	summary.DeliveriesToday = nil
 	summary.MaterialOrdersBlocking = 0
 	summary.DrawingsWaiting = 0
 	summary.DrawingRemindsDue = 0

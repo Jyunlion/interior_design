@@ -11,6 +11,7 @@ import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { clientEstimate, estimateMessage, rangeText } from '../lib/estimates.ts'
 import { formatDate } from '../lib/format.ts'
@@ -47,6 +48,7 @@ function EstimatePage() {
   const caseData = caseInfo.value
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [takenBackId, setTakenBackId] = useState(0)
   const findOpen = useLinkOpens(caseId)
 
   const load = useCallback(async () => {
@@ -79,6 +81,13 @@ function EstimatePage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function takeBack(id: number) {
+    return act(async () => {
+      await estimatesApi.withdraw(id)
+      setTakenBackId(id)
+    })
   }
 
   const backTo = `/cases/${caseId}?tab=quotes`
@@ -118,6 +127,7 @@ function EstimatePage() {
           <span className="muted">{caseData?.name}</span>
         </p>
         <ErrorText message={error || caseInfo.error} />
+        {takenBackId === latest.id && <TakenBackNotice resendLabel="傳給業主" />}
         <EstimateEditor
           key={latest.id}
           estimate={latest}
@@ -141,7 +151,7 @@ function EstimatePage() {
       <EstimateBudget total={latest.total} taxRate={latest.taxRate} budget={loaded.budget} budgetText={loaded.budgetText} />
       <EstimateSheet estimate={clientEstimate(latest)} />
       <OlderEstimates estimates={older} />
-      <WithdrawSent document="概算" resendLabel="傳給業主" onWithdraw={() => void act(() => estimatesApi.withdraw(latest.id))} />
+      <WithdrawSent document="概算" resendLabel="傳給業主" onWithdraw={() => void takeBack(latest.id)} />
       <ActionBar>
         <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
           改成第 {latest.version + 1} 版

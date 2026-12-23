@@ -3,7 +3,7 @@ import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { formatDay } from './schedule.ts'
-import { compareRank, urgencyOf, type Ranked } from './taskRank.ts'
+import { compareRank, ranksByKind, urgencyOf, type Ranked } from './taskRank.ts'
 import type { TaskGroup } from './todayTasks.ts'
 import { caseTodosAnchor, dueLabel, dueState } from './todos.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
@@ -64,7 +64,7 @@ type SplitAlerts = { all: CaseAlert[]; shown: CaseAlert[]; folded: CaseAlert[]; 
 export function splitCaseAlerts(alerts: CaseAlert[], today: string): SplitAlerts {
   const all = sortCaseAlerts(alerts, today)
   const urgencies = all.map((alert) => urgencyOf(ranked(alert), today))
-  const room = Math.max(shownAlerts, urgencies.filter((urgency) => urgency === 'site').length)
+  const room = Math.max(shownAlerts, urgencies.filter(ranksByKind).length)
   const end = all.length > room + 1 ? room : all.length
   return { all, shown: all.slice(0, end), folded: all.slice(end), foldedUrgent: urgencies.slice(end).filter((urgency) => urgency !== 'later').length }
 }

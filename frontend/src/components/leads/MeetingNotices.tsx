@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, leadApi } from '../../api/client.ts'
-import type { Appointment, ClientIntake } from '../../api/types.ts'
-import { appointmentWhen } from '../../lib/appointments.ts'
-import { intakeTitle, meetingStage, meetingText } from '../../lib/clientIntakes.ts'
+import type { ClientIntake } from '../../api/types.ts'
+import { intakeTitle, meetingText } from '../../lib/clientIntakes.ts'
+import type { UpcomingMeeting } from '../../lib/nextMeetings.ts'
 import ErrorText from '../ErrorText.tsx'
 
 type NextStepProps = { intake: ClientIntake; onDecided: () => void }
@@ -44,40 +44,9 @@ function NextStepAsk({ intake, onDecided }: NextStepProps) {
   )
 }
 
-type UpcomingMeeting = { key: string; startsOn: string; startsAt: string; text: string; to: string }
+type Props = { passed: ClientIntake[]; later: UpcomingMeeting[]; onDecided: () => void }
 
-function intakeMeeting(intake: ClientIntake): UpcomingMeeting {
-  return {
-    key: `intake-${intake.id}`,
-    startsOn: intake.meetingOn ?? '',
-    startsAt: intake.meetingAt ?? '',
-    text: `${intakeTitle(intake)} ${meetingText(intake)}`,
-    to: `/intakes?open=${intake.id}`,
-  }
-}
-
-function caseMeeting(visit: Appointment): UpcomingMeeting {
-  return {
-    key: `case-${visit.caseId}`,
-    startsOn: visit.startsOn,
-    startsAt: visit.startsAt,
-    text: `${visit.caseName} ${appointmentWhen(visit)} ${visit.title}`,
-    to: `/cases/${visit.caseId}?tab=schedule`,
-  }
-}
-
-function nextMeetings(intakes: ClientIntake[], visits: Appointment[], today: string): UpcomingMeeting[] {
-  const ahead = intakes.filter((intake) => meetingStage(intake, today) === 'ahead' && intake.meetingOn !== today).map(intakeMeeting)
-  const ofCases = visits.filter((visit) => visit.prospect && !visit.intakeId).map(caseMeeting)
-  const sorted = [...ahead, ...ofCases].sort((a, b) => `${a.startsOn} ${a.startsAt}`.localeCompare(`${b.startsOn} ${b.startsAt}`))
-  return sorted.filter((meeting, index) => sorted.findIndex((other) => other.key === meeting.key) === index)
-}
-
-type Props = { intakes: ClientIntake[]; visits: Appointment[]; today: string; onDecided: () => void }
-
-function MeetingNotices({ intakes, visits, today, onDecided }: Props) {
-  const passed = intakes.filter((intake) => meetingStage(intake, today) === 'passed')
-  const later = nextMeetings(intakes, visits, today)
+function MeetingNotices({ passed, later, onDecided }: Props) {
   return (
     <>
       {passed.map((intake) => (

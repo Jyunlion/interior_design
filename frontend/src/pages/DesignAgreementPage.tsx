@@ -15,6 +15,7 @@ import ProposalDelete from '../components/ProposalDelete.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
@@ -29,6 +30,7 @@ function DesignAgreementPage() {
   const [loaded, setLoaded] = useState<DesignAgreement | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [takenBack, setTakenBack] = useState(false)
   const agreement = loaded?.id === agreementId ? loaded : null
   const findOpen = useLinkOpens(agreement?.caseId ?? 0)
   const ownerId = agreement?.caseId ?? 0
@@ -94,6 +96,7 @@ function DesignAgreementPage() {
           <p className="hint">第 {signed.version} 版約定折抵工程款 {formatMoney(signed.credit)}。改了折抵，業主簽過的報價不變；還沒簽的報價要更新後重新傳。</p>
         )}
         <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
+        {takenBack && <TakenBackNotice resendLabel="傳給業主" />}
         <DesignAgreementEditor key={agreement.id} agreement={agreement} onSent={setLoaded} onDeleted={backToList} />
       </main>
     )
@@ -121,6 +124,7 @@ function DesignAgreementPage() {
   async function withdraw() {
     try {
       show(await api.withdrawDesignAgreement(agreementId))
+      setTakenBack(true)
     } catch (failure) {
       setError(errorMessage(failure))
     }

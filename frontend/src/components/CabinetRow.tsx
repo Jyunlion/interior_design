@@ -1,5 +1,5 @@
 import type { Cabinet, CabinetInput } from '../api/types.ts'
-import { blankCabinet, cabinetInputOf, cabinetListed, isRequested } from '../lib/cabinets.ts'
+import { blankCabinet, cabinetInputOf, cabinetListed, cabinetTitle, isRequested } from '../lib/cabinets.ts'
 import CabinetFields from './CabinetFields.tsx'
 import CabinetSpec from './CabinetSpec.tsx'
 import ListItemPanel from './ListItemPanel.tsx'
@@ -33,6 +33,7 @@ function CabinetRow({ cabinet, others, spaces, confirmed, open, onToggle, onSave
       {open && (
         <ListItemPanel
           start={startingDraft(cabinet)}
+          what={cabinetTitle(cabinet)}
           spaces={spaces}
           confirmed={confirmed}
           fields={(draft, onChange) => <CabinetFields value={draft} onChange={onChange} />}

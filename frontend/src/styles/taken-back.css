@@ -1,0 +1,7 @@
+.taken-back {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}
+
+.taken-back:focus {
+  outline: none;
+}

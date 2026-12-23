@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { api, crewPricesApi, errorMessage } from '../api/client.ts'
 import type { CaseCrewPrices, CrewContact } from '../api/types.ts'
-import { askableTrades, crewPricesAnchor } from '../lib/crewPrices.ts'
+import { askableTrades, crewPricesAnchor, uncostedItems } from '../lib/crewPrices.ts'
 import type { DraftItem } from '../lib/items.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import CrewPriceAsk from './CrewPriceAsk.tsx'
@@ -10,18 +10,34 @@ import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
 import ErrorText from './ErrorText.tsx'
 import '../styles/crew-price.css'
 
-type Props = { caseId: number; drafts: DraftItem[]; editable: boolean; onChange: (drafts: DraftItem[]) => void }
+type Props = {
+  caseId: number
+  drafts: DraftItem[]
+  editable: boolean
+  compact?: boolean
+  asking: boolean
+  onAskingChange: (asking: boolean) => void
+  onChange: (drafts: DraftItem[]) => void
+}
 
 function answeredText(prices: CaseCrewPrices): string {
   const quotes = prices.requests.flatMap((request) => request.quotes)
   return `問了 ${quotes.length} 位，${quotes.filter((quote) => quote.result).length} 位報了`
 }
 
-function CrewPricePanel({ caseId, drafts, editable, onChange }: Props) {
+function AskRow({ uncosted, button }: { uncosted: number; button: ReactNode }) {
+  return (
+    <div className="crew-prices-ask">
+      <span className="muted">{uncosted > 0 ? `${uncosted} 項還不知道成本，先問師傅再報給業主` : '想再確認師傅的價錢'}</span>
+      {button}
+    </div>
+  )
+}
+
+function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange }: Props) {
   const arrived = useLocation().hash === `#${crewPricesAnchor}`
   const [prices, setPrices] = useState<CaseCrewPrices | null>(null)
   const [contacts, setContacts] = useState<CrewContact[]>([])
-  const [asking, setAsking] = useState(false)
   const [open, setOpen] = useState(arrived)
   const [error, setError] = useState('')
   const panel = useRef<HTMLDetailsElement>(null)
@@ -67,7 +83,7 @@ function CrewPricePanel({ caseId, drafts, editable, onChange }: Props) {
 
   const canAsk = editable && askableTrades(drafts).length > 0
   const askButton = canAsk && (
-    <button type="button" className={`button button--block ${hasRequests ? 'button--quiet' : 'button--secondary'}`} onClick={() => setAsking(true)}>
+    <button type="button" className={`button ${hasRequests ? 'button--block button--quiet' : compact ? 'button--secondary button--small' : 'button--block button--secondary'}`} onClick={() => onAskingChange(true)}>
       {hasRequests ? '再問別的工種' : '向師傅詢價'}
     </button>
   )
@@ -78,10 +94,10 @@ function CrewPricePanel({ caseId, drafts, editable, onChange }: Props) {
         drafts={drafts}
         contacts={contacts}
         location={prices.location}
-        onClose={() => setAsking(false)}
+        onClose={() => onAskingChange(false)}
         onAsk={async (input) => {
           setPrices(await crewPricesApi.ask(caseId, input))
-          setAsking(false)
+          onAskingChange(false)
           setOpen(true)
         }}
       />
@@ -92,7 +108,7 @@ function CrewPricePanel({ caseId, drafts, editable, onChange }: Props) {
     return (
       <>
         <ErrorText message={error} />
-        {form || askButton}
+        {form || (compact && canAsk ? <AskRow uncosted={uncostedItems(drafts)} button={askButton} /> : askButton)}
       </>
     )
   }

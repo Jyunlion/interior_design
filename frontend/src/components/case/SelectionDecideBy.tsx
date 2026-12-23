@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { missesOnlyLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
+import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import LeadTimePicks from './LeadTimePicks.tsx'
 import '../../styles/selection-decisions.css'
 
@@ -12,15 +13,20 @@ function SelectionDecideBy({ title, decision, onSave }: Props) {
   const today = todayInTaipei()
   const [picked, setPicked] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const { by, ruleDay, source } = decision
 
   async function save(day: string | null, leadDays?: number) {
     setSaving(true)
-    if (await onSave(day, leadDays)) {
+    const saved = await onSave(day, leadDays)
+    if (saved) {
       setPicked(null)
     }
     setSaving(false)
+    return saved
   }
+
+  useUnsavedEdit({ dirty: picked !== null && picked !== by, what: `${title}的決定期限`, save: async () => picked !== null && picked >= today && save(picked), element: panel })
 
   if (picked === null) {
     return (
@@ -33,7 +39,7 @@ function SelectionDecideBy({ title, decision, onSave }: Props) {
     )
   }
   return (
-    <div className="stack" role="group" aria-label={`決定期限：${title}`}>
+    <div ref={panel} className="stack" role="group" aria-label={`決定期限：${title}`}>
       {missesOnlyLeadTime(decision) && <LeadTimePicks decision={decision} disabled={saving} onPick={(days) => void save(null, days)} />}
       <label className="field">
         <span>{missesOnlyLeadTime(decision) ? '或直接選哪天前決定' : '請業主在哪天前決定'}</span>

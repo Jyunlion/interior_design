@@ -5,6 +5,7 @@ import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay } from '../api/typ
 import { parseClaimAmount } from '../lib/crewClaims.ts'
 import { parseDayRate } from '../lib/crewLabor.ts'
 import { applyLastPay, hasAgreedPay, lastPayHint, lastPayPerDay, type AgreedPayCrew, type PayField } from '../lib/crewPay.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import AgreedPayConfirm from './AgreedPayConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
@@ -22,6 +23,7 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
   const [last, setLast] = useState<CrewLastPay | null>(null)
   const [byDay, setByDay] = useState(false)
   const touched = useRef(false)
+  const form = useRef<HTMLFormElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<CrewAgreedPaySaved | null>(null)
@@ -53,10 +55,9 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
     setField((current) => applyLastPay(current.auto ? { text: '', auto: false } : current, lastPayHint(last, crew.trade, next)))
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function save(): Promise<boolean> {
     if (amount === null) {
-      return
+      return false
     }
     setBusy(true)
     try {
@@ -67,10 +68,20 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
       } else {
         setSaved(stored)
       }
+      setBusy(false)
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      setBusy(false)
+      return false
     }
-    setBusy(false)
+  }
+
+  useUnsavedEdit({ dirty: open && saved === null && field.text.trim() !== '', what: `${who}的工錢`, save, element: form })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void save()
   }
 
   if (hasAgreedPay(saved)) {
@@ -89,7 +100,7 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
   }
 
   return (
-    <form className="crew-row__pay stack" onSubmit={save} aria-label={`${who}的議定工錢`}>
+    <form ref={form} className="crew-row__pay stack" onSubmit={handleSubmit} aria-label={`${who}的議定工錢`}>
       <div className="chip-row" role="group" aria-label="工錢算法">
         <button type="button" className={`chip-link${byDay ? '' : ' chip-link--active'}`} aria-pressed={!byDay} onClick={() => chooseByDay(false)}>
           包工

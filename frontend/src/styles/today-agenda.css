@@ -1,0 +1,38 @@
+.today-agenda__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: -8px;
+}
+
+.today-agenda__head > .section-title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.today-agenda__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.today-agenda__link {
+  padding-block: 8px;
+  justify-content: flex-start;
+}
+
+.today-agenda__when {
+  flex: none;
+  width: 48px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-agenda__main {
+  flex: 1;
+}

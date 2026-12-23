@@ -23,6 +23,7 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
 import { recoverChangeOrder } from '../lib/changeOrderRecovery.ts'
@@ -92,6 +93,7 @@ function ChangeOrderPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
+  const [takenBackToEdit, setTakenBackToEdit] = useState(false)
   const [refused, setRefused] = useState<{ deleted: boolean; selections: Selection[] } | null>(null)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
@@ -359,7 +361,8 @@ function ChangeOrderPage() {
     try {
       setOrder(await api.withdrawChangeOrder(order.id))
       refreshCase()
-      setNotice('已撤回，舊連結已失效')
+      setNotice('')
+      setTakenBackToEdit(true)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -463,6 +466,7 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
+          {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} needSpaces={needSpaces} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (

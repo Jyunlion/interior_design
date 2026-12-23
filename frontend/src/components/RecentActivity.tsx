@@ -13,6 +13,7 @@ import { itemSizesPath } from '../lib/itemSizes.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
+import HomeFold from './HomeFold.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
 
 const verbs: Record<ActivityKind, string> = {
@@ -271,11 +272,9 @@ function RecentActivity({ cases = none, waitingIntakes = none }: Props) {
   if (unlisted.length === 0) {
     return null
   }
+  const [latest] = unlisted
   return (
-    <section className="stack" aria-label="業主與師傅最近的回覆">
-      <h2 className="section-title">
-        業主與師傅最近的回覆 <span className="muted">14 天內</span>
-      </h2>
+    <HomeFold label="業主與師傅最近的回覆" title="最近的回覆" meta="14 天內" line={`最新：${[latest.caseName, activityTitle(latest)].filter(Boolean).join('・')}`}>
       <ul className="group">
         {groupActivities(unlisted)
           .slice(0, shownGroups)
@@ -283,7 +282,7 @@ function RecentActivity({ cases = none, waitingIntakes = none }: Props) {
             <ActivityGroupItem key={group.key} group={group} />
           ))}
       </ul>
-    </section>
+    </HomeFold>
   )
 }
 

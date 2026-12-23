@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn } from './designer.ts'
+import { createIntakeLink, leadRow, logIn, openHomeFold } from './designer.ts'
 import { failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -66,7 +66,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
   const caseName = `${contactName} ${address}`
 
   const caseId = await test.step('designer sees the submitted intake from home and creates the prefilled case', async () => {
-    await page.goto('/')
+    await openHomeFold(page, '新客')
     const notice = page.locator('.notice').filter({ hasText: '填好需求調查了' })
     await expect(notice).toBeVisible()
     await notice.getByRole('link', { name: '查看' }).click()

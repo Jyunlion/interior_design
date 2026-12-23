@@ -10,8 +10,7 @@ import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
-import UpcomingCrews from '../components/UpcomingCrews.tsx'
-import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
+import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
@@ -19,6 +18,7 @@ import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
+import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 
@@ -44,7 +44,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
         )}
         {urgent + waiting + later > 0 && (
           <span className="case-card__flags">
-            {urgent > 0 && <span className="badge badge--overdue">先處理 {urgent} 項</span>}
+            {urgent > 0 && <span className="badge">先處理 {urgent} 項</span>}
             {waiting > 0 && <span className="badge">等業主 {waiting} 件</span>}
             {later > 0 && <span className="badge">其他 {later} 種提醒</span>}
           </span>
@@ -93,7 +93,7 @@ function CaseListPage() {
     )
   }
 
-  const showHomeWidgets = !archived && !query && stage === 'all'
+  const showHomeWidgets = !archived
   const urgentFirst = (c: Case) => (caseCounts(ownTasks, c).urgent > 0 ? 0 : 1)
   const visible = listed.filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
   const cardTasks = archived ? ownTasks : tasks.visible
@@ -106,6 +106,22 @@ function CaseListPage() {
       <ErrorText message={error} />
       {cases?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
+      )}
+      {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
+      {showHomeWidgets && cases && <TodayAgenda cases={listed} />}
+      {showHomeWidgets && (
+        <TodayTasks cases={listed} list={tasks} notices={notices} onReminded={markReminded}>
+          {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
+          <BackupReminder onShown={setBackupShown} />
+        </TodayTasks>
+      )}
+      {showHomeWidgets && <IntakeNotice onWaiting={setWaitingIntakes} />}
+      {showHomeWidgets && <TomorrowReminders />}
+      {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
+      {showHomeWidgets && listed.length > 0 && (
+        <h2 className="section-title">
+          所有案件 <span className="muted">{visible.length} 案</span>
+        </h2>
       )}
       {cases && cases.length > 3 && (
         <>
@@ -127,17 +143,6 @@ function CaseListPage() {
           )}
         </>
       )}
-      {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
-      {showHomeWidgets && (
-        <TodayTasks cases={listed} list={tasks} notices={notices} onReminded={markReminded}>
-          {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
-          <BackupReminder onShown={setBackupShown} />
-        </TodayTasks>
-      )}
-      {showHomeWidgets && <IntakeNotice onWaiting={setWaitingIntakes} />}
-      {showHomeWidgets && <UpcomingAppointments />}
-      {showHomeWidgets && <UpcomingCrews />}
-      {showHomeWidgets && <TomorrowReminders />}
       {cases && cases.length > 0 && visible.length === 0 && (
         <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
       )}
@@ -148,11 +153,6 @@ function CaseListPage() {
       )}
       {visible.length > 0 && (
         <section className="stack" aria-label="案件清單">
-          {showHomeWidgets && (
-            <h2 className="section-title">
-              所有案件 <span className="muted">{visible.length} 案</span>
-            </h2>
-          )}
           <ul className="group">
             {visible.map((c) => (
               <CaseCard key={c.id} c={c} counts={caseCounts(cardTasks, c)} />
@@ -160,7 +160,6 @@ function CaseListPage() {
           </ul>
         </section>
       )}
-      {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
       <div className="button-row button-row--split button-row--links">
         {!archived && (
           <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
@@ -170,6 +169,11 @@ function CaseListPage() {
         {!archived && (
           <Link className="button button--quiet" to="/studio">
             工作室資料
+          </Link>
+        )}
+        {!archived && (
+          <Link className="button button--quiet" to={materialOrdersPagePath}>
+            材料未到貨
           </Link>
         )}
         {!archived && (

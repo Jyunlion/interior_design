@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Need, NeedInput, NeedStatusInput } from '../api/types.ts'
 import { needKinds, needStatuses, needTitle, maxNeedText } from '../lib/needs.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
@@ -22,33 +23,50 @@ type Mode = 'actions' | 'skip' | 'edit' | 'remove'
 function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onToggle }: Omit<Props, 'open'>) {
   const [mode, setMode] = useState<Mode>('actions')
   const [reason, setReason] = useState(need.skipReason)
+  const [opened] = useState(need)
   const [draft, setDraft] = useState<NeedInput>(need)
   const [busy, setBusy] = useState(false)
   const field = useFieldError<'reason'>()
+  const panel = useRef<HTMLDivElement>(null)
+  const form = useRef<HTMLFormElement>(null)
 
   async function run(change: () => Promise<boolean>) {
     setBusy(true)
-    if (await change()) {
+    const done = await change()
+    if (done) {
       onToggle()
     }
     setBusy(false)
+    return done
   }
 
-  function skip() {
+  async function skip(): Promise<boolean> {
     if (!reason.trim()) {
       field.fail('reason', '請寫下原因，業主會看到')
-      return
+      return false
     }
-    void run(() => onStatus({ status: 'skipped', reason: reason.trim() }))
+    return run(() => onStatus({ status: 'skipped', reason: reason.trim() }))
   }
+
+  async function saveText(): Promise<boolean> {
+    return draft.text.trim() !== '' && run(() => onSave({ ...draft, text: draft.text.trim() }))
+  }
+
+  useUnsavedEdit({
+    dirty: mode === 'edit' ? differs(draft, opened) : mode === 'skip' && reason.trim() !== need.skipReason,
+    what: needTitle(need),
+    save: mode === 'edit' ? saveText : skip,
+    element: mode === 'edit' ? form : panel,
+  })
 
   if (mode === 'edit') {
     return (
       <form
+        ref={form}
         className="need-panel stack"
         onSubmit={(event) => {
           event.preventDefault()
-          void run(() => onSave({ ...draft, text: draft.text.trim() }))
+          void saveText()
         }}
       >
         <NeedFields value={draft} spaces={spaces} textLabel="需求" priorities={needKinds} onChange={(value) => setDraft({ ...draft, ...value })} />
@@ -82,7 +100,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
   }
 
   return (
-    <div className="need-panel stack">
+    <div ref={panel} className="need-panel stack">
       {need.priority !== 'fact' && (
         <div className="segmented segmented--4" role="group" aria-label={`處理狀態：${needTitle(need)}`}>
           {needStatuses.map(({ key, label }) => {
@@ -119,7 +137,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
             />
           </label>
           <ErrorText message={field.message('reason')} id={field.errorId('reason')} />
-          <button type="button" className="button button--primary" disabled={busy} onClick={skip}>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => void skip()}>
             存成這次不做
           </button>
         </>

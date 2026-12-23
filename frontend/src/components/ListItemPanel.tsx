@@ -1,9 +1,11 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
+import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import ErrorText from './ErrorText.tsx'
 import SpacePicker from './SpacePicker.tsx'
 
 type Props<D> = {
   start: D
+  what: string
   spaces: string[]
   confirmed: boolean
   fields: (draft: D, onChange: (draft: D) => void) => ReactNode
@@ -14,18 +16,22 @@ type Props<D> = {
   onRemove: () => Promise<boolean>
 }
 
-function ListItemPanel<D extends { space: string }>({ start, spaces, confirmed, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
+function ListItemPanel<D extends { space: string }>({ start, what, spaces, confirmed, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
+  const [opened] = useState(start)
   const [draft, setDraft] = useState(start)
+  const form = useRef<HTMLFormElement>(null)
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function run(change: () => Promise<boolean>) {
     setBusy(true)
-    if (await change()) {
+    const done = await change()
+    if (done) {
       onDone()
     }
     setBusy(false)
+    return done
   }
 
   function change(next: D) {
@@ -33,14 +39,16 @@ function ListItemPanel<D extends { space: string }>({ start, spaces, confirmed, 
     setError('')
   }
 
-  function save() {
-    const problem = problemOf(draft)
+  async function save(): Promise<boolean> {
+    const problem = incomplete(draft) ? '還沒填完，先補上再儲存' : problemOf(draft)
     if (problem) {
       setError(problem)
-      return
+      return false
     }
-    void run(() => onSave(draft))
+    return run(() => onSave(draft))
   }
+
+  useUnsavedEdit({ dirty: differs(draft, opened), what, save, element: form })
 
   if (removing) {
     return (
@@ -60,10 +68,11 @@ function ListItemPanel<D extends { space: string }>({ start, spaces, confirmed, 
 
   return (
     <form
+      ref={form}
       className="need-panel stack"
       onSubmit={(event) => {
         event.preventDefault()
-        save()
+        void save()
       }}
     >
       <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => change({ ...draft, space })} />

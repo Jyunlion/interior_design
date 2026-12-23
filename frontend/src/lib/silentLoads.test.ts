@@ -14,8 +14,6 @@ const nothingDependsOnThese: readonly string[] = [
   'components/LineItemsEditor.tsx: listCatalog',
   'components/PhrasePicker.tsx: listSiteLogPhrases',
   'components/RecentActivity.tsx: listActivity',
-  'components/UpcomingAppointments.tsx: listAppointments',
-  'components/UpcomingCrews.tsx: listSchedule',
   'components/case/CaseDelayRisks.tsx: listFinishChanges',
   'components/case/CaseFinishChanges.tsx: listFinishChanges',
   'components/case/CaseMaterialOrders.tsx: listSelections',

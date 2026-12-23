@@ -93,7 +93,8 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /王宅・第 2 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
     expect(screen.getByText('這個月還沒有記錄收款。')).toBeInTheDocument()
     expect(screen.getAllByText('12 月已收')).toHaveLength(2)
-    expect(screen.getByText('12 月淨收')).toBeInTheDocument()
+    expect(screen.getByText('12 月收到減付出')).toBeInTheDocument()
+    expect(screen.getByText('不是賺的錢，毛利看下面')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /王宅・水電.*2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
     expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明師傅您好，目前還沒付給您的款項')
@@ -314,7 +315,8 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
     const section = await screen.findByRole('region', { name: '押金待退' })
-    expect(within(section).getByRole('heading')).toHaveTextContent('40,000')
+    expect(section).toHaveTextContent('2 筆・NT$ 40,000')
+    expect(section.querySelector('details')).toHaveAttribute('open')
     expect(within(section).getByRole('link', { name: /林宅・房東.*到期未退/ })).toHaveAttribute('href', '/cases/3?tab=deposits')
     expect(within(section).getByText(/未填預計退還日/)).toBeInTheDocument()
   })
@@ -462,8 +464,8 @@ describe('ReceivablesPage', () => {
         <ReceivablesPage />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: '全部標記已付' }))
-    expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '標記已付' }))
+    expect(screen.getByText(/確定已付給阿明/)).toBeInTheDocument()
     const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
     expect(paidOn.value).toBe(todayInTaipei())
     fireEvent.change(paidOn, { target: { value: '2999-01-01' } })
@@ -508,7 +510,7 @@ describe('ReceivablesPage', () => {
     }
   })
 
-  it('lists payables past their expected pay date at the top and clears them once paid', async () => {
+  it('lists each payable once, the payee past the pay date first, opened when home sent her there', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
     const scrolled = vi.fn()
     const originalScroll = Element.prototype.scrollIntoView
@@ -540,20 +542,21 @@ describe('ReceivablesPage', () => {
           <ReceivablesPage />
         </MemoryRouter>,
       )
-      const due = await screen.findByRole('region', { name: '該付款了' })
+      const payables = await screen.findByRole('region', { name: '應付款' })
       await waitFor(() => expect(scrolled).toHaveBeenCalled())
-      expect(within(due).getByText(/共 NT\$ 13,600/)).toBeInTheDocument()
-      const rows = within(due).getAllByRole('link')
-      expect(rows.map((row) => row.textContent)).toEqual([
-        expect.stringMatching(/^阿華・王宅・木作預計 12\/10、已過 5 天/),
-        expect.stringMatching(/^老李・王宅・木作師傅請款記帳已 10 天、還沒付/),
-        expect.stringMatching(/^阿明・林宅・水電預計 12\/15、就是今天/),
-      ])
-      fireEvent.click(screen.getAllByRole('button', { name: '全部標記已付' })[0])
-      expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
-      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(2))
-      expect(within(screen.getByRole('region', { name: '該付款了' })).getByText(/阿華/)).toBeInTheDocument()
+      expect(within(payables).getByText('3 筆到付款日了，共 NT$ 13,600')).toBeInTheDocument()
+      const folds = () => within(payables).getAllByRole('group')
+      expect(folds().map((fold) => fold.querySelector('strong')?.textContent)).toEqual(['阿華', '老李', '阿明'])
+      expect(folds().every((fold) => fold.hasAttribute('open'))).toBe(true)
+      expect(folds()[0]).toHaveTextContent('預計 12/10、已過 5 天')
+      expect(folds()[1]).toHaveTextContent('師傅請款記帳已 10 天、還沒付')
+      expect(folds()[2]).toHaveTextContent('預計 12/15、就是今天')
+      expect(within(payables).getAllByRole('link', { name: /林宅/ })).toHaveLength(1)
+      expect(screen.queryByText('該付款了')).not.toBeInTheDocument()
+      fireEvent.click(within(folds()[2]).getByRole('button', { name: '全部標記已付' }))
+      expect(folds()[2]).toHaveTextContent('確定已付給阿明共 NT$ 38,000（2 筆）？')
+      fireEvent.click(within(folds()[2]).getByRole('button', { name: '確定已付' }))
+      await waitFor(() => expect(folds()).toHaveLength(2))
     } finally {
       vi.useRealTimers()
       Element.prototype.scrollIntoView = originalScroll
@@ -588,21 +591,20 @@ describe('ReceivablesPage', () => {
           <ReceivablesPage />
         </MemoryRouter>,
       )
-      const due = await screen.findByRole('region', { name: '該付款了' })
-      const buttons = within(due).getAllByRole('button', { name: '標記已付' })
-      expect(buttons).toHaveLength(2)
-      fireEvent.click(buttons[1])
-      expect(within(due).getByText(/確定已付給阿明/)).toBeInTheDocument()
-      const paidOn = within(due).getByLabelText(/付款日/) as HTMLInputElement
+      const payables = await screen.findByRole('region', { name: '應付款' })
+      expect(within(payables).getByRole('group')).not.toHaveAttribute('open')
+      fireEvent.click(within(payables).getByRole('button', { name: '只標這筆已付：林宅 NT$ 8,000' }))
+      expect(within(payables).getByText(/確定已付給阿明/)).toBeInTheDocument()
+      const paidOn = within(payables).getByLabelText(/付款日/) as HTMLInputElement
       expect(paidOn.value).toBe('2026-12-15')
       expect(paidOn.max).toBe('2026-12-15')
       fireEvent.change(paidOn, { target: { value: '2026-12-16' } })
-      expect(within(due).getByRole('button', { name: '確定已付' })).toBeDisabled()
+      expect(within(payables).getByRole('button', { name: '確定已付' })).toBeDisabled()
       fireEvent.change(paidOn, { target: { value: '2026-12-14' } })
-      fireEvent.click(within(due).getByRole('button', { name: '確定已付' }))
-      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(1))
+      fireEvent.click(within(payables).getByRole('button', { name: '確定已付' }))
+      await waitFor(() => expect(within(payables).queryByText(/林宅/)).toBeNull())
+      expect(within(payables).getByRole('button', { name: '標記已付' })).toBeInTheDocument()
       expect(paidBody).toEqual({ ids: [10], paidOn: '2026-12-14' })
-      expect(within(screen.getByRole('region', { name: '該付款了' })).queryByText(/林宅/)).toBeNull()
       expect(screen.getByRole('region', { name: '付款通知' })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()

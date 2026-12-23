@@ -130,6 +130,7 @@
 }
 
 .today-tasks__kinds {
+  grid-column: 1 / -1;
   overflow: hidden;
   font-size: 0.875rem;
   text-overflow: ellipsis;
@@ -156,4 +157,17 @@
 .today-tasks__snoozed-main {
   flex: 1;
   padding: 8px 8px 8px 16px;
+}
+
+.today-tasks__toggle--group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+}
+
+.today-tasks .group__link .muted {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }

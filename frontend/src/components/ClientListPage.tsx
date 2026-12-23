@@ -8,6 +8,7 @@ import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
+import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import ActionBar from './ActionBar.tsx'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
 import ClientWaitReminder from './ClientWaitReminder.tsx'
@@ -123,11 +124,12 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     }
   }
 
-  async function share() {
+  const share = useGuardedSend(async () => {
     if (await run(() => calls.share(caseId))) {
       setSharing(true)
     }
-  }
+  })
+  const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
     await api.recordShareLinkSent(token)
@@ -172,12 +174,13 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         onAdding={() => setAdding(true)}
         onOpen={setOpenId}
         onSent={() => void run(() => recordSent(list.shareToken))}
+        onShowNew={() => showNewVersion(list.shareToken)}
         onReviewed={() => void run(() => calls.markReviewed(caseId))}
         onRemind={() => void remind()}
       />
       {(props.itemsOf(list).length > 0 || editedSinceSent(list)) && (
         <ActionBar>
-          <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => void share()}>
+          <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => share()}>
             {sendLabel(list)}
           </button>
           {props.extraAction}
@@ -199,6 +202,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   onAdding: () => void
   onOpen: (id: number) => void
   onSent: () => void
+  onShowNew: () => void
   onReviewed: () => void
   onRemind: () => void
 }
@@ -246,7 +250,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
           onShared={props.onSent}
           after={
             edited && (
-              <button type="button" className="button button--quiet button--small" onClick={props.onSent}>
+              <button type="button" className="button button--quiet button--small" onClick={props.onShowNew}>
                 不傳訊息，直接給業主看新版
               </button>
             )

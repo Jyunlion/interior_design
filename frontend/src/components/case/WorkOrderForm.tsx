@@ -3,6 +3,7 @@ import type { CrewWorkOrderInput, WorkOrderPayment } from '../../api/types.ts'
 import { lineTitle } from '../../lib/crewPrices.ts'
 import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, workOrderTitle, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
 import { revealField } from '../../lib/reveal.ts'
+import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useUndoableRemoval, type UndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -124,6 +125,7 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
   const [form, setForm] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const element = useRef<HTMLFormElement>(null)
   const change = (fields: Partial<Form>) => {
     setForm((current) => ({ ...current, ...fields }))
     setError('')
@@ -133,23 +135,31 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
   const total = formTotal(form)
   const title = workOrderTitle({ extra: form.extra, total })
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const problem = formProblem(form)
     if (problem) {
       setError(problem.message)
       if (problem.line) {
         revealField(list.current?.querySelector<HTMLElement>(`[data-line="${problem.line}"] input`))
       }
-      return
+      return false
     }
     setBusy(true)
-    setError(await onSave(orderInput(form)))
+    const failure = await onSave(orderInput(form))
+    setError(failure)
     setBusy(false)
+    return failure === ''
+  }
+
+  useUnsavedEdit({ dirty: differs(form, initial), what: title, save: store, element })
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   return (
-    <form className="stack work-order-form" onSubmit={save} aria-labelledby={heading} noValidate>
+    <form ref={element} className="stack work-order-form" onSubmit={save} aria-labelledby={heading} noValidate>
       <h3 id={heading}>
         {form.basedOn ? '修改' : ''}
         {title}

@@ -67,14 +67,32 @@ describe('QuotePage unsaved edits', () => {
     expect(localStorage.getItem('quoteDraft:4')).toBeNull()
   })
 
-  it('offers the saved quote as an Excel download and warns while edits are unsaved', async () => {
-    stubServer(quote)
+  it('saves unsaved edits before the Excel download', async () => {
+    const saved: string[] = []
+    const downloads: boolean[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          saved.push((JSON.parse(String(init.body)) as { terms: string }).terms)
+          return Promise.resolve(new Response(JSON.stringify({ ...quote, terms: saved[0] }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = String(input).includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
     renderPage()
+    const stopWatching = new AbortController()
     const link = await screen.findByRole('link', { name: '下載 Excel' })
     expect(link.getAttribute('href')).toBe('/api/quotes/4/quote.xlsx')
-    expect(screen.queryByText(/Excel 只會有已儲存的內容/)).toBeNull()
+    expect(screen.queryByText('會先儲存剛改的，再下載。')).toBeNull()
+    document.addEventListener('click', (event) => { downloads.push(!event.defaultPrevented); event.preventDefault() }, { signal: stopWatching.signal })
     fireEvent.change(screen.getByLabelText(/備註與條款/), { target: { value: '未含稅，付款三期' } })
-    expect(screen.getByText(/Excel 只會有已儲存的內容/)).toBeTruthy()
+    expect(screen.getByText('會先儲存剛改的，再下載。')).toBeTruthy()
+    fireEvent.click(link)
+    await waitFor(() => expect(downloads).toEqual([false, true]))
+    expect(saved).toEqual(['未含稅，付款三期'])
+    stopWatching.abort()
   })
 
   it('ignores a local draft once the quote changed on the server', async () => {
@@ -254,6 +272,34 @@ describe('QuotePage studio profile reminder', () => {
   })
 })
 
+describe('QuotePage crew prices', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it.each([
+    ['above the items of a draft that already has some', 'draft' as const, Node.DOCUMENT_POSITION_FOLLOWING],
+    ['below the items of a new, still empty draft', 'empty' as const, Node.DOCUMENT_POSITION_PRECEDING],
+  ])('offers asking crews %s', async (_, kind, position) => {
+    const current = kind === 'empty' ? { ...quote, items: [] } : quote
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.includes('/crew-prices') ? { location: '', requests: [{ id: 5, trade: '木作', location: '', note: '', lines: [], quotes: [], createdAt: '2026-12-20T00:00:00Z' }] } : url.includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    const prices = await screen.findByText('師傅報價')
+    const terms = screen.getByLabelText(/優惠折讓/)
+    const items = document.querySelector('.items') ?? screen.getAllByRole('button', { name: /項目|天花板/ })[0]
+    expect(terms).toBeInTheDocument()
+    expect(prices.compareDocumentPosition(items) & position).toBe(position)
+  })
+})
+
 describe('QuotePage awaiting client confirmation', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -290,7 +336,7 @@ describe('QuotePage awaiting client confirmation', () => {
     expect(lineLinks[1].closest('.action-bar')).not.toBeNull()
     expect(decodeURIComponent(lineLinks[1].getAttribute('href') ?? '')).toContain('/s/tok123')
     expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '撤回修改' }).closest('.action-bar')).toBeNull()
+    expect(screen.getByRole('button', { name: '收回來改' }).closest('.action-bar')).toBeNull()
   })
 
   it('shows the link was not opened yet', async () => {
@@ -303,15 +349,25 @@ describe('QuotePage awaiting client confirmation', () => {
   it('asks before withdrawing and explains the client link stops working', async () => {
     const posts = stubSent([])
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '撤回修改' }))
+    fireEvent.click(await screen.findByRole('button', { name: '收回來改' }))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('業主手上的連結會失效')
-    fireEvent.click(screen.getByRole('button', { name: '不撤回' }))
+    fireEvent.click(screen.getByRole('button', { name: '先不收回' }))
     expect(posts).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: '撤回修改' }))
-    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    fireEvent.click(screen.getByRole('button', { name: '收回來改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
-    expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
+    expect(await screen.findByText(/^收回來了，業主手上的舊連結已失效/)).toBeTruthy()
     expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
+  })
+
+  it('lands on the items after taking the quote back', async () => {
+    stubSent([])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '收回來改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
+    const landed = await screen.findByText(/^收回來了/)
+    expect(landed).toHaveFocus()
+    expect(landed.nextElementSibling).toHaveTextContent('天花板')
   })
 })
 
@@ -690,8 +746,8 @@ describe('QuotePage payment milestones', () => {
     renderPage()
     const section = await screen.findByRole('region', { name: '付款分期' })
     expect(section).toHaveTextContent('NT$ 31,500')
-    fireEvent.click(screen.getByRole('button', { name: '撤回修改' }))
-    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    fireEvent.click(screen.getByRole('button', { name: '收回來改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
     fireEvent.change(await screen.findByLabelText(/備註與條款/), { target: { value: '改價' } })
     fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
     await waitFor(() => expect(screen.getByRole('region', { name: '付款分期' })).toHaveTextContent('NT$ 63,000'))

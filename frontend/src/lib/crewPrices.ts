@@ -25,6 +25,10 @@ export function askableTrades(drafts: DraftItem[]): string[] {
   return [...trades.values()]
 }
 
+export function uncostedItems(drafts: DraftItem[]): number {
+  return drafts.filter((draft) => pricedByCrew(draft) && !draft.unitCost?.trim()).length
+}
+
 export type AskableLines = { ready: DraftItem[]; withoutQuantity: number }
 
 export function askableLines(drafts: DraftItem[], trade: string): AskableLines {
