@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -177,14 +179,13 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
                   收到
                 </button>
               )}
-              <button
-                type="button"
-                className="button button--danger-text button--small"
-                aria-label={`刪除待辦：${todo.title}`}
-                onClick={() => run(() => api.deleteTodo(todo.id))}
-              >
-                刪除
-              </button>
+              <ProposalDelete
+                label={`待辦「${todo.title}」`}
+                action="刪除"
+                actionLabel={`刪除待辦：${todo.title}`}
+                consequence={todo.clientDoneBy ? '業主回覆的內容也會一起刪除。' : todo.forClient ? '業主的進度連結也不會再列出。' : ''}
+                onDelete={deleteThenReload(run, () => api.deleteTodo(todo.id))}
+              />
               {ackingId === todo.id && (
                 <AckForm
                   title={todo.title}

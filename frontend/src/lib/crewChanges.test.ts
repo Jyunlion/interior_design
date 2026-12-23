@@ -98,7 +98,8 @@ describe('newsAfterSaving', () => {
 
   it('stays quiet without a link, for another crew, or when nothing the crew reads changed', () => {
     expect(newsAfterSaving(crew, { ...saved, shareToken: '' })).toBeNull()
-    expect(newsAfterSaving({ ...crew, crewName: '阿土' }, saved)).toBeNull()
+    expect(newsAfterSaving({ ...crew, crewName: '阿土' }, { ...saved, shareToken: '' })).toBeNull()
+    expect(newsAfterSaving({ ...crew, crewName: '阿土' }, saved)).not.toBeNull()
     expect(newsAfterSaving({ ...crew, contentChange: { standards } }, saved)).toBeNull()
     expect(newsAfterSaving({ ...crew, contentChange: { standards } }, { ...crew, shareToken: 'tok' })).toBeNull()
   })

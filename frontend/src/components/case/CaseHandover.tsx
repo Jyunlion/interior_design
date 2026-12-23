@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
@@ -158,9 +160,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
           <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
             編輯
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => void run(() => api.deleteHandoverItem(item.id))}>
-            刪除
-          </button>
+          <ProposalDelete label={handoverItemLabel(item)} action="刪除" consequence="業主的點交清單也不會再列出。" onDelete={deleteThenReload(run, () => api.deleteHandoverItem(item.id))} />
         </div>
       )}
     </li>

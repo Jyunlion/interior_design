@@ -22,7 +22,7 @@ function LineBody({ line, today, share }: { line: ShareMoneyLine; today: string;
         <span className="group__title">{line.name}</span>
         <span className="money-card__status">
           <span className={`badge badge--${state.badge}`}>{state.label}</span>
-          {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{wholeAmounts(state.detail)}</span>}
+          {state.detail && <span className="muted">{wholeAmounts(state.detail)}</span>}
         </span>
         {share && <span className="muted">{share}</span>}
         {changeOrderNotes(line.changeOrders).map((note) => (
@@ -104,7 +104,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
     <>
       <span className="group__main">
         <span className="group__title">{installmentLabel(line)}</span>
-        <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{dueLineDetail(line)}</span>
+        <span className="muted">{dueLineDetail(line)}</span>
         {line.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(line.dismissedReport))}{line.token && '，可打開重新回報'}</span>}
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>
@@ -119,6 +119,10 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
     </>
   )
   return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
+}
+
+function singleDeadline(line: ShareMoneyLine, dueOn: string): string {
+  return line.status === 'overdue' ? `付款期限是 ${fullDate(dueOn)}，方便時再麻煩您安排` : `請在 ${fullDate(dueOn)} 前付款`
 }
 
 function byDeadline(a: ShareMoneyLine, b: ShareMoneyLine): number {
@@ -142,7 +146,7 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
           <p className="money-due__amount">
             <Money amount={total} />
           </p>
-          {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款{due[0].dueChangedFrom && `，原訂 ${fullDate(due[0].dueChangedFrom)}`}</p>}
+          {!split && firstDue && <p className="money-due__deadline">{singleDeadline(due[0], firstDue)}{due[0].dueChangedFrom && `，原訂 ${fullDate(due[0].dueChangedFrom)}`}</p>}
         </>
       ) : (
         <p className="money-due__none">{reported > 0 ? wholeAmounts(transferPendingText(reported)) : '目前沒有待付款'}</p>

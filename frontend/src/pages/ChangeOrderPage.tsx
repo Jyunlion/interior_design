@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
+import { api, ApiError, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
+import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
 import CrewResultNotice from '../components/CrewResultNotice.tsx'
@@ -21,6 +22,7 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
+import { recoverChangeOrder } from '../lib/changeOrderRecovery.ts'
 import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
@@ -79,6 +81,7 @@ function ChangeOrderPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
+  const [refused, setRefused] = useState<{ deleted: boolean; selections: Selection[] } | null>(null)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const editor = useRef<LineItemsEditorHandle>(null)
@@ -88,6 +91,7 @@ function ChangeOrderPage() {
   const backTo = `/cases/${caseId}?tab=changes`
   const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
+  const recovery = refused && order ? recoverChangeOrder({ drafts, reason }, order, refused.selections) : null
   const noLines = editable && drafts.every(isUntouchedBlank)
   const emptyDraft = noLines && order !== null && order.items.length === 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
@@ -174,7 +178,7 @@ function ChangeOrderPage() {
     return true
   }
 
-  function buildInput(): ChangeOrderInput | null {
+  function buildInput(typed = { drafts, reason }): ChangeOrderInput | null {
     const days = extraDays.trim() === '' ? 0 : Number(extraDays)
     if (!Number.isInteger(days) || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
@@ -183,7 +187,7 @@ function ChangeOrderPage() {
     if (blockUnpriced()) {
       return null
     }
-    const { items, error: conversionError, invalid } = toLineItems(drafts)
+    const { items, error: conversionError, invalid } = toLineItems(typed.drafts)
     if (conversionError) {
       setError(conversionError)
       if (invalid) {
@@ -195,7 +199,29 @@ function ChangeOrderPage() {
       setError('請填寫變更單標題')
       return null
     }
-    return { title: title.trim(), reason: reason.trim(), items, photoIds, extraDays: days, replyDays }
+    return { title: title.trim(), reason: typed.reason.trim(), items, photoIds, extraDays: days, replyDays }
+  }
+
+  async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
+    const saved = target === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(target, input)
+    setOrder(saved)
+    setError('')
+    setRefused(null)
+    const billed = new Set(input.items.map((item) => item.selectionId))
+    const released = pickedSelections.some((selection) => !billed.has(selection.id))
+    setNotice(released ? '已儲存，拿掉的價差已放回選材頁' : '已儲存')
+    if (released || input.items.some((item) => item.selectionId)) {
+      refreshSelections(caseId)
+    }
+    if (order?.parked) {
+      refreshCase()
+    }
+    if (target === null) {
+      createdHere.current = saved.id
+      setOrderId(saved.id)
+      navigate(`/change-orders/${saved.id}`, { replace: true })
+    }
+    return saved
   }
 
   async function save(): Promise<ChangeOrder | null> {
@@ -204,27 +230,46 @@ function ChangeOrderPage() {
       return null
     }
     try {
-      const saved = orderId === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(orderId, input)
-      setOrder(saved)
-      setError('')
-      const billed = new Set(input.items.map((item) => item.selectionId))
-      const released = pickedSelections.some((selection) => !billed.has(selection.id))
-      setNotice(released ? '已儲存，拿掉的價差已放回選材頁' : '已儲存')
-      if (released || input.items.some((item) => item.selectionId)) {
-        refreshSelections(caseId)
+      return await store(input, orderId)
+    } catch (failure) {
+      if (!(await offerToKeepTyped(failure))) {
+        setError(errorMessage(failure))
       }
-      if (order?.parked) {
-        refreshCase()
-      }
-      if (orderId === null) {
-        createdHere.current = saved.id
-        setOrderId(saved.id)
-        navigate(`/change-orders/${saved.id}`, { replace: true })
-      }
-      return saved
+      return null
+    }
+  }
+
+  async function offerToKeepTyped(failure: unknown): Promise<boolean> {
+    if (!order || !(failure instanceof ApiError) || (failure.status !== 404 && failure.status !== 409)) {
+      return false
+    }
+    const deleted = failure.status === 404
+    const latest = await api.listSelections(caseId).catch(() => null)
+    if (!latest || (!deleted && recoverChangeOrder({ drafts, reason }, order, latest).takenBack.length === 0)) {
+      return false
+    }
+    setError('')
+    setNotice('')
+    setRefused({ deleted, selections: latest })
+    return true
+  }
+
+  async function saveTyped() {
+    if (!refused || !recovery) {
+      return
+    }
+    const input = buildInput(recovery)
+    if (!input) {
+      return
+    }
+    setDrafts(recovery.drafts)
+    setReason(recovery.reason)
+    try {
+      await store(input, refused.deleted ? null : orderId)
+      setNotice(refused.deleted ? '已存成新的草稿' : '已儲存')
+      refreshSelections(caseId)
     } catch (failure) {
       setError(errorMessage(failure))
-      return null
     }
   }
 
@@ -364,6 +409,7 @@ function ChangeOrderPage() {
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} reveal />
+      {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
       {restored && orderId === null && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>

@@ -1,3 +1,5 @@
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useCallback, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { DesignAgreement, DesignCreditMode, DesignFeeMode } from '../api/types.ts'
@@ -86,6 +88,9 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
   function changeInstallment(key: number, update: Partial<DraftInstallment>) {
     change({ installments: draft.installments.map((line) => (line.key === key ? { ...line, ...update } : line)) }, 'installments')
   }
+
+  const deliverableRemoval = useUndoableRemoval(draft.deliverables, (deliverables) => change({ deliverables }, 'deliverables'))
+  const installmentRemoval = useUndoableRemoval(draft.installments, (installments) => change({ installments }, 'installments'))
 
   function numberField(name: TextField, label: string, options: { placeholder?: string; decimal?: boolean } = {}) {
     return (
@@ -233,13 +238,14 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
                 type="button"
                 className="button button--danger-text"
                 aria-label={`刪除第 ${index + 1} 項${line.name}`}
-                onClick={() => change({ deliverables: draft.deliverables.filter((other) => other.key !== line.key) }, 'deliverables')}
+                onClick={() => deliverableRemoval.remove(line, line.name.trim() && `${line.name.trim()} ${line.count}${line.unit}`)}
               >
                 ✕
               </button>
             </li>
           ))}
         </ul>
+        <UndoNotice removal={deliverableRemoval} />
         <div className="chip-row" role="group" aria-label="加交付項目" tabIndex={-1} {...field.control('deliverables')}>
           {deliverableChips.map((chip) => (
             <button key={chip.label} type="button" className="chip-link" onClick={() => change({ deliverables: [...draft.deliverables, newDeliverable(chip.name, chip.unit)] }, 'deliverables')}>
@@ -280,7 +286,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
                 type="button"
                 className="button button--danger-text"
                 aria-label={`刪除第 ${index + 1} 期${line.name}`}
-                onClick={() => change({ installments: draft.installments.filter((other) => other.key !== line.key) }, 'installments')}
+                onClick={() => installmentRemoval.remove(line, line.name.trim() && `${line.name.trim()} ${line.percent}%`)}
               >
                 ✕
               </button>
@@ -290,6 +296,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
             </li>
           ))}
         </ul>
+        <UndoNotice removal={installmentRemoval} />
         <div className="row" role="group" aria-label="付款期數" tabIndex={-1} {...field.control('installments')}>
           <span className={left === 0 ? 'muted' : 'text-warning'} role="status">
             {left === 0 ? '合計 100%' : `合計 ${100 - left}%，${left > 0 ? `還差 ${left}%` : `多了 ${-left}%`}`}

@@ -1,3 +1,5 @@
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { errorMessage } from '../api/client.ts'
 import ActionBar from './ActionBar.tsx'
@@ -32,6 +34,8 @@ function TradeLinesEditor({ title, hint, emptyText, linesLabel, rows, load, save
     setDrafts(next)
     setNotice('')
   }
+
+  const removal = useUndoableRemoval(drafts ?? [], change)
 
   function update(index: number, patch: Partial<TradeLinesDraft>) {
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
@@ -96,12 +100,13 @@ function TradeLinesEditor({ title, hint, emptyText, linesLabel, rows, load, save
                 type="button"
                 className="button button--danger-text button--small"
                 aria-label={`刪除這個工種${draft.trade.trim() && `：${draft.trade.trim()}`}`}
-                onClick={() => change(drafts.filter((_, i) => i !== index))}
+                onClick={() => removal.remove(draft, draft.trade.trim() || (draft.text.trim() ? '沒有名稱的工種' : ''))}
               >
                 刪除這個工種
               </button>
             </fieldset>
           ))}
+          <UndoNotice removal={removal} />
           <button type="button" className="button button--quiet" onClick={() => change([...drafts, { trade: '', text: '' }])}>
             ＋ 新增工種
           </button>

@@ -1,3 +1,4 @@
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
@@ -129,6 +130,8 @@ function MeasurementsPage() {
     setStashedAt(new Date())
   }
 
+  const removal = useUndoableRemoval(drafts ?? [], change)
+
   function update(key: string, patch: Partial<MeasurementDraft>) {
     if (!drafts) {
       return
@@ -238,7 +241,7 @@ function MeasurementsPage() {
                     type="button"
                     className="button button--danger-text button--small"
                     aria-label={`刪除${draft.name || '這個空間'}`}
-                    onClick={() => change(drafts.filter((d) => d.key !== draft.key))}
+                    onClick={() => removal.remove(draft, draft.name.trim() || (draft.length || draft.width || draft.height ? '沒有名稱的空間' : ''))}
                   >
                     刪除
                   </button>
@@ -263,7 +266,7 @@ function MeasurementsPage() {
                   bind={bind}
                   onAdd={(kind) => addOpening(draft, kind)}
                   onChange={(key, patch) => updateOpening(draft, key, patch)}
-                  onRemove={(key) => update(draft.key, { openings: draft.openings.filter((opening) => opening.key !== key) })}
+                  onReplace={(openings) => update(draft.key, { openings })}
                 />
                 <p className={valid ? 'measure-card__metrics' : 'hint'} aria-live="polite">
                   {valid ? metricsText(measurementMetrics(valid)) : '填長、寬就會算出坪數與周長'}

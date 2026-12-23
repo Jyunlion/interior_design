@@ -1,0 +1,63 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+test('a crew who takes over never sees the dates or pay of the previous crew, and deleting the visit asks first', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const [first, second] = [`阿強${suffix}`, `阿德${suffix}`]
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 換師傅 ${suffix}` })
+  const visit = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, {
+    trade: '磁磚', crewName: first, crewPhone: '0912345678', startsOn: taipeiDaysFromToday(9), endsOn: taipeiDaysFromToday(9), agreedPay: 36000, dayRate: null, photoList: [],
+  })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${visit.id}/link`)
+  const { client: crew, clientPage: crewPage } = await openClient(browser)
+  await crewPage.goto(`/s/${token}`)
+  await expect(crewPage.getByText('36,000').first()).toBeVisible()
+  await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+  await expect(crewPage.getByText('已確認進場')).toBeVisible()
+
+  const row = page.locator(`#schedule-${visit.id}`)
+  await test.step('the form names what starts over, and leaves the phone and pay behind', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '改期、編輯' }).click()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: '儲存' }) })
+    await form.getByLabel('師傅', { exact: true }).fill(second)
+    await expect(form.getByRole('group', { name: '換師傅' })).toContainText(`換掉${first}：他手上的連結會停用`)
+    await expect(form.getByLabel('師傅電話（選填）')).toHaveValue('')
+    await expect(form.getByLabel('議定工錢（選填，NT$）')).toHaveValue('')
+    await form.getByLabel('進場日').fill(taipeiDaysFromToday(4))
+    await form.getByLabel('完成日（選填）').fill(taipeiDaysFromToday(4))
+    await form.getByRole('button', { name: '儲存' }).click()
+    await expect(row.getByText(second)).toBeVisible()
+    await expect(row.getByText('日期改了，告訴師傅')).toHaveCount(0)
+  })
+
+  await test.step('the old link is closed and the new one starts clean', async () => {
+    await crewPage.goto(`/s/${token}`)
+    await expect(crewPage.getByText('連結已失效，請向設計師索取新連結')).toBeVisible()
+    const next = await apiCall<{ token: string }>(page, 'POST', `/schedule/${visit.id}/link`)
+    await crewPage.goto(`/s/${next.token}`)
+    await expect(crewPage.getByRole('button', { name: '可以進場，確認' })).toBeVisible()
+    await expect(crewPage.getByText(/日期改了|36,000/)).toHaveCount(0)
+    await expect(crewPage.getByText(first)).toHaveCount(0)
+  })
+
+  await test.step('deleting the visit asks first', async () => {
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '刪除' }).click()
+    const asked = page.getByRole('alertdialog', { name: `刪除磁磚・${second} 的排程` })
+    await expect(asked).toContainText('師傅手上的進場連結會失效')
+    await asked.getByRole('button', { name: '不刪除' }).click()
+    await expect(row).toBeVisible()
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '刪除' }).click()
+    await asked.getByRole('button', { name: '確定刪除' }).click()
+    await expect(row).toHaveCount(0)
+  })
+
+  expect(failures).toEqual([])
+  await crew.close()
+})

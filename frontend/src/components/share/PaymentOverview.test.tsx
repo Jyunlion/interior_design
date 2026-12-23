@@ -48,7 +48,7 @@ describe('PaymentOverview', () => {
     expect(within(due).getByText('共 3 筆，合計')).toBeInTheDocument()
     expect(within(due).queryByText(/請在 .* 前付款/)).not.toBeInTheDocument()
     expect(within(due).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
-    expect(within(due).getByText('付款期限 12/8', { selector: '.text-danger' })).toBeInTheDocument()
+    expect(within(due).getByText('付款期限 12/8，日期已過', { selector: '.muted' })).toBeInTheDocument()
     expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['完成 1/3', '設計費', '完工'])
   })
 
@@ -89,6 +89,14 @@ describe('PaymentOverview', () => {
     expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['工程款（簽約）', '設計費（簽約）'])
   })
 
+  it('reminds politely after the only deadline has passed', () => {
+    const late: ShareMoney = { ...money, construction: { ...money.construction, lines: [{ name: '簽約', amount: 195300, status: 'overdue', dueOn: '2026-12-08', token: 'build' }] }, designFees: empty, advances: empty }
+    const { container } = render(<PaymentOverview money={late} today="2026-12-22" />)
+    expect(screen.getByText('付款期限是 2026/12/8，方便時再麻煩您安排')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent('逾期')
+    expect(container.querySelector('.badge--overdue, .text-danger')).toBeNull()
+  })
+
   it('groups milestones with totals, statuses and payment links', () => {
     render(<PaymentOverview money={money} />)
     const construction = screen.getByRole('region', { name: '工程款' })
@@ -98,11 +106,11 @@ describe('PaymentOverview', () => {
     expect(within(construction).getByText(/保固期滿後才需支付/)).toHaveTextContent(`保留款 ${formatMoney(50000)} 保固期滿後才需支付，未計入尚未付。`)
     expect(within(construction).getByText('已付 12/1')).toBeInTheDocument()
     expect(within(construction).getByText(`實收 ${formatMoney(198000)}・收據 AB-1`)).toBeInTheDocument()
-    expect(within(construction).getByText('已逾期')).toBeInTheDocument()
-    expect(within(construction).getByText('付款期限 12/8')).toHaveClass('text-danger')
+    expect(construction).not.toHaveTextContent('逾期')
+    expect(within(construction).getByText('付款期限 12/8，日期已過')).toHaveClass('muted')
     expect(within(construction).getByText('付款期限 12/20')).toHaveClass('muted')
     expect(within(construction).getByText('未請款')).toBeInTheDocument()
-    expect(within(construction).getByText('待付款')).toBeInTheDocument()
+    expect(within(construction).getAllByText('待付款')).toHaveLength(2)
     expect(within(construction).queryByText('已請款')).not.toBeInTheDocument()
     expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
     const links = within(construction).getAllByRole('link')

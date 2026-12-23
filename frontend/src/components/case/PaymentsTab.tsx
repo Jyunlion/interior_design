@@ -1,4 +1,9 @@
+import MoneyField from '../MoneyField.tsx'
+import UndoNotice from '../UndoNotice.tsx'
+import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
@@ -243,9 +248,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     return percent === null ? '' : String(percent)
   }
 
-  function removeDraft(index: number) {
-    setDrafts(drafts.filter((_, i) => i !== index))
-  }
+  const removal = useUndoableRemoval(drafts, setDrafts)
 
   function balanceLastDraft() {
     const last = drafts.length - 1
@@ -386,13 +389,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                 className="button button--danger-text button--small field-action"
                 aria-label={`刪除第 ${index + 1} 期`}
                 disabled={drafts.length <= 1}
-                onClick={() => removeDraft(index)}
+                onClick={() => removal.remove(draft, draft.name.trim())}
               >
                 刪除
               </button>
               <MoneyReading text={draft.amount} />
             </div>
           ))}
+          <UndoNotice removal={removal} />
           <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
             合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal)}
           </p>
@@ -636,10 +640,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, planD
                 ))}
               </datalist>
             </label>
-            <label className="field">
-              <span>金額</span>
-              <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </label>
+            <MoneyField label="金額" value={amount} onChange={setAmount} />
           </div>
           <MoneyReading text={amount} />
           <div className="button-row button-row--split">
@@ -665,7 +666,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, planD
               requesting={requesting}
               onRequest={() => onRequest(fee.id)}
               plannedDue={fee.id === nextFee?.id ? planDue(fee.id) : undefined}
-              onDelete={fee.designAgreementId ? undefined : () => run(() => api.deleteDesignFee(fee.id))}
+              onDelete={fee.designAgreementId ? undefined : deleteThenReload(run, () => api.deleteDesignFee(fee.id))}
             />
           ))}
         </ol>
@@ -784,7 +785,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
               requesting={requesting}
               onRequest={() => onRequest(advance.id)}
               plannedDue={planDue(advance.id)}
-              onDelete={() => run(() => api.deleteAdvance(advance.id))}
+              onDelete={deleteThenReload(run, () => api.deleteAdvance(advance.id))}
               details={<AdvanceItemList items={advance.advanceItems ?? []} />}
             />
           ))}
@@ -807,7 +808,7 @@ type RowProps = {
   opened: LinkOpen | undefined
   requesting?: boolean
   onRequest?: () => void
-  onDelete?: () => void
+  onDelete?: () => Promise<void>
   onRetention?: (months: number) => Promise<unknown>
   onTrigger?: (input: MilestoneTriggerInput) => Promise<unknown>
   triggerTrades?: string[]
@@ -1400,9 +1401,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
               </button>
             )}
             {onDelete && milestone.status === 'pending' && (
-              <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
-                刪除
-              </button>
+              <ProposalDelete label={`${installmentLabel(milestone)} ${formatMoney(milestone.amount)}`} action="刪除" onDelete={onDelete} />
             )}
             {awaiting && !received && reports.length === 0 && (
               <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingWithdraw(true)}>
@@ -1446,10 +1445,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             )}
             {fromReport && <p className="hint">依業主回報填入，請對過存摺或網銀再確認。</p>}
             <div className="grid-2">
-              <label className="field">
-                <span>金額</span>
-                <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
-              </label>
+              <MoneyField label="金額" value={amount} onChange={setAmount} />
               <label className="field">
                 <span>收款日</span>
                 <input className="input" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />

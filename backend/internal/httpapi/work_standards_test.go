@@ -99,6 +99,7 @@ func TestCrewSeesTheStandardsSavedOnTheVisit(t *testing.T) {
 	update(func(input *store.CrewAssignmentInput) {
 		input.CrewName, input.StartsOn, input.EndsOn, input.Standards = "阿泥", "2027-03-15", "2027-03-16", []string{layout.Text, gap.Text}
 	})
+	token = tc.assignmentLink(id)
 	expect("another crew takes over", layout, gap)
 	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{} })
 	expect("all removed")

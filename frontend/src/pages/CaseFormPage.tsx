@@ -1,3 +1,4 @@
+import MoneyField from '../components/MoneyField.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
@@ -280,25 +281,23 @@ function CaseFormPage() {
           />
           <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
         </label>
-        <label className="field">
-          <span>業主預算（選填）</span>
-          <input
-            className="input"
-            inputMode="decimal"
-            placeholder="例：120 萬"
-            value={budget}
-            {...fields.control('budget')}
-            onChange={(e) => {
-              setBudget(e.target.value)
-              fields.clear('budget')
-            }}
-          />
+        <MoneyField
+          label="業主預算（選填）"
+          inputMode="decimal"
+          placeholder="例：120 萬"
+          value={budget}
+          {...fields.control('budget')}
+          onChange={(text) => {
+            setBudget(text)
+            fields.clear('budget')
+          }}
+        >
           {fields.message('budget') ? (
             <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} />
           ) : (
             <span className="hint">{formatBudget(parseBudget(budget) ?? 0) || '只有你看得到；報價時會比較報價和預算差多少。'}</span>
           )}
-        </label>
+        </MoneyField>
         {measuredTenths > 0 && (
           <div className="row">
             <span className="hint">丈量合計 {formatTenths(measuredTenths)} 坪</span>

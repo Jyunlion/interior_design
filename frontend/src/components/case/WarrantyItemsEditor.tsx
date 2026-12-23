@@ -1,3 +1,5 @@
+import UndoNotice from '../UndoNotice.tsx'
+import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { withCommonWarranty, type WarrantyItemDraft } from '../../lib/warranty.ts'
 
 type WarrantyItemsEditorProps = {
@@ -6,6 +8,8 @@ type WarrantyItemsEditorProps = {
 }
 
 function WarrantyItemsEditor({ items, onChange }: WarrantyItemsEditorProps) {
+  const removal = useUndoableRemoval(items, onChange)
+
   function update(index: number, patch: Partial<WarrantyItemDraft>) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
@@ -32,7 +36,7 @@ function WarrantyItemsEditor({ items, onChange }: WarrantyItemsEditorProps) {
             type="button"
             className="button button--danger-text button--small"
             aria-label={`刪除${item.trade || '這一項'}保固`}
-            onClick={() => onChange(items.filter((_, i) => i !== index))}
+            onClick={() => removal.remove(item, item.trade.trim() && `${item.trade.trim()}保固`)}
           >
             刪除
           </button>
@@ -42,6 +46,7 @@ function WarrantyItemsEditor({ items, onChange }: WarrantyItemsEditorProps) {
           </label>
         </div>
       ))}
+      <UndoNotice removal={removal} />
       <button type="button" className="button button--quiet button--small" onClick={() => onChange([...items, { trade: '', months: '', note: '' }])}>
         ＋ 新增一項
       </button>
