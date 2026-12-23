@@ -7,6 +7,7 @@ import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointment
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -30,15 +31,20 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   const [error, setError] = useState('')
   const today = todayInTaipei()
 
+  const startRequest = useLatestRequest()
+
   const load = useCallback(() => {
+    const isLatest = startRequest()
     api
       .listCaseAppointments(caseData.id)
       .then((result) => {
-        setAppointments(result.appointments)
-        setProgressToken(result.progressToken)
+        if (isLatest()) {
+          setAppointments(result.appointments)
+          setProgressToken(result.progressToken)
+        }
       })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+  }, [caseData.id, startRequest])
 
   useEffect(load, [load])
 
