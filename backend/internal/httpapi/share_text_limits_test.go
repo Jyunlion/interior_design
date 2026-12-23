@@ -165,7 +165,17 @@ func (tc *testClient) clientForms() []shareTextForm {
 	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
 	outlets := tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"))
 	cabinets := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120))
+	changeCaseID := tc.newCase("要改的宅")
+	cabinetsToChange := tc.sentCabinets(changeCaseID, cabinetSpec("書房", "書櫃", 180))
+	outletsToChange := tc.sentOutlets(changeCaseID, outletSpec("書房", "雙插", 1, 30, "桌燈"))
+	needsToChange := tc.sentNeeds(changeCaseID, needInput("書房", "書桌", store.NeedMust))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/cabinets-ask-change", token: cabinetsToChange, ignored: []string{"seen"},
+			input: askCabinetsChangeRequest{Message: "太寬了", confirmCabinetsRequest: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinetsToChange).Cabinets.Seen}}}},
+		{route: "POST /api/share/{token}/outlets-ask-change", token: outletsToChange, ignored: []string{"seen"},
+			input: askOutletsChangeRequest{Message: "太寬了", confirmOutletsRequest: confirmOutletsRequest{Name: "王小明", OutletsReply: store.OutletsReply{Seen: tc.shareView(outletsToChange).Outlets.Seen}}}},
+		{route: "POST /api/share/{token}/needs-ask-change", token: needsToChange, ignored: []string{"seen"},
+			input: askNeedsChangeRequest{Message: "太寬了", confirmNeedsRequest: confirmNeedsRequest{Name: "王小明", NeedsReply: store.NeedsReply{Seen: tc.shareView(needsToChange).Needs.Seen}}}},
 		{route: "POST /api/share/{token}/cabinets-confirm", token: cabinets, ignored: []string{"seen"},
 			input: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinets).Cabinets.Seen}}},
 		{route: "POST /api/share/{token}/outlets-confirm", token: outlets, ignored: []string{"seen"},

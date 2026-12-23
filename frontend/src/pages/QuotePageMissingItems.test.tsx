@@ -82,6 +82,14 @@ describe('QuotePage missing items', () => {
     expect(screen.getByText('總計').closest('.action-bar__total')).toHaveTextContent('108,400')
   })
 
+  it('adds a lump sum as one, because nothing has to be measured', async () => {
+    renderQuote()
+    fireEvent.click(await screen.findByRole('button', { name: '加入報價：保護' }))
+    expect(screen.getByText('已加入「保護工程」1 式。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '去填數量' })).toBeNull()
+    expect(screen.getByText('總計').closest('.action-bar__total')).toHaveTextContent('112,000')
+  })
+
   it('asks for the quantity before sending instead of guessing one', async () => {
     const calls = renderQuote()
     fireEvent.click(await screen.findByRole('button', { name: '加入報價：清潔' }))
@@ -89,6 +97,13 @@ describe('QuotePage missing items', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
     expect(await screen.findByText('請填這案的數量')).toBeInTheDocument()
     expect(calls.some(({ path }) => path.endsWith('/send'))).toBe(false)
+  })
+
+  it('puts each added trade where it belongs on site', async () => {
+    renderQuote()
+    fireEvent.click(await screen.findByRole('button', { name: '加入報價：清潔' }))
+    fireEvent.click(screen.getByRole('button', { name: '加入報價：保護' }))
+    expect([...document.querySelectorAll('.item-row__name .badge:first-child')].map((badge) => badge.textContent)).toEqual(['保護', '水電', '清潔'])
   })
 
   it('never blocks sending', async () => {

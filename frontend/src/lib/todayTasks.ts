@@ -115,7 +115,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.sizesToReview ?? 0)
+  return (summary.listsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.sizesToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -224,6 +224,9 @@ function clientReplyPath({ id, summary }: Case): string {
   }
   if (summary.openClientRequests) {
     return `/cases/${id}?tab=${openRequestTab(summary)}`
+  }
+  if (summary.listsAsked?.length) {
+    return listPath(summary.listsAsked[0], id)
   }
   const listReplies: [ListKind, number | undefined][] = [
     ['needs', summary.needsToReview],
@@ -450,6 +453,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return joinCounts([
         [summary.openClientRequests, '業主提問或調整', '項'],
         [summary.appointmentRequests, '業主想改到場時間', '個'],
+        [summary.listsAsked?.length, '業主請你修改', '份清單'],
         [summary.needsToReview, '需求清單的補充', '項'],
         [summary.outletsToReview, '開關插座表的補充', '項'],
         [summary.cabinetsToReview, '櫃體表的補充', '項'],

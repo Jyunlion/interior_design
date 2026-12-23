@@ -70,6 +70,7 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	if err != nil {
 		return nil, err
 	}
+	todos = waitingForClient(todos)
 	lastOpened := map[linkOpenKey]time.Time{}
 	for _, open := range opens {
 		lastOpened[linkOpenKey{open.Kind, open.TargetID}] = open.LastOpenedAt
@@ -114,7 +115,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	}
 	today := a.todayInTaipei()
 	for i := range cases {
-		todos := buildClientTodos(today, *sources[cases[i].ID])
+		todos := waitingForClient(buildClientTodos(today, *sources[cases[i].ID]))
 		noteUnsentShares(&cases[i].Summary, todos)
 		cases[i].Summary.DrawingsWaiting = countWaitingDrawings(todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)

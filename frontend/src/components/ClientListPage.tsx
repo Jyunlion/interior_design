@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, CaseClientTodo, LinkOpen, ListConfirmation } from '../api/types.ts'
-import { editedSinceSent, groupBySpace, type ListKind, sendLabel, type SharedListState } from '../lib/clientList.ts'
+import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
+import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListKind, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
 import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
@@ -33,6 +33,7 @@ type Props<S, I, L> = {
   itemsOf: (list: S) => I[]
   summary: (items: I[]) => string
   changesSince: (confirmed: L[], items: I[]) => string[]
+  wording: Pick<ListWording<L>, 'title' | 'noteOf'>
   message: (caseData: MessageCase, again: boolean) => string
   reminder: (caseData: MessageCase, link: string) => string
   imports: (list: S, run: RunChange<S>) => ReactNode
@@ -47,7 +48,7 @@ type Props<S, I, L> = {
   extraAction?: ReactNode
 }
 
-function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[] }>(props: Props<S, I, L>) {
+function ClientListPage<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: Props<S, I, L>) {
   const { kind, name, calls } = props
   const caseId = Number(useParams().caseId)
   const [list, setList] = useState<S | null>(null)
@@ -202,7 +203,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   onRemind: () => void
 }
 
-function ListBody<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[] }>(props: BodyProps<S, I, L>) {
+function ListBody<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: BodyProps<S, I, L>) {
   const { name, list, messageCase, waiting, openId, run, onOpen } = props
   const items = props.itemsOf(list)
   const [latest] = list.confirmations
@@ -214,10 +215,10 @@ function ListBody<L extends { id: number }, I extends Item, S extends SharedList
       {items.length === 0 && !edited ? (
         <p className="empty">{props.empty}</p>
       ) : (
-        <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && clientSees ? props.changesSince(clientSees, items) : []} editedHint={props.editedHint} opened={props.opened} />
+        <ClientListStatus list={list} asked={list.ask && askedLines(list.ask, props.wording)} summary={props.summary(items)} changes={list.awaiting && clientSees ? props.changesSince(clientSees, items) : []} editedHint={props.editedHint} opened={props.opened} />
       )}
       {props.notice}
-      {toReview > 0 && (
+      {toReview > 0 && !waitsForChange(list) && (
         <div className="notice notice--warning notice--action">
           <span>業主補充或寫了備註，{toReview} 項還沒看過</span>
           <button type="button" className="button button--secondary button--small" onClick={props.onReviewed}>

@@ -33,6 +33,7 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['transfer_reported'], waiting: (s) => s.pendingTransferReports },
   { kinds: ['repair_reported'], waiting: (s) => s.openRepairs },
   { kinds: ['selections_rejected'], waiting: (s) => s.selectionsToRedo },
+  { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => s.crewResultsToTell?.length },
 ]
 

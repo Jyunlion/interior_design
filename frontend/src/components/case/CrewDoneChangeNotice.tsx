@@ -1,11 +1,17 @@
 import { Link } from 'react-router'
-import type { CrewDoneChange } from '../../api/types.ts'
+import type { CrewDoneChange, ListWaiting } from '../../api/types.ts'
 import { type ListKind, listPath } from '../../lib/clientList.ts'
 import { doneChangeLines, doneChangeTitle } from '../../lib/crewChanges.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import '../../styles/needs.css'
 
-type WaitingProps = { caseId: number; kind: ListKind; name: string; waiting?: 'send' | 'confirm' }
+type WaitingProps = { caseId: number; kind: ListKind; name: string; waiting?: ListWaiting }
+
+const waitingText: Record<ListWaiting, (name: string) => string> = {
+  send: (name) => `${name}的修改還沒傳給業主，先請業主確認，再請師傅回來。`,
+  revise: (name) => `業主請你修改${name}，改好讓業主確認後，再請師傅回來。`,
+  confirm: (name) => `業主還沒確認${name}，確認後再請師傅回來。`,
+}
 
 function WaitingLine({ caseId, kind, name, waiting }: WaitingProps) {
   if (!waiting) {
@@ -13,7 +19,7 @@ function WaitingLine({ caseId, kind, name, waiting }: WaitingProps) {
   }
   return (
     <p>
-      {waiting === 'send' ? `${name}的修改還沒傳給業主，先請業主確認，再請師傅回來。` : `業主還沒確認${name}，確認後再請師傅回來。`} <Link to={listPath(kind, caseId)}>看{name}</Link>
+      {waitingText[waiting](name)} <Link to={listPath(kind, caseId)}>看{name}</Link>
     </p>
   )
 }

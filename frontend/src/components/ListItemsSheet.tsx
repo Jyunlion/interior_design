@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import type { DraftItem } from '../lib/items.ts'
-import { applyPlans, changesSince, type ListedForQuote, planFor, planProblem, planSummary, type QuoteList, type QuotePlan, type QuoteSetting, type Rounding } from '../lib/listQuote.ts'
+import { applyPlans, changesSince, lacksDetail, type ListedForQuote, planFor, planProblem, planSummary, type QuoteList, type QuotePlan, type QuoteSetting, type Rounding } from '../lib/listQuote.ts'
 import ErrorText from './ErrorText.tsx'
 import ListPlanRow from './ListPlanRow.tsx'
 import '../styles/list-quote.css'
@@ -40,7 +40,7 @@ function ListItemsSheet({ list, listed: { counts, note }, items, onApply, onClos
 
   const changed = changesSince(list, items, counts)
   const plans = catalog ? counts.map((count) => planFor(list, count, settings[count.kind] ?? {}, catalog, items, rounding)) : []
-  const settled = (plan: QuotePlan) => plan.linked && !changed.some(({ key }) => key === plan.target?.key)
+  const settled = (plan: QuotePlan) => plan.linked && !lacksDetail(list, plan.target) && !changed.some(({ key }) => key === plan.target?.key)
   const open = plans.filter((plan) => !settled(plan))
   const picked = open.filter((plan) => plan.picked)
   const done = plans.filter(settled)

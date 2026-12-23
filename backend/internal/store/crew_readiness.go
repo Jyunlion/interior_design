@@ -56,6 +56,7 @@ type ReadinessGap struct {
 	Sent  bool             `json:"sent,omitempty"`
 
 	Edited bool `json:"edited,omitempty"`
+	Asked  bool `json:"asked,omitempty"`
 	Count  int  `json:"count,omitempty"`
 
 	Reason string `json:"reason,omitempty"`
@@ -101,6 +102,7 @@ type upcomingSelection struct {
 type upcomingList struct {
 	Sent   bool `json:"sent"`
 	Edited bool `json:"edited"`
+	Asked  bool `json:"asked"`
 }
 
 type upcomingDrawing struct {
@@ -142,8 +144,8 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
-		'outlets', ` + upcomingListOf("case_outlet_lists") + `,
-		'cabinets', ` + upcomingListOf("case_cabinet_lists") + `,
+		'outlets', ` + upcomingListOf("case_outlet_lists", ShareOutlets) + `,
+		'cabinets', ` + upcomingListOf("case_cabinet_lists", ShareCabinets) + `,
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -156,10 +158,11 @@ var upcomingWorkColumn = `
 		'photosWaiting',` + photosWaitingOf("cases.id") + `)
 	END`
 
-func upcomingListOf(states string) string {
-	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent)
+func upcomingListOf(states string, kind ShareKind) string {
+	asked := unansweredAsk(kind, "st.case_id")
+	return `(SELECT json_build_object('sent', NOT st.unsent AND link.sent, 'edited', st.unsent AND link.sent, 'asked', NOT st.unsent AND ` + asked + `)
 			FROM ` + states + ` st CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
-			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent))`
+			WHERE st.case_id = cases.id AND (st.awaiting OR st.unsent OR ` + asked + `))`
 }
 
 func crewReadinessUntil(scope caseScope, today string) string {
@@ -268,7 +271,7 @@ func listGaps(kind ReadinessGapKind, waiting *upcomingList, needed bool) []Readi
 	if waiting == nil || !needed {
 		return nil
 	}
-	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited}}
+	return []ReadinessGap{{Kind: kind, Sent: waiting.Sent, Edited: waiting.Edited, Asked: waiting.Asked}}
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {

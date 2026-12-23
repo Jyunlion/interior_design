@@ -1,7 +1,7 @@
 import type { CrewOutletLine, ShareCrewOutlets } from '../../api/types.ts'
 import { groupBySpace } from '../../lib/clientList.ts'
 import { formatDate } from '../../lib/format.ts'
-import { outletPending, outletTotals } from '../../lib/outlets.ts'
+import { outletPending, outletsTotalText } from '../../lib/outlets.ts'
 import OutletLineText from './OutletLineText.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/needs.css'
@@ -34,7 +34,7 @@ function CrewOutlets({ outlets, changed }: { outlets?: ShareCrewOutlets; changed
     <ShareFold id="crew-outlets-title" title="開關插座" meta={meta} metaTone={tone} open={changed}>
       <p className={tone ? 'text-danger' : 'muted'}>{text}</p>
       {lines.length === 0 && <p>目前沒有列出項目，請 LINE 問設計師。</p>}
-      {lines.length > 0 && <p>高度從完成的地板往上量。合計：{outletTotals(lines)}</p>}
+      {lines.length > 0 && <p>高度從完成的地板往上量。{outletsTotalText(lines)}</p>}
       {groupBySpace(lines).map((group) => (
         <section key={group.space} className="need-group" aria-label={group.space}>
           <h3>{group.space}</h3>

@@ -53,8 +53,9 @@ type CrewContentUpdate struct {
 type ListWaitingFor string
 
 const (
-	ListNotSent      ListWaitingFor = "send"
-	ListNotConfirmed ListWaitingFor = "confirm"
+	ListNotSent       ListWaitingFor = "send"
+	ListNotConfirmed  ListWaitingFor = "confirm"
+	ListAskedToRevise ListWaitingFor = "revise"
 )
 
 type CrewDoneChange struct {
@@ -130,7 +131,7 @@ const (
 var (
 	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
-				` + listWaitingOf("case_outlet_lists") + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists") + `) END
+				` + listWaitingOf("case_outlet_lists", ShareOutlets) + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists", ShareCabinets) + `) END
 		FROM crew_content_views v CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.crew_assignment_id = a.id AND CASE WHEN ` + crewWorkOpen + ` THEN v.shown ELSE v.done END <> '' AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
 
@@ -143,8 +144,8 @@ var (
 	END`
 )
 
-func listWaitingOf(states string) string {
-	return `(SELECT CASE WHEN st.unsent THEN '` + string(ListNotSent) + `' WHEN st.awaiting THEN '` + string(ListNotConfirmed) + `' END FROM ` + states + ` st WHERE st.case_id = a.case_id)`
+func listWaitingOf(states string, kind ShareKind) string {
+	return `(SELECT CASE WHEN st.unsent THEN '` + string(ListNotSent) + `' WHEN ` + unansweredAsk(kind, "st.case_id") + ` THEN '` + string(ListAskedToRevise) + `' WHEN st.awaiting THEN '` + string(ListNotConfirmed) + `' END FROM ` + states + ` st WHERE st.case_id = a.case_id)`
 }
 
 func cabinetsBetween(before, after []CrewCabinetLine) *BeforeAfter[[]CrewCabinetLine] {

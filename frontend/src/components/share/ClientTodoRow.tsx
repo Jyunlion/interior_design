@@ -1,6 +1,7 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { clientTodoActions } from '../../lib/clientTodoActions.ts'
 import { clientTodoDeadline, clientTodoSubject, stillDue } from '../../lib/clientTodoList.ts'
+import { type ListKind, listNames } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { itemSizesAnchor } from '../../lib/itemSizes.ts'
 import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
@@ -24,8 +25,8 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
   return (
     <>
       <span className="group__main">
-        <span className="group__title">{clientTodoActions[todo.kind]}</span>
-        <span>{clientTodoSubject(todo)}</span>
+        <span className="group__title">{todo.asked ? `已請設計師修改${listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]}</span>
+        <span>{todo.asked ? '改好會再請您確認' : clientTodoSubject(todo)}</span>
         {todo.decisions && todo.decisions.length > 0 && <OpenDecisions decisions={todo.decisions} />}
         {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
         {todo.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(todo.dismissedReport))}{todo.token && '，可打開重新回報'}</span>}

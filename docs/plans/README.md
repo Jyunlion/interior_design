@@ -236,6 +236,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-missing-items](2026-12-23-quote-missing-items.md) | 草稿報價提醒可能漏掉的項目、這案不需要、數量留空 | #488 |
 | [money-page-reads](2026-12-23-money-page-reads.md) | 收支、請款與分享連結少等資料庫來回，分享頁依連結種類拆檔 | #495 |
 | [final-design-summary](2026-12-23-final-design-summary.md) | 定案總覽：開工前還沒定的一頁看完，業主留一份確認過的內容 | #494 |
+| [client-ask-for-change](2026-12-23-client-ask-for-change.md) | 業主可請設計師先修改清單，回覆結果留在原位，報價寫出含哪幾座 | #498 |
+| [crew-done-truth](2026-12-23-crew-done-truth.md) | 完工前後說法一致：照片原因、進場日、整案完工與請款時機 | #499 |
 | [crew-price-request](2026-12-23-crew-price-request.md) | 向師傅詢價：各自的連結填價、比較、一鍵帶進成本 | #493 |
 | [cabinet-list](2026-12-23-cabinet-list.md) | 櫃體表：業主確認、師傅照做、尺數帶進報價 | #489 |
 | [case-page-landing](2026-12-22-case-page-landing.md) | 案件頁落在該看的地方，長清單先收合，首頁與案件頁同一套排序 | #487 |

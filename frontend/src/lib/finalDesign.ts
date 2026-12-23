@@ -98,6 +98,8 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
   return unsigned.length > 0 ? '請業主確認的都定了' : '都定案了'
 }
 
+export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
+
 const listsReachedFromHere: FinalKind[] = ['outlets', 'cabinets']
 
 export function finalRow(design: FinalDesign, today: string): { title: string; detail: string } {
@@ -105,9 +107,10 @@ export function finalRow(design: FinalDesign, today: string): { title: string; d
   const crew = design.open[0]?.crew
   const settled = design.settled.map(({ kind }) => finalKindNames[kind])
   const started = design.open.length + design.settled.length > 0
+  const notStarted = [unlisted.length > 0 && `還沒列${unlisted.join('、')}`, design.absent.includes('sizes') && '還沒問家電尺寸'].filter(Boolean).join('，')
   const parts = [
     crew ? `最早要用到的是${neededText(crew, today)}` : settled.length > 0 && `已定案：${settled.join('、')}`,
-    unlisted.length > 0 && `還沒列${unlisted.join('、')}`,
+    notStarted,
   ]
   return { title: started ? `定案總覽：${finalHeadline(design)}` : '定案總覽', detail: parts.filter(Boolean).join('；') }
 }

@@ -32,3 +32,14 @@ func (a *api) confirmShareOutlets(w http.ResponseWriter, r *http.Request) {
 		return a.store.ConfirmOutlets(r.Context(), caseID, requester(r, request.Name), request.OutletsReply)
 	})
 }
+
+type askOutletsChangeRequest struct {
+	Message string `json:"message"`
+	confirmOutletsRequest
+}
+
+func (a *api) askShareOutletsChange(w http.ResponseWriter, r *http.Request) {
+	confirmSharedList(a, w, r, store.ShareOutlets, func(caseID int64, request askOutletsChangeRequest) error {
+		return a.store.AskOutletsChange(r.Context(), caseID, requester(r, request.Name), request.Message, request.OutletsReply)
+	})
+}

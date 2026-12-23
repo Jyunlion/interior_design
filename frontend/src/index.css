@@ -1201,6 +1201,17 @@ button.chip-link {
   border-radius: var(--radius-group);
 }
 
+.share-actions--quiet {
+  border-left-color: var(--rule);
+}
+
+.share-actions__line {
+  padding: 4px 12px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .share-actions__title {
   margin: 0;
   font-weight: 700;
@@ -3721,6 +3732,11 @@ html {
 
 .item-row__summary .item-row__detail {
   grid-column: 1;
+}
+
+.item-row__listed {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .item-row__toggle {

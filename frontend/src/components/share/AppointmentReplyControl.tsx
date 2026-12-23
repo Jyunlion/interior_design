@@ -8,14 +8,14 @@ import ErrorText from '../ErrorText.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string; onSent?: (text: string) => void }
+type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string; onSent?: (text: string) => void; sent?: string }
 
 function sentReplyText(appointment: ShareAppointment, status: AppointmentReplyStatus): string {
   const visit = `${appointmentWhen(appointment)} ${appointment.title}`
   return status === 'ok' ? `已告訴設計師：${visit}，您可以到。` : `已告訴設計師您想改時間：${visit}。設計師確認後會跟您說。`
 }
 
-function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent }: ControlProps) {
+function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent, sent }: ControlProps) {
   const signer = useSignerField()
   const { name } = signer
   const reloadWhenChanged = useReloadWhenChanged()
@@ -71,9 +71,9 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent 
     <div className="stack onsite__reply no-print">
       {reply && (
         <p className={`onsite__status onsite__status--${reply.status}`} role="status">
-          {replyStatusText(reply)}
+          {sent || replyStatusText(reply)}
           {reply.message && <span className="muted">「{reply.message}」</span>}
-          {reply.status === 'reschedule' && <span className="muted">設計師確認後會跟您說</span>}
+          {reply.status === 'reschedule' && !sent && <span className="muted">設計師確認後會跟您說</span>}
         </p>
       )}
       {agreed && (

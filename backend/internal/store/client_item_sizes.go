@@ -96,6 +96,10 @@ func (item ClientItem) SizeMissing() bool {
 	return len(item.Size.Gaps) > 0
 }
 
+func (item ClientItem) AwaitsClientSize() bool {
+	return item.SizeMissing() && item.Size.Plan != ClientItemUndecided
+}
+
 func (item ClientItem) SizeText() string {
 	parts := []string{}
 	for _, side := range []struct {
@@ -359,7 +363,7 @@ func (s *Store) RecordClientSizesAsked(ctx context.Context, caseID int64) (Selec
 			Scan(&sentAt, &remindedAt, &reminder.RemindCount); err != nil {
 			return fmt.Errorf("read sizes reminder: %w", err)
 		}
-		missing := slices.DeleteFunc(items, func(item ClientItem) bool { return !item.SizeMissing() })
+		missing := slices.DeleteFunc(items, func(item ClientItem) bool { return !item.AwaitsClientSize() })
 		if len(missing) == 0 {
 			return fmt.Errorf("%w: no client item size is missing", ErrWrongState)
 		}

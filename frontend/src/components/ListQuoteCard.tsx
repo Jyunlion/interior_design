@@ -61,7 +61,7 @@ function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: Quote
       </>
     )
   }
-  const changes = changesSince(list, items, counts)
+  const changes = changesSince(list, items, counts).filter(({ detailOnly }) => quote.status !== 'confirmed' || !detailOnly)
   const missing = missingFrom(list, items, counts)
   const added = hasLinesFrom(list, items)
   const draft = quote.status === 'draft'

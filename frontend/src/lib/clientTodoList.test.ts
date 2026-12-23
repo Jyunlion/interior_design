@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ClientTodo, ShareAppointment } from '../api/types.ts'
-import { clientTodoDueText, clientTodoEntries, foldedEntryKeys, nextStep, todosHeading, waitingForDesigner } from './clientTodoList.ts'
+import type { ClientTodo, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
+import { clientTodoDueText, clientTodoEntries, foldedEntryKeys, stepsLeft, todosHeading, waitingForDesigner } from './clientTodoList.ts'
 
 const today = '2026-12-22'
 const change = { stepId: 1, name: '施工圖', from: '2026-12-20', dueOn: '2026-12-28' }
@@ -12,6 +12,8 @@ function todo(patch: Partial<ClientTodo>): ClientTodo {
 function visit(patch: Partial<ShareAppointment>): ShareAppointment {
   return { id: 1, startsOn: '2026-12-24', startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null, ...patch }
 }
+
+const nextStep = (todosLeft: ShareTodosLeft, currentToken: string, day: string) => stepsLeft(todosLeft, currentToken, day)[0] ?? null
 
 describe('clientTodoEntries', () => {
   it('puts what is past or due within a week first, then undated answers, then later dates and the optional feedback', () => {
@@ -75,15 +77,24 @@ describe('nextStep', () => {
     const expired = todo({ kind: 'quote', token: 'q', dueOn: '2026-12-16', overdue: true })
     const selections = todo({ kind: 'selections', token: 's', count: 2, decisions: [{ location: '', item: '磁磚', by: '2026-12-23' }] })
     const needs = todo({ kind: 'needs', title: '需求清單', token: 'n' })
-    expect(nextStep(left(expired, needs, selections), 's', today)).toEqual({ title: '確認需求清單', detail: '需求清單', token: 'n' })
-    expect(nextStep(left(expired, needs, selections), 'n', today)).toEqual({ title: '確認選材', detail: '2 項待選，最好在 12/23（三）前決定', token: 's' })
+    expect(nextStep(left(expired, needs, selections), 's', today)).toEqual({ title: '確認需求清單', detail: '需求清單', token: 'n', key: 'n' })
+    expect(nextStep(left(expired, needs, selections), 'n', today)).toEqual({ title: '確認選材', detail: '2 項待選，最好在 12/23（三）前決定', token: 's', key: 's' })
     expect(nextStep(left(expired, needs), 'n', today)).toBeNull()
+    expect(nextStep(left(expired, { ...needs, asked: true }, selections), 'x', today)?.key).toBe('s')
+  })
+
+  it('names each step the same way however the rest of the list changes', () => {
+    const sizes = todo({ kind: 'item_sizes', title: '家電尺寸', count: 3, dueOn: '2026-12-20' })
+    const needs = todo({ kind: 'needs', title: '需求清單', token: 'n' })
+    const keys = (...todos: ClientTodo[]) => stepsLeft(left(...todos), 'x', today).map(({ key }) => key)
+    expect(keys(needs, sizes)).toEqual(['item_sizes-家電尺寸', 'n'])
+    expect(keys(sizes)).toEqual(['item_sizes-家電尺寸'])
   })
 
   it('sends her to the progress page for what is answered there, and skips what has no link yet', () => {
-    expect(nextStep(left(todo({ kind: 'meeting', title: '討論' }), todo({ kind: 'task', id: 3, title: '選門把', dueOn: '2027-02-01' })), 'x', today)).toEqual({ title: '設計師請您', detail: '選門把，請於 2/1（一）前完成' })
-    expect(nextStep({ todos: [], appointments: [visit({})], designDateChanges: [change] }, 'x', today)).toEqual({ title: '請您到場', detail: '丈量，12/24（四）' })
-    expect(nextStep({ todos: [], designDateChanges: [change] }, 'x', today)).toEqual({ title: '看改過的日期', detail: '施工圖' })
+    expect(nextStep(left(todo({ kind: 'meeting', title: '討論' }), todo({ kind: 'task', id: 3, title: '選門把', dueOn: '2027-02-01' })), 'x', today)).toEqual({ title: '設計師請您', detail: '選門把，請於 2/1（一）前完成', key: 'task-3' })
+    expect(nextStep({ todos: [], appointments: [visit({})], designDateChanges: [change] }, 'x', today)).toEqual({ title: '請您到場', detail: '丈量，12/24（四）', key: 'appointment-' + visit({}).id })
+    expect(nextStep({ todos: [], designDateChanges: [change] }, 'x', today)).toEqual({ title: '看改過的日期', detail: '施工圖', key: 'design-dates' })
   })
 })
 

@@ -116,10 +116,14 @@ func TestClientFillsItemSizesOneAtATime(t *testing.T) {
 	if left(view) != 1 || tc.sizesTodo(caseID).Count != 1 {
 		t.Fatal("both pages must count the same missing item")
 	}
-	size(bed.ID, store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemUndecided, WidthMm: 1520, DepthMm: 1880, HeightMm: 1000}}, http.StatusOK)
+	view = size(bed.ID, store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemUndecided, WidthMm: 1520, DepthMm: 1880, HeightMm: 1000}}, http.StatusOK)
 	if gaps := tc.clientItem(caseID, bed.ID).Size.Gaps; len(gaps) != 1 || gaps[0] != "plan" {
 		t.Fatalf("an undecided item is still missing: %v", gaps)
 	}
+	if left(view) != 0 || tc.sizesTodo(caseID) != nil {
+		t.Fatal("undecided is an answer, so the client has nothing left to do")
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items/sizes-asked", caseID), nil, http.StatusConflict, nil)
 
 	for name, input := range map[string]store.ClientItemSpec{
 		"mm typed as cm": {HeightMm: 18000}, "negative": {WidthMm: -10}, "too small": {WidthMm: 5}, "plan": {Plan: "lost"}, "voltage": {Voltage: "380"}, "brand": {BrandModel: strings.Repeat("牌", 61)},

@@ -16,11 +16,13 @@ const (
 	ownerChangeOrder ownerKind = "change_order"
 )
 
-const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm`
+const maxListDetailRunes = maxListItems * 60
+
+const lineItemColumns = `trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, list_detail`
 
 func lineItemTargets(item *domain.LineItem) []any {
 	return []any{&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.Space,
-		&item.OutletKind, &item.OutletCount, &item.CabinetKind, &item.CabinetWidthCm}
+		&item.OutletKind, &item.OutletCount, &item.CabinetKind, &item.CabinetWidthCm, &item.ListDetail}
 }
 
 type LineItemView struct {
@@ -50,6 +52,10 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		if allowNegative {
 			item = item.WithoutListSource()
 		}
+		item.ListDetail = strings.TrimSpace(item.ListDetail)
+		if item.OutletKind == "" && item.CabinetKind == "" {
+			item.ListDetail = ""
+		}
 		if item.OutletKind == "" {
 			item.OutletCount = 0
 		}
@@ -61,6 +67,9 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		}
 		if tooLong(item.CabinetKind, maxCabinetGroupRunes) || item.CabinetWidthCm < 0 || item.CabinetWidthCm > maxCabinetWidthCm*maxListItems {
 			return nil, fmt.Errorf("%w: item %d has an invalid cabinet source", ErrInvalid, i+1)
+		}
+		if tooLong(item.ListDetail, maxListDetailRunes) {
+			return nil, fmt.Errorf("%w: item %d has a list detail that is too long", ErrInvalid, i+1)
 		}
 		if item.Name == "" {
 			return nil, fmt.Errorf("%w: item %d has no name", ErrInvalid, i+1)
@@ -91,9 +100,9 @@ func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, it
 	}
 	for position, item := range items {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?)`,
-			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm)
+			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, space, outlet_kind, outlet_count, cabinet_kind, cabinet_width_cm, list_detail)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?)`,
+			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.Space, item.OutletKind, item.OutletCount, item.CabinetKind, item.CabinetWidthCm, item.ListDetail)
 		if err != nil {
 			return fmt.Errorf("insert item: %w", err)
 		}
@@ -161,7 +170,9 @@ func ItemsForClient(items []LineItemView) []LineItemView {
 	hidden := make([]LineItemView, len(items))
 	for i, item := range items {
 		item.UnitCost, item.SelectionID = 0, 0
+		detail := item.ListDetail
 		item.LineItem = item.WithoutListSource()
+		item.ListDetail = detail
 		hidden[i] = item
 	}
 	return hidden

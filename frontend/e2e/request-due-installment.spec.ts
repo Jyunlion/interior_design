@@ -52,7 +52,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
 
     await test.step('the bottom button requests the design fee, then offers no later period', async () => {
       await primary.click()
-      await skipStudioGateIfShown(page, page.getByRole('link', { name: '傳到 LINE：設計費（簽約）請款' }))
+      await skipStudioGateIfShown(page, page.getByRole('link', { name: '傳到 LINE：設計費（簽約） NT$ 50,000' }))
       expect(await requested()).toEqual(['requested', 'pending', 'paid', 'pending', 'pending'])
       await page.reload()
       await expect(page.getByRole('button', { name: '請款這期：工程款（油漆完工）' })).toBeVisible()

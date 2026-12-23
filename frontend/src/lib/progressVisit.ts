@@ -16,6 +16,16 @@ export function useProgressVisit(): ProgressVisit {
   return useContext(ProgressVisitContext)
 }
 
+const putOffByVisit = new Map<string, ReadonlySet<string>>()
+
+export function putOffIn(progress: string): ReadonlySet<string> {
+  return putOffByVisit.get(progress) ?? new Set()
+}
+
+export function putOff(progress: string, key: string): void {
+  putOffByVisit.set(progress, new Set([...putOffIn(progress), key]))
+}
+
 export function openedKey(place: DocumentPlace, token: string): string {
   return `${place}:${token}`
 }

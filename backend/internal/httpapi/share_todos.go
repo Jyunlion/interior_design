@@ -50,6 +50,8 @@ type clientTodo struct {
 	TransferReported bool  `json:"transferReported,omitempty"`
 	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
+	Asked bool `json:"asked,omitempty"`
+
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
 	Decisions []store.OpenDecision `json:"decisions,omitempty"`

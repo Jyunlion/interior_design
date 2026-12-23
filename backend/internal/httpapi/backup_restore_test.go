@@ -266,6 +266,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
 	tc.quoteWithOutlets(tc.newCase("插座報價"), 12, 9)
 	tc.seedConfirmedCabinets(caseID)
+	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
@@ -509,6 +510,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["case_cabinets"], "added_by_client") || !anyRowIsTrue(t, tables["case_cabinets"], "to_ceiling") || !anyRowHas(t, tables["case_cabinets"], "width_cm") ||
 		!anyRowIsTrue(t, tables["case_cabinet_lists"], "unsent") || !anyRowContains(t, tables["line_items"], "cabinet_kind", "系統櫃 高櫃") {
 		t.Fatal("seed data must include cabinets to the ceiling with a width, one the client asked for, an unsent edit and a quote line measured from the list")
+	}
+	if !anyRowContains(t, tables["client_list_asks"], "message", "電視櫃太長") || !anyRowContains(t, tables["line_items"], "list_detail", "主臥衣櫃 寬 240 cm") {
+		t.Fatal("seed data must include a list sent back by the client and a quote line that says which cabinets it covers")
 	}
 	if !anyRowHas(t, tables["case_estimates"], "sent_at") || !anyRowContains(t, tables["estimate_defaults"], "trade", "水電") {
 		t.Fatal("seed data must include a sent estimate and a remembered default")

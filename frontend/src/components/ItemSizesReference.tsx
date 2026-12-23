@@ -10,7 +10,7 @@ function factsText({ size }: ClientItem): string {
   return [dimensionsText(size), voltageText(size.voltage), size.gaps.length > 0 && gapsText(size.gaps, size), size.changed && '業主改過'].filter(Boolean).join('・')
 }
 
-function OutletItemSizes({ caseId }: { caseId: number }) {
+function ItemSizesReference({ caseId }: { caseId: number }) {
   const [items, setItems] = useState<ClientItem[] | null>(null)
   const [error, setError] = useState('')
 
@@ -50,4 +50,4 @@ function OutletItemSizes({ caseId }: { caseId: number }) {
   )
 }
 
-export default OutletItemSizes
+export default ItemSizesReference

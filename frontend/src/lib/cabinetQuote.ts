@@ -54,7 +54,10 @@ export function measuredForQuote(cabinets: CabinetInput[]): ListedForQuote {
   return { counts: measureCabinets(cabinets), note: unmeasuredNote(cabinets) }
 }
 
-function changeText({ kind, before, now, quoted, unit, next }: QuoteChange): string {
+function changeText({ kind, before, now, quoted, unit, next, detail, detailOnly }: QuoteChange): string {
+  if (detailOnly) {
+    return `${kind}：尺數不變，現在是 ${detail}`
+  }
   return `${kind}：原本寬 ${before} cm（報價寫 ${quoted || '0'} ${unit}），${now === 0 ? '現在表上沒有了' : `現在 ${now} cm（${next} ${unit}）`}`
 }
 
@@ -93,6 +96,7 @@ export const cabinetQuote: QuoteList = {
   options: cabinetCatalogOptions,
   countText: ({ kind, count }) => `${kind} ${feetRoundedUp(count, 1)} 尺`,
   spacesText: ({ spaces, count }) => `${spaces.map((cabinet) => `${cabinet.space} ${cabinet.count}`).join('、')}${spaces.length > 1 ? `，共 ${count}` : ''} cm`,
+  detailText: ({ spaces }) => spaces.map(({ space, count }) => `${space} 寬 ${count} cm`).join('、'),
   changeText,
   changeOrderLine: ({ kind, before, now, quoted, next, unit }) => `${kind} 寬 ${before} cm（${quoted} ${unit}）改成 ${now} cm（${next} ${unit}）`,
   load: async (caseId) => measuredForQuote((await cabinetsApi.list(caseId)).cabinets),

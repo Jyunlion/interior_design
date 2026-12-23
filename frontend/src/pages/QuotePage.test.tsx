@@ -167,9 +167,24 @@ describe('QuotePage restored draft with unnamed items', () => {
     stubSaving()
     restore([{ ...blank, unitPrice: '500', name: '天花板' }])
     renderPage()
-    expect(await screen.findByText(/有變更尚未儲存/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^尚未儲存/ }))
+    expect(within(screen.getByRole('group', { name: '報價狀態' })).getByText(/有變更尚未儲存/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText(/已儲存 \d\d:\d\d，沒有未儲存的變更/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^已儲存 \d\d:\d\d/ }))
+    expect(screen.queryByRole('group', { name: '報價狀態' })).toBeNull()
+  })
+
+  it('says in full that saving failed without opening the details', async () => {
+    stubSaving()
+    const stubbed = fetch
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PUT' ? Promise.resolve(new Response(JSON.stringify({ error: 'x', message: '伺服器忙線' }), { status: 500, headers: { 'Content-Type': 'application/json' } })) : stubbed(input, init),
+    ))
+    restore([ceiling])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('儲存失敗，修改還在，請再按儲存')).toHaveAttribute('role', 'alert')
   })
 })
 
@@ -731,6 +746,34 @@ describe('QuotePage payment milestones', () => {
     const puts = calls.filter((call) => call.method === 'PUT').map((call) => call.url)
     expect(puts).toEqual(['/api/quotes/4', '/api/cases/7/payments'])
     expect(calls.filter((call) => call.method === 'PUT')[1].body).toEqual(expect.objectContaining({ milestones: expect.arrayContaining([{ name: '驗收尾款', amount: 4000, percentMilli: 10000 }]) }))
+  })
+
+  it.each([
+    ['數量', '還有 1 項沒填數量'],
+    ['單價（元）', '還有 1 項沒填單價'],
+  ])('applies the split while a line has no %s and says the quote is not saved', async (label, reason) => {
+    const calls = stubPayments([])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    fireEvent.click(await screen.findByRole('button', { name: '3 期 30/40/30' }))
+    expect(await screen.findByText('第 2 期 木作進場')).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.url)).toEqual(['/api/cases/7/payments'])
+    expect(screen.getByText(`已排好付款分期（3 期 30/40/30）。${reason}，報價還沒儲存；填好按「儲存」，各期金額會照比例更新。期別名稱可按「到帳務修改」改。`)).toBeInTheDocument()
+    expect(screen.queryByLabelText(label)).toBeNull()
+  })
+
+  it('says the split was not applied when saving the quote fails', async () => {
+    stubPayments([])
+    const stubbed = fetch
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PUT' && String(input) === '/api/quotes/4' ? Promise.resolve(new Response(JSON.stringify({ error: 'x', message: '伺服器忙線' }), { status: 500, headers: { 'Content-Type': 'application/json' } })) : stubbed(input, init),
+    ))
+    renderPage()
+    fireEvent.change(await screen.findByLabelText(/備註與條款/), { target: { value: '付款三期' } })
+    fireEvent.click(await screen.findByRole('button', { name: '3 期 30/40/30' }))
+    expect(await screen.findByText(/付款分期還沒套用，請再點一次「3 期 30\/40\/30」。$/)).toBeInTheDocument()
   })
 
   it('reminds before sending without milestones and sends anyway on request', async () => {

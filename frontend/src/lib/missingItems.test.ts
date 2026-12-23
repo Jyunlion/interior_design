@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { QuoteUsualItems, UsualItem } from '../api/types.ts'
 import { blankItem, type DraftItem } from './items.ts'
-import { compactName, habitText, missingItems, splitUnneeded } from './missingItems.ts'
+import { compactName, habitText, missingItems, missingTitle, splitDetails, splitUnneeded } from './missingItems.ts'
 
 const none: QuoteUsualItems = { quotes: 0, sameHouseType: false, trades: [], items: [], unneeded: [] }
 
@@ -53,8 +53,19 @@ describe('missing items by habit', () => {
 
   it('tells how often and the last price', () => {
     const [electric, clean] = missingItems(usual, [line('油漆', '乳膠漆')])
-    expect(habitText(electric, 8)).toBe('過去 8 份有 8 份・上次 NT$ 90,000／坪')
+    expect(habitText(electric, 8)).toBe('每次都有・上次 NT$ 90,000／坪')
+    expect(habitText(clean, 8)).toBe('過去 8 份有 7 份・上次 NT$ 300／坪')
     expect(clean).toMatchObject({ keys: ['trade:清潔'], name: '細清', unitPrice: 300, reason: '整個工種都沒有，常報「細清」' })
+  })
+
+  it('never counts higher after a trade is added, and groups what that trade usually includes', () => {
+    const before = splitDetails(missingItems(usual, [line('油漆', '乳膠漆')]))
+    const after = splitDetails(missingItems(usual, [line('油漆', '乳膠漆'), line('水電師傅', '全室配線')]))
+    expect(missingTitle(before)).toBe('可能漏了 2 項')
+    expect(missingTitle(after)).toBe('可能漏了 1 項')
+    expect(after.details.map(({ trade, items }) => [trade, items.map((item) => item.title)])).toEqual([['水電工程', ['插座新增']]])
+    expect(missingTitle(splitDetails(missingItems(usual, [line('水電', '全室配線'), line('清潔', '細清')])))).toBe('常報的工種都有了，還有細項可以看')
+    expect(missingTitle(splitDetails([]))).toBe('常報的項目都看過了')
   })
 
   it('keeps what this case does not need apart', () => {

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage, itemSizesApi, api, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareClientItem } from '../../api/types.ts'
-import { gapsText, itemSizesAnchor, missingSizes, sharedSizedItems, specText, type SharedSizedItem } from '../../lib/itemSizes.ts'
+import { answeredByClient, gapsText, itemSizesAnchor, sharedSizedItems, specText, type SharedSizedItem } from '../../lib/itemSizes.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
@@ -71,14 +71,15 @@ function SizeRow({ token, item, open, onUpdated, onToggle, onSaved }: RowProps) 
   const { size } = item
   const filled = specText(size)
   const gaps = gapsText(size.gaps, size)
-  const missing = size.gaps.length > 0
+  const missing = !answeredByClient(item)
+  const answer = size.gaps.length > 0 ? '✓ 已回覆，決定後再回來填' : size.used ? '✓ 設計師已用在圖上' : '✓ 填好了'
   return (
     <li className="group__item size-row stack">
       <div className="size-row__head">
         <span className="group__main">
           <span className="group__title">{item.name}</span>
           {filled && <span className="size-row__spec">{filled}</span>}
-          {missing ? <span className="text-warning">{gaps}</span> : <span className="muted">{size.used ? '✓ 設計師已用在圖上' : '✓ 填好了'}</span>}
+          {missing ? <span className="text-warning">{gaps}</span> : <span className="muted">{answer}</span>}
         </span>
         {!open && (
           <button
@@ -113,10 +114,11 @@ function ClientItemSizes({ token, items, onUpdated }: UpdateProps & { items: Sha
   if (asked.length === 0) {
     return null
   }
-  const missing = missingSizes(asked).length
+  const missing = asked.filter((item) => !answeredByClient(item)).length
+  const undecided = asked.some((item) => item.size.gaps.length > 0)
   const saved = asked.find((item) => item.id === savedId)
   return (
-    <ShareFold id={itemSizesAnchor} title="家電家具尺寸" meta={missing > 0 ? `還缺 ${missing} 項` : '都填好了'}>
+    <ShareFold id={itemSizesAnchor} title="家電家具尺寸" meta={missing > 0 ? `還缺 ${missing} 項` : undecided ? '都回覆了' : '都填好了'}>
       {missing > 0 && <p className="muted">櫃子和插座會照這些尺寸做。可以一次填一項，不確定的先空著。</p>}
       <ul className="group">
         {asked.map((item) => (
@@ -135,7 +137,7 @@ function ClientItemSizes({ token, items, onUpdated }: UpdateProps & { items: Sha
         ))}
       </ul>
       <p className="notice size-saved" role="status">
-        {saved && `「${saved.name}」已儲存${missing > 0 ? `，還有 ${missing} 項沒填好` : '，全部填好了，謝謝！'}`}
+        {saved && `「${saved.name}」已儲存${missing > 0 ? `，還有 ${missing} 項沒填好` : undecided ? '，都回覆了，決定後再回來填' : '，全部填好了，謝謝！'}`}
       </p>
     </ShareFold>
   )

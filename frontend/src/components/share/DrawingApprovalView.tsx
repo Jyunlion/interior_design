@@ -71,7 +71,7 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         !superseded && (
           <ConfirmForm
             label="我確認這一版圖面"
-            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
+            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}有地方要改就先不要簽，在 LINE 跟設計師說。簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
             requireSignature
             onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
             onUpdated={onUpdated}

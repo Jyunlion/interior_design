@@ -58,6 +58,9 @@ func confirmSharedList[T any](a *api, w http.ResponseWriter, r *http.Request, ki
 }
 
 func listTodo(kind clientTodoKind, title string, share store.ListShare, caseID int64) []clientTodo {
+	if share.Token != "" && share.Asked {
+		return []clientTodo{{Kind: kind, Title: title, Token: share.Token, targetID: caseID, Asked: true}}
+	}
 	if share.Token == "" || (!share.Awaiting && !share.Unsent) {
 		return nil
 	}
@@ -71,6 +74,10 @@ func listTodo(kind clientTodoKind, title string, share store.ListShare, caseID i
 
 func shownToClient(todos []clientTodo) []clientTodo {
 	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return todo.hidden })
+}
+
+func waitingForClient(todos []clientTodo) []clientTodo {
+	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return todo.Asked })
 }
 
 func (view shareView) hasUnsentList() bool {

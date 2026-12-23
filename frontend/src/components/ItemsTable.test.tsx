@@ -18,6 +18,11 @@ describe('ItemsTable', () => {
     expect(within(footer).getByText('NT$ 26,000')).toBeInTheDocument()
   })
 
+  it('says which cabinets a line covers', () => {
+    render(<ItemsTable items={[{ ...added, name: '系統櫃 高櫃', listDetail: '主臥衣櫃 寬 240 cm、玄關鞋櫃 寬 120 cm' }]} total={30000} />)
+    expect(screen.getByText('含：主臥衣櫃 寬 240 cm、玄關鞋櫃 寬 120 cm')).toBeInTheDocument()
+  })
+
   it('keeps NT$ and the unit price on one line', () => {
     render(<ItemsTable items={[added]} total={30000} />)
     expect(screen.getByText('1 式 × NT$ 30,000').textContent).toContain('NT$\u00a030,000')

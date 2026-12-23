@@ -10,6 +10,7 @@ import MoneyReading from '../components/MoneyReading.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
+import QuoteBarStatus from '../components/QuoteBarStatus.tsx'
 import QuoteBudget from '../components/QuoteBudget.tsx'
 import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
@@ -19,7 +20,6 @@ import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
-import MissingItemsMention from '../components/MissingItemsMention.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
@@ -36,7 +36,6 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
@@ -47,7 +46,7 @@ import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '.
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
-import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
+import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
@@ -380,28 +379,36 @@ function QuotePage() {
     revealField(milestonePresets.current)
   }
 
+  function unfinishedText(): string {
+    const unpriced = unpricedItems(drafts)
+    const withoutQuantity = itemsWithoutQuantity(drafts)
+    if (unpriced.length + withoutQuantity.length > 0) {
+      return `還有${[unpriced.length > 0 ? ` ${unpriced.length} 項沒填單價` : '', withoutQuantity.length > 0 ? ` ${withoutQuantity.length} 項沒填數量` : ''].filter(Boolean).join('、')}`
+    }
+    return toLineItems(drafts).error || (discount.trim() && (parseMoney(discount) ?? -1) < 0 ? '優惠折讓要是整數元' : '')
+  }
+
   async function applyPreset(caseId: number, preset: SplitPreset) {
     if (settingMilestones) {
       return
     }
     setSettingMilestones(true)
     try {
-      if (dirty && !(await save())) {
+      const unfinished = unfinishedText()
+      if (dirty && !unfinished && !(await save())) {
+        setError((reason) => `${reason.replace(/。$/, '')}。付款分期還沒套用，請再點一次「${preset.label}」。`)
         return
       }
       const current = await api.listPayments(caseId)
-      const base = current.splitBase?.total ?? 0
-      if (base <= 0) {
-        setPayments(current)
-        setError('報價金額還是 0，先填好項目再排分期')
-        return
-      }
-      const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })))
-      setPayments(await api.replacePayments(caseId, splitByPercents(base, tradeSteps.steps)))
+      const unfilled = new Set([...unpricedItems(drafts), ...itemsWithoutQuantity(drafts)].map(({ key }) => key))
+      const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: unfilled.has(draft.key) ? Math.max(draftAmount(draft), 1) : draftAmount(draft) })))
+      setPayments(await api.replacePayments(caseId, splitByPercents(current.splitBase?.total ?? 0, tradeSteps.steps)))
       setMilestonePrompt(false)
       setError('')
       const renamed = tradeSteps.renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(tradeSteps.renamed)}。` : ''
-      setNotice(`已排好付款分期（${preset.label}）。${renamed}期別名稱可按「到帳務修改」改。`)
+      const later = current.splitBase?.basis === 'contract' ? '' : '；填好按「儲存」，各期金額會照比例更新'
+      const waiting = dirty && unfinished ? `${unfinished}，報價還沒儲存${later}。` : ''
+      setNotice(`已排好付款分期（${preset.label}）。${waiting}${renamed}期別名稱可按「到帳務修改」改。`)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -658,15 +665,17 @@ function QuotePage() {
       )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
-        status={notice}
+        status={quote.status === 'draft' ? undefined : notice}
         notice={
           quote.status === 'draft' && (
-            <>
-              <UnpricedNotice entries={unpriced} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
-              {unpriced.length === 0 && <UnpricedNotice missing="數量" entries={withoutQuantity} onJump={(key) => editor.current?.revealItem(key, 'quantity')} />}
-              {unpriced.length + withoutQuantity.length === 0 && <MissingItemsMention missing={missingItems} />}
-              <p className="action-bar__status" role="status">{saveStatusText(saveState, dirty, stashedAt)}</p>
-            </>
+            <QuoteBarStatus
+              unpriced={unpriced}
+              withoutQuantity={withoutQuantity}
+              missing={missingItems}
+              notice={notice}
+              save={{ state: saveState, dirty, stashedAt }}
+              onJump={(key, field) => editor.current?.revealItem(key, field)}
+            />
           )
         }
       >

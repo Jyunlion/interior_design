@@ -35,7 +35,7 @@ function fillReply() {
   fireEvent.click(screen.getByRole('button', { name: '餐廳' }))
   fireEvent.change(screen.getByLabelText('想在哪裡多裝、用來做什麼'), { target: { value: '餐桌下的電磁爐' } })
   fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
-  fireEvent.click(screen.getByRole('button', { name: '確認清單，並送出補充 2 項' }))
+  fireEvent.click(screen.getByRole('button', { name: '照這份做，備註供參考' }))
 }
 
 describe('OutletsView', () => {

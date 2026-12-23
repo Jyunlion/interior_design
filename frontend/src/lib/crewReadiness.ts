@@ -1,5 +1,6 @@
 import type { Case, CaseSummary, CrewAssignment, CrewReadiness, ReadinessGap } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
+import { listNames } from './clientList.ts'
 import { todayInTaipei } from './format.ts'
 import { addDays, formatDay, scheduleAnchor } from './schedule.ts'
 
@@ -137,15 +138,16 @@ function materialText(gap: ReadinessGap, startsOn: string, today: string): strin
   return gap.dueOn > startsOn ? `${item} ${formatDay(gap.dueOn)}才到` : `${item}預計 ${formatDay(gap.dueOn)}到，還沒到`
 }
 
-const listNames = { needs: '需求清單', outlets: '開關插座表', cabinets: '櫃體表' }
-
 function reviewText(name: string, { count = 0 }: ReadinessGap): string {
   return `業主在${name}補充或寫了備註，${count} 項還沒看過`
 }
 
-function listGapText(name: string, { edited, sent }: ReadinessGap): string {
+function listGapText(name: string, { asked, edited, sent }: ReadinessGap): string {
   if (edited) {
     return `${name}有修改還沒傳給業主確認`
+  }
+  if (asked) {
+    return `業主請你修改${name}`
   }
   return sent ? `業主還沒確認${name}` : `${name}還沒傳給業主確認`
 }

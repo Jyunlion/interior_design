@@ -44,7 +44,7 @@ func (a *api) replyShareClientItemSize(w http.ResponseWriter, r *http.Request) {
 }
 
 func itemSizesTodo(sources clientTodoSources) []clientTodo {
-	missing := slices.DeleteFunc(slices.Clone(sources.ClientItems), func(item store.ClientItem) bool { return !item.SizeMissing() })
+	missing := slices.DeleteFunc(slices.Clone(sources.ClientItems), func(item store.ClientItem) bool { return !item.AwaitsClientSize() })
 	if len(missing) == 0 {
 		return nil
 	}

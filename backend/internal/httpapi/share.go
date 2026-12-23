@@ -277,6 +277,9 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/needs-confirm", a.limitShareWrite(a.confirmShareNeeds))
 	mux.HandleFunc("POST /api/share/{token}/outlets-confirm", a.limitShareWrite(a.confirmShareOutlets))
 	mux.HandleFunc("POST /api/share/{token}/cabinets-confirm", a.limitShareWrite(a.confirmShareCabinets))
+	mux.HandleFunc("POST /api/share/{token}/needs-ask-change", a.limitShareWrite(a.askShareNeedsChange))
+	mux.HandleFunc("POST /api/share/{token}/outlets-ask-change", a.limitShareWrite(a.askShareOutletsChange))
+	mux.HandleFunc("POST /api/share/{token}/cabinets-ask-change", a.limitShareWrite(a.askShareCabinetsChange))
 	mux.HandleFunc("POST /api/share/{token}/selections/{id}/take-back", a.limitShareWrite(a.takeBackShareSelection))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
@@ -727,6 +730,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OutletsToReview = 0
 	summary.OutletRemindsDue = 0
 	summary.CabinetsToReview = 0
+	summary.ListsAsked = nil
 	summary.CabinetRemindsDue = 0
 	summary.SizesToReview = 0
 	summary.CrewPricesBack = 0

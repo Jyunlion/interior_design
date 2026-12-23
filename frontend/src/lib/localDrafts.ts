@@ -255,7 +255,7 @@ export function clearLocalMeasurements(caseId: number): void {
   clear(measurementKey(caseId))
 }
 
-export type LocalListReply<A> = { notes: Record<string, string>; added: A[]; draft: A }
+export type LocalListReply<A> = { notes: Record<string, string>; added: A[]; draft: A; message?: string }
 
 function listReplyKey(kind: string, token: string): string {
   return `${kind}Reply:${token}`

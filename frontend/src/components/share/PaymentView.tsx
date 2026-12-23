@@ -4,7 +4,7 @@ import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
-import NextStep from './NextStep.tsx'
+import NextStep, { SkipForNow } from './NextStep.tsx'
 import OtherDue from './OtherDue.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
@@ -99,7 +99,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
-      {(reported || payment.status === 'paid') && <NextStep />}
+      {reported || payment.status === 'paid' ? <NextStep /> : canReport && <SkipForNow />}
       {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
       {installments && <InstallmentSchedule plan={installments} showSummary={false} title={payment.kind === 'design' ? '設計費分期' : '工程款分期'} />}
     </section>

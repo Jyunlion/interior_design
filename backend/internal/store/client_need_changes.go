@@ -153,10 +153,21 @@ func (s *Store) RecordNeedsReminder(ctx context.Context, caseID int64) (NeedList
 }
 
 func (s *Store) ConfirmNeeds(ctx context.Context, caseID int64, by Requester, reply NeedsReply) error {
-	add := func(tx *Tx, state *clientListState[Need, NeedLine], now string) (int, error) {
+	return needList.confirm(ctx, s, caseID, by, reply.listReply(), reply.additions(ctx, caseID))
+}
+
+func (s *Store) AskNeedsChange(ctx context.Context, caseID int64, by Requester, message string, reply NeedsReply) error {
+	return needList.askChange(ctx, s, caseID, by, message, reply.listReply(), reply.additions(ctx, caseID))
+}
+
+func (reply NeedsReply) listReply() listReply {
+	return listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}
+}
+
+func (reply NeedsReply) additions(ctx context.Context, caseID int64) listAdditions[Need, NeedLine] {
+	return func(tx *Tx, state *clientListState[Need, NeedLine], now string) (int, error) {
 		return addRequestedNeeds(ctx, tx, caseID, state, reply.Added, now)
 	}
-	return needList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, add)
 }
 
 func addRequestedNeeds(ctx context.Context, tx *Tx, caseID int64, state *clientListState[Need, NeedLine], additions []NeedAddition, now string) (int, error) {

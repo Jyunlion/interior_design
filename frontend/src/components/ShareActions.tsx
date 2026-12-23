@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { revealPanel } from '../lib/reveal.ts'
+import { wholeAmounts } from '../lib/format.ts'
 import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
 
 type Props = {
@@ -13,11 +14,12 @@ type Props = {
   extra?: ReactNode
   after?: ReactNode
   lineLabel?: string
+  lineTone?: 'primary' | 'secondary' | 'elsewhere'
   reveal?: boolean
   onClose?: () => void
 }
 
-function ShareActions({ token, link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', reveal = false, onClose }: Props) {
+function ShareActions({ token, link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', lineTone = 'primary', reveal = false, onClose }: Props) {
   const [copiedMessage, setCopiedMessage] = useState('')
   const panel = useRef<HTMLDivElement>(null)
   const url = link ?? (token ? shareUrl(token) : '')
@@ -40,12 +42,14 @@ function ShareActions({ token, link, message, title = '連結已產生，傳給�
   }
 
   return (
-    <div ref={panel} className="share-actions">
+    <div ref={panel} className={`share-actions${lineTone === 'primary' ? '' : ' share-actions--quiet'}`}>
       <p className="share-actions__title">{title}</p>
       {extra}
-      <a className="button button--line button--block" href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={onShared}>
-        {lineLabel}
-      </a>
+      {lineTone !== 'elsewhere' && (
+        <a className={`button ${lineTone === 'primary' ? 'button--line' : 'button--secondary'} button--block share-actions__line`} href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={onShared}>
+          {wholeAmounts(lineLabel)}
+        </a>
+      )}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary button--small" onClick={handleCopy}>
           {copied ? '已複製' : '複製文字'}
