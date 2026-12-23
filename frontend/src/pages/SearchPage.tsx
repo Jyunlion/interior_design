@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
@@ -98,13 +98,19 @@ function SearchPage() {
   const latest = useRef('')
   const trimmed = query.trim()
 
+  const rememberQuery = useEffectEvent((searched: string) => {
+    if (searchParams.get('q') !== searched) {
+      setSearchParams({ q: searched }, { replace: true })
+    }
+  })
+
   useEffect(() => {
     latest.current = trimmed
     if (!trimmed) {
       return
     }
     const timer = window.setTimeout(() => {
-      setSearchParams({ q: trimmed }, { replace: true })
+      rememberQuery(trimmed)
       api
         .search(trimmed)
         .then((found) => {
@@ -119,7 +125,7 @@ function SearchPage() {
         })
     }, searchDelayMs)
     return () => window.clearTimeout(timer)
-  }, [trimmed, setSearchParams])
+  }, [trimmed])
 
   const loading = trimmed !== '' && answer?.query !== trimmed
   const results = trimmed ? answer?.results ?? null : null
