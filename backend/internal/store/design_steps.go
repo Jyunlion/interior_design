@@ -123,7 +123,7 @@ const designStepOrder = ` ORDER BY ds.case_id, ds.due_on, ds.id`
 
 func constructionStarted(caseTable string) string {
 	return strings.ReplaceAll(`(@.accepted_at IS NOT NULL
-		OR EXISTS (SELECT 1 FROM crew_assignments ka WHERE ka.case_id = @.id AND (ka.done_at IS NOT NULL OR ka.starts_on <= ?))
+		OR EXISTS (SELECT 1 FROM crew_assignments ka WHERE ka.case_id = @.id AND ka.done_at IS NOT NULL)
 		OR (@.start_on <> '' AND @.start_on <= ? AND EXISTS (SELECT 1 FROM quotes sq WHERE sq.case_id = @.id AND sq.status = '`+string(QuoteConfirmed)+`')))`, "@", caseTable)
 }
 
@@ -243,8 +243,9 @@ type designFacts struct {
 func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, error) {
 	var facts designFacts
 	today := s.today()
+	var entryDays string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT `+constructionStarted("c")+`, c.accepted_at IS NOT NULL,
+		`SELECT `+constructionStarted("c")+`, COALESCE((SELECT CAST(json_agg(`+crewEntryDayOf("ka")+`) AS TEXT) FROM crew_assignments ka WHERE ka.case_id = c.id AND ka.starts_on <= ?), '[]'), c.accepted_at IS NOT NULL,
 		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status IN (?, ?)),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status = ? AND p.version > 1
@@ -253,8 +254,16 @@ func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, err
 		   COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ?)
 		 FROM cases c WHERE c.id = ?`,
 		today, today, ProposalSent, ProposalConfirmed, ProposalConfirmed, QuoteConfirmed, today, today, caseID).
-		Scan(&facts.started, &facts.accepted, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
-	return facts, notFoundIfNoRows(err)
+		Scan(&facts.started, &entryDays, &facts.accepted, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
+	if err != nil {
+		return facts, notFoundIfNoRows(err)
+	}
+	var entered []crewEntryDay
+	if err := json.Unmarshal([]byte(entryDays), &entered); err != nil {
+		return facts, fmt.Errorf("decode crew entry days: %w", err)
+	}
+	facts.started = facts.started || slices.ContainsFunc(entered, func(day crewEntryDay) bool { return string(day) <= today })
+	return facts, nil
 }
 
 func (facts designFacts) proof(kind domain.DesignStepKind) DesignStepProof {

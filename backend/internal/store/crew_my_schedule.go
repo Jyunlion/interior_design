@@ -170,9 +170,11 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
-		visit.DateChange = dates.pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done)
-		visit.OffDays = calendar.offDays(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
-		visit.ScheduleOffDays = calendar.offDays(visit.StartsOn, visit.EndsOn, sundayWork)
+		workCalendar := calendar.workCalendar()
+		visit.StartsOn = workCalendar.CrewEntersOn(visit.StartsOn, visit.EndsOn, sundayWork)
+		visit.DateChange = dates.shownBy(workCalendar, sundayWork).pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done)
+		visit.OffDays = workCalendar.CrewOffDaysBetween(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
+		visit.ScheduleOffDays = workCalendar.CrewOffDaysBetween(visit.StartsOn, visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
 			visit.Labor = &labor
 		}

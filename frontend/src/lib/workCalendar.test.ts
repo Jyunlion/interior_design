@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkCalendar } from '../api/types.ts'
-import { addWorkingDays, endAfterWorkingDays, nextWorkingDay, offDaysBetween, offDaysText, offReason, shiftLater, workingDaysBetween } from './workCalendar.ts'
+import { addWorkingDays, endAfterWorkingDays, nextWorkingDay, offDaysBetween, offDaysText, offReason, shiftedEntryText, shiftLater, workingDaysBetween } from './workCalendar.ts'
 
 const calendar: WorkCalendar = {
   offWeekdays: [0],
@@ -11,6 +11,13 @@ const calendar: WorkCalendar = {
 }
 
 describe('workCalendar', () => {
+  it('says which day everyone will see when the crew cannot enter on the chosen day', () => {
+    expect(shiftedEntryText(calendar, '2026-12-27', '2026-12-30', false)).toBe('12/27（日）不能施工，師傅和業主看到的進場日會是 12/28（一）。')
+    expect(shiftedEntryText(calendar, '2026-12-27', '2026-12-30', true)).toBe('')
+    expect(shiftedEntryText(calendar, '2026-12-28', '2026-12-30', false)).toBe('')
+    expect(shiftedEntryText(calendar, '2026-12-27', '', false)).toBe('')
+  })
+
   it('moves a start date off non-working days to the next working day', () => {
     expect(nextWorkingDay(calendar, '2026-12-21')).toBe('2026-12-21')
     expect(nextWorkingDay(calendar, '2026-12-20')).toBe('2026-12-21')

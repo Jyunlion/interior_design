@@ -103,19 +103,12 @@ func resumeCase(noticeEndsOn string, linked StopNoticeCase) (StopNoticeResumeCas
 		}
 		entry.Crews = append(entry.Crews, StopNoticeResumeCrew{
 			AssignmentID: crew.AssignmentID, Trade: crew.Trade, CrewName: crew.CrewName,
-			EntersOn: crewEntersOn(calendar, max(crew.StartsOn, earliest), crew.EndsOn, crew.sundayWork),
+			EntersOn: calendar.CrewEntersOn(max(crew.StartsOn, earliest), crew.EndsOn, crew.sundayWork),
 			StartsOn: crew.StartsOn, EndsOn: crew.EndsOn, ConfirmedAt: crew.ConfirmedAt,
 		})
 	}
 	slices.SortStableFunc(entry.Crews, func(a, b StopNoticeResumeCrew) int { return cmp.Compare(a.EntersOn, b.EntersOn) })
 	return entry, true
-}
-
-func crewEntersOn(calendar domain.WorkCalendar, from, until string, sundayWork bool) string {
-	if day, ok := calendar.FirstCrewWorkingDay(from, until, sundayWork); ok {
-		return day
-	}
-	return from
 }
 
 func nextDay(isoDate string) string {

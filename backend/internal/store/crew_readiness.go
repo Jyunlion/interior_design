@@ -79,14 +79,14 @@ type upcomingWork struct {
 }
 
 type upcomingWorkCrew struct {
-	ID         int64  `json:"id"`
-	Trade      string `json:"trade"`
-	CrewName   string `json:"crewName"`
-	StartsOn   string `json:"startsOn"`
-	EndsOn     string `json:"endsOn"`
-	Confirmed  bool   `json:"confirmed"`
-	ReworkOpen bool   `json:"reworkOpen"`
-	Linked     bool   `json:"linked"`
+	ID         int64        `json:"id"`
+	Trade      string       `json:"trade"`
+	CrewName   string       `json:"crewName"`
+	StartsOn   crewEntryDay `json:"startsOn"`
+	EndsOn     string       `json:"endsOn"`
+	Confirmed  bool         `json:"confirmed"`
+	ReworkOpen bool         `json:"reworkOpen"`
+	Linked     bool         `json:"linked"`
 }
 
 type upcomingSelection struct {
@@ -127,8 +127,8 @@ type photosWaiting struct {
 
 var upcomingWorkColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM crew_assignments ka
-		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.starts_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
-		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ka.starts_on, 'endsOn', ka.ends_on,
+		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
+		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on,
 				'confirmed', ka.confirmed_at IS NOT NULL, 'reworkOpen', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
 				ORDER BY ka.starts_on, ka.ends_on, ka.id)
@@ -212,7 +212,7 @@ func startingBy(readiness []CrewReadiness, until string) []CrewReadiness {
 func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDrawingStatus, today, until string) []CrewReadiness {
 	readiness := []CrewReadiness{}
 	for _, crew := range work.Crews {
-		if crew.ReworkOpen || crew.StartsOn < today || crew.StartsOn > until {
+		if startsOn := string(crew.StartsOn); crew.ReworkOpen || startsOn < today || startsOn > until {
 			continue
 		}
 		gaps := []ReadinessGap{}
@@ -229,7 +229,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 			gaps = append(gaps, ReadinessGap{Kind: GapCrew, Sent: crew.Linked})
 		}
 		if len(gaps) > 0 {
-			readiness = append(readiness, CrewReadiness{AssignmentID: crew.ID, Trade: crew.Trade, CrewName: crew.CrewName, StartsOn: crew.StartsOn, Gaps: gaps})
+			readiness = append(readiness, CrewReadiness{AssignmentID: crew.ID, Trade: crew.Trade, CrewName: crew.CrewName, StartsOn: string(crew.StartsOn), Gaps: gaps})
 		}
 	}
 	return readiness
@@ -271,7 +271,7 @@ func listGaps(kind ReadinessGapKind, waiting *upcomingList, needed bool) []Readi
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, order := range orders {
-		if domain.SameTrade(order.Trade, crew.Trade) && materialMayMissCrew(order.ExpectedOn, crew.StartsOn, today) {
+		if domain.SameTrade(order.Trade, crew.Trade) && materialMayMissCrew(order.ExpectedOn, string(crew.StartsOn), today) {
 			gaps = append(gaps, ReadinessGap{Kind: GapMaterial, ID: order.ID, Names: []string{order.Item}, DueOn: order.ExpectedOn})
 		}
 	}
@@ -331,7 +331,7 @@ func (missing photosWaiting) dueBefore(crewID int64, trade, startsOn, today stri
 func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, missing := range waiting {
-		if missing.dueBefore(crew.ID, crew.Trade, crew.StartsOn, today) {
+		if missing.dueBefore(crew.ID, crew.Trade, string(crew.StartsOn), today) {
 			gaps = append(gaps, ReadinessGap{Kind: GapPhotos, ID: missing.AssignmentID, Trade: missing.Trade, Names: missing.Names})
 		}
 	}
@@ -341,7 +341,7 @@ func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []R
 func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, issue := range issues {
-		if issue.StartsOn <= crew.StartsOn {
+		if issue.StartsOn <= string(crew.StartsOn) {
 			gaps = append(gaps, ReadinessGap{Kind: GapIssue, ID: issue.ID, Trade: issue.Trade, Names: []string{issue.Description}})
 		}
 	}

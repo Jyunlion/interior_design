@@ -214,3 +214,23 @@ func TestFirstCrewWorkingDayHonoursSundayWorkAndRange(t *testing.T) {
 		}
 	}
 }
+
+func TestCrewEntersOnTheFirstDayWorkIsAllowed(t *testing.T) {
+	calendar := NewWorkCalendar([]int{int(time.Sunday)}, false, []string{"2026-12-28"})
+	cases := []struct {
+		name, startsOn, endsOn string
+		sundayWork             bool
+		want                   string
+	}{
+		{"a working day stays", "2026-12-23", "2026-12-24", false, "2026-12-23"},
+		{"a Sunday and an off date are skipped", "2026-12-27", "2026-12-30", false, "2026-12-29"},
+		{"Sunday work agreed", "2026-12-27", "2026-12-30", true, "2026-12-27"},
+		{"a national holiday is skipped", "2026-12-25", "2026-12-26", false, "2026-12-26"},
+		{"no working day at all keeps the planned start", "2026-12-27", "2026-12-28", false, "2026-12-27"},
+	}
+	for _, tt := range cases {
+		if got := calendar.CrewEntersOn(tt.startsOn, tt.endsOn, tt.sundayWork); got != tt.want {
+			t.Errorf("%s: got %s, want %s", tt.name, got, tt.want)
+		}
+	}
+}

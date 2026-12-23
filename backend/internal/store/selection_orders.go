@@ -121,7 +121,7 @@ const awaitingCrews = ` AND c.accepted_at IS NULL AND NOT ` + selectionCrewSuppl
 const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'spec', m.spec, 'trade', m.trade,
 			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m)`
 
-const orderingWorkQuery = `WITH open_orders AS (
+var orderingWorkQuery = `WITH open_orders AS (
 	SELECT mo.id, mo.case_id, mo.item, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
 ), unordered AS (
@@ -139,7 +139,7 @@ const orderingWorkQuery = `WITH open_orders AS (
 			ORDER BY oo.expected_on = '', oo.expected_on, oo.id) FROM open_orders oo),
 		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade, 'leadDays', u.lead_days,
 			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item) ORDER BY u.id) FROM unordered u),
-		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ka.starts_on))
+		'starts', (SELECT json_agg(json_build_object('caseId', ka.case_id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `))
 			FROM crew_assignments ka WHERE ka.done_at IS NULL AND ka.case_id IN (SELECT case_id FROM unordered UNION SELECT case_id FROM open_orders)),
 		'materials', CASE WHEN EXISTS (SELECT 1 FROM unordered) THEN ` + libraryLeadTimes + ` END) AS TEXT)`
 

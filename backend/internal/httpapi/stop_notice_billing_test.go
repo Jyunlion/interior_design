@@ -37,7 +37,7 @@ func TestStopNoticeListsInstallmentsBillableBeforeTheBreak(t *testing.T) {
 	tc.setMilestones(other, 500000)
 
 	lunar := tc.stopNotice(store.StopNoticeInput{Title: "春節停工公告", StartsOn: "2027-02-05", EndsOn: "2027-02-14", CaseIDs: []int64{applied}})
-	want := []string{"1:300000:true:2026-12-01", "2:300000:false:2027-01-10", "3:300000:false:2027-01-20"}
+	want := []string{"1:300000:true:2026-12-01", "2:300000:false:2027-01-11", "3:300000:false:2027-01-20"}
 	if got := billingSummary(lunar.Billing); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("pre-break billing = %v, want %v", got, want)
 	}
@@ -46,7 +46,7 @@ func TestStopNoticeListsInstallmentsBillableBeforeTheBreak(t *testing.T) {
 	}
 
 	early := tc.stopNotice(store.StopNoticeInput{StartsOn: "2027-01-15", EndsOn: "2027-01-18", CaseIDs: []int64{applied, other}})
-	if got := billingSummary(early.Billing); len(got) != 3 || got[1] != "2:300000:false:2027-01-10" || early.Billing[2].CaseID != other {
+	if got := billingSummary(early.Billing); len(got) != 3 || got[1] != "2:300000:false:2027-01-11" || early.Billing[2].CaseID != other {
 		t.Fatalf("early notice billing = %v / %+v", got, early.Billing)
 	}
 	current := tc.stopNotice(store.StopNoticeInput{StartsOn: "2026-11-30", EndsOn: "2026-12-02", CaseIDs: []int64{applied}})
@@ -59,7 +59,7 @@ func TestStopNoticeListsInstallmentsBillableBeforeTheBreak(t *testing.T) {
 	tc.do(http.MethodGet, "/api/stop-notices", nil, http.StatusOK, &listed)
 	for _, notice := range listed {
 		if notice.ID == lunar.ID {
-			if got := billingSummary(notice.Billing); len(got) != 2 || got[0] != "2:300000:false:2027-01-10" {
+			if got := billingSummary(notice.Billing); len(got) != 2 || got[0] != "2:300000:false:2027-01-11" {
 				t.Fatalf("requested installment should leave the list: %v", got)
 			}
 		}

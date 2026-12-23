@@ -170,3 +170,10 @@ func (c WorkCalendar) FirstCrewWorkingDay(from, until string, sundayWork bool) (
 	}
 	return "", false
 }
+
+func (c WorkCalendar) CrewEntersOn(startsOn, endsOn string, sundayWork bool) string {
+	if day, ok := c.FirstCrewWorkingDay(startsOn, endsOn, sundayWork); ok {
+		return day
+	}
+	return startsOn
+}

@@ -42,6 +42,9 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 	reported := 0
 	nextStart := ""
 	for _, assignment := range assignments {
+		if assignment.DoneAt == nil && !assignment.HasWorkingDay() {
+			continue
+		}
 		if assignment.DoneAt != nil {
 			reported++
 			if assignment.DoneConfirmedAt == nil && !slices.Contains(stage.Checking, assignment.Trade) {
@@ -65,7 +68,7 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 		return stage
 	}
 	if reported == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
-		stage.Phase, stage.FirstEntryOn = stageNotStarted, earliestStart(assignments)
+		stage.Phase, stage.FirstEntryOn = stageNotStarted, nextStart
 		if c.StartOn > today {
 			stage.StartsOn = c.StartOn
 		}

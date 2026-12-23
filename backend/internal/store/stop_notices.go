@@ -373,14 +373,14 @@ func (s *Store) stopNoticeCases(ctx context.Context) (map[int64][]StopNoticeCase
 func (s *Store) stopNoticeCrews(ctx context.Context) (byCase[StopNoticeCrew], error) {
 	crews := byCase[StopNoticeCrew]{}
 	err := eachRow(ctx, s.db, "stop notice crews",
-		`SELECT a.case_id, a.id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.confirmed_at, a.sunday_work FROM crew_assignments a
+		`SELECT a.case_id, a.id, a.trade, a.crew_name, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.confirmed_at, a.sunday_work FROM crew_assignments a
 		 WHERE a.done_at IS NULL AND a.ends_on >= ? AND a.case_id IN (SELECT case_id FROM stop_notice_cases)
 		 ORDER BY a.case_id, a.starts_on, a.id`, []any{s.taipeiToday()},
 		func(row rowScanner) error {
 			var caseID int64
 			var crew StopNoticeCrew
 			var confirmedAt sql.NullString
-			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, &crew.StartsOn, &crew.EndsOn, &confirmedAt, &crew.sundayWork); err != nil {
+			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, scanEntryDay(&crew.StartsOn), &crew.EndsOn, &confirmedAt, &crew.sundayWork); err != nil {
 				return err
 			}
 			crew.ConfirmedAt = parseTime(confirmedAt)

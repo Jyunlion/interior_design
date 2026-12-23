@@ -64,6 +64,7 @@ type CrewAssignment struct {
 	CrewDoneReview
 	CrewAssignmentInput
 
+	plannedStartsOn string
 	handoffNote     string
 	handoffHiddenAt *time.Time
 	rework          crewReworkScan
@@ -163,7 +164,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
 	err := row.Scan(append(targets, &openPunchTrades, &photoItems, &photosWaiting)...)
-	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
+	workCalendar := calendar.workCalendar()
+	a.plannedStartsOn, a.StartsOn = a.StartsOn, workCalendar.CrewEntersOn(a.StartsOn, a.EndsOn, a.SundayWork)
+	a.OffDays = workCalendar.CrewOffDaysBetween(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)
 	a.DayRate = nullableID(dayRate)
 	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount, payAckedPerDay)
@@ -187,7 +190,7 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
-	a.DateChange = dates.pendingFrom(CrewDates{StartsOn: a.StartsOn, EndsOn: a.EndsOn}, a.ConfirmedAt != nil || a.DoneAt != nil)
+	a.DateChange = dates.shownBy(workCalendar, a.SundayWork).pendingFrom(CrewDates{StartsOn: a.StartsOn, EndsOn: a.EndsOn}, a.ConfirmedAt != nil || a.DoneAt != nil)
 	a.DatesSeenAt = dates.seen()
 	if requestedAt := parseTime(rescheduleAt); requestedAt != nil {
 		reschedule.RequestedAt = *requestedAt
@@ -199,6 +202,10 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	a.DoneConfirmedAt = parseTime(doneConfirmedAt)
 	a.setRework(nil)
 	return a, err
+}
+
+func (a CrewAssignment) HasWorkingDay() bool {
+	return len(a.OffDays) == 0 || a.OffDays[0].Date > a.StartsOn
 }
 
 func (a *CrewAssignment) setHandoffPhotos(photoIDs []int64) {
@@ -347,6 +354,9 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
+		if err := s.keepShownStart(ctx, tx, id, input.StartsOn); err != nil {
+			return err
+		}
 		if input, err = s.startOverForReplacedCrew(ctx, tx, id, input); err != nil {
 			return err
 		}

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type CrewDates struct {
@@ -35,6 +37,13 @@ func (scan *crewDateChangeScan) seen() *time.Time {
 	return parseTime(scan.seenAt)
 }
 
+func (scan crewDateChangeScan) shownBy(calendar domain.WorkCalendar, sundayWork bool) *crewDateChangeScan {
+	if scan.known.StartsOn != "" {
+		scan.known.StartsOn = calendar.CrewEntersOn(scan.known.StartsOn, scan.known.EndsOn, sundayWork)
+	}
+	return &scan
+}
+
 func (scan *crewDateChangeScan) pendingFrom(current CrewDates, settled bool) *CrewDates {
 	if settled || !scan.changedAt.Valid || scan.known.StartsOn == "" {
 		return nil
@@ -44,6 +53,23 @@ func (scan *crewDateChangeScan) pendingFrom(current CrewDates, settled bool) *Cr
 	}
 	known := scan.known
 	return &known
+}
+
+func (s *Store) keepShownStart(ctx context.Context, tx *Tx, id int64, startsOn string) error {
+	var shown string
+	err := tx.QueryRowContext(ctx, `SELECT CAST(`+crewEntryDayOf("a")+` AS TEXT) FROM crew_assignments a WHERE a.id = ?`, id).Scan(scanEntryDay(&shown))
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if shown != startsOn {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE crew_assignments SET starts_on = ?, known_starts_on = CASE WHEN known_starts_on = starts_on THEN ? ELSE known_starts_on END WHERE id = ? AND starts_on <> ?`,
+		shown, shown, id, shown); err != nil {
+		return fmt.Errorf("keep shown crew start: %w", err)
+	}
+	return nil
 }
 
 func moveCrewDates(ctx context.Context, tx *Tx, id int64, to CrewDates, now string) error {

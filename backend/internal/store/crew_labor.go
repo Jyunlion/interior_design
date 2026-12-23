@@ -130,7 +130,7 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	if input.WorkOn < assignment.StartsOn {
+	if input.WorkOn < assignment.plannedStartsOn {
 		return CrewAssignment{}, fmt.Errorf("%w: work date is before the start date", ErrInvalid)
 	}
 	now := s.timestamp()

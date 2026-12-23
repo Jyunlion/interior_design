@@ -75,11 +75,11 @@ func TestConfirmedSelectionsAreListedForOrderingWithVendorAndLatestDay(t *testin
 	if got := selectionIDsOf(listed); !slices.Equal(got, []int64{tile.ID, sill.ID, lamp.ID}) || slices.Contains(got, waiting.ID) {
 		t.Fatalf("order = %v", got)
 	}
-	want := store.SelectionToOrder{SelectionID: tile.ID, Location: "客浴", Item: "地磚", Spec: "霧面灰磚 冠軍 60×60", Trade: "泥作", Vendor: "大同建材", LeadDays: 14, CrewStartsOn: "2027-01-10", OrderBy: "2026-12-27"}
+	want := store.SelectionToOrder{SelectionID: tile.ID, Location: "客浴", Item: "地磚", Spec: "霧面灰磚 冠軍 60×60", Trade: "泥作", Vendor: "大同建材", LeadDays: 14, CrewStartsOn: "2027-01-11", OrderBy: "2026-12-28"}
 	if listed[0] != want {
 		t.Fatalf("tile = %+v, want %+v", listed[0], want)
 	}
-	if !listed[1].PriceUnsigned || listed[1].OrderBy != "" || listed[1].CrewStartsOn != "2027-01-10" || listed[2].PriceUnsigned || listed[2].CrewStartsOn != "" {
+	if !listed[1].PriceUnsigned || listed[1].OrderBy != "" || listed[1].CrewStartsOn != "2027-01-11" || listed[2].PriceUnsigned || listed[2].CrewStartsOn != "" {
 		t.Fatalf("others = %+v", listed[1:])
 	}
 
@@ -95,7 +95,7 @@ func TestConfirmedSelectionsAreListedForOrderingWithVendorAndLatestDay(t *testin
 	if material.LeadDays != 10 || material.Vendor != "大同建材" || len(sc.listMaterials()) != 2 {
 		t.Fatalf("updated material = %+v", material)
 	}
-	if listed = sc.selectionOrders().ToOrder; listed[0].SelectionID != sill.ID || listed[0].OrderBy != "2026-12-21" || listed[1].OrderBy != "2026-12-31" {
+	if listed = sc.selectionOrders().ToOrder; listed[0].SelectionID != sill.ID || listed[0].OrderBy != "2026-12-22" || listed[1].OrderBy != "2027-01-01" {
 		t.Fatalf("after filling lead days = %+v", listed)
 	}
 }

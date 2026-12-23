@@ -86,10 +86,11 @@ type crewContentScan struct {
 
 type crewWithUnseenContent struct {
 	UnseenCrewChange
-	EndsOn string      `json:"endsOn"`
-	Rework bool        `json:"rework"`
-	Shown  CrewContent `json:"shown"`
-	Now    CrewContent `json:"now"`
+	EntersOn crewEntryDay `json:"entersOn"`
+	EndsOn   string       `json:"endsOn"`
+	Rework   bool         `json:"rework"`
+	Shown    CrewContent  `json:"shown"`
+	Now      CrewContent  `json:"now"`
 }
 
 const (
@@ -135,7 +136,7 @@ var (
 
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
-		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'startsOn', a.starts_on, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
+		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
 			'shown', v.shown::json, 'now', content.now::json) ORDER BY a.starts_on, a.id)
 		FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
@@ -313,6 +314,7 @@ func unseenCrewChanges(raw sql.NullString, today string) ([]UnseenCrewChange, er
 	}
 	unseen := []UnseenCrewChange{}
 	for _, crew := range crews {
+		crew.StartsOn = string(crew.EntersOn)
 		change := crew.Shown.changeTo(crew.Now, crew.Trade)
 		if change == nil || !crewNeedsReminder(crew.StartsOn, crew.EndsOn, crew.Rework, today) {
 			continue

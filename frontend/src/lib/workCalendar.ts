@@ -110,6 +110,12 @@ export function rangeOffDaysText(calendar: WorkCalendar | undefined, startsOn: s
   return days.length > 0 ? `這段期間有不能施工的日子：${offDaysText(days)}` : ''
 }
 
+export function shiftedEntryText(calendar: WorkCalendar | undefined, startsOn: string, endsOn: string, sundayWork: boolean): string {
+  const works = (day: string) => !offReason(calendar, day) || (sundayWork && offReason(calendar, day) === '週日')
+  const first = datesBetween(startsOn, endsOn || startsOn).find(works)
+  return first && first !== startsOn ? `${formatDay(startsOn)}不能施工，師傅和業主看到的進場日會是 ${formatDay(first)}。` : ''
+}
+
 export function workingDaysHint(calendar: WorkCalendar | undefined, startsOn: string, endsOn: string): string {
   if (!calendar || !startsOn || !endsOn || endsOn < startsOn) {
     return ''

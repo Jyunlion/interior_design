@@ -101,20 +101,20 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 	return input, nil
 }
 
-const materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
-	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT) FROM crew_assignments ka
+var materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
+	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `)) AS TEXT) FROM crew_assignments ka
 		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
 	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0),
 	mo.selection_id, `
 
-const (
+var (
 	materialOrderColumns                   = materialOrderOwnColumns + orderedPlaceColumn
 	materialOrderColumnsWithoutClientState = materialOrderOwnColumns + `''`
 )
 
 type openCrewStart struct {
-	Trade    string `json:"trade"`
-	StartsOn string `json:"startsOn"`
+	Trade    string       `json:"trade"`
+	StartsOn crewEntryDay `json:"startsOn"`
 }
 
 func firstCrewStartFor(trade, rawStarts string) (string, error) {
@@ -131,8 +131,8 @@ func firstCrewStartFor(trade, rawStarts string) (string, error) {
 func firstStartOf(starts []openCrewStart, trade string) string {
 	first := ""
 	for _, start := range starts {
-		if domain.SameTrade(start.Trade, trade) && (first == "" || start.StartsOn < first) {
-			first = start.StartsOn
+		if domain.SameTrade(start.Trade, trade) && (first == "" || string(start.StartsOn) < first) {
+			first = string(start.StartsOn)
 		}
 	}
 	return first
