@@ -151,10 +151,64 @@ describe('PhotoUploader', () => {
     render(<Harness onPending={(n) => pending.push(n)} />)
     choosePhoto()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 site.jpg' }))
     await flush()
-    expect(screen.queryByLabelText(/site\.jpg/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('figure', { name: /site\.jpg/ })).not.toBeInTheDocument()
     expect(pending.at(-1)).toBe(0)
+  })
+
+  it('puts a removed photo back in its place, tells what was removed and gives the focus back', () => {
+    const Two = () => {
+      const [ids, setIds] = useState([3, 4])
+      return (
+        <>
+          <PhotoUploader caseId={7} photoIds={ids} onChange={setIds} />
+          <output data-testid="ids">{ids.join(',')}</output>
+        </>
+      )
+    }
+    render(<Two />)
+    const remove = screen.getByRole('button', { name: '移除照片 1' })
+    remove.focus()
+    fireEvent.click(remove)
+    expect(screen.getByTestId('ids')).toHaveTextContent(/^4$/)
+    const undo = screen.getByRole('button', { name: '復原「照片 1」' })
+    expect(undo).toHaveFocus()
+    expect(undo).toHaveAccessibleDescription('已刪除「照片 1」')
+    expect(undo.closest('[role="status"]')).toHaveTextContent('已刪除「照片 1」')
+    fireEvent.click(undo)
+    expect(screen.getByTestId('ids')).toHaveTextContent(/^3,4$/)
+    expect(screen.getByRole('button', { name: '移除照片 1' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /復原/ })).toBeNull()
+  })
+
+  it('offers no undo once another photo is chosen or the group is full', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+    const view = render(<PhotoUploader caseId={7} photoIds={[3, 4]} onChange={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 2' }))
+    view.rerender(<PhotoUploader caseId={7} photoIds={[3, 5]} onChange={() => undefined} full />)
+    expect(screen.queryByRole('button', { name: /復原/ })).toBeNull()
+    view.rerender(<PhotoUploader caseId={7} photoIds={[3]} onChange={() => undefined} />)
+    expect(screen.getByRole('button', { name: '復原「照片 2」' })).toBeInTheDocument()
+    choosePhoto()
+    expect(screen.queryByRole('button', { name: /復原/ })).toBeNull()
+  })
+
+  it('uploads a removed waiting photo again after an undo', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(413, { error: 'too_large', message: '照片太大' }))
+      .mockResolvedValueOnce(jsonResponse(201, { id: 9 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness onPending={(n) => pending.push(n)} />)
+    choosePhoto()
+    await flush()
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 site.jpg' }))
+    expect(pending.at(-1)).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: '復原「照片 site.jpg」' }))
+    await flush()
+    expect(screen.getByTestId('ids')).toHaveTextContent('9')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('waits while offline and uploads once the connection returns', async () => {
@@ -268,9 +322,12 @@ describe('PhotoUploader with a persist key', () => {
     render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
     choosePhoto()
     await waitFor(() => expect(screen.getByText(/已暫存在這支手機/)).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 site.jpg' }))
     await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
-    expect(screen.queryByLabelText(/site\.jpg/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('figure', { name: /site\.jpg/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原「照片 site.jpg」' }))
+    await waitFor(async () => expect((await loadPendingPhotos('siteLog:7')).map((p) => p.name)).toEqual(['site.jpg']))
+    expect(await screen.findByRole('figure', { name: /site\.jpg/ })).toBeInTheDocument()
   })
 
   it('does not keep photos without a persist key', async () => {

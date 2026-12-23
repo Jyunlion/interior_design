@@ -82,8 +82,28 @@ describe('ProposalPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '客廳的更多動作' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '刪除這個區塊' }))
     expect(screen.queryByRole('region', { name: '客廳' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '復原' }))
+    fireEvent.click(screen.getByRole('button', { name: '復原「客廳」' }))
     expect(screen.getByRole('region', { name: '客廳' })).toBeInTheDocument()
+  })
+
+  it('brings a removed colour and photo back with what was written on them', async () => {
+    const [option] = draft.options
+    const colors = [{ name: '米白', hex: '#f3ece0' }, { name: '胡桃', hex: '#5d4432' }]
+    serve({ ...draft, options: [{ ...option, sections: [{ ...option.sections[0], colors, items: [{ ...option.sections[0].items[0], title: '布沙發', spec: '亞麻' }] }] }] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '移除配色 米白' }))
+    expect(screen.queryByRole('button', { name: '移除配色 米白' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '復原「米白」' }))
+    expect(within(screen.getByRole('list', { name: '客廳配色' })).getAllByRole('button').map((color) => color.getAttribute('aria-label'))).toEqual(['移除配色 米白', '移除配色 胡桃'])
+    expect(screen.getByRole('button', { name: '移除配色 米白' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: '客廳照片 1：布沙發' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除照片' }))
+    expect(screen.queryByRole('button', { name: /^客廳照片/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '復原「布沙發」' }))
+    expect(screen.getByRole('button', { name: '客廳照片 1：布沙發' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('亞麻')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '客廳' })).toHaveFocus()
   })
 
   it('deletes a draft without saving it again', async () => {

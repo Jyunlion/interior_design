@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ProposalColor } from '../api/types.ts'
 import { maxProposalColors, presetColors } from '../lib/proposals.ts'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import UndoNotice from './UndoNotice.tsx'
 
 type Props = {
   sectionName: string
@@ -12,6 +14,7 @@ const defaultCustomHex = '#b9a58c'
 
 function ProposalColors({ sectionName, colors, onChange }: Props) {
   const [custom, setCustom] = useState<ProposalColor>({ name: '', hex: defaultCustomHex })
+  const removal = useUndoableRemoval(colors, onChange)
   const full = colors.length >= maxProposalColors
   const unused = presetColors.filter((preset) => !colors.some((color) => color.hex === preset.hex && color.name === preset.name))
 
@@ -30,7 +33,7 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
                 type="button"
                 className="swatch swatch--button"
                 aria-label={`移除配色 ${color.name || color.hex}`}
-                onClick={() => onChange(colors.filter((_, position) => position !== index))}
+                onClick={() => removal.remove(color, color.name || color.hex)}
               >
                 <span className="swatch__color" style={{ backgroundColor: color.hex }} />
                 <span>{color.name || color.hex}</span>
@@ -40,6 +43,7 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
           ))}
         </ul>
       )}
+      {!full && <UndoNotice removal={removal} />}
       {full ? (
         <p className="hint">一個區塊最多 {maxProposalColors} 個配色</p>
       ) : (

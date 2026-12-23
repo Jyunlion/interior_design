@@ -108,7 +108,7 @@ describe('ClientIntakeView', () => {
     render(<ClientIntakeView token="tok" intake={intake} onUpdated={vi.fn()} />)
     expect(screen.getByText('生活習慣與喜歡的風格（選填）').closest('details')).toHaveAttribute('open')
     expect(screen.queryByLabelText(/參考照片（最多 6 張）/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: '移除' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: '移除照片 1' })[0])
     expect(screen.getAllByRole('img', { name: '參考照片' })).toHaveLength(5)
     expect(screen.getByLabelText(/參考照片（最多 6 張）/)).toBeInTheDocument()
   })
