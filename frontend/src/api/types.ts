@@ -211,20 +211,25 @@ export type AgendaLine = {
   decision: string
   deferred?: boolean
   lastNote?: string
+  talked?: boolean
   closed?: boolean
+  picked: boolean
+  leaving?: boolean
 }
 
 export type MeetingAgenda = {
   lines: AgendaLine[]
-  dropped: AgendaLine[]
-  talked: AgendaLine[]
   next: { title: string; startsOn: string; startsAt: string } | null
   lastMeeting: { id: number; heldOn: string; title: string; body: string } | null
 }
 
 export type AgendaOwnLineInput = { title: string }
 
-export type AgendaLineInput = { key: string; title: string; outcome: AgendaOutcome; decision: string; dropped: boolean; move: '' | 'first' | 'last' }
+export type AgendaLineInput = { key: string; title: string; outcome: AgendaOutcome; decision: string; move: '' | 'first' | 'last' }
+
+export type AgendaPick = { key: string; title: string }
+
+export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
 export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; reopened?: boolean }
 
@@ -1117,9 +1122,12 @@ export type CrewWorkItem = {
   changeOrderTitle: string
   changeOrderReason: string
   approvedOn: string
+  extraPay?: CrewWorkPay
 }
 
-export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli'>
+export type CrewWorkPay = 'open' | 'none'
+
+export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli' | 'extraPay'>
 
 export type CrewNeighbor = {
   trade: string
@@ -1969,7 +1977,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet'
 
 export type SearchHit = {
   id: number
@@ -3838,7 +3846,10 @@ export type CrewWorkOrder = WorkOrderTerms & {
   objection: string
   objectedBy: string
   objectedAt: string | null
+  asked?: AnsweredObjection & { before: WorkOrderTerms }
 }
+
+export type AnsweredObjection = { objection: string; objectedBy: string; objectedAt: string }
 
 export type CrewWorkOrderInput = WorkOrderTerms & { extra: boolean; basedOn: number }
 
@@ -3862,4 +3873,5 @@ export type ShareWorkOrder = ShareWorkOrderTerms & {
   objectedBy: string
   objectedAt: string | null
   before?: ShareWorkOrderTerms
+  asked?: AnsweredObjection & { before: ShareWorkOrderTerms }
 }

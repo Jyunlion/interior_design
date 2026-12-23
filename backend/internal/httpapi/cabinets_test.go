@@ -260,6 +260,32 @@ func TestCabinetMakersBuildOnlyFromTheConfirmedVersion(t *testing.T) {
 	}
 }
 
+func TestCabinetMakersHearOnlyAboutTheirOwn(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	assignment := tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-04", EndsOn: "2026-12-06"})
+	link, crew := tc.assignmentLink(assignment), tc.anonymous()
+	crew.shareView(link)
+	wood, wide := cabinetSpec("客廳", "電視櫃", 200), cabinetSpec("玄關", "鞋櫃", 150)
+	wood.Kind = "木作"
+	token := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120), cabinetSpec("主臥", "衣櫃", 240), wood)
+	tc.confirmCabinets(token, store.CabinetsReply{}, http.StatusOK)
+	designer := cabinetCrewRow(tc, caseID, assignment).ContentChange
+	update := crew.shareView(link).Crew.ContentUpdate
+	for reader, change := range map[string]*store.BeforeAfter[[]store.CrewCabinetLine]{"designer": designer.Cabinets, "crew": update.Cabinets} {
+		if len(change.Before) != 0 || len(change.After) != 1 || change.After[0].Name != "電視櫃" {
+			t.Fatalf("%s: the carpenter's cabinets = %+v", reader, change)
+		}
+	}
+	crew.do(http.MethodPost, "/api/share/"+link+"/changes-seen", crewChangesSeenRequest{Seen: update.Seen}, http.StatusOK, nil)
+	tc.editCabinet(tc.cabinets(caseID).Cabinets[0].ID, wide)
+	tc.markShareSent(token)
+	tc.confirmCabinets(token, store.CabinetsReply{}, http.StatusOK)
+	if change := cabinetCrewRow(tc, caseID, assignment).ContentChange; change != nil || len(tc.listedCases()[caseID].UnseenCrewChanges) != 0 {
+		t.Fatalf("another maker's cabinet changed, but the carpenter is told %+v", change)
+	}
+}
+
 func cabinetCrewRow(tc *testClient, caseID, assignmentID int64) caseCrewAssignment {
 	tc.t.Helper()
 	var rows []caseCrewAssignment

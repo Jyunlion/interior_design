@@ -18,6 +18,7 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 		"GET /api/cases/{id}/meeting-agenda":           listAction(a.store.CaseMeetingAgenda),
 		"POST /api/cases/{id}/meeting-agenda/lines":    listInput(a.store.AddAgendaLine),
 		"PUT /api/cases/{id}/meeting-agenda/lines":     listInput(a.store.SaveAgendaLine),
+		"PUT /api/cases/{id}/meeting-agenda/picks":     listInput(a.store.PickAgendaLines),
 		"POST /api/cases/{id}/meeting-agenda/meetings": listAction(a.store.CreateMeetingFromAgenda),
 	}
 	for pattern, handler := range routes {

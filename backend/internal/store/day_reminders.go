@@ -95,7 +95,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	}
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments))}
 	for _, a := range assignments {
-		work := CrewMessageItems(crewWork[workKeyFor(a.CaseID, a.Trade)])
+		work := CrewMessageItems(a.MarkExtraPay(crewWork[workKeyFor(a.CaseID, a.Trade)]))
 		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), Drawings: drawingTitlesFor(drawings.of(a.CaseID), a.Trade)})
 	}
 	for _, appointment := range appointments {

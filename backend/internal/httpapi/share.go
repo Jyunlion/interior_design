@@ -584,6 +584,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case)
 	if err != nil {
 		return nil, nil, err
 	}
+	work.Items = assignment.MarkExtraPay(work.Items)
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,

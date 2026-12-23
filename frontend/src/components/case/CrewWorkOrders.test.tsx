@@ -22,7 +22,7 @@ function show(fields: Partial<CrewAssignment>) {
     return true
   }
   const onSaved = vi.fn()
-  render(<CrewWorkOrders assignment={assignment} who="阿明" run={run} startsOpen={false} offered onSaved={onSaved} />)
+  render(<CrewWorkOrders assignment={assignment} who="阿明" run={run} startsOpen={false} offered asking={false} onSaved={onSaved} onSend={vi.fn()} />)
   return onSaved
 }
 

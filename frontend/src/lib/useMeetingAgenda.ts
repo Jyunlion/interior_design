@@ -4,12 +4,15 @@ import type { AgendaLine, AgendaLineInput, Case, MeetingAgenda, MeetingNote } fr
 import { type Autosaver, createAutosaver } from './autosave.ts'
 import { agendaEdit } from './meetingAgenda.ts'
 
+const ownKinds: AgendaLine['kind'][] = ['own', 'promise']
+
 export function useMeetingAgenda(caseId: number) {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [agenda, setAgenda] = useState<MeetingAgenda | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const savers = useRef(new Map<string, Autosaver<AgendaLineInput>>())
+  const picking = useRef(Promise.resolve(true))
 
   useEffect(() => {
     let active = true
@@ -66,10 +69,46 @@ export function useMeetingAgenda(caseId: number) {
     saverOf(line.key).queue(agendaEdit(line))
   }
 
+  function showPicked(keys: string[], picked: boolean) {
+    setAgenda((current) => current && { ...current, lines: current.lines.map((line) => (keys.includes(line.key) ? { ...line, picked, leaving: !picked && ownKinds.includes(line.kind) } : line)) })
+  }
+
+  async function sendPicks(lines: AgendaLine[], picked: boolean): Promise<boolean> {
+    const undo = () => showPicked(lines.map(({ key }) => key), !picked)
+    if (!(await flush())) {
+      undo()
+      return false
+    }
+    try {
+      await agendaApi.pick(caseId, lines, picked)
+      setError('')
+      return true
+    } catch (failure) {
+      undo()
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  function pick(lines: AgendaLine[], picked: boolean) {
+    const changed = lines.filter((line) => line.picked !== picked)
+    if (changed.length === 0) {
+      return
+    }
+    showPicked(changed.map(({ key }) => key), picked)
+    picking.current = picking.current.then(async (saved) => (await sendPicks(changed, picked)) && saved)
+  }
+
+  async function picksSaved(): Promise<boolean> {
+    const saved = await picking.current
+    picking.current = Promise.resolve(true)
+    return saved
+  }
+
   async function attempt<T>(work: () => Promise<T>): Promise<T | null> {
     setBusy(true)
     try {
-      if (!(await flush())) {
+      if (!(await picksSaved()) || !(await flush())) {
         return null
       }
       const result = await work()
@@ -98,6 +137,7 @@ export function useMeetingAgenda(caseId: number) {
     busy,
     answer,
     flush,
+    pick,
     save: (input: AgendaLineInput) => change(() => agendaApi.save(caseId, input)),
     add: (title: string) => change(() => agendaApi.add(caseId, title)),
     createMeeting: (): Promise<MeetingNote | null> => attempt(() => agendaApi.createMeeting(caseId)),

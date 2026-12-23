@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { agendaPath, meetingAnchor } from './agendaPath.ts'
 import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
@@ -12,6 +13,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   change_order: '變更單',
   todo: '待辦',
   meeting: '會議紀錄',
+  agenda: '會前準備',
   proposal: '設計提案',
   design_agreement: '設計委託單',
   client_request: '業主需求',
@@ -107,7 +109,9 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'todo':
       return `/cases/${hit.caseId}`
     case 'meeting':
-      return `/cases/${hit.caseId}?tab=meetings`
+      return `/cases/${hit.caseId}?tab=meetings#${meetingAnchor(hit.id)}`
+    case 'agenda':
+      return agendaPath(hit.caseId)
     case 'proposal':
       return `/proposals/${hit.id}`
     case 'design_agreement':

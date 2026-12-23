@@ -26,6 +26,22 @@ func (tc *testClient) saveAgendaLine(caseID int64, input store.AgendaLineInput) 
 	return agenda
 }
 
+func (tc *testClient) pickAgenda(caseID int64, picked bool, titles ...string) store.MeetingAgenda {
+	tc.t.Helper()
+	input := store.AgendaPicksInput{Picked: picked}
+	lines := tc.agenda(caseID).Lines
+	for _, title := range titles {
+		input.Lines = append(input.Lines, store.AgendaPick{Key: agendaLine(tc.t, lines, title).Key, Title: title})
+	}
+	var agenda store.MeetingAgenda
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/meeting-agenda/picks", caseID), input, http.StatusOK, &agenda)
+	return agenda
+}
+
+func pickedLines(agenda store.MeetingAgenda) []store.AgendaLine {
+	return slices.DeleteFunc(slices.Clone(agenda.Lines), func(line store.AgendaLine) bool { return !line.Picked })
+}
+
 func (tc *testClient) addAgendaLine(caseID int64, title string) store.MeetingAgenda {
 	tc.t.Helper()
 	var agenda store.MeetingAgenda
@@ -114,6 +130,63 @@ func TestAgendaGathersWhatIsOpenByTheEarliestTrade(t *testing.T) {
 	}
 }
 
+func TestAgendaPicksOnlyWhatCannotWait(t *testing.T) {
+	t.Parallel()
+	tc, caseID := agendaCase(t)
+	for item, decideBy := range map[string]string{"壁磚": "2027-01-01", "地磚": "2027-01-02"} {
+		tile := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: item, Spec: "灰", Trade: "泥作"})
+		tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/decide-by", tile.ID), store.SelectionDecideByInput{DecideBy: onDay(decideBy)}, http.StatusNoContent, nil)
+	}
+	tc.addNeeds(caseID, needInput("主臥", "更衣室", store.NeedMust))
+	tc.anonymous().do(http.MethodPost, "/api/share/"+tc.progressToken(caseID)+"/requests", map[string]any{"location": "客浴", "description": "想加暖風機", "name": "王太太"}, http.StatusCreated, nil)
+	wantTitles(t, "before a meeting is planned", pickedLines(tc.agenda(caseID)), "客浴：想加暖風機")
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-25", StartsAt: "14:00", Title: "選材"}, http.StatusCreated, nil)
+	wantTitles(t, "due within a week of the meeting", pickedLines(tc.agenda(caseID)), "主浴 壁磚", "客浴：想加暖風機")
+
+	wantTitles(t, "a group added at once", pickedLines(tc.pickAgenda(caseID, true, "主浴 地磚", "主臥 更衣室")), "主浴 壁磚", "主浴 地磚", "客浴：想加暖風機", "主臥 更衣室")
+	wantTitles(t, "a group taken out at once", pickedLines(tc.pickAgenda(caseID, false, "主浴 壁磚", "主浴 地磚", "客浴：想加暖風機")), "主臥 更衣室")
+
+	path := fmt.Sprintf("/api/cases/%d/meeting-agenda/picks", caseID)
+	for _, lines := range [][]store.AgendaPick{nil, {{Key: "", Title: "x"}}, {{Key: "outlets", Title: ""}}, {{Key: "outlets", Title: "x"}, {Key: "outlets", Title: "x"}}} {
+		tc.do(http.MethodPut, path, store.AgendaPicksInput{Lines: lines, Picked: true}, http.StatusBadRequest, nil)
+	}
+	tc.anonymous().do(http.MethodPut, path, store.AgendaPicksInput{}, http.StatusUnauthorized, nil)
+}
+
+func TestAgendaPickSwitchesKeepWhatWasNoted(t *testing.T) {
+	t.Parallel()
+	tc, caseID := agendaCase(t)
+	tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 1, 30, "電視"))
+	tc.addAgendaLine(caseID, "沙發")
+	tc.answerAgenda(caseID, "開關插座表", store.AgendaTalked, "多一個雙插")
+	tc.pickAgenda(caseID, false, "開關插座表")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meeting-agenda/meetings", caseID), nil, http.StatusBadRequest, nil)
+	back := agendaLine(t, tc.pickAgenda(caseID, true, "開關插座表").Lines, "開關插座表")
+	if !back.Picked || back.Outcome != store.AgendaTalked || back.Decision != "多一個雙插" {
+		t.Fatalf("picked again = %+v", back)
+	}
+	tc.answerAgenda(caseID, "沙發", store.AgendaLater, "量尺寸")
+	tc.meetingFromAgenda(caseID)
+
+	for _, picked := range []bool{true, false} {
+		lines := tc.pickAgenda(caseID, picked, "開關插座表", "沙發").Lines
+		outlets, sofa := agendaLine(t, lines, "開關插座表"), agendaLine(t, lines, "沙發")
+		if outlets.Picked != picked || !outlets.Talked || outlets.LastNote != "多一個雙插" || outlets.Outcome != store.AgendaUntouched {
+			t.Fatalf("talked last time, picked %t = %+v", picked, outlets)
+		}
+		if sofa.Picked != picked || !sofa.Deferred || sofa.LastNote != "量尺寸" || sofa.Leaving == picked {
+			t.Fatalf("put off last time, picked %t = %+v", picked, sofa)
+		}
+	}
+	tc.addAgendaLine(caseID, "窗簾")
+	tc.answerAgenda(caseID, "窗簾", store.AgendaTalked, "")
+	if note := tc.meetingFromAgenda(caseID); note.Body != "1. 窗簾：這次有討論，還沒有決定，之後再跟您確認。" {
+		t.Fatalf("minutes = %q", note.Body)
+	}
+	wantTitles(t, "her own line taken out is gone", tc.agenda(caseID).Lines, "開關插座表")
+}
+
 func TestAgendaKeepsHerOrderDropsAndOwnLines(t *testing.T) {
 	t.Parallel()
 	tc, caseID := agendaCase(t)
@@ -126,15 +199,11 @@ func TestAgendaKeepsHerOrderDropsAndOwnLines(t *testing.T) {
 	wantTitles(t, "her line first", tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: own.Key, Title: own.Title, Move: store.AgendaMoveFirst}).Lines, "沙發 要不要換", "開關插座表", "主浴 壁磚")
 	wantTitles(t, "outlets last", tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: outlets.Key, Title: outlets.Title, Move: store.AgendaMoveLast}).Lines, "沙發 要不要換", "主浴 壁磚", "開關插座表")
 	wantTitles(t, "typing keeps the order", tc.answerAgenda(caseID, "沙發 要不要換", store.AgendaTalked, "換").Lines, "沙發 要不要換", "主浴 壁磚", "開關插座表")
-	dropped := tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: outlets.Key, Title: outlets.Title, Dropped: true})
-	wantTitles(t, "left", dropped.Lines, "沙發 要不要換", "主浴 壁磚")
-	wantTitles(t, "dropped", dropped.Dropped, "開關插座表")
-
-	tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: outlets.Key, Title: outlets.Title, Outcome: store.AgendaTalked, Dropped: true})
+	wantTitles(t, "left", pickedLines(tc.pickAgenda(caseID, false, "開關插座表", "主浴 壁磚")), "沙發 要不要換")
 	tc.meetingFromAgenda(caseID)
 	after := tc.agenda(caseID)
 	wantTitles(t, "a dropped line comes back next time", after.Lines, "開關插座表", "主浴 壁磚")
-	if len(after.Dropped)+len(after.Talked) != 0 {
+	if len(pickedLines(after)) != 0 || after.Lines[0].Talked {
 		t.Fatalf("after the meeting = %+v", after)
 	}
 
@@ -174,7 +243,7 @@ func TestAgendaBecomesADraftAndUnfinishedLinesComeBack(t *testing.T) {
 	}
 
 	note := tc.meetingFromAgenda(caseID)
-	want := "1. 開關插座表：電視牆多一個雙插\n2. 沙發要不要換：不換\n3. 櫃體表：討論過\n\n下次再談\n- 主浴 壁磚：王太太帶樣品回去看\n- 窗簾"
+	want := "1. 開關插座表：電視牆多一個雙插\n2. 沙發要不要換：不換\n3. 櫃體表：這次有討論，還沒有決定，之後再跟您確認。\n\n下次再談\n- 主浴 壁磚：王太太帶樣品回去看\n- 窗簾"
 	if note.Body != want || note.Title != "選材" || note.HeldOn != "2026-12-21" || note.Status != store.MeetingDraft {
 		t.Fatalf("note = %+v", note)
 	}
@@ -184,20 +253,16 @@ func TestAgendaBecomesADraftAndUnfinishedLinesComeBack(t *testing.T) {
 	}
 
 	next := tc.agenda(caseID)
-	wantTitles(t, "next time", next.Lines, "主浴 壁磚", "主浴 地磚", "窗簾", "地毯", "找樣板")
-	wantTitles(t, "talked, still open", next.Talked, "開關插座表")
-	if tile := next.Lines[0]; !tile.Deferred || tile.LastNote != "王太太帶樣品回去看" || tile.Outcome != store.AgendaUntouched || next.Talked[0].Decision != "電視牆多一個雙插" {
+	wantTitles(t, "next time", next.Lines, "開關插座表", "主浴 壁磚", "主浴 地磚", "窗簾", "地毯", "找樣板")
+	wantTitles(t, "picked for next time", pickedLines(next), "主浴 壁磚", "窗簾", "地毯")
+	if tile := next.Lines[1]; !tile.Deferred || tile.LastNote != "王太太帶樣品回去看" || tile.Outcome != store.AgendaUntouched || !next.Lines[0].Talked || next.Lines[0].LastNote != "電視牆多一個雙插" {
 		t.Fatalf("next = %+v", next)
 	}
 
 	edited := store.MeetingInput{HeldOn: note.HeldOn, Title: note.Title, Body: note.Body + "\n- 餐桌尺寸"}
 	tc.do(http.MethodPut, fmt.Sprintf("/api/meetings/%d", note.ID), edited, http.StatusOK, nil)
-	wantTitles(t, "with what she added to the minutes", tc.agenda(caseID).Lines, "主浴 壁磚", "主浴 地磚", "窗簾", "地毯", "找樣板", "餐桌尺寸")
+	wantTitles(t, "with what she added to the minutes", tc.agenda(caseID).Lines, "開關插座表", "主浴 壁磚", "主浴 地磚", "窗簾", "地毯", "找樣板", "餐桌尺寸")
 
-	again := agendaLine(t, tc.agenda(caseID).Talked, "開關插座表")
-	if back := tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: again.Key, Title: again.Title}); len(back.Talked) != 0 || back.Lines[0].Title != "開關插座表" {
-		t.Fatalf("talked line put back = %+v", back)
-	}
 	*tc.clock = tc.clock.Add(24 * time.Hour)
 	for _, title := range []string{"窗簾", "地毯", "找樣板", "餐桌尺寸"} {
 		tc.answerAgenda(caseID, title, store.AgendaTalked, "好")

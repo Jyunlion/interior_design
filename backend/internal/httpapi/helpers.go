@@ -211,7 +211,7 @@ var messages = map[string]string{
 	"agenda decision is too long":                             "決定的內容最多 300 字",
 	"unknown agenda line change":                              "請重新整理後再試一次",
 	"too many agenda lines":                                   "自己加的最多 50 件，請先拿掉用不到的",
-	"nothing on the agenda was discussed":                     "還沒有談過的事，請先勾談過的，或標「下次再談」",
+	"nothing on the agenda was discussed":                     "還沒有談過的事，請先按「談過了」或「下次再談」",
 	"meeting date must be YYYY-MM-DD":                         "請選擇會議日期",
 	"meeting title and decisions are required":                "請填寫會議主題與決議事項",
 	"meeting note is too long":                                "會議紀錄太長，主題最多 200 字、內容最多 5000 字",

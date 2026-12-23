@@ -35,6 +35,15 @@ type CrewWorkOrder struct {
 	ObjectedBy  string     `json:"objectedBy"`
 	ObjectedAt  *time.Time `json:"objectedAt"`
 	domain.WorkOrderTerms
+
+	Asked *CrewWorkOrderAsk `json:"asked,omitempty"`
+}
+
+type CrewWorkOrderAsk struct {
+	Objection  string                `json:"objection"`
+	ObjectedBy string                `json:"objectedBy"`
+	ObjectedAt time.Time             `json:"objectedAt"`
+	Before     domain.WorkOrderTerms `json:"before"`
 }
 
 type CrewWorkOrderInput struct {
@@ -61,7 +70,7 @@ type CrewWorkOrderDraft struct {
 
 const crewWorkOrderColumns = `
 	(SELECT json_agg(json_build_object('id', w.id, 'series', w.series, 'version', w.version, 'total', w.total, 'createdAt', w.created_at, 'confirmedAt', w.confirmed_at,
-			'confirmedBy', w.confirmed_by, 'objection', w.objection, 'objectedBy', w.objected_by, 'objectedAt', w.objected_at, 'terms', w.terms) ORDER BY w.series, w.version)
+			'confirmedBy', w.confirmed_by, 'objection', w.objection, 'objectedBy', w.objected_by, 'objectedAt', w.objected_at, 'asked', NULLIF(w.asked, '')::json, 'terms', w.terms) ORDER BY w.series, w.version)
 		FROM crew_work_orders w WHERE w.crew_assignment_id = a.id),
 	CASE WHEN EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.crew_assignment_id = a.id) THEN
 		(SELECT json_agg(json_build_object('trade', extra.trade, 'name', extra.name, 'space', extra.space, 'unit', extra.unit, 'quantityMilli', extra.quantity_milli,
@@ -70,7 +79,8 @@ const crewWorkOrderColumns = `
 				FROM change_orders o JOIN line_items li ON li.owner_kind = '` + string(ownerChangeOrder) + `' AND li.owner_id = o.id
 				WHERE o.case_id = a.case_id AND o.status = '` + string(ChangeOrderApproved) + `' AND li.trade <> '') extra
 			WHERE strpos(a.work_order_skipped, '"' || extra.source_key || '"') = 0
-				AND NOT EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.case_id = a.case_id AND strpos(w.terms, '"' || extra.source_key || '"') > 0)) END,
+				AND NOT EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.case_id = a.case_id AND strpos(w.terms, '"' || extra.source_key || '"') > 0
+					AND NOT EXISTS (SELECT 1 FROM crew_work_orders newer WHERE newer.crew_assignment_id = w.crew_assignment_id AND newer.series = w.series AND newer.version > w.version))) END,
 	a.work_order_skipped`
 
 type crewWorkOrderScan struct {
@@ -144,6 +154,47 @@ func (a CrewAssignment) AgreedWorkOrderBefore(order CrewWorkOrder) *CrewWorkOrde
 		}
 	}
 	return before
+}
+
+func (a CrewAssignment) MarkExtraPay(work []CrewWorkItem) []CrewWorkItem {
+	if len(a.WorkOrders) == 0 {
+		return work
+	}
+	ordered := map[string]bool{}
+	for _, order := range a.CurrentWorkOrders() {
+		for _, line := range order.Lines {
+			ordered[line.SourceKey] = true
+		}
+	}
+	marked := slices.Clone(work)
+	for i, item := range marked {
+		if item.ChangeOrderNumber == 0 || ordered[item.Key] {
+			continue
+		}
+		marked[i].ExtraPay = CrewWorkPayNone
+		if slices.ContainsFunc(a.WorkOrderExtras, func(line domain.WorkOrderLine) bool { return line.SourceKey == item.Key }) {
+			marked[i].ExtraPay = CrewWorkPayOpen
+		}
+	}
+	return marked
+}
+
+func encodeAsk(replaced *CrewWorkOrder) (string, error) {
+	if replaced == nil || replaced.ConfirmedAt != nil {
+		return "", nil
+	}
+	ask := replaced.Asked
+	if replaced.ObjectedAt != nil {
+		ask = &CrewWorkOrderAsk{Objection: replaced.Objection, ObjectedBy: replaced.ObjectedBy, ObjectedAt: *replaced.ObjectedAt, Before: replaced.WorkOrderTerms}
+	}
+	if ask == nil {
+		return "", nil
+	}
+	encoded, err := json.Marshal(ask)
+	if err != nil {
+		return "", fmt.Errorf("encode answered objection: %w", err)
+	}
+	return string(encoded), nil
 }
 
 func (a CrewAssignment) workOrderCovers(changeOrderID int64) (covered, skipped bool) {
@@ -312,8 +363,12 @@ func (s *Store) SaveCrewWorkOrder(ctx context.Context, assignmentID int64, input
 		if agreed <= 0 || agreed > MaxCrewClaimAmount {
 			return fmt.Errorf("%w: a work order total is out of range", ErrInvalid)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO crew_work_orders (case_id, crew_assignment_id, series, version, terms, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			assignment.CaseID, assignmentID, series, version, string(encoded), terms.Total(), s.timestamp()); err != nil {
+		asked, err := encodeAsk(replaces)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO crew_work_orders (case_id, crew_assignment_id, series, version, terms, total, asked, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			assignment.CaseID, assignmentID, series, version, string(encoded), terms.Total(), asked, s.timestamp()); err != nil {
 			return fmt.Errorf("insert work order: %w", err)
 		}
 		if assignment.payAgreedByCrew() {

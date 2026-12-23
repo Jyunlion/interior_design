@@ -38,26 +38,43 @@ type shareWorkOrder struct {
 	ObjectedBy string               `json:"objectedBy"`
 	ObjectedAt *time.Time           `json:"objectedAt"`
 	Before     *shareWorkOrderTerms `json:"before,omitempty"`
+	Asked      *shareWorkOrderAsk   `json:"asked,omitempty"`
 	shareWorkOrderTerms
 }
 
-func workOrderTermsForCrew(order store.CrewWorkOrder) shareWorkOrderTerms {
-	lines := make([]shareWorkOrderLine, len(order.Lines))
-	for i, line := range order.Lines {
+type shareWorkOrderAsk struct {
+	Objection  string              `json:"objection"`
+	ObjectedBy string              `json:"objectedBy"`
+	ObjectedAt time.Time           `json:"objectedAt"`
+	Before     shareWorkOrderTerms `json:"before"`
+}
+
+func workOrderTermsForCrew(terms domain.WorkOrderTerms) shareWorkOrderTerms {
+	lines := make([]shareWorkOrderLine, len(terms.Lines))
+	for i, line := range terms.Lines {
 		lines[i] = shareWorkOrderLine{Name: line.Name, Space: line.Space, Unit: line.Unit, QuantityMilli: line.QuantityMilli, UnitPrice: line.UnitPrice}
 	}
-	return shareWorkOrderTerms{Total: order.Total, Mode: order.Mode, Lines: lines, WithMaterials: order.WithMaterials, StartsOn: order.StartsOn, EndsOn: order.EndsOn,
-		Payment: order.Payment, PaymentNote: order.PaymentNote, Note: order.Note, ConfirmedAt: order.ConfirmedAt, ConfirmedBy: order.ConfirmedBy}
+	return shareWorkOrderTerms{Total: terms.Total(), Mode: terms.Mode, Lines: lines, WithMaterials: terms.WithMaterials, StartsOn: terms.StartsOn, EndsOn: terms.EndsOn,
+		Payment: terms.Payment, PaymentNote: terms.PaymentNote, Note: terms.Note}
+}
+
+func workOrderForCrew(order store.CrewWorkOrder) shareWorkOrderTerms {
+	terms := workOrderTermsForCrew(order.WorkOrderTerms)
+	terms.ConfirmedAt, terms.ConfirmedBy = order.ConfirmedAt, order.ConfirmedBy
+	return terms
 }
 
 func shareWorkOrders(assignment store.CrewAssignment) []shareWorkOrder {
 	shared := []shareWorkOrder{}
 	for _, order := range assignment.CurrentWorkOrders() {
 		entry := shareWorkOrder{ID: order.ID, Extra: order.Series > 0, Version: order.Version, Objection: order.Objection, ObjectedBy: order.ObjectedBy, ObjectedAt: order.ObjectedAt,
-			shareWorkOrderTerms: workOrderTermsForCrew(order)}
+			shareWorkOrderTerms: workOrderForCrew(order)}
 		if before := assignment.AgreedWorkOrderBefore(order); before != nil && order.ConfirmedAt == nil {
-			terms := workOrderTermsForCrew(*before)
+			terms := workOrderForCrew(*before)
 			entry.Before = &terms
+		}
+		if order.Asked != nil && order.ConfirmedAt == nil {
+			entry.Asked = &shareWorkOrderAsk{Objection: order.Asked.Objection, ObjectedBy: order.Asked.ObjectedBy, ObjectedAt: order.Asked.ObjectedAt, Before: workOrderTermsForCrew(order.Asked.Before)}
 		}
 		shared = append(shared, entry)
 	}

@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import type { Case, MeetingAgenda } from '../api/types.ts'
+import type { AgendaLine, Case, MeetingAgenda } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { agendaMessage } from '../lib/meetingAgenda.ts'
 import ShareActions from './ShareActions.tsx'
 
-function AgendaShare({ caseData, agenda, onClose }: { caseData: Case; agenda: MeetingAgenda; onClose: () => void }) {
+type Props = { caseData: Case; next: MeetingAgenda['next']; lines: AgendaLine[]; onClose: () => void }
+
+function AgendaShare({ caseData, next, lines, onClose }: Props) {
   const [added, setAdded] = useState<string[]>([])
-  const open = agenda.lines.filter(({ outcome }) => outcome !== 'talked')
+  const open = lines.filter(({ outcome }) => outcome !== 'talked')
   const held = open.filter(({ forClient }) => !forClient)
   const titles = open.filter(({ key, forClient }) => forClient || added.includes(key)).map(({ title }) => title)
 
@@ -41,7 +43,7 @@ function AgendaShare({ caseData, agenda, onClose }: { caseData: Case; agenda: Me
     <ShareActions
       reveal
       title="把這次要談的傳給業主"
-      message={agendaMessage(caseData, agenda.next, titles, todayInTaipei())}
+      message={agendaMessage(caseData, next, titles, todayInTaipei())}
       extra={
         <>
           <ol className="agenda-share__preview">

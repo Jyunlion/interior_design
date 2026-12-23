@@ -167,8 +167,8 @@ import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
-import { agendaLineInput, agendaOwnLineInput } from './inputs.ts'
-import type { AgendaLineInput, MeetingAgenda } from './types.ts'
+import { agendaLineInput, agendaOwnLineInput, agendaPick, agendaPicksInput } from './inputs.ts'
+import type { AgendaLineInput, AgendaPick, MeetingAgenda } from './types.ts'
 import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
 import { estimateInput } from './inputs.ts'
 import { unneededItemsInput } from './inputs.ts'
@@ -1053,6 +1053,7 @@ export const agendaApi = {
   get: (caseId: number) => request<MeetingAgenda>('GET', `/cases/${caseId}/meeting-agenda`),
   add: (caseId: number, title: string) => request<MeetingAgenda>('POST', `/cases/${caseId}/meeting-agenda/lines`, agendaOwnLineInput({ title })),
   save: (caseId: number, input: AgendaLineInput) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/lines`, agendaLineInput(input)),
+  pick: (caseId: number, lines: AgendaPick[], picked: boolean) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/picks`, agendaPicksInput({ lines: lines.map(agendaPick), picked })),
   createMeeting: (caseId: number) => request<MeetingNote>('POST', `/cases/${caseId}/meeting-agenda/meetings`),
 }
 

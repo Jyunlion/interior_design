@@ -45,6 +45,7 @@ describe('snoozeOptions', () => {
     expect(snoozeOptions(delay, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])
     expect(snoozeOptions({ ...delay, key: 'crewResults' }, '2026-12-19')).toHaveLength(1)
     expect(snoozeOptions({ ...delay, key: 'crewReadiness' }, '2026-12-19')).toHaveLength(1)
+    expect(snoozeOptions({ ...delay, key: 'workOrders' }, '2026-12-19')).toHaveLength(1)
     expect(snoozeOptions(payables, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])
   })
 })
