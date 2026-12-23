@@ -27,7 +27,7 @@ async function seedRequestedInstallment(page: Parameters<typeof logIn>[0], caseN
 test('designer pastes a bank statement, sees three match states, confirms one and a re-paste no longer suggests it', async ({ page }) => {
   const suffix = uniqueSuffix()
   const names = { tail: `E2E 對帳末五碼 ${suffix}`, amountOnly: `E2E 對帳只有金額 ${suffix}` }
-  const amounts = { tail: randomInt(200_000, 400_000), amountOnly: randomInt(400_001, 600_000), unmatched: randomInt(600_001, 800_000) }
+  const amounts = { tail: randomInt(200_000, 400_000), amountOnly: randomInt(400_001, 600_000), unmatched: randomInt(600_000_001, 800_000_000) }
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const withTail = await seedRequestedInstallment(page, names.tail, amounts.tail)

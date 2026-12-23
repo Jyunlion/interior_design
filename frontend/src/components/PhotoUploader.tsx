@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'r
 import { api, errorMessage, isRetryableError, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
+import UndoNotice from './UndoNotice.tsx'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 import { uploadRetryDelays, useOnline, waitForRetry } from '../lib/network.ts'
 import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/pendingPhotos.ts'
@@ -28,6 +29,8 @@ type Props = {
 
 const noPhotos: number[] = []
 
+const nothingRemoved = { label: '', removals: 0, restore: () => {} }
+
 type UploadStatus = 'uploading' | 'waiting' | 'failed'
 
 type PendingUpload = {
@@ -44,6 +47,10 @@ const statusLabels: Record<UploadStatus, string> = {
   uploading: '上傳中…',
   waiting: '等待重試',
   failed: '上傳失敗',
+}
+
+function photoLabel(index: number): string {
+  return `照片 ${index + 1}`
 }
 
 function previewOf(file: File): string {
@@ -76,6 +83,7 @@ function PhotoUploader({
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [pending, setPending] = useState<PendingUpload[]>([])
   const [marking, setMarking] = useState<number | null>(null)
+  const [removed, setRemoved] = useState(nothingRemoved)
   const online = useOnline()
   const files = useRef(new Map<number, File>())
   const nextKey = useRef(1)
@@ -210,6 +218,13 @@ function PhotoUploader({
   async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files ?? [])
     event.target.value = ''
+    if (chosen.length > 0) {
+      forgetRemoved()
+      await enqueue(chosen)
+    }
+  }
+
+  async function enqueue(chosen: File[]) {
     const added = await Promise.all(
       chosen.map(async (original) => {
         const file = await shrinkPhoto(original)
@@ -217,9 +232,6 @@ function PhotoUploader({
         return { item: track(original.name, file, kept), kept }
       }),
     )
-    if (added.length === 0) {
-      return
-    }
     setPending((current) => [...current, ...added.map(({ item }) => ({ ...item, kept: false }))])
     added.forEach(({ item, kept }) => {
       void kept?.then((id) => {
@@ -231,6 +243,35 @@ function PhotoUploader({
     })
   }
 
+  function forgetRemoved() {
+    setRemoved(({ removals }) => ({ ...nothingRemoved, removals }))
+  }
+
+  function offerUndo(label: string, restore: () => void) {
+    setRemoved(({ removals }) => ({ label, removals: removals + 1, restore }))
+  }
+
+  function removePhoto(id: number, index: number) {
+    onChange?.((current) => current.filter((other) => other !== id))
+    offerUndo(photoLabel(index), () => onChange?.((current) => (current.includes(id) ? current : current.toSpliced(index, 0, id))))
+  }
+
+  function removePending({ key, name }: PendingUpload) {
+    const file = files.current.get(key)
+    finish(key)
+    if (file) {
+      offerUndo(`照片 ${name}`, () => void enqueue([file]))
+    }
+  }
+
+  const removal = {
+    removedLabel: disabled || full ? '' : removed.label,
+    removals: removed.removals,
+    undo: () => {
+      removed.restore()
+      forgetRemoved()
+    },
+  }
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
   const allKept = pending.every((item) => item.kept)
@@ -238,7 +279,7 @@ function PhotoUploader({
   return (
     <div className="stack">
       <div className="photo-grid">
-        {photoIds.map((id) => (
+        {photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
             <img src={thumbUrl(srcFor(id))} alt={alt} loading="lazy" />
             {!disabled && (
@@ -248,7 +289,7 @@ function PhotoUploader({
                     標註
                   </button>
                 )}
-                <button type="button" className="button button--small button--danger-text" onClick={() => onChange?.((current) => current.filter((p) => p !== id))}>
+                <button type="button" className="button button--small button--danger-text" aria-label={`移除${photoLabel(index)}`} onClick={() => removePhoto(id, index)}>
                   移除
                 </button>
               </span>
@@ -264,7 +305,7 @@ function PhotoUploader({
                 <button type="button" className="button button--small button--quiet" onClick={() => retry(item.key)}>
                   重試
                 </button>
-                <button type="button" className="button button--small button--danger-text" onClick={() => finish(item.key)}>
+                <button type="button" className="button button--small button--danger-text" aria-label={`移除照片 ${item.name}`} onClick={() => removePending(item)}>
                   移除
                 </button>
               </span>
@@ -272,6 +313,7 @@ function PhotoUploader({
           </figure>
         ))}
       </div>
+      <UndoNotice removal={removal} />
       {!disabled && !full && (
         <label className="button button--secondary">
           {addLabel}

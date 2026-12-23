@@ -107,6 +107,7 @@ describe('MaterialPage', () => {
     open('/catalog/materials/new')
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('壁磚')
     fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定清空重寫' }))
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
     await waitFor(() => expect(localStorage.getItem('materialDraft')).toBeNull())
   })

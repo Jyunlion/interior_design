@@ -18,16 +18,17 @@ export type TradeChoice = {
 }
 
 export function useTradeChoice({ trade, suggested, preselected = suggested, saved, locked = [] }: Source): TradeChoice {
-  const [choice, setChoice] = useState<{ trade: string; lines: string[] } | null>(null)
+  const [choice, setChoice] = useState<{ trade: string; lines: string[]; offered: string[] } | null>(null)
   const savedLines = saved?.lines ?? []
   const keepsSaved = saved !== undefined && (sameTrade(saved.trade, trade) || locked.length > 0)
-  const current = choice && sameTrade(choice.trade, trade) ? choice.lines : null
+  const own = choice && sameTrade(choice.trade, trade) ? choice : null
+  const current = own?.lines ?? null
   const chosen = current ?? (keepsSaved ? savedLines : preselected)
   return {
-    options: [...new Set([...(keepsSaved ? savedLines : []), ...suggested, ...chosen])],
+    options: [...new Set([...(keepsSaved ? savedLines : []), ...suggested, ...(own?.offered ?? []), ...chosen])],
     chosen,
     toSave: current === null && (keepsSaved || (chosen.length === 0 && savedLines.length === 0)) ? undefined : chosen,
-    choose: (lines) => setChoice({ trade, lines }),
+    choose: (lines) => setChoice({ trade, lines, offered: [...new Set([...(own?.offered ?? []), ...chosen, ...lines])] }),
     reset: () => setChoice(null),
   }
 }

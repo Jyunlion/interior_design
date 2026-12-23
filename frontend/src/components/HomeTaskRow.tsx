@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../api/types.ts'
 import type { HomeItem, HomeTask } from '../lib/homeTasks.ts'
-import { snoozeOptions } from '../lib/taskSnooze.ts'
-import type { TaskGroup, TodayTask } from '../lib/todayTasks.ts'
+import { snoozeOptions, type SnoozeOption } from '../lib/taskSnooze.ts'
+import type { TaskGroup } from '../lib/todayTasks.ts'
 import CaseRemindButton from './CaseRemindButton.tsx'
 
 const remindable: readonly TaskGroup[] = ['remind', 'drawings', 'clientLate']
@@ -11,7 +11,7 @@ const remindable: readonly TaskGroup[] = ['remind', 'drawings', 'clientLate']
 export type RowActions = {
   cases: Case[]
   today: string
-  onSnooze: (task: TodayTask, until: string) => void
+  onSnooze: (home: HomeTask, items: HomeItem[], until: string) => void
   onReminded: (caseId: number) => void
 }
 
@@ -34,50 +34,60 @@ function RemindOne({ group, item, cases, onReminded }: { group: TaskGroup; item:
   return c?.summary.clientRemindsDue === 1 && !c.summary.clientRemindsExpired ? <CaseRemindButton caseData={c} onReminded={onReminded} /> : null
 }
 
-function SnoozeOptions({ home, today, onSnooze, onCancel }: { home: HomeTask; today: string; onSnooze: (until: string) => void; onCancel: () => void }) {
-  const { task, items, unit } = home
+type OptionsProps = { scope: string; subject: string; options: SnoozeOption[]; onSnooze: (until: string) => void }
+
+function SnoozeOptions({ scope, subject, options, onSnooze }: OptionsProps) {
   return (
-    <span className="today-tasks__snooze-options" role="group" aria-label="延後到">
-      {items.length > 1 && <span className="muted today-tasks__snooze-scope">{`${items.length} ${unit}都延後`}</span>}
-      {snoozeOptions(task, today).map((option) => (
-        <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label} ${option.date} 再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
+    <span className="today-tasks__snooze-options" role="group" aria-label={scope || '延後到'}>
+      {scope && <span className="muted today-tasks__snooze-scope">{scope}</span>}
+      {options.map((option) => (
+        <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label} ${option.date} 再提醒：${subject}`} onClick={() => onSnooze(option.until)}>
           {option.label} {option.date}
         </button>
       ))}
-      <button type="button" className="today-tasks__snooze" aria-label="取消" onClick={onCancel}>
-        ✕
-      </button>
     </span>
   )
 }
 
-function HomeTaskRow({ home, cases, today, onSnooze, onReminded }: { home: HomeTask } & RowActions) {
+function ItemRow({ home, item, first, cases, today, onSnooze, onReminded }: { home: HomeTask; item: HomeItem; first: boolean } & RowActions) {
   const [snoozing, setSnoozing] = useState(false)
-  const [open, setOpen] = useState(false)
   const { task, group, unit, items } = home
-  const [first, ...rest] = items
+  const options = snoozeOptions(task, today)
+  const several = first && items.length > 1
+
   return (
-    <li className="today-tasks__row">
-      <ItemLink item={first} />
-      {!snoozing && snoozeOptions(task, today).length > 0 && (
-        <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={`稍後再提醒：${task.label}`} onClick={() => setSnoozing(true)}>
-          稍後
+    <>
+      <ItemLink item={item} />
+      {options.length > 0 && (
+        <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={snoozing ? '取消' : `稍後再提醒：${item.name}`} onClick={() => setSnoozing(!snoozing)}>
+          {snoozing ? '取消' : '稍後'}
         </button>
       )}
+      {snoozing && <SnoozeOptions scope={several ? `只延後這一${unit}` : ''} subject={item.name} options={options} onSnooze={(until) => onSnooze(home, [item], until)} />}
+      {snoozing && several && <SnoozeOptions scope={`${items.length} ${unit}都延後`} subject={`${items.length} ${unit}，${task.label}`} options={options} onSnooze={(until) => onSnooze(home, items, until)} />}
+      <RemindOne group={group} item={item} cases={cases} onReminded={onReminded} />
+    </>
+  )
+}
+
+function HomeTaskRow({ home, ...actions }: { home: HomeTask } & RowActions) {
+  const [open, setOpen] = useState(false)
+  const { task, unit, items } = home
+  const [first, ...rest] = items
+  return (
+    <li className="today-tasks__row" data-task={task.key}>
+      <ItemRow key={first.key} home={home} item={first} first {...actions} />
       {rest.length > 0 && (
         <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
           還有 {rest.length} {unit}
           <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
         </button>
       )}
-      {snoozing && <SnoozeOptions home={home} today={today} onSnooze={(until) => onSnooze(task, until)} onCancel={() => setSnoozing(false)} />}
-      <RemindOne group={group} item={first} cases={cases} onReminded={onReminded} />
-      {open && (
+      {open && rest.length > 0 && (
         <ul className="today-tasks__more" aria-label={task.label}>
           {rest.map((item) => (
-            <li key={item.key}>
-              <ItemLink item={item} />
-              <RemindOne group={group} item={item} cases={cases} onReminded={onReminded} />
+            <li key={item.key} className="today-tasks__row">
+              <ItemRow home={home} item={item} first={false} {...actions} />
             </li>
           ))}
           {task.to && (

@@ -61,6 +61,7 @@ describe('QuotePage unsaved edits', () => {
     expect(await screen.findByDisplayValue('未含稅，付款三期')).toBeTruthy()
     expect(screen.getByText(/還沒儲存的修改/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '放棄修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定放棄修改' }))
     expect(screen.getByDisplayValue('未含稅')).toBeTruthy()
     expect(screen.queryByText(/還沒儲存的修改/)).toBeNull()
     expect(localStorage.getItem('quoteDraft:4')).toBeNull()

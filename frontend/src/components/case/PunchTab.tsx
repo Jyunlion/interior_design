@@ -191,6 +191,7 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
   const [input, setInput] = useState<PunchItemInput>(initial)
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [round, setRound] = useState(0)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -199,6 +200,7 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
     setBusy(false)
     if (!onCancel) {
       setInput(emptyInput)
+      setRound((current) => current + 1)
     }
   }
 
@@ -218,7 +220,7 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
         <span>缺失說明</span>
         <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
       </label>
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
+      <PhotoUploader key={round} caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>

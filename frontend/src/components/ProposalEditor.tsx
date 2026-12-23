@@ -26,6 +26,7 @@ import ProposalBoard from './ProposalBoard.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
 import ProposalSectionCard from './ProposalSectionCard.tsx'
 import NeedsGateNotice from './NeedsGateNotice.tsx'
+import UndoNotice from './UndoNotice.tsx'
 
 type Props = {
   proposal: Proposal
@@ -42,6 +43,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const [activeKey, setActiveKey] = useState(draft.options[0]?.key ?? 0)
   const [pending, setPending] = useState<Record<number, number>>({})
   const [removed, setRemoved] = useState<Removed | null>(null)
+  const [removals, setRemovals] = useState(0)
   const [preview, setPreview] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -74,16 +76,23 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
     const rest = draft.options.filter((other) => other.key !== option.key)
     change((current) => ({ ...current, options: current.options.filter((other) => other.key !== option.key) }))
     setActiveKey(rest[0].key)
-    setRemoved({ label: option.name, options: draft.options })
+    offerUndo(option.name || '這個方案')
   }
 
   function removeSection(option: DraftOption, section: DraftSection) {
     changeOption(option.key, (current) => ({ ...current, sections: current.sections.filter((other) => other.key !== section.key) }))
-    setRemoved({ label: section.name || '區塊', options: draft.options })
+    offerUndo(section.name || '區塊')
   }
 
-  function restoreRemoved(options: DraftOption[]) {
-    change((current) => ({ ...current, options }))
+  function offerUndo(label: string) {
+    setRemoved({ label, options: draft.options })
+    setRemovals((count) => count + 1)
+  }
+
+  function restoreRemoved() {
+    if (removed) {
+      change((current) => ({ ...current, options: removed.options }))
+    }
   }
 
   const trackPending = useCallback((sectionKey: number, count: number) => {
@@ -165,14 +174,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
             </button>
           </div>
         )}
-        {removed && (
-          <p className="notice row" role="status">
-            已刪除「{removed.label}」
-            <button type="button" className="button button--secondary button--small" onClick={() => restoreRemoved(removed.options)}>
-              復原
-            </button>
-          </p>
-        )}
+        <UndoNotice removal={{ removedLabel: removed?.label ?? '', removals, undo: restoreRemoved }} reveal />
         {draft.options.map((option) => (
           <div key={option.key} className="stack" hidden={option.key !== active.key}>
             <label className="field">

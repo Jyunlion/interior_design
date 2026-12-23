@@ -41,6 +41,7 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
   const [input, setInput] = useState<HandoverItemInput>(initial)
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [round, setRound] = useState(0)
   const quantityValid = Number.isInteger(input.quantity) && input.quantity >= 1 && input.quantity <= maxHandoverQuantity
 
   async function handleSubmit(event: FormEvent) {
@@ -50,6 +51,7 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
     setBusy(false)
     if (saved && !onCancel) {
       setInput(emptyHandoverItem)
+      setRound((current) => current + 1)
     }
   }
 
@@ -90,6 +92,7 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
         />
       </label>
       <PhotoUploader
+        key={round}
         caseId={caseId}
         photoIds={input.photoId ? [input.photoId] : []}
         onChange={(change) => setInput((current) => ({ ...current, photoId: change(current.photoId ? [current.photoId] : []).at(-1) ?? null }))}

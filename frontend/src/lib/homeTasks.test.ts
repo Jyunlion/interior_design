@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
-import { caseCounts, homeTasks, laterGroups, taskPlaces, urgentTasks, type HomePlace } from './homeTasks.ts'
+import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, urgentTasks, type HomePlace } from './homeTasks.ts'
 import { todayTaskOrder, type TaskGroup } from './todayTasks.ts'
 
 const today = '2026-12-22'
@@ -191,5 +191,19 @@ describe('counts agree', () => {
     const placed = [...urgentTasks(tasks), ...laterGroups(tasks, cases).flatMap((group) => group.tasks)]
     expect(placed.map(({ task }) => task.key).sort()).toEqual(tasks.map(({ task }) => task.key).sort())
     expect(laterGroups([], cases)).toEqual([])
+  })
+})
+
+describe('keepItems', () => {
+  it('rewrites the row for the cases that are left and moves it when the urgent one is gone', () => {
+    const steps = (dueOn: string) => ({ designStepsDue: [{ name: '施工圖', dueOn }] })
+    const sources = { cases: [makeCase(1, '林宅', steps(today)), makeCase(2, '陳宅', steps('2026-12-25'))], payables: [payable(1, '阿明', today), payable(2, '阿德', today)] }
+    const all = homeTasks(sources, today)
+    const row = (tasks: ReturnType<typeof homeTasks>, group: TaskGroup) => tasks.find((task) => task.group === group)
+    expect(row(all, 'designSteps')).toMatchObject({ place: 'now', task: { label: '設計步驟到期 2 步' } })
+    const kept = keepItems(all, (_, { caseId, key }) => (key.startsWith('payable') ? key !== 'payable-1' : caseId !== 1), sources, today)
+    expect(row(kept, 'designSteps')).toMatchObject({ place: 'send', task: { label: '設計步驟到期：施工圖' }, items: [{ caseId: 2 }] })
+    expect(row(kept, 'payables')?.task.label).toContain('阿德')
+    expect(keepItems(all, () => false, sources, today)).toEqual([])
   })
 })

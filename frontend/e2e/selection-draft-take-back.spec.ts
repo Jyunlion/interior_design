@@ -54,6 +54,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await expect(clientPage.getByRole('button', { name: /收回這個回覆/ })).toHaveCount(0)
     await apiCall(page, 'POST', `/change-orders/${orderId}/withdraw`)
     await page.reload()
+    await expect(page.getByText('來自業主確認的選材：客廳・地板')).toBeVisible()
   })
 
   await test.step('removing the line asks for the difference again', async () => {

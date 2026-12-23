@@ -13,6 +13,7 @@ import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
@@ -410,14 +411,7 @@ function ChangeOrderPage() {
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} reveal />
       {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
-      {restored && orderId === null && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>
-          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
-            清空重寫
-          </button>
-        </div>
-      )}
+      {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
       {editable ? (
         <div className="stack">
           <label className="field">
