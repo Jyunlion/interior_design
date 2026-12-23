@@ -238,3 +238,20 @@ func (a *api) setConstructionFinished(w http.ResponseWriter, r *http.Request) {
 	detail, err := a.caseWithSummary(r.Context(), id)
 	respond(w, http.StatusOK, detail, err)
 }
+
+func (a *api) setNoVisitNeeded(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.NoVisitNeededInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetNoVisitNeeded(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	detail, err := a.caseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, detail, err)
+}

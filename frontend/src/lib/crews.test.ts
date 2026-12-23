@@ -61,19 +61,32 @@ describe('crews', () => {
     expect(knownTrades(crews)).toEqual(['水電', '泥作', '冷氣'])
   })
 
+  const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, sundayWork: false, claimedPay: 0 }
+
   it('finds the same crew booked on overlapping days', () => {
-    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, sundayWork: false, claimedPay: 0 }
     const booked: CrewAssignment[] = [
       { ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-11', endsOn: '2026-12-13' },
       { ...base, id: 2, caseName: '王宅', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-14' },
       { ...base, id: 3, caseName: '林辦公室', crewName: '陳師傅', startsOn: '2026-12-12', endsOn: '2026-12-12' },
     ]
     expect(bookingConflicts(booked, { crewName: ' 阿明', startsOn: '2026-12-13', endsOn: '' }).map((a) => a.id)).toEqual([1])
-    expect(bookingConflicts(booked, { crewName: '阿明', startsOn: '2026-12-12', endsOn: '2026-12-20' }, 2).map((a) => a.id)).toEqual([1])
+    expect(bookingConflicts(booked, { crewName: '阿明', startsOn: '2026-12-12', endsOn: '2026-12-20' }, undefined, 2).map((a) => a.id)).toEqual([1])
     expect(bookingConflicts(booked, { crewName: '', startsOn: '2026-12-12', endsOn: '' })).toEqual([])
     expect(bookingRange({ crewName: '阿明', startsOn: '2026-12-12', endsOn: '2026-12-01' })).toEqual({ from: '2026-12-12', to: '2026-12-12' })
     expect(conflictNotice('阿明', [booked[0]])).toBe('阿明這段時間也排在：林辦公室 12/11（五）～12/13（日）。確定師傅排得過來再送出。')
     expect(rescheduleConflictNotice(' 阿明', [booked[0], booked[1]])).toBe('撞期：阿明新日期也排在 林辦公室 12/11（五）～12/13（日）、王宅 12/14（一）。先跟師傅確認排得過來再採用。')
+  })
+
+  it('counts a clash only on a day both cases really work', () => {
+    const calendar = { offWeekdays: [0], offDates: [{ date: '2026-12-15', reason: '不施工日' }] }
+    const overlapping = (offDays: CrewAssignment['offDays'], own: { startsOn: string; endsOn: string; sundayWork?: boolean }) =>
+      bookingConflicts([{ ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-13', endsOn: '2026-12-15', offDays }], { crewName: '阿明', ...own }, calendar).length
+    const theirSunday = [{ date: '2026-12-13', reason: '週日' }]
+    expect(overlapping(theirSunday, { startsOn: '2026-12-12', endsOn: '2026-12-13', sundayWork: true })).toBe(0)
+    expect(overlapping([], { startsOn: '2026-12-12', endsOn: '2026-12-13' })).toBe(0)
+    expect(overlapping([], { startsOn: '2026-12-12', endsOn: '2026-12-13', sundayWork: true })).toBe(1)
+    expect(overlapping(theirSunday, { startsOn: '2026-12-15', endsOn: '2026-12-18' })).toBe(0)
+    expect(overlapping(theirSunday, { startsOn: '2026-12-14', endsOn: '2026-12-18' })).toBe(1)
   })
 
   describe('directory', () => {

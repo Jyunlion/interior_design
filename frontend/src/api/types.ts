@@ -93,6 +93,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
@@ -1135,12 +1136,18 @@ export type CrewWorkPay = 'open' | 'none'
 
 export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli' | 'extraPay'>
 
+export type AddedWork = {
+  trade: string
+  changeOrders: number[]
+}
+
 export type CrewNeighbor = {
   trade: string
   startsOn: string
   endsOn: string
   status: 'done' | 'rework' | 'confirmed' | 'pending'
   previous: boolean
+  sundayWork?: boolean
 }
 
 export type CrewDoneInput = {
@@ -1184,6 +1191,7 @@ export type CrewRescheduleRequest = {
   startsOn: string
   endsOn: string
   reason: string
+  pickedStartsOn?: string
 }
 
 export type Studio = {
@@ -1300,6 +1308,10 @@ export type CrewPhotoItemPhotosInput = {
 
 export type ConstructionFinishedInput = {
   finished: boolean
+}
+
+export type NoVisitNeededInput = {
+  trade: string
 }
 
 export type CrewPhotoItemWaivedInput = {

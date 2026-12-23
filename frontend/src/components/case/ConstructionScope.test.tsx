@@ -37,4 +37,17 @@ describe('ConstructionScope', () => {
     rerender(<ConstructionScope caseData={{ id: 4, stage: stage('working'), unscheduledTrades: ['泥作'] }} run={run} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('lists work added after its trade finished, even while others work, and lets the designer wave it off', async () => {
+    const calls = stubFetch()
+    const added = [{ trade: '木作', changeOrders: [2, 3] }]
+    const { rerender } = render(<ConstructionScope caseData={{ id: 4, stage: stage('working') }} added={added} run={run} />)
+    expect(screen.getByRole('region', { name: '做完後又追加的工種' })).toHaveTextContent('木作（變更單 #2、#3）')
+    rerender(<ConstructionScope caseData={{ id: 4, stage: stage('unscheduled'), unscheduledTrades: ['木作'] }} added={added} run={run} />)
+    expect(screen.queryByRole('region', { name: '還沒排的工種' })).toBeNull()
+    rerender(<ConstructionScope caseData={{ id: 4, stage: stage('unscheduled'), unscheduledTrades: ['木作', '泥作'] }} added={added} run={run} />)
+    expect(screen.getByRole('region', { name: '還沒排的工種' })).toHaveTextContent('還有 1 個工種沒排：泥作')
+    fireEvent.click(screen.getByRole('button', { name: '木作不用再排' }))
+    await waitFor(() => expect(calls).toEqual(['POST /api/cases/4/no-visit-needed {"trade":"木作"}']))
+  })
 })

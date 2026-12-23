@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type pendingFollowUps struct {
@@ -26,6 +28,8 @@ type pendingFollowUps struct {
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned"`
 
+	WorkAddedAfterDone *constructionWork `json:"workAddedAfterDone"`
+
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
 
@@ -44,7 +48,7 @@ const selectionReplacedAfter = `EXISTS (SELECT 1 FROM material_selections newer 
 		OR (newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
 		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
 
-const pendingFollowUpsColumn = `
+var pendingFollowUpsColumn = `
 	CASE WHEN archived_at IS NULL THEN json_build_object(
 		'crewDrafts', (SELECT json_agg(o.id ORDER BY o.id) FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderDraft) + `' AND o.parked_at IS NULL
 			AND ` + crewStoppedForOrder + `),
@@ -64,6 +68,7 @@ const pendingFollowUpsColumn = `
 		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
+		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
 		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed))
 	END`
 
@@ -86,6 +91,9 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.ChangeDrafts = pending.OtherDrafts
 	summary.CrewResultsToTell = pending.CrewResults
 	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
+	if pending.WorkAddedAfterDone != nil {
+		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
+	}
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice

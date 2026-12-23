@@ -2,7 +2,7 @@
 
 - 日期：2026-12-23
 - 狀態：完成
-- 需求：#499（使用者測試，工班端）；改寫 [concealed-work-photos](2026-12-22-concealed-work-photos.md)、[shorter-progress-link](2026-12-22-shorter-progress-link.md)、[unsent-list-edits](2026-12-22-unsent-list-edits.md) 的部分規則
+- 需求：#499（使用者測試，工班端）；改寫 [concealed-work-photos](2026-12-22-concealed-work-photos.md)、[shorter-progress-link](2026-12-22-shorter-progress-link.md)、[unsent-list-edits](2026-12-22-unsent-list-edits.md) 的部分規則；要求改期、撞期與完工後的追加見 [real-working-days](2026-12-23-real-working-days.md)
 
 ## 目標
 師傅、設計師與業主看到的「還缺什麼、哪天進場、做完了沒」是同一個事實，不催已經回答的事，也不把做完一個工種說成整案完工。
@@ -40,7 +40,7 @@
 ## 進場日檢查過的地方
 案件排程、首頁與案件頁的進場前檢查、行程頁與兩週行程、接下來 7 天、階段卡與橫條圖、每週進度與進場提醒的 LINE 文字、明日提醒、行事曆訂閱與師傅的行事曆檔、師傅連結與「我的行程」、改期通知、下一個工種通知、材料與選材的最晚下訂日、定案總覽、圖面更新提醒、停工公告與復工清單、進場請款時機與收款預測、通訊錄歷史、設計進度是否已開工。
 
-照填寫的日期、不改算：師傅要求改期時寫的日期、撞期檢查的期間、意外險涵蓋期間。
+照填寫的日期、不改算：意外險涵蓋期間。
 
 ## 重大決策（已照建議處理）
 - 師傅說沒做也先不放行下一個工種：說錯的代價是敲牆，設計師按一下就能放行。
@@ -54,5 +54,4 @@
 - 後端：`domain/crew_trades.go`、`store/{construction_scope,crew_entry_day}.go`。前端：`components/case/{ConstructionScope,CrewPhotoAnswer}.tsx`、`components/share/OwnPhotoGrid.tsx`。
 
 ## 風險
-- 已確認完工的工種，之後變更單又加項目時，不會列成「沒排」；設計師要自己再排一次。
 - 上線後，師傅已回報、設計師還沒確認的工種完工款會從「可以請款」退回等確認。

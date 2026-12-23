@@ -14,6 +14,22 @@ type CrewDates struct {
 	EndsOn   string `json:"endsOn"`
 }
 
+func (dates CrewDates) shortText() string {
+	startsOn, endsOn := monthDay(dates.StartsOn), monthDay(dates.EndsOn)
+	if startsOn == endsOn {
+		return startsOn
+	}
+	return startsOn + "～" + endsOn
+}
+
+func monthDay(isoDate string) string {
+	day, err := time.Parse(time.DateOnly, isoDate)
+	if err != nil {
+		return isoDate
+	}
+	return day.Format("1/2")
+}
+
 const (
 	crewDateChangeColumns = `a.known_starts_on, a.known_ends_on, a.known_confirmed, a.dates_changed_at, a.dates_seen_at`
 
