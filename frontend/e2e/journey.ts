@@ -132,11 +132,17 @@ export async function markSent(page: Page, token: string) {
   expect(response.ok()).toBe(true)
 }
 
-export async function sendToLine(link: Locator) {
+export async function openInLine(link: Locator) {
   const context = link.page().context()
   await context.route('https://line.me/**', (route) => route.abort())
   const [opened] = await Promise.all([context.waitForEvent('page'), link.click()])
   await opened.close()
+}
+
+export async function sendToLine(link: Locator) {
+  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /sent$/.test(new URL(response.url()).pathname))
+  const [response] = await Promise.all([recorded, openInLine(link)])
+  expect(response.ok(), `${response.url()} → ${response.status()}`).toBe(true)
 }
 
 export async function answerSelections(page: Page, token: string, name: string, choices: number[]) {

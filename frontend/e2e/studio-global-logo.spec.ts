@@ -61,6 +61,7 @@ test('the studio logo shows on client links and their print, never on crew links
           await toggle.click()
         }
         await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+        await expect.poll(() => logo.evaluate((element: HTMLImageElement) => element.complete)).toBe(true)
         const image = await logo.evaluate((element: HTMLImageElement) => ({
           natural: [element.naturalWidth, element.naturalHeight],
           ratio: element.clientWidth / element.clientHeight,
