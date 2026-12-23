@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { errorMessage, itemSizesApi, photoUrl } from '../../api/client.ts'
 import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
-import { askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
+import { answeredByClient, askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -138,6 +138,7 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
   const [error, setError] = useState('')
   const asked = askedItems(items).sort((a, b) => a.id - b.id)
   const missing = missingSizes(asked)
+  const toAnswer = missing.filter((item) => !answeredByClient(item))
   const ready = asked.filter((item) => item.size.gaps.length === 0 && !item.size.used)
 
   const run: Run = async (change) => {
@@ -217,19 +218,20 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
           標記 {ready.length} 項已用在圖上
         </button>
       )}
-      {missing.length > 0 &&
+      {missing.length > toAnswer.length && <p className="hint">業主回覆還沒決定的 {missing.length - toAnswer.length} 項不會再提醒，決定後業主可以在同一個連結補填。</p>}
+      {toAnswer.length > 0 &&
         (sharing && progressToken ? (
           <ShareActions
             reveal
             token={progressToken}
-            title={`請業主填 ${missing.length} 項尺寸`}
-            message={sizesAskMessage(caseData, missing)}
+            title={`請業主填 ${toAnswer.length} 項尺寸`}
+            message={sizesAskMessage(caseData, toAnswer)}
             onShared={() => void run(() => itemSizesApi.recordAsked(caseData.id))}
             onClose={() => setSharing(false)}
           />
         ) : (
           <button type="button" className="button button--primary" onClick={() => void (progressToken ? Promise.resolve(true) : onProgressLink()).then(setSharing)}>
-            請業主填還缺的 {missing.length} 項
+            請業主填還缺的 {toAnswer.length} 項
           </button>
         ))}
     </section>

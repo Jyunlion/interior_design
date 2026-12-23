@@ -1,12 +1,13 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import type { SizeRule } from './sizeCheck.ts'
 
 export const maxOutletKind = 20
 export const maxOutletPurpose = 40
 export const maxOutletNote = 100
 export const maxOutletQuantity = 99
-export const maxOutletHeight = 400
+export const outletHeightRule: SizeRule = { label: '離地高度', usual: [0, 280], allowed: [0, 400], whole: true }
 export const requestedKind = '業主想加'
 export const commonHeights = [30, 60, 110, 120]
 
@@ -73,7 +74,7 @@ export function outletPending({ kind, checking }: { kind: string; checking?: boo
   return Boolean(checking) || kind === requestedKind
 }
 
-export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
+function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
   const totals = new Map<string, number>()
   for (const { kind, quantity } of lines.filter((line) => line.kind !== requestedKind)) {
     totals.set(kind, (totals.get(kind) ?? 0) + quantity)
@@ -81,10 +82,16 @@ export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): s
   return [...totals].map(([kind, quantity]) => `${kind} ${quantity}`).join('、')
 }
 
+export function outletsTotalText(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
+  const listed = lines.filter(({ kind }) => kind !== requestedKind)
+  const count = listed.reduce((sum, { quantity }) => sum + quantity, 0)
+  return count > 0 ? `共 ${count} 個：${outletTotals(listed)}` : ''
+}
+
 export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
-  const totals = outletTotals(lines)
-  const pending = lines.filter(outletPending).length
-  return `共 ${lines.length} 項${totals && `：${totals}`}${pending > 0 ? `，${pending} 項業主想加的還沒填規格` : ''}`
+  const total = outletsTotalText(lines)
+  const requested = lines.filter(({ kind }) => kind === requestedKind).length
+  return [total, requested > 0 && `${total && '另有 '}${requested} 項業主想加的還沒填規格`].filter(Boolean).join('，')
 }
 
 function centimeters(heightCm: number | null): string {

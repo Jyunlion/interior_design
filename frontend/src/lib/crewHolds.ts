@@ -4,7 +4,7 @@ import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
-import { cabinetPending, cabinetTitle } from './cabinets.ts'
+import { cabinetPending, cabinetsForTrade, cabinetTitle } from './cabinets.ts'
 import { outletPending } from './outlets.ts'
 import { addDays } from './schedule.ts'
 import { selectionTitle } from './selections.ts'
@@ -67,8 +67,9 @@ function cabinetHold({ cabinets }: ShareCrew): CrewHold[] {
   return [{ key: 'cabinets', what: '櫃體', why: cabinets.confirmedAt ? '設計師正在修改，先不要下料' : '業主還沒確認尺寸和材質，先不要下料' }]
 }
 
-function pendingCabinetHold({ cabinets }: ShareCrew): CrewHold[] {
-  const pending = cabinets && !cabinets.revising ? cabinets.lines.filter(cabinetPending) : []
+function pendingCabinetHold({ cabinets, trade }: ShareCrew): CrewHold[] {
+  const { mine, unclear } = cabinetsForTrade(cabinets?.lines ?? [], trade)
+  const pending = cabinets && !cabinets.revising ? [...mine, ...unclear].filter(cabinetPending) : []
   return pending.length > 0 ? [{ key: 'cabinets-pending', what: pending.map(cabinetTitle).join('、'), why: '尺寸或做法還沒定案，等設計師通知再下料' }] : []
 }
 

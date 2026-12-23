@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { ClientItemPlan, ClientItemVoltage } from '../api/types.ts'
-import { asksVoltage, maxBrandModel, planLabels, sideLabels, sizeSides, voltageLabels } from '../lib/itemSizes.ts'
-import type { SizeForm, SizeQuestion } from './useSizeDraft.ts'
+import { asksVoltage, maxBrandModel, measureHint, planLabels, sideLabels, sizeSides, voltageLabels } from '../lib/itemSizes.ts'
+import SizeQuestions from './SizeQuestions.tsx'
+import type { SizeForm } from './useSizeDraft.ts'
 import '../styles/item-sizes.css'
 
 type ChoiceProps<T extends string> = { label: string; options: Record<T, string>; value: T | ''; onChoose: (value: T | '') => void }
@@ -27,38 +28,16 @@ function Choice<T extends string>({ label, options, value, onChoose }: ChoicePro
   )
 }
 
-function Question({ question: { side, typed, reading }, form }: { question: SizeQuestion; form: SizeForm }) {
-  const { suggestion, unusable } = reading
-  return (
-    <div className="notice notice--warning size-question" role="alert">
-      <p>
-        {sideLabels[side]}寫 {typed.trim()}：{reading.doubt}
-      </p>
-      {(suggestion !== undefined || !unusable) && (
-        <div className="size-question__actions">
-          {suggestion !== undefined && (
-            <button type="button" className="button button--primary button--small" onClick={() => form.change({ [side]: String(suggestion) })}>
-              改成 {suggestion} 公分
-            </button>
-          )}
-          {!unusable && (
-            <button type="button" className="button button--secondary button--small" onClick={() => form.accept(side)}>
-              沒錯，就是 {typed.trim()} 公分
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
 function ItemSizeFields({ name, form, children }: { name: string; form: SizeForm; children?: ReactNode }) {
   const { draft, questions, change } = form
+  const hint = measureHint(name)
   return (
     <>
       <Choice<Exclude<ClientItemPlan, ''>> label="沿用或新買" options={planLabels} value={draft.plan} onChoose={(plan) => change({ plan })} />
+      {draft.plan === 'undecided' && <p className="hint">還沒決定就先按儲存，尺寸可以空著，決定後再回來填。</p>}
       <fieldset className="size-sides">
         <legend>尺寸（公分，量最外側）</legend>
+        {hint && <p className="hint size-sides__hint">{hint}</p>}
         {sizeSides.map((side) => (
           <label key={side} className="field">
             <span>{sideLabels[side]}</span>
@@ -69,16 +48,14 @@ function ItemSizeFields({ name, form, children }: { name: string; form: SizeForm
               autoComplete="off"
               maxLength={12}
               value={draft[side]}
-              aria-invalid={questions.some((question) => question.side === side) || undefined}
+              aria-invalid={questions.some((question) => question.key === side) || undefined}
               onChange={(e) => change({ [side]: e.target.value })}
               onBlur={() => form.leave(side)}
             />
           </label>
         ))}
       </fieldset>
-      {questions.map((question) => (
-        <Question key={question.side} question={question} form={form} />
-      ))}
+      <SizeQuestions questions={questions} onFix={(side, cm) => change({ [side]: String(cm) })} onAccept={form.accept} />
       {asksVoltage(name) && (
         <Choice<Exclude<ClientItemVoltage, ''>> label="電壓（選填）" options={voltageLabels} value={draft.voltage} onChoose={(voltage) => change({ voltage })} />
       )}

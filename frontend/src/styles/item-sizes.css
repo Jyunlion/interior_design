@@ -22,6 +22,11 @@
   border: none;
 }
 
+.size-sides__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .size-sides .input {
   width: 100%;
   min-width: 0;
