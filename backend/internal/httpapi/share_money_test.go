@@ -164,7 +164,7 @@ func TestShareMoneyExpectedTiming(t *testing.T) {
 		{Name: "尾款", Amount: 100, Status: domain.PaymentPending},
 		{Name: "保固金", Amount: 50, Status: domain.PaymentPending, RetentionMonths: 12},
 	}
-	sources := shareMoneySources{Ready: true, Payments: payments, StartOn: "2026-12-01", FinishOn: "2027-01-30",
+	sources := shareMoneySources{Ready: true, Payments: payments, Case: store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-01", FinishOn: "2027-01-30"}},
 		Today: time.Date(2026, 12, 10, 16, 30, 0, 0, time.UTC)}
 	summarize := func(money shareMoney) string {
 		parts := []string{}
@@ -188,7 +188,7 @@ func TestShareMoneyExpectedTiming(t *testing.T) {
 		t.Fatalf("past estimates should be hidden:\n%s\nwant:\n%s", got, want)
 	}
 
-	sources.StartOn = ""
+	sources.Case.StartOn = ""
 	want = "開工:- 木作完成:trade_done/木作/false/ 油漆完成:- 驗收:accepted//true/ 尾款:- 保固金:-"
 	if got := summarize(buildShareMoney(sources)); got != want {
 		t.Fatalf("without planned dates:\n%s\nwant:\n%s", got, want)

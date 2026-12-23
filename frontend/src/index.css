@@ -4310,6 +4310,11 @@ button.before-after-pick__slot {
   min-height: 44px;
 }
 
+.money-card__wait {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
 .money-card__section h3 {
   font-size: 1.125rem;
 }

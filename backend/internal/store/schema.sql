@@ -1662,3 +1662,4 @@ CREATE TABLE IF NOT EXISTS meeting_agenda_lines (
     created_at TEXT NOT NULL,
     UNIQUE (case_id, line_key)
 );
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS payment_outlook_hidden BOOLEAN NOT NULL DEFAULT FALSE;

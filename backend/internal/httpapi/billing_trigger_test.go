@@ -237,7 +237,7 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("ready cash flow items = %+v", ready)
 	}
 	estimated := cashFlowItemsOf(flow, store.CashFlowMilestone)
-	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-07" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2027-01-13" || flow.UnscheduledCount != 0 {
+	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-14" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2026-12-14" || flow.UnscheduledCount != 0 {
 		t.Fatalf("other milestones = %+v, unscheduled %d", estimated, flow.UnscheduledCount)
 	}
 

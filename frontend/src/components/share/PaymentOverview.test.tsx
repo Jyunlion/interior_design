@@ -123,7 +123,7 @@ describe('PaymentOverview', () => {
     expect(within(construction).getByText('未請款')).toBeInTheDocument()
     expect(within(construction).getAllByText('待付款')).toHaveLength(2)
     expect(within(construction).queryByText('已請款')).not.toBeInTheDocument()
-    expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
+    expect(within(construction).getByText('保固期滿後請款')).toBeInTheDocument()
     const links = within(construction).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
     expect(links[0]).toHaveTextContent('完成 1/3')
@@ -289,11 +289,45 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={planned} today="2026-12-10" />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    for (const label of ['木作完工後請款', '油漆進場後請款', '預計 1 月中旬請款', '近期請款', '驗收後請款', '預計 2027 年 12 月下旬請款']) {
+    for (const label of ['木作完工後請款', '油漆進場後請款', '大約 1 月中旬請款', '近期請款', '驗收後請款', '大約 2027 年 12 月下旬請款', '待設計師請款']) {
       expect(within(construction).getByText(label)).toBeInTheDocument()
     }
     expect(within(construction).getAllByText('未請款')).toHaveLength(7)
     expect(within(screen.getByRole('region', { name: '這次要付' })).getByText('目前沒有待付款')).toBeInTheDocument()
+  })
+
+  it('says roughly when each unbilled period comes, marks the next one and explains the estimate once', () => {
+    const outlook: ShareMoney = {
+      ...money,
+      advances: empty,
+      designFees: { ...empty, lines: [{ name: '施工圖交付', amount: 30000, status: 'pending' }] },
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '簽約', amount: 100000, status: 'requested', dueOn: '2026-12-30' },
+          { name: '木作完成', amount: 210000, status: 'pending', expected: { after: 'trade_done', trade: '木作', on: '2027-01-21' } },
+          { name: '驗收', amount: 90000, status: 'pending', expected: { after: 'accepted', on: '2027-03-10' } },
+          { name: '保固金', amount: 50000, status: 'pending', retention: true, retentionDueOn: '2028-03-10', expected: { on: '2028-03-10' } },
+        ],
+      },
+    }
+    const { container } = render(<PaymentOverview money={outlook} today="2026-12-23" />)
+    const next = container.querySelectorAll('.installments__current')
+    expect(next).toHaveLength(1)
+    expect(next[0]).toHaveTextContent(`木作完成下一期未請款木作完工後請款，大約 1 月下旬`)
+    expect(next[0]).toHaveTextContent(formatMoney(210000))
+    expect(screen.getByText('驗收後請款，大約 3 月上旬')).toBeInTheDocument()
+    expect(screen.getByText('保固期滿後請款，大約 2028 年 3 月上旬')).toBeInTheDocument()
+    expect(screen.getAllByText('付款期限 12/30').length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('region', { name: '設計費' })).getByText('待設計師請款')).toBeInTheDocument()
+    expect(screen.getAllByText(/依目前進度估計，實際以設計師請款為準/)).toHaveLength(1)
+    expect(container).not.toHaveTextContent('逾期')
+    expect(container).not.toHaveTextContent('2027/')
+  })
+
+  it('leaves out the estimate note when no period has a time', () => {
+    render(<PaymentOverview money={money} today="2026-12-10" />)
+    expect(screen.queryByText(/依目前進度估計/)).not.toBeInTheDocument()
   })
 
   it('notes change-order deltas on the milestone that absorbed them and links paid milestones to their receipt', () => {
