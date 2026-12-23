@@ -6,6 +6,8 @@ import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
+import { completeStudio } from '../test/studio.ts'
+import { heldServer } from '../test/heldServer.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
@@ -39,6 +41,23 @@ function CurrentLocation() {
 describe('ReceivablesPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('holds the overdue reminder until the bank account it quotes is loaded', async () => {
+    const late = { ...overview, receivables: [{ ...overview.receivables[0], dueOn: '2026-12-08', daysOverdue: 12 }] }
+    const server = heldServer({ 'GET /receivables': { body: late }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    const release = server.hold('GET /studio')
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '逾期未付' })
+    expect(within(section).getByRole('button', { name: '處理中…' })).toBeDisabled()
+    expect(within(section).queryByRole('link', { name: '傳催款訊息' })).toBeNull()
+    release()
+    const nudge = await within(section).findByRole('link', { name: '傳催款訊息' })
+    expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain(completeStudio.bankAccount)
   })
 
   it('shows no elapsed days for a request dated in the future', async () => {
@@ -180,7 +199,7 @@ describe('ReceivablesPage', () => {
           return respond({ id, name: ready.name, amount: ready.amount, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2026-12-19T00:00:00Z', shareToken: `tok${id}` })
         }
         if (url.endsWith('/api/studio')) {
-          return Promise.resolve(new Response('{}', { status: 500 }))
+          return respond(completeStudio)
         }
         return respond(url.includes('/api/cases') ? [] : withReady)
       }),

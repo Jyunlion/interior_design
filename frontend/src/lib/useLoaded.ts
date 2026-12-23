@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorMessage } from '../api/client.ts'
+import { loadWithin } from './loadWithin.ts'
+import { useLatestCallback } from './useLatestCallback.ts'
+
+type State<T> = { key: string | null; phase: 'loading' | 'ready' | 'failed'; value: T | null; error: string }
+
+export type Needed = { phase: State<unknown>['phase']; reload: () => void }
+
+export type Loaded<T> = Needed & { value: T | null; error: string; set: (value: T) => void }
+
+const blank = { phase: 'loading', value: null, error: '' } as const
+
+export function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
+  const [state, setState] = useState<State<T>>({ key, ...blank })
+  const latestLoad = useLatestCallback(load)
+  const source = useRef(0)
+  const attempt = useRef(0)
+  const accepted = useRef(0)
+
+  const start = useCallback(() => {
+    if (key === null) {
+      return
+    }
+    const from = source.current
+    const mine = ++attempt.current
+    const accept = (value: T) => {
+      if (source.current === from && accepted.current < mine) {
+        accepted.current = mine
+        setState({ key, phase: 'ready', value, error: '' })
+      }
+    }
+    loadWithin(latestLoad, accept).then(accept, (failure: unknown) => {
+      if (source.current === from && attempt.current === mine) {
+        setState((current) => (current.key === key && current.phase === 'ready' ? current : { key, phase: 'failed', value: null, error: errorMessage(failure) }))
+      }
+    })
+  }, [key, latestLoad])
+
+  useEffect(() => {
+    start()
+    const owner = source
+    return () => {
+      owner.current++
+    }
+  }, [start])
+
+  const reload = useCallback(() => {
+    setState((current) => (current.key === key && current.phase === 'ready' ? current : { key, ...blank }))
+    start()
+  }, [key, start])
+
+  const set = useCallback(
+    (value: T) => {
+      source.current++
+      setState({ key, phase: 'ready', value, error: '' })
+    },
+    [key],
+  )
+
+  const current = state.key === key ? state : { key, ...blank }
+  return { phase: current.phase, value: current.value, error: current.error, reload, set }
+}

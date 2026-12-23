@@ -19,6 +19,9 @@ import { shareUrl } from '../../lib/share.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
+import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionPriceField from '../SelectionPriceField.tsx'
@@ -39,13 +42,17 @@ type Saved = { id: number; text: string }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
+const noTrades: string[] = []
+
 function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [selections, setSelections] = useState<Selection[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [phase, setPhase] = useState<Needed['phase']>('loading')
+  const loaded = phase === 'ready'
   const [adding, setAdding] = useState<SelectionInput | null>(null)
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
-  const [scheduled, setScheduled] = useState<string[]>([])
+  const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id).then(openTrades))
+  const scheduled = scheduleInfo.value ?? noTrades
   const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -56,9 +63,12 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       .listSelections(caseData.id)
       .then((result) => {
         setSelections(result)
-        setLoaded(true)
+        setPhase('ready')
       })
-      .catch((failure) => setError(errorMessage(failure)))
+      .catch((failure) => {
+        setPhase((current) => (current === 'ready' ? current : 'failed'))
+        setError(errorMessage(failure))
+      })
     api
       .listSelectionTakeBacks(caseData.id)
       .then(setTakeBacks)
@@ -71,12 +81,11 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
 
   useEffect(load, [load])
 
-  useEffect(() => {
-    api
-      .listCaseSchedule(caseData.id)
-      .then((assignments) => setScheduled(openTrades(assignments)))
-      .catch(() => setScheduled([]))
-  }, [caseData.id])
+  const reload = useCallback(() => {
+    setPhase('loading')
+    load()
+  }, [load])
+  const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
 
   const { hash } = useLocation()
   const linked = selections.find(({ id }) => hash === `#${selectionAnchor(id)}`)
@@ -154,6 +163,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       }}
       scheduled={scheduled}
       suggest={suggest}
+      tradeNeeds={tradeNeeds}
       leading={leading.has(selection.id)}
       missingTrade={untraded.get(selection.id)}
       takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
@@ -212,6 +222,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           setsDeadline
           scheduled={scheduled}
           suggest={suggest}
+          tradeNeeds={tradeNeeds}
           onCancel={() => setAdding(null)}
           onSubmit={async (input) => {
             const created: { id?: number } = {}
@@ -274,6 +285,7 @@ type TradeProps = { scheduled: string[]; suggest: Suggest }
 type FormProps = TradeProps & {
   caseId: number
   taxRate: number
+  tradeNeeds: Needed[]
   openItems?: (location: string) => string[]
   initial?: SelectionInput
   submitLabel: string
@@ -282,7 +294,7 @@ type FormProps = TradeProps & {
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, setsDeadline = false, scheduled, suggest, onSubmit, onCancel }: FormProps) {
+function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, setsDeadline = false, scheduled, suggest, tradeNeeds, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
@@ -301,8 +313,20 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
 
   const trade = tradePicked ? input.trade : suggest(input)
 
-  async function handleSubmit(event: FormEvent) {
+  const submission = useWhenLoaded(tradePicked ? [] : tradeNeeds, () => void store())
+  const handling = busy || submission.waiting
+
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    const priced = readPriceForm(price)
+    if ('error' in priced) {
+      priceField.fail('amount', priced.error)
+    } else if (!handling) {
+      submission.start()
+    }
+  }
+
+  async function store() {
     const priced = readPriceForm(price)
     if ('error' in priced) {
       priceField.fail('amount', priced.error)
@@ -375,12 +399,15 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
         />
         {setsDeadline && <NewSelectionDeadline caseId={caseId} planned={{ ...input, trade }} value={deadline} onChange={setDeadline} />}
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
+        {submission.failed && (
+          <LoadRetryNotice text="工班排程沒載入，不知道這項該給哪個工種看，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
+        )}
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={onCancel}>
             取消
           </button>
-          <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.item.trim() || !input.spec.trim()}>
-            {submitLabel}
+          <button type="submit" className="button button--primary" disabled={handling || photosPending > 0 || !input.item.trim() || !input.spec.trim()} aria-busy={handling}>
+            {handling ? '處理中…' : submitLabel}
           </button>
         </div>
       </form>
@@ -389,7 +416,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   )
 }
 
-type RowProps = TradeProps & { taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; saved: string; onAddOption: () => void; onSaved: (text: string) => void; run: Run }
+type RowProps = TradeProps & { tradeNeeds: Needed[]; taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; saved: string; onAddOption: () => void; onSaved: (text: string) => void; run: Run }
 
 const statusBadges = {
   draft: { label: '待確認', className: 'badge--warning' },
@@ -427,7 +454,7 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   )
 }
 
-function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, leading, takeBacks, saved, onSaved }: RowProps) {
+function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, tradeNeeds, missingTrade, leading, takeBacks, saved, onSaved }: RowProps) {
   const [editingTrade, setEditingTrade] = useState(false)
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
@@ -446,6 +473,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           submitLabel="儲存"
           scheduled={scheduled}
           suggest={suggest}
+          tradeNeeds={tradeNeeds}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
             if (await run(() => api.updateSelection(selection.id, input))) {

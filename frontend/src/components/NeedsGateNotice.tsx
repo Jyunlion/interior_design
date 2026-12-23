@@ -4,6 +4,7 @@ import { needsPath, needTitle } from '../lib/needs.ts'
 import { revealMessage } from '../lib/reveal.ts'
 import type { NeedsGate } from '../lib/useNeedsGate.ts'
 import ErrorText from './ErrorText.tsx'
+import LoadRetryNotice from './LoadRetryNotice.tsx'
 import '../styles/needs.css'
 
 type Props = { gate: NeedsGate; caseId: number; document: string; from: 'proposals' | 'quotes'; onSend: () => void }
@@ -23,6 +24,9 @@ function NeedsGateNotice({ gate, caseId, document, from, onSend }: Props) {
     onSend()
   }
 
+  if (gate.failed) {
+    return <LoadRetryNotice text={`需求清單沒載入，不確定業主「一定要」的都排進這份${document}了，所以還沒送出。`} onRetry={() => void gate.guard(onSend)} skipLabel="不檢查，照樣傳" onSkip={send} />
+  }
   if (!shown) {
     return null
   }

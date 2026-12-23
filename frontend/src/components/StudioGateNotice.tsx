@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { revealMessage } from '../lib/reveal.ts'
 import { studioLink } from '../lib/studioProfile.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
+import LoadRetryNotice from './LoadRetryNotice.tsx'
 
 function StudioGateNotice({ gate }: { gate: StudioGate }) {
   const element = useRef<HTMLDivElement>(null)
@@ -14,6 +15,9 @@ function StudioGateNotice({ gate }: { gate: StudioGate }) {
     }
   }, [showing])
 
+  if (gate.failed) {
+    return <LoadRetryNotice text="工作室資料沒載入，不確定業主看不看得到聯絡方式和匯款帳號，所以還沒送出。" onRetry={gate.retry} skipLabel="不檢查，照樣傳" onSkip={gate.skipCheck} />
+  }
   if (!showing) {
     return null
   }

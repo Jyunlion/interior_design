@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
-import { api, ApiError, errorMessage } from '../api/client.ts'
+import { api, ApiError, errorMessage, isRetryableError } from '../api/client.ts'
 import type { ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import BackToProgress from '../components/share/BackToProgress.tsx'
 import ContentChangedNotice from '../components/share/ContentChangedNotice.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
@@ -92,6 +93,8 @@ function SharedDocument({ token }: { token: string }) {
   const [changed, setChanged] = useState(0)
   const [error, setError] = useState('')
   const [closedBy, setClosedBy] = useState<Studio>()
+  const [retryable, setRetryable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     api
@@ -100,9 +103,15 @@ function SharedDocument({ token }: { token: string }) {
       .then(setView)
       .catch((failure) => {
         setError(errorMessage(failure))
+        setRetryable(isRetryableError(failure))
         setClosedBy(failure instanceof ApiError ? failure.studio : undefined)
       })
-  }, [token])
+  }, [token, attempt])
+
+  function retry() {
+    setError('')
+    setAttempt((times) => times + 1)
+  }
 
   function update(next: AnyShare) {
     setView(next)
@@ -129,7 +138,7 @@ function SharedDocument({ token }: { token: string }) {
   if (!view) {
     return (
       <main className="page page--narrow">
-        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+        {error ? retryable ? <LoadRetryNotice text={error} onRetry={retry} /> : <ErrorText message={error} /> : <p className="muted">載入中…</p>}
       </main>
     )
   }

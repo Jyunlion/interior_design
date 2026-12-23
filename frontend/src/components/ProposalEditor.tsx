@@ -245,8 +245,8 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
         <button type="button" className="button button--secondary" onClick={() => setPreview(!preview)}>
           {preview ? '回到編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={busy || needsGate.checking} onClick={checkAndSend}>
-          傳給業主
+        <button type="button" className="button button--primary" disabled={busy || needsGate.checking} aria-busy={busy || needsGate.checking} onClick={checkAndSend}>
+          {busy || needsGate.checking ? '處理中…' : '傳給業主'}
         </button>
       </ActionBar>
     </>

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../../api/types.ts'
+import { heldServer } from '../../test/heldServer.ts'
 import CrewDoneReview from './CrewDoneReview.tsx'
 
 const assignment = {
@@ -197,5 +198,19 @@ describe('CrewDoneReview', () => {
     expect(screen.getByText(/^✓ 已確認完工・/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '取消確認' }))
     await vi.waitFor(() => expect(bodyOf(fetchMock, '/api/schedule/4/done-confirmed')).toEqual({ method: 'PUT', body: { confirmed: false } }))
+  })
+
+  it('says the message was not prepared when the crew link fails, and tries again', async () => {
+    const server = heldServer({ 'GET /schedule/4/link': { body: { token: 'crewtoken' } }, 'POST /schedule/4/link': { body: { token: 'crewtoken' } }, 'PUT /schedule/4/done-confirmed': { body: {} } })
+    const recoverGet = server.fail('GET /schedule/4/link')
+    const recoverPost = server.fail('POST /schedule/4/link')
+    render(<CrewDoneReview assignment={assignment} run={runNow} />)
+    fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+    expect(await screen.findByText('「已確認完工，告訴師傅」的訊息沒準備好，還沒傳給師傅。')).toBeInTheDocument()
+    recoverGet()
+    recoverPost()
+    fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
+    expect(await screen.findByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()
+    expect(server.sent('PUT', '/schedule/4/done-confirmed')).toHaveLength(1)
   })
 })

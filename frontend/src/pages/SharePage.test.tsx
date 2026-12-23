@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import { heldServer } from '../test/heldServer.ts'
 import '../test/loadedShareViews.ts'
 
 const quote: Quote = {
@@ -1286,5 +1287,15 @@ describe('SharePage', () => {
     const section = await screen.findByRole('region', { name: '驗收缺失' })
     expect(within(section).getByText('天花板裂縫')).toBeInTheDocument()
     expect(within(section).getByRole('img', { name: '缺失照片' })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/3'))
+  })
+
+  it('can load again on the same page after the connection failed', async () => {
+    const server = heldServer({ 'GET /share/abc': { body: sentView } })
+    const recover = server.fail('GET /share/abc')
+    renderShare()
+    const retry = await screen.findByRole('button', { name: '再試一次' })
+    recover()
+    fireEvent.click(retry)
+    expect(await screen.findByText('天花板')).toBeInTheDocument()
   })
 })

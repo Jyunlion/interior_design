@@ -82,6 +82,10 @@ a {
   gap: 12px;
 }
 
+.held-while-sending {
+  display: contents;
+}
+
 .page--narrow {
   max-width: 420px;
   padding-top: 14vh;

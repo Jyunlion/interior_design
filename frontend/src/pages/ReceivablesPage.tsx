@@ -15,6 +15,7 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, duePayables, duePayableText, grossMargin, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
@@ -24,6 +25,7 @@ import { billingDuePath } from '../lib/billingTrigger.ts'
 import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDayRange } from '../lib/schedule.ts'
 import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingNotices } from '../lib/stopNotices.ts'
+import { useLoaded, type Loaded } from '../lib/useLoaded.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
@@ -317,7 +319,7 @@ function PreBreakBillingCard({ notice, today }: { notice: StopNotice; today: str
   )
 }
 
-function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]; studio: Studio | null; onReminded: (id: number) => void }) {
+function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]; studio: Loaded<Studio>; onReminded: (id: number) => void }) {
   const total = overdue.reduce((sum, r) => sum + r.amount, 0)
   return (
     <section className="stack" aria-label="逾期未付">
@@ -349,15 +351,9 @@ function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]
               {r.transferReported ? (
                 <span className="badge badge--warning">業主已回報匯款，待確認</span>
               ) : (
-                <a
-                  className="button button--line button--small"
-                  href={lineShareUrl(overdueNudgeMessage(r, studio))}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => onReminded(r.milestoneId)}
-                >
+                <LineShareLink className="button button--line button--small" message={overdueNudgeMessage(r, studio.value)} needs={[studio]} onShared={() => onReminded(r.milestoneId)}>
                   {(r.remindCount ?? 0) > 0 ? '再傳催款訊息' : '傳催款訊息'}
-                </a>
+                </LineShareLink>
               )}
             </div>
           </li>
@@ -522,7 +518,12 @@ function ReceivablesPage() {
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
-  const [studio, setStudio] = useState<Studio | null>(null)
+  const studioInfo = useLoaded('studio', async () => {
+    const loaded = await api.getStudio()
+    rememberIssuesInvoices(loaded.issuesInvoices)
+    return loaded
+  })
+  const studio = studioInfo.value
   const [stopNotices, setStopNotices] = useState<StopNotice[]>([])
   const [overpayments, setOverpayments] = useState<OpenOverpayments | null>(null)
   const [uninvoicedCount, setUninvoicedCount] = useState<UninvoicedCount>({ total: 0, ready: 0 })
@@ -533,13 +534,6 @@ function ReceivablesPage() {
   )
 
   useEffect(() => {
-    api
-      .getStudio()
-      .then((loaded) => {
-        rememberIssuesInvoices(loaded.issuesInvoices)
-        setStudio(loaded)
-      })
-      .catch(() => setStudio(null))
     api
       .listCases(false)
       .then(setCases)
@@ -625,7 +619,7 @@ function ReceivablesPage() {
           {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} onJump={jumpToUninvoiced} />}
           <Figures overview={overview} />
           {overduePayments(overview.receivables).length > 0 && (
-            <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
+            <OverdueSection overdue={overduePayments(overview.receivables)} studio={studioInfo} onReminded={recordReminder} />
           )}
           <ul className="group" aria-label="對帳">
             <li>

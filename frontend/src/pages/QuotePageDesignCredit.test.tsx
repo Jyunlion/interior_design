@@ -114,7 +114,7 @@ describe('QuotePage design credit', () => {
     renderPage()
     const notice = await screen.findByText(/業主簽了新版設計委託單，折抵改為 NT\$ 20,000/)
     expect(notice.parentElement).toHaveTextContent('撤回修改')
-    expect(screen.getAllByRole('link', { name: '傳到 LINE' })).toHaveLength(1)
+    expect(await screen.findAllByRole('link', { name: '傳到 LINE' })).toHaveLength(1)
   })
 
   it('explains why the total went up when the new agreement drops the credit', async () => {

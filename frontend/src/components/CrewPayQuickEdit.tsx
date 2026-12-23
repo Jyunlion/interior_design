@@ -1,5 +1,5 @@
 import MoneyField from './MoneyField.tsx'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay } from '../api/types.ts'
 import { parseClaimAmount } from '../lib/crewClaims.ts'
@@ -21,6 +21,7 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
   const [field, setField] = useState<PayField>({ text: '', auto: false })
   const [last, setLast] = useState<CrewLastPay | null>(null)
   const [byDay, setByDay] = useState(false)
+  const touched = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<CrewAgreedPaySaved | null>(null)
@@ -28,6 +29,7 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
   const hint = lastPayHint(last, crew.trade, byDay)
 
   async function start() {
+    touched.current = false
     setOpen(true)
     if (!crew.crewName.trim()) {
       return
@@ -36,13 +38,17 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
       .crewLastPay(crew.caseId, crew.crewName, crew.trade)
       .then((response) => response.last ?? null)
       .catch(() => null)
-    const perDay = lastPayPerDay(found, crew.trade)
     setLast(found)
+    if (touched.current) {
+      return
+    }
+    const perDay = lastPayPerDay(found, crew.trade)
     setByDay(perDay)
     setField((current) => applyLastPay(current, lastPayHint(found, crew.trade, perDay)))
   }
 
   function chooseByDay(next: boolean) {
+    touched.current = true
     setByDay(next)
     setField((current) => applyLastPay(current.auto ? { text: '', auto: false } : current, lastPayHint(last, crew.trade, next)))
   }
@@ -97,7 +103,10 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
         placeholder={byDay ? '例：2800' : '例：65000'}
         value={field.text}
         autoFocus
-        onChange={(text) => setField({ text, auto: false })}
+        onChange={(text) => {
+          touched.current = true
+          setField({ text, auto: false })
+        }}
       />
       <MoneyReading text={field.text} />
       {hint && <p className="muted">{hint.text}</p>}

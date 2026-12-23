@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
-import type { Case, Proposal } from '../api/types.ts'
+import type { Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseNeeds from '../components/CaseNeeds.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProposalBoard from '../components/ProposalBoard.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
@@ -17,32 +18,31 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { chosenOptionName, proposalMessage, reactionSummary } from '../lib/proposals.ts'
-import { lineShareUrl, messageWithLink } from '../lib/share.ts'
+import { messageWithLink } from '../lib/share.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 
 function ProposalPage() {
   const proposalId = Number(useParams().proposalId)
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Proposal | null>(null)
-  const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const proposal = loaded?.id === proposalId ? loaded : null
   const findOpen = useLinkOpens(proposal?.caseId ?? 0)
+  const ownerId = proposal?.caseId ?? 0
+  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
+  const caseData = caseInfo.value
 
   useEffect(() => {
     let active = true
     api
       .getProposal(proposalId)
-      .then(async (found) => {
+      .then((found) => {
         if (!active) {
           return
         }
         setLoaded(found)
         setError('')
-        const foundCase = await api.getCase(found.caseId)
-        if (active) {
-          setCaseData(foundCase)
-        }
       })
       .catch((failure) => {
         if (active) {
@@ -116,7 +116,7 @@ function ProposalPage() {
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
       <PageHeader title={title} backTo={backTo} />
       {awaiting ? (
-        <SentShareCard token={proposal.shareToken ?? ''} message={message} opened={openedLabel(findOpen('proposal', proposal.id))} />
+        <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('proposal', proposal.id))} />
       ) : (
         <p className="row">
           <StatusBadge status={proposal.status} label={proposal.status === 'sent' ? '已換新版' : undefined} />
@@ -133,7 +133,7 @@ function ProposalPage() {
       )}
       {proposal.status === 'confirmed' && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
       {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
-      <ErrorText message={error} />
+      <ErrorText message={error || caseInfo.error} />
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/proposals/${newerId}`}>
           這份有較新的版本，去看最新版
@@ -149,9 +149,9 @@ function ProposalPage() {
             改成第 {proposal.version + 1} 版
           </button>
           {awaiting && (
-            <a className="button button--line" href={lineShareUrl(messageWithLink(message, proposal.shareToken ?? ''))} target="_blank" rel="noreferrer">
+            <LineShareLink className="button button--line" message={messageWithLink(message, proposal.shareToken ?? '')} needs={[caseInfo]}>
               傳到 LINE
-            </a>
+            </LineShareLink>
           )}
         </ActionBar>
       )}

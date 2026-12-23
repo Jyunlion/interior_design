@@ -13,6 +13,9 @@ import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseProfit from '../CaseProfit.tsx'
 import ErrorText from '../ErrorText.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
+import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
@@ -33,15 +36,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(Boolean(prefill))
   const [profit, setProfit] = useState<Profit | null>(null)
-  const [contacts, setContacts] = useState<CrewContact[]>([])
+  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contacts = contactsInfo.value ?? []
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    api
-      .listCrewContacts()
-      .then(setContacts)
-      .catch(() => setContacts([]))
-  }, [caseData.id])
 
   const load = useCallback(() => {
     api
@@ -93,8 +90,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
     tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+    needs: [contactsInfo],
     contacts,
-    onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
+    onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
   const trades = completed && profit && costs.length > 0 ? profitTrades(profit) : []
 
@@ -321,6 +319,7 @@ const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', t
 export type PayeeChoices = {
   options: PayeeOption[]
   tradeOf: (payee: string, trade: string) => string | undefined
+  needs?: Needed[]
   contacts: CrewContact[]
   onAliasAdded: (contact: CrewContact) => void
 }
@@ -344,26 +343,36 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const fields = useFieldError<'invoiceNo'>()
   const showInvoiceNo = useIssuesInvoices() || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
+  const [tradePending, setTradePending] = useState(false)
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
 
   function pickPayee(payee: string) {
     const trade = payees.tradeOf(payee, input.trade)
+    setTradePending(!trade && input.trade.trim() === '')
     set(trade ? { payee, trade } : { payee })
   }
 
-  async function handleSubmit(event: FormEvent) {
+  const submission = useWhenLoaded(tradePending ? (payees.needs ?? []) : [], () => void store())
+  const handling = busy || submission.waiting
+
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (validAmount === null) {
-      return
-    }
-    const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
-    if (parsedInvoiceNo === null) {
+    if (parseInputInvoiceNo(invoiceNo) === null) {
       fields.fail('invoiceNo', inputInvoiceError)
+    } else if (!handling) {
+      submission.start()
+    }
+  }
+
+  async function store() {
+    const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
+    if (validAmount === null || parsedInvoiceNo === null) {
       return
     }
+    const trade = (tradePending && payees.tradeOf(input.payee, input.trade)) || input.trade
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount, invoiceNo: parsedInvoiceNo })
+    await onSubmit({ ...input, trade, amount: validAmount, invoiceNo: parsedInvoiceNo })
     setBusy(false)
   }
 
@@ -384,7 +393,10 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         </label>
         <label className="field">
           <span>工種（選填）</span>
-          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
+          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
+            setTradePending(false)
+            set({ trade: e.target.value })
+          }} />
         </label>
       </div>
       <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
@@ -446,12 +458,15 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
       )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
       <ErrorText message={input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)} />
+      {submission.failed && (
+        <LoadRetryNotice text="師傅通訊錄沒載入，不知道這位是哪個工種，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
+      )}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn || (!input.paid && expectedPayOnError(input.expectedPayOn, input.spentOn) !== '')}>
-          {submitLabel}
+        <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn || (!input.paid && expectedPayOnError(input.expectedPayOn, input.spentOn) !== '')}>
+          {handling ? '處理中…' : submitLabel}
         </button>
       </div>
     </form>

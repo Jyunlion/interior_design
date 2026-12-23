@@ -11,6 +11,7 @@ import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
+import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { estimatePath } from '../lib/estimates.ts'
@@ -21,6 +22,7 @@ import { permitStages } from '../lib/permit.ts'
 import { useIssuesInvoices } from '../lib/receiptNo.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
@@ -52,6 +54,11 @@ function calendarOf(c: Partial<CaseInput>): Pick<CaseInput, 'offWeekdays' | 'wor
     extraOffDates: c.extraOffDates ?? [],
     workHours: c.workHours ?? '',
   }
+}
+
+async function loadStopDays(id: number) {
+  const stops = await api.listStopDays(id)
+  return { days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }
 }
 
 function CaseFormPage() {
@@ -91,54 +98,54 @@ function CaseFormPage() {
       .catch(() => setHolidayThroughYear(0))
   }, [])
 
-  useEffect(() => {
-    if (intakeId === null) {
-      return
+  const intakeInfo = useLoaded(intakeId === null ? null : `intake:${intakeId}`, () => intakeApi.get(intakeId ?? 0))
+  const intake = intakeInfo.value
+  const savedInfo = useLoaded(id === null ? null : `edit:${id}:${adjustStops}`, () => Promise.all([api.getCase(id ?? 0), api.listWarrantyItems(id ?? 0), adjustStops ? loadStopDays(id ?? 0) : null]))
+  const saved = savedInfo.value
+  const prefillSource = id !== null ? `edit:${id}:${adjustStops}` : intakeId !== null ? `intake:${intakeId}` : ''
+  const [prefilledFrom, setPrefilledFrom] = useState('')
+  const prefilled = prefilledFrom === prefillSource
+
+  if (!prefilled && intake) {
+    setPrefilledFrom(prefillSource)
+    const draft = caseDraftFromIntake(intake)
+    setForm((current) => ({ ...current, ...draft }))
+    setArea(draft.areaPing ? String(draft.areaPing) : '')
+    setBudget(wanFromBudget(draft.budget ?? 0))
+    setIntakePhotoCount(intake.photoIds.length)
+    setIntakeReferenceCount(intake.referencePhotoIds.length)
+    setIntakeMeeting(intake.meetingOn ? meetingText(intake) : '')
+  }
+
+  if (!prefilled && saved) {
+    setPrefilledFrom(prefillSource)
+    const [c, items, stops] = saved
+    setExisting(c)
+    const adjustment = stops ? stopAdjustment(stops, c.finishOn, c.workCalendar) : null
+    setForm({ ...caseInput(c), ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
+    if (adjustment) {
+      setFinishChangeReason(adjustment.reason)
+      setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
     }
-    intakeApi
-      .get(intakeId)
-      .then((intake) => {
-        const draft = caseDraftFromIntake(intake)
-        setForm((current) => ({ ...current, ...draft }))
-        setArea(draft.areaPing ? String(draft.areaPing) : '')
-        setBudget(wanFromBudget(draft.budget ?? 0))
-        setIntakePhotoCount(intake.photoIds.length)
-        setIntakeReferenceCount(intake.referencePhotoIds.length)
-        setIntakeMeeting(intake.meetingOn ? meetingText(intake) : '')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [intakeId])
+    setMonths(String(c.warrantyMonths))
+    setArea(c.areaPing ? String(c.areaPing) : '')
+    setBudget(wanFromBudget(c.budget ?? 0))
+    setWarrantyItems(warrantyItemDrafts(items))
+    setInvoiceInfo(c.invoiceInfo ?? emptyInvoiceInfo)
+  }
 
   useEffect(() => {
     if (id === null) {
       return
     }
-    const stopDays = api
-      .listStopDays(id)
-      .then((stops) => ({ days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }))
-      .catch(() => null)
-    void stopDays.then((stops) => setStopSuggestion(stops ? finishChangeSuggestion(stops) : ''))
-    Promise.all([api.getCase(id), api.listWarrantyItems(id), adjustStops ? stopDays : null])
-      .then(([c, items, stops]) => {
-        setExisting(c)
-        const adjustment = stops ? stopAdjustment(stops, c.finishOn, c.workCalendar) : null
-        setForm({ ...caseInput(c), ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
-        if (adjustment) {
-          setFinishChangeReason(adjustment.reason)
-          setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
-        }
-        setMonths(String(c.warrantyMonths))
-        setArea(c.areaPing ? String(c.areaPing) : '')
-        setBudget(wanFromBudget(c.budget ?? 0))
-        setWarrantyItems(warrantyItemDrafts(items))
-        setInvoiceInfo(c.invoiceInfo ?? emptyInvoiceInfo)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
+    loadStopDays(id)
+      .then((stops) => setStopSuggestion(finishChangeSuggestion(stops)))
+      .catch(() => setStopSuggestion(''))
     api
       .listMeasurements(id)
       .then((items) => setMeasuredTenths(totalPingTenths(items)))
       .catch(() => setMeasuredTenths(0))
-  }, [id, adjustStops])
+  }, [id])
 
   useEffect(() => {
     if (adjustNotice) {
@@ -200,20 +207,20 @@ function CaseFormPage() {
         await api.replaceWarrantyItems(id, parsedItems.items)
       }
       const input = { ...form, areaPing, budget: budgetAmount, warrantyMonths }
-      const saved =
+      const stored =
         id !== null
           ? await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
           : intakeId !== null
             ? await intakeApi.createCase(intakeId, input)
             : await api.createCase(input)
       if (invoiceInfoChanged) {
-        await api.setCaseInvoiceInfo(saved.id, normalizeInvoiceInfo(invoiceInfo))
+        await api.setCaseInvoiceInfo(stored.id, normalizeInvoiceInfo(invoiceInfo))
       }
       if (estimateNext) {
-        navigate(estimatePath(saved.id), { replace: true, state: { startEstimate: true } })
+        navigate(estimatePath(stored.id), { replace: true, state: { startEstimate: true } })
         return
       }
-      navigate(`/cases/${saved.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
+      navigate(`/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -221,11 +228,12 @@ function CaseFormPage() {
     }
   }
 
-  if (id !== null && !existing) {
+  if (!prefilled) {
+    const source = id === null ? intakeInfo : savedInfo
     return (
       <main className="page">
-        <PageHeader title="編輯案件" backTo={`/cases/${id}`} />
-        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+        <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/intakes' : `/cases/${id}`} />
+        {source.phase === 'failed' ? <LoadRetryNotice text={id === null ? `需求調查沒載入，先不要重填：${source.error}` : source.error} onRetry={source.reload} /> : <p className="muted">載入中…</p>}
       </main>
     )
   }

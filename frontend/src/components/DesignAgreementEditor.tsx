@@ -69,6 +69,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
   const save = useCallback((value: DesignAgreementDraft) => api.updateDesignAgreement(agreement.id, toAgreementInput(value)), [agreement.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
 
+  const handling = busy || studioGate.checking
   const today = todayInTaipei()
   const shown = previewAgreement(agreement, draft)
   const left = percentLeft(draft.installments)
@@ -356,8 +357,8 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
         <button type="button" className="button button--secondary" onClick={() => setPreview(!preview)}>
           {preview ? '編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={busy} onClick={requestSend}>
-          傳給業主
+        <button type="button" className="button button--primary" disabled={handling} aria-busy={handling} onClick={requestSend}>
+          {handling ? '處理中…' : '傳給業主'}
         </button>
       </ActionBar>
     </>

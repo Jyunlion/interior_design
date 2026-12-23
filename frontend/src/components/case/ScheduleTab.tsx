@@ -62,6 +62,9 @@ import StandardsField from './StandardsField.tsx'
 import { useTradeChoice } from './tradeChoice.ts'
 import { usePhotoChoice } from './photoChoice.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
+import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import '../../styles/crew-card.css'
@@ -83,15 +86,23 @@ function emptyInput(calendar?: WorkCalendar): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: nextWorkingDay(calendar, todayInTaipei()), endsOn: '', note: '', agreedPay: null, dayRate: null, sundayWork: false }
 }
 
+const noContacts: CrewContact[] = []
+const noPhotoLists: PhotoList[] = []
+const noStandards: WorkStandardList[] = []
+
 function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; onChanged?: () => void; onTodosAdded?: () => void }) {
   const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
   const [pastCrews, setPastCrews] = useState<Crew[]>([])
-  const [contacts, setContacts] = useState<CrewContact[]>([])
-  const [contactsReady, setContactsReady] = useState(false)
+  const [scheduleFailed, setScheduleFailed] = useState(false)
   const [error, setError] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
-  const [photoLists, setPhotoLists] = useState<PhotoList[]>([])
-  const [workStandards, setWorkStandards] = useState<WorkStandardList[]>([])
+  const contactsInfo = useLoaded(`contacts:${caseData.id}`, api.listCrewContacts)
+  const contacts = contactsInfo.value ?? noContacts
+  const contactsReady = contactsInfo.phase !== 'loading'
+  const photoListsInfo = useLoaded('photo-lists', api.listPhotoLists)
+  const photoLists = photoListsInfo.value ?? noPhotoLists
+  const standardsInfo = useLoaded('work-standards', api.listWorkStandards)
+  const workStandards = standardsInfo.value ?? noStandards
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
   const findOpen = useLinkOpens(caseData.id)
@@ -103,16 +114,14 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     api
       .listCaseSchedule(caseData.id)
       .then(setAssignments)
-      .catch((failure) => setError(errorMessage(failure)))
+      .catch((failure) => {
+        setScheduleFailed(true)
+        setError(errorMessage(failure))
+      })
     api
       .listCrews()
       .then(setPastCrews)
       .catch(() => setPastCrews([]))
-    api
-      .listCrewContacts()
-      .then(setContacts)
-      .catch(() => setContacts([]))
-      .finally(() => setContactsReady(true))
     api
       .listCrewNameDismissals()
       .then(setDismissed)
@@ -121,16 +130,18 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   useEffect(load, [load])
 
-  useEffect(() => {
-    api
-      .listPhotoLists()
-      .then(setPhotoLists)
-      .catch(() => setPhotoLists([]))
-    api
-      .listWorkStandards()
-      .then(setWorkStandards)
-      .catch(() => setWorkStandards([]))
-  }, [])
+  function reloadSchedule() {
+    setScheduleFailed(false)
+    load()
+  }
+
+  const scheduleNeed: Needed = { phase: assignments ? 'ready' : scheduleFailed ? 'failed' : 'loading', reload: reloadSchedule }
+  const formNeeds = [scheduleNeed, contactsInfo, photoListsInfo, standardsInfo]
+
+  function refresh() {
+    load()
+    contactsInfo.reload()
+  }
 
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
@@ -152,7 +163,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     try {
       await action()
       setError('')
-      load()
+      refresh()
       onChanged?.()
       return true
     } catch (failure) {
@@ -170,7 +181,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   function contactAdded(contact: CrewContact) {
     setAdded(contact)
-    load()
+    refresh()
   }
 
   function nameDismissed(name: string) {
@@ -196,6 +207,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
         photoLists={photoLists}
         workStandards={workStandards}
         listedElsewhere={listedPhotoNames(assignments ?? [])}
+        needs={formNeeds}
         submitLabel="加入排程"
         onSubmit={async (input) => {
           const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
@@ -243,6 +255,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
               photoLists={photoLists}
               workStandards={workStandards}
               listedElsewhere={listedPhotoNames(assignments, assignment.id)}
+              formNeeds={formNeeds}
               past={assignment.endsOn < today}
               run={run}
               findOpen={findOpen}
@@ -326,6 +339,7 @@ type FormProps = {
   photoLists: PhotoList[]
   workStandards: WorkStandardList[]
   listedElsewhere: string[]
+  needs: Needed[]
   editingId?: number
   initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
   startWith?: Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone'>
@@ -334,7 +348,7 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, editingId, initial, startWith, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -375,8 +389,17 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
     setPayField((field) => applyLastPay(field.auto ? { text: '', auto: false } : field, lastPayHint(last, trade, next)))
   }
 
-  async function handleSubmit(event: FormEvent) {
+  const submission = useWhenLoaded(needs, () => void store())
+  const handling = busy || submission.waiting
+
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (amount !== undefined && !handling) {
+      submission.start()
+    }
+  }
+
+  async function store() {
     if (amount === undefined) {
       return
     }
@@ -535,14 +558,17 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
           {conflictNotice(input.crewName, conflicts)}
         </p>
       )}
+      {submission.failed && (
+        <LoadRetryNotice text="施作規範、拍照清單或師傅通訊錄沒載入，現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
+      )}
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || amount === undefined || !input.trade.trim() || !input.startsOn}>
-          {submitLabel}
+        <button type="submit" className="button button--primary" disabled={handling || amount === undefined || !input.trade.trim() || !input.startsOn} aria-busy={handling}>
+          {handling ? '處理中…' : submitLabel}
         </button>
       </div>
     </form>
@@ -645,6 +671,7 @@ type RowProps = {
   contacts: CrewContact[]
   photoLists: PhotoList[]
   workStandards: WorkStandardList[]
+  formNeeds: Needed[]
   listedElsewhere: string[]
   past: boolean
   run: RunAction
@@ -709,7 +736,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkToken, setLinkToken] = useState('')
@@ -795,6 +822,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
           photoLists={photoLists}
           workStandards={workStandards}
           listedElsewhere={listedElsewhere}
+          needs={formNeeds}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"

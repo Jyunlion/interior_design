@@ -4,19 +4,21 @@ import { expiryNeedsReminder, remindedOnText } from '../lib/clientReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, maxQuoteValidDaysAway } from '../lib/quoteValidity.ts'
 import { addDays } from '../lib/schedule.ts'
-import { lineShareUrl } from '../lib/share.ts'
+import type { Needed } from '../lib/useLoaded.ts'
+import LineShareLink from './LineShareLink.tsx'
 
 type Props = {
   name: string
   document: { validUntil: string; expired: boolean; lastRemindedAt?: string | null; remindCount?: number }
   expiredHint: string
   reminderMessage: string
+  needs?: Needed[]
   onSave: (validUntil: string) => Promise<void>
   onRemind: () => Promise<void>
   onError: (message: string) => void
 }
 
-function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave, onRemind, onError }: Props) {
+function DocumentValidity({ name, document, expiredHint, reminderMessage, needs, onSave, onRemind, onError }: Props) {
   const { validUntil, expired } = document
   const today = todayInTaipei()
   const [picking, setPicking] = useState(false)
@@ -47,9 +49,9 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave
 
   const remind = extendedNow || expiryNeedsReminder(document, today)
   const reminder = remind && (
-    <a className={`button button--small ${expired ? 'button--secondary' : 'button--line'}`} href={lineShareUrl(reminderMessage)} target="_blank" rel="noreferrer" onClick={() => void recordReminder()}>
+    <LineShareLink className={`button button--small ${expired ? 'button--secondary' : 'button--line'}`} message={reminderMessage} needs={needs} onShared={() => void recordReminder()}>
       LINE 提醒業主
-    </a>
+    </LineShareLink>
   )
 
   return (

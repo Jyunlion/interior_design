@@ -32,7 +32,12 @@ import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
+import { useLatestCallback } from '../../lib/useLatestCallback.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import { useSingleRun } from '../../lib/useSingleRun.ts'
 import { useStudioGate } from '../../lib/useStudioGate.ts'
+import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { netReceived, refundedNote } from '../../lib/settlement.ts'
@@ -84,8 +89,11 @@ const requestCooldownMs = 800
 function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
-  const [quoteTerms, setQuoteTerms] = useState('')
-  const [quoteTradeItems, setQuoteTradeItems] = useState<QuoteTradeAmount[]>([])
+  const quoteInfo = useLoaded(`quotes:${caseData.id}`, () => api.listQuotes(caseData.id).then((quotes) => agreedQuote(quotes) ?? null))
+  const quoteTerms = quoteInfo.value?.terms ?? ''
+  const quoteTradeItems: QuoteTradeAmount[] = (quoteInfo.value?.items ?? []).map((item) => ({ trade: item.trade, amount: item.amount }))
+  const [pickedPreset, setPickedPreset] = useState<SplitPreset | null>(null)
+  const termsUnseen = useRef(false)
   const [presetHint, setPresetHint] = useState('')
   const [error, setError] = useState('')
   const [requesting, setRequesting] = useState(false)
@@ -102,7 +110,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const { hash, key: visit } = useLocation()
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
-  const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
+  const milestoneSaving = useSingleRun()
+  const [checkingId, setCheckingId] = useState<number | null>(null)
+  const requestLatest = useLatestCallback((id: number) => void requestPayment(id))
+  const guardedRequest = (id: number) => {
+    setCheckingId(id)
+    studioGate.guard(() => requestLatest(id))
+  }
 
   const load = useCallback(
     () =>
@@ -119,17 +133,6 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   useEffect(() => {
     void load()
   }, [load])
-
-  useEffect(() => {
-    api
-      .listQuotes(caseData.id)
-      .then((quotes) => {
-        const quote = agreedQuote(quotes)
-        setQuoteTerms(quote?.terms ?? '')
-        setQuoteTradeItems((quote?.items ?? []).map((item) => ({ trade: item.trade, amount: item.amount })))
-      })
-      .catch(() => setQuoteTerms(''))
-  }, [caseData.id])
 
   const today = todayInTaipei()
   const milestones = payments?.milestones ?? []
@@ -268,6 +271,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   function sendingOf({ id }: PaymentMilestone): RowSending {
     const active = activeSend?.kind === 'request' ? activeSend.id : unsentId
     return {
+      checking: studioGate.checking && checkingId === id,
       request: inBarId === id ? 'elsewhere' : active === id ? 'primary' : 'secondary',
       reply: activeSend?.kind === 'reply' && activeSend.id === id ? 'primary' : 'secondary',
       justRequested: justRequested?.id === id,
@@ -333,6 +337,43 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   }
 
   const termsWarning = termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
+  const locked = requesting || studioGate.checking
+
+  const presetChoice = useWhenLoaded([quoteInfo], () => {
+    if (pickedPreset) {
+      applyPreset(pickedPreset)
+    }
+  })
+
+  function applyPreset(preset: SplitPreset) {
+    setDrafts(toDrafts(splitByPercents(contractTotal, stepsForQuoteTrades(preset.steps, quoteTradeItems).steps)))
+    setPresetHint(presetHintText(preset, quoteTradeItems))
+  }
+
+  function pickPreset(preset: SplitPreset) {
+    setPickedPreset(preset)
+    if (quoteInfo.phase === 'ready') {
+      applyPreset(preset)
+      return
+    }
+    presetChoice.start()
+  }
+
+  const milestoneSave = useWhenLoaded([quoteInfo], () => {
+    if (termsUnseen.current && termsWarning) {
+      termsUnseen.current = false
+      setError('分期和報價備註寫的不一樣，看一下上面的提醒，沒問題再按一次「儲存節點」')
+      return
+    }
+    void milestoneSaving.run(saveMilestones)
+  })
+
+  function saveOnceTermsKnown() {
+    termsUnseen.current = quoteInfo.phase !== 'ready'
+    milestoneSave.start()
+  }
+
+  const savingMilestones = milestoneSave.waiting || milestoneSaving.busy
   const balanceTarget = contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
 
   return (
@@ -369,7 +410,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           fees={payments.designFees}
           extraRevision={payments.extraRevision}
           findOpen={findOpen}
-          requesting={requesting}
+          requesting={locked}
           planDue={planDue}
           onRequest={requestOrAsk}
           sendingOf={sendingOf}
@@ -412,16 +453,17 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                   type="button"
                   className={active ? 'chip-link chip-link--active' : 'chip-link'}
                   aria-pressed={active}
-                  onClick={() => {
-                    setDrafts(toDrafts(splitByPercents(contractTotal, stepsForQuoteTrades(preset.steps, quoteTradeItems).steps)))
-                    setPresetHint(presetHintText(preset, quoteTradeItems))
-                  }}
+                  disabled={presetChoice.waiting}
+                  onClick={() => pickPreset(preset)}
                 >
-                  {preset.label}
+                  {presetChoice.waiting && pickedPreset?.key === preset.key ? '處理中…' : preset.label}
                 </button>
               )
             })}
           </div>
+          {presetChoice.failed && (
+            <LoadRetryNotice text="報價沒載入，不知道有哪些工種，期別名稱可能對不上。" onRetry={presetChoice.start} skipLabel="照樣套用" onSkip={presetChoice.skip} />
+          )}
           {presetHint && (
             <p className="hint" role="status">
               {presetHint}
@@ -488,8 +530,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               </button>
             )}
           </div>
-          <button type="button" className="button button--primary" onClick={saveMilestones}>
-            儲存節點
+          {milestoneSave.failed && (
+            <LoadRetryNotice text="報價沒載入，不確定分期和報價備註寫的一不一樣，所以還沒儲存。" onRetry={saveOnceTermsKnown} skipLabel="不檢查，照樣儲存" onSkip={milestoneSave.skip} />
+          )}
+          <button type="button" className="button button--primary" disabled={savingMilestones} aria-busy={savingMilestones} onClick={saveOnceTermsKnown}>
+            {savingMilestones ? '處理中…' : '儲存節點'}
           </button>
         </details>
       )}
@@ -508,7 +553,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               onRetention={(months) => api.setRetention(milestone.id, months)}
               onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
               triggerTrades={payments?.triggerTrades ?? []}
-              requesting={requesting}
+              requesting={locked}
               sending={sendingOf(milestone)}
               onRequest={beforeConfirm ? undefined : () => requestOrAsk(milestone)}
               due={billingReady.includes(milestone)}
@@ -536,7 +581,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           advances={payments.advances}
           unbilled={payments.unbilledAdvances}
           findOpen={findOpen}
-          requesting={requesting}
+          requesting={locked}
           planDue={planDue}
           onRequest={requestOrAsk}
           sendingOf={sendingOf}
@@ -556,13 +601,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           milestone={confirmingEarly}
           reason={earlyRequestText(confirmingEarly, today)}
           unpaid={earlierUnpaidText(milestones, confirmingEarly.id)}
-          disabled={requesting}
+          disabled={locked}
           onAnyway={() => requestAnyway(confirmingEarly)}
           onCancel={() => setConfirmingEarlyId(null)}
         />
       ) : justBilled ? (
         <ActionBar status={`已請款：${installmentLabel(justBilled)} ${formatMoney(justBilled.amount)}`}>
-          <NextDueButton due={billingReady} disabled={requesting} onClick={moveOnToNext} />
+          <NextDueButton due={billingReady} disabled={locked} onClick={moveOnToNext} />
           <a
             className="button button--line"
             aria-label={requestLineLabel(justBilled, 'primary')}
@@ -577,7 +622,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </ActionBar>
       ) : owed && owed.id !== passedOwedId ? (
         <ActionBar status={`${installmentLabel(owed)} 尚差 ${formatMoney(paymentShortfall(owed))}`} statusTone="due">
-          <NextDueButton due={billingReady} disabled={requesting} onClick={moveOnToNext} />
+          <NextDueButton due={billingReady} disabled={locked} onClick={moveOnToNext} />
           <button type="button" className="button button--primary" aria-label={`${owedActionLabel(owed)}：${installmentLabel(owed)}`} onClick={() => owedRow.current?.openPayment()}>
             {owedActionLabel(owed)}
           </button>
@@ -587,13 +632,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           milestone={billingReady[0]}
           unpaid={earlierUnpaidText(milestones, billingReady[0].id)}
           plannedDue={requestDues[billingReady[0].id]}
-          disabled={requesting}
+          disabled={locked}
+          checking={studioGate.checking && checkingId === billingReady[0].id}
           onRequest={() => requestOrAsk(billingReady[0])}
         />
       ) : billingReady.length > 1 ? (
         <ActionBar status={billingReady.map(installmentLabel).join('、')}>
-          <button type="button" className="button button--primary" aria-label={`${caseData.name}${combinedRequestLabel(combinedItems)}`} disabled={requesting} onClick={() => studioGate.guard(openCombined)}>
-            {combinedRequestLabel(combinedItems)}
+          <button type="button" className="button button--primary" aria-label={`${caseData.name}${combinedRequestLabel(combinedItems)}`} disabled={locked} onClick={() => studioGate.guard(openCombined)}>
+            {studioGate.checking ? '處理中…' : combinedRequestLabel(combinedItems)}
           </button>
         </ActionBar>
       ) : null}
@@ -639,15 +685,16 @@ type DueRequestBarProps = {
   unpaid: string
   plannedDue?: string
   disabled: boolean
+  checking: boolean
   onRequest: () => void
 }
 
-function DueRequestBar({ milestone, unpaid, plannedDue, disabled, onRequest }: DueRequestBarProps) {
+function DueRequestBar({ milestone, unpaid, plannedDue, disabled, checking, onRequest }: DueRequestBarProps) {
   const status = [unpaid, plannedDue ? `付款期限 ${formatDay(plannedDue)}` : ''].filter(Boolean).join('；')
   return (
     <ActionBar status={status || undefined} statusTone={unpaid ? 'due' : 'done'}>
-      <button type="button" className="button button--primary" disabled={disabled} onClick={onRequest}>
-        請款：{installmentLabel(milestone)} {unbrokenMoney(milestone.amount)}
+      <button type="button" className="button button--primary" disabled={disabled} aria-busy={checking} onClick={onRequest}>
+        {checking ? '處理中…' : <>請款：{installmentLabel(milestone)} {unbrokenMoney(milestone.amount)}</>}
       </button>
     </ActionBar>
   )
@@ -921,6 +968,7 @@ type PlannedDue = { dueOn: string; onPlan: (dueOn: string) => void }
 type MilestoneRowHandle = { openPayment: () => void }
 
 type RowSending = {
+  checking: boolean
   request: SendTone | 'elsewhere'
   reply: SendTone
   justRequested: boolean
@@ -1526,8 +1574,8 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
         {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
-              <button type="button" className="button button--secondary button--small" aria-label={`請款這期：${installmentLabel(milestone)}`} disabled={requesting} onClick={onRequest}>
-                請款這期
+              <button type="button" className="button button--secondary button--small" aria-label={`請款這期：${installmentLabel(milestone)}`} disabled={requesting} aria-busy={sending.checking} onClick={onRequest}>
+                {sending.checking ? '處理中…' : '請款這期'}
               </button>
             )}
             {reports.length === 0 ? (

@@ -112,8 +112,8 @@ function CombinedPaymentRequest({ gate, ...request }: Props) {
   }
   const label = combinedRequestLabel(request.items)
   return (
-    <button type="button" className="button button--primary button--block" aria-label={`${request.caseName}${label}`} onClick={() => gate.guard(() => setOpen(true))}>
-      {label}
+    <button type="button" className="button button--primary button--block" aria-label={`${request.caseName}${label}`} disabled={gate.checking} onClick={() => gate.guard(() => setOpen(true))}>
+      {gate.checking ? '處理中…' : label}
     </button>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
-import type { Case, DesignAgreement } from '../api/types.ts'
+import type { DesignAgreement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DesignAgreementEditor from '../components/DesignAgreementEditor.tsx'
 import DesignAgreementSheet from '../components/DesignAgreementSheet.tsx'
@@ -9,6 +9,7 @@ import DocumentValidity from '../components/DocumentValidity.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
 import OpenAgreementNotice from '../components/OpenAgreementNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -19,39 +20,34 @@ import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
-import { lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
+import { messageWithLink, shareUrl } from '../lib/share.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<DesignAgreement | null>(null)
-  const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [older, setOlder] = useState<DesignAgreement[]>([])
   const agreement = loaded?.id === agreementId ? loaded : null
   const findOpen = useLinkOpens(agreement?.caseId ?? 0)
+  const ownerId = agreement?.caseId ?? 0
+  const caseInfo = useLoaded(ownerId ? `case:${ownerId}` : null, () => api.getCase(ownerId))
+  const caseData = caseInfo.value
+  const hasOlder = agreement !== null && agreement.status !== 'confirmed' && agreement.version > 1
+  const versions = useLoaded(hasOlder ? `versions:${agreementId}` : null, () => api.listDesignAgreements(ownerId))
+  const older = agreement && versions.value ? versions.value.filter((other) => other.version < agreement.version) : []
 
   useEffect(() => {
     let active = true
     api
       .getDesignAgreement(agreementId)
-      .then(async (found) => {
+      .then((found) => {
         if (!active) {
           return
         }
         setLoaded(found)
         setError('')
-        if (found.status !== 'confirmed' && found.version > 1) {
-          api
-            .listDesignAgreements(found.caseId)
-            .then((versions) => active && setOlder(versions.filter((version) => version.version < found.version)))
-            .catch(() => undefined)
-        }
-        const foundCase = await api.getCase(found.caseId)
-        if (active) {
-          setCaseData(foundCase)
-        }
       })
       .catch((failure) => {
         if (active) {
@@ -150,7 +146,7 @@ function DesignAgreementPage() {
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
       <PageHeader title={title} backTo={backTo} />
       {awaiting ? (
-        <SentShareCard token={agreement.shareToken ?? ''} message={message} opened={openedLabel(findOpen('design_agreement', agreement.id))} />
+        <SentShareCard token={agreement.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('design_agreement', agreement.id))} />
       ) : (
         <p className="row">
           <StatusBadge status={status} label={sentAgreementLabel(agreement)} />
@@ -171,12 +167,13 @@ function DesignAgreementPage() {
           document={agreement}
           expiredHint="業主現在不能簽這份委託單。內容沒變就延長期限，原本的連結就能再簽。"
           reminderMessage={designAgreementReminderMessage(messageCase, agreement, shareUrl(agreement.shareToken ?? ''))}
+          needs={[caseInfo]}
           onSave={async (validUntil) => show(await api.setDesignAgreementValidUntil(agreementId, validUntil))}
           onRemind={async () => show(await api.recordDesignAgreementReminder(agreementId))}
           onError={setError}
         />
       )}
-      <ErrorText message={error} />
+      <ErrorText message={error || caseInfo.error} />
       <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="design_agreement" documentId={agreement.id} />
       {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} />}
       {newerId > 0 && (
@@ -195,7 +192,7 @@ function DesignAgreementPage() {
       {status === 'sent' && !newerId && (
         <>
           <WithdrawSent document="委託單" resendLabel="傳給業主" onWithdraw={() => void withdraw()} />
-          <ProposalDelete label="設計委託單" linkSent={awaiting} consequence={olderAfterDelete(older)} onDelete={remove} />
+          <ProposalDelete label="設計委託單" linkSent={awaiting} consequence={olderAfterDelete(older)} needs={hasOlder ? [versions] : []} onDelete={remove} />
         </>
       )}
       {!newerId && (
@@ -204,9 +201,9 @@ function DesignAgreementPage() {
             改成第 {version + 1} 版
           </button>
           {awaiting && (
-            <a className="button button--line" href={lineShareUrl(messageWithLink(message, agreement.shareToken ?? ''))} target="_blank" rel="noreferrer">
+            <LineShareLink className="button button--line" message={messageWithLink(message, agreement.shareToken ?? '')} needs={[caseInfo]}>
               傳到 LINE
-            </a>
+            </LineShareLink>
           )}
           {status === 'confirmed' && (
             <Link className="button button--primary" to={`/cases/${caseId}?tab=payments`}>
