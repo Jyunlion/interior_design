@@ -3,7 +3,7 @@
 - 日期：2026-12-23
 - 狀態：完成
 - 需求：#503；第 27 輪使用者測試修正 #508
-- PR：[#573](https://github.com/Jyunlion/interior_design/pull/573)
+- PR：[#573](https://github.com/Jyunlion/interior_design/pull/573)、[#577](https://github.com/Jyunlion/interior_design/pull/577)（發包單清楚度）
 
 ## 目標
 
