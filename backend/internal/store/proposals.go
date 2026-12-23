@@ -351,10 +351,7 @@ func queryProposals(ctx context.Context, q queryer, where string, args ...any) (
 }
 
 func (s *Store) ListProposals(ctx context.Context, caseID int64) ([]Proposal, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	return queryProposals(ctx, s.db, `p.case_id = ?`, caseID)
+	return listOfCase(ctx, s, caseID, s.listProposals)
 }
 
 func (s *Store) listProposals(ctx context.Context, scope caseScope) (byCase[Proposal], error) {

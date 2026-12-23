@@ -153,11 +153,7 @@ func (s *Store) queryDocuments(ctx context.Context, where string, args ...any) (
 }
 
 func (s *Store) ListDocuments(ctx context.Context, caseID int64) ([]CaseDocument, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	documents, err := s.listDocuments(ctx, oneCase(caseID))
-	return documents.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listDocuments)
 }
 
 func (s *Store) listDocuments(ctx context.Context, scope caseScope) (byCase[CaseDocument], error) {

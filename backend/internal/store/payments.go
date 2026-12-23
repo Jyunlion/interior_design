@@ -130,6 +130,35 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 
 type milestoneSets map[MilestoneKind]byCase[PaymentMilestone]
 
+type milestoneFacts struct {
+	adjustments map[int64][]PaymentAdjustment
+	payments    map[int64][]MilestonePayment
+	reports     map[int64][]TransferReport
+	dismissed   map[int64]*DismissedTransferReport
+	tokens      map[int64]string
+}
+
+func (s *Store) readMilestoneFacts(ctx context.Context, scope caseScope, milestones []PaymentMilestone, where string, args []any) (milestoneFacts, error) {
+	var facts milestoneFacts
+	err := s.concurrentlyUpTo(ctx, maxFollowUpReadsAtOnce,
+		readInto(&facts.adjustments, func(ctx context.Context) (map[int64][]PaymentAdjustment, error) {
+			return listAdjustments(ctx, s.db, scope)
+		}),
+		readInto(&facts.payments, func(ctx context.Context) (map[int64][]MilestonePayment, error) {
+			return listMilestonePayments(ctx, s.db, where, args...)
+		}),
+		readInto(&facts.reports, func(ctx context.Context) (map[int64][]TransferReport, error) {
+			return pendingTransferReports(ctx, s.db, where, args...)
+		}),
+		readInto(&facts.dismissed, func(ctx context.Context) (map[int64]*DismissedTransferReport, error) {
+			return s.recentDismissedReports(ctx, where, args...)
+		}),
+		readInto(&facts.tokens, func(ctx context.Context) (map[int64]string, error) {
+			return paymentShareTokens(ctx, s.db, milestones, scope)
+		}))
+	return facts, err
+}
+
 func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kinds ...MilestoneKind) (milestoneSets, error) {
 	where, args := scope.filter("m.case_id")
 	rows, err := s.db.QueryContext(ctx,
@@ -152,35 +181,19 @@ func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kinds ...
 		return nil, fmt.Errorf("iterate payments: %w", err)
 	}
 	_ = rows.Close()
-	adjustments, err := listAdjustments(ctx, s.db, scope)
+	facts, err := s.readMilestoneFacts(ctx, scope, milestones, where, args)
 	if err != nil {
 		return nil, err
 	}
-	payments, err := listMilestonePayments(ctx, s.db, where, args...)
-	if err != nil {
-		return nil, err
-	}
-	reports, err := pendingTransferReports(ctx, s.db, where, args...)
-	if err != nil {
-		return nil, err
-	}
-	dismissed, err := s.recentDismissedReports(ctx, where, args...)
-	if err != nil {
-		return nil, err
-	}
-	tokens, err := paymentShareTokens(ctx, s.db, milestones, scope)
-	if err != nil {
-		return nil, err
-	}
-	attachTransferReports(milestones, reports)
-	attachDismissedReports(milestones, dismissed)
+	attachTransferReports(milestones, facts.reports)
+	attachDismissedReports(milestones, facts.dismissed)
 	for i := range milestones {
-		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
-		if recorded := payments[milestones[i].ID]; recorded != nil {
+		milestones[i].Adjustments = nonNilAdjustments(facts.adjustments[milestones[i].ID])
+		if recorded := facts.payments[milestones[i].ID]; recorded != nil {
 			milestones[i].Payments = recorded
 		}
 		if milestones[i].RequestedAt != nil {
-			milestones[i].ShareToken = tokens[milestones[i].ID]
+			milestones[i].ShareToken = facts.tokens[milestones[i].ID]
 		}
 	}
 	sets := milestoneSets{}

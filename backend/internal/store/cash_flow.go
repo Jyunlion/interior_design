@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -99,18 +100,25 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	window := cashFlowWindow{today: today, until: today.AddDate(0, 0, days-1)}
 	flow := CashFlow{Today: dateString(window.today), Until: dateString(window.until), Days: days}
 
-	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
 		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
 		s.cashFlowDeposits, s.cashFlowRefunds,
 	}
-	for _, collect := range collectors {
-		collected, err := collect(ctx, now, window, &flow)
-		if err != nil {
-			return CashFlow{}, err
-		}
-		items = append(items, collected...)
+	collected := make([][]CashFlowItem, len(collectors))
+	partials := make([]CashFlow, len(collectors))
+	steps := make([]func(context.Context) error, len(collectors))
+	for i, collect := range collectors {
+		steps[i] = readInto(&collected[i], func(ctx context.Context) ([]CashFlowItem, error) { return collect(ctx, now, window, &partials[i]) })
 	}
+	if err := s.Together(ctx, steps...); err != nil {
+		return CashFlow{}, err
+	}
+	for _, partial := range partials {
+		flow.UnscheduledCount += partial.UnscheduledCount
+		flow.UnscheduledAmount += partial.UnscheduledAmount
+		flow.UncostedCrews += partial.UncostedCrews
+	}
+	items := slices.Concat(collected...)
 	flow.Weeks = bucketCashFlow(window, items)
 	for _, week := range flow.Weeks {
 		flow.add(week.CashFlowTotals)
@@ -397,15 +405,16 @@ type upcomingCrew struct {
 }
 
 func (s *Store) cashFlowCrewEstimates(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {
-	crews, order, err := s.upcomingCrews(ctx, window.today)
-	if err != nil {
-		return nil, err
-	}
-	costs, err := s.estimatedCostByTrade(ctx)
-	if err != nil {
-		return nil, err
-	}
-	spent, err := s.spentByTrade(ctx)
+	var crews map[caseTrade][]upcomingCrew
+	var order []caseTrade
+	var costs, spent map[caseTrade]int64
+	err := s.concurrentlyUpTo(ctx, maxFollowUpReadsAtOnce,
+		func(ctx context.Context) (err error) {
+			crews, order, err = s.upcomingCrews(ctx, window.today)
+			return err
+		},
+		readInto(&costs, s.estimatedCostByTrade),
+		readInto(&spent, s.spentByTrade))
 	if err != nil {
 		return nil, err
 	}

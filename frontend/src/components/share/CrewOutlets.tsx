@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/format.ts'
 import { outletPending, outletTotals } from '../../lib/outlets.ts'
 import OutletLineText from './OutletLineText.tsx'
 import ShareFold from './ShareFold.tsx'
+import '../../styles/needs.css'
 
 type Standing = { meta: string; tone?: 'danger'; text: string }
 

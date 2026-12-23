@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import '../test/loadedShareViews.ts'
 
 const quote: Quote = {
   id: 1,

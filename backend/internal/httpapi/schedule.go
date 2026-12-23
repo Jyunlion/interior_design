@@ -47,17 +47,17 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
+	var assignments []store.CrewAssignment
+	var insurance map[int64]store.CrewAssignmentInsurance
+	var drawings []store.CrewDrawingStatus
+	err := a.store.TogetherWithMain(r.Context(),
+		readByID(&assignments, id, a.store.ListCaseSchedule),
+		readByID(&insurance, id, a.store.CrewInsuranceOfCase),
+		readByID(&drawings, id, a.store.CrewDrawingStatuses))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	insurance, err := a.crewInsuranceOf(r.Context(), assignments)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	drawings, err := a.store.CrewDrawingStatuses(r.Context(), id)
 	respond(w, http.StatusOK, withDrawingUpdates(withNextTrades(assignments, insurance), drawings), err)
 }
 

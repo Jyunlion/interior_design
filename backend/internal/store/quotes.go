@@ -82,33 +82,41 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	if err != nil {
 		return Quote{}, notFoundIfNoRows(err)
 	}
-	items, err := loadItems(ctx, s.db, ownerQuote, id)
+	caseID, version, status := quote.CaseID, quote.Version, quote.Status
+	var items []domain.LineItem
+	var previous *domain.QuoteSide
+	err = s.togetherUnlessBesideOthers(ctx,
+		readInto(&previous, func(ctx context.Context) (*domain.QuoteSide, error) { return s.previousQuoteSide(ctx, caseID, version) }),
+		readInto(&items, func(ctx context.Context) ([]domain.LineItem, error) { return loadItems(ctx, s.db, ownerQuote, id) }),
+		func(ctx context.Context) error {
+			if status == QuoteSent || status == QuoteConfirmed {
+				quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
+			}
+			return nil
+		},
+		func(ctx context.Context) (err error) {
+			quote.SignedDesignFee, err = signedDesignFee(ctx, s.db, caseID)
+			return err
+		})
 	if err != nil {
 		return Quote{}, err
 	}
 	quote.Items = viewItems(items)
 	quote.Expired = quote.ExpiredOn(s.today())
-	if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
-		quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
-	}
-	quote.VersionDiff, err = s.quoteVersionDiff(ctx, quote, items)
-	if err != nil {
-		return Quote{}, err
-	}
-	quote.SignedDesignFee, err = signedDesignFee(ctx, s.db, quote.CaseID)
-	if err != nil {
-		return Quote{}, err
+	if previous != nil {
+		diff := domain.DiffQuotes(*previous, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate})
+		quote.VersionDiff = &diff
 	}
 	quote.DesignCreditOutdated = quote.Status != QuoteConfirmed && quote.SignedDesignFee != nil && quote.designCreditStale(quote.SignedDesignFee.Credit)
 	return quote, nil
 }
 
-func (s *Store) quoteVersionDiff(ctx context.Context, quote Quote, items []domain.LineItem) (*domain.QuoteVersionDiff, error) {
+func (s *Store) previousQuoteSide(ctx context.Context, caseID, version int64) (*domain.QuoteSide, error) {
 	var previous domain.QuoteSide
 	var previousID int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, version, discount, design_credit, tax_rate FROM quotes WHERE case_id = ? AND version < ? AND status IN (?, ?) ORDER BY version DESC LIMIT 1`,
-		quote.CaseID, quote.Version, QuoteSent, QuoteConfirmed).Scan(&previousID, &previous.Version, &previous.Discount, &previous.DesignCredit, &previous.TaxRate)
+		caseID, version, QuoteSent, QuoteConfirmed).Scan(&previousID, &previous.Version, &previous.Discount, &previous.DesignCredit, &previous.TaxRate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -119,8 +127,7 @@ func (s *Store) quoteVersionDiff(ctx context.Context, quote Quote, items []domai
 	if err != nil {
 		return nil, err
 	}
-	diff := domain.DiffQuotes(previous, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate})
-	return &diff, nil
+	return &previous, nil
 }
 
 func (s *Store) GetQuote(ctx context.Context, id int64) (Quote, error) {
@@ -128,46 +135,40 @@ func (s *Store) GetQuote(ctx context.Context, id int64) (Quote, error) {
 }
 
 func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	quotes, err := s.listQuotes(ctx, oneCase(caseID))
-	return quotes.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listQuotes)
 }
 
 func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote], error) {
-	items, err := loadItemsForCase(ctx, s.db, ownerQuote, "quotes", scope)
-	if err != nil {
-		return nil, err
-	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareQuote, scope)
-	if err != nil {
-		return nil, err
-	}
+	var items map[int64][]domain.LineItem
+	var tokens map[int64]string
+	quotes := []Quote{}
 	where, args := scope.filter("case_id")
-	rows, err := s.db.QueryContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE `+where+` ORDER BY version DESC`, args...)
+	err := s.togetherUnlessBesideOthers(ctx,
+		readInto(&items, func(ctx context.Context) (map[int64][]domain.LineItem, error) {
+			return loadItemsForCase(ctx, s.db, ownerQuote, "quotes", scope)
+		}),
+		readInto(&tokens, func(ctx context.Context) (map[int64]string, error) {
+			return activeShareTokensForCase(ctx, s.db, ShareQuote, scope)
+		}),
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "quotes", `SELECT `+quoteColumns+` FROM quotes WHERE `+where+` ORDER BY version DESC`, args, func(row rowScanner) error {
+				quote, err := scanQuote(row)
+				quotes = append(quotes, quote)
+				return err
+			})
+		})
 	if err != nil {
-		return nil, fmt.Errorf("list quotes: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	quotes := byCase[Quote]{}
 	today := s.today()
-	for rows.Next() {
-		quote, err := scanQuote(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan quote: %w", err)
+	for i := range quotes {
+		quotes[i].Items = viewItems(items[quotes[i].ID])
+		quotes[i].Expired = quotes[i].ExpiredOn(today)
+		if quotes[i].Status == QuoteSent || quotes[i].Status == QuoteConfirmed {
+			quotes[i].ShareToken = tokens[quotes[i].ID]
 		}
-		quote.Items = viewItems(items[quote.ID])
-		quote.Expired = quote.ExpiredOn(today)
-		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
-			quote.ShareToken = tokens[quote.ID]
-		}
-		quotes.add(quote.CaseID, quote)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate quotes: %w", err)
-	}
-	return quotes, nil
+	return groupByCase(quotes, func(quote Quote) int64 { return quote.CaseID }), nil
 }
 
 func (s *Store) CreateQuote(ctx context.Context, caseID int64, source QuoteCopy) (Quote, error) {

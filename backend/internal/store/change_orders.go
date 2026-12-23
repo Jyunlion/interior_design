@@ -125,49 +125,43 @@ func (s *Store) GetChangeOrder(ctx context.Context, id int64) (ChangeOrder, erro
 }
 
 func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrder, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	orders, err := s.listChangeOrders(ctx, oneCase(caseID))
-	return orders.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listChangeOrders)
 }
 
 func (s *Store) listChangeOrders(ctx context.Context, scope caseScope) (byCase[ChangeOrder], error) {
-	items, err := loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", scope)
-	if err != nil {
-		return nil, err
-	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, scope)
-	if err != nil {
-		return nil, err
-	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareChangeOrder, scope)
-	if err != nil {
-		return nil, err
-	}
+	var items map[int64][]domain.LineItem
+	var photos map[int64][]int64
+	var tokens map[int64]string
+	orders := []ChangeOrder{}
 	where, args := scope.filter("case_id")
-	rows, err := s.db.QueryContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE `+where+` ORDER BY number DESC`, args...)
+	err := s.togetherUnlessBesideOthers(ctx,
+		readInto(&items, func(ctx context.Context) (map[int64][]domain.LineItem, error) {
+			return loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", scope)
+		}),
+		readInto(&photos, func(ctx context.Context) (map[int64][]int64, error) {
+			return photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, scope)
+		}),
+		readInto(&tokens, func(ctx context.Context) (map[int64]string, error) {
+			return activeShareTokensForCase(ctx, s.db, ShareChangeOrder, scope)
+		}),
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "change orders", `SELECT `+changeOrderColumns+` FROM change_orders WHERE `+where+` ORDER BY number DESC`, args, func(row rowScanner) error {
+				order, err := scanChangeOrder(row)
+				orders = append(orders, order)
+				return err
+			})
+		})
 	if err != nil {
-		return nil, fmt.Errorf("list change orders: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	orders := byCase[ChangeOrder]{}
-	for rows.Next() {
-		order, err := scanChangeOrder(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan change order: %w", err)
+	for i := range orders {
+		orders[i].Items = viewItems(items[orders[i].ID])
+		orders[i].PhotoIDs = nonNilIDs(photos[orders[i].ID])
+		if orders[i].Status != ChangeOrderDraft {
+			orders[i].ShareToken = tokens[orders[i].ID]
 		}
-		order.Items = viewItems(items[order.ID])
-		order.PhotoIDs = nonNilIDs(photos[order.ID])
-		if order.Status != ChangeOrderDraft {
-			order.ShareToken = tokens[order.ID]
-		}
-		orders.add(order.CaseID, order)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate change orders: %w", err)
-	}
-	return orders, nil
+	return groupByCase(orders, func(order ChangeOrder) int64 { return order.CaseID }), nil
 }
 
 func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input ChangeOrderInput) (ChangeOrder, error) {

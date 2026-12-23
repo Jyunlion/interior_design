@@ -78,3 +78,31 @@ func TestTogetherLeavesConnectionsForOtherRequests(t *testing.T) {
 		t.Fatalf("ran %d reads at once, limit %d of %d connections", got, maxViewReadsAtOnce, maxConns)
 	}
 }
+
+func TestReadsBesideOthersDoNotWidenAnyFurther(t *testing.T) {
+	s := &Store{db: &DB{}}
+	var running, peak atomic.Int64
+	read := func(context.Context) error {
+		now := running.Add(1)
+		for seen := peak.Load(); now > seen && !peak.CompareAndSwap(seen, now); seen = peak.Load() {
+		}
+		time.Sleep(5 * time.Millisecond)
+		running.Add(-1)
+		return nil
+	}
+	listTab := func(ctx context.Context) error {
+		return s.TogetherWithMain(ctx, func(ctx context.Context) error { return s.togetherUnlessBesideOthers(ctx, read, read, read, read) }, read)
+	}
+	if err := listTab(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if alone := peak.Swap(0); alone < 3 {
+		t.Fatalf("a page of its own ran %d reads at once, want its main list read in parallel", alone)
+	}
+	if err := s.Together(context.Background(), listTab, listTab, listTab, listTab, listTab, listTab); err != nil {
+		t.Fatal(err)
+	}
+	if nested := peak.Load(); nested > maxViewReadsAtOnce {
+		t.Fatalf("lists read beside each other ran %d reads at once, limit %d", nested, maxViewReadsAtOnce)
+	}
+}

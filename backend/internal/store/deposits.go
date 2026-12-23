@@ -118,11 +118,7 @@ func scanDeposit(row interface{ Scan(...any) error }, today string) (Deposit, er
 }
 
 func (s *Store) ListDeposits(ctx context.Context, caseID int64) ([]Deposit, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	deposits, err := s.listDeposits(ctx, oneCase(caseID))
-	return deposits.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listDeposits)
 }
 
 func (s *Store) listDeposits(ctx context.Context, scope caseScope) (byCase[Deposit], error) {

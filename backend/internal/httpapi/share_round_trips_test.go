@@ -9,11 +9,13 @@ import (
 )
 
 var firstOpenRoundTripBudgets = map[store.ShareKind]int{
-	store.ShareProgress:    13,
-	store.ShareQuote:       13,
-	store.SharePayment:     10,
-	store.ShareChangeOrder: 10,
-	store.ShareCrew:        14,
+	store.ShareProgress:      12,
+	store.ShareQuote:         13,
+	store.SharePayment:       10,
+	store.ShareChangeOrder:   10,
+	store.ShareCrew:          10,
+	store.ShareCrewStatement: 6,
+	store.ShareCrewSchedule:  9,
 }
 
 func (p shareProbe) fewestFirstOpenRoundTrips(client *testClient, token string, budget int) int {

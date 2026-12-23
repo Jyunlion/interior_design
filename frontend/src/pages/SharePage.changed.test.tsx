@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewScheduleShare, CrewStatementShare, HandoverItem, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import '../test/loadedShareViews.ts'
 
 const refusedMessage = '內容剛更新過，這次沒有送出。請重新整理頁面，看過新的內容再決定'
 const noticeTitle = '內容剛更新過，剛才沒有送出'
