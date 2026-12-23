@@ -226,7 +226,7 @@ import type { EstimateInput, EstimateLineInput } from './types.ts'
 const estimateLineInput = only<EstimateLineInput>({ name: true, included: true, low: true, high: true, basis: true, cases: true })
 const estimateFields = only<EstimateInput>({ areaMilli: true, houseType: true, level: true, taxRate: true, lines: true, raises: true, lowers: true })
 export const estimateInput = (input: EstimateInput) => estimateFields({ ...input, lines: input.lines.map(estimateLineInput) })
-import type { ConfirmNeedsInput, ListNoteInput, NeedAdditionInput, NeedInput, NeedsInput, NeedStatusInput } from './types.ts'
+import type { AskNeedsChangeInput, ConfirmNeedsInput, ListNoteInput, NeedAdditionInput, NeedInput, NeedsInput, NeedStatusInput } from './types.ts'
 export const needInput = only<NeedInput>({ space: true, text: true, priority: true, sourceKey: true })
 const needsFields = only<NeedsInput>({ needs: true })
 export const needsInput = (input: NeedsInput) => needsFields({ needs: input.needs.map(needInput) })
@@ -236,8 +236,11 @@ const needAdditionInput = only<NeedAdditionInput>({ space: true, text: true, pri
 const confirmNeedsFields = only<ConfirmNeedsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmNeedsInput = (input: ConfirmNeedsInput) =>
   confirmNeedsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
+const askNeedsChangeFields = only<AskNeedsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+export const askNeedsChangeInput = (input: AskNeedsChangeInput) =>
+  askNeedsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
 
-import type { CabinetAdditionInput, CabinetInput, CabinetsInput, ConfirmCabinetsInput, ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
+import type { AskCabinetsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, CabinetInput, CabinetsInput, ConfirmCabinetsInput, ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
 export const outletInput = only<OutletInput>({ space: true, kind: true, quantity: true, heightCm: true, purpose: true, note: true })
 const outletsFields = only<OutletsInput>({ outlets: true })
 export const outletsInput = (input: OutletsInput) => outletsFields({ outlets: input.outlets.map(outletInput) })
@@ -246,6 +249,9 @@ const outletAdditionInput = only<OutletAdditionInput>({ space: true, purpose: tr
 const confirmOutletsFields = only<ConfirmOutletsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmOutletsInput = (input: ConfirmOutletsInput) =>
   confirmOutletsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(outletAdditionInput) })
+const askOutletsChangeFields = only<AskOutletsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+export const askOutletsChangeInput = (input: AskOutletsChangeInput) =>
+  askOutletsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(outletAdditionInput) })
 
 export const cabinetInput = only<CabinetInput>({ space: true, name: true, kind: true, form: true, widthCm: true, depthCm: true, heightCm: true, toCeiling: true, door: true, board: true, hardware: true, interior: true, note: true })
 const cabinetsFields = only<CabinetsInput>({ cabinets: true })
@@ -254,6 +260,9 @@ const cabinetAdditionInput = only<CabinetAdditionInput>({ space: true, name: tru
 const confirmCabinetsFields = only<ConfirmCabinetsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmCabinetsInput = (input: ConfirmCabinetsInput) =>
   confirmCabinetsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(cabinetAdditionInput) })
+const askCabinetsChangeFields = only<AskCabinetsChangeInput>({ message: true, name: true, seen: true, notes: true, added: true })
+export const askCabinetsChangeInput = (input: AskCabinetsChangeInput) =>
+  askCabinetsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(cabinetAdditionInput) })
 import type { UnneededItemsInput } from './types.ts'
 export const unneededItemsInput = only<UnneededItemsInput>({ keys: true, unneeded: true })
 

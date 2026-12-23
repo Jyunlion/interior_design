@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LineItemView } from '../api/types.ts'
 import { formatMoney, formatQuantity, unbrokenMoney } from '../lib/format.ts'
-import { groupByTrade, sectionNumber, tradeHeading } from '../lib/items.ts'
+import { groupByTrade, listDetailText, sectionNumber, tradeHeading } from '../lib/items.ts'
 import { groupItemsBySpace, usesSpaces } from '../lib/itemSpaces.ts'
 import Money from './Money.tsx'
 import '../styles/items-table-space.css'
@@ -83,6 +83,7 @@ function ItemsTable({ items, total, discount = 0, designCredit = 0, tax = 0, cha
                   {item.quantityMilli < 0 && <span className="badge badge--warning items-table__deduction">減項</span>}
                   {(view === 'space' || !headed) && <span className="muted">{item.trade}</span>} {item.name}
                   {spaceColumn && item.space && <div className="muted items-table__space">{item.space}</div>}
+                  {item.listDetail && <div className="muted items-table__detail">{listDetailText(item.listDetail)}</div>}
                   {item.brandModel && <div className="muted">{item.brandModel}</div>}
                   {item.note && <div className="muted">{item.note}</div>}
                 </td>

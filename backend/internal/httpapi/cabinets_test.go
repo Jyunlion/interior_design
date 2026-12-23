@@ -19,7 +19,7 @@ func cabinetSpec(space, name string, widthCm int) store.CabinetSpec {
 
 func cabinetItem(kind string, feet, widthCm int64) map[string]any {
 	line := item("系統櫃", kind, "尺", feet*1000, 5000)
-	line["cabinetKind"], line["cabinetWidthCm"] = kind, widthCm
+	line["cabinetKind"], line["cabinetWidthCm"], line["listDetail"] = kind, widthCm, fmt.Sprintf("主臥衣櫃 寬 %d cm", widthCm)
 	return line
 }
 
@@ -380,6 +380,36 @@ func TestCabinetsComeFromPastCasesAndLeaveWithTheCase(t *testing.T) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/cabinets", caseID), nil, http.StatusNotFound, nil)
 }
 
+func TestSentQuoteKeepsTheCabinetsItWasPricedFrom(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	line := cabinetItem("系統櫃 高櫃", 12, 360)
+	line["listDetail"], line["unitCost"] = "主臥衣櫃 寬 240 cm、玄關鞋櫃 寬 120 cm", 3000
+	quote := tc.editQuote(tc.newQuote(caseID).ID, 0, map[string]any{"items": []map[string]any{line}})
+	tc.addCabinets(caseID, cabinetSpec("主臥", "衣櫃", 200))
+	sent := tc.quoteAction(quote.ID, "send", http.StatusOK)
+	for step := range 2 {
+		shown := tc.anonymous().shareView(sent.ShareToken).Quote.Items[0]
+		if shown.ListDetail != line["listDetail"] || shown.CabinetKind != "" || shown.CabinetWidthCm != 0 || shown.UnitCost != 0 {
+			t.Fatalf("step %d: the client sees %+v", step, shown)
+		}
+		sigDataURL, _ := signaturePNG(t)
+		if step == 0 {
+			tc.anonymous().do(http.MethodPost, "/api/share/"+sent.ShareToken+"/confirm", map[string]string{"name": "王太太", "signature": sigDataURL}, http.StatusOK, nil)
+		}
+	}
+	if revision := tc.newQuote(caseID); revision.Items[0].ListDetail != line["listDetail"] {
+		t.Fatalf("revision = %+v", revision.Items[0])
+	}
+	line["listDetail"] = strings.Repeat("櫃", 9001)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", tc.newQuote(tc.newCase("太長")).ID), map[string]any{"items": []map[string]any{line}}, http.StatusBadRequest, nil)
+	unlinked := item("木作", "天花板", "坪", 1000, 5000)
+	unlinked["listDetail"] = "不該留下"
+	if stray := tc.editQuote(tc.newQuote(tc.newCase("手填")).ID, 0, map[string]any{"items": []map[string]any{unlinked}}); stray.Items[0].ListDetail != "" {
+		t.Fatalf("a hand-written line keeps %+v", stray.Items[0])
+	}
+}
+
 func TestQuoteLinesRememberTheCabinetWidthTheyCameFrom(t *testing.T) {
 	t.Parallel()
 	tc, caseID := newOutletsCase(t)
@@ -393,7 +423,7 @@ func TestQuoteLinesRememberTheCabinetWidthTheyCameFrom(t *testing.T) {
 	copied := tc.newCase("複製")
 	var copy store.Quote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", copied), map[string]any{"copyFromQuoteId": quote.ID}, http.StatusCreated, &copy)
-	if copy.Items[0].CabinetKind != "" || copy.Items[0].CabinetWidthCm != 0 {
+	if copy.Items[0].ListDetail != "" || copy.Items[0].CabinetKind != "" || copy.Items[0].CabinetWidthCm != 0 {
 		t.Fatalf("a quote copied to another case keeps the source: %+v", copy.Items[0])
 	}
 }

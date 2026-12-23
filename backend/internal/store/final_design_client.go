@@ -39,6 +39,7 @@ type AgreedDocument struct {
 	By         string     `json:"by"`
 	DocumentID int64      `json:"documentId,omitempty"`
 	Reopened   bool       `json:"reopened,omitempty"`
+	Asked      bool       `json:"asked,omitempty"`
 }
 
 type AgreedDesign struct {
@@ -155,7 +156,7 @@ func (found finalSources) agreedDocuments() []AgreedDocument {
 	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}} {
 		if list.share.ConfirmedAt != nil {
 			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
-				Reopened: list.share.Awaiting && list.share.Token != ""})
+				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})
 		}
 	}
 	return append(documents, agreedDrawings(found.documents)...)

@@ -95,7 +95,8 @@ function DocumentLine({ token, document }: { token: string; document: AgreedDocu
       <span className="muted">
         {document.by} {formatDate(document.at)} {document.kind === 'drawings' || document.kind === 'change_orders' ? '簽名' : '確認'}
       </span>
-      {document.reopened && <span className="text-warning">有新的一版等您確認，這裡是上次確認的內容</span>}
+      {document.asked && <span className="text-warning">您已請設計師修改，這裡是上次確認的內容</span>}
+      {document.reopened && !document.asked && <span className="text-warning">有新的一版等您確認，這裡是上次確認的內容</span>}
     </>
   )
 }

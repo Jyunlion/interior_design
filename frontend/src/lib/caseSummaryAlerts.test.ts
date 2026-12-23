@@ -116,6 +116,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   needsToReview: { needsToReview: 2 },
   outletsToReview: { outletsToReview: 1 },
   cabinetsToReview: { cabinetsToReview: 1 },
+  listsAsked: { listsAsked: ['cabinets'] },
   sizesToReview: { sizesToReview: 1 },
   overdueDeposits: { overdueDeposits: 1 },
   depositsMissingRefundDate: { depositsMissingRefundDate: 1 },

@@ -79,10 +79,10 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await apiCall(page, 'PUT', `/outlets/${cooker}`, { space: '廚房', kind: '專用迴路', quantity: 1, heightCm: 95, purpose: '電鍋', note: '' })
     await markSent(page, list.shareToken)
     await clientPage.getByLabel('您的姓名').fill('林小姐')
-    await clientPage.getByRole('button', { name: '確認清單，並送出補充 2 項' }).click()
+    await clientPage.getByRole('button', { name: '照這份做，備註供參考' }).click()
     const refused = clientPage.getByRole('alert').filter({ hasText: '設計師剛改過清單，所以還沒送出' })
     await expect(refused).toContainText('高度 110 cm 改成 95 cm')
-    await clientPage.getByRole('button', { name: '確認清單，並送出補充 2 項' }).click()
+    await clientPage.getByRole('button', { name: '照這份做，備註供參考' }).click()
     await expect(clientPage.getByRole('heading', { name: '開關插座表（第 1 版）' })).toBeInViewport()
   })
 

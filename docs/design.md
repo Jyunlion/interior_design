@@ -148,6 +148,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 
 **給業主確認的清單**（需求清單、開關插座表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
+- 要業主確認的內容都要有不同意的出口：清單是「先不要做，請設計師修改」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
 - 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列。
 
 **輸入元件**
@@ -155,7 +156,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**
-- 進度頁：「待您處理」固定在最上面（[shorter-progress-link](plans/2026-12-22-shorter-progress-link.md)）；新增要業主回覆的事加進 `clientTodoEntries`，不另開區塊；只能等設計師的放「等設計師」，不計數。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，整頁只問一次。
+- 進度頁：「待您處理」固定在最上面（[shorter-progress-link](plans/2026-12-22-shorter-progress-link.md)）；新增要業主回覆的事加進 `clientTodoEntries`，不另開區塊；只能等設計師的放「等設計師」，不計數。在這裡回覆後結果留在原位（`lib/answeredEntries.ts`），不移到最上面。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，整頁只問一次。
 - 業主文件頁（[client-next-step](plans/2026-12-22-client-next-step.md)）：連到別的文件一律用 `DocumentLink`，回覆完成的訊息後面放 `NextStep`；不要把進度 token 放進網址或文件連結的回應（驗收、點交簽名後除外）。頁內跳轉用 `FoldLink`，`#錨點` 會弄丟「從進度頁來」的狀態。
 - 業主的期限不寫「逾期」的，分享給其他設計師的案件也不寫（逾期的請款顯示「已請款」或「部分收款」，由後端換掉）：待辦日期過了寫「日期已過」；選材決定期限（`share/DecideBy`）用一般文字色，過了只說可能影響進度、請跟設計師說一聲。改過的日期寫出原本是哪天。
 - 狀態標籤用 `ClientStatusBadge`（等您確認／您已確認），設計師頁用 `StatusBadge`（等待業主確認）。

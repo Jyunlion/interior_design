@@ -92,10 +92,16 @@ describe('ClientTodos', () => {
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
     fireEvent.click(screen.getAllByRole('button', { name: '可以到' })[0])
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
-    rerender(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} appointments={[visit(2, '選材')]} />)
-    expect(screen.getByRole('status')).toHaveTextContent(/已告訴設計師：.*丈量，您可以到/)
+    const answered = { ...visit(1, '丈量'), reply: { status: 'ok' as const, startsOn: '', startsAt: '', message: '', by: '王太太', at: '' } }
+    rerender(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} appointments={[answered, visit(2, '選材')]} />)
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(within(first).getByRole('status')).toHaveTextContent(/已告訴設計師：.*丈量，您可以到/)
+    expect(within(first).getByRole('button', { name: '想改時間' })).toBeInTheDocument()
+    expect(within(first).queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: '待您處理 1' })).toBeInTheDocument()
     expect(screen.queryByLabelText('您的姓名')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '可以到' }))
+    fireEvent.click(within(second).getByRole('button', { name: '可以到' }))
     await vi.waitFor(() => expect(bodies).toHaveLength(2))
     expect(bodies.map((body) => (body as { name: string }).name)).toEqual(['王太太', '王太太'])
   })
@@ -109,7 +115,17 @@ describe('ClientTodos', () => {
     fireEvent.click(screen.getByRole('button', { name: '知道了' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     rerender(<ClientTodos token="t" onUpdated={onUpdated} todos={[]} designChanges={[]} />)
-    expect(screen.getByRole('status')).toHaveTextContent('已告訴設計師您知道了')
+    expect(within(screen.getByRole('listitem')).getByRole('status')).toHaveTextContent('已告訴設計師您知道了')
+    expect(screen.getByText('目前沒有需要您處理的事。')).toBeInTheDocument()
+  })
+
+  it('leaves a list sent back for changes to the designer', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'cabinets', title: '櫃體的尺寸和材質', overdue: false, token: 'cab', asked: true }]} />)
+    expect(screen.getByText('目前沒有需要您處理的事。')).toBeInTheDocument()
+    const link = within(screen.getByRole('region', { name: '等設計師' })).getByRole('link')
+    expect(link).toHaveTextContent('已請設計師修改櫃體表')
+    expect(link).toHaveTextContent('改好會再請您確認')
+    expect(link).toHaveAttribute('href', '/s/cab')
   })
 
   it('lists when each selection should be decided without calling it overdue', () => {

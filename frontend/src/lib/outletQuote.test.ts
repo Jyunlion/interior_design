@@ -61,8 +61,8 @@ describe('adding outlets to a quote', () => {
     const items = applyOutletPlans([], plans)
     expect(items.reduce((sum, item) => sum + draftAmount(item), 0)).toBe(21_300)
     expect(toLineItems(items).items).toEqual([
-      { trade: '水電', name: '雙插', unit: '處', quantityMilli: 12_000, unitPrice: 900, brandModel: '', note: '', outletKind: '雙插', outletCount: 12 },
-      { trade: '水電', name: '專用迴路配線', unit: '迴', quantityMilli: 3000, unitPrice: 3500, brandModel: '太平洋 5.5', note: '', unitCost: 2000, outletKind: '專用迴路', outletCount: 3 },
+      { trade: '水電', name: '雙插', unit: '處', quantityMilli: 12_000, unitPrice: 900, brandModel: '', note: '', outletKind: '雙插', outletCount: 12, listDetail: '客廳 8 處、主臥 4 處' },
+      { trade: '水電', name: '專用迴路配線', unit: '迴', quantityMilli: 3000, unitPrice: 3500, brandModel: '太平洋 5.5', note: '', unitCost: 2000, outletKind: '專用迴路', outletCount: 3, listDetail: '廚房 2 迴、陽台 1 迴' },
     ])
   })
 
@@ -70,7 +70,7 @@ describe('adding outlets to a quote', () => {
     const items = applyOutletPlans([], plansFor([], catalog, { 雙插: { quantity: '13', price: '1,000' }, 專用迴路: { picked: false } }))
     expect(items).toHaveLength(1)
     expect(draftAmount(items[0])).toBe(13_000)
-    expect(items[0].outlet).toEqual({ kind: '雙插', count: 12 })
+    expect(items[0].outlet).toEqual({ kind: '雙插', count: 12, detail: '客廳 8 處、主臥 4 處' })
   })
 
   it('leaves the price open when the library has nothing or is not wanted', () => {
@@ -96,7 +96,7 @@ describe('adding outlets to a quote', () => {
     const [plan] = plansFor([quoteLine()], catalog)
     expect(plan).toMatchObject({ reuse: true, amount: 10_200 })
     const items = applyOutletPlans([quoteLine()], [plan])
-    expect(items).toEqual([quoteLine({ quantity: '12', outlet: { kind: '雙插', count: 12 } })])
+    expect(items).toEqual([quoteLine({ quantity: '12', outlet: { kind: '雙插', count: 12, detail: '客廳 8 處、主臥 4 處' } })])
     expect(applyOutletPlans([quoteLine()], plansFor([quoteLine()], catalog, { 雙插: { reuse: false }, 專用迴路: { picked: false } }))).toHaveLength(2)
   })
 
@@ -134,6 +134,19 @@ describe('outlets changed after they were added', () => {
     expect(kept.map(({ quantity }) => quantity)).toEqual(['12', '3'])
     expect(outletChanges(kept, grown)).toEqual([])
     expect(outletChanges(kept, countOutlets([{ space: '客廳', kind: '雙插', quantity: 15 }])).map(({ before, now }) => [before, now])).toEqual([[14, 15]])
+  })
+
+  it('keeps the split the kept quantity was priced from, and offers a new split of the same quantity', () => {
+    const line = quoteLine({ quantity: '12', outlet: { kind: '雙插', count: 12, detail: '客廳 8 處、主臥 4 處' } })
+    const [kept] = keepQuotedQuantities([line], outletChanges([line], grown))
+    expect(kept.outlet).toEqual({ kind: '雙插', count: 14, detail: '客廳 8 處、主臥 4 處' })
+    expect(outletChanges([kept], grown)).toEqual([])
+    const moved = countOutlets([{ space: '客廳', kind: '雙插', quantity: 6 }, { space: '主臥', kind: '雙插', quantity: 6 }])
+    const [change] = outletChanges([line], moved)
+    expect(change).toMatchObject({ detailOnly: true, before: 12, now: 12, next: '12' })
+    const [updated] = applyOutletChanges([line], [change])
+    expect(updated).toMatchObject({ quantity: '12', outlet: { count: 12, detail: '客廳 6 處、主臥 6 處' } })
+    expect(outletChanges([updated], moved)).toEqual([])
   })
 
   it('writes a change order draft from the difference', () => {

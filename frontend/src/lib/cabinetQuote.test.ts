@@ -68,6 +68,24 @@ describe('quote lines from the cabinet table', () => {
     expect(changesSince(cabinetQuote, [lineOf('11')], [{ ...tall, count: 332 }])).toEqual([])
   })
 
+  it('says which cabinets a line covers, and offers new sizes that still round to the same feet', () => {
+    const [line] = applyPlans(cabinetQuote, [], [planFor(cabinetQuote, tall, {}, [], [])])
+    expect(line.cabinet?.detail).toBe('玄關鞋櫃 寬 120 cm、主臥衣櫃 寬 210 cm')
+    const { items: saved } = toLineItems([{ ...line, unitPrice: '4500' }])
+    expect(saved[0].listDetail).toBe('玄關鞋櫃 寬 120 cm、主臥衣櫃 寬 210 cm')
+    expect(toDraftItems(saved)[0].cabinet).toEqual(line.cabinet)
+    const [wider] = measureCabinets([cabinet('玄關', '鞋櫃', 122), cabinet('主臥', '衣櫃', 210)])
+    const [change] = changesSince(cabinetQuote, [line], [wider])
+    expect(change).toMatchObject({ detailOnly: true, now: 332 })
+    expect(applyChanges(cabinetQuote, [line], [change])[0]).toMatchObject({ quantity: '11', cabinet: { count: 332, detail: '玄關鞋櫃 寬 122 cm、主臥衣櫃 寬 210 cm' } })
+  })
+
+  it('fills in the cabinets of a line added before they were kept, without touching its feet', () => {
+    const plan = planFor(cabinetQuote, tall, {}, [], [lineOf('10.9')])
+    expect(plan).toMatchObject({ linked: true, quantity: '10.9' })
+    expect(applyPlans(cabinetQuote, [lineOf('10.9')], [plan])[0]).toMatchObject({ quantity: '10.9', cabinet: { detail: '玄關鞋櫃 寬 120 cm、主臥衣櫃 寬 210 cm' } })
+  })
+
   it('offers the new feet with the rounding used in the quote', () => {
     const now = [{ ...tall, count: 370 }]
     const [change] = changesSince(cabinetQuote, [lineOf('10.9')], now)

@@ -37,6 +37,12 @@ const quoteView = {
   questions: { canAsk: true, items: [] },
 } as unknown as ShareView
 
+const paymentView = {
+  kind: 'payment',
+  case: caseInfo,
+  payment: { id: 1, kind: 'construction', title: '第 1 期', amount: 300000, paidAmount: 0, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', dueOn: '2026-12-24', paidAt: null, adjustments: [], transferReports: [] },
+} as unknown as ShareView
+
 describe('answering documents one after another from the progress link', () => {
   let left: ClientTodo[]
   let asked: string[]
@@ -56,6 +62,7 @@ describe('answering documents one after another from the progress link', () => {
           'needs-token': () => listView('needs', !left.includes(needs)),
           'outlets-token': () => listView('outlets', !left.includes(outlets)),
           'quote-token': () => quoteView,
+          'pay-token': () => paymentView,
           'needs-token/needs-confirm': () => {
             left = left.filter((todo) => todo !== needs)
             return listView('needs', true)
@@ -115,12 +122,41 @@ describe('answering documents one after another from the progress link', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: /確認開關插座表/ })).toHaveFocus())
   })
 
+  it('puts off something that cannot be finished now, for this visit', async () => {
+    const sizes: ClientTodo = { kind: 'item_sizes', title: '家電尺寸', count: 2, dueOn: '2026-12-24', overdue: false }
+    left = [needs, outlets, sizes]
+    open('/s/progress-token')
+    fireEvent.click(await screen.findByRole('link', { name: /確認需求清單/ }))
+    fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林美華' } })
+    const afterNeeds = await confirmList(/^確認這份需求清單/)
+    expect(await within(afterNeeds).findByText('下一件：填家電家具尺寸')).toBeInTheDocument()
+    fireEvent.click(within(afterNeeds).getByRole('button', { name: '先跳過，看下一件' }))
+    fireEvent.click(within(afterNeeds).getByRole('link', { name: '下一件：確認開關插座表' }))
+    const afterOutlets = await confirmList(/^確認這份開關插座表/)
+    expect(await within(afterOutlets).findByText('剩下 1 件您先跳過了，有空再回進度頁處理。')).toBeInTheDocument()
+    expect(within(afterOutlets).queryByRole('button', { name: '先跳過，看下一件' })).toBeNull()
+  })
+
+  it('lets her put off a payment and go on', async () => {
+    const payment: ClientTodo = { kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-24', overdue: false, token: 'pay-token' }
+    left = [payment, outlets]
+    open('/s/progress-token')
+    fireEvent.click(await screen.findByRole('link', { name: /第 1 期/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '先跳過，看下一件' }))
+    const next = await screen.findByRole('region', { name: '下一件事' })
+    fireEvent.click(await within(next).findByRole('link', { name: '下一件：確認開關插座表' }))
+    fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林美華' } })
+    const afterOutlets = await confirmList(/^確認這份開關插座表/)
+    expect(await within(afterOutlets).findByText('剩下 1 件您先跳過了，有空再回進度頁處理。')).toBeInTheDocument()
+  })
+
   it('says nothing about the progress page on a document opened directly', async () => {
     open('/s/needs-token')
     fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林美華' } })
     fireEvent.click(screen.getByRole('button', { name: /^確認這份需求清單/ }))
     expect(await screen.findByText(/已送出，設計師會收到通知/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /回進度頁/ })).toBeNull()
+    expect(screen.getByText('還有其他事要回覆的話，請打開設計師傳給您的進度連結。')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '下一件事' })).toBeNull()
     expect(asked).toEqual(['GET needs-token', 'POST needs-token/needs-confirm'])
     expect(document.body.innerHTML).not.toContain('progress-token')

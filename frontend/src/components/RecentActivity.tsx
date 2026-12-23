@@ -4,13 +4,12 @@ import { api } from '../api/client.ts'
 import type { Activity, ActivityKind, Case } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
 import { askedDocumentTab } from '../lib/clientRequests.ts'
-import { listPath } from '../lib/clientList.ts'
+import { type ListKind, listPath } from '../lib/clientList.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatDateTime } from '../lib/format.ts'
 import { itemSizesPath } from '../lib/itemSizes.ts'
-import { needsPath } from '../lib/needs.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
@@ -50,6 +49,9 @@ const verbs: Record<ActivityKind, string> = {
   needs_confirmed: '確認了',
   outlets_confirmed: '確認了',
   cabinets_confirmed: '確認了',
+  needs_change_asked: '請你修改需求清單',
+  outlets_change_asked: '請你修改開關插座表',
+  cabinets_change_asked: '請你修改櫃體表',
   item_sizes_filled: '填了',
 }
 
@@ -87,6 +89,9 @@ const tabs: Record<ActivityKind, string> = {
   needs_confirmed: '',
   outlets_confirmed: '',
   cabinets_confirmed: '',
+  needs_change_asked: '',
+  outlets_change_asked: '',
+  cabinets_change_asked: '',
   item_sizes_filled: '',
 }
 
@@ -96,6 +101,15 @@ const caseSectionOf: Partial<Record<ActivityKind, string>> = {
   client_todo_done: caseTodosAnchor,
 }
 
+const listOf: Partial<Record<ActivityKind, ListKind>> = {
+  needs_confirmed: 'needs',
+  outlets_confirmed: 'outlets',
+  cabinets_confirmed: 'cabinets',
+  needs_change_asked: 'needs',
+  outlets_change_asked: 'outlets',
+  cabinets_change_asked: 'cabinets',
+}
+
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply' || activity.kind === 'crew_insurance') {
     return `/crews/${activity.crewContactId}`
@@ -103,14 +117,9 @@ function activityPath(activity: Activity): string {
   if (activity.kind === 'intake_submitted') {
     return `/intakes?open=${activity.intakeId}`
   }
-  if (activity.kind === 'needs_confirmed') {
-    return needsPath(activity.caseId)
-  }
-  if (activity.kind === 'outlets_confirmed') {
-    return listPath('outlets', activity.caseId)
-  }
-  if (activity.kind === 'cabinets_confirmed') {
-    return listPath('cabinets', activity.caseId)
+  const list = listOf[activity.kind]
+  if (list) {
+    return listPath(list, activity.caseId)
   }
   if (activity.kind === 'item_sizes_filled') {
     return itemSizesPath(activity.caseId)
@@ -133,6 +142,7 @@ function activityTitle(activity: Activity): string {
 function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
+    activity.kind.endsWith('_change_asked') ||
     activity.kind === 'selections_rejected' ||
     activity.kind === 'selection_taken_back' ||
     activity.kind === 'crew_reschedule' ||
@@ -161,6 +171,9 @@ function detailLabel(kind: ActivityKind): string {
     case 'selections_confirmed':
     case 'selections_rejected':
     case 'selection_taken_back':
+    case 'needs_change_asked':
+    case 'outlets_change_asked':
+    case 'cabinets_change_asked':
       return '留言'
     default:
       return '原因'

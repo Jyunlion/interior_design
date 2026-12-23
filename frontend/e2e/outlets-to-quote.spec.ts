@@ -1,10 +1,10 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Listed = { outlets: { id: number; space: string; kind: string }[] }
 
-test('outlet totals become quote lines, and a later change to the list is offered as an update', async ({ page }) => {
+test('outlet totals become quote lines, and a later change to the list is offered as an update', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const caseName = `插座報價 ${suffix}`
   const circuitKind = `迴路${suffix.slice(-6)}`
@@ -32,6 +32,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await expect(sheet).toHaveCount(0)
     await expect(page).not.toHaveURL(/outlets=1/)
     await expect(page.getByText('12 處 × NT$ 900')).toBeVisible()
+    await expect(page.getByText('含：客廳 8 處、主臥 4 處')).toBeVisible()
     await expect(page.getByText('合計 NT$ 21,300')).toBeVisible()
     await expect(page.getByText('表上還有沒加進報價的：網路 1 處')).toBeVisible()
   })
@@ -62,8 +63,12 @@ test('outlet totals become quote lines, and a later change to the list is offere
   })
 
   await test.step('a sent quote only shows the difference', async () => {
-    await apiCall(page, 'POST', `${new URL(page.url()).pathname}/send`)
+    const sent = await apiCall<{ shareToken: string }>(page, 'POST', `${new URL(page.url()).pathname}/send`)
     await apiCall(page, 'PUT', `/outlets/${listed.outlets.find(({ space }) => space === '主臥')?.id}`, outlet('主臥', '雙插', 7, '床頭'))
+    const { client, clientPage } = await openClient(browser)
+    await clientPage.goto(`/s/${sent.shareToken}`)
+    await expect(clientPage.getByText('含：客廳 8 處、主臥 6 處')).toBeVisible()
+    await client.close()
     await page.goto(`/cases/${caseId}/outlets`)
     const difference = page.getByRole('region', { name: '和報價的差異' })
     await expect(difference).toContainText('雙插：原本 14 處，現在 15 處')

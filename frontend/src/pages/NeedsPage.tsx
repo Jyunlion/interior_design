@@ -9,7 +9,7 @@ import NeedRow from '../components/NeedRow.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
-import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage } from '../lib/needs.ts'
+import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 
 function NeedsPage() {
@@ -27,6 +27,7 @@ function NeedsPage() {
       empty="把業主說過的需求依空間記下來，傳給業主確認。之後做提案、圖面和報價時逐項核對，不會漏做。"
       itemsOf={(list) => list.needs}
       summary={needsProgressText}
+      wording={{ title: needTitle, noteOf: (line) => line.note }}
       changesSince={(confirmed, needs) => needChanges(confirmed, needs.map(needLineOf))}
       message={needsMessage}
       reminder={needsReminderMessage}

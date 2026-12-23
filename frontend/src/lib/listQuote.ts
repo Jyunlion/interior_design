@@ -3,13 +3,13 @@ import { normalizedName } from './catalogSuggestions.ts'
 import { foldText } from './clientList.ts'
 import type { ChangeOrderDraft } from './drafts.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
-import { appendReplacingBlanks, blankItem, fromCatalog, type DraftItem } from './items.ts'
+import { appendReplacingBlanks, blankItem, fromCatalog, type DraftItem, type ListQuoteSource } from './items.ts'
 
 export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; count: number }[] }
 
 export type ListedForQuote = { counts: ListCount[]; note: string }
 
-export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string }
+export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string; detail: string; detailOnly: boolean }
 
 export type QuoteSetting = { picked?: boolean; quantity?: string; price?: string; optionId?: number; reuse?: boolean }
 
@@ -42,6 +42,7 @@ export type QuoteList = {
   options: (kind: string, catalog: CatalogItem[]) => CatalogItem[]
   countText: (count: Pick<ListCount, 'kind' | 'count' | 'unit'>) => string
   spacesText: (count: ListCount) => string
+  detailText: (count: ListCount) => string
   changeText: (change: QuoteChange) => string
   changeOrderLine: (change: QuoteChange) => string
   load: (caseId: number) => Promise<ListedForQuote>
@@ -53,8 +54,16 @@ function sourceOf(list: QuoteList, item: DraftItem) {
   return item[list.field]
 }
 
-function withSource(list: QuoteList, item: DraftItem, kind: string, count: number): DraftItem {
-  return { ...item, [list.field]: { kind, count } }
+function withSource(list: QuoteList, item: DraftItem, source: ListQuoteSource): DraftItem {
+  return { ...item, [list.field]: source }
+}
+
+function listedIn(detail: string): number {
+  return [...detail.matchAll(/(\d+) (?:cm|處|迴)(?=、|$)/g)].reduce((sum, [, count]) => sum + Number(count), 0)
+}
+
+function hasOldDetail({ count, detail }: ListQuoteSource, current: string): boolean {
+  return detail !== undefined && detail !== current && listedIn(detail) === count
 }
 
 function comesFrom(list: QuoteList, item: DraftItem, kind: string): boolean {
@@ -68,16 +77,22 @@ function nextQuantity({ roundings }: QuoteList, before: number, quoted: string, 
 }
 
 export function changesSince(list: QuoteList, items: DraftItem[], counts: ListCount[]): QuoteChange[] {
-  return items.flatMap((item) => {
+  return items.flatMap((item): QuoteChange[] => {
     const source = sourceOf(list, item)
     if (!source) {
       return []
     }
     const { kind, count: before } = source
-    const now = counts.find((counted) => foldText(counted.kind) === foldText(kind))?.count ?? 0
+    const counted = counts.find((listed) => foldText(listed.kind) === foldText(kind))
+    const now = counted?.count ?? 0
+    const detail = counted ? list.detailText(counted) : ''
     const next = now === 0 ? '0' : nextQuantity(list, before, item.quantity, now)
     const settled = before === now || parseQuantity(item.quantity) === parseQuantity(next)
-    return settled ? [] : [{ key: item.key, kind, unit: item.unit.trim() || list.unitOf(kind), before, now, quoted: item.quantity.trim(), next }]
+    const change = { key: item.key, kind, unit: item.unit.trim() || list.unitOf(kind), before, now, quoted: item.quantity.trim(), detail }
+    if (settled) {
+      return counted && hasOldDetail(source, detail) ? [{ ...change, next: item.quantity, detailOnly: true }] : []
+    }
+    return [{ ...change, next, detailOnly: false }]
   })
 }
 
@@ -87,19 +102,23 @@ export function applyChanges(list: QuoteList, items: DraftItem[], changes: Quote
     if (!change) {
       return [item]
     }
-    return change.now === 0 ? [] : [withSource(list, { ...item, quantity: change.next }, change.kind, change.now)]
+    return change.now === 0 ? [] : [withSource(list, { ...item, quantity: change.next }, { kind: change.kind, count: change.now, detail: change.detail })]
   })
 }
 
 export function keepQuoted(list: QuoteList, items: DraftItem[], changes: QuoteChange[]): DraftItem[] {
   return items.map((item) => {
     const change = changes.find(({ key }) => key === item.key)
-    return change ? withSource(list, item, change.kind, change.now) : item
+    return change && !change.detailOnly ? withSource(list, item, { ...sourceOf(list, item), kind: change.kind, count: change.now }) : item
   })
 }
 
 export function missingFrom(list: QuoteList, items: DraftItem[], counts: ListCount[]): ListCount[] {
   return counts.filter(({ kind }) => !items.some((item) => comesFrom(list, item, kind)))
+}
+
+export function lacksDetail(list: QuoteList, item: DraftItem | null): boolean {
+  return item !== null && sourceOf(list, item) !== undefined && !sourceOf(list, item)?.detail
 }
 
 export function hasLinesFrom(list: QuoteList, items: DraftItem[]): boolean {
@@ -119,7 +138,8 @@ export function planFor(list: QuoteList, count: ListCount, setting: QuoteSetting
   const reusable = existing.length === 1 && existing[0].unit.trim() === unit.trim() ? existing[0] : null
   const reuse = linked !== undefined || (reusable !== null && (setting.reuse ?? true))
   const target = linked ?? reusable
-  const quantity = setting.quantity ?? rounding.round(count.count)
+  const unchanged = linked !== undefined && sourceOf(list, linked)?.count === count.count
+  const quantity = setting.quantity ?? (unchanged ? linked.quantity : rounding.round(count.count))
   const price = setting.price ?? (option && option.unitPrice > 0 ? String(option.unitPrice) : '')
   return {
     count,
@@ -149,17 +169,21 @@ export function planProblem({ count, quantity, price, reuse }: QuotePlan): strin
   return !reuse && (amount === null || amount < 0) ? `「${count.kind}」單價要是整數元，還不知道可以留空` : ''
 }
 
+function listedSource(list: QuoteList, count: ListCount): ListQuoteSource {
+  return { kind: count.kind, count: count.count, detail: list.detailText(count) }
+}
+
 function plannedLine(list: QuoteList, { count, option, quantity, price }: QuotePlan): DraftItem {
   const trade = list.tradeOf(count.kind)
   const base = option ? fromCatalog(option) : { ...blankItem(trade), name: count.kind, unit: count.unit }
-  return withSource(list, { ...base, trade: base.trade.trim() || trade, quantity: formatQuantity(parseQuantity(quantity) ?? 0), unitPrice: price.trim() }, count.kind, count.count)
+  return withSource(list, { ...base, trade: base.trade.trim() || trade, quantity: formatQuantity(parseQuantity(quantity) ?? 0), unitPrice: price.trim() }, listedSource(list, count))
 }
 
 export function applyPlans(list: QuoteList, items: DraftItem[], plans: QuotePlan[]): DraftItem[] {
   const updates = new Map(plans.flatMap((plan) => (plan.reuse && plan.target ? [[plan.target.key, plan] as const] : [])))
   const updated = items.map((item) => {
     const plan = updates.get(item.key)
-    return plan ? withSource(list, { ...item, quantity: formatQuantity(parseQuantity(plan.quantity) ?? 0) }, plan.count.kind, plan.count.count) : item
+    return plan ? withSource(list, { ...item, quantity: formatQuantity(parseQuantity(plan.quantity) ?? 0) }, listedSource(list, plan.count)) : item
   })
   return appendReplacingBlanks(
     updated,

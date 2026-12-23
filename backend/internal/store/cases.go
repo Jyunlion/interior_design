@@ -115,17 +115,18 @@ type CaseSummary struct {
 	OpenCrewIssues            int `json:"openCrewIssues,omitempty"`
 	WaitingCrewIssues         int `json:"waitingCrewIssues,omitempty"`
 
-	CrewChangeDrafts  []int64 `json:"crewChangeDrafts,omitempty"`
-	ChangeDrafts      []int64 `json:"changeDrafts,omitempty"`
-	CrewResultsToTell []int64 `json:"crewResultsToTell,omitempty"`
-	SelectionsToRedo  int     `json:"selectionsToRedo,omitempty"`
-	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
-	UnsentShares      int     `json:"unsentShares,omitempty"`
-	UnsentEdits       int     `json:"unsentEdits,omitempty"`
-	NeedsToReview     int     `json:"needsToReview,omitempty"`
-	OutletsToReview   int     `json:"outletsToReview,omitempty"`
-	OutletRemindsDue  int     `json:"outletRemindsDue,omitempty"`
-	CabinetsToReview  int     `json:"cabinetsToReview,omitempty"`
+	CrewChangeDrafts  []int64     `json:"crewChangeDrafts,omitempty"`
+	ChangeDrafts      []int64     `json:"changeDrafts,omitempty"`
+	CrewResultsToTell []int64     `json:"crewResultsToTell,omitempty"`
+	SelectionsToRedo  int         `json:"selectionsToRedo,omitempty"`
+	SelectionsToPrice int         `json:"selectionsToPrice,omitempty"`
+	UnsentShares      int         `json:"unsentShares,omitempty"`
+	UnsentEdits       int         `json:"unsentEdits,omitempty"`
+	NeedsToReview     int         `json:"needsToReview,omitempty"`
+	OutletsToReview   int         `json:"outletsToReview,omitempty"`
+	OutletRemindsDue  int         `json:"outletRemindsDue,omitempty"`
+	CabinetsToReview  int         `json:"cabinetsToReview,omitempty"`
+	ListsAsked        []ShareKind `json:"listsAsked,omitempty"`
 
 	CabinetRemindsDue int `json:"cabinetRemindsDue,omitempty"`
 	SizesToReview     int `json:"sizesToReview,omitempty"`

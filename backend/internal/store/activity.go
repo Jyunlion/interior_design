@@ -44,6 +44,9 @@ const (
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
 	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
+	ActivityNeedsChangeAsked      ActivityKind = "needs_change_asked"
+	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
+	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 )
 
@@ -245,6 +248,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM case_cabinet_confirmations kc JOIN cases c ON c.id = kc.case_id
 		   WHERE kc.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT r.list || '_change_asked', c.id, c.name, '', r.asked_by, r.asked_at, CASE WHEN r.message = '' THEN '備註或補充 ' || json_array_length(r.line_ids::json) || ' 項' ELSE r.message END, r.id
+		   FROM client_list_asks r JOIN cases c ON c.id = r.case_id
+		   WHERE r.asked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(si.name, '、' ORDER BY si.id) || '的尺寸', '業主', MAX(si.size_at),
 		          COALESCE('已用在圖上的有改：' || string_agg(si.name, '、' ORDER BY si.id) FILTER (WHERE si.size_changed), ''), 0
 		   FROM client_supplied_items si JOIN cases c ON c.id = si.case_id
@@ -284,6 +291,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,
 		ActivityCabinetsConfirmed, since,
+		since,
 		ActivityItemSizesFilled, since, ClientItemByClient,
 		maxActivities)
 	if err != nil {

@@ -80,6 +80,8 @@ describe('readiness texts', () => {
     expect(readinessGapText({ kind: 'outlets' }, '2026-12-24', today)).toBe('開關插座表還沒傳給業主確認')
     expect(readinessGapText({ kind: 'outlets', edited: true }, '2026-12-24', today)).toBe('開關插座表有修改還沒傳給業主確認')
     expect(readinessGapText({ kind: 'outlets', sent: true }, '2026-12-24', today)).toBe('業主還沒確認開關插座表')
+    expect(readinessGapText({ kind: 'cabinets', sent: true, asked: true }, '2026-12-24', today)).toBe('業主請你修改櫃體表')
+    expect(readinessGapText({ kind: 'cabinets', edited: true, asked: true }, '2026-12-24', today)).toBe('櫃體表有修改還沒傳給業主確認')
     expect(readinessDetail([crew('2026-12-24', [{ kind: 'outlets' }])])).toContain('還缺 開關插座表確認')
     expect(readinessGapText({ kind: 'cabinets', sent: true }, '2026-12-24', today)).toBe('業主還沒確認櫃體表')
     expect(readinessDetail([crew('2026-12-24', [{ kind: 'cabinets' }])])).toContain('還缺 櫃體表確認')

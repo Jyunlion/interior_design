@@ -250,6 +250,8 @@ var messages = map[string]string{
 	"valid until is too far away":                             "有效期限最多一年",
 	"name is required":                                        "請輸入姓名",
 	"name is too long":                                        "姓名請在 40 字以內",
+	"change message is too long":                              "要改的地方請在 500 字以內",
+	"say what to change":                                      "請寫下哪裡要改，設計師才知道怎麼改",
 	"reject reason is too long":                               "不同意的原因請在 500 字以內",
 	"reply is too long":                                       "回覆請在 200 字以內",
 	"claim description is too long":                           "請款說明請在 200 字以內",

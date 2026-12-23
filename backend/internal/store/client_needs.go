@@ -95,6 +95,7 @@ type NeedList struct {
 	Rooms         []string           `json:"rooms"`
 	Intake        NeedIntake         `json:"intake"`
 	SentLines     []NeedLine         `json:"sentLines,omitempty"`
+	Ask           *ListAsk[NeedLine] `json:"ask,omitempty"`
 	ListLink
 }
 
@@ -188,6 +189,7 @@ func (s *Store) CaseNeeds(ctx context.Context, caseID int64) (NeedList, error) {
 	}
 	state.items, state.confirmed = list.Needs, latestConfirmation(list.Confirmations)
 	list.Awaiting, list.SentLines = state.designerView()
+	list.Ask = state.ask
 	return list, nil
 }
 

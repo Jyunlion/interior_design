@@ -101,6 +101,7 @@ type CabinetList struct {
 	Confirmations []CabinetConfirmation `json:"confirmations"`
 	Rooms         []string              `json:"rooms"`
 	SentLines     []CabinetLine         `json:"sentLines,omitempty"`
+	Ask           *ListAsk[CabinetLine] `json:"ask,omitempty"`
 	ListLink
 }
 
@@ -220,7 +221,7 @@ func (s *Store) listCabinetConfirmations(ctx context.Context, scope caseScope) (
 
 func (s *Store) CaseCabinets(ctx context.Context, caseID int64) (CabinetList, error) {
 	list, err := cabinetList.detail(ctx, s, caseID)
-	return CabinetList{Cabinets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, ListLink: list.link}, err
+	return CabinetList{Cabinets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, ListLink: list.link}, err
 }
 
 func (s *Store) CabinetSources(ctx context.Context, caseID int64) ([]ListSource, error) {
@@ -330,9 +331,19 @@ func (addition CabinetAddition) line() (CabinetLine, error) {
 }
 
 func (s *Store) ConfirmCabinets(ctx context.Context, caseID int64, by Requester, reply CabinetsReply) error {
-	return confirmWithRequests(ctx, s, cabinetList, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, func() ([]CabinetLine, error) {
-		return requestedLines(reply.Added, CabinetAddition.line)
-	})
+	return confirmWithRequests(ctx, s, cabinetList, caseID, by, reply.listReply(), reply.requested)
+}
+
+func (s *Store) AskCabinetsChange(ctx context.Context, caseID int64, by Requester, message string, reply CabinetsReply) error {
+	return askWithRequests(ctx, s, cabinetList, caseID, by, message, reply.listReply(), reply.requested)
+}
+
+func (reply CabinetsReply) listReply() listReply {
+	return listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}
+}
+
+func (reply CabinetsReply) requested() ([]CabinetLine, error) {
+	return requestedLines(reply.Added, CabinetAddition.line)
 }
 
 type CrewCabinetLine struct {
