@@ -38,7 +38,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	err := s.concurrently(ctx,
 		func(ctx context.Context) (err error) {
 			assignments, err = s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on <= ? AND a.ends_on >= ? AND a.done_at IS NULL`, day, day)
-			assignments = slices.DeleteFunc(assignments, func(a CrewAssignment) bool { return a.StartsOn != day })
+			assignments = slices.DeleteFunc(assignments, func(a CrewAssignment) bool { return a.StartsOn != day || !a.HasWorkingDay() })
 			return err
 		},
 		func(ctx context.Context) (err error) {

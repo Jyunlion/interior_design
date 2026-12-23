@@ -34,9 +34,10 @@ import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { addDays, crewMessage, formatDay, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
-import { nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
+import { workableDates } from '../../lib/crewReschedule.ts'
+import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
@@ -130,8 +131,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       .catch(() => setPastCrews([]))
     api
       .listCrewNameDismissals()
-      .then(setDismissed)
-      .catch(() => setDismissed([]))
+      .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
+      .catch(() => undefined)
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -205,7 +206,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
-      <ConstructionScope caseData={caseData} run={run} />
+      <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
       <div ref={addForm} id="schedule-form" className="stack">
         {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
         <AssignmentForm
@@ -290,13 +291,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
 type BookingCheck = Needed & { conflicts: CrewAssignment[] }
 
-function useBookingConflicts(booking: Booking, excludeId?: number): BookingCheck {
+function useBookingConflicts(booking: Booking, calendar: WorkCalendar | undefined, excludeId?: number): BookingCheck {
   const { crewName, startsOn, endsOn } = booking
   const range = bookingRange({ crewName, startsOn, endsOn })
   const from = range?.from ?? ''
   const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : (range?.to ?? '')
   const nearby = useSettledLoad(range ? `bookings:${from}:${to}` : null, () => api.listSchedule(from, to))
-  return { phase: nearby.phase, reload: nearby.reload, conflicts: bookingConflicts(nearby.value ?? [], { crewName, startsOn, endsOn }, excludeId) }
+  return { phase: nearby.phase, reload: nearby.reload, conflicts: bookingConflicts(nearby.value ?? [], booking, calendar, excludeId) }
 }
 
 type FormProps = {
@@ -334,9 +335,10 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const crewPhone = phoneOf(input.crewName)
   const orderDecidesPay = Boolean(initial?.workOrders?.length) && !replaced
   const payLeftBehind = replaced && !payDecided && initialAmount ? initialAmount : null
-  const bookings = useBookingConflicts(input, editingId)
-  const offWarning = rangeOffDaysText(calendar, input.startsOn, input.endsOn)
-  const workDays = workingDaysHint(calendar, input.startsOn, input.endsOn)
+  const bookings = useBookingConflicts(input, calendar, editingId)
+  const crewDays = crewCalendar(calendar, input.sundayWork)
+  const offWarning = rangeOffDaysText(crewDays, input.startsOn, input.endsOn)
+  const workDays = workingDaysHint(crewDays, input.startsOn, input.endsOn)
   const trade = input.trade
   const agreed = useAgreedPay({
     caseId: editingId === undefined ? caseId : undefined,
@@ -1022,8 +1024,12 @@ type RescheduleProps = {
 function RescheduleRequest({ assignment, calendar, run, onResolved }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
+  const crewDays = crewCalendar(calendar, assignment.sundayWork)
+  const workable = request && workableDates({ ...assignment, workCalendar: calendar }, request)
+  const target = workable ?? request
   const bookings = useBookingConflicts(
-    { crewName: assignment.crewName, startsOn: request?.startsOn ?? '', endsOn: request?.endsOn ?? '' },
+    { crewName: assignment.crewName, startsOn: target?.startsOn ?? '', endsOn: target?.endsOn ?? '', sundayWork: assignment.sundayWork },
+    calendar,
     assignment.id,
   )
   const uncheckedAtAccept = useRef(false)
@@ -1038,6 +1044,7 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
   if (!request) {
     return null
   }
+  const offDays = rangeOffDaysText(crewDays, request.startsOn, request.endsOn)
 
   function accept() {
     uncheckedAtAccept.current = bookings.phase !== 'ready'
@@ -1047,7 +1054,7 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
   async function resolve(accept: boolean) {
     setBusy(true)
     await run(async () => {
-      const resolved = await api.resolveCrewReschedule(assignment.id, accept)
+      const resolved = accept && workable ? await api.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await api.resolveCrewReschedule(assignment.id, accept)
       const link = await api.crewAssignmentLink(assignment.id)
       onResolved({ accepted: accept, assignment: resolved, token: link.token })
     })
@@ -1063,7 +1070,12 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
         想改到 <strong>{formatDayRange(request.startsOn, request.endsOn)}</strong>
       </p>
       <p className="pre-wrap">原因：{request.reason}</p>
-      {rangeOffDaysText(calendar, request.startsOn, request.endsOn) && <p>{rangeOffDaysText(calendar, request.startsOn, request.endsOn)}</p>}
+      {request.pickedStartsOn && (
+        <p>
+          師傅選的 {formatDay(request.pickedStartsOn)}不能施工，改從 {formatDay(request.startsOn)}進場。
+        </p>
+      )}
+      {workable ? <p>這幾天都不能施工，最近可以進場的是 {formatDay(workable.startsOn)}。</p> : offDays && <p>{offDays}</p>}
       {bookings.conflicts.length > 0 && (
         <p className="notice notice--danger" role="alert">
           {rescheduleConflictNotice(assignment.crewName, bookings.conflicts)}
@@ -1074,7 +1086,7 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
       )}
       <div className="button-row">
         <button type="button" className="button button--primary button--small" disabled={busy || acceptance.waiting} aria-busy={acceptance.waiting} onClick={accept}>
-          {acceptance.waiting ? '處理中…' : '改成師傅提的日期'}
+          {acceptance.waiting ? '處理中…' : workable ? `改到 ${formatDayRange(workable.startsOn, workable.endsOn)}` : '改成師傅提的日期'}
         </button>
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
           維持原日期

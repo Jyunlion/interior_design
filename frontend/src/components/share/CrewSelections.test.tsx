@@ -27,6 +27,11 @@ describe('CrewSelections', () => {
     expect(row).not.toHaveTextContent('NT$')
   })
 
+  it('says which surfaces a confirmed material covers', () => {
+    render(<CrewSelections token="tok" selections={[{ ...tile, surfaces: ['客浴 地板', '客浴 牆面（不含腰帶）'] }]} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('霧面灰 60x60用在：客浴 地板、客浴 牆面（不含腰帶）')
+  })
+
   it('shows the count and disappears without selections', () => {
     const { rerender, container } = render(<CrewSelections token="tok" selections={[tile]} />)
     expect(screen.getByText('1 項')).toBeTruthy()

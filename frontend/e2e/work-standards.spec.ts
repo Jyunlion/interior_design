@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the standards of a trade are saved once, go with the visit, and later changes are marked for the crew', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
@@ -32,8 +32,7 @@ test('the standards of a trade are saved once, go with the visit, and later chan
     await field.getByRole('button', { name: '加入這條要求' }).click()
     await page.getByRole('button', { name: '加入排程' }).click()
     await page.getByRole('button', { name: '傳給師傅' }).click()
-    const line = await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')
-    expect(decodeURIComponent(line ?? '')).toContain('施工要求 3 條在連結裡。')
+    await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '施工要求 3 條在連結裡。')
     const schedule: { id: number }[] = await (await page.request.get(`/api/cases/${caseId}/schedule`)).json()
     return schedule[0].id
   })

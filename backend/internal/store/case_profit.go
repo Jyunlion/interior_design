@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -52,6 +53,7 @@ type caseProfitRow struct {
 	LaborPrices []profitLaborPriceRow `json:"laborPrices"`
 	Advanced    []string              `json:"advanced"`
 
+	Name       string              `json:"name"`
 	Completed  bool                `json:"completed"`
 	SeenLevel  domain.ProfitLevel  `json:"seenLevel"`
 	Target     int                 `json:"target"`
@@ -70,6 +72,7 @@ const laborOnlyWorkOrders = `(SELECT bool_or(CAST(current.terms AS JSON)->>'with
 	FROM (SELECT DISTINCT ON (w.series) w.terms FROM crew_work_orders w WHERE w.crew_assignment_id = a.id ORDER BY w.series, w.confirmed_at IS NULL, w.version DESC) current)`
 
 const caseProfitColumn = `json_build_object(
+	'name', c.name,
 	'completed', c.accepted_at IS NOT NULL OR c.archived_at IS NOT NULL,
 	'seenLevel', c.profit_level_seen,
 	'target', COALESCE((SELECT target_margin_percent FROM studio_profile WHERE id = 1), ?),
@@ -166,15 +169,33 @@ func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitI
 	return input
 }
 
-func (row caseProfitRow) report(names crewNames, today string) *CaseProfitReport {
+func (row caseProfitRow) report(input domain.CaseProfitInput) *CaseProfitReport {
 	if row.Quote == nil && len(row.Changes) == 0 {
 		return nil
 	}
-	profit := domain.CaseProfitOf(row.input(names, today))
+	profit := domain.CaseProfitOf(input)
 	return &CaseProfitReport{CaseProfit: profit, DesignFeeTotal: row.DesignFees, TargetPercent: row.Target, Level: profit.DropLevel(row.Target), SeenLevel: row.SeenLevel}
 }
 
+type caseCosts struct {
+	caseProfitRow
+	caseID int64
+	input  domain.CaseProfitInput
+}
+
 func (s *Store) caseProfits(ctx context.Context, where string, args ...any) (map[int64]*CaseProfitReport, error) {
+	costs, err := s.listCaseCosts(ctx, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	reports := make(map[int64]*CaseProfitReport, len(costs))
+	for _, c := range costs {
+		reports[c.caseID] = c.report(c.input)
+	}
+	return reports, nil
+}
+
+func (s *Store) listCaseCosts(ctx context.Context, where string, args ...any) ([]caseCosts, error) {
 	rows := map[int64]caseProfitRow{}
 	var names crewNames
 	query := `SELECT c.id, CAST(` + caseProfitColumn + ` AS TEXT) FROM cases c WHERE ` + where + ` UNION ALL ` + crewNamesQuery
@@ -196,11 +217,11 @@ func (s *Store) caseProfits(ctx context.Context, where string, args ...any) (map
 		return nil, err
 	}
 	today := s.today()
-	reports := make(map[int64]*CaseProfitReport, len(rows))
-	for caseID, row := range rows {
-		reports[caseID] = row.report(names, today)
+	costs := make([]caseCosts, 0, len(rows))
+	for _, caseID := range slices.Sorted(maps.Keys(rows)) {
+		costs = append(costs, caseCosts{caseProfitRow: rows[caseID], caseID: caseID, input: rows[caseID].input(names, today)})
 	}
-	return reports, nil
+	return costs, nil
 }
 
 func (s *Store) CaseProfit(ctx context.Context, caseID int64) (*CaseProfitReport, error) {

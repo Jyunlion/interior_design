@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -127,4 +128,67 @@ func TestCaseSentToAcceptanceDoesNotGoBack(t *testing.T) {
 	f.expect("the acceptance link went out", stageFinished)
 	f.client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	f.expect("accepted", stageAccepted)
+}
+
+func (f *scopeFixture) signChange(items ...map[string]any) store.ChangeOrder {
+	f.tc.t.Helper()
+	*f.tc.clock = f.tc.clock.Add(time.Hour)
+	var order store.ChangeOrder
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", f.caseID), map[string]any{"title": "追加", "items": items}, http.StatusCreated, &order)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	f.client.do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	return order
+}
+
+func (f *scopeFixture) wantAdded(step string, want ...domain.TradeToSchedule) {
+	f.tc.t.Helper()
+	for place, got := range map[string][]domain.TradeToSchedule{"case page": f.detail().Summary.AddedAfterDone, "home": f.tc.listedCases()[f.caseID].AddedAfterDone} {
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			f.tc.t.Fatalf("%s: %s shows %v, want %v", step, place, got, want)
+		}
+	}
+}
+
+func TestChangeOrderSignedAfterTheTradeFinishedNeedsAVisit(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "木作", "泥作")
+	carpenter := f.finish("木作", "2026-12-21", "2026-12-23")
+	f.tc.assign(f.caseID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿土", StartsOn: "2026-12-28"})
+	f.signChange(item("木作", "少做層板", "式", -1000, 8000))
+	f.wantAdded("a removal")
+	f.signChange(item("木作工程", "加做層板", "式", 1000, 8000), item("泥作", "加貼踢腳", "式", 1000, 3000))
+	f.signChange(item("木作工程", "層板取消", "式", -1000, 8000))
+	f.wantAdded("an addition taken back again")
+	f.signChange(item("木作工程", "加做層板", "式", 1000, 8000))
+	order := f.signChange(item("木作工程", "加做電視牆", "式", 1000, 30000))
+	late := domain.TradeToSchedule{Trade: "木作", ChangeOrders: []int64{order.Number - 1, order.Number}}
+	f.wantAdded("signed after the carpenter finished", late)
+
+	visit := f.tc.assign(f.caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-29"})
+	f.wantAdded("a new visit")
+	f.tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d", visit), nil, http.StatusNoContent, nil)
+	f.wantAdded("the new visit is cancelled", late)
+
+	link := f.tc.assignmentLink(carpenter)
+	base := f.tc.saveWorkOrder(carpenter, workOrder(50000), http.StatusOK)
+	f.client.answerWorkOrder(link, base.WorkOrders[0].ID, "confirm", workOrderConfirmRequest{Name: "阿木"}, http.StatusOK)
+	extra := workOrder(20000)
+	extra.Extra = true
+	extra.Lines = []domain.WorkOrderLine{}
+	for _, line := range f.tc.caseScheduleEntry(f.caseID, carpenter).WorkOrderExtras {
+		if line.QuantityMilli > 0 {
+			extra.Lines = append(extra.Lines, line)
+		}
+	}
+	added := f.tc.saveWorkOrder(carpenter, extra, http.StatusOK)
+	f.wantAdded("the work order covers it")
+	f.tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d/work-orders/%d", carpenter, added.WorkOrders[1].ID), nil, http.StatusOK, nil)
+	f.wantAdded("the work order is withdrawn", late)
+
+	f.client.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/no-visit-needed", f.caseID), store.NoVisitNeededInput{Trade: "木作"}, http.StatusUnauthorized, nil)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/no-visit-needed", f.caseID), store.NoVisitNeededInput{Trade: "泥作"}, http.StatusConflict, nil)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/no-visit-needed", f.caseID), store.NoVisitNeededInput{Trade: "木作"}, http.StatusOK, nil)
+	f.wantAdded("no visit is needed")
+	next := f.signChange(item("木作", "再加門片", "式", 1000, 5000))
+	f.wantAdded("signed after that", domain.TradeToSchedule{Trade: "木作", ChangeOrders: []int64{next.Number}})
 }

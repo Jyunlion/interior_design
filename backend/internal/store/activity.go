@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -135,11 +137,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.rework_done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
-		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ',
 		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason, a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
-		   WHERE a.reschedule_requested_at > ? AND c.archived_at IS NULL
+		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
@@ -328,6 +329,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
 		return nil, err
 	}
+	if err := s.withActivityRescheduleDates(ctx, activities); err != nil {
+		return nil, err
+	}
 	if err := s.withActivityClientNames(ctx, activities); err != nil {
 		return nil, err
 	}
@@ -364,6 +368,29 @@ func (s *Store) withClientTodoPhotoCounts(ctx context.Context, activities []Acti
 		}
 	}
 	return rows.Err()
+}
+
+func (s *Store) withActivityRescheduleDates(ctx context.Context, activities []Activity) error {
+	asked := map[int64]int{}
+	for i, activity := range activities {
+		if activity.Kind == ActivityCrewReschedule {
+			asked[activity.SourceID] = i
+		}
+	}
+	if len(asked) == 0 {
+		return nil
+	}
+	return eachRow(ctx, s.db, "crew reschedule dates",
+		`SELECT a.id, CAST(`+crewEntryDayBetween("a", "reschedule_starts_on", "reschedule_ends_on")+` AS TEXT), a.reschedule_ends_on FROM crew_assignments a WHERE a.id = ANY(?)`,
+		[]any{slices.Collect(maps.Keys(asked))}, func(row rowScanner) error {
+			var id int64
+			var dates CrewDates
+			if err := row.Scan(&id, scanEntryDay(&dates.StartsOn), &dates.EndsOn); err != nil {
+				return err
+			}
+			activities[asked[id]].Title += dates.shortText()
+			return nil
+		})
 }
 
 func (s *Store) withActivityClientNames(ctx context.Context, activities []Activity) error {

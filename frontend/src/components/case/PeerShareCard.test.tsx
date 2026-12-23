@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { settleEffects } from '../../test/settle.ts'
 import PeerShareCard from './PeerShareCard.tsx'
+import { heldServer } from '../../test/heldServer.ts'
 
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -29,7 +30,7 @@ describe('PeerShareCard', () => {
     expect(screen.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('請勿轉傳給業主')))
 
     fireEvent.click(screen.getByRole('button', { name: /重新產生連結/ }))
-    expect(await screen.findByRole('link', { name: '預覽同業畫面' })).toHaveAttribute('href', expect.stringContaining('/s/second'))
+    await waitFor(() => expect(screen.getByRole('link', { name: '預覽同業畫面' })).toHaveAttribute('href', expect.stringContaining('/s/second')))
 
     fireEvent.click(screen.getByRole('button', { name: '停用連結' }))
     expect(await screen.findByRole('button', { name: '產生同業唯讀連結' })).toBeInTheDocument()
@@ -39,6 +40,28 @@ describe('PeerShareCard', () => {
       'POST /api/cases/7/peer-link/renew',
       'DELETE /api/cases/7/peer-link',
     ])
+  })
+})
+
+describe('PeerShareCard while the saved link is still loading', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('offers no new link until it knows whether there is one, so a late answer cannot hide a fresh link', async () => {
+    const api = heldServer({ 'GET /cases/7/peer-link': { body: { token: '' } } })
+    const release = api.hold('GET /cases/7/peer-link')
+    render(<PeerShareCard caseId={7} caseName="林宅" />)
+    await settleEffects()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '產生同業唯讀連結' })).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('button', { name: '產生同業唯讀連結' })).toBeInTheDocument()
+  })
+
+  it('still offers a new link when loading the saved one failed', async () => {
+    heldServer({ 'GET /cases/7/peer-link': { status: 500, body: {} } })
+    render(<PeerShareCard caseId={7} caseName="林宅" />)
+    expect(await screen.findByRole('button', { name: '產生同業唯讀連結' })).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
   })
 })
 

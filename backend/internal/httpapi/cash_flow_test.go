@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -92,15 +93,18 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	if len(flow.Weeks) != 9 || flow.Weeks[0].Start != "2026-12-07" || flow.Weeks[0].End != "2026-12-13" || flow.Weeks[8].Start != "2027-02-01" {
 		t.Fatalf("weeks = %+v, want 9 Monday-Sunday weeks from 2026-12-07", flow.Weeks)
 	}
-	want := store.CashFlowTotals{ConfirmedIn: 700000, EstimatedIn: 980000, ConfirmedOut: 50000, EstimatedOut: 90000}
+	want := store.CashFlowTotals{ConfirmedIn: 700000, EstimatedIn: 980000, ConfirmedOut: 50000, EstimatedOut: 96429}
 	if flow.CashFlowTotals != want {
 		t.Errorf("totals = %+v, want %+v", flow.CashFlowTotals, want)
 	}
 	if flow.UnscheduledCount != 0 || flow.UnscheduledAmount != 0 {
 		t.Errorf("unscheduled = %d / %d, want first milestones of signed cases forecast as ready", flow.UnscheduledCount, flow.UnscheduledAmount)
 	}
-	if flow.UncostedCrews != 1 {
-		t.Errorf("uncosted crews = %d, want the carpentry crew only", flow.UncostedCrews)
+	wantMissing := []store.MissingCost{
+		{CaseID: home, CaseName: "林宅", Trade: "木作"}, {CaseID: undated, CaseName: "追加減測試", Trade: "水電"}, {CaseID: late, CaseName: "延遲案", Trade: "水電"},
+	}
+	if !slices.Equal(flow.MissingCosts, wantMissing) || len(flow.UndatedOut) != 0 {
+		t.Errorf("missing costs = %+v, undated = %+v, want every trade without a cost in ongoing cases", flow.MissingCosts, flow.UndatedOut)
 	}
 
 	weeks := map[string]store.CashFlowWeek{}
@@ -109,10 +113,10 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	}
 	for _, w := range []cashFlowWeekWant{
 		{"2026-12-07", store.CashFlowTotals{ConfirmedIn: 600000, ConfirmedOut: 50000}},
-		{"2026-12-14", store.CashFlowTotals{EstimatedIn: 680000, EstimatedOut: 30000}},
+		{"2026-12-14", store.CashFlowTotals{EstimatedIn: 680000, EstimatedOut: 32143}},
 		{"2026-12-21", store.CashFlowTotals{}},
 		{"2026-12-28", store.CashFlowTotals{ConfirmedIn: 100000}},
-		{"2027-01-04", store.CashFlowTotals{EstimatedOut: 60000}},
+		{"2027-01-04", store.CashFlowTotals{EstimatedOut: 64286}},
 		{"2027-02-01", store.CashFlowTotals{EstimatedIn: 300000}},
 	} {
 		if got := weeks[w.start].CashFlowTotals; got != w.CashFlowTotals {

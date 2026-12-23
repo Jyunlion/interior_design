@@ -37,6 +37,7 @@ const (
 	SearchNeed          SearchKind = "need"
 	SearchOutlet        SearchKind = "outlet"
 	SearchCabinet       SearchKind = "cabinet"
+	SearchSurface       SearchKind = "surface"
 
 	SearchDesignAgreement SearchKind = "design_agreement"
 )
@@ -240,6 +241,13 @@ var searchSources = []searchSource{
 		title:  `k.space || ' ' || k.name`,
 		body:   `concat_ws(E'\n', k.kind || ' ' || k.form, NULLIF(k.door, ''), NULLIF(k.board, ''), NULLIF(k.hardware, ''), NULLIF(k.interior, ''), NULLIF(k.note, ''), NULLIF(k.client_note, ''))`,
 		sortAt: `k.created_at`,
+	},
+	{
+		kind: SearchSurface, id: `f.id`, cased: true,
+		from:   `case_surfaces f JOIN cases c ON c.id = f.case_id LEFT JOIN material_selections m ON m.id = f.selection_id`,
+		title:  `f.space || ' ' || CASE f.surface WHEN 'floor' THEN '地板' WHEN 'wall' THEN '牆面' WHEN 'ceiling' THEN '天花' ELSE '踢腳' END || CASE WHEN f.part <> '' THEN '（' || f.part || '）' ELSE '' END`,
+		body:   `concat_ws(E'\n', NULLIF(f.material, ''), m.item, CASE WHEN f.skipped THEN '不做' END)`,
+		sortAt: `f.created_at`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,

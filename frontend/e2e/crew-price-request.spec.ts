@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Id = { id: number }
 
@@ -102,7 +102,7 @@ test('crews price draft quote lines from their own links and the chosen price be
     await expect(card(tu).getByRole('button', { name: `帶入新的價錢：${tu}` })).toBeVisible()
   })
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoSidewaysScroll(page)
   expect(failures).toEqual([])
   expect(clientFailures).toEqual([])
   await client.close()

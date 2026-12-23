@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-').map(Number)
@@ -39,9 +39,9 @@ test('crew sees what the date was after the designer moves it, confirms again, f
     await form.getByLabel('完成日（選填）').fill(moved)
     await form.getByRole('button', { name: '儲存' }).click()
     await expect(row.getByText('日期改了，告訴師傅')).toBeVisible()
-    const message = decodeURIComponent((await row.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
-    expect(message).toContain(`原本 ${monthDay(confirmed)}（`)
-    expect(message).toContain(`改成 ${monthDay(moved)}（`)
+    const message = row.getByRole('link', { name: '傳到 LINE' })
+    await expectLinkText(message, `原本 ${monthDay(confirmed)}（`)
+    await expectLinkText(message, `改成 ${monthDay(moved)}（`)
     await expect(row.getByText(`日期改成 ${monthDay(moved)}，師傅還沒看過新日期`)).toBeVisible()
   })
 

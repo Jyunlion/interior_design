@@ -1,4 +1,4 @@
-import { api, cabinetsApi, designStepsApi, estimatesApi, finalDesignApi, needsApi, outletsApi, prefetch } from '../api/client.ts'
+import { api, cabinetsApi, designStepsApi, estimatesApi, finalDesignApi, needsApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
 import type { CaseTabState } from './caseTabs.ts'
 
 function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
@@ -17,6 +17,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listQuotes(caseId)
     api.listClientRequests(caseId)
     api.listMeasurements(caseId)
+    surfacesApi.get(caseId)
     api.listLinkOpens(caseId)
     estimatesApi.list(caseId)
   } else if (tab === 'changes' && changeView === 'meetings') {
@@ -27,6 +28,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listLinkOpens(caseId)
   } else if (tab === 'payments' && moneyView === 'expenses') {
     api.listExpenses(caseId)
+    api.getCaseProfit(caseId)
     api.listQuotes(caseId)
     api.listChangeOrders(caseId)
     api.listCrewContacts()
@@ -50,6 +52,8 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listWorkStandards()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
+    surfacesApi.get(caseId)
+    api.listSelectionTakeBacks(caseId)
     finalDesignApi.get(caseId)
     api.listClientItems(caseId)
     api.listSelectionOrders(caseId)
@@ -98,5 +102,6 @@ export function prefetchQuoteCase(caseId: number): void {
     estimatesApi.list(caseId)
     outletsApi.list(caseId)
     cabinetsApi.list(caseId)
+    surfacesApi.get(caseId)
   })
 }

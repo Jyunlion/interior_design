@@ -105,7 +105,7 @@ describe('TodayAgenda', () => {
     stubToday({ visits: new Error('壞了'), crews: [crew(1, '水電', '2026-12-23', '2026-12-23')] })
     renderAgenda()
     expect(await screen.findByRole('alert')).toHaveTextContent('今天的行程沒有讀完整。')
-    expect(screen.getByRole('link', { name: /水電/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /水電/ })).toBeInTheDocument()
     expect(screen.queryByText('今天沒有排行程。')).toBeNull()
     stubToday({ visits: [visit(1, '15:00', '選材')] })
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))

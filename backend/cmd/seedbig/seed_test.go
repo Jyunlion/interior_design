@@ -249,6 +249,13 @@ func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
 		if len(cabinets.Cabinets) != 15 || !cabinets.Awaiting || len(cabinets.Confirmations) != 2 || cabinets.ShareToken == "" {
 			t.Errorf("case %d cabinets: %d lines, awaiting %v, %d confirmations", c.ID, len(cabinets.Cabinets), cabinets.Awaiting, len(cabinets.Confirmations))
 		}
+		surfaces, err := dataStore.CaseSurfaces(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(surfaces.Rooms) != 7 || len(surfaces.Finishes) != 21 || surfaces.Finishes[0].SelectionID == 0 {
+			t.Errorf("case %d surfaces: %d rooms, %d finishes", c.ID, len(surfaces.Rooms), len(surfaces.Finishes))
+		}
 		selections, err := dataStore.ListSelections(ctx, c.ID)
 		if err != nil {
 			t.Fatal(err)

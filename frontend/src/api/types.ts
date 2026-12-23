@@ -13,6 +13,8 @@ export type LineItem = {
   outletCount?: number
   cabinetKind?: string
   cabinetWidthCm?: number
+  surfaceKind?: string
+  surfaceAmount?: number
   listDetail?: string
 }
 
@@ -93,6 +95,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
@@ -234,7 +237,7 @@ export type AgendaPick = { key: string; title: string }
 
 export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
-export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
@@ -1091,6 +1094,7 @@ export type ShareCrewSelection = {
   note?: string
   photoIds: number[]
   waiting: boolean
+  surfaces?: string[]
   priceUnsigned?: boolean
 }
 
@@ -1135,12 +1139,18 @@ export type CrewWorkPay = 'open' | 'none'
 
 export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli' | 'extraPay'>
 
+export type AddedWork = {
+  trade: string
+  changeOrders: number[]
+}
+
 export type CrewNeighbor = {
   trade: string
   startsOn: string
   endsOn: string
   status: 'done' | 'rework' | 'confirmed' | 'pending'
   previous: boolean
+  sundayWork?: boolean
 }
 
 export type CrewDoneInput = {
@@ -1184,6 +1194,7 @@ export type CrewRescheduleRequest = {
   startsOn: string
   endsOn: string
   reason: string
+  pickedStartsOn?: string
 }
 
 export type Studio = {
@@ -1300,6 +1311,10 @@ export type CrewPhotoItemPhotosInput = {
 
 export type ConstructionFinishedInput = {
   finished: boolean
+}
+
+export type NoVisitNeededInput = {
+  trade: string
 }
 
 export type CrewPhotoItemWaivedInput = {
@@ -1983,7 +1998,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet' | 'surface'
 
 export type SearchHit = {
   id: number
@@ -2011,7 +2026,18 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit' | 'client_refund'
+export type CashFlowKind =
+  | 'receivable'
+  | 'retention'
+  | 'milestone'
+  | 'billing_ready'
+  | 'payable'
+  | 'crew_claim'
+  | 'crew_agreed'
+  | 'crew'
+  | 'material'
+  | 'deposit'
+  | 'client_refund'
 
 export type CashFlowItem = {
   on: string
@@ -2025,6 +2051,25 @@ export type CashFlowItem = {
   label: string
   amount: number
   expectedPay?: boolean
+  payAt?: 'entry' | 'finish'
+  paymentNote?: string
+}
+
+export type UndatedReason = 'not_scheduled' | 'visits_over' | 'no_arrival_day'
+
+export type UndatedOutgoing = {
+  caseId: number
+  caseName: string
+  trade: string
+  amount: number
+  reason: UndatedReason
+}
+
+export type MissingCost = {
+  caseId: number
+  caseName: string
+  trade: string
+  materialsOnly: boolean
 }
 
 export type CashFlowTotals = {
@@ -2047,7 +2092,8 @@ export type CashFlow = CashFlowTotals & {
   weeks: CashFlowWeek[]
   unscheduledCount: number
   unscheduledAmount: number
-  uncostedCrews: number
+  undatedOut: UndatedOutgoing[]
+  missingCosts: MissingCost[]
 }
 
 export type ShareMoneyLine = {
@@ -3711,6 +3757,36 @@ export type CabinetList = {
 }
 
 export type ClientCabinets = ClientList<CabinetLine>
+
+export type SurfaceKey = 'floor' | 'wall' | 'ceiling' | 'skirting'
+
+export type SurfaceFinishInput = {
+  part: string
+  widthCm: number
+  heightCm: number
+  selectionId: number
+  material: string
+  wastePercent: number
+  skipped: boolean
+}
+
+export type SurfaceInput = { space: string; surface: SurfaceKey; finishes: SurfaceFinishInput[] }
+
+export type SurfacesInput = { surfaces: SurfaceInput[] }
+
+export type SurfaceFinish = SurfaceFinishInput & { id: number; space: string; surface: SurfaceKey }
+
+export type SurfaceChoice = {
+  id: number
+  location: string
+  item: string
+  spec: string
+  trade: string
+  options: number
+  status: 'waiting' | 'rejected' | 'unsigned' | 'confirmed'
+}
+
+export type SurfaceSchedule = { rooms: Measurement[]; choices: SurfaceChoice[]; finishes: SurfaceFinish[] }
 
 export type CrewCabinetLine = CabinetInput & { id: number; checking?: boolean }
 

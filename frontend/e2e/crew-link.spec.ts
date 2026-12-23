@@ -79,12 +79,10 @@ test('crew opens the link without prices, confirms, reports done with one unfini
 
   await test.step('crew confirms the visit', async () => {
     const confirmButton = crewPage.getByRole('button', { name: '可以進場，確認' })
-    const viewport = crewPage.viewportSize()
-    const box = await confirmButton.boundingBox()
-    expect(box).not.toBeNull()
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(viewport?.height ?? 0)
+    await crewPage.evaluate(() => window.scrollTo(0, 0))
+    await expect(confirmButton).toBeInViewport({ ratio: 1 })
     const dates = crewPage.locator('.crew-hero__dates')
-    expect(await dates.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(60)
+    await expect.poll(() => dates.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(60)
     await dates.screenshot({ path: 'test-results/crew-hero-dates.png' })
     await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(crewPage.getByText('已確認進場')).toBeVisible()

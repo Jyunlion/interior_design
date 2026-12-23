@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, PunchItem } from '../../api/types.ts'
 import PunchTab from './PunchTab.tsx'
+import { settleEffects } from '../../test/settle.ts'
 
 const caseData: Case = {
   id: 7,
@@ -149,7 +150,9 @@ describe('PunchTab', () => {
     await vi.waitFor(() => expect(reloads).toHaveLength(2))
 
     await act(async () => reloads[1]())
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '重新列為待改善' })).toHaveLength(2))
     await act(async () => reloads[0]())
+    await settleEffects()
     expect(screen.getAllByRole('button', { name: '重新列為待改善' })).toHaveLength(2)
   })
 

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 import { brokenNumbers, collidingText } from './unbroken.ts'
 
 test('items get a room while quoting and the client reads the same total by room', async ({ page, browser }) => {
@@ -64,11 +64,14 @@ test('items get a room while quoting and the client reads the same total by room
 
   for (const larger of [false, true]) {
     if (larger) {
-      await clientPage.getByRole('button', { name: '字放大' }).click()
+      const toggle = clientPage.getByRole('button', { name: '字放大' })
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     }
     for (const view of ['依工種', '依空間']) {
       await clientPage.getByRole('button', { name: view }).click()
-      expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      await expect(clientPage.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true')
+      await expectNoSidewaysScroll(clientPage)
       expect(await brokenNumbers(clientPage)).toEqual([])
       expect(await collidingText(clientPage)).toEqual([])
     }

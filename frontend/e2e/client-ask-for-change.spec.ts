@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, markSent, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, markSent, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Listed = { cabinets: { id: number; name: string }[]; shareToken: string }
 
@@ -28,7 +28,7 @@ test('a client who finds a wrong size sends the table back without agreeing, and
     await expect(clientPage.getByText('您寫了 1 項備註，請選一個：')).toBeVisible()
     await clientPage.getByRole('button', { name: '先不要做，請設計師修改' }).click()
     await expect(clientPage.getByRole('status').filter({ hasText: '已請設計師修改，這份還沒確認' })).toBeInViewport()
-    expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    await expectNoSidewaysScroll(clientPage)
     await clientPage.goto(`/s/${crewToken}`)
     await expect(clientPage.getByRole('region', { name: '先不要做' })).toContainText('先不要下料')
   })

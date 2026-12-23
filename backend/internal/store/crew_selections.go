@@ -15,6 +15,7 @@ type CrewSelection struct {
 	Note     string
 	PhotoIDs []int64
 	Waiting  bool
+	Surfaces []string
 
 	PriceUnsigned bool
 }
@@ -31,6 +32,22 @@ func (s *Store) CrewSelections(ctx context.Context, caseID int64, trade string) 
 		return nil, err
 	}
 	return crewSelectionsOf(selections, trade), nil
+}
+
+func (s *Store) CrewSelectionsWithSurfaces(ctx context.Context, caseID int64, trade string) ([]CrewSelection, error) {
+	var selections []Selection
+	var finishes []SurfaceFinish
+	err := s.TogetherWithMain(ctx, readOf(&selections, caseID, s.ListSelections), readOf(&finishes, caseID, s.surfaceFinishes))
+	if err != nil {
+		return nil, err
+	}
+	shown, covered := crewSelectionsOf(selections, trade), surfacesByPlace(finishes, selections)
+	for i, selection := range shown {
+		if !selection.Waiting && !selection.PriceUnsigned {
+			shown[i].Surfaces = covered[selectionPlace{location: selection.Location, item: selection.Item}]
+		}
+	}
+	return shown, nil
 }
 
 func (s *Store) CrewSelectionPhotoVisible(ctx context.Context, assignmentID, photoID int64) bool {

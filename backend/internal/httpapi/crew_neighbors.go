@@ -24,6 +24,8 @@ type shareCrewNeighbor struct {
 	EndsOn   string             `json:"endsOn"`
 	Status   crewNeighborStatus `json:"status"`
 	Previous bool               `json:"previous"`
+
+	SundayWork bool `json:"sundayWork,omitempty"`
 }
 
 func crewNeighbors(self store.CrewAssignment, schedule []store.CrewAssignment) []shareCrewNeighbor {
@@ -41,7 +43,7 @@ func crewNeighbors(self store.CrewAssignment, schedule []store.CrewAssignment) [
 	for i, other := range nearby {
 		neighbors[i] = shareCrewNeighbor{
 			Trade: other.Trade, StartsOn: other.StartsOn, EndsOn: other.EndsOn,
-			Status: neighborStatus(other), Previous: i == previous,
+			Status: neighborStatus(other), Previous: i == previous, SundayWork: other.SundayWork,
 		}
 	}
 	return neighbors

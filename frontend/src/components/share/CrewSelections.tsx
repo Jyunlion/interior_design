@@ -49,6 +49,7 @@ function CrewSelections({ token, selections }: { token: string; selections: Shar
                 <>
                   {selection.priceUnsigned && <p className="text-danger">款式定了，價錢還沒簽，先等設計師通知</p>}
                   <p>{selection.spec}</p>
+                  {selection.surfaces && <p>用在：{selection.surfaces.join('、')}</p>}
                   {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
                   <SelectionPhotos token={token} title={title} photoIds={selection.photoIds} />
                 </>

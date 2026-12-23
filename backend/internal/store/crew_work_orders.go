@@ -68,7 +68,12 @@ type CrewWorkOrderDraft struct {
 	QuoteRemark    string `json:"quoteRemark"`
 }
 
-const crewWorkOrderColumns = `
+func inCurrentWorkOrder(caseID, sourceKey string) string {
+	return `EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.case_id = ` + caseID + ` AND strpos(w.terms, '"' || ` + sourceKey + ` || '"') > 0
+		AND NOT EXISTS (SELECT 1 FROM crew_work_orders newer WHERE newer.crew_assignment_id = w.crew_assignment_id AND newer.series = w.series AND newer.version > w.version))`
+}
+
+var crewWorkOrderColumns = `
 	(SELECT json_agg(json_build_object('id', w.id, 'series', w.series, 'version', w.version, 'total', w.total, 'createdAt', w.created_at, 'confirmedAt', w.confirmed_at,
 			'confirmedBy', w.confirmed_by, 'objection', w.objection, 'objectedBy', w.objected_by, 'objectedAt', w.objected_at, 'asked', NULLIF(w.asked, '')::json, 'terms', w.terms) ORDER BY w.series, w.version)
 		FROM crew_work_orders w WHERE w.crew_assignment_id = a.id),
@@ -79,8 +84,7 @@ const crewWorkOrderColumns = `
 				FROM change_orders o JOIN line_items li ON li.owner_kind = '` + string(ownerChangeOrder) + `' AND li.owner_id = o.id
 				WHERE o.case_id = a.case_id AND o.status = '` + string(ChangeOrderApproved) + `' AND li.trade <> '') extra
 			WHERE strpos(a.work_order_skipped, '"' || extra.source_key || '"') = 0
-				AND NOT EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.case_id = a.case_id AND strpos(w.terms, '"' || extra.source_key || '"') > 0
-					AND NOT EXISTS (SELECT 1 FROM crew_work_orders newer WHERE newer.crew_assignment_id = w.crew_assignment_id AND newer.series = w.series AND newer.version > w.version))) END,
+				AND NOT ` + inCurrentWorkOrder("a.case_id", "extra.source_key") + `) END,
 	a.work_order_skipped`
 
 type crewWorkOrderScan struct {

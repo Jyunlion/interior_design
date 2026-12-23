@@ -19,7 +19,11 @@ type crewEntryScan struct {
 }
 
 func crewEntryDayOf(assignments string) string {
-	return strings.ReplaceAll(`(SELECT json_build_object('startsOn', @.starts_on, 'endsOn', @.ends_on, 'sundayWork', @.sunday_work,
+	return crewEntryDayBetween(assignments, "starts_on", "ends_on")
+}
+
+func crewEntryDayBetween(assignments, startsOn, endsOn string) string {
+	return strings.ReplaceAll(`(SELECT json_build_object('startsOn', @.`+startsOn+`, 'endsOn', @.`+endsOn+`, 'sundayWork', @.sunday_work,
 		'offWeekdays', c.off_weekdays, 'workOnHolidays', c.work_on_holidays, 'extraOff', c.extra_off_dates, 'noticeOff', `+crewStopNoticeOffColumn+`)
 		FROM cases c WHERE c.id = @.case_id)`, "@", assignments)
 }

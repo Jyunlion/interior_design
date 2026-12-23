@@ -15,7 +15,7 @@ describe('workCalendar', () => {
     expect(shiftedEntryText(calendar, '2026-12-27', '2026-12-30', false)).toBe('12/27（日）不能施工，師傅和業主看到的進場日會是 12/28（一）。')
     expect(shiftedEntryText(calendar, '2026-12-27', '2026-12-30', true)).toBe('')
     expect(shiftedEntryText(calendar, '2026-12-28', '2026-12-30', false)).toBe('')
-    expect(shiftedEntryText(calendar, '2026-12-27', '', false)).toBe('')
+    expect(shiftedEntryText(calendar, '2026-12-27', '', false)).toBe('這樣排沒有一天能施工，最近可以施工的是 12/28（一）。')
   })
 
   it('moves a start date off non-working days to the next working day', () => {

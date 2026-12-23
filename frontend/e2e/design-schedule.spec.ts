@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('designer plans the design steps, the client follows them until construction starts', async ({ page, browser }) => {
   const caseName = `E2E 林宅時程 ${uniqueSuffix()}`
@@ -62,7 +62,7 @@ test('designer plans the design steps, the client follows them until constructio
     await expect(page.getByText('業主還沒按「知道了」').first()).toBeVisible()
     await page.getByRole('button', { name: '傳設計時程給業主' }).click()
     const line = page.getByRole('link', { name: '傳到 LINE' })
-    expect(decodeURIComponent((await line.getAttribute('href')) ?? '')).toContain('設計日期有調整')
+    await expectLinkText(line, '設計日期有調整')
     await clientPage.getByRole('region', { name: '日期有調整' }).getByRole('button', { name: '知道了' }).click()
     await expect(clientPage.getByText('已告訴設計師您知道了，謝謝。')).toBeVisible()
     await page.reload()

@@ -97,6 +97,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/finish-changes":               a.listFinishChanges,
 		"GET /api/cases/{id}/photos.zip":                   a.exportCasePhotos,
 		"PUT /api/cases/{id}/construction-finished":        a.setConstructionFinished,
+		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
 		"POST /api/cases/{id}/archive":                     a.archiveCase,
 		"POST /api/cases/{id}/unarchive":                   a.unarchiveCase,
 		"GET /api/catalog":                                 a.listCatalog,
@@ -190,6 +191,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerNeeds(mux)
 	a.registerOutlets(mux)
 	a.registerCabinets(mux)
+	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))
+	mux.HandleFunc("PUT /api/cases/{id}/surfaces", a.requireDesigner(listInput(a.store.SaveSurfaces)))
 	a.registerTodos(mux)
 	a.registerAppointments(mux)
 	a.registerClientItems(mux)

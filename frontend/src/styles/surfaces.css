@@ -1,0 +1,145 @@
+.surface-summary {
+  margin: 0;
+  font-weight: 700;
+}
+
+.surface-room {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.surface-room > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.surface-room > summary::-webkit-details-marker {
+  display: none;
+}
+
+.surface-room > summary::after {
+  color: var(--muted);
+  content: '▾' / '';
+}
+
+.surface-room[open] > summary::after {
+  content: '▴' / '';
+}
+
+.surface-room h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.surface-room ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.surface-room li {
+  border-top: 1px solid var(--rule);
+}
+
+.surface-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.surface-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.surface-line--part {
+  padding-left: 12px;
+  border-left: 3px solid var(--rule);
+}
+
+.surface-line__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.surface-line__size,
+.surface-sum {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.surface-label {
+  margin: 0 0 -4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.surface-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.surface-picks .chip-link {
+  min-width: 44px;
+  max-width: 100%;
+  padding-block: 6px;
+  border-radius: 22px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.surface-wastes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  gap: 8px;
+}
+
+.surface-wastes .chip-link {
+  justify-content: center;
+  padding-inline: 4px;
+}
+
+.surface-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.surface-part__size {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}

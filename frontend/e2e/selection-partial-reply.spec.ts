@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
@@ -21,7 +21,7 @@ test('the client confirms two items, leaves the tiles for later and comes back',
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.setViewportSize({ width: 360, height: 640 })
   const item = (name: string) => clientPage.getByRole('group', { name })
-  const fitsScreen = async () => expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  const fitsScreen = () => expectNoSidewaysScroll(clientPage)
 
   await test.step('nothing is preselected and missing photos are said out loud', async () => {
     await clientPage.goto(`/s/${token}`)

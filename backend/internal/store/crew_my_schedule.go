@@ -1,9 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -183,6 +185,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate crew schedule: %w", err)
 	}
+	slices.SortStableFunc(visits, func(a, b CrewScheduleVisit) int { return cmp.Compare(a.StartsOn, b.StartsOn) })
 	return visits, nil
 }
 

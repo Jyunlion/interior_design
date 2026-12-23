@@ -77,7 +77,7 @@ function guessBasis(name: string, kind: MeasurementKind): MeasureBasis | null {
   return matched.length === 1 ? matched[0][0] : null
 }
 
-function catalogWork(item: CatalogItem): MeasuredWork | null {
+export function catalogWork(item: CatalogItem): MeasuredWork | null {
   const kind = unitKind(item.unit)
   if (!kind || (kind === 'perimeter' && !roomEdgePattern.test(item.name))) {
     return null
