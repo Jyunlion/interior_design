@@ -20,36 +20,49 @@ permissions:
 jobs:
   backend-test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: app
-        ports:
-          - 5432:5432
-        options: >-
-          --tmpfs /var/lib/postgresql/data
-          --health-cmd "pg_isready -h 127.0.0.1"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [api-1, api-2, other-packages]
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/app?sslmode=disable
     defaults:
       run:
         working-directory: backend
     steps:
+      - name: Start PostgreSQL
+        working-directory: .
+        run: >-
+          docker run -d --name postgres -p 5432:5432 --tmpfs /var/lib/postgresql/data
+          -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app postgres:17-alpine
+          -c fsync=off -c full_page_writes=off -c synchronous_commit=off
+          -c shared_buffers=512MB -c autovacuum=off -c jit=off
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: |
-            backend/go.mod
-            backend/go.sum
-      - run: go test -count=1 ./...
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.mod', 'backend/go.sum') }}
+      - name: go test
+        env:
+          PART: ${{ matrix.part }}
+          FIRST_HALF: '^Test[A-D]'
+        run: |
+          timeout 60 sh -c 'until docker exec postgres pg_isready -q -h 127.0.0.1; do sleep 1; done'
+          case "$PART" in
+            api-1) go test -count=1 -run "$FIRST_HALF" ./internal/httpapi ;;
+            api-2) go test -count=1 -skip "$FIRST_HALF" ./internal/httpapi ;;
+            other-packages) go list ./... | grep -v '/internal/httpapi$' | xargs go test -count=1 ;;
+            *) exit 1 ;;
+          esac
 
   backend-lint:
     runs-on: ubuntu-latest
@@ -63,7 +76,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.mod', 'backend/go.sum') }}
       - run: go vet ./...
       - uses: golangci/golangci-lint-action@v9
         with:
@@ -72,7 +91,7 @@ jobs:
       - run: go build -o bin/server ./cmd/server
 
   backend:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [backend-test, backend-lint]
     runs-on: ubuntu-latest
     steps:
@@ -106,14 +125,27 @@ jobs:
       - run: npm run build
       - run: npm run size
 
-  e2e-browser:
+  e2e-test:
+    name: e2e-test (${{ matrix.part }})
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - part: main-1
+            browser: chromium
+            args: --project=main --shard=1/2
+          - part: main-2
+            browser: chromium
+            args: --project=main --shard=2/2
+          - part: studio-global
+            browser: chromium
+            args: --project=studio-global --no-deps
+          - part: webkit
+            browser: webkit
+            args: --project=webkit
     services:
       postgres:
         image: postgres:17-alpine
@@ -123,10 +155,11 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1"
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
     env:
       E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/e2e?sslmode=disable
       E2E_BROWSER: ${{ matrix.browser }}
@@ -140,29 +173,43 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.mod', 'backend/go.sum') }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - id: playwright
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
-      - id: browsers
-        uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps "$E2E_BROWSER"
-      - if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps "$E2E_BROWSER"
-      - run: npm run e2e
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-${{ matrix.browser }}-
+      - name: Install browser
+        run: |
+          if [ -d ~/.cache/playwright-debs ]; then
+            sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/
+          fi
+          install() { timeout 240 npx playwright install --with-deps --only-shell "$E2E_BROWSER"; }
+          install || install
+      - name: npm run e2e
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          read -ra args <<< "$ARGS"
+          npm run e2e -- "${args[@]}"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.part }}
           path: |
             frontend/playwright-report
             frontend/test-results
@@ -170,11 +217,11 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    if: always() && github.event_name != 'push'
-    needs: [e2e-browser]
+    if: ${{ !cancelled() && github.event_name != 'push' }}
+    needs: [e2e-test]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every browser to pass
+      - name: Require every e2e part to pass
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
