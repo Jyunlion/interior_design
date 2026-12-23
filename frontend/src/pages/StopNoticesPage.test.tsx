@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StopNotice } from '../api/types.ts'
+import { completeStudio } from '../test/studio.ts'
 import StopNoticesPage from './StopNoticesPage.tsx'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -71,7 +72,7 @@ function stubApi(requests: { method: string; url: string; body: unknown }[]) {
         return Promise.resolve(jsonResponse(requestedMilestone))
       }
       if (url.endsWith('/api/studio')) {
-        return Promise.resolve(jsonResponse({ error: 'unavailable' }, 500))
+        return Promise.resolve(jsonResponse(completeStudio))
       }
       if (url.endsWith('/api/stop-notices') && method === 'GET' && requests.some((r) => r.method === 'RESUME')) {
         return Promise.resolve(jsonResponse([withResume]))

@@ -15,7 +15,7 @@ function FinishChangeNotice({ caseData, change }: { caseData: Case; change: Fini
     setBusy(true)
     setError('')
     try {
-      const [link, assignments] = await Promise.all([api.progressLink(caseData.id), api.listCaseSchedule(caseData.id).catch(() => [])])
+      const [link, assignments] = await Promise.all([api.progressLink(caseData.id), api.listCaseSchedule(caseData.id)])
       setPrepared({ token: link.token, message: finishDelayMessage(caseData, change, assignments, todayInTaipei()) })
     } catch (failure) {
       setError(errorMessage(failure))

@@ -113,7 +113,7 @@ describe('DesignAgreementPage', () => {
       renderPage()
       const box = await screen.findByRole('region', { name: '委託單有效期限' })
       expect(box).toHaveTextContent('委託單有效至 2026/12/20已過期')
-      expect(decodeURIComponent(within(box).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')).toContain('已經過期了')
+      expect(decodeURIComponent((await within(box).findByRole('link', { name: 'LINE 提醒業主' })).getAttribute('href') ?? '')).toContain('已經過期了')
       fireEvent.click(within(box).getByRole('button', { name: '延長 30 天' }))
       expect(await within(box).findByText('委託單有效至 2027/01/21')).toBeInTheDocument()
       expect(updates()).toMatchObject([{ url: '/api/design-agreements/5/valid-until', body: { validUntil: '2027-01-21' } }])

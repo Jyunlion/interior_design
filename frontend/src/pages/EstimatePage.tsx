@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { api, errorMessage, estimatesApi } from '../api/client.ts'
-import type { Case, CaseEstimates, Estimate } from '../api/types.ts'
+import type { CaseEstimates, Estimate } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import EstimateBudget from '../components/EstimateBudget.tsx'
 import EstimateEditor from '../components/EstimateEditor.tsx'
 import EstimateSheet from '../components/EstimateSheet.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -14,7 +15,8 @@ import WithdrawSent from '../components/WithdrawSent.tsx'
 import { clientEstimate, estimateMessage, rangeText } from '../lib/estimates.ts'
 import { formatDate } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { lineShareUrl, messageWithLink } from '../lib/share.ts'
+import { messageWithLink } from '../lib/share.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 
 function OlderEstimates({ estimates }: { estimates: Estimate[] }) {
   if (estimates.length === 0) {
@@ -41,7 +43,8 @@ function EstimatePage() {
   const caseId = Number(useParams().caseId)
   const startNow = Boolean((useLocation().state as { startEstimate?: boolean } | null)?.startEstimate)
   const [loaded, setLoaded] = useState<CaseEstimates | null>(null)
-  const [caseData, setCaseData] = useState<Case | null>(null)
+  const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
+  const caseData = caseInfo.value
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const findOpen = useLinkOpens(caseId)
@@ -59,10 +62,6 @@ function EstimatePage() {
     const fail = (failure: unknown) => active && setError(errorMessage(failure))
     load()
       .then((found) => active && setLoaded(found))
-      .catch(fail)
-    api
-      .getCase(caseId)
-      .then((found) => active && setCaseData(found))
       .catch(fail)
     return () => {
       active = false
@@ -99,7 +98,7 @@ function EstimatePage() {
         <PageHeader title="概算" backTo={backTo} />
         <p className="muted">{caseData?.name}</p>
         <p className="empty">業主問「大概要多少錢」時，用坪數、屋況和等級抓一個範圍。金額來自你自己簽過的報價，舊案不夠就由你填。</p>
-        <ErrorText message={error} />
+        <ErrorText message={error || caseInfo.error} />
         <ActionBar>
           <button type="button" className="button button--primary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
             開始抓概算
@@ -118,7 +117,7 @@ function EstimatePage() {
           <StatusBadge status="draft" />
           <span className="muted">{caseData?.name}</span>
         </p>
-        <ErrorText message={error} />
+        <ErrorText message={error || caseInfo.error} />
         <EstimateEditor
           key={latest.id}
           estimate={latest}
@@ -137,8 +136,8 @@ function EstimatePage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title={title} backTo={backTo} />
-      <SentShareCard statusLabel="已傳給業主" token={token} message={message} opened={openedLabel(findOpen('estimate', latest.id))} />
-      <ErrorText message={error} />
+      <SentShareCard statusLabel="已傳給業主" token={token} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('estimate', latest.id))} />
+      <ErrorText message={error || caseInfo.error} />
       <EstimateBudget total={latest.total} taxRate={latest.taxRate} budget={loaded.budget} budgetText={loaded.budgetText} />
       <EstimateSheet estimate={clientEstimate(latest)} />
       <OlderEstimates estimates={older} />
@@ -147,9 +146,9 @@ function EstimatePage() {
         <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
           改成第 {latest.version + 1} 版
         </button>
-        <a className="button button--line" href={lineShareUrl(messageWithLink(message, token))} target="_blank" rel="noreferrer">
+        <LineShareLink className="button button--line" message={messageWithLink(message, token)} needs={[caseInfo]}>
           傳到 LINE
-        </a>
+        </LineShareLink>
       </ActionBar>
     </main>
   )

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
+import { completeStudio } from '../test/studio.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const saved = {
@@ -616,7 +617,7 @@ describe('ChangeOrderPage new order draft', () => {
       )
       const box = await screen.findByRole('region', { name: '變更單回覆提醒' })
       expect(within(box).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
-      const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+      const remind = await within(box).findByRole('link', { name: 'LINE 提醒業主' })
       await waitFor(() => expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('王太太您好'))
       const text = decodeURIComponent(remind.getAttribute('href') ?? '')
       expect(text).toContain('變更單「#1 更換給水管」回覆期限是 12/12（六）')
@@ -675,7 +676,7 @@ describe('ChangeOrderPage new order draft', () => {
           })
         }
         if (url.endsWith('/studio')) {
-          return respond({ error: 'down' }, 500)
+          return respond(completeStudio)
         }
         return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
@@ -753,7 +754,7 @@ describe('ChangeOrderPage default unit reminder', () => {
           return respond(saved)
         }
         if (url.endsWith('/studio')) {
-          return respond({ error: 'down' }, 500)
+          return respond(completeStudio)
         }
         return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),

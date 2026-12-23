@@ -16,6 +16,7 @@ import { formatShortDateTime } from '../../lib/format.ts'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
@@ -125,15 +126,24 @@ function CrewDoneReview({ assignment, run }: Props) {
   const [reworking, setReworking] = useState(false)
   const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
+  const [unprepared, setUnprepared] = useState<Omit<Reply, 'token'> | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
     return null
   }
 
+  function clearReply() {
+    setReply(null)
+    setUnprepared(null)
+  }
+
   async function showReply(title: string, message: (link: string) => string) {
+    setUnprepared(null)
     const link = await api.crewAssignmentLink(assignment.id).catch(() => null)
     if (link) {
       setReply({ title, message, token: link.token })
+    } else {
+      setUnprepared({ title, message })
     }
   }
 
@@ -144,7 +154,7 @@ function CrewDoneReview({ assignment, run }: Props) {
   const askingPunch = asking === 'punch'
 
   function ask(question: 'photos' | 'punch') {
-    setReply(null)
+    clearReply()
     setReworking(false)
     setAsking(question)
   }
@@ -181,19 +191,19 @@ function CrewDoneReview({ assignment, run }: Props) {
   }
 
   async function undo() {
-    setReply(null)
+    clearReply()
     await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
   }
 
   async function reopenForRework() {
-    setReply(null)
+    clearReply()
     if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
       setReworking(true)
     }
   }
 
   async function acceptChange() {
-    setReply(null)
+    clearReply()
     await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
   }
 
@@ -263,7 +273,7 @@ function CrewDoneReview({ assignment, run }: Props) {
             {change ? '不用補做，確認完工' : '確認完工'}
           </button>
           {state === 'pending' && !reworking && (
-            <button type="button" className={`button button--small ${change ? 'button--primary' : 'button--secondary'}`} onClick={() => { setReply(null); setReworking(true) }}>
+            <button type="button" className={`button button--small ${change ? 'button--primary' : 'button--secondary'}`} onClick={() => { clearReply(); setReworking(true) }}>
               請師傅補做
             </button>
           )}
@@ -287,6 +297,7 @@ function CrewDoneReview({ assignment, run }: Props) {
       {reply && (
         <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
       )}
+      {unprepared && <LoadRetryNotice text={`「${unprepared.title}」的訊息沒準備好，還沒傳給師傅。`} onRetry={() => void showReply(unprepared.title, unprepared.message)} />}
     </section>
   )
 }

@@ -63,10 +63,23 @@ describe('NeedsGateNotice', () => {
     expect(onSend).toHaveBeenCalledOnce()
   })
 
-  it.each([['nothing is left', [need(1, { status: 'skipped', skipReason: '太貴' })]], ['there is no list', []], ['the list cannot be read', new Error('offline')]])('sends right away when %s', async (_, answer) => {
+  it.each([['nothing is left', [need(1, { status: 'skipped', skipReason: '太貴' })]], ['there is no list', []]])('sends right away when %s', async (_, answer) => {
     stubNeeds(answer as Need[] | Error)
     const onSend = pressSend()
     await waitFor(() => expect(onSend).toHaveBeenCalledOnce())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('says so when the list cannot be read, then checks again or sends as asked', async () => {
+    stubNeeds(new Error('offline'), new Error('offline'), [need(1)])
+    const onSend = pressSend()
+    expect(await screen.findByText(/需求清單沒載入/)).toBeVisible()
+    expect(onSend).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: '不檢查，照樣傳' })).toBeVisible())
+    fireEvent.click(await screen.findByRole('button', { name: '再試一次' }))
+    expect(await screen.findByText(/還有 1 項沒處理/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
+    expect(onSend).toHaveBeenCalledOnce()
   })
 })

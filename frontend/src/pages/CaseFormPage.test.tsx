@@ -175,7 +175,7 @@ describe('CaseFormPage', () => {
   it('goes on to the estimate when the designer started from there', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ id: 9, photoIds: [], referencePhotoIds: [], contactName: '', label: '', budget: 0, areaPing: 0, spaces: '', houseType: '' }), { headers: { 'Content-Type': 'application/json' } }))),
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ id: 9, photoIds: [], referencePhotoIds: [], contactName: '', label: '', budget: 0, areaPing: 0, spaces: '', houseType: '', lifestyle: emptyLifestyle }), { headers: { 'Content-Type': 'application/json' } }))),
     )
     render(
       <MemoryRouter initialEntries={['/cases/new?intake=4&then=estimate']}>

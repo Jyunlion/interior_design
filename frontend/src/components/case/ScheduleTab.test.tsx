@@ -882,7 +882,7 @@ describe('ScheduleTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: '儲存' })).toBeNull())
 
-    fireEvent.click(screen.getByRole('button', { name: /^更多/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: '改期、編輯' }))
     const forms = screen.getAllByLabelText(/^議定工錢/)
     fireEvent.change(forms[forms.length - 1], { target: { value: '55000' } })

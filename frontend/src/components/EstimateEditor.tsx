@@ -261,8 +261,8 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
         <button type="button" className="button button--secondary" onClick={togglePreview}>
           {preview ? '編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={busy} onClick={requestSend}>
-          傳給業主
+        <button type="button" className="button button--primary" disabled={busy || studioGate.checking} aria-busy={busy || studioGate.checking} onClick={requestSend}>
+          {busy || studioGate.checking ? '處理中…' : '傳給業主'}
         </button>
       </ActionBar>
     </>

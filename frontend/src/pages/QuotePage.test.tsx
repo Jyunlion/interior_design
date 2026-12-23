@@ -364,7 +364,7 @@ describe('QuotePage valid-until date', () => {
     const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31' })
     renderPage()
     const box = await screen.findByRole('region', { name: '報價有效期限' })
-    const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+    const remind = await within(box).findByRole('link', { name: 'LINE 提醒業主' })
     const text = decodeURIComponent(remind.getAttribute('href') ?? '')
     expect(text).toContain('王先生您好，之前傳給您的報價有效到 12/31（四），如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：')
     expect(text).toContain('/s/tok')
@@ -379,7 +379,7 @@ describe('QuotePage valid-until date', () => {
     stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31', expired: true })
     renderPage()
     const box = await screen.findByRole('region', { name: '報價有效期限' })
-    const text = decodeURIComponent(within(box).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')
+    const text = decodeURIComponent((await within(box).findByRole('link', { name: 'LINE 提醒業主' })).getAttribute('href') ?? '')
     expect(text).toContain('已經過期了')
     expect(text).toContain('更新一份報價')
     expect(text).not.toContain('/s/tok')
@@ -392,7 +392,7 @@ describe('QuotePage valid-until date', () => {
     renderPage()
     await screen.findByRole('region', { name: '報價有效期限' })
     expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
-    const lineLink = screen.getAllByRole('link', { name: '傳到 LINE' })[0]
+    const lineLink = (await screen.findAllByRole('link', { name: '傳到 LINE' }))[0]
     expect(decodeURIComponent(lineLink.getAttribute('href') ?? '')).toContain('報價有效至 1/9（六）')
     fireEvent.click(screen.getByRole('button', { name: '選日期' }))
     const input = screen.getByLabelText('報價有效至')
@@ -875,7 +875,7 @@ describe('QuotePage version diff', () => {
     )
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
-    const text = decodeURIComponent(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    const text = decodeURIComponent((await within(card).findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
     expect(text).toContain(
       '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
     )

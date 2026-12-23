@@ -6,6 +6,7 @@ import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
+import { completeStudio } from '../test/studio.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
@@ -180,7 +181,7 @@ describe('ReceivablesPage', () => {
           return respond({ id, name: ready.name, amount: ready.amount, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2026-12-19T00:00:00Z', shareToken: `tok${id}` })
         }
         if (url.endsWith('/api/studio')) {
-          return Promise.resolve(new Response('{}', { status: 500 }))
+          return respond(completeStudio)
         }
         return respond(url.includes('/api/cases') ? [] : withReady)
       }),

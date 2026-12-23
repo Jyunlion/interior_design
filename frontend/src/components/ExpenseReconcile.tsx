@@ -1,11 +1,12 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, CrewContact, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch } from '../api/types.ts'
+import type { Case, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch } from '../api/types.ts'
 import { payeeOptions, payeeTrade } from '../lib/crews.ts'
 import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, statementExpenseInput } from '../lib/expenseStatement.ts'
 import { decodeStatementFile } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
+import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 
@@ -166,17 +167,14 @@ function ExpenseReconcile() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<Record<number, string>>({})
   const [cases, setCases] = useState<Case[]>([])
-  const [contacts, setContacts] = useState<CrewContact[]>([])
+  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contacts = contactsInfo.value ?? []
 
   useEffect(() => {
     api
       .listCases()
       .then(setCases)
-      .catch(() => setCases([]))
-    api
-      .listCrewContacts()
-      .then(setContacts)
-      .catch(() => setContacts([]))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [])
 
   async function runMatch(source: string) {
@@ -217,8 +215,9 @@ function ExpenseReconcile() {
     payees: {
       options: payeeOptions(contacts, []),
       tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+      needs: [contactsInfo],
       contacts,
-      onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
+      onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
     },
     onMarkPaid: async (line, candidate) => {
       await api.markExpensesPaid({ ids: [candidate.id], paidOn: line.date })

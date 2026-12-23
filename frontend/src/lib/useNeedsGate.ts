@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { errorMessage, needsApi } from '../api/client.ts'
 import type { Need } from '../api/types.ts'
+import { loadWithin } from './loadWithin.ts'
 import { unsettledMusts } from './needs.ts'
 
 export type NeedsGate = {
@@ -8,6 +9,7 @@ export type NeedsGate = {
   open: Need[]
   error: string
   checking: boolean
+  failed: boolean
   guard: (send: () => void) => Promise<void>
   plan: (id: number) => Promise<void>
   close: () => void
@@ -18,15 +20,20 @@ export function useNeedsGate(caseId: number): NeedsGate {
   const [shown, setShown] = useState(false)
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   async function guard(send: () => void) {
     setChecking(true)
-    const found = await needsApi
-      .list(caseId)
-      .then((list) => unsettledMusts(list.needs))
-      .catch(() => [])
+    setFailed(false)
+    const listed = await loadWithin(() => needsApi.list(caseId)).catch(() => null)
     setChecking(false)
     setError('')
+    if (!listed) {
+      setShown(false)
+      setFailed(true)
+      return
+    }
+    const found = unsettledMusts(listed.needs ?? [])
     setOpen(found)
     setShown(found.length > 0)
     if (found.length === 0) {
@@ -43,5 +50,10 @@ export function useNeedsGate(caseId: number): NeedsGate {
     }
   }
 
-  return { shown, open, error, checking, guard, plan, close: () => setShown(false) }
+  function close() {
+    setShown(false)
+    setFailed(false)
+  }
+
+  return { shown, open, error, checking, failed, guard, plan, close }
 }

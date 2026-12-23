@@ -5,20 +5,29 @@ import type { Proposal, ProposalSelection, Selection } from '../api/types.ts'
 import { chosenMaterials, likelyMaterial, pretickedMaterial, type ProposalMaterial } from '../lib/proposalSelections.ts'
 import { openTrades, suggestedTrade } from '../lib/selectionTrades.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+import { useWhenLoaded } from '../lib/useWhenLoaded.ts'
 import '../styles/materials.css'
 import '../styles/proposal-selections.css'
 import SaveToLibrary from './case/SaveToLibrary.tsx'
 import ErrorText from './ErrorText.tsx'
+import LoadRetryNotice from './LoadRetryNotice.tsx'
 
 const reactionBadges = {
   like: { label: '業主喜歡', className: 'badge--confirmed' },
   dislike: { label: '業主不要', className: 'badge--rejected' },
 } as const
 
+const noSelections: Selection[] = []
+const noTrades: string[] = []
+
 function ProposalSelections({ proposal }: { proposal: Proposal }) {
   const [made, setMade] = useState<ProposalSelection[] | null>(null)
-  const [selections, setSelections] = useState<Selection[]>([])
-  const [scheduled, setScheduled] = useState<string[]>([])
+  const selectionsInfo = useLoaded(`selections:${proposal.caseId}`, () => api.listSelections(proposal.caseId))
+  const selections = selectionsInfo.value ?? noSelections
+  const scheduleInfo = useLoaded(`schedule:${proposal.caseId}`, () => api.listCaseSchedule(proposal.caseId).then(openTrades))
+  const scheduled = scheduleInfo.value ?? noTrades
+  const creation = useWhenLoaded([selectionsInfo, scheduleInfo], () => void create())
   const [ticks, setTicks] = useState<Record<number, boolean>>({})
   const [names, setNames] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
@@ -31,24 +40,17 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
       .listProposalSelections(proposal.id)
       .then((list) => active && setMade(list))
       .catch((failure) => active && setError(errorMessage(failure)))
-    api
-      .listSelections(proposal.caseId)
-      .then((list) => active && setSelections(list))
-      .catch(() => undefined)
-    api
-      .listCaseSchedule(proposal.caseId)
-      .then((assignments) => active && setScheduled(openTrades(assignments)))
-      .catch(() => undefined)
     return () => {
       active = false
     }
-  }, [proposal.id, proposal.caseId])
+  }, [proposal.id])
 
   const materials = chosenMaterials(proposal)
   if (materials.length === 0) {
     return null
   }
 
+  const handling = busy || creation.waiting
   const madeItems = new Set(made?.map((selection) => selection.itemId))
   const nameOf = (material: ProposalMaterial) => material.title || (names[material.id] ?? '').trim()
   const tradeOf = (material: ProposalMaterial) => suggestedTrade({ location: material.section, item: nameOf(material) }, selections, scheduled)
@@ -150,9 +152,12 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
               </Link>
             </p>
           )}
+          {creation.failed && (
+            <LoadRetryNotice text="工班排程沒載入，不知道材料該給哪個工種看，所以還沒建立。" onRetry={creation.start} skipLabel="照樣建立" onSkip={creation.skip} />
+          )}
           {made.length < materials.length && (
-            <button type="button" className="button button--primary button--block" disabled={busy || ticked.length === 0} onClick={() => void create()}>
-              {ticked.length > 0 ? `建立 ${ticked.length} 項選材` : '先勾要轉成選材的材料'}
+            <button type="button" className="button button--primary button--block" disabled={handling || ticked.length === 0} aria-busy={handling} onClick={creation.start}>
+              {handling ? '處理中…' : ticked.length > 0 ? `建立 ${ticked.length} 項選材` : '先勾要轉成選材的材料'}
             </button>
           )}
         </>

@@ -23,6 +23,7 @@ function PreBreakBilling({ notice }: Props) {
   const [combinedCases, setCombinedCases] = useState<number[]>([])
   const [togetherIds, setTogetherIds] = useState<number[]>([])
   const studioGate = useStudioGate('payment')
+  const [checkingId, setCheckingId] = useState<number | null>(null)
   const caseOf = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)
 
   async function request(item: StopNoticeBilling) {
@@ -89,10 +90,13 @@ function PreBreakBilling({ notice }: Props) {
                   type="button"
                   className="button button--primary button--small"
                   aria-label={`請款 ${formatMoney(item.amount)}：${caseName}第 ${item.ordinal} 期`}
-                  disabled={busyId !== null}
-                  onClick={() => studioGate.guard(() => void request(item))}
+                  disabled={busyId !== null || studioGate.checking}
+                  onClick={() => {
+                    setCheckingId(item.milestoneId)
+                    studioGate.guard(() => void request(item))
+                  }}
                 >
-                  請款 {formatMoney(item.amount)}
+                  {studioGate.checking && checkingId === item.milestoneId ? '處理中…' : `請款 ${formatMoney(item.amount)}`}
                 </button>
               ) : (
                 <Link className="button button--secondary button--small" to={`/cases/${item.caseId}?tab=payments`}>
