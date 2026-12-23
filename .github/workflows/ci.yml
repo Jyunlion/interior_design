@@ -198,7 +198,8 @@ jobs:
           if [ -d ~/.cache/playwright-debs ]; then
             sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/
           fi
-          npx playwright install --with-deps --only-shell "$E2E_BROWSER"
+          install() { timeout 240 npx playwright install --with-deps --only-shell "$E2E_BROWSER"; }
+          install || install
       - name: npm run e2e
         env:
           ARGS: ${{ matrix.args }}
