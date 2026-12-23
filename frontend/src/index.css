@@ -2385,6 +2385,10 @@ details > summary {
   cursor: pointer;
 }
 
+.cash-week__items {
+  margin-top: 8px;
+}
+
 .cash-week__items .row {
   justify-content: flex-start;
   flex-wrap: wrap;

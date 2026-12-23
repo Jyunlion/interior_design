@@ -95,6 +95,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
@@ -1138,12 +1139,18 @@ export type CrewWorkPay = 'open' | 'none'
 
 export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli' | 'extraPay'>
 
+export type AddedWork = {
+  trade: string
+  changeOrders: number[]
+}
+
 export type CrewNeighbor = {
   trade: string
   startsOn: string
   endsOn: string
   status: 'done' | 'rework' | 'confirmed' | 'pending'
   previous: boolean
+  sundayWork?: boolean
 }
 
 export type CrewDoneInput = {
@@ -1187,6 +1194,7 @@ export type CrewRescheduleRequest = {
   startsOn: string
   endsOn: string
   reason: string
+  pickedStartsOn?: string
 }
 
 export type Studio = {
@@ -1303,6 +1311,10 @@ export type CrewPhotoItemPhotosInput = {
 
 export type ConstructionFinishedInput = {
   finished: boolean
+}
+
+export type NoVisitNeededInput = {
+  trade: string
 }
 
 export type CrewPhotoItemWaivedInput = {
@@ -2014,7 +2026,18 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit' | 'client_refund'
+export type CashFlowKind =
+  | 'receivable'
+  | 'retention'
+  | 'milestone'
+  | 'billing_ready'
+  | 'payable'
+  | 'crew_claim'
+  | 'crew_agreed'
+  | 'crew'
+  | 'material'
+  | 'deposit'
+  | 'client_refund'
 
 export type CashFlowItem = {
   on: string
@@ -2028,6 +2051,25 @@ export type CashFlowItem = {
   label: string
   amount: number
   expectedPay?: boolean
+  payAt?: 'entry' | 'finish'
+  paymentNote?: string
+}
+
+export type UndatedReason = 'not_scheduled' | 'visits_over' | 'no_arrival_day'
+
+export type UndatedOutgoing = {
+  caseId: number
+  caseName: string
+  trade: string
+  amount: number
+  reason: UndatedReason
+}
+
+export type MissingCost = {
+  caseId: number
+  caseName: string
+  trade: string
+  materialsOnly: boolean
 }
 
 export type CashFlowTotals = {
@@ -2050,7 +2092,8 @@ export type CashFlow = CashFlowTotals & {
   weeks: CashFlowWeek[]
   unscheduledCount: number
   unscheduledAmount: number
-  uncostedCrews: number
+  undatedOut: UndatedOutgoing[]
+  missingCosts: MissingCost[]
 }
 
 export type ShareMoneyLine = {

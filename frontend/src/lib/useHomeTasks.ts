@@ -37,7 +37,7 @@ export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
     void listed(api.listOpenOverpayments().then((open) => open?.items ?? [])).then((overpayments) => keep({ overpayments }))
     void listed(leadApi.stale()).then((leads) => keep({ leads }))
     void listed(api.listDueTodos()).then((todos) => keep({ todos }))
-    void listed(api.listTaskSnoozes()).then(setSnoozes)
+    void listed(api.listTaskSnoozes()).then((earlier) => setSnoozes((current) => [...earlier.filter((entry) => !current.some((own) => sameTarget(own, entry))), ...current]))
   }, [enabled])
 
   const { visible, snoozed } = useMemo(() => {

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -213,9 +214,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	a.DoneAt = parseTime(doneAt)
 	a.DateChange = dates.shownBy(workCalendar, a.SundayWork).pendingFrom(CrewDates{StartsOn: a.StartsOn, EndsOn: a.EndsOn}, a.ConfirmedAt != nil || a.DoneAt != nil)
 	a.DatesSeenAt = dates.seen()
-	if requestedAt := parseTime(rescheduleAt); requestedAt != nil {
+	if requestedAt := parseTime(rescheduleAt); requestedAt != nil && a.DoneAt == nil {
 		reschedule.RequestedAt = *requestedAt
-		a.Reschedule = &reschedule
+		a.Reschedule = reschedule.shownBy(workCalendar, a.SundayWork)
 	}
 	a.PhotoIDs = []int64{}
 	a.LaborDays = []CrewLaborDay{}
@@ -239,8 +240,7 @@ func (a *CrewAssignment) setHandoffPhotos(photoIDs []int64) {
 
 func (s *Store) queryCrewAssignments(ctx context.Context, where string, args ...any) ([]CrewAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE `+where+
-			` ORDER BY a.starts_on, a.ends_on, a.id`, args...)
+		`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE `+where, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list crew assignments: %w", err)
 	}
@@ -257,6 +257,9 @@ func (s *Store) queryCrewAssignments(ctx context.Context, where string, args ...
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate crew assignments: %w", err)
 	}
+	slices.SortStableFunc(assignments, func(a, b CrewAssignment) int {
+		return cmp.Or(cmp.Compare(a.StartsOn, b.StartsOn), cmp.Compare(a.EndsOn, b.EndsOn), cmp.Compare(a.ID, b.ID))
+	})
 	return assignments, nil
 }
 

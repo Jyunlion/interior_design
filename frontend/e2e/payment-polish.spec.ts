@@ -1,7 +1,7 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Milestones = { milestones: { id: number }[] }
 
@@ -15,10 +15,6 @@ async function expectInside(locator: Locator, width: number) {
   expect(box).not.toBeNull()
   expect(box?.x).toBeGreaterThanOrEqual(0)
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
-}
-
-async function expectNoSidewaysScroll(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(narrow.width)
 }
 
 const label = (name: string) => `工程款（${name}）`

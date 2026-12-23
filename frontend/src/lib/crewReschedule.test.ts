@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewNeighbor } from '../api/types.ts'
-import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, newOverlaps, overlapWarning, pickedReason, proposedEnd } from './crewReschedule.ts'
+import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, newOverlaps, nextWorkable, nobodyWorks, overlapWarning, pickedReason, proposedEnd, workableDates } from './crewReschedule.ts'
 
 function neighbor(trade: string, startsOn: string, endsOn: string, status: CrewNeighbor['status'] = 'pending'): CrewNeighbor {
   return { trade, startsOn, endsOn, status, previous: false }
@@ -29,6 +29,39 @@ describe('crew reschedule', () => {
     const withCalendar = { ...crew, workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] } }
     expect(proposedEnd(withCalendar, '2026-12-21', '')).toBe('2026-12-26')
     expect(proposedEnd(withCalendar, '2026-12-24', '')).toBe('2026-12-30')
+  })
+
+  describe('on days nobody can work', () => {
+    const workCalendar = { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] }
+    const onSite = { ...crew, workCalendar }
+
+    it('offers the next day the crew can work', () => {
+      expect(nextWorkable(onSite, '2026-12-20', '進場')).toEqual({ text: '12/20（日）不能施工，最近可以進場的是 12/21（一）。', day: '2026-12-21' })
+      expect(nextWorkable(onSite, '2026-12-25', '施工')).toEqual({ text: '12/25（五）行憲紀念日不能施工，最近可以施工的是 12/26（六）。', day: '2026-12-26' })
+      expect(nextWorkable({ ...onSite, sundayWork: true }, '2026-12-20', '進場')).toBeNull()
+      expect(nextWorkable(onSite, '2026-12-21', '進場')).toBeNull()
+      expect(nextWorkable(onSite, '', '進場')).toBeNull()
+    })
+
+    it('counts the kept working days from the day the crew really enters', () => {
+      expect(proposedEnd(onSite, '2026-12-20', '')).toBe('2026-12-26')
+      expect(proposedEnd({ ...onSite, sundayWork: true }, '2026-12-20', '')).toBe('2026-12-24')
+      expect(initialRescheduleStart(onSite, '2026-12-20')).toBe('2026-12-21')
+      expect(isUnchanged({ ...onSite, startsOn: '2026-12-21', endsOn: '2026-12-24' }, '2026-12-20', '2026-12-24')).toBe(true)
+    })
+
+    it('refuses dates without a working day and finds the next ones for the same work', () => {
+      expect(nobodyWorks(onSite, '2026-12-20', '2026-12-20')).toBe(true)
+      expect(nobodyWorks(onSite, '2026-12-20', '2026-12-21')).toBe(false)
+      expect(workableDates({ ...onSite, startsOn: '2026-12-14', endsOn: '2026-12-15' }, { startsOn: '2026-12-20', endsOn: '2026-12-20' })).toEqual({ startsOn: '2026-12-21', endsOn: '2026-12-22' })
+      expect(workableDates(onSite, { startsOn: '2026-12-20', endsOn: '2026-12-21' })).toBeNull()
+    })
+
+    it('ignores an overlap on a day one of the two is off', () => {
+      const sunday = { ...neighbor('油漆', '2026-12-20', '2026-12-20'), sundayWork: true }
+      expect(newOverlaps({ ...onSite, neighbors: [sunday] }, '2026-12-19', '2026-12-22')).toEqual([])
+      expect(newOverlaps({ ...onSite, sundayWork: true, neighbors: [sunday] }, '2026-12-19', '2026-12-22')).toEqual([sunday])
+    })
   })
 
   it('warns only about trades the new dates would newly overlap', () => {

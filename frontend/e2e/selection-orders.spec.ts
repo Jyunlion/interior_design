@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, expectLinkText, failedApiCalls, linkText, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer orders what the client confirmed in one go, and learns when the client changes a choice afterwards', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
@@ -67,9 +67,9 @@ test('designer orders what the client confirmed in one go, and learns when the c
   })
 
   await test.step('the LINE text for the vendor lists the item without the client or a price', async () => {
-    const href = (await orders.getByRole('link', { name: `LINE 下訂：${vendor}` }).getAttribute('href')) ?? ''
-    const text = decodeURIComponent(href)
-    expect(text).toContain(`1. 地磚 ${tile}（客浴、40 箱）`)
+    const message = orders.getByRole('link', { name: `LINE 下訂：${vendor}` })
+    await expectLinkText(message, `1. 地磚 ${tile}（客浴、40 箱）`)
+    const text = await linkText(message)
     expect(text).toContain('送貨地點：台北市信義路 1 號')
     expect(text).not.toMatch(/林小姐|E2E 選材下訂|1,?800|NT\$/)
     await check('orders to send to vendors')

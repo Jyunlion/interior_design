@@ -208,7 +208,7 @@ describe('ExpensesTab', () => {
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
     expect(body).toMatchObject({ paid: true, paidOn: '2026-12-02' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
-    expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
   })

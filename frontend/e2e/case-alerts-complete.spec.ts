@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test.use({ viewport: { width: 360, height: 640 } })
 
@@ -25,8 +25,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   await page.goto(`/cases/${caseId}`)
   await expect(alerts.locator('.case-alert__title')).toHaveText(['進場前還缺東西', '該付款 1 筆', '可以請款 2 期', '待辦：矽利康 10 件'])
   await page.waitForLoadState('networkidle')
-  const top = await page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)
-  expect(top).toBeLessThan(640)
+  await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)).toBeLessThan(640)
   await accessibilityChecker(page).check('案件頁完整提醒')
 
   await alerts.getByRole('link', { name: /^可以請款 2 期/ }).click()
@@ -37,7 +36,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   await expect(page.getByRole('region', { name: '待辦' }).getByRole('checkbox', { name: /矽利康/ })).toHaveCount(10)
 
   await alerts.getByRole('link', { name: /^進場前還缺東西/ }).click()
-  await expect(page.locator('[id^="schedule-"]').filter({ hasText: '阿土' })).toBeInViewport()
+  await expect(page.locator('li[id^="schedule-"]').filter({ hasText: '阿土' })).toBeInViewport()
   expect(failures).toEqual([])
 })
 
@@ -57,7 +56,7 @@ test('cases sharing a reminder open in place on home, and home, card and case pa
     for (const { name } of cases) {
       await expect(homeTask(page, name, '業主回覆待看 1 件')).toHaveCount(1)
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expectNoSidewaysScroll(page)
   }
   const [{ caseId, name }] = cases
   await expect(page.locator('.case-card').filter({ hasText: name }).getByText('等業主 1 件', { exact: true })).toBeVisible()

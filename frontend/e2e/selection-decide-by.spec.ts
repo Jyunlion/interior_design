@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 function dayText(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -49,8 +49,7 @@ test('the client is told when to decide each selection, sees the day move with t
     await page.getByRole('button', { name: /等業主確認選材.*客浴・地磚要先決定/ }).click()
     const waiting = page.getByRole('region', { name: /等業主處理/ })
     await expect(waiting.getByText(`客浴・地磚 ${firstDay}前要決定`)).toBeVisible()
-    const href = (await waiting.getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href')) ?? ''
-    expect(decodeURIComponent(href)).toContain(`1. 客浴 地磚：${firstDay}`)
+    await expectLinkText(waiting.getByRole('link', { name: 'LINE 提醒業主' }), `1. 客浴 地磚：${firstDay}`)
     await check('case page with a selection to decide')
   })
 

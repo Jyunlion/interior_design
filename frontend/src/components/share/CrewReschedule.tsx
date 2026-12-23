@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
-import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, overlapWarning, pickedReason, rescheduleReasons } from '../../lib/crewReschedule.ts'
+import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
 import { pastLastDay } from '../../lib/crewFocus.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
+import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
@@ -13,6 +13,17 @@ const maxReasonLength = 300
 
 const lateStartWords = { title: '無法如期進場', endsOn: '完成日（選填）', unchanged: '請改成新的進場日期', noReason: '請寫無法如期進場的原因', example: '例：前一個工地延誤，週三才能過去' }
 const moreDaysWords = { title: '還沒做完，要多幾天', endsOn: '哪一天做得完', unchanged: '請選哪一天做得完', noReason: '請寫還沒做完的原因', example: '例：磁磚晚到，剩浴室還沒貼' }
+
+function OffDayNotice({ off, field, onPick }: { off: WorkableDay; field: string; onPick: (day: string) => void }) {
+  return (
+    <div className="notice notice--warning stack" role="status">
+      <p>{off.text}</p>
+      <button type="button" className="button button--secondary" onClick={() => onPick(off.day)}>
+        {field}改成 {formatDay(off.day)}
+      </button>
+    </div>
+  )
+}
 
 type Props = {
   token: string
@@ -41,6 +52,10 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     event.preventDefault()
     if (!startsOn) {
       setError('請選擇可以進場的新日期')
+      return
+    }
+    if (nobodyWorks(crew, startsOn, endsOn)) {
+      setError('這段期間都不能施工，請改選可以施工的日子')
       return
     }
     if (isUnchanged(crew, startsOn, endsOn)) {
@@ -76,6 +91,15 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   }
 
   const warning = overlapWarning(crew, startsOn, endsOn)
+  const startOff = late ? null : nextWorkable(crew, startsOn, '進場')
+  const endOff = nextWorkable(crew, endsOn, '施工')
+
+  function moveStart(day: string) {
+    setStartsOn(day)
+    if (endsOn < day) {
+      setEndsOn('')
+    }
+  }
   const picked = pickedReason(reason)
 
   if (!open) {
@@ -101,6 +125,8 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           <input className="input" type="date" min={late ? today : startsOn || today} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
+      {startOff && <OffDayNotice off={startOff} field="進場日" onPick={moveStart} />}
+      {endOff && endsOn !== startsOn && <OffDayNotice off={endOff} field={late ? '做完日' : '完成日'} onPick={setEndsOn} />}
       {warning && (
         <p className="notice notice--warning" role="status">
           {warning}
@@ -156,6 +182,7 @@ export function RescheduleNotice({ crew }: { crew: ShareCrew }) {
         <strong>{formatDayRange(crew.reschedule.startsOn, crew.reschedule.endsOn)}</strong>
         ，等設計師回覆。
       </p>
+      {crew.reschedule.pickedStartsOn && <p>你選的 {formatDay(crew.reschedule.pickedStartsOn)}不能施工，改從 {formatDay(crew.reschedule.startsOn)}進場。</p>}
       <p className="pre-wrap">原因：{crew.reschedule.reason}</p>
     </section>
   )

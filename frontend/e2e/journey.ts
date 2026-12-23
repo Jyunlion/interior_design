@@ -42,7 +42,7 @@ export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: strin
   return (await response.json()) as T
 }
 
-export const worksEveryDay = { offWeekdays: [], workOnHolidays: true }
+export const worksEveryDay = { offWeekdays: [] as number[], workOnHolidays: true }
 
 type SeedCalendar = Partial<typeof worksEveryDay>
 type SeedCase = { address?: string; startOn?: string; calendar?: SeedCalendar }
@@ -157,4 +157,16 @@ export async function openFold(page: Page, title: string | RegExp) {
   await expect(fold).not.toHaveAttribute('open')
   await fold.locator('summary').first().click()
   await expect(fold).toHaveAttribute('open')
+}
+
+export async function linkText(link: Locator): Promise<string> {
+  return decodeURIComponent((await link.getAttribute('href')) ?? '')
+}
+
+export async function expectLinkText(link: Locator, text: string) {
+  await expect.poll(() => linkText(link)).toContain(text)
+}
+
+export async function expectNoSidewaysScroll(page: Page, about?: string) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), about).toBeLessThanOrEqual(0)
 }

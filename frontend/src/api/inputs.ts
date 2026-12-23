@@ -206,13 +206,14 @@ const seenDesignDate = only<SeenDesignDate>({ stepId: true, dueOn: true })
 const designDatesSeenFields = only<DesignDatesSeenInput>({ dates: true })
 export const designDatesSeenInput = (input: DesignDatesSeenInput) => designDatesSeenFields({ dates: input.dates.map(seenDesignDate) })
 import type { PaymentOutlookInput } from './types.ts'
-import type { ConstructionFinishedInput, CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, PhotoListInput } from './types.ts'
+import type { ConstructionFinishedInput, CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, NoVisitNeededInput, PhotoListInput } from './types.ts'
 import type { WorkStandardListInput } from './types.ts'
 export const workStandardListInput = only<WorkStandardListInput>({ trade: true, lines: true })
 export const photoListInput = only<PhotoListInput>({ trade: true, names: true })
 export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoIds: true })
 export const paymentOutlookInput = only<PaymentOutlookInput>({ hidden: true })
 export const constructionFinishedInput = only<ConstructionFinishedInput>({ finished: true })
+export const noVisitNeededInput = only<NoVisitNeededInput>({ trade: true })
 
 export const crewPhotoItemWaivedInput = only<CrewPhotoItemWaivedInput>({ waived: true })
 import type { DrawingViewInput } from './types.ts'

@@ -151,7 +151,7 @@ describe('CaseListPage today tasks', () => {
     renderPage()
     const today = await screen.findByRole('region', { name: '今天要做的事' })
     expect(await within(today).findByRole('link', { name: /該付 阿明 NT\$ 20,000（/ })).toHaveAttribute('href', '/money#payables')
-    expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments#billing-due')
+    expect(await within(today).findByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments#billing-due')
     const backup = await screen.findByRole('link', { name: '下載備份' })
     expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 

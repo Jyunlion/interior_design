@@ -1,5 +1,7 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
-import { parseMoney } from './format.ts'
+import { crewClaimsAnchor } from './crewClaims.ts'
+import { parseMoney, unbrokenMoney } from './format.ts'
+import { materialOrdersAnchor } from './materialOrders.ts'
 
 export type CashFlowMode = 'all' | 'confirmed'
 
@@ -51,10 +53,24 @@ const kindLabels: Record<CashFlowKind, string> = {
   retention: '保留款到期',
   milestone: '依工期推算',
   billing_ready: '已達請款條件',
-  payable: '還沒付',
-  crew: '依報價成本推算',
+  payable: '已記還沒付',
+  crew_claim: '師傅請款待核對',
+  crew_agreed: '談好的工錢',
+  crew: '照報價成本估',
+  material: '照報價成本估',
   deposit: '押金預計退還',
   client_refund: '溢收還沒退給業主',
+}
+
+export function outgoingParts(items: CashFlowItem[]): string[] {
+  return [false, true].flatMap((estimated) => {
+    const totals = new Map<string, number>()
+    for (const item of items.filter((i) => i.direction === 'out' && i.estimated === estimated)) {
+      totals.set(kindLabels[item.kind], (totals.get(kindLabels[item.kind]) ?? 0) + item.amount)
+    }
+    const parts = [...totals].map(([label, amount]) => `${label} ${unbrokenMoney(amount)}`)
+    return parts.length > 0 ? [`${estimated ? '估計要付' : '確定要付'}：${parts.join('、')}`] : []
+  })
 }
 
 const paymentDueDays = 7
@@ -65,7 +81,18 @@ function addDays(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+function agreedPayNote({ on, originalOn, payAt, paymentNote }: CashFlowItem): string {
+  const day = monthDay(originalOn)
+  const terms = paymentNote ? `，發包單寫「${paymentNote}」，先全排在完工日` : ''
+  if (originalOn < on) {
+    return `談好的工錢，${day} ${payAt === 'entry' ? '進場' : '完工'}該付，還沒付清${terms}`
+  }
+  return `談好的工錢，${day} ${payAt === 'entry' ? '進場' : '完工後'}付${terms}`
+}
+
 export function itemNote(item: CashFlowItem): string {
+  const day = monthDay(item.originalOn)
+  const late = item.originalOn < item.on
   if (item.overdue && item.kind === 'deposit') {
     return `押金逾期未退（原預計 ${monthDay(item.originalOn)} 退）`
   }
@@ -90,8 +117,17 @@ export function itemNote(item: CashFlowItem): string {
   if (item.kind === 'billing_ready') {
     return `${monthDay(item.originalOn)} 已達請款條件，今天請款約一週後收`
   }
+  if (item.kind === 'crew_claim') {
+    return late ? `師傅請款待核對，原本 ${day} 前該付` : `師傅請款待核對，預計 ${day} 付`
+  }
+  if (item.kind === 'crew_agreed') {
+    return agreedPayNote(item)
+  }
   if (item.kind === 'crew') {
-    return `${monthDay(item.originalOn)} 完工後付`
+    return `照報價成本估，${day} 完工後付`
+  }
+  if (item.kind === 'material') {
+    return `照報價成本估，${day} 到貨後付`
   }
   return kindLabels[item.kind]
 }
@@ -100,7 +136,14 @@ export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
   if (item.kind === 'client_refund') {
     return `/cases/${item.caseId}/settlement`
   }
-  const tabs: Partial<Record<CashFlowKind, string>> = { payable: 'expenses', crew: 'schedule', deposit: 'deposits' }
+  const tabs: Partial<Record<CashFlowKind, string>> = {
+    payable: 'expenses',
+    crew_claim: `expenses#${crewClaimsAnchor}`,
+    crew_agreed: 'schedule',
+    crew: 'schedule',
+    material: `selections#${materialOrdersAnchor}`,
+    deposit: 'deposits',
+  }
   const tab = tabs[item.kind] ?? 'payments'
   return `/cases/${item.caseId}?tab=${tab}`
 }

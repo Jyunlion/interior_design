@@ -146,7 +146,7 @@ import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { paymentOutlookInput } from './inputs.ts'
-import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
+import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, noVisitNeededInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
 import type { WorkStandardList, WorkStandardListInput } from './types.ts'
 import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
@@ -379,6 +379,7 @@ export const api = {
     request<ShareView>('PUT', `/share/${encodeURIComponent(token)}/invoice-info`, invoiceInfoInput(input)),
   listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   setConstructionFinished: (id: number, finished: boolean) => request<Case>('PUT', `/cases/${id}/construction-finished`, constructionFinishedInput({ finished })),
+  setNoVisitNeeded: (id: number, trade: string) => request<Case>('POST', `/cases/${id}/no-visit-needed`, noVisitNeededInput({ trade })),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),

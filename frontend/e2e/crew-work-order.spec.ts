@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Id = { id: number }
 
@@ -131,7 +131,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
   })
 
   for (const viewed of [page, clientPage]) {
-    expect(await viewed.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expectNoSidewaysScroll(viewed)
   }
   expect(failures).toEqual([])
   expect(clientFailures).toEqual([])

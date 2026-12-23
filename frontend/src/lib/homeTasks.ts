@@ -39,6 +39,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   selectionsToOrder: 'prepare',
   materialOrders: 'prepare',
   crewReports: 'prepare',
+  addedWork: 'prepare',
   selectionsToPrice: 'send',
   changeDrafts: 'send',
   changeTotal: 'send',

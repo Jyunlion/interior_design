@@ -43,7 +43,7 @@ it('asks about a height typed in millimetres before saving one item', async () =
   fireEvent.click(form.getByRole('button', { name: '儲存' }))
   await waitFor(() => expect(onUpdated).toHaveBeenCalled())
   expect(sent).toEqual([{ plan: 'keep', brandModel: '', widthMm: 0, depthMm: 0, heightMm: 1800, voltage: 'unknown', photoIds: [], seen: 0 }])
-  expect(screen.getByRole('status')).toHaveTextContent('「冰箱」已儲存，還有 2 項沒填好')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('「冰箱」已儲存，還有 2 項沒填好'))
 })
 
 it('lets the client finish with an item that is not decided yet', () => {

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('changed standards, note and outlets are announced once, and stay marked until the crew has read them on the case link', async ({ page, browser }) => {
   test.slow()
@@ -49,9 +49,8 @@ test('changed standards, note and outlets are announced once, and stay marked un
     await page.reload()
     await expect(row.getByText('改了施工要求、設計師交代、開關插座，師傅還沒看過')).toBeVisible()
     await row.getByRole('button', { name: /^傳給師傅/ }).click()
-    const text = decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
     for (const line of ['施工要求：新增「完工拍照給我」', '施工要求：拿掉「先放樣再配管」', '設計師交代：「先做主臥」', '數量 2 改成 3', `/s/${token}`]) {
-      expect(text).toContain(line)
+      await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), line)
     }
   })
 

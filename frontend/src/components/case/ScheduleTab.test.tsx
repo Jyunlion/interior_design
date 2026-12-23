@@ -1,14 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { heldServer } from '../../test/heldServer.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 
-const caseData = { id: 7, name: '陳宅' } as Case
+const caseData = { id: 7, name: '陳宅', summary: {} } as Case
 const crews: Crew[] = [{ name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' }]
 
 function jsonResponse(body: unknown, status = 200) {
@@ -224,6 +225,23 @@ describe('ScheduleTab', () => {
     expect(dismissedPosts).toEqual([{ name: '阿彬' }])
   })
 
+  it('keeps a name dismissed when the earlier list answers late', async () => {
+    const visit = { id: 1, caseId: 7, trade: '水電', crewName: '阿忠', crewPhone: '', startsOn: '2026-12-20', endsOn: '2026-12-21', note: '', photoIds: [], unfinished: [] }
+    const api = heldServer({
+      'GET /cases/7/schedule': { body: [visit, { ...visit, id: 2, crewName: '阿彬' }] },
+      'GET /crew-name-dismissals': { body: ['阿彬'] },
+      'POST /crew-name-dismissals': { body: {} },
+      'GET ': { body: [] },
+    })
+    const release = api.hold('GET /crew-name-dismissals')
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '阿忠不用加入師傅通訊錄' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: '阿忠不用加入師傅通訊錄' })).toBeNull())
+    release()
+    await waitFor(() => expect(screen.queryByRole('button', { name: '阿彬不用加入師傅通訊錄' })).toBeNull())
+    expect(screen.queryByRole('button', { name: '阿忠不用加入師傅通訊錄' })).toBeNull()
+  })
+
   it('warns when the crew is already booked elsewhere on those days', async () => {
     const elsewhere = { id: 9, caseId: 2, caseName: '林辦公室', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-13', note: '' }
     vi.stubGlobal(
@@ -298,6 +316,45 @@ describe('ScheduleTab', () => {
     expect(line).toContain('阿明師傅您好，好，改到 12/18（五）～12/20（日），請再按連結確認')
     expect(line).toContain('/s/crewtoken')
     expect(screen.queryByRole('button', { name: '傳給師傅' })).toBeNull()
+  })
+
+  it('moves an ask for days nobody can work to the next working days', async () => {
+    const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2099-12-20', endsOn: '2099-12-20', reason: '前一場延誤' }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-15', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
+    const moved = { ...pending, startsOn: '2099-12-21', endsOn: '2099-12-22', reschedule: null }
+    const saved: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          saved.push({ url, body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse(moved))
+        }
+        if (init?.method === 'POST') {
+          return Promise.resolve(jsonResponse({ token: 'crewtoken' }))
+        }
+        if (url.endsWith('/crews')) {
+          return Promise.resolve(jsonResponse(crews))
+        }
+        if (url.endsWith('/crew-contacts') || url.includes('/schedule?from=')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(saved.length > 0 ? [moved] : [pending]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={{ ...caseData, workCalendar: { offWeekdays: [0], offDates: [] } }} />
+      </MemoryRouter>,
+    )
+    const request = await screen.findByRole('region', { name: '師傅要求改期' })
+    expect(request).toHaveTextContent('這幾天都不能施工，最近可以進場的是 12/21（一）。')
+    expect(screen.queryByRole('button', { name: '改成師傅提的日期' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '改到 12/21（一）～12/22（二）' }))
+    await vi.waitFor(() => expect(saved).toEqual([{ url: '/api/schedule/4', body: expect.objectContaining({ startsOn: '2099-12-21', endsOn: '2099-12-22', crewName: '阿明' }) }]))
+    const line = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    expect(line).toContain('好，改到 12/21（一）～12/22（二）')
   })
 
   it('replies with the kept dates when the designer dismisses a reschedule', async () => {

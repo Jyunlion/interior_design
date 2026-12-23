@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
 
@@ -73,9 +73,9 @@ test('lump-sum crew pay is prefilled with the agreed amount minus what the crew 
     const send = assignment.getByRole('button', { name: '傳給師傅' })
     await expect(send).toHaveCount(1)
     await send.click()
-    const text = decodeURIComponent((await assignment.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
-    expect(text).toContain('工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
-    expect(text).toContain(`/s/${token}`)
+    const message = assignment.getByRole('link', { name: '傳到 LINE' })
+    await expectLinkText(message, '工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
+    await expectLinkText(message, `/s/${token}`)
     await expect(send).toHaveCount(0)
     await assignment.getByRole('button', { name: '關閉' }).click()
     await expect(send).toHaveCount(1)
