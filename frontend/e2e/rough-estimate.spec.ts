@@ -16,6 +16,7 @@ test('a new client gets a price range at the first meeting, and the quote is com
   await test.step('designer goes from the filled intake straight to the estimate', async () => {
     await page.goto('/intakes')
     await leadRow(page, name).getByRole('link', { name: `建案抓概算：${name}` }).click()
+    await expect(page.getByLabel('案件名稱')).toHaveValue(name)
     await page.getByRole('button', { name: '建立案件' }).click()
     await expect(page.getByRole('heading', { name: '概算（第 1 版）' })).toBeVisible()
     await expect(page.getByLabel('坪數')).toHaveValue('28.5')
