@@ -1,9 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { QuoteBundle } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { useRowEditors } from '../lib/useRowEditors.ts'
+import RowEditor from './RowEditor.tsx'
 
 type BundleDetailProps = {
   bundle: QuoteBundle
@@ -16,15 +19,22 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
 
-  async function rename(event: FormEvent) {
-    event.preventDefault()
+  async function rename(to: string): Promise<boolean> {
+    if (!to) {
+      return false
+    }
     try {
-      onRenamed(await api.renameQuoteBundle(bundle.id, name.trim()))
+      onRenamed(await api.renameQuoteBundle(bundle.id, to))
       setError('')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
+
+  const [opened] = useState(bundle.name)
+  const { form, submit } = useKeepTyping({ value: name, saved: bundle.name, what: `套組「${bundle.name}」的名稱`, save: () => rename(name.trim()), undo: () => rename(opened) })
 
   async function remove() {
     try {
@@ -50,7 +60,7 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
           </li>
         ))}
       </ol>
-      <form className="bundle-detail__rename" onSubmit={rename}>
+      <form ref={form} className="bundle-detail__rename" onSubmit={submit}>
         <label className="field">
           <span>套組名稱</span>
           <input className="input" value={name} maxLength={30} onChange={(event) => setName(event.target.value)} />
@@ -80,7 +90,7 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
 
 function QuoteBundleManager() {
   const [bundles, setBundles] = useState<QuoteBundle[]>([])
-  const [openId, setOpenId] = useState<number | null>(null)
+  const rows = useRowEditors()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -99,26 +109,26 @@ function QuoteBundleManager() {
       ) : (
         <ul className="group">
           {bundles.map((bundle) => {
-            const open = openId === bundle.id
+            const open = rows.isOpen(bundle.id)
             return (
               <li key={bundle.id}>
-                <button type="button" className="list__button" aria-expanded={open} onClick={() => setOpenId(open ? null : bundle.id)}>
+                <button type="button" className="list__button" aria-expanded={open} onClick={() => rows.toggle(bundle.id)}>
                   <span className="group__main">
                     <span className="group__title">{bundle.name}</span>
                     <span className="muted">{bundle.items.length} 項</span>
                   </span>
                   <Money amount={bundle.total} />
                 </button>
-                {open && (
+                <RowEditor rows={rows} row={bundle.id}>
                   <BundleDetail
                     bundle={bundle}
                     onRenamed={(renamed) => setBundles((current) => current.map((one) => (one.id === renamed.id ? renamed : one)))}
                     onDeleted={(id) => {
                       setBundles((current) => current.filter((one) => one.id !== id))
-                      setOpenId(null)
+                      rows.close(id)
                     }}
                   />
-                )}
+                </RowEditor>
               </li>
             )
           })}

@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { SiteLogPhrase } from '../api/types.ts'
 import { groupPhrases, pickTrade, tradeLabel } from '../lib/phrases.ts'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   preferredTrades: string[]
@@ -27,6 +28,8 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
       .catch(() => setPhrases(null))
   }, [])
 
+  const { form } = useKeepTyping<HTMLDivElement>({ value: managing && newPhrase.trim(), saved: managing && '', what: `常用句「${newPhrase.trim()}」`, save: addPhrase })
+
   if (phrases === null) {
     return null
   }
@@ -40,9 +43,9 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
     setError('')
   }
 
-  async function addPhrase() {
+  async function addPhrase(): Promise<boolean> {
     if (busy) {
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -52,8 +55,10 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
       setChosenTrade(added.trade)
       setNewTrade(added.trade)
       setNewPhrase('')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
@@ -125,7 +130,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
         <DeleteConfirm key={removing.id} label={`常用句「${removing.phrase}」`} onDelete={() => removePhrase(removing)} onCancel={() => setRemoving(null)} />
       )}
       {managing && (
-        <div className="phrases__add">
+        <div ref={form} className="phrases__add">
           <input
             className="input phrases__trade-input"
             list="phrase-trades"

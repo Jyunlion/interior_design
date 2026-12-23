@@ -7,6 +7,9 @@ import ItemSizeFields from '../ItemSizeFields.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useSizeDraft } from '../useSizeDraft.ts'
 import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
+import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import '../../styles/item-sizes.css'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -56,12 +59,13 @@ function AskPicker({ asked, onAsk, onCancel }: { asked: string[]; onAsk: (names:
   )
 }
 
-type PanelProps = { item: ClientItem; run: Run; onMarkUsed: (used: boolean) => void; onDone: () => void; details?: ReactNode; onDetails?: () => void }
+type PanelProps = { item: ClientItem; run: Run; onRestore: (spec: ClientItemSpec) => Promise<boolean>; onMarkUsed: (used: boolean) => void; onDone: () => void; details?: ReactNode; onDetails?: () => void }
 
-function SizePanel({ item, run, onMarkUsed, onDone, details, onDetails }: PanelProps) {
+function SizePanel({ item, run, onRestore, onMarkUsed, onDone, details, onDetails }: PanelProps) {
   const { size } = item
   const form = useSizeDraft(item.name, size)
   const [opened] = useState(form.draft)
+  const [original] = useState<ClientItemSpec>(size)
   const panel = useRef<HTMLFormElement>(null)
   const [busy, setBusy] = useState(false)
 
@@ -79,7 +83,7 @@ function SizePanel({ item, run, onMarkUsed, onDone, details, onDetails }: PanelP
     return saved
   }
 
-  useUnsavedEdit({ dirty: !details && differs(form.draft, opened), what: `${item.name}的尺寸`, save: store, element: panel })
+  useUnsavedEdit({ dirty: !details && differs(form.draft, opened), what: `${item.name}的尺寸`, save: store, undo: () => onRestore(original), element: panel })
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -144,7 +148,7 @@ type Props = {
 
 function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChanged, onDetails, detailsOf }: Props) {
   const [picking, setPicking] = useState(false)
-  const [openId, setOpenId] = useState(0)
+  const rows = useRowEditors()
   const [sharing, setSharing] = useState(false)
   const [error, setError] = useState('')
   const asked = askedItems(items).sort((a, b) => a.id - b.id)
@@ -164,6 +168,11 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
       return false
     }
   }
+
+  const restore = useLatestCallback((id: number, spec: ClientItemSpec) => {
+    const seen = items.find((item) => item.id === id)?.size.revision
+    return seen === undefined ? Promise.resolve(false) : run(() => itemSizesApi.save(id, { ...spec, seen }))
+  })
 
   const askSizes = useGuardedSend(async () => setSharing(Boolean(progressToken) || (await onProgressLink())))
 
@@ -198,10 +207,9 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
         <ul className="group">
           {asked.map((item) => {
             const { size } = item
-            const open = openId === item.id
             return (
               <li key={item.id}>
-                <button type="button" className="size-line" aria-expanded={open} onClick={() => setOpenId(open ? 0 : item.id)}>
+                <button type="button" className="size-line" aria-expanded={rows.isOpen(item.id)} onClick={() => rows.toggle(item.id)}>
                   <strong>{item.name}</strong>
                   <span className="size-line__facts">
                     {specText(size) && <span>{specText(size)}</span>}
@@ -210,16 +218,17 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
                   </span>
                 </button>
                 {size.changed && size.used && <ChangedNotice item={item} used={size.used} onAccept={() => void markUsed([item], true)} />}
-                {open && (
+                <RowEditor rows={rows} row={item.id}>
                   <SizePanel
                     item={item}
                     run={run}
+                    onRestore={(spec) => restore(item.id, spec)}
                     onMarkUsed={(used) => void markUsed([item], used)}
-                    onDone={() => setOpenId(0)}
+                    onDone={() => rows.close(item.id)}
                     details={detailsOf(item)}
                     onDetails={isSizeOnly(item) ? () => onDetails(item) : undefined}
                   />
-                )}
+                </RowEditor>
               </li>
             )
           })}

@@ -8,6 +8,7 @@ import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReply = 200
 
@@ -82,6 +83,7 @@ function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleForm
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [handled, setHandled] = useState<Handled | null>(null)
+  const { form } = useKeepTyping<HTMLDivElement>({ value: handled ? '' : reply, what: '給師傅的回覆' })
 
   async function submit() {
     setBusy(true)
@@ -100,7 +102,7 @@ function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleForm
     return <HandledConfirm handled={handled} onDone={onDone} onSent={onSent} />
   }
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <label className="field">
         <span>回覆師傅（選填，會顯示在師傅連結，也會帶進 LINE）</span>
         <textarea
@@ -233,9 +235,10 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
   useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
   const waiting = openCount(requests)
-  if (requests.length === 0 || (!shown && waiting > 0)) {
+  if (requests.length === 0) {
     return <ErrorText message={error} />
   }
+  const folded = !shown && waiting > 0
   const open = requests.filter((request) => request.status === 'open')
   const handled = requests.filter((request) => request.status !== 'open')
   const changed = () => {
@@ -243,31 +246,34 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
     onChanged?.()
   }
   return (
-    <section id={crewRequestsAnchor} className="stack" aria-label="師傅要的東西">
-      {shown && (
-        <h2 className="section-title">
-          師傅要的東西{waiting > 0 && <span className="muted">（{waiting} 項待處理）</span>}
-        </h2>
-      )}
-      <ErrorText message={error} />
-      {open.length > 0 && (
-        <ul className="group">
-          {open.map((request) => (
-            <RequestItem key={request.id} request={request} onChanged={changed} />
-          ))}
-        </ul>
-      )}
-      {handled.length > 0 && (
-        <details>
-          <summary className="muted">{shown ? '' : '師傅要的東西・'}已處理 {handled.length} 項</summary>
+    <>
+      {folded && <ErrorText message={error} />}
+      <section id={crewRequestsAnchor} className="stack" aria-label="師傅要的東西" hidden={folded}>
+        {shown && (
+          <h2 className="section-title">
+            師傅要的東西{waiting > 0 && <span className="muted">（{waiting} 項待處理）</span>}
+          </h2>
+        )}
+        <ErrorText message={error} />
+        {open.length > 0 && (
           <ul className="group">
-            {handled.map((request) => (
+            {open.map((request) => (
               <RequestItem key={request.id} request={request} onChanged={changed} />
             ))}
           </ul>
-        </details>
-      )}
-    </section>
+        )}
+        {handled.length > 0 && (
+          <details>
+            <summary className="muted">{shown ? '' : '師傅要的東西・'}已處理 {handled.length} 項</summary>
+            <ul className="group">
+              {handled.map((request) => (
+                <RequestItem key={request.id} request={request} onChanged={changed} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </>
   )
 }
 

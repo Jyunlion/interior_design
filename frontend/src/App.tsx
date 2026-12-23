@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
+import GuardedRouter from './components/GuardedRouter.tsx'
 import RequireLogin from './components/RequireLogin.tsx'
 import SiteBanner from './components/SiteBanner.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
@@ -62,7 +63,7 @@ function preloadDesignerPages() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <GuardedRouter>
       <ScrollToTop />
       <div className="top-banners">
         <SiteBanner />
@@ -125,7 +126,7 @@ function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </GuardedRouter>
   )
 }
 

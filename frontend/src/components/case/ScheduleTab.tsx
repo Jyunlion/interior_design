@@ -1,9 +1,9 @@
 import MoneyField from '../MoneyField.tsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -19,7 +19,7 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { agreedPayMessage, applyLastPay, designerPayAckLine, designerPayLine, lastPayHint, type PayField, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
+import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
@@ -66,11 +66,15 @@ import { usePhotoChoice } from './photoChoice.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
-import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
+import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import '../../styles/crew-card.css'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
+import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useAgreedPay } from '../../lib/useAgreedPay.ts'
+import { useSettledLoad } from '../../lib/useSettledLoad.ts'
+import LookupNote from '../LookupNote.tsx'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -284,60 +288,15 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   )
 }
 
-function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignment[] {
-  const [nearby, setNearby] = useState<CrewAssignment[]>([])
+type BookingCheck = Needed & { conflicts: CrewAssignment[] }
+
+function useBookingConflicts(booking: Booking, excludeId?: number): BookingCheck {
   const { crewName, startsOn, endsOn } = booking
   const range = bookingRange({ crewName, startsOn, endsOn })
-  const from = range?.from
-  const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : range?.to
-
-  useEffect(() => {
-    if (!from || !to) {
-      return
-    }
-    let current = true
-    const timer = window.setTimeout(() => {
-      api
-        .listSchedule(from, to)
-        .then((assignments) => current && setNearby(assignments))
-        .catch(() => current && setNearby([]))
-    }, 300)
-    return () => {
-      current = false
-      window.clearTimeout(timer)
-    }
-  }, [from, to])
-
-  return bookingConflicts(nearby, { crewName, startsOn, endsOn }, excludeId)
-}
-
-function useLastPay(caseId: number | undefined, crewName: string, trade: string, onLoaded: (last: CrewLastPay | null) => void): CrewLastPay | null {
-  const [last, setLast] = useState<CrewLastPay | null>(null)
-  const name = crewName.trim()
-
-  useEffect(() => {
-    if (caseId === undefined) {
-      return
-    }
-    let current = true
-    const timer = window.setTimeout(() => {
-      const loaded = name ? api.crewLastPay(caseId, name, trade.trim()).then((response) => response.last ?? null) : Promise.resolve(null)
-      loaded
-        .catch(() => null)
-        .then((found) => {
-          if (current) {
-            setLast(found)
-            onLoaded(found)
-          }
-        })
-    }, 300)
-    return () => {
-      current = false
-      window.clearTimeout(timer)
-    }
-  }, [caseId, name, trade, onLoaded])
-
-  return caseId === undefined ? null : last
+  const from = range?.from ?? ''
+  const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : (range?.to ?? '')
+  const nearby = useSettledLoad(range ? `bookings:${from}:${to}` : null, () => api.listSchedule(from, to))
+  return { phase: nearby.phase, reload: nearby.reload, conflicts: bookingConflicts(nearby.value ?? [], { crewName, startsOn, endsOn }, excludeId) }
 }
 
 type FormProps = {
@@ -361,9 +320,8 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
-  const [payField, setPayField] = useState<PayField>({ text: initialAmount ? String(initialAmount) : '', auto: false })
-  const [byDay, setByDay] = useState(Boolean(initial?.dayRate))
-  const byDayRef = useRef(byDay)
+  const [opened, setOpened] = useState(input)
+  const [glance, setGlance] = useState({ text: '', about: input })
   const [payDecided, setPayDecided] = useState(false)
   const [sameCrew, setSameCrew] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -376,51 +334,75 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const crewPhone = phoneOf(input.crewName)
   const orderDecidesPay = Boolean(initial?.workOrders?.length) && !replaced
   const payLeftBehind = replaced && !payDecided && initialAmount ? initialAmount : null
-  const conflicts = useBookingConflicts(input, editingId)
+  const bookings = useBookingConflicts(input, editingId)
   const offWarning = rangeOffDaysText(calendar, input.startsOn, input.endsOn)
   const workDays = workingDaysHint(calendar, input.startsOn, input.endsOn)
   const trade = input.trade
-  const prefillPay = useCallback((found: CrewLastPay | null) => setPayField((field) => applyLastPay(field, lastPayHint(found, trade, byDayRef.current))), [trade])
-  const last = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, trade, prefillPay)
-  const lastPay = lastPayHint(last, trade, byDay)
+  const agreed = useAgreedPay({
+    caseId: editingId === undefined ? caseId : undefined,
+    crewName: input.crewName,
+    trade,
+    saved: { text: initialAmount ? String(initialAmount) : '', byDay: Boolean(initial?.dayRate) },
+  })
+  const byDay = agreed.byDay
   const photos = usePhotoChoice({ lists: photoLists, listedElsewhere, trade, saved: initial && { trade: initial.trade, items: initial.photoItems ?? [] } })
   const standards = useTradeChoice({ trade, suggested: linesForTrade(workStandards, trade, maxStandards), saved: initial && { trade: initial.trade, lines: initial.standards ?? [] } })
-  const pay = payLeftBehind === null ? payField.text : ''
+  const pay = payLeftBehind === null ? agreed.text : ''
   const setPay = (text: string) => {
     setPayDecided(true)
-    setPayField({ text, auto: false })
+    agreed.type(text)
   }
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
 
-  function chooseByDay(next: boolean) {
-    byDayRef.current = next
-    setByDay(next)
-    setPayField((field) => applyLastPay(field.auto ? { text: '', auto: false } : field, lastPayHint(last, trade, next)))
-  }
-
-  const submission = useWhenLoaded(needs, () => void store())
+  const checks = [bookings, agreed.lookup]
+  const uncheckedAtSubmit = useRef({ bookings: false, pay: false })
+  const submission = useWhenLoaded([...needs, ...checks], () => {
+    const late = uncheckedAtSubmit.current
+    const news = [late.bookings && bookings.conflicts.length > 0 && '撞期', late.pay && agreed.prefilled && '上次的工錢'].filter(Boolean).join('、')
+    uncheckedAtSubmit.current = { bookings: false, pay: false }
+    setGlance({ text: news && `剛查到${news}，看一下，沒問題再按一次「${submitLabel}」`, about: input })
+    if (!news) {
+      void store()
+    }
+  })
   const handling = busy || submission.waiting
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (amount !== undefined && !handling) {
-      submission.start()
+  async function storeOnceChecked(): Promise<boolean> {
+    if (amount === undefined || handling || !input.trade.trim() || !input.startsOn) {
+      return false
     }
+    if (allLoaded([...needs, ...checks])) {
+      return store()
+    }
+    uncheckedAtSubmit.current = { bookings: bookings.phase !== 'ready', pay: agreed.lookup.phase !== 'ready' }
+    submission.start()
+    return false
   }
 
-  async function store() {
+  const { form, submit } = useKeepTyping({
+    value: [input, agreed.typed, byDay, sameCrew, photos.typed, standards.typed],
+    saved: [opened, initialAmount ? String(initialAmount) : null, Boolean(initial?.dayRate), false, null, null],
+    what: `${input.trade.trim() || '新'}的排程`,
+    save: storeOnceChecked,
+  })
+
+  async function store(): Promise<boolean> {
     if (amount === undefined) {
-      return
+      return false
     }
+    setGlance({ text: '', about: input })
     setBusy(true)
     const saved = await onSubmit({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave, standards: standards.toSave })
     setBusy(false)
     if (saved && !onCancel) {
-      setInput({ ...emptyInput(), startsOn: input.startsOn })
-      setPayField({ text: '', auto: false })
+      const next = { ...emptyInput(), startsOn: input.startsOn }
+      setInput(next)
+      setOpened(next)
+      agreed.reset()
       photos.reset()
       standards.reset()
     }
+    return saved
   }
 
   function pickContact(value: string) {
@@ -432,7 +414,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   }
 
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       {contacts.length > 0 ? (
         <label className="field">
           <span>從師傅通訊錄選</span>
@@ -527,21 +509,22 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
       {!orderDecidesPay && (
         <>
           <div className="chip-row" role="group" aria-label="工錢算法">
-            <button type="button" className={`chip-link${byDay ? '' : ' chip-link--active'}`} aria-pressed={!byDay} onClick={() => chooseByDay(false)}>
+            <button type="button" className={`chip-link${byDay ? '' : ' chip-link--active'}`} aria-pressed={!byDay} onClick={() => agreed.chooseByDay(false)}>
               包工（講好總價）
             </button>
-            <button type="button" className={`chip-link${byDay ? ' chip-link--active' : ''}`} aria-pressed={byDay} onClick={() => chooseByDay(true)}>
+            <button type="button" className={`chip-link${byDay ? ' chip-link--active' : ''}`} aria-pressed={byDay} onClick={() => agreed.chooseByDay(true)}>
               點工（每工單價）
             </button>
           </div>
           <MoneyField label={byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'} placeholder={byDay ? '例：2800' : '例：65000'} value={pay} onChange={setPay}>
-            {lastPay && <span className="hint">{lastPay.text}</span>}
+            {agreed.hint && <span className="hint">{agreed.hint}</span>}
             <span className="hint">
               {byDay
                 ? '一人做一天算一工，師傅在進場連結回報出工人數；業主看不到。'
                 : '這位師傅看得到，業主看不到。'}
             </span>
           </MoneyField>
+          <LookupNote need={agreed.lookup} loading="正在查上次的工錢…" failed="沒查到這位師傅上次的工錢，可以直接填。" />
           <MoneyReading text={pay} explained />
         </>
       )}
@@ -562,13 +545,15 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
       </label>
       <StandardsField standards={standards} trade={trade} />
       <PhotoListField photos={photos} />
-      {conflicts.length > 0 && (
+      <LookupNote need={bookings} loading="正在查這位師傅有沒有撞期…" failed="沒查到這位師傅那幾天有沒有別的工地。" />
+      {bookings.conflicts.length > 0 && (
         <p className="notice notice--warning" role="status">
-          {conflictNotice(input.crewName, conflicts)}
+          {conflictNotice(input.crewName, bookings.conflicts)}
         </p>
       )}
+      <ErrorText message={glance.about === input ? glance.text : ''} />
       {submission.failed && (
-        <LoadRetryNotice text="施作規範、拍照清單或師傅通訊錄沒載入，現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
+        <LoadRetryNotice text="資料沒載入完（施作規範、拍照清單、通訊錄、撞期或上次的工錢），現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
       <div className="button-row button-row--split">
         {onCancel && (
@@ -782,10 +767,10 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     </label>
   ) : undefined
 
-  function startEditing() {
+  const startEditing = useGuardedClose(item, () => {
     setSaves(0)
     setEditing(true)
-  }
+  })
 
   function stopSharing() {
     setLinkToken('')
@@ -830,6 +815,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const [startsOpen] = useState(fold === null || justAdded || startOrder)
   const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
   const folded = fold !== null && !open
+  const toggleFold = useGuardedClose(item, toggle)
 
   useEffect(() => {
     const target = savedLine.current ?? item.current
@@ -881,7 +867,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     </>
   )
   const foldRow = fold && (
-    <button type="button" className="crew-fold" aria-expanded={open} onClick={toggle}>
+    <button type="button" className="crew-fold" aria-expanded={open} onClick={toggleFold}>
       <span className="crew-fold__main">
         {heading}
         {folded && fold.note && <span className={`crew-fold__note${fold.kind === 'done' ? ' crew-fold__note--done' : ''}`}>{fold.note}</span>}
@@ -1036,12 +1022,26 @@ type RescheduleProps = {
 function RescheduleRequest({ assignment, calendar, run, onResolved }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
-  const conflicts = useBookingConflicts(
+  const bookings = useBookingConflicts(
     { crewName: assignment.crewName, startsOn: request?.startsOn ?? '', endsOn: request?.endsOn ?? '' },
     assignment.id,
   )
+  const uncheckedAtAccept = useRef(false)
+  const acceptance = useWhenLoaded([bookings], () => {
+    const newlyFound = uncheckedAtAccept.current && bookings.conflicts.length > 0
+    uncheckedAtAccept.current = false
+    if (!newlyFound) {
+      void resolve(true)
+    }
+  })
+
   if (!request) {
     return null
+  }
+
+  function accept() {
+    uncheckedAtAccept.current = bookings.phase !== 'ready'
+    acceptance.start()
   }
 
   async function resolve(accept: boolean) {
@@ -1064,14 +1064,17 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
       </p>
       <p className="pre-wrap">原因：{request.reason}</p>
       {rangeOffDaysText(calendar, request.startsOn, request.endsOn) && <p>{rangeOffDaysText(calendar, request.startsOn, request.endsOn)}</p>}
-      {conflicts.length > 0 && (
+      {bookings.conflicts.length > 0 && (
         <p className="notice notice--danger" role="alert">
-          {rescheduleConflictNotice(assignment.crewName, conflicts)}
+          {rescheduleConflictNotice(assignment.crewName, bookings.conflicts)}
         </p>
       )}
+      {acceptance.failed && (
+        <LoadRetryNotice text="沒查到這位師傅那幾天有沒有別的工地，所以還沒改期。" onRetry={accept} skipLabel="不檢查，照樣改" onSkip={acceptance.skip} />
+      )}
       <div className="button-row">
-        <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => resolve(true)}>
-          改成師傅提的日期
+        <button type="button" className="button button--primary button--small" disabled={busy || acceptance.waiting} aria-busy={acceptance.waiting} onClick={accept}>
+          {acceptance.waiting ? '處理中…' : '改成師傅提的日期'}
         </button>
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
           維持原日期

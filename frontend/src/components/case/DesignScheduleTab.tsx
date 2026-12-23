@@ -21,14 +21,18 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import DesignStepForm from './DesignStepForm.tsx'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import '../../styles/design-schedule.css'
 
 type Props = { caseData: Case; onChanged?: () => void }
 
-type RunSteps = (action: () => Promise<DesignSchedule>) => Promise<boolean>
+type RunSteps = (action: () => Promise<DesignSchedule>, row?: RowKey) => Promise<boolean>
 
 function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; busy: boolean; onStart: (startOn: string) => void }) {
   const [startOn, setStartOn] = useState(suggested)
+  const { form } = useKeepTyping({ value: startOn, what: '設計時程的開始日期' })
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -36,7 +40,7 @@ function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; bus
   }
 
   return (
-    <form className="card design-start" onSubmit={submit}>
+    <form ref={form} className="card design-start" onSubmit={submit}>
       <p>從丈量到簽約共 6 步，日期照這個案子的工作日往後排，排好再逐步微調。業主在進度連結看得到，就不用一直問「圖什麼時候好」。</p>
       <label className="field">
         開始日期（丈量日）
@@ -166,7 +170,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
 
 function DesignScheduleTab({ caseData, onChanged }: Props) {
   const [schedule, setSchedule] = useState<DesignSchedule | null>(null)
-  const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const rows = useRowEditors()
   const [removed, setRemoved] = useState<DesignStep | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -182,12 +186,14 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   useEffect(load, [load])
 
-  const run: RunSteps = async (action) => {
+  const run: RunSteps = async (action, row) => {
     setBusy(true)
     try {
       setSchedule(await action())
       setError('')
-      setEditing(null)
+      if (row !== undefined) {
+        rows.close(row)
+      }
       setRemoved(null)
       onChanged?.()
       return true
@@ -200,7 +206,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
   }
 
   async function remove(step: DesignStep) {
-    if (await run(() => designStepsApi.remove(step.id))) {
+    if (await run(() => designStepsApi.remove(step.id), step.id)) {
       setRemoved(step)
     }
   }
@@ -237,9 +243,10 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
       name=""
       dueOn={lastDay < today ? today : lastDay}
       submitLabel="加入步驟"
+      isNew
       busy={busy}
-      onSubmit={({ name, dueOn }) => void run(() => designStepsApi.add(caseId, { name, dueOn, kind: '', done: false }))}
-      onCancel={() => setEditing(null)}
+      onSubmit={({ name, dueOn }) => run(() => designStepsApi.add(caseId, { name, dueOn, kind: '', done: false }), 'new')}
+      onCancel={() => rows.close('new')}
     />
   )
 
@@ -267,35 +274,43 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
         <ul className="group">
           {steps.map((step) => (
             <li key={step.id}>
-              {editing === step.id ? (
-                <DesignStepForm
-                  name={step.name}
-                  dueOn={step.dueOn}
-                  laterCount={laterOpenSteps(steps, step.id).length}
-                  submitLabel="儲存"
-                  busy={busy}
-                  onSubmit={(input) => void run(() => designStepsApi.update(step.id, input))}
-                  onCancel={() => setEditing(null)}
-                  datePreview={(dueOn, shiftLater) => lateAfterMove(step, dueOn, shiftLater)}
-                  onDelete={() => void remove(step)}
-                  onSkip={isOpenStep(step) ? () => void run(() => designStepsApi.skip(step.id, true)) : undefined}
-                />
+              {rows.isOpen(step.id) ? (
+                <RowEditor rows={rows} row={step.id}>
+                  <DesignStepForm
+                    name={step.name}
+                    dueOn={step.dueOn}
+                    laterCount={laterOpenSteps(steps, step.id).length}
+                    submitLabel="儲存"
+                    busy={busy}
+                    onSubmit={(input) => run(() => designStepsApi.update(step.id, input), step.id)}
+                    onCancel={() => rows.close(step.id)}
+                    datePreview={(dueOn, shiftLater) => lateAfterMove(step, dueOn, shiftLater)}
+                    onDelete={() => void remove(step)}
+                    onSkip={isOpenStep(step) ? () => void run(() => designStepsApi.skip(step.id, true), step.id) : undefined}
+                  />
+                </RowEditor>
               ) : step.skippedAt ? (
                 <SkippedRow step={step} busy={busy} onRestore={() => void run(() => designStepsApi.skip(step.id, false))} />
               ) : (
-                <StepRow step={step} today={today} busy={busy} onDone={(done) => void run(() => designStepsApi.setDone(caseId, [step.id], done))} onEdit={() => setEditing(step.id)} />
+                <StepRow step={step} today={today} busy={busy} onDone={(done) => void run(() => designStepsApi.setDone(caseId, [step.id], done))} onEdit={() => rows.open(step.id)} />
               )}
             </li>
           ))}
-          {editing === 'new' && <li>{addForm}</li>}
+          {rows.isOpen('new') && (
+            <li>
+              <RowEditor rows={rows} row="new">
+                {addForm}
+              </RowEditor>
+            </li>
+          )}
         </ul>
       )}
-      {steps.length > 0 && editing !== 'new' && (
-        <button type="button" className="button button--quiet button--small design-add" onClick={() => setEditing('new')}>
+      {steps.length > 0 && !rows.isOpen('new') && (
+        <button type="button" className="button button--quiet button--small design-add" onClick={() => rows.open('new')}>
           ＋ 新增步驟
         </button>
       )}
-      {canShare && editing === null && (
+      {canShare && !rows.anyOpen && (
         <ShareSchedule
           caseData={caseData}
           schedule={schedule}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { UninvoicedPayment } from '../api/types.ts'
@@ -10,13 +10,14 @@ import { formatDate } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { installmentLabel } from '../lib/payments.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
+import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const receiptNo = useReceiptNoInput('', () => setError(''))
 
-  async function save(invoiceNotNeeded: boolean) {
+  async function save(invoiceNotNeeded: boolean): Promise<boolean> {
     setBusy(true)
     try {
       await api.updatePaymentRecord(payment.paymentId, {
@@ -26,11 +27,15 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         invoiceNotNeeded,
       })
       onFilled()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
+
+  const { form, submit } = useKeepTyping({ value: receiptNo.normalized, what: `${payment.caseName}的發票號碼`, save: () => save(false) })
 
   return (
     <li>
@@ -48,13 +53,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
           ›
         </span>
       </Link>
-      <form
-        className="uninvoiced-fill"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void save(false)
-        }}
-      >
+      <form ref={form} className="uninvoiced-fill" onSubmit={submit}>
         <input
           className="input"
           aria-label={`${payment.caseName}・${installmentLabel(payment)} 發票號碼`}
@@ -97,6 +96,8 @@ type Props = { onAllCount?: (count: UninvoicedCount) => void; onFilled?: (hadInv
 function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props) {
   const [month, setMonth] = useState('')
   const [payments, setPayments] = useState<UninvoicedPayment[] | null>(null)
+  const section = useRef<HTMLElement>(null)
+  const showMonth = useGuardedClose(section, setMonth)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -124,7 +125,7 @@ function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props)
   }
 
   return (
-    <section id="uninvoiced" className="stack" aria-label="還沒開發票">
+    <section ref={section} id="uninvoiced" className="stack" aria-label="還沒開發票">
       <MoneyFold
         title={month ? `${month.replace('-', '/')} 還沒開發票` : '還沒開發票'}
         count={payments?.length ?? 0}
@@ -134,7 +135,7 @@ function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props)
       >
       <label className="field">
         <span>收款月份（不選就是全部）</span>
-        <input className="input" type="month" value={month} onChange={(e) => setMonth(/^\d{4}-\d{2}$/.test(e.target.value) ? e.target.value : '')} />
+        <input className="input" type="month" value={month} onChange={(e) => showMonth(/^\d{4}-\d{2}$/.test(e.target.value) ? e.target.value : '')} />
       </label>
       <ErrorText message={error} />
       {payments &&

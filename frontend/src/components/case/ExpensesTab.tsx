@@ -15,7 +15,7 @@ import CaseProfit from '../CaseProfit.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
-import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
+import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
@@ -24,8 +24,10 @@ import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
-import { inputInvoiceError, parseInputInvoiceNo, useIssuesInvoices } from '../../lib/receiptNo.ts'
+import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import LookupNote from '../LookupNote.tsx'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
@@ -167,9 +169,11 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           submitLabel="記下支出"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.createExpense(caseData.id, input))) {
+            const saved = await run(() => api.createExpense(caseData.id, input))
+            if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       ) : (
@@ -332,7 +336,7 @@ type FormProps = {
   billed?: boolean
   payees: PayeeChoices
   submitLabel: string
-  onSubmit: (input: ExpenseInput) => Promise<void>
+  onSubmit: (input: ExpenseInput) => Promise<boolean>
   onCancel: () => void
 }
 
@@ -343,11 +347,14 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const [photosPending, setPhotosPending] = useState(0)
   const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? '')
   const fields = useFieldError<'invoiceNo'>()
-  const showInvoiceNo = useIssuesInvoices() || Boolean(initial?.invoiceNo)
+  const invoices = useInvoiceSetting()
+  const showInvoiceNo = invoices.issuesInvoices || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const [tradePending, setTradePending] = useState(false)
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
+
+  const complete = photosPending === 0 && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
 
   function pickPayee(payee: string) {
     const trade = payees.tradeOf(payee, input.trade)
@@ -367,19 +374,30 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
     }
   }
 
-  async function store() {
+  async function store(): Promise<boolean> {
     const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
-    if (validAmount === null || parsedInvoiceNo === null) {
-      return
+    if (parsedInvoiceNo === null) {
+      fields.fail('invoiceNo', inputInvoiceError)
+      return false
+    }
+    if (!complete || validAmount === null) {
+      return false
     }
     const trade = (tradePending && payees.tradeOf(input.payee, input.trade)) || input.trade
     setBusy(true)
-    await onSubmit({ ...input, trade, amount: validAmount, invoiceNo: parsedInvoiceNo })
+    const saved = await onSubmit({ ...input, trade, amount: validAmount, invoiceNo: parsedInvoiceNo })
     setBusy(false)
+    return saved
   }
 
+  const { form } = useKeepTyping({
+    value: [input, amount, invoiceNo],
+    what: ['支出', input.payee.trim()].filter(Boolean).join(' '),
+    save: async () => !handling && (!tradePending || allLoaded(payees.needs ?? [])) && store(),
+  })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={handleSubmit}>
       <div className="grid-2">
         <label className="field">
           <span>日期</span>
@@ -415,6 +433,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <span>收據／發票（選填）</span>
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
       </div>
+      {!showInvoiceNo && <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填進項發票號碼。" />}
       {showInvoiceNo && (
         <label className="field">
           <span>進項發票號碼（選填）</span>
@@ -467,7 +486,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn || (!input.paid && expectedPayOnError(input.expectedPayOn, input.spentOn) !== '')}>
+        <button type="submit" className="button button--primary" aria-busy={handling} disabled={handling || !complete}>
           {handling ? '處理中…' : submitLabel}
         </button>
       </div>
@@ -499,9 +518,11 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateExpense(expense.id, input))) {
+            const saved = await run(() => api.updateExpense(expense.id, input))
+            if (saved) {
               setEditing(false)
             }
+            return saved
           }}
         />
       </li>

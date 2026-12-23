@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import type { CatalogInput } from '../api/types.ts'
 import { parseMoney } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   initial?: CatalogInput
@@ -29,18 +30,20 @@ function CatalogItemForm({ initial, submitLabel, onSubmit, onCancel, onDelete, f
   const unitCost = parsedCost !== null && parsedCost >= 0 ? parsedCost : null
   const ready = input.name.trim() !== '' && input.unit.trim() !== '' && unitPrice !== null && unitCost !== null
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (unitPrice === null || unitCost === null) {
-      return
+  async function store(): Promise<boolean> {
+    if (!ready) {
+      return false
     }
     setBusy(true)
-    await onSubmit({ ...input, unitPrice, unitCost })
+    const saved = await onSubmit({ ...input, unitPrice, unitCost })
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [input, price, cost], what: input.name.trim() || '項目庫的新項目', save: store, undo: initial && (() => onSubmit(initial)) })
+
   return (
-    <form className={framed ? 'card stack' : 'stack'} onSubmit={handleSubmit}>
+    <form ref={form} className={framed ? 'card stack' : 'stack'} onSubmit={submit}>
       <div className="grid-2">
         <label className="field">
           <span>工種</span>

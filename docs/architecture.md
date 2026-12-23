@@ -155,3 +155,4 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 | 2026-12-19 | 報價單 Excel 在後端用 excelize（BSD-3）產生，獨立 `quotexlsx` 套件 | 前端 SheetJS、CSV | 不加前端 bundle、可設格式與列印設定；輸入結構沒有成本欄位 | 新增 Go 依賴 excelize v2 |
 | 2026-12-22 | 圖面檢查只走 Claude（Opus 5.6，擁有者指定），獨立 `drawingreview` 套件 | 沿用 LINE 整理的 Gemini 優先順序、併進 `linechat` | 業主圖面不進 Gemini 免費層；兩個功能的模型與提示詞各自調整 | 測試站也要帶 `ANTHROPIC_API_KEY` |
 | 2026-12-22 | 工作室標誌存在資料庫（`studio_logo`，縮到 512px 以內），用公開的 `/api/studio-logo/{version}` 提供 | 跟照片一樣放 `blob.Store` | 只有一張小圖；完整備份與還原自動包含，照片清理碰不到；版本是隨機 token，換圖就換網址，可以永久快取 | 每日備份檔大一點；其他圖片仍走 `blob.Store` |
+| 2026-12-23 | 前端用自己的 `GuardedRouter`（包 react-router 的 `Router`），換頁前先問沒存的字 | react-router data router 的 `useBlocker` | data router 讓入口 JS 超過 250 kB 上限 | 升級 react-router 要看 `GuardedRouter.test.tsx`（用到 `UNSAFE_createBrowserHistory`） |

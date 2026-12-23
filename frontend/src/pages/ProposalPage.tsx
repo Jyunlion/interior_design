@@ -20,6 +20,7 @@ import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { chosenOptionName, proposalMessage, reactionSummary } from '../lib/proposals.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 function ProposalPage() {
   const proposalId = Number(useParams().proposalId)
@@ -64,7 +65,7 @@ function ProposalPage() {
   }
 
   const backTo = `/cases/${proposal.caseId}?tab=proposals`
-  const backToList = () => navigate(backTo, { replace: true })
+  const backToList = () => leaveQuietly(() => navigate(backTo, { replace: true }))
   const title = `設計提案（第 ${proposal.version} 版）`
 
   async function reloadRevision() {

@@ -7,6 +7,11 @@ type State<T> = { key: string | null; phase: 'loading' | 'ready' | 'failed'; val
 
 export type Needed = { phase: State<unknown>['phase']; reload: () => void }
 
+export function allOf(needs: Needed[]): Needed {
+  const phase = needs.some((need) => need.phase === 'failed') ? 'failed' : needs.some((need) => need.phase === 'loading') ? 'loading' : 'ready'
+  return { phase, reload: () => needs.filter((need) => need.phase === 'failed').forEach((need) => need.reload()) }
+}
+
 export type Loaded<T> = Needed & { value: T | null; error: string; set: (value: T) => void }
 
 const blank = { phase: 'loading', value: null, error: '' } as const

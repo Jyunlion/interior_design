@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
@@ -10,6 +10,7 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -76,9 +77,11 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           submitLabel="儲存"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.createDeposit(caseData.id, input))) {
+            const saved = await run(() => api.createDeposit(caseData.id, input))
+            if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       ) : (
@@ -123,9 +126,11 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateDeposit(deposit.id, input))) {
+            const saved = await run(() => api.updateDeposit(deposit.id, input))
+            if (saved) {
               setEditing(false)
             }
+            return saved
           }}
         />
       </li>
@@ -183,9 +188,11 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
             submitLabel="記成支出"
             onCancel={() => setExpensing(false)}
             onSubmit={async (input) => {
-              if (await run(() => api.createDepositExpense(deposit.id, input))) {
+              const saved = await run(() => api.createDepositExpense(deposit.id, input))
+              if (saved) {
                 setExpensing(false)
               }
+              return saved
             }}
           />
         </>
@@ -195,10 +202,12 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           deposit={deposit}
           onCancel={() => setRefunding(false)}
           onSubmit={async (refundedOn, refundedAmount) => {
-            if (await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))) {
+            const saved = await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))
+            if (saved) {
               setRefunding(false)
               setOfferingExpense(refundedAmount < deposit.amount)
             }
+            return saved
           }}
         />
       )}
@@ -247,7 +256,7 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
   )
 }
 
-type RefundProps = { deposit: Deposit; onCancel: () => void; onSubmit: (refundedOn: string, refundedAmount: number) => Promise<void> }
+type RefundProps = { deposit: Deposit; onCancel: () => void; onSubmit: (refundedOn: string, refundedAmount: number) => Promise<boolean> }
 
 function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
   const today = todayInTaipei()
@@ -258,18 +267,20 @@ function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
   const validAmount = parsed !== null && parsed >= 0 && parsed <= deposit.amount ? parsed : null
   const validDate = refundedOn !== '' && refundedOn >= deposit.paidOn && refundedOn <= today
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (validAmount === null || !validDate) {
-      return
+      return false
     }
     setBusy(true)
-    await onSubmit(refundedOn, validAmount)
+    const saved = await onSubmit(refundedOn, validAmount)
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [refundedOn, amount], what: `${deposit.payee}退還的押金`, save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label="押金退還">
+    <form ref={form} className="stack" onSubmit={submit} aria-label="押金退還">
       <div className="grid-2">
         <label className="field">
           <span>退還日</span>
@@ -304,7 +315,7 @@ type FormProps = {
   minAmount?: number
   submitLabel: string
   onCancel: () => void
-  onSubmit: (input: DepositInput) => Promise<void>
+  onSubmit: (input: DepositInput) => Promise<boolean>
 }
 
 const emptyDeposit = (): DepositInput => ({ payee: depositPayees[0], amount: 0, paidOn: todayInTaipei(), expectedRefundOn: '', note: '' })
@@ -320,18 +331,20 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
   const validAmount = parsed !== null && parsed >= minAmount ? parsed : null
   const refundBeforePaid = input.expectedRefundOn !== '' && input.expectedRefundOn < input.paidOn
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (validAmount === null) {
-      return
+      return false
     }
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount })
+    const saved = await onSubmit({ ...input, amount: validAmount })
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [input, amount], what: input.payee ? `付給${input.payee}的押金` : '押金', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <fieldset className="field">
         <legend>付給誰</legend>
         <div className="chip-row">

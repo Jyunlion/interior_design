@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
 import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
@@ -30,6 +30,9 @@ import SignatureImage from '../SignatureImage.tsx'
 import DrawingCrewViews from './DrawingCrewViews.tsx'
 import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
@@ -42,7 +45,7 @@ const noCrewViews: CaseDrawingViews = { crews: [], views: [] }
 function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChanged }: Props) {
   const [documents, setDocuments] = useState<CaseDocument[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [target, setTarget] = useState<UploadTarget | null>(null)
+  const uploads = useRowEditors()
   const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
   const [scheduled, setScheduled] = useState<string[]>([])
   const [crewViews, setCrewViews] = useState<CaseDrawingViews>(noCrewViews)
@@ -68,11 +71,11 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
 
   const revealId = uploaded || (isDrawingAnchor(anchor) ? anchor : '')
   useEffect(() => {
-    const row = loaded && !target && revealId ? document.getElementById(revealId) : null
+    const row = loaded && !uploads.anyOpen && revealId ? document.getElementById(revealId) : null
     if (row) {
       return revealWhenSettled(row)
     }
-  }, [loaded, target, revealId])
+  }, [loaded, uploads.anyOpen, revealId])
 
   function reloadAll() {
     load()
@@ -112,20 +115,26 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {target ? (
-        <UploadForm
-          caseId={caseData.id}
-          target={target}
-          scheduled={scheduled}
-          onCancel={() => setTarget(null)}
-          onUploaded={(groupId) => {
-            setTarget(null)
-            setUploaded(drawingAnchor(groupId))
-            reloadAll()
-          }}
-        />
-      ) : (
-        <button type="button" className="button button--primary button--block" onClick={() => setTarget({ title: '', category: 'drawing', clientVisible: true })}>
+      {[newDocument, ...groups.map(({ latest }) => newVersionOf(latest))].map((target) => {
+        const row = target.groupId ?? 'new'
+        return (
+          <RowEditor key={row} rows={uploads} row={row}>
+            <UploadForm
+              caseId={caseData.id}
+              target={target}
+              scheduled={scheduled}
+              onCancel={() => uploads.close(row)}
+              onUploaded={(groupId) => {
+                uploads.close(row)
+                setUploaded(drawingAnchor(groupId))
+                reloadAll()
+              }}
+            />
+          </RowEditor>
+        )
+      })}
+      {!uploads.isOpen('new') && (
+        <button type="button" className="button button--primary button--block" onClick={() => uploads.open('new')}>
           上傳圖面或合約
         </button>
       )}
@@ -150,7 +159,7 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
               onChanged={reloadAll}
               onNewVersion={() => {
                 setUploaded('')
-                setTarget(newVersionOf(latest))
+                uploads.open(latest.groupId)
               }}
               onDelete={remove}
             />
@@ -160,6 +169,8 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
     </section>
   )
 }
+
+const newDocument: UploadTarget = { title: '', category: 'drawing', clientVisible: true }
 
 function newVersionOf(latest: CaseDocument): UploadTarget {
   const { groupId, title, category, clientVisible, trades = [], revisionTrades = [] } = latest
@@ -283,20 +294,23 @@ function TradesEditor({ document, scheduled, onClose, onSaved }: TradesEditorPro
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
     try {
       await api.setDocumentTrades(document.id, { trades: tradesOf(tags) })
       onSaved()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: tags, what: `${document.title}給誰看`, save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit}>
+    <form ref={form} className="stack" onSubmit={submit}>
       <DrawingTradesField value={tags} known={[...scheduled, ...saved]} onChange={setTags} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
@@ -432,10 +446,9 @@ function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormPro
   const revised = newVersion && category === 'drawing'
   const known = useMemo(() => [...scheduled, ...(target.trades ?? [])], [scheduled, target.trades])
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!file) {
-      return
+  async function store(): Promise<boolean> {
+    if (!file || !title.trim()) {
+      return false
     }
     setBusy(true)
     try {
@@ -449,14 +462,22 @@ function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormPro
         ...(revised && { affectsCrews, revisionTrades: affectsCrews ? tradesOf(tags) : [] }),
       })
       onUploaded(saved.groupId)
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
 
+  const { form, submit } = useKeepTyping({
+    value: [file?.name, title, category, clientVisible, note, kinds, affectsCrews, tags],
+    what: title.trim() || '要上傳的檔案',
+    save: store,
+  })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <h2>{newVersion ? `上傳新版本：${target.title}` : '上傳圖面或合約'}</h2>
       <label className="field">
         <span>檔案（PDF 或照片，20 MB 以內）</span>

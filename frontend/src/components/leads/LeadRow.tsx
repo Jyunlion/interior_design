@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
 import type { ClientIntake, Lead } from '../../api/types.ts'
@@ -11,6 +11,7 @@ import ErrorText from '../ErrorText.tsx'
 import FirstMeetingLink from './FirstMeetingLink.tsx'
 import IntakeDetails from './IntakeDetails.tsx'
 import MeetingForm from './MeetingForm.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = { lead: Lead; intake?: ClientIntake; open: boolean; onChanged: () => void }
 
@@ -35,20 +36,23 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
     try {
       await leadApi.pause(lead.kind, lead.id, reason.trim())
       onPaused()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: reason, what: `${leadTitle(lead)}暫不進行的原因`, save: store })
+
   return (
-    <form className="stack lead-row__pause" onSubmit={handleSubmit} aria-label={`暫不進行：${leadTitle(lead)}`}>
+    <form ref={form} className="stack lead-row__pause" onSubmit={submit} aria-label={`暫不進行：${leadTitle(lead)}`}>
       <label className="field">
         <span>原因（選填，只有你看得到）</span>
         <input className="input" value={reason} maxLength={100} placeholder="例：預算不夠、先緩一緩" onChange={(e) => setReason(e.target.value)} />

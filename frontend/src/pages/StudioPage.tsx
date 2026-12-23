@@ -15,9 +15,12 @@ import { safeReturnPath } from '../lib/studioProfile.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 function StudioPage() {
   const [studio, setStudio] = useState<Studio | null>(null)
+  const [saved, setSaved] = useState<Studio | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,7 +36,7 @@ function StudioPage() {
   async function logoutEverywhere() {
     try {
       await api.logoutAll()
-      navigate('/login')
+      leaveQuietly(() => navigate('/login'))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -42,7 +45,10 @@ function StudioPage() {
   useEffect(() => {
     api
       .getStudio()
-      .then(setStudio)
+      .then((loaded) => {
+        setStudio(loaded)
+        setSaved(loaded)
+      })
       .catch((failure) => setError(errorMessage(failure)))
     api
       .backupStatus()
@@ -69,41 +75,48 @@ function StudioPage() {
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (!studio) {
-      return
+      return false
     }
     if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
       fields.fail('taxId', '統一編號是 8 位數字')
-      return
+      return false
     }
     if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
       fields.fail('targetMargin', '目標毛利率請填 0 到 80 之間的整數')
-      return
+      return false
     }
     const validDays = studio.quoteValidDays ?? defaultQuoteValidDays
     if (!Number.isInteger(validDays) || validDays < 7 || validDays > 90) {
       fields.fail('quoteValidDays', '報價有效天數請填 7 到 90 之間的整數')
-      return
+      return false
     }
     setBusy(true)
     setNotice('')
     try {
-      const saved = await api.saveStudio(studio)
-      setStudio(saved)
-      rememberTargetMargin(saved.targetMarginPercent)
-      rememberIssuesInvoices(saved.issuesInvoices)
+      const stored = await api.saveStudio(studio)
+      setStudio(stored)
+      setSaved(stored)
+      rememberTargetMargin(stored.targetMarginPercent)
+      rememberIssuesInvoices(stored.issuesInvoices)
       setError('')
-      if (returnTo) {
-        navigate(returnTo)
-        return
-      }
       setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
+    }
+  }
+
+  const { form } = useKeepTyping({ value: studio, saved, what: '工作室資料', save: store })
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if ((await store()) && returnTo) {
+      leaveQuietly(() => navigate(returnTo))
     }
   }
 
@@ -111,7 +124,7 @@ function StudioPage() {
     <main className="page page--with-bar">
       <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
       <p className="hint">顯示在報價單、變更單、請款與進度連結。</p>
-      <form className="stack" onSubmit={handleSubmit}>
+      <form ref={form} className="stack" onSubmit={handleSubmit}>
         {studio ? (
           <>
             <label className="field">

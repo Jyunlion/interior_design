@@ -1,14 +1,16 @@
 import UndoNotice from '../components/UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { careGuideDrafts, maxCareGuideTips, parseCareGuides, type CareGuideDraft } from '../lib/careGuides.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 function CareGuidesPage() {
   const [drafts, setDrafts] = useState<CareGuideDraft[] | null>(null)
+  const [stored, setStored] = useState(drafts)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -16,9 +18,14 @@ function CareGuidesPage() {
   useEffect(() => {
     api
       .listCareGuides()
-      .then((guides) => setDrafts(careGuideDrafts(guides)))
+      .then((guides) => showStored(careGuideDrafts(guides)))
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
+
+  function showStored(next: CareGuideDraft[]) {
+    setDrafts(next)
+    setStored(next)
+  }
 
   function change(next: CareGuideDraft[]) {
     setDrafts(next)
@@ -31,29 +38,32 @@ function CareGuidesPage() {
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const parsed = parseCareGuides(drafts ?? [])
     if ('error' in parsed) {
       setError(parsed.error)
-      return
+      return false
     }
     setBusy(true)
     try {
-      setDrafts(careGuideDrafts(await api.replaceCareGuides(parsed.guides)))
+      showStored(careGuideDrafts(await api.replaceCareGuides(parsed.guides)))
       setError('')
       setNotice('已儲存，已驗收案件的進度連結會顯示本案工種的保養須知。')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: drafts, saved: stored, what: '保養須知', save: store })
+
   async function restoreDefaults() {
     setBusy(true)
     try {
-      setDrafts(careGuideDrafts(await api.resetCareGuides()))
+      showStored(careGuideDrafts(await api.resetCareGuides()))
       setError('')
       setNotice('已恢復預設內容。')
     } catch (failure) {
@@ -73,7 +83,7 @@ function CareGuidesPage() {
           {!error && <p className="muted">載入中…</p>}
         </>
       ) : (
-        <form className="stack" onSubmit={handleSubmit}>
+        <form ref={form} className="stack" onSubmit={submit}>
           {drafts.length === 0 && <p className="muted">目前沒有任何工種，業主連結不會顯示保養須知。</p>}
           {drafts.map((draft, index) => (
             <fieldset className="fieldset stack" key={index}>

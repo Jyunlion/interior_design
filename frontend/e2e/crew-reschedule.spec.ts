@@ -21,6 +21,7 @@ function shownRange(startsOn: string, endsOn: string): string {
 
 test('crew asks to reschedule from the crew link and the designer accepts the new dates', async ({ page, browser }) => {
   const caseName = `E2E 王宅泥作 ${uniqueSuffix()}`
+  const crewName = `阿強${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   const plannedStart = taipeiDayFromToday(3)
   const plannedEnd = taipeiDayFromToday(4)
@@ -28,13 +29,13 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
   const askedEnd = taipeiDayFromToday(12)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '泥作', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號')
-  const assignment = page.getByRole('listitem').filter({ hasText: '泥作・阿強' })
+  const assignment = page.getByRole('listitem').filter({ hasText: `泥作・${crewName}` })
 
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await page.getByLabel('工種', { exact: true }).fill('泥作')
-    await page.getByLabel('師傅', { exact: true }).fill('阿強')
+    await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(plannedStart)
     await page.getByLabel('完成日（選填）').fill(plannedEnd)
     await page.getByRole('button', { name: '加入排程' }).click()

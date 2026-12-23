@@ -12,6 +12,7 @@ import { ackLabel, caseTodosAnchor, clientDoneLabel, dueLabel, dueState, type Du
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import TodoTemplateSheet from './TodoTemplateSheet.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const dueClass: Record<DueState, string> = {
   overdue: 'text-danger',
@@ -22,6 +23,7 @@ const dueClass: Record<DueState, string> = {
 
 type Props = {
   caseId: number
+  refresh?: number
   startOn?: string
   finishOn?: string
   open?: boolean
@@ -30,7 +32,7 @@ type Props = {
   onAlerts?: ReportCaseAlerts
 }
 
-function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, onOpenChange, onChanged, onAlerts }: Props) {
+function CaseTodos({ caseId, refresh = 0, startOn = '', finishOn = '', open: listed = true, onOpenChange, onChanged, onAlerts }: Props) {
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
@@ -38,7 +40,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [ackingId, setAckingId] = useState<number | null>(null)
+  const [acking, setAcking] = useState<number[]>([])
   const today = todayInTaipei()
 
   const startRequest = useLatestRequest()
@@ -56,7 +58,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
       .catch((failure) => isLatest() && setError(errorMessage(failure)))
   }, [caseId, startRequest])
 
-  useEffect(load, [load])
+  useEffect(load, [load, refresh])
   useEffect(() => onAlerts?.(caseTodosAnchor, dueTodoAlerts(todos, today)), [todos, today, onAlerts])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -72,9 +74,11 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
     }
   }
 
+  const stopAcking = (id: number) => setAcking((current) => current.filter((other) => other !== id))
+
   const open = todos.filter((todo) => !todo.doneAt)
   const done = todos.filter((todo) => todo.doneAt)
-  const shown = !listed ? [] : showDone ? [...open, ...done] : open
+  const shown = showDone ? [...open, ...done] : open
   const count = open.length > 0 && <span className="muted">{open.length} 項</span>
 
   return (
@@ -141,9 +145,9 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
         />
       )}
       {shown.length > 0 && (
-        <ul className="todo-list">
+        <ul className="todo-list" hidden={!listed}>
           {shown.map((todo) => (
-            <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}${ackingId === todo.id ? ' todo--acking' : ''}`}>
+            <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}${acking.includes(todo.id) ? ' todo--acking' : ''}`}>
               <label className="checkbox todo__check">
                 <input type="checkbox" checked={Boolean(todo.doneAt)} onChange={(e) => run(() => api.setTodoDone(todo.id, e.target.checked))} />
                 <span className="todo__text">
@@ -174,8 +178,8 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
                   {todo.forClient ? '收回' : '給業主'}
                 </button>
               )}
-              {todo.clientDoneBy && !todo.designerAckAt && ackingId !== todo.id && (
-                <button type="button" className="button button--secondary button--small" aria-label={`收到：${todo.title}`} onClick={() => setAckingId(todo.id)}>
+              {todo.clientDoneBy && !todo.designerAckAt && !acking.includes(todo.id) && (
+                <button type="button" className="button button--secondary button--small" aria-label={`收到：${todo.title}`} onClick={() => setAcking([...acking, todo.id])}>
                   收到
                 </button>
               )}
@@ -186,13 +190,13 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
                 consequence={todo.clientDoneBy ? '業主回覆的內容也會一起刪除。' : todo.forClient ? '業主的進度連結也不會再列出。' : ''}
                 onDelete={deleteThenReload(run, () => api.deleteTodo(todo.id))}
               />
-              {ackingId === todo.id && (
+              {acking.includes(todo.id) && (
                 <AckForm
                   title={todo.title}
-                  onCancel={() => setAckingId(null)}
+                  onCancel={() => stopAcking(todo.id)}
                   onSubmit={async (note) => {
                     if (await run(() => api.acknowledgeTodo(todo.id, { note }))) {
-                      setAckingId(null)
+                      stopAcking(todo.id)
                     }
                   }}
                 />
@@ -210,6 +214,7 @@ function CaseTodos({ caseId, startOn = '', finishOn = '', open: listed = true, o
             if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       )}
@@ -227,6 +232,7 @@ const maxAckNote = 100
 function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note: string) => Promise<void>; onCancel: () => void }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping({ value: note, what: `「${title}」給業主的一句話` })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -236,7 +242,7 @@ function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note
   }
 
   return (
-    <form className="todo__ack-form stack" onSubmit={handleSubmit}>
+    <form ref={form} className="todo__ack-form stack" onSubmit={handleSubmit}>
       <input
         autoFocus
         className="input"
@@ -261,7 +267,7 @@ function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note
 
 type FormProps = {
   today: string
-  onSubmit: (title: string, dueOn: string, forClient: boolean) => Promise<void>
+  onSubmit: (title: string, dueOn: string, forClient: boolean) => Promise<boolean>
   onCancel: () => void
 }
 
@@ -276,15 +282,20 @@ function TodoForm({ today, onSubmit, onCancel }: FormProps) {
     { label: '下週', value: addDays(today, 7) },
   ]
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
+    if (!title.trim()) {
+      return false
+    }
     setBusy(true)
-    await onSubmit(title, dueOn, forClient)
+    const saved = await onSubmit(title, dueOn, forClient)
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [title, dueOn, forClient], what: title.trim() ? `待辦「${title.trim()}」` : '新增待辦', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <input
         autoFocus
         className="input"

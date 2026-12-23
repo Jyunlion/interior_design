@@ -7,6 +7,7 @@ import { formatDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReply = 200
 
@@ -100,6 +101,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   const [reply, setReply] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping<HTMLDivElement>({ value: reply, what: '給業主的回覆' })
 
   async function submit() {
     if (!reply.trim()) {
@@ -118,7 +120,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   }
 
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <label className="field">
         <span>回覆業主（會顯示在{clientRequestSourceName(request) || '進度'}連結）</span>
         <textarea

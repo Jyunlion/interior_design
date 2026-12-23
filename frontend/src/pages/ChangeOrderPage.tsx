@@ -49,6 +49,8 @@ import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPrevie
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -90,6 +92,8 @@ function ChangeOrderPage() {
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [extraDays, setExtraDays] = useState(restored?.extraDays ?? '')
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
+  const typed = JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays })
+  const [opened, setOpened] = useState(typed)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
@@ -121,14 +125,18 @@ function ChangeOrderPage() {
     api
       .getChangeOrder(orderId)
       .then((loaded) => {
+        const { title, reason, photoIds, replyDays } = loaded
+        const drafts = toDraftItems(loaded.items)
+        const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
         setOrder(loaded)
         setCaseId(loaded.caseId)
-        setTitle(loaded.title)
-        setReason(loaded.reason)
-        setDrafts(toDraftItems(loaded.items))
-        setPhotoIds(loaded.photoIds)
-        setExtraDays(loaded.extraDays > 0 ? String(loaded.extraDays) : '')
-        setReplyDays(loaded.replyDays)
+        setTitle(title)
+        setReason(reason)
+        setDrafts(drafts)
+        setPhotoIds(photoIds)
+        setExtraDays(extraDays)
+        setReplyDays(replyDays)
+        setOpened(JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays }))
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -231,12 +239,12 @@ function ChangeOrderPage() {
     if (target === null) {
       createdHere.current = saved.id
       setOrderId(saved.id)
-      navigate(`/change-orders/${saved.id}`, { replace: true })
+      leaveQuietly(() => navigate(`/change-orders/${saved.id}`, { replace: true }))
     }
     return saved
   }
 
-  const typedNow = useLatestCallback(() => JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays }))
+  const typedNow = useLatestCallback(() => typed)
 
   async function save(): Promise<ChangeOrder | null> {
     const input = buildInput()
@@ -246,6 +254,7 @@ function ChangeOrderPage() {
     const saved = typedNow()
     try {
       const stored = await store(input, orderId)
+      setOpened(saved)
       if (typedNow() !== saved) {
         setNotice('已儲存，儲存時又改的內容還沒存，請再按一次')
       }
@@ -257,6 +266,17 @@ function ChangeOrderPage() {
       return null
     }
   }
+
+  async function saveBeforeLeaving(): Promise<boolean> {
+    if (photosPending > 0) {
+      setError('照片還沒傳完，傳好再儲存')
+      return false
+    }
+    return (await save()) !== null
+  }
+
+  const keptOnThisPhone = startsNew && orderId === null
+  const { form: editing } = useKeepTyping<HTMLDivElement>({ value: editable && !keptOnThisPhone ? typed : opened, saved: opened, what: title.trim() || '變更單', save: saveBeforeLeaving })
 
   async function offerToKeepTyped(failure: unknown): Promise<boolean> {
     if (!order || !(failure instanceof ApiError) || (failure.status !== 404 && failure.status !== 409)) {
@@ -285,6 +305,7 @@ function ChangeOrderPage() {
     setReason(recovery.reason)
     try {
       await store(input, refused.deleted ? null : orderId)
+      setOpened(JSON.stringify({ title, ...recovery, photoIds, extraDays, replyDays }))
       setNotice(refused.deleted ? '已存成新的草稿' : '已儲存')
       refreshSelections(caseId)
     } catch (failure) {
@@ -347,7 +368,7 @@ function ChangeOrderPage() {
     setRemoving(true)
     try {
       await api.deleteChangeOrder(order.id)
-      navigate(backTo, { replace: true })
+      leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setRemoving(false)
       throw failure
@@ -442,7 +463,7 @@ function ChangeOrderPage() {
       {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
       {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
       {editable ? (
-        <div className="stack">
+        <div ref={editing} className="stack">
           <label className="field">
             <span>標題</span>
             <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />

@@ -6,6 +6,7 @@ import type { DraftItem } from '../lib/items.ts'
 import { revealHeading } from '../lib/reveal.ts'
 import CrewChoices from './CrewChoices.tsx'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = { drafts: DraftItem[]; contacts: CrewContact[]; location: string; onAsk: (input: CrewPriceAskInput) => Promise<unknown>; onClose: () => void }
 
@@ -18,6 +19,7 @@ function CrewPriceAsk({ drafts, contacts, location: suggested, onAsk, onClose }:
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { form } = useKeepTyping<HTMLDivElement>({ value: [location, note, crews, left], what: '要問師傅的價錢' })
   const heading = useRef<HTMLHeadingElement>(null)
   const { ready, withoutQuantity } = askableLines(drafts, trade)
   const chosen = ready.filter((draft) => !left.includes(draft.key))
@@ -41,7 +43,7 @@ function CrewPriceAsk({ drafts, contacts, location: suggested, onAsk, onClose }:
   }
 
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <h3 ref={heading} tabIndex={-1} className="section-title">
         問哪個工種
       </h3>

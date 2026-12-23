@@ -17,6 +17,8 @@ import { maxLeadDays, parseLeadDays } from '../lib/selectionOrders.ts'
 import { sameTrade } from '../lib/tradeKey.ts'
 import { commonUnits } from '../lib/units.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 import '../styles/materials.css'
 
 const materialUnits = commonUnits.filter((unit) => unit !== '式' && unit !== '處')
@@ -28,6 +30,7 @@ function MaterialPage() {
   const vendorList = useId()
   const [restored, setRestored] = useState(() => (id === null ? loadLocalMaterial() : null))
   const [form, setForm] = useState<MaterialForm>(restored ?? emptyMaterialForm)
+  const [opened, setOpened] = useState(form)
   const [library, setLibrary] = useState<Material[]>([])
   const [loaded, setLoaded] = useState(id === null)
   const [photosPending, setPhotosPending] = useState(0)
@@ -51,6 +54,7 @@ function MaterialPage() {
         .get(id)
         .then((material) => {
           setForm(toMaterialForm(material))
+          setOpened(toMaterialForm(material))
           setLoaded(true)
         })
         .catch((failure) => setError(errorMessage(failure)))
@@ -79,49 +83,63 @@ function MaterialPage() {
     setRound((current) => current + 1)
   }
 
-  async function save(addAnother: boolean) {
+  async function store(onStored?: () => void): Promise<boolean> {
+    if (photosPending > 0) {
+      fail('photos', '照片還沒傳完，傳好再儲存')
+      return false
+    }
     const price = form.price.trim() === '' ? 0 : parseMoney(form.price)
     if (form.name.trim() === '') {
       fail('name', '請填寫材料名稱')
-      return
+      return false
     }
     if (form.photoIds.length > maxMaterialPhotos) {
       fail('photos', `最多 ${maxMaterialPhotos} 張照片，請移除幾張`)
-      return
+      return false
     }
     if (price === null || price < 0) {
       fail('price', '參考價請填 0 以上的整數金額')
-      return
+      return false
     }
     const leadText = (form.leadDays ?? '').trim()
     const leadDays = leadText === '' ? 0 : parseLeadDays(leadText)
     if (leadDays === null) {
       fail('leadDays', `交期請填 1 到 ${maxLeadDays} 天`)
-      return
+      return false
     }
     setBusy(true)
     setError('')
     try {
       const input = { ...form, price, leadDays }
       await (id === null ? materialsApi.create(input) : materialsApi.update(id, input))
-      if (addAnother) {
-        startOver(nextFromSameVendor(form))
-        setStatus(`已存「${form.name.trim()}」`)
-        window.scrollTo({ top: 0 })
-      } else {
-        clearLocalMaterial()
-        navigate(materialsPath, { replace: true })
-      }
+      onStored?.()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  function backToLibrary() {
+    leaveQuietly(() => navigate(materialsPath, { replace: true }))
+  }
+
+  function addAnother() {
+    startOver(nextFromSameVendor(form))
+    setStatus(`已存「${form.name.trim()}」`)
+    window.scrollTo({ top: 0 })
+  }
+
+  const { form: element } = useKeepTyping({ value: id === null ? opened : form, saved: opened, what: form.name.trim() || '材料', save: () => store() })
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    void save(false)
+    void store(() => {
+      clearLocalMaterial()
+      backToLibrary()
+    })
   }
 
   return (
@@ -130,7 +148,7 @@ function MaterialPage() {
       {!loaded && <ErrorText message={error} />}
       {restored && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的內容。`} action="清空重寫" onDiscard={() => startOver(emptyMaterialForm)} />}
       {loaded && (
-        <form className="stack" onSubmit={handleSubmit} noValidate>
+        <form ref={element} className="stack" onSubmit={handleSubmit} noValidate>
           <div {...control('photos')} tabIndex={-1} role="group" aria-label="材料照片">
             <PhotoUploader
               key={round}
@@ -268,7 +286,7 @@ function MaterialPage() {
               onDelete={async () => {
                 try {
                   await materialsApi.delete(id)
-                  navigate(materialsPath, { replace: true })
+                  backToLibrary()
                 } catch (failure) {
                   setError(errorMessage(failure))
                 }
@@ -277,7 +295,7 @@ function MaterialPage() {
           )}
           <ActionBar status={status}>
             {id === null && (
-              <button type="button" className="button button--secondary" disabled={busy || photosPending > 0} onClick={() => void save(true)}>
+              <button type="button" className="button button--secondary" disabled={busy || photosPending > 0} onClick={() => void store(addAnother)}>
                 存好再加一個
               </button>
             )}

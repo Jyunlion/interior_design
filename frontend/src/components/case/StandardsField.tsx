@@ -45,6 +45,7 @@ function StandardsField({ standards, trade }: { standards: TradeChoice; trade: s
           maxLength={maxStandardLength}
           disabled={full}
           onChange={(event) => setExtra(event.target.value)}
+          onBlur={addExtra}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault()

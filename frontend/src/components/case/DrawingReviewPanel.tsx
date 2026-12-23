@@ -6,6 +6,7 @@ import { groupReviewItems, reviewClientMessage, reviewCrewMessage, reviewKindLab
 import { formatDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const disconnectedMessage = '連線中斷了，AI 可能還在檢查。先不要重送，過 1～2 分鐘重新整理這一頁看結果'
 
@@ -59,6 +60,7 @@ type FormProps = {
 
 function ReviewForm({ document, previous, onCancel, onReviewed }: FormProps) {
   const [focus, setFocus] = useState(previous?.focus ?? '')
+  const { form } = useKeepTyping({ value: focus, what: '想請 AI 特別看什麼' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -75,7 +77,7 @@ function ReviewForm({ document, previous, onCancel, onReviewed }: FormProps) {
   }
 
   return (
-    <form className="drawing-review stack" onSubmit={handleSubmit}>
+    <form ref={form} className="drawing-review stack" onSubmit={handleSubmit}>
       <p className="notice notice--warning">圖上如果印了業主姓名、電話或地址，請先遮掉再上傳新版本。這張圖會傳給 Claude（Anthropic 的 AI）分析。</p>
       <p className="muted">一起送出：需求調查與案件備註、報價與已簽變更單的項目名稱和數量、業主自備品、現場丈量。不送金額，備註裡的業主姓名、電話、地址會先遮掉。</p>
       <label className="field">

@@ -24,6 +24,7 @@ import PaidOnField from '../PaidOnField.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReason = 200
 
@@ -50,6 +51,7 @@ function RecordForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const { form } = useKeepTyping({ value: [amount, spentOn, payee, note, paid, paidOn, expectedPayOn], what: `${claim.trade}請款要記的支出` })
   const over = claimStanding(claim, parseClaimAmount(amount) ?? 0)?.over ?? 0
 
   async function submit(event: FormEvent) {
@@ -82,7 +84,7 @@ function RecordForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
   }
 
   return (
-    <form className="stack" onSubmit={submit} aria-label="記成支出">
+    <form ref={form} className="stack" onSubmit={submit} aria-label="記成支出">
       {asksTooMuch && <ClaimAmountChoice standing={standing} asked={claim.amount} chosen={amount} onChoose={setAmount} />}
       <div className="grid-2">
         <label className="field">
@@ -128,6 +130,7 @@ function ReturnForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping({ value: reason, what: `退回${claim.trade}請款的原因` })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -149,7 +152,7 @@ function ReturnForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
   }
 
   return (
-    <form className="stack" onSubmit={submit} aria-label="退回請款">
+    <form ref={form} className="stack" onSubmit={submit} aria-label="退回請款">
       <label className="field">
         <span>退回原因（師傅會在連結看到）</span>
         <textarea
@@ -287,7 +290,8 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
     [claims, resolved, onAlerts],
   )
 
-  if (claims.length === 0 || (!open && claims.some((claim) => claim.status === 'pending'))) {
+  const folded = !open && claims.some((claim) => claim.status === 'pending')
+  if (claims.length === 0) {
     return <ErrorText message={error} />
   }
   const pending = claims.filter((claim) => claim.status === 'pending')
@@ -308,31 +312,34 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   }
   const replacedBy = (claim: CrewClaim) => claims.find((earlier) => earlier.id === claim.resubmittedFrom)
   return (
-    <section id={crewClaimsAnchor} className="stack" aria-label="師傅請款">
-      {open && (
-        <h2 className="section-title">
-          師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
-        </h2>
-      )}
-      <ErrorText message={error} />
-      {pending.length > 0 && (
-        <ul className="group">
-          {pending.map((claim) => (
-            <ClaimItem key={claim.id} claim={claim} before={replacedBy(claim)} resolved={resolved.get(claim.id)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
-          ))}
-        </ul>
-      )}
-      {done.length > 0 && (
-        <details>
-          <summary className="muted">{open ? '' : '師傅請款・'}已處理 {done.length} 筆</summary>
+    <>
+      {folded && <ErrorText message={error} />}
+      <section id={crewClaimsAnchor} className="stack" aria-label="師傅請款" hidden={folded}>
+        {open && (
+          <h2 className="section-title">
+            師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
+          </h2>
+        )}
+        <ErrorText message={error} />
+        {pending.length > 0 && (
           <ul className="group">
-            {done.map((claim) => (
-              <ClaimItem key={claim.id} claim={claim} before={replacedBy(claim)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
+            {pending.map((claim) => (
+              <ClaimItem key={claim.id} claim={claim} before={replacedBy(claim)} resolved={resolved.get(claim.id)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
             ))}
           </ul>
-        </details>
-      )}
-    </section>
+        )}
+        {done.length > 0 && (
+          <details>
+            <summary className="muted">{open ? '' : '師傅請款・'}已處理 {done.length} 筆</summary>
+            <ul className="group">
+              {done.map((claim) => (
+                <ClaimItem key={claim.id} claim={claim} before={replacedBy(claim)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </>
   )
 }
 

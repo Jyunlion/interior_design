@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+
+const sources = import.meta.glob<string>(['../components/**/*.tsx', '../pages/**/*.tsx', '!../components/share/**', '!../**/*.test.*'], { query: '?raw', import: 'default', eager: true })
+
+const typesText = /target\.value(?! = )|<textarea|<MoneyField|\.inputProps\}/
+const keepsTyping = /\buse(?:UnsavedEdit|KeepTyping)(?:<\w+>)?\(/
+
+const theParentHoldsTheValue: readonly string[] = [
+  'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemNameField.tsx',
+  'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
+  'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/ProposalSectionCard.tsx', 'components/SelectionPriceField.tsx',
+  'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
+]
+
+const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
+
+const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
+  'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'pages/CashFlowPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/QuotePage.tsx',
+]
+
+const onlySearchesOrChoosesWhatToShow: readonly string[] = [
+  'components/CatalogPicker.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
+  'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
+]
+
+const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'pages/LoginPage.tsx']
+
+describe('typing on a designer page', () => {
+  it('is never dropped without asking: a field calls useKeepTyping or useUnsavedEdit, or is listed here with the reason nothing can be lost', () => {
+    const silent = Object.entries(sources)
+      .filter(([, source]) => typesText.test(source) && !keepsTyping.test(source))
+      .map(([path]) => path.replace(/^\.\.\//, ''))
+    expect(silent.sort()).toEqual([...theParentHoldsTheValue, ...addedToTheParentOnBlur, ...savedWhileTypingOrKeptOnThePhone, ...onlySearchesOrChoosesWhatToShow, ...confirmsOneAction].sort())
+  })
+})

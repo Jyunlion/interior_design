@@ -90,7 +90,7 @@ describe('SelectionsToOrder', () => {
     fireEvent.change(await screen.findByLabelText('廠商：客廳・乳膠漆'), { target: { value: '得利' } })
     fireEvent.click(screen.getByRole('button', { name: '填交期：客廳・乳膠漆' }))
     fireEvent.click(screen.getByRole('button', { name: '存交期' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('請填 1 到 365 天')
+    expect(await screen.findByRole('alert')).toHaveTextContent('請填 1 到 365 天')
     fireEvent.change(screen.getByLabelText(/^平常訂了幾天會到/), { target: { value: '7' } })
     fireEvent.click(screen.getByRole('button', { name: '存交期' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2))

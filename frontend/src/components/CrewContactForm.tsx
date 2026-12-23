@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import type { CrewContactInput } from '../api/types.ts'
 import { parseAliases, parseTrades } from '../lib/crews.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   initial?: CrewContactInput
@@ -18,15 +19,20 @@ function CrewContactForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [aliases, setAliases] = useState(initial?.aliases.join('、') ?? '')
   const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
+    if (!name.trim()) {
+      return false
+    }
     setBusy(true)
-    await onSubmit({ name, trades: parseTrades(trades), phone, lineId, note, aliases: parseAliases(aliases) })
+    const saved = await onSubmit({ name, trades: parseTrades(trades), phone, lineId, note, aliases: parseAliases(aliases) })
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [name, trades, phone, lineId, note, aliases], what: name.trim() || '新師傅', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form className="card stack" ref={form} onSubmit={submit}>
       <div className="grid-2">
         <label className="field">
           <span>師傅</span>

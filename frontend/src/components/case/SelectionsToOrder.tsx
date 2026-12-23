@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { SelectionOrders, SelectionToOrder } from '../../api/types.ts'
@@ -8,6 +8,7 @@ import { defaultChoice, earliestOrderDay, groupByVendor, maxLeadDays, orderDay, 
 import { selectionTitle } from '../../lib/selections.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import '../../styles/selection-orders.css'
 
 type Edit = { choice?: OrderChoice; vendor?: string; note?: string }
@@ -18,22 +19,25 @@ function LeadDaysForm({ selection, vendor, onSaved }: { selection: SelectionToOr
   const [busy, setBusy] = useState(false)
   const field = useFieldError<'days'>()
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const leadDays = parseLeadDays(days)
     if (leadDays === null) {
       field.fail('days', `請填 1 到 ${maxLeadDays} 天`)
-      return
+      return false
     }
     setBusy(true)
     try {
       await api.setSelectionLeadDays(selection.selectionId, { leadDays, vendor })
       onSaved()
+      return true
     } catch (failure) {
       field.fail('days', errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
+
+  const { form, submit } = useKeepTyping({ value: days, what: `${selectionTitle(selection)}的交期`, save: store })
 
   if (!open) {
     return (
@@ -46,7 +50,7 @@ function LeadDaysForm({ selection, vendor, onSaved }: { selection: SelectionToOr
     )
   }
   return (
-    <form className="selection-order__lead-form" onSubmit={save} noValidate>
+    <form ref={form} className="selection-order__lead-form" onSubmit={submit} noValidate>
       <label className="field">
         <span>平常訂了幾天會到（會記在材料庫）</span>
         <input
@@ -154,7 +158,7 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const vendorList = useId()
-  const section = useRef<HTMLElement>(null)
+  const { form: section } = useKeepTyping<HTMLElement>({ value: edits, what: '選材下訂的內容' })
   const targeted = useLocation().hash === `#${selectionOrdersAnchor}`
   const [opened, setOpened] = useState<boolean | null>(null)
   const open = opened ?? targeted
@@ -169,7 +173,7 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
 
   useEffect(load, [load, refresh])
 
-  useEffect(() => (targeted && loaded && section.current ? revealWhenSettled(section.current) : undefined), [targeted, loaded])
+  useEffect(() => (targeted && loaded && section.current ? revealWhenSettled(section.current) : undefined), [section, targeted, loaded])
 
   if (!data) {
     return <ErrorText message={error} />
@@ -194,6 +198,7 @@ function SelectionsToOrder({ caseId, refresh, onChanged }: Props) {
       setError('')
       if (ordered) {
         setOpened(false)
+        setEdits({})
       }
       onChanged(ordered)
     } catch (failure) {

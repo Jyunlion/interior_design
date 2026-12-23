@@ -23,6 +23,7 @@ import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
 import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -36,6 +37,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
   const [pending, setPending] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping({ value: [note, photoIds], what: `請${assignment.trade}補做的地方` })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -53,7 +55,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
   }
 
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label="請師傅補做">
+    <form ref={form} className="stack" onSubmit={handleSubmit} aria-label="請師傅補做">
       <label className="field">
         <span>要補做的地方</span>
         <textarea

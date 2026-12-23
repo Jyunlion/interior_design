@@ -3,6 +3,7 @@ import type { ProposalColor } from '../api/types.ts'
 import { maxProposalColors, presetColors } from '../lib/proposals.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import UndoNotice from './UndoNotice.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   sectionName: string
@@ -22,6 +23,15 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
     onChange([...colors, { ...custom, name: custom.name.trim() }])
     setCustom({ name: '', hex: custom.hex })
   }
+
+  const { form } = useKeepTyping<HTMLDivElement>({
+    value: custom.name.trim(),
+    what: `配色 ${custom.name.trim()}`,
+    save: async () => {
+      addCustom()
+      return true
+    },
+  })
 
   return (
     <div className="stack">
@@ -58,7 +68,7 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
                 </button>
               ))}
             </div>
-            <div className="proposal-custom-color">
+            <div ref={form} className="proposal-custom-color">
               <input type="color" aria-label="自訂顏色" value={custom.hex} onChange={(e) => setCustom({ ...custom, hex: e.target.value })} />
               <input className="input" aria-label="自訂顏色名稱" placeholder="色名或色號（選填）" maxLength={60} value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
               <button type="button" className="button button--secondary button--small" onClick={addCustom}>

@@ -3,6 +3,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { MilestonePayment, PaymentMilestone } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { maxPaymentDeleteReasonLength, paymentDeleteEffects } from '../../lib/payments.ts'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = {
   milestone: PaymentMilestone
@@ -15,6 +16,7 @@ type Props = {
 function PaymentDeleteConfirm({ milestone, payment, onDeleted, onCancel, onError }: Props) {
   const [reason, setReason] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const { form } = useKeepTyping({ value: reason, what: '刪除收款的原因' })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -31,7 +33,7 @@ function PaymentDeleteConfirm({ milestone, payment, onDeleted, onCancel, onError
   }
 
   return (
-    <form className="payment-delete stack" aria-label="刪除這筆收款" onSubmit={handleSubmit}>
+    <form ref={form} className="payment-delete stack" aria-label="刪除這筆收款" onSubmit={handleSubmit}>
       <strong>
         刪除 {formatDate(payment.paidOn)} 收的 {formatMoney(payment.amount)}？
       </strong>

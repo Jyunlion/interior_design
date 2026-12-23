@@ -19,12 +19,15 @@ import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
-import { useIssuesInvoices } from '../lib/receiptNo.ts'
+import { useInvoiceSetting } from '../lib/receiptNo.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
+import LookupNote from '../components/LookupNote.tsx'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -72,7 +75,8 @@ function CaseFormPage() {
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [invoiceInfo, setInvoiceInfo] = useState<InvoiceInfoInput>(emptyInvoiceInfo)
-  const issuesInvoices = useIssuesInvoices()
+  const invoices = useInvoiceSetting()
+  const { issuesInvoices } = invoices
   const [finishChangeReason, setFinishChangeReason] = useState('')
   const [stopSuggestion, setStopSuggestion] = useState('')
   const [adjustNotice, setAdjustNotice] = useState('')
@@ -153,6 +157,12 @@ function CaseFormPage() {
     }
   }, [adjustNotice])
 
+  const typed = [form, area, budget, months, warrantyItems, invoiceInfo, finishChangeReason]
+  const [opened, setOpened] = useState({ from: '', typed })
+  if (prefilled && opened.from !== prefilledFrom) {
+    setOpened({ from: prefilledFrom, typed })
+  }
+
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
   const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
   const invoiceInfoChanged = issuesInvoices && !sameInvoiceInfo(invoiceInfo, savedInvoiceInfo)
@@ -169,36 +179,35 @@ function CaseFormPage() {
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(onStored?: (stored: Case) => void): Promise<boolean> {
     const areaPing = area.trim() === '' ? 0 : Number(area)
     if (Number.isNaN(areaPing) || areaPing < 0) {
       fields.fail('area', '坪數請只填數字，例如 32.5')
-      return
+      return false
     }
     const budgetAmount = parseBudget(budget)
     if (budgetAmount === null) {
       fields.fail('budget', '預算請填數字，例如 120 萬或 1,200,000')
-      return
+      return false
     }
     if (finishChanged && !finishChangeReason.trim()) {
       fields.fail('finishReason', '調整預計完工日請寫原因')
-      return
+      return false
     }
     const warrantyMonths = Number(months)
     if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
       fields.fail('months', '保固月數請填 1 到 120 的整數')
-      return
+      return false
     }
     const invoiceProblem = invoiceInfoChanged ? invoiceInfoError(invoiceInfo) : ''
     if (invoiceProblem) {
       setError(invoiceProblem)
-      return
+      return false
     }
     const parsedItems = parseWarrantyItems(warrantyItems)
     if ('error' in parsedItems) {
       setError(parsedItems.error)
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -216,16 +225,31 @@ function CaseFormPage() {
       if (invoiceInfoChanged) {
         await api.setCaseInvoiceInfo(stored.id, normalizeInvoiceInfo(invoiceInfo))
       }
-      if (estimateNext) {
-        navigate(estimatePath(stored.id), { replace: true, state: { startEstimate: true } })
-        return
-      }
-      navigate(`/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
+      onStored?.(stored)
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
+  }
+
+  function goOn(stored: Case) {
+    leaveQuietly(() => {
+      if (estimateNext) {
+        navigate(estimatePath(stored.id), { replace: true, state: { startEstimate: true } })
+      } else {
+        navigate(`/cases/${stored.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
+      }
+    })
+  }
+
+  const { form: page } = useKeepTyping({ value: prefilled ? typed : opened.typed, saved: opened.typed, what: form.name.trim() || '案件資料', save: () => store() })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store(goOn)
   }
 
   if (!prefilled) {
@@ -241,7 +265,7 @@ function CaseFormPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
-      <form className="stack" onSubmit={handleSubmit}>
+      <form ref={page} className="stack" onSubmit={handleSubmit}>
         {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
@@ -383,6 +407,7 @@ function CaseFormPage() {
           <span>備註</span>
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填發票資訊。" />
         {issuesInvoices && (
           <fieldset className="stack fieldset">
             <legend>
@@ -452,7 +477,7 @@ function CaseFormPage() {
         <CaseLifecycle
           caseData={existing}
           onChanged={setExisting}
-          onDeleted={() => navigate('/', { replace: true })}
+          onDeleted={() => leaveQuietly(() => navigate('/', { replace: true }))}
         />
       )}
     </main>
