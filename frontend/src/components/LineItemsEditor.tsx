@@ -6,7 +6,7 @@ import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, lacksQuantity, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
@@ -47,7 +47,7 @@ function itemDetail(item: DraftItem): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   const space = item.space?.trim() ? `${item.space.trim()}・` : ''
-  return `${space}${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 const fieldHints: Record<ItemField, string> = {
@@ -61,6 +61,9 @@ const fieldHints: Record<ItemField, string> = {
 function fieldIssue(item: DraftItem, field: ItemField): string {
   if (field === 'unitPrice' && isUnpriced(item)) {
     return '送出前要填單價，免費贈送請填 0'
+  }
+  if (field === 'quantity' && lacksQuantity(item)) {
+    return '請填這案的數量'
   }
   return itemProblem(item)?.field === field ? fieldHints[field] : ''
 }
@@ -350,6 +353,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     {item.deduction && <span className="badge badge--warning">減項</span>}
                     {flagged && <span className="badge badge--warning">請檢查數量</span>}
                     {unpriced && !open && <span className="badge badge--warning">未定價</span>}
+                    {lacksQuantity(item) && !open && <span className="badge badge--warning">未填數量</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>

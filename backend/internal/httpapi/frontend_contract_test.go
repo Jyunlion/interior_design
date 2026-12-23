@@ -152,6 +152,7 @@ var frontendInputTypes = map[string]any{
 	"ListNoteInput":              store.ListNoteInput{},
 	"NeedAdditionInput":          store.NeedAddition{},
 	"ConfirmNeedsInput":          confirmNeedsRequest{},
+	"UnneededItemsInput":         store.UnneededItemsInput{},
 	"OutletInput":                store.OutletSpec{},
 	"OutletsInput":               store.OutletsInput{},
 	"OutletAdditionInput":        store.OutletAddition{},

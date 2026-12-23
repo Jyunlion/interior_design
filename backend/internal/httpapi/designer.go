@@ -112,6 +112,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/quotes/{id}/valid-until":                 a.setQuoteValidUntil,
 		"POST /api/quotes/{id}/reminded":                   a.recordQuoteReminder,
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
+		"GET /api/quotes/{id}/usual-items":                 a.quoteUsualItems,
+		"POST /api/quotes/{id}/unneeded-items":             a.markQuoteItemsUnneeded,
 		"GET /api/cases/{id}/change-orders":                a.listChangeOrders,
 		"GET /api/cases/{id}/change-order-billing-preview": a.previewChangeOrderBilling,
 		"POST /api/cases/{id}/change-orders":               a.createChangeOrder,

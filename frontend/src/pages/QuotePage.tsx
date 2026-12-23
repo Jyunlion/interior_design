@@ -15,6 +15,8 @@ import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
+import MissingItems from '../components/MissingItems.tsx'
+import MissingItemsMention from '../components/MissingItemsMention.tsx'
 import OutletQuoteImport from '../components/OutletQuoteImport.tsx'
 import OutletQuoteNotice from '../components/OutletQuoteNotice.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
@@ -42,9 +44,10 @@ import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
+import { useMissingItems } from '../lib/useMissingItems.ts'
 import { useOutletCounts } from '../lib/useOutletCounts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
@@ -109,6 +112,7 @@ function QuotePage() {
   const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
   const unitGuard = useDefaultUnitGuard()
+  const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts)
   const outletCounts = useOutletCounts(quote?.status === 'draft' ? quote.caseId : 0)
 
   useEffect(() => {
@@ -208,6 +212,14 @@ function QuotePage() {
     setError(unpricedMessage(unpriced))
     editor.current?.revealItem(unpriced[0].key, 'unitPrice')
     return true
+  }
+
+  function blockWithoutQuantity(): boolean {
+    const [first] = itemsWithoutQuantity(drafts)
+    if (first) {
+      editor.current?.revealItem(first.key, 'quantity')
+    }
+    return first !== undefined
   }
 
   async function save(): Promise<boolean> {
@@ -441,6 +453,8 @@ function QuotePage() {
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
   const comparison = comparedNow()
+  const unpriced = unpricedItems(drafts)
+  const withoutQuantity = itemsWithoutQuantity(drafts)
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
@@ -520,6 +534,9 @@ function QuotePage() {
         />
       ) : (
         <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+      )}
+      {quote.status === 'draft' && (
+        <MissingItems missing={missingItems} items={drafts} onChange={changeItems} onFillQuantity={(key) => editor.current?.revealItem(key, 'quantity')} />
       )}
       <QuoteBudget
         budget={caseData?.budget}
@@ -639,7 +656,9 @@ function QuotePage() {
         notice={
           quote.status === 'draft' && (
             <>
-              <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+              <UnpricedNotice entries={unpriced} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+              {unpriced.length === 0 && <UnpricedNotice missing="數量" entries={withoutQuantity} onJump={(key) => editor.current?.revealItem(key, 'quantity')} />}
+              {unpriced.length + withoutQuantity.length === 0 && <MissingItemsMention missing={missingItems} />}
               <p className="action-bar__status" role="status">{saveStatusText(saveState, dirty, stashedAt)}</p>
             </>
           )
@@ -654,7 +673,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={() => void saveChanges()} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={unitGuard.checking || needsGate.checking} onClick={() => blockUnpriced() || studioGate.guard(guardNeeds)}>
+            <button type="button" className="button button--primary" disabled={unitGuard.checking || needsGate.checking} onClick={() => blockUnpriced() || blockWithoutQuantity() || studioGate.guard(guardNeeds)}>
               送給業主確認
             </button>
           </>

@@ -280,6 +280,14 @@ export type QuoteAreaCheck = {
   items: { trade: string; name: string; unit: string; quantityMilli: number }[]
 }
 
+export type UsualItem = { key: string; trade: string; name: string; unit: string; quotes: number; lastUnitPrice: number }
+
+export type UsualTrade = { key: string; trade: string; quotes: number; top: UsualItem }
+
+export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[] }
+
+export type UnneededItemsInput = { keys: string[]; unneeded: boolean }
+
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
 
 export type ChangeOrder = {
