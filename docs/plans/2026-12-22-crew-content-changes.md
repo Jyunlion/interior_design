@@ -30,7 +30,7 @@
 ## 技術設計
 - 新表 `crew_content_views`（每個排程一列，欄位用途見 [architecture.md](../architecture.md)「資料模型」），納入刪案、單案匯出與還原。`store/crew_content.go` 用一段 SQL 組出目前內容，寫入和連結開啟紀錄同一句，不多來回；內容改過時，10 分鐘內重開也算一次。
 - API：排程多 `contentChange`、`contentSeenAt`、`drawingUpdates`；案件摘要多 `unseenCrewChanges`；師傅連結多 `contentUpdate`；`POST /api/share/{token}/changes-seen`（`{seen}`）。
-- 前端：`lib/{crewChanges,crewSections}.ts`、`components/{CrewNewsNotice,OutletCrewNews}.tsx`、`components/share/CrewContentUpdate.tsx`、`styles/crew-changes.css`；位置由 `lib/crewFocus.ts` 的 `contentUpdate` 區塊決定。
+- 前端：`lib/{crewChanges,crewSections}.ts`、`components/{CrewNewsNotice,ListCrewNews}.tsx`、`components/share/CrewContentUpdate.tsx`、`styles/crew-changes.css`；位置由 `lib/crewFocus.ts` 的 `contentUpdate` 區塊決定。
 
 ## 風險
 - 「我的行程」只寫改了哪幾種內容，細節要打開進場連結才看得到。
