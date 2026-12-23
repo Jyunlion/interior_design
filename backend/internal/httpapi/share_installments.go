@@ -51,7 +51,7 @@ func (a *api) shareMoneyReads(caseID int64, money *shareMoneyReads) []viewRead {
 
 func (a *api) caseShareMoney(c store.Case, reads shareMoneyReads, payments, designFees, advances []store.PaymentMilestone) shareMoney {
 	return buildShareMoney(shareMoneySources{Totals: reads.totals, Ready: reads.ready, Payments: reads.triggers.AttachTo(slices.Clone(payments)),
-		DesignFees: designFees, Advances: advances, Refunds: reads.refunds, StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
+		DesignFees: reads.triggers.AttachTo(slices.Clone(designFees)), Advances: advances, Refunds: reads.refunds, Case: c, Today: a.store.Now()})
 }
 
 func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, link store.ShareLink) error {

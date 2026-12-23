@@ -251,7 +251,11 @@ type plannedMilestone struct {
 	retentionMonths int
 	startOn         string
 	finishOn        string
-	readyOn         string
+	trigger         MilestoneTrigger
+}
+
+func (m plannedMilestone) ready() bool {
+	return m.trigger.Ready
 }
 
 func (m plannedMilestone) isRetention() bool {
@@ -263,21 +267,21 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 	if err != nil {
 		return nil, err
 	}
-	ready, err := s.listBillingReady(ctx)
+	open, err := s.openTriggeredMilestones(ctx)
 	if err != nil {
 		return nil, err
 	}
-	readyOn := make(map[int64]string, len(ready))
-	for _, r := range ready {
-		readyOn[r.MilestoneID] = r.MetOn
+	triggers := make(map[int64]MilestoneTrigger, len(open))
+	for _, entry := range open {
+		triggers[entry.ID] = entry.Trigger
 	}
 	items := []CashFlowItem{}
 	for _, caseID := range order {
 		var plan []plannedMilestone
 		for _, m := range byCase[caseID] {
-			m.readyOn = readyOn[m.id]
+			m.trigger = triggers[m.id]
 			switch {
-			case m.readyOn != "":
+			case m.ready():
 				items = append(items, readyMilestoneReceipt(m, window))
 				if m.kind == MilestoneConstruction && !m.isRetention() {
 					plan = append(plan, m)
@@ -297,7 +301,7 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowItem {
 	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
 	return CashFlowItem{
-		On: dateString(on), OriginalOn: m.readyOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
+		On: dateString(on), OriginalOn: m.trigger.MetOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
 		CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 	}
 }
@@ -306,24 +310,29 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 	if len(plan) == 0 {
 		return nil
 	}
-	days, scheduled := domain.ScheduleSpread(plan[0].startOn, plan[0].finishOn, len(plan))
+	installments := make([]domain.PlannedInstallment, len(plan))
+	for i, m := range plan {
+		installments[i] = domain.PlannedInstallment{Trigger: m.trigger.Kind, ScheduledOn: m.trigger.ExpectedOn}
+	}
+	estimates := domain.EstimateBillingDays(installments, plan[0].startOn, plan[0].finishOn)
 	items := []CashFlowItem{}
 	for i, m := range plan {
-		if m.billed || m.readyOn != "" {
+		if m.billed || m.ready() {
 			continue
 		}
-		if !scheduled {
+		original, err := time.Parse(time.DateOnly, estimates[i].On)
+		if err != nil {
 			flow.UnscheduledCount++
 			flow.UnscheduledAmount += m.amount
 			continue
 		}
-		requestOn, _ := window.place(days[i])
+		requestOn, _ := window.place(original)
 		on, ok := window.place(requestOn.AddDate(0, 0, domain.PaymentDueDays))
 		if !ok {
 			continue
 		}
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: dateString(days[i]), Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
+			On: dateString(on), OriginalOn: estimates[i].On, Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
 			CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 		})
 	}

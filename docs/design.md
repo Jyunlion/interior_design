@@ -166,6 +166,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 進度頁：「待您處理」固定在最上面（[shorter-progress-link](plans/2026-12-22-shorter-progress-link.md)）；新增要業主回覆的事加進 `clientTodoEntries`，不另開區塊；只能等設計師的放「等設計師」，不計數。在這裡回覆後結果留在原位（`lib/answeredEntries.ts`），不移到最上面。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，整頁只問一次。
 - 業主文件頁（[client-next-step](plans/2026-12-22-client-next-step.md)）：連到別的文件一律用 `DocumentLink`，回覆完成的訊息後面放 `NextStep`；不要把進度 token 放進網址或文件連結的回應（驗收、點交簽名後除外）。頁內跳轉用 `FoldLink`，`#錨點` 會弄丟「從進度頁來」的狀態。
 - 業主的期限不寫「逾期」的，分享給其他設計師的案件也不寫（逾期的請款顯示「已請款」或「部分收款」，由後端換掉）：待辦日期過了寫「日期已過」；選材決定期限（`share/DecideBy`）用一般文字色，過了只說可能影響進度、請跟設計師說一聲。改過的日期寫出原本是哪天。
+- 業主看到的請款時間只寫到旬（`roughTime`：「大約 1 月下旬」），不寫確切日期；日期一律來自後端 `EstimateBillingDays`（[client-payment-outlook](plans/2026-12-23-client-payment-outlook.md)），說明只寫一次。
 - 狀態標籤用 `ClientStatusBadge`（等您確認／您已確認），設計師頁用 `StatusBadge`（等待業主確認）。
 
 **師傅連結（`.share-page--crew`）**

@@ -1,4 +1,4 @@
-import type { ShareInstallments, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
+import type { ShareInstallments, ShareMoney, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText, transferReportedLabel } from './payments.ts'
 
@@ -19,6 +19,28 @@ function monthPart(day: number): string {
   return day <= 20 ? '中旬' : '下旬'
 }
 
+export function roughTime(isoDate: string, today: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const [thisYear, thisMonth] = today.split('-').map(Number)
+  const needsYear = year !== thisYear && (year !== thisYear + 1 || month >= thisMonth)
+  return `大約${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}`.replaceAll(' ', '\u00a0')
+}
+
+function billedAfter({ after, trade = '' }: ShareMoneyExpected): string {
+  switch (after) {
+    case 'trade_start':
+      return `${trade}進場後請款`
+    case 'trade_done':
+      return `${trade}完工後請款`
+    case 'accepted':
+      return '驗收後請款'
+    case 'quote_confirmed':
+      return '簽約後請款'
+    default:
+      return ''
+  }
+}
+
 export function expectedLabel(expected: ShareMoneyExpected | undefined, today: string): string {
   if (!expected) {
     return ''
@@ -26,35 +48,45 @@ export function expectedLabel(expected: ShareMoneyExpected | undefined, today: s
   if (expected.soon) {
     return '近期請款'
   }
-  if (expected.after === 'trade_start') {
-    return `${expected.trade ?? ''}進場後請款`
-  }
-  if (expected.after === 'trade_done') {
-    return `${expected.trade ?? ''}完工後請款`
-  }
-  if (expected.after === 'accepted') {
-    return '驗收後請款'
-  }
-  if (expected.after === 'quote_confirmed') {
-    return '簽約後請款'
-  }
+  const condition = billedAfter(expected)
   if (!expected.on) {
+    return condition
+  }
+  const time = roughTime(expected.on, today)
+  return condition ? `${condition}，${time}` : `${time}請款`
+}
+
+export const estimateNote = '「大約」的時間依目前進度估計，實際以設計師請款為準。'
+
+export function hasEstimate(lines: ShareMoneyLine[]): boolean {
+  return lines.some((line) => Boolean(line.expected?.on))
+}
+
+function nextInSection(lines: ShareMoneyLine[]): ShareMoneyLine | undefined {
+  const waiting = lines.filter((line) => line.status === 'pending' && line.amount > 0)
+  return waiting.find((line) => line.expected?.soon || line.retentionDue) ?? waiting.find((line) => !line.retention) ?? waiting[0]
+}
+
+function nextRank(line: ShareMoneyLine): string {
+  if (line.expected?.soon || line.retentionDue) {
     return ''
   }
-  const [year, month, day] = expected.on.split('-').map(Number)
-  const [thisYear, thisMonth] = today.split('-').map(Number)
-  const needsYear = year !== thisYear && month >= thisMonth
-  return `預計${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}請款`
+  return line.expected?.on || '9999-12-31'
+}
+
+export function nextToBill(money: Pick<ShareMoney, 'construction' | 'designFees'>): ShareMoneyLine | undefined {
+  const candidates = [nextInSection(money.designFees.lines), nextInSection(money.construction.lines)].filter((line) => line !== undefined)
+  return candidates.sort((a, b) => nextRank(a).localeCompare(nextRank(b)))[0]
 }
 
 export type LineState = { badge: string; label: string; detail: string }
 
-function retentionDetail(line: ShareMoneyLine): string {
+function retentionDetail(line: ShareMoneyLine, today: string): string {
   if (line.retentionDue) {
     return '保固期滿，待設計師請款'
   }
   if (line.retentionDueOn) {
-    return `保固期滿 ${fullDate(line.retentionDueOn)} 後請款`
+    return `保固期滿後請款${line.expected?.on ? `，${roughTime(line.expected.on, today)}` : ''}`
   }
   return '完工驗收後起算保固期'
 }
@@ -121,7 +153,7 @@ function baseLineState(line: ShareMoneyLine, today: string): LineState {
     case 'requested':
       return { badge: 'requested', label: '待付款', detail: deadlineText(line) }
     default:
-      return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) }
+      return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line, today) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) || '待設計師請款' }
   }
 }
 
