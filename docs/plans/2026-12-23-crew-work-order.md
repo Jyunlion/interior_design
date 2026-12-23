@@ -3,6 +3,7 @@
 - 日期：2026-12-23
 - 狀態：完成
 - 需求：#503
+- PR：[#573](https://github.com/Jyunlion/interior_design/pull/573)
 
 ## 目標
 
