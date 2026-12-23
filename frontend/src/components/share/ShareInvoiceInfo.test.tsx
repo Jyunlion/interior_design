@@ -35,7 +35,7 @@ describe('ShareInvoiceInfo', () => {
     expect(String(url)).toBe('/api/share/pay-1/invoice-info')
     expect(init?.method).toBe('PUT')
     expect(JSON.parse(String(init?.body))).toEqual({ buyerType: 'company', buyerName: '陳氏股份有限公司', taxId: '22099131', carrier: '' })
-    expect(screen.getByText('已收到發票資訊，謝謝您。')).toBeInTheDocument()
+    expect(await screen.findByText('已收到發票資訊，謝謝您。')).toBeInTheDocument()
   })
 
   it('stays folded with a summary once filled', () => {

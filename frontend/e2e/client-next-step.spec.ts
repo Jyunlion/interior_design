@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { logIn } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { answerSelections, apiCall, markSent, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, expectNoSidewaysScroll, markSent, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 
@@ -41,7 +41,7 @@ for (const width of [360, 390]) {
     clientPage.on('request', (request) => requested.push(`${request.url()} ${request.headers().referer ?? ''}`))
     const todos = clientPage.getByRole('region', { name: '待您處理' })
     const after = clientPage.getByRole('region', { name: '下一件事' })
-    const fitsScreen = async () => expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    const fitsScreen = () => expectNoSidewaysScroll(clientPage)
 
     await test.step('the list starts with a few, and the typed name travels along', async () => {
       await clientPage.goto(`/s/${progress}`)
@@ -53,7 +53,7 @@ for (const width of [360, 390]) {
       await expect(clientPage.getByLabel('您的姓名')).toHaveValue('林美華')
       await expect(clientPage.getByRole('heading', { level: 1 })).toBeFocused()
       await expect(clientPage).toHaveTitle(/選材確認單/)
-      expect(new URL(clientPage.url()).pathname).toBe(`/s/${selections}`)
+      await expect(clientPage).toHaveURL(`/s/${selections}`)
       expect(clientPage.url()).not.toContain(progress)
     })
 

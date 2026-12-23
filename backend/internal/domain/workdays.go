@@ -193,3 +193,16 @@ func (c WorkCalendar) CrewEntersOn(startsOn, endsOn string, sundayWork bool) str
 	}
 	return startsOn
 }
+
+func (c WorkCalendar) CrewLeavesOn(startsOn, endsOn string, sundayWork bool) string {
+	for _, date := range slices.Backward(datesBetween(startsOn, endsOn)) {
+		if len(c.CrewOffDaysBetween(date, date, sundayWork)) == 0 {
+			return date
+		}
+	}
+	return endsOn
+}
+
+func (c WorkCalendar) CrewWorkingDaysBetween(start, end string, sundayWork bool) int {
+	return len(datesBetween(start, end)) - len(c.CrewOffDaysBetween(start, end, sundayWork))
+}

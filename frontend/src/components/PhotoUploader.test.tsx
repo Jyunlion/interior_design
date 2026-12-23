@@ -267,8 +267,8 @@ describe('PhotoUploader when several photos finish almost together', () => {
     choosePhotos('a.jpg', 'b.jpg', 'c.jpg')
     await waitFor(() => expect(uploads.waiting()).toBe(3))
     uploads.release('a.jpg')
+    await waitFor(() => expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3'))
     await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())
-    expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3')
   })
 
   it('keeps every photo resumed from the phone', async () => {
@@ -280,11 +280,33 @@ describe('PhotoUploader when several photos finish almost together', () => {
     render(<BusyOwner uploads={uploads} persistKey="siteLog:7" />)
     await waitFor(() => expect(uploads.waiting()).toBe(3))
     uploads.release('a.jpg')
+    await waitFor(() => expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3'))
     await waitFor(() => expect(screen.queryByLabelText(/上傳中/)).not.toBeInTheDocument())
-    expect(screen.getByTestId('ids')).toHaveTextContent('1,2,3')
     await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
   })
 })
+
+function holdNextDatabaseOpen() {
+  const database = indexedDB
+  const held = {} as { result: IDBDatabase; onsuccess: () => void }
+  let waiting = true
+  vi.stubGlobal('indexedDB', {
+    open: (name: string, version: number) => {
+      if (!waiting) {
+        return database.open(name, version)
+      }
+      waiting = false
+      return held
+    },
+  })
+  return () => {
+    const opening = database.open('pendingPhotos', 1)
+    opening.onsuccess = () => {
+      held.result = opening.result
+      held.onsuccess()
+    }
+  }
+}
 
 describe('PhotoUploader with a persist key', () => {
   beforeEach(() => {
@@ -316,15 +338,28 @@ describe('PhotoUploader with a persist key', () => {
     await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
   })
 
+  it('shows a photo once when it was chosen before the photos kept earlier were read', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await savePendingPhoto('siteLog:7', 'earlier.jpg', new File(['x'], 'earlier.jpg', { type: 'image/jpeg' }))
+    const release = holdNextDatabaseOpen()
+    render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
+    choosePhoto()
+    await waitFor(() => expect(screen.getByText(/1 張照片已暫存在這支手機/)).toBeInTheDocument())
+    release()
+    expect(await screen.findByRole('button', { name: '移除照片 earlier.jpg' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '移除照片 site.jpg' })).toHaveLength(1)
+  })
+
   it('forgets a kept photo the designer removes', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
     choosePhoto()
     await waitFor(() => expect(screen.getByText(/已暫存在這支手機/)).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: '移除照片 site.jpg' }))
+    fireEvent.click(await screen.findByRole('button', { name: '移除照片 site.jpg' }))
     await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
-    expect(screen.queryByRole('figure', { name: /site\.jpg/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('figure', { name: /site\.jpg/ })).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: '復原「照片 site.jpg」' }))
     await waitFor(async () => expect((await loadPendingPhotos('siteLog:7')).map((p) => p.name)).toEqual(['site.jpg']))
     expect(await screen.findByRole('figure', { name: /site\.jpg/ })).toBeInTheDocument()

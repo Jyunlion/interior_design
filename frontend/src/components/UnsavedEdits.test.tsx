@@ -103,6 +103,7 @@ describe('UnsavedEdits', () => {
     press('傳')
     press('儲存後再傳')
     expect(await screen.findByText('「衣櫃」還沒存成，也還沒傳出去。先看看哪裡要改。')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: '回去改' })).toHaveFocus())
     press('回去改')
     expect(screen.getByLabelText('衣櫃')).toHaveFocus()
     expect(screen.getByLabelText('衣櫃')).toHaveValue('90')

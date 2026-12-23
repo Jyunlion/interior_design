@@ -2023,7 +2023,18 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit' | 'client_refund'
+export type CashFlowKind =
+  | 'receivable'
+  | 'retention'
+  | 'milestone'
+  | 'billing_ready'
+  | 'payable'
+  | 'crew_claim'
+  | 'crew_agreed'
+  | 'crew'
+  | 'material'
+  | 'deposit'
+  | 'client_refund'
 
 export type CashFlowItem = {
   on: string
@@ -2037,6 +2048,25 @@ export type CashFlowItem = {
   label: string
   amount: number
   expectedPay?: boolean
+  payAt?: 'entry' | 'finish'
+  paymentNote?: string
+}
+
+export type UndatedReason = 'not_scheduled' | 'visits_over' | 'no_arrival_day'
+
+export type UndatedOutgoing = {
+  caseId: number
+  caseName: string
+  trade: string
+  amount: number
+  reason: UndatedReason
+}
+
+export type MissingCost = {
+  caseId: number
+  caseName: string
+  trade: string
+  materialsOnly: boolean
 }
 
 export type CashFlowTotals = {
@@ -2059,7 +2089,8 @@ export type CashFlow = CashFlowTotals & {
   weeks: CashFlowWeek[]
   unscheduledCount: number
   unscheduledAmount: number
-  uncostedCrews: number
+  undatedOut: UndatedOutgoing[]
+  missingCosts: MissingCost[]
 }
 
 export type ShareMoneyLine = {

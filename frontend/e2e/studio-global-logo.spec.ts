@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 async function drawWideLogo(page: Page): Promise<Buffer> {
   const dataUrl = await page.evaluate(() => {
@@ -71,7 +71,7 @@ test('the studio logo shows on client links and their print, never on crew links
         expect(image.ratio).toBeCloseTo(5, 0)
         expect(image.right).toBeLessThan((await toggle.boundingBox())?.x ?? 0)
         expect((await toggle.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44)
-        expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
+        await expectNoSidewaysScroll(clientPage, path)
         await clientPage.emulateMedia({ media: 'print' })
         await expect(logo).toBeVisible()
         await clientPage.emulateMedia({ media: 'screen' })

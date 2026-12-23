@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
@@ -455,6 +455,7 @@ describe('CaseDetailPage', () => {
   it.each(['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch'])(
     'starts every read of the %s view together with the case, so a slow network costs one round',
     async (tab) => {
+      await Promise.all(lazyCaseTabs.map((lazy) => lazy.preload()))
       let releaseCase: () => void = () => undefined
       const caseAnswered = new Promise<void>((done) => {
         releaseCase = done
@@ -489,13 +490,12 @@ describe('CaseDetailPage', () => {
           </Routes>
         </MemoryRouter>,
       )
-      await new Promise((done) => setTimeout(done, 0))
+      await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1))
       const before = fetchMock.mock.calls.length
-      expect(before).toBeGreaterThan(1)
 
       releaseCase()
       await screen.findByRole('tab', { name: /報價/ })
-      await new Promise((done) => setTimeout(done, 50))
+      await settleEffects()
 
       const late = fetchMock.mock.calls.slice(before).map(([input]) => String(input))
       expect(late).toEqual([])

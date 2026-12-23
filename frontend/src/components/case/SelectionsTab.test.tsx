@@ -450,7 +450,8 @@ describe('SelectionsTab', () => {
       }),
     )
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    const [beside, removed] = await screen.findAllByRole('list', { name: '業主收回過的回覆' })
+    await waitFor(() => expect(screen.getAllByRole('list', { name: '業主收回過的回覆' })).toHaveLength(2))
+    const [beside, removed] = screen.getAllByRole('list', { name: '業主收回過的回覆' })
     expect(beside.closest('.group__item')).toHaveTextContent('霧面灰')
     expect(beside).toHaveTextContent('確認「亮面白」（加 NT$ 500），陳先生 於')
     expect(beside).toHaveTextContent('收回，變更單 #3 草稿已拿掉這一行')

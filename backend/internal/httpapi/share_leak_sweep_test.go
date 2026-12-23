@@ -127,7 +127,7 @@ const (
 )
 
 var commonDeniedKeys = []string{
-	"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "targetMarginPercent", "areaCheck", "margins", "margin", "uncostedCrews",
+	"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "targetMarginPercent", "areaCheck", "margins", "margin", "undatedOut", "missingCosts",
 	"expenses", "expenseTotal", "expenseId", "expenseIds", "unpaidExpenses",
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",

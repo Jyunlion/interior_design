@@ -158,3 +158,15 @@ export async function openFold(page: Page, title: string | RegExp) {
   await fold.locator('summary').first().click()
   await expect(fold).toHaveAttribute('open')
 }
+
+export async function linkText(link: Locator): Promise<string> {
+  return decodeURIComponent((await link.getAttribute('href')) ?? '')
+}
+
+export async function expectLinkText(link: Locator, text: string) {
+  await expect.poll(() => linkText(link)).toContain(text)
+}
+
+export async function expectNoSidewaysScroll(page: Page, about?: string) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), about).toBeLessThanOrEqual(0)
+}

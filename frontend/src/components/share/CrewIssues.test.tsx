@@ -72,7 +72,7 @@ describe('CrewIssues', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
     expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '水管位置跟圖不同', waiting: true, photoIds: [] } }])
-    expect(screen.getByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('已送給設計師')
   })
 

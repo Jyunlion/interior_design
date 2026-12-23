@@ -187,7 +187,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
     try {
       setSchedule(await action())
       setError('')
-      setEditing(null)
+      setEditing((current) => (current === editing ? null : current))
       setRemoved(null)
       onChanged?.()
       return true

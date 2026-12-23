@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { heldServer } from '../../test/heldServer.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 
@@ -222,6 +223,23 @@ describe('ScheduleTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '阿彬不用加入師傅通訊錄' }))
     await vi.waitFor(() => expect(screen.queryByRole('list', { name: '還沒在師傅通訊錄' })).toBeNull())
     expect(dismissedPosts).toEqual([{ name: '阿彬' }])
+  })
+
+  it('keeps a name dismissed when the earlier list answers late', async () => {
+    const visit = { id: 1, caseId: 7, trade: '水電', crewName: '阿忠', crewPhone: '', startsOn: '2026-12-20', endsOn: '2026-12-21', note: '', photoIds: [], unfinished: [] }
+    const api = heldServer({
+      'GET /cases/7/schedule': { body: [visit, { ...visit, id: 2, crewName: '阿彬' }] },
+      'GET /crew-name-dismissals': { body: ['阿彬'] },
+      'POST /crew-name-dismissals': { body: {} },
+      'GET ': { body: [] },
+    })
+    const release = api.hold('GET /crew-name-dismissals')
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '阿忠不用加入師傅通訊錄' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: '阿忠不用加入師傅通訊錄' })).toBeNull())
+    release()
+    await waitFor(() => expect(screen.queryByRole('button', { name: '阿彬不用加入師傅通訊錄' })).toBeNull())
+    expect(screen.queryByRole('button', { name: '阿忠不用加入師傅通訊錄' })).toBeNull()
   })
 
   it('warns when the crew is already booked elsewhere on those days', async () => {
