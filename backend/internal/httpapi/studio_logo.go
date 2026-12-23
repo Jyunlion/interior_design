@@ -12,9 +12,10 @@ type studioLogoResponse struct {
 }
 
 var shareKindsWithoutLogo = map[store.ShareKind]bool{
-	store.ShareCrew:  true,
-	store.SharePunch: true,
-	store.SharePeer:  true,
+	store.ShareCrew:      true,
+	store.ShareCrewPrice: true,
+	store.SharePunch:     true,
+	store.SharePeer:      true,
 }
 
 func (a *api) registerStudioLogo(mux *http.ServeMux) {

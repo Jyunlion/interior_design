@@ -20,6 +20,11 @@ import type {
   ChangeOrderInput,
   Crew,
   CrewLastPay,
+  CaseCrewPrices,
+  CrewPriceAskInput,
+  CrewPriceQuantity,
+  CrewPriceReplyInput,
+  CrewPriceSeen,
   CaseCrewAssignment,
   CoverHold,
   CrewAssignment,
@@ -100,6 +105,7 @@ import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
 import { cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
+import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
 import type { CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
@@ -1063,6 +1069,18 @@ export const designStepsApi = {
   remove: (id: number) => request<DesignSchedule>('DELETE', `/design-steps/${id}`),
   acknowledgeDates: (token: string, dates: SeenDesignDate[]) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/design-dates-seen`, designDatesSeenInput({ dates })),
+}
+
+export const crewPricesApi = {
+  list: (caseId: number) => request<CaseCrewPrices>('GET', `/cases/${caseId}/crew-prices`),
+  ask: (caseId: number, input: CrewPriceAskInput) => request<CaseCrewPrices>('POST', `/cases/${caseId}/crew-prices`, crewPriceAskInput(input)),
+  markSeen: (caseId: number, quotes: CrewPriceSeen[]) => request<CaseCrewPrices>('POST', `/cases/${caseId}/crew-prices/seen`, crewPriceSeenInput({ quotes })),
+  askMore: (requestId: number, crewContactIds: number[]) => request<CaseCrewPrices>('POST', `/crew-price-requests/${requestId}/crews`, crewPriceCrewsInput({ crewContactIds })),
+  updateQuantities: (requestId: number, lines: CrewPriceQuantity[]) => request<CaseCrewPrices>('PUT', `/crew-price-requests/${requestId}/quantities`, crewPriceQuantitiesInput({ lines })),
+  remove: (requestId: number) => request<CaseCrewPrices>('DELETE', `/crew-price-requests/${requestId}`),
+  use: (quoteId: number, revision: number, used: boolean) => request<CaseCrewPrices>('POST', `/crew-price-quotes/${quoteId}/use`, crewPriceUseInput({ revision, used })),
+  renewLink: (quoteId: number) => request<CaseCrewPrices>('POST', `/crew-price-quotes/${quoteId}/link`),
+  reply: (token: string, input: CrewPriceReplyInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-price`, crewPriceReplyInput(input)),
 }
 
 export function materialPhotoUrl(id: number): string {

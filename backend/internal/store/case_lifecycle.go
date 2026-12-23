@@ -35,6 +35,7 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)`, []any{ownerQuote, id}},
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)`, []any{ownerChangeOrder, id}},
 		{`DELETE FROM share_links WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_price_requests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM line_digests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM line_messages WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM before_after_pairs WHERE case_id = ?`, []any{id}},

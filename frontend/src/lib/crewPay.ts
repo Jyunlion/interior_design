@@ -72,7 +72,10 @@ export function lastPayHint(last: CrewLastPay | null, trade: string, byDay = fal
     return { text: `上次做${last.trade.trim()} ${what}（${where}），工種不同沒帶入`, prefill: null }
   }
   if (terms.perDay !== byDay) {
-    return { text: `上次${terms.perDay ? '' : '包工 '}${what}（${where}），算法不同沒帶入`, prefill: null }
+    return last.fromPriceQuote ? { text: `這案採用的師傅報價 ${what}，算法不同沒帶入`, prefill: null } : { text: `上次${terms.perDay ? '' : '包工 '}${what}（${where}），算法不同沒帶入`, prefill: null }
+  }
+  if (last.fromPriceQuote) {
+    return { text: `這案採用的師傅報價 ${what}（${monthDay(last.startsOn)} 報），已帶入，可以改`, prefill: last.amount }
   }
   return { text: `上次 ${what}（${where}），已帶入，可以改`, prefill: last.amount }
 }

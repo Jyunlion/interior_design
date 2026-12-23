@@ -13,6 +13,7 @@ import Money from '../components/Money.tsx'
 import QuoteBudget from '../components/QuoteBudget.tsx'
 import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
+import CrewPricePanel from '../components/CrewPricePanel.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
@@ -555,6 +556,7 @@ function QuotePage() {
           <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
         </div>
       )}
+      <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} onChange={changeItems} />
       <QuoteMargin
         drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
         discount={amounts.discount + amounts.designCredit}

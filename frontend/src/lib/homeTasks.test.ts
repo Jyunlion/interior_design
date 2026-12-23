@@ -36,6 +36,7 @@ const oneCase: Expected[] = [
   ['crewIssues', 'reply', '師傅回報現場問題 1 件', lin({ openCrewIssues: 1 })],
   ['crewRequests', 'reply', '師傅要的東西 3 項', lin({ openCrewRequests: 3 })],
   ['crewClaims', 'reply', '師傅請款待核對 1 筆', lin({ pendingCrewClaims: 1 })],
+  ['crewPrices', 'reply', '師傅報價回來了 2 份', lin({ crewPricesBack: 2, crewPricesOpenIn: 6 })],
   ['crewDone', 'reply', '師傅完工待確認 1 項', lin({ crewDoneToConfirm: 1 })],
   ['repairs', 'reply', '業主報修 1 項', lin({ openRepairs: 1 })],
   ['delayRisk', 'prepare', '林宅・可能延誤', lin({ delayRisks: [{ kind: 'finishSoon', finishOn: '2026-12-30', workdaysLeft: 6, unfinished: 2 }] })],

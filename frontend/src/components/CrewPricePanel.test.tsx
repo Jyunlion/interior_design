@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, crewPricesApi } from '../api/client.ts'
+import type { CaseCrewPrices, CrewContact, CrewPriceQuote } from '../api/types.ts'
+import type { DraftItem } from '../lib/items.ts'
+import CrewPricePanel from './CrewPricePanel.tsx'
+
+const draft: DraftItem = { key: 'a', trade: '水電', name: '插座', unit: '個', quantity: '12', unitPrice: '', brandModel: '國際牌', note: '自己看的備註', deduction: false, unitCost: '999' }
+
+function quote(id: number, crewName: string, unitPrice: number, fields: Partial<CrewPriceQuote> = {}): CrewPriceQuote {
+  const answered = unitPrice > 0
+  return {
+    id, crewContactId: id, crewName, shareToken: `token-${id}`, sentAt: null, openedAt: null, submittedAt: answered ? '2026-12-20T00:00:00Z' : null, revision: answered ? 1 : 0, unseen: answered, used: false, changedAfterUse: false, usedTotal: 0,
+    answer: answered ? { mode: 'unit', lines: [], lumpSum: 0, withMaterials: true, validUntil: '', remark: '' } : null,
+    result: answered ? { total: unitPrice * 12, unpriced: 0, outdated: false, lines: [{ lineId: 1, state: 'priced', unitPrice, amount: unitPrice * 12, pricedUnit: '個', pricedQuantityMilli: 12_000, quantityChanged: false }] } : null,
+    ...fields,
+  }
+}
+
+function prices(...quotes: CrewPriceQuote[]): CaseCrewPrices {
+  const line = { id: 1, name: '插座', spec: '', space: '', unit: '個', quantityMilli: 12_000, askedUnit: '個', askedQuantityMilli: 12_000 }
+  return { location: '台北市信義區・5樓', requests: quotes.length > 0 ? [{ id: 5, trade: '水電', location: '', note: '', lines: [line], quotes, createdAt: '2026-12-20T00:00:00Z' }] : [] }
+}
+
+const list = vi.spyOn(crewPricesApi, 'list')
+const ask = vi.spyOn(crewPricesApi, 'ask')
+const use = vi.spyOn(crewPricesApi, 'use')
+const markSeen = vi.spyOn(crewPricesApi, 'markSeen')
+const updateQuantities = vi.spyOn(crewPricesApi, 'updateQuantities')
+const contacts = vi.spyOn(api, 'listCrewContacts')
+
+const onChange = vi.fn()
+
+function Page({ items, editable }: { items: DraftItem[]; editable: boolean }) {
+  const [drafts, setDrafts] = useState(items)
+  onChange.mockImplementation(setDrafts)
+  return <CrewPricePanel caseId={7} drafts={drafts} editable={editable} onChange={onChange} />
+}
+
+function show(items = [draft], editable = true) {
+  return render(<Page items={items} editable={editable} />, { wrapper: MemoryRouter })
+}
+
+describe('CrewPricePanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    contacts.mockResolvedValue([{ id: 1, name: '阿明', trades: ['水電工程'] }, { id: 2, name: '阿木', trades: ['木作'] }] as CrewContact[])
+    markSeen.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false }), quote(2, '阿土', 400, { unseen: false })))
+  })
+
+  it('sends only what a crew needs', async () => {
+    list.mockResolvedValue(prices())
+    ask.mockResolvedValue(prices(quote(1, '阿明', 0)))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '向師傅詢價' }))
+    fireEvent.click(await screen.findByLabelText(/阿明/))
+    fireEvent.click(screen.getByRole('button', { name: '沒電梯' }))
+    fireEvent.click(screen.getByRole('button', { name: '產生 1 個連結' }))
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(7, {
+      trade: '水電', location: '台北市信義區・5樓・沒電梯', note: '', crewContactIds: [1],
+      lines: [{ name: '插座', spec: '國際牌', space: '', unit: '個', quantityMilli: 12_000 }],
+    }))
+    fireEvent.click(await screen.findByRole('button', { name: '傳給師傅：阿明' }))
+    expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('/s/token-1')
+  })
+
+  it('compares, puts the chosen price into the cost and undoes it', async () => {
+    list.mockResolvedValue(prices(quote(1, '阿明', 450), quote(2, '阿土', 400)))
+    use.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false, used: true }), quote(2, '阿土', 400, { unseen: false })))
+    show()
+    fireEvent.click(await screen.findByText('師傅報價'))
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1))
+    const rows = within(screen.getByRole('region', { name: '水電詢價' })).getAllByRole('listitem').filter((row) => row.classList.contains('crew-price-quote'))
+    expect(rows[0]).toHaveTextContent(/阿土最低/)
+    fireEvent.click(screen.getByRole('button', { name: '帶入成本：阿明' }))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ ...draft, unitCost: '450' }]))
+    expect(use).toHaveBeenCalledWith(1, 1, true)
+    fireEvent.click(await screen.findByRole('button', { name: '復原' }))
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([draft]))
+    expect(use).toHaveBeenLastCalledWith(1, 1, false)
+  })
+
+  it('changes no cost when the crew has just changed the price', async () => {
+    list.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false })))
+    use.mockRejectedValue(new ApiError(409, 'content_changed', '師傅剛改了報價，請看過新的價錢再帶入'))
+    show()
+    fireEvent.click(await screen.findByText('師傅報價'))
+    fireEvent.click(screen.getByRole('button', { name: '帶入成本：阿明' }))
+    expect(await screen.findByText('師傅剛改了報價，請看過新的價錢再帶入')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('offers to update the quantity the crew sees', async () => {
+    list.mockResolvedValue(prices(quote(1, '阿明', 0)))
+    updateQuantities.mockResolvedValue(prices(quote(1, '阿明', 0)))
+    show([{ ...draft, quantity: '15' }])
+    fireEvent.click(await screen.findByText('師傅報價'))
+    expect(screen.getByText(/插座 12 個 → 15 個/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '更新師傅看到的數量' }))
+    await waitFor(() => expect(updateQuantities).toHaveBeenCalledWith(5, [{ id: 1, unit: '個', quantityMilli: 15_000 }]))
+  })
+
+  it('only shows prices once the quote is sent', async () => {
+    list.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false })))
+    show([draft], false)
+    fireEvent.click(await screen.findByText('師傅報價'))
+    expect(screen.queryByRole('button', { name: /帶入成本/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /再問/ })).toBeNull()
+  })
+})

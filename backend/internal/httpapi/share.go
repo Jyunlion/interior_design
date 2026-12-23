@@ -139,6 +139,7 @@ type shareView struct {
 	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
 	Outlets         *store.ClientOutlets  `json:"outlets,omitempty"`
 	Cabinets        *store.ClientCabinets `json:"cabinets,omitempty"`
+	CrewPrice       *store.CrewPriceSheet `json:"crewPrice,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -516,6 +517,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.SharePeer:
 		view.Peer, err = a.buildPeerView(ctx, link.CaseID)
 		return view, err
+	case store.ShareCrewPrice:
+		sheet, err := a.store.CrewPriceSheet(ctx, link.TargetID)
+		view.Case, view.CrewPrice, view.Fingerprint = shareCase{}, &sheet, sheet.Fingerprint
+		return view, err
 	case store.ShareDrawingApproval:
 		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)
 		return view, err
@@ -719,6 +724,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CabinetsToReview = 0
 	summary.CabinetRemindsDue = 0
 	summary.SizesToReview = 0
+	summary.CrewPricesBack = 0
+	summary.CrewPricesOpenIn = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0

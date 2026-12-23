@@ -48,6 +48,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.SharePunch:           {title: "驗收缺失改善", description: "打開查看需要改善的項目，完成後拍照回報。"},
 	store.SharePeer:            {title: "案件資料", description: "打開查看案件資料，僅供閱讀。"},
 	store.ShareCrewStatement:   {title: "師傅對帳單", description: "打開核對工錢與請款紀錄。"},
+	store.ShareCrewPrice:       {title: "請師傅報價", description: "打開填上你的價錢，可以先存、之後再送。"},
 	store.ShareCrewSchedule:    {title: "我的行程", description: "打開查看接下來的進場行程，確認能不能到。"},
 	store.ShareDrawingApproval: {title: "圖面確認", description: "打開查看圖面，確認後線上簽名。"},
 	store.ShareHandover:        {title: "交屋點交清單", description: "打開逐項點收，完成後線上簽名。"},
