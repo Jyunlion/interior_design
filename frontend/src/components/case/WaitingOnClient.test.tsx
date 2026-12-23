@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo, CaseSummary } from '../../api/types.ts'
@@ -60,8 +60,10 @@ describe('WaitingOnClient', () => {
     render(<WaitingOnClient caseData={{ ...caseData, summary: { ...caseData.summary, clientTodos: 6, outdatedCreditQuotes: [12] } }} onAlerts={onAlerts} />, { wrapper: MemoryRouter })
     const heading = await screen.findByRole('heading', { name: '等業主處理 5 另有 1 件連結還沒傳' })
     expect(heading.querySelector('.badge')).toHaveTextContent(String(clientTodosWaiting({ clientTodos: 6, outdatedCreditQuotes: [12] } as CaseSummary)))
-    const alerts = combineLines(onAlerts.mock.lastCall?.[1] ?? [], todayInTaipei())
-    expect(alerts.map(({ title }: CaseAlert) => title)).toContain('等業主處理 5 件')
+    await waitFor(() => {
+      const alerts = combineLines(onAlerts.mock.lastCall?.[1] ?? [], todayInTaipei())
+      expect(alerts.map(({ title }: CaseAlert) => title)).toContain('等業主處理 5 件')
+    })
     await settleEffects()
   })
 
