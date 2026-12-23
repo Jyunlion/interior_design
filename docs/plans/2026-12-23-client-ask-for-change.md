@@ -2,6 +2,7 @@
 
 - 日期：2026-12-23
 - 狀態：完成
+- PR：[#568](https://github.com/Jyunlion/interior_design/pull/568)
 - 需求：#498（使用者測試，業主端，66 歲、字放大）；接 [cabinet-list](2026-12-23-cabinet-list.md)、[unsent-list-edits](2026-12-22-unsent-list-edits.md)、[client-next-step](2026-12-22-client-next-step.md)、[outlets-to-quote](2026-12-22-outlets-to-quote.md)
 
 ## 目標
