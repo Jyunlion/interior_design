@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, markSent, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type OutletList = { outlets: { id: number; purpose: string; kind: string }[] }
 
@@ -144,6 +144,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await expect(crewPage.getByText('開關插座')).toHaveCount(0)
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}`)
+    await openFold(clientPage, '設計、報價與變更紀錄')
     await clientPage.getByRole('link', { name: /開關插座表 第 2 版/ }).click()
     await expect(clientPage.getByRole('heading', { name: '開關插座表（第 2 版）' })).toBeVisible()
   })

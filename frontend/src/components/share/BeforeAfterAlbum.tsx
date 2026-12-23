@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareBeforeAfterPair } from '../../api/types.ts'
+import ShareFold from './ShareFold.tsx'
 
 type View = 'before' | 'both' | 'after'
 type Shot = { url: string; label: string }
@@ -95,14 +96,13 @@ function BeforeAfterAlbum({ token, pairs }: { token: string; pairs: ShareBeforeA
     return null
   }
   return (
-    <section className="stack" aria-labelledby="before-after-album-heading">
-      <h2 id="before-after-album-heading">完工前後對照</h2>
+    <ShareFold id="before-after-album-heading" title="完工前後對照" meta={`${pairs.length} 處`}>
       <ul className="group">
         {pairs.map((pair) => (
           <PairCard key={pair.id} token={token} pair={pair} />
         ))}
       </ul>
-    </section>
+    </ShareFold>
   )
 }
 

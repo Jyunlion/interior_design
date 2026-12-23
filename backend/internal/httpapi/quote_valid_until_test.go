@@ -67,8 +67,8 @@ func TestQuoteValidUntilBlocksLateSigning(t *testing.T) {
 	if failure.Message != "報價已過期，請聯絡設計師更新" {
 		t.Fatalf("expired confirm message = %q", failure.Message)
 	}
-	if todos := tc.caseProgressTodos(caseID); len(todos) != 0 {
-		t.Fatalf("progress link must not ask to sign an expired quote: %+v", todos)
+	if todos := tc.caseProgressTodos(caseID); len(todos) != 1 || todos[0].Kind != todoQuote || !todos[0].Overdue || todos[0].DueOn != "2026-12-31" || todos[0].Token != quote.ShareToken {
+		t.Fatalf("progress link must keep the pending quote and mark it as past its date: %+v", todos)
 	}
 	todos := tc.designerTodos(caseID)
 	if len(todos) != 1 || todos[0].Kind != todoQuote || !todos[0].Overdue || todos[0].DueOn != "2026-12-31" {
@@ -138,5 +138,20 @@ func TestWithdrawnQuoteRestartsValidity(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
 	if quote.ValidUntil != "2027-01-10" {
 		t.Fatalf("resent validity = %q, want 2027-01-10", quote.ValidUntil)
+	}
+}
+
+func TestAcceptedCaseDropsAnExpiredQuoteFromTheProgressLink(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID, _ := tc.sentQuote("驗收後的舊報價")
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	*tc.clock = time.Date(2027, 1, 5, 1, 0, 0, 0, time.UTC)
+	tc.login()
+	if todos := tc.caseProgressTodos(caseID); len(todos) != 1 || todos[0].Kind == todoQuote {
+		t.Fatalf("an accepted case must not ask about an expired quote: %+v", todos)
 	}
 }

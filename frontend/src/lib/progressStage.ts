@@ -9,6 +9,10 @@ function dayRange(item: ProgressStageItem): string {
   return item.startsOn === item.endsOn ? monthDay(item.startsOn) : `${monthDay(item.startsOn)}–${monthDay(item.endsOn)}`
 }
 
+function checkingTrades(stage: ProgressStage): string {
+  return (stage.checking ?? []).join('、')
+}
+
 function currentLine(current: ProgressStageItem[]): string {
   if (current.length === 0) {
     return '目前：今天沒有工班進場'
@@ -45,7 +49,12 @@ export function stageNextLine(stage: ProgressStage): string {
 }
 
 export function stagePercentLine(stage: ProgressStage): string {
-  return stage.phase === 'working' ? `約完成 ${stage.percent}%` : ''
+  return stage.phase === 'working' && stage.percent ? `約完成 ${stage.percent}%` : ''
+}
+
+export function stageCheckingLine(stage: ProgressStage): string {
+  const trades = checkingTrades(stage)
+  return stage.phase === 'working' && trades ? `${trades}已回報完工，設計師確認後才算完成` : ''
 }
 
 function shortCurrent(current: ProgressStageItem[]): string {
@@ -60,6 +69,11 @@ export function stageSummaryLine(stage: ProgressStage): string {
   if (stage.next.length > 0) {
     parts.push(`下一步：${stage.next.map((item) => item.trade).join('、')} ${monthDay(stage.next[0].startsOn)}`)
   }
-  parts.push(`約 ${stage.percent}%`)
+  if (checkingTrades(stage)) {
+    parts.push(`${checkingTrades(stage)}已回報完工、待確認`)
+  }
+  if (stage.percent) {
+    parts.push(`約 ${stage.percent}%`)
+  }
   return parts.join('・')
 }

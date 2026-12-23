@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { SignerNameContext } from '../../lib/signerName.ts'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 
 const noop = () => undefined
@@ -29,6 +30,8 @@ describe('OnsiteAppointments', () => {
     )
     const section = screen.getByRole('region', { name: '需要您到場' })
     expect(within(section).queryByText('已過的丈量')).toBeNull()
+    expect(within(section).queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(within(section).getAllByRole('link', { name: '還沒回覆，到「待您處理」回覆' })).toHaveLength(2)
     expect(within(section).getByText('今天')).toBeTruthy()
     expect(within(section).getByText('地點：案場')).toBeTruthy()
     expect(within(section).getByText('地點：冠軍建材')).toBeTruthy()
@@ -75,7 +78,7 @@ describe('OnsiteAppointments', () => {
       }),
     )
     const onUpdated = vi.fn()
-    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材' })]} />)
+    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材', agreed: true })]} />)
 
     fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
     const form = screen.getByRole('form', { name: '想改時間：選材' })
@@ -105,7 +108,11 @@ describe('OnsiteAppointments', () => {
         return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
-    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />)
+    render(
+      <SignerNameContext.Provider value={{ initial: '王太太', remember: noop }}>
+        <OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />
+      </SignerNameContext.Provider>,
+    )
     expect(screen.getByRole('status').textContent).toContain('已請求改到')
     expect(screen.getByText('「週末方便」')).toBeTruthy()
     expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()

@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('designer plans the design steps, the client follows them until construction starts', async ({ page, browser }) => {
   const caseName = `E2E 林宅時程 ${uniqueSuffix()}`
@@ -44,7 +44,7 @@ test('designer plans the design steps, the client follows them until constructio
   const card = clientPage.getByRole('region', { name: '設計進度' })
   await expect(card).toContainText('目前：平面配置')
   await expect(card).not.toContainText('原訂')
-  await expect(card.getByRole('link', { name: '需要您：看設計提案、選方案' })).toBeVisible()
+  await expect(clientPage.getByRole('region', { name: /待您處理/ }).getByRole('link', { name: /看設計提案、選方案/ })).toBeVisible()
   await expect(clientPage.getByText('尚無日誌。')).toBeHidden()
 
   await test.step('moving one step shifts the later ones and the client sees the change', async () => {
@@ -53,6 +53,7 @@ test('designer plans the design steps, the client follows them until constructio
     await page.getByRole('button', { name: '儲存，後面 3 步一起順延' }).click()
     await expect(page.getByRole('button', { name: /^報價與簽約.*原訂/ })).toBeVisible()
     await clientPage.reload()
+    await openFold(clientPage, '設計進度')
     await expect(card.getByRole('listitem').filter({ hasText: '平面配置預計' })).toContainText('原訂')
     await accessibilityChecker(clientPage).check('業主設計進度')
   })
@@ -108,7 +109,7 @@ test('the client sees construction progress instead once a signed case has start
   await page.getByRole('button', { name: '不需要' }).click()
   await expect(page.getByRole('button', { name: '恢復施工圖' })).toBeVisible()
   await clientPage.reload()
-  await expect(remaining).toBeVisible()
+  await openFold(clientPage, '還在進行的設計')
   await expect(remaining).not.toContainText('施工圖')
   await client.close()
 })

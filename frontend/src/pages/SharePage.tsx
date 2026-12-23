@@ -31,6 +31,7 @@ import PunchView from '../components/share/PunchView.tsx'
 import PeerView from '../components/share/PeerView.tsx'
 import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
+import { openAllFolds } from '../lib/openFold.ts'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext } from '../lib/sharedPage.ts'
@@ -66,9 +67,7 @@ function kindLabel(view: ShareView): string {
 }
 
 function printWithFoldsOpen() {
-  document.querySelectorAll('details').forEach((details) => {
-    details.open = true
-  })
+  openAllFolds()
   window.print()
 }
 

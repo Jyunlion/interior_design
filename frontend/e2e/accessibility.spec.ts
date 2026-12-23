@@ -141,6 +141,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')
     await openShared('進度分享頁', progressToken)
+    await clientPage.locator('details').evaluateAll((folds) => folds.forEach((fold) => fold.setAttribute('open', '')))
+    await shared.check('進度分享頁全部展開')
     await openShared('師傅進場', crewToken)
     await clientPage.getByRole('button', { name: /回報完工/ }).click()
     await shared.check('師傅進場的完工回報')

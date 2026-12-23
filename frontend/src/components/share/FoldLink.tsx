@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { openFold } from './openFold.ts'
+import { openFold } from '../../lib/openFold.ts'
 
 function FoldLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
   return (

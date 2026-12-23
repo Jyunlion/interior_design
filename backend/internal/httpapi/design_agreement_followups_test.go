@@ -114,8 +114,8 @@ func TestDesignAgreementValidUntilFollowsTheQuoteRules(t *testing.T) {
 	if !designerTodo().Overdue || remindsDue() != 1 {
 		t.Fatal("an expired agreement must be overdue and due for a reminder")
 	}
-	if todos := tc.caseProgressTodos(caseID); len(todos) != 0 {
-		t.Fatalf("client still sees the expired agreement: %+v", todos)
+	if todos := tc.caseProgressTodos(caseID); len(todos) != 1 || todos[0].Kind != todoDesignAgreement || !todos[0].Overdue {
+		t.Fatalf("client must see the expired agreement marked as past its date: %+v", todos)
 	}
 	if view := client.shareView(sent.ShareToken).DesignAgreement; !view.Expired {
 		t.Fatalf("expired client view = %+v", view)

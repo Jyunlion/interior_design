@@ -34,14 +34,14 @@ describe('progress stage lines', () => {
   })
 
   it('covers before start, finished and accepted', () => {
-    const base = { current: [], next: [], percent: 0 }
+    const base = { current: [], next: [] }
     expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2027-01-05' })).toBe('尚未開工，預計 1/5 開工')
     expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2027-01-05', firstEntryOn: '2027-01-05' })).toBe('尚未開工，預計 1/5 開工')
     expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2026-12-15', firstEntryOn: '2026-12-23' })).toBe('尚未開工，預計 12/15 開工・第一個工班 12/23 進場')
     expect(stageHeadline({ ...base, phase: 'not_started', firstEntryOn: '2026-12-23' })).toBe('尚未開工，第一個工班 12/23 進場')
-    expect(stageHeadline({ ...base, phase: 'finished', percent: 100 })).toBe('已完工，等待驗收')
-    expect(stageHeadline({ ...base, phase: 'accepted', percent: 100 })).toBe('已驗收')
-    expect(stagePercentLine({ ...base, phase: 'finished', percent: 100 })).toBe('')
+    expect(stageHeadline({ ...base, phase: 'finished' })).toBe('已完工，等待驗收')
+    expect(stageHeadline({ ...base, phase: 'accepted' })).toBe('已驗收')
+    expect(stagePercentLine({ ...base, phase: 'finished' })).toBe('')
   })
 })
 
@@ -61,7 +61,13 @@ describe('stageSummaryLine', () => {
   })
 
   it('uses the headline outside the working phase', () => {
-    expect(stageSummaryLine({ phase: 'not_started', startsOn: '2027-01-05', current: [], next: [], percent: 0 })).toBe('尚未開工，預計 1/5 開工')
-    expect(stageSummaryLine({ phase: 'finished', current: [], next: [], percent: 100 })).toBe('已完工，等待驗收')
+    expect(stageSummaryLine({ phase: 'not_started', startsOn: '2027-01-05', current: [], next: [] })).toBe('尚未開工，預計 1/5 開工')
+    expect(stageSummaryLine({ phase: 'finished', current: [], next: [] })).toBe('已完工，等待驗收')
+  })
+
+  it('names trades waiting for the designer and leaves out a missing or zero percentage', () => {
+    expect(stageSummaryLine({ ...working, checking: ['拆除'], percent: undefined })).toBe('目前：水電進行中・下一步：泥作 12/19・拆除已回報完工、待確認')
+    expect(stageSummaryLine({ ...working, percent: 0 })).toBe('目前：水電進行中・下一步：泥作 12/19')
+    expect(stagePercentLine({ ...working, percent: 0 })).toBe('')
   })
 })

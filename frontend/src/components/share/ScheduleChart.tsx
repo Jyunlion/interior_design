@@ -1,5 +1,6 @@
 import { scheduleChart, type ScheduleItem } from '../../lib/scheduleChart.ts'
-import { formatDay } from '../../lib/schedule.ts'
+import { formatDay, formatDayRange } from '../../lib/schedule.ts'
+import ShareFold from './ShareFold.tsx'
 
 function ScheduleChart({ items, today }: { items: ScheduleItem[]; today: string }) {
   const chart = scheduleChart(items, today)
@@ -7,8 +8,7 @@ function ScheduleChart({ items, today }: { items: ScheduleItem[]; today: string 
     return null
   }
   return (
-    <>
-      <h2>工程進度</h2>
+    <ShareFold id="schedule-chart-title" title="工程進度" meta={formatDayRange(chart.from, chart.to)}>
       <div className="gantt">
         <ul className="gantt__rows">
           {chart.rows.map((row) => (
@@ -29,7 +29,7 @@ function ScheduleChart({ items, today }: { items: ScheduleItem[]; today: string 
           <span>{formatDay(chart.to)}</span>
         </div>
       </div>
-    </>
+    </ShareFold>
   )
 }
 

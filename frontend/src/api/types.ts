@@ -2540,7 +2540,8 @@ export type ProgressStage = {
   firstEntryOn?: string
   current: ProgressStageItem[]
   next: ProgressStageItem[]
-  percent: number
+  checking?: string[]
+  percent?: number
 }
 
 export type ReportAcceptedCase = {

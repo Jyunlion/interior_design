@@ -1,6 +1,6 @@
 import { maxSignerNameLength, type SignerField } from '../../lib/signerName.ts'
 
-function SignerNameField({ field }: { field: SignerField }) {
+function SignerNameField({ field, id }: { field: SignerField; id?: string }) {
   if (field.shared) {
     return null
   }
@@ -17,7 +17,7 @@ function SignerNameField({ field }: { field: SignerField }) {
   return (
     <label className="field">
       <span>您的姓名</span>
-      <input className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
+      <input id={id} className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
     </label>
   )
 }

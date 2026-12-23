@@ -19,8 +19,14 @@ describe('StageCard', () => {
   })
 
   it('shows only the headline once construction is finished', () => {
-    render(<StageCard stage={{ phase: 'finished', current: [], next: [], percent: 100 }} />)
+    render(<StageCard stage={{ phase: 'finished', current: [], next: [] }} />)
     expect(screen.getByRole('region', { name: '工程階段' })).toHaveTextContent(/^已完工，等待驗收$/)
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('shows no percentage without one and says which trade waits for the designer', () => {
+    render(<StageCard stage={{ phase: 'working', current: [], next: [], checking: ['拆除', '水電'] }} />)
+    expect(screen.getByRole('region', { name: '工程階段' })).toHaveTextContent('目前：今天沒有工班進場拆除、水電已回報完工，設計師確認後才算完成')
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
