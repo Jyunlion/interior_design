@@ -137,6 +137,12 @@ function materialText(gap: ReadinessGap, startsOn: string, today: string): strin
   return gap.dueOn > startsOn ? `${item} ${formatDay(gap.dueOn)}才到` : `${item}預計 ${formatDay(gap.dueOn)}到，還沒到`
 }
 
+const listNames = { needs: '需求清單', outlets: '開關插座表', cabinets: '櫃體表' }
+
+function reviewText(name: string, { count = 0 }: ReadinessGap): string {
+  return `業主在${name}補充或寫了備註，${count} 項還沒看過`
+}
+
 function listGapText(name: string, { edited, sent }: ReadinessGap): string {
   if (edited) {
     return `${name}有修改還沒傳給業主確認`
@@ -156,9 +162,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'drawing':
       return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
     case 'outlets':
-      return listGapText('開關插座表', gap)
+      return listGapText(listNames.outlets, gap)
     case 'cabinets':
-      return listGapText('櫃體表', gap)
+      return listGapText(listNames.cabinets, gap)
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':
@@ -171,5 +177,23 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return `圖面更新，師傅還沒按「我看過新版」：${nameList(names)}`
     case 'crew':
       return gap.sent ? '師傅還沒確認進場' : '還沒請師傅確認進場'
+    case 'quote':
+      return gap.sent ? `業主還沒確認${names[0]}` : `${names[0]}還沒傳給業主確認`
+    case 'change_order':
+      return gap.sent ? `業主還沒簽變更單 ${names[0]}` : `變更單 ${names[0]} 還沒傳給業主簽`
+    case 'needs':
+      return listGapText(listNames.needs, gap)
+    case 'needs_review':
+      return reviewText(listNames.needs, gap)
+    case 'outlets_review':
+      return reviewText(listNames.outlets, gap)
+    case 'cabinets_review':
+      return reviewText(listNames.cabinets, gap)
+    case 'sizes':
+      return `業主還沒填 ${names.length} 項家電家具尺寸：${nameList(names)}`
+    case 'sizes_changed':
+      return `業主改了已用在圖上的尺寸：${nameList(names)}`
+    case 'selection_price':
+      return `${names.length} 項選材有價差，還沒做成變更單：${nameList(names)}`
   }
 }

@@ -13,7 +13,7 @@ import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { spaceChoices } from '../lib/clientList.ts'
-import { listEntry } from '../lib/listEntry.ts'
+import { listBackPath } from '../lib/listEntry.ts'
 import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
 import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, requestedKind } from '../lib/outlets.ts'
 import '../styles/outlets.css'
@@ -26,7 +26,7 @@ async function outletsOf(caseId: number): Promise<OutletInput[]> {
 function OutletsPage() {
   const caseId = Number(useParams().caseId)
   const [listed, setListed] = useState<OutletList | null>(null)
-  const from = listEntry(useSearchParams()[0].get('from'))
+  const [params] = useSearchParams()
   const crewNews = useListCrews(caseId, 'outlets', listed)
   const [waiting, ...others] = crewNews.crews
   const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
@@ -36,7 +36,7 @@ function OutletsPage() {
     <ClientListPage<OutletLine, Outlet, OutletList>
       kind="outlets"
       name="開關插座表"
-      backTo={(id) => `/cases/${id}?tab=${from}`}
+      backTo={(id) => listBackPath(params, id)}
       calls={outletsApi}
       empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
       itemsOf={(list) => list.outlets}

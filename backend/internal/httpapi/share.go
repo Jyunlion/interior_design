@@ -278,6 +278,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/closing", a.getShareClosing)
+	mux.HandleFunc("GET /api/share/{token}/final", a.getShareFinalDesign)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.getShareProgressSignature)
 }

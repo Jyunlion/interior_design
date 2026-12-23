@@ -17,7 +17,6 @@ import (
 const (
 	sharePreviewImage   = "share-preview.png"
 	sharePreviewTimeout = 2 * time.Second
-	closingPageSuffix   = "/closing"
 )
 
 type shareMeta struct {
@@ -29,7 +28,10 @@ type shareMetaLookup func(ctx context.Context, sharePath string) shareMeta
 
 var unknownShareMeta = shareMeta{title: "室內設計文件", description: "打開連結查看內容。"}
 
-var closingPageMeta = shareMeta{title: "結案資料", description: "打開查看保固、保養須知與完工資料，可以列印或存成 PDF。"}
+var progressPageMeta = map[string]shareMeta{
+	"/closing": {title: "結案資料", description: "打開查看保固、保養須知與完工資料，可以列印或存成 PDF。"},
+	"/final":   {title: "定案內容", description: "打開查看每個空間確認過的選材、櫃體、插座與尺寸，可以列印或存成 PDF。"},
+}
 
 var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareQuote:           {title: "報價單", description: "打開查看報價內容，有疑問可以先提問，確認後線上簽名。"},
@@ -58,7 +60,10 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 }
 
 func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
-	token, closing := strings.CutSuffix(strings.TrimSuffix(sharePath, "/"), closingPageSuffix)
+	token, page := strings.TrimSuffix(sharePath, "/"), ""
+	if slash := strings.LastIndex(token, "/"); slash >= 0 {
+		token, page = token[:slash], token[slash:]
+	}
 	ctx, cancel := context.WithTimeout(ctx, sharePreviewTimeout)
 	defer cancel()
 	preview, err := a.store.SharePreview(ctx, token)
@@ -69,8 +74,9 @@ func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
 		return unknownShareMeta
 	}
 	meta, ok := shareMetaByKind[preview.Kind]
-	if closing {
-		meta, ok = closingPageMeta, preview.Kind == store.ShareProgress
+	if page != "" {
+		meta, ok = progressPageMeta[page]
+		ok = ok && preview.Kind == store.ShareProgress
 	}
 	if !ok {
 		return unknownShareMeta

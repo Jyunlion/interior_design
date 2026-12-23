@@ -72,10 +72,12 @@ func TestSharePreviewNamesOnlyTheDocumentAndStudio(t *testing.T) {
 			}
 		}
 	}
-	closing := closingPageMeta
-	closing.title += "｜林設計"
-	wantMeta(t, fetchStatic(t, site, "/s/"+seed.links[store.ShareProgress]+"/closing", "").Body.String(), closing)
-	wantMeta(t, fetchStatic(t, site, "/s/"+seed.links[store.ShareQuote]+"/closing", "").Body.String(), unknownShareMeta)
+	for page, meta := range progressPageMeta {
+		meta.title += "｜林設計"
+		wantMeta(t, fetchStatic(t, site, "/s/"+seed.links[store.ShareProgress]+page, "").Body.String(), meta)
+		wantMeta(t, fetchStatic(t, site, "/s/"+seed.links[store.ShareQuote]+page, "").Body.String(), unknownShareMeta)
+	}
+	wantMeta(t, fetchStatic(t, site, "/s/"+seed.links[store.ShareProgress]+"/other", "").Body.String(), unknownShareMeta)
 }
 
 func TestSharePreviewEscapesStudioName(t *testing.T) {
