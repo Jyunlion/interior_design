@@ -11,7 +11,7 @@
 
 ## 做法
 - 沿用原本的測試，加上 `@iphone` 標記，不複製。`E2E_BROWSER=webkit` 時只跑有標記的測試，套用 iPhone 15 的裝置設定，畫面維持 390×844。
-- CI 的 `e2e-browser` 用 matrix 平行跑 Chromium 與 WebKit，各自有資料庫與瀏覽器快取（key 含 Playwright 版本與瀏覽器）。`e2e` 改成彙總，兩個都過才算過，所以合併規則和 Dependabot 自動合併都不用改名稱。`repocheck` 會檢查 `e2e-*` 有沒有漏接。
+- CI 用 matrix 平行跑 Chromium 與 WebKit，各自有資料庫（後來再分份，見 [PR 檢查加速](2026-12-23-faster-pr-checks.md)）。`e2e` 改成彙總，全部都過才算過，所以合併規則和 Dependabot 自動合併都不用改名稱。`repocheck` 會檢查 `e2e-*` 有沒有漏接。
 
 | 流程 | 測試 |
 |------|------|

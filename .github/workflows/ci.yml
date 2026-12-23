@@ -20,6 +20,11 @@ permissions:
 jobs:
   backend-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [api-1, api-2, other-packages]
     services:
       postgres:
         image: postgres:17-alpine
@@ -49,7 +54,17 @@ jobs:
           cache-dependency-path: |
             backend/go.mod
             backend/go.sum
-      - run: go test -count=1 ./...
+      - name: go test
+        env:
+          PART: ${{ matrix.part }}
+          FIRST_HALF: '^Test[A-D]'
+        run: |
+          case "$PART" in
+            api-1) go test -count=1 -run "$FIRST_HALF" ./internal/httpapi ;;
+            api-2) go test -count=1 -skip "$FIRST_HALF" ./internal/httpapi ;;
+            other-packages) go list ./... | grep -v '/internal/httpapi$' | xargs go test -count=1 ;;
+            *) exit 1 ;;
+          esac
 
   backend-lint:
     runs-on: ubuntu-latest
@@ -72,7 +87,7 @@ jobs:
       - run: go build -o bin/server ./cmd/server
 
   backend:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [backend-test, backend-lint]
     runs-on: ubuntu-latest
     steps:
@@ -106,14 +121,26 @@ jobs:
       - run: npm run build
       - run: npm run size
 
-  e2e-browser:
+  e2e-test:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - part: main-1
+            browser: chromium
+            args: --project=main --shard=1/2
+          - part: main-2
+            browser: chromium
+            args: --project=main --shard=2/2
+          - part: studio-global
+            browser: chromium
+            args: --project=studio-global --no-deps
+          - part: webkit
+            browser: webkit
+            args: --project=webkit
     services:
       postgres:
         image: postgres:17-alpine
@@ -123,10 +150,11 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1"
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
     env:
       E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/e2e?sslmode=disable
       E2E_BROWSER: ${{ matrix.browser }}
@@ -147,22 +175,17 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - id: playwright
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
-      - id: browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps "$E2E_BROWSER"
-      - if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps "$E2E_BROWSER"
-      - run: npm run e2e
+      - run: npx playwright install --with-deps --only-shell "$E2E_BROWSER"
+      - name: npm run e2e
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          read -ra args <<< "$ARGS"
+          npm run e2e -- "${args[@]}"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.part }}
           path: |
             frontend/playwright-report
             frontend/test-results
@@ -170,11 +193,11 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    if: always() && github.event_name != 'push'
-    needs: [e2e-browser]
+    if: ${{ !cancelled() && github.event_name != 'push' }}
+    needs: [e2e-test]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every browser to pass
+      - name: Require every e2e part to pass
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |

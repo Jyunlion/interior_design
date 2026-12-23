@@ -61,7 +61,7 @@ func TestCIBackendJobReadsGoVersionFromGoMod(t *testing.T) {
 func TestRequiredChecksCoverEveryPartialJob(t *testing.T) {
 	ci := readRepoFile(t, ".github/workflows/ci.yml")
 	for _, check := range []string{"backend", "e2e"} {
-		needs := capture(t, "ci.yml", ci, `(?m)^  `+check+`:\n    if: always\(\).*\n    needs: \[([^\]]+)\]$`)
+		needs := capture(t, "ci.yml", ci, `(?m)^  `+check+`:\n    if: \$\{\{ !cancelled\(\).*\}\}\n    needs: \[([^\]]+)\]$`)
 		covered := strings.Split(needs, ", ")
 		parts := regexp.MustCompile(`(?m)^  (`+check+`-[a-z0-9-]+):$`).FindAllStringSubmatch(ci, -1)
 		if len(parts) == 0 {
@@ -71,6 +71,20 @@ func TestRequiredChecksCoverEveryPartialJob(t *testing.T) {
 			if !slices.Contains(covered, part[1]) {
 				t.Errorf("ci.yml job %s is missing from the needs of the required check %s", part[1], check)
 			}
+		}
+	}
+}
+
+func TestCIRunsEveryPlaywrightProject(t *testing.T) {
+	ci := readRepoFile(t, ".github/workflows/ci.yml")
+	config := readRepoFile(t, "frontend/playwright.config.ts")
+	projects := regexp.MustCompile(`\{ name: '([a-z-]+)'`).FindAllStringSubmatch(config, -1)
+	if len(projects) == 0 {
+		t.Fatal("no Playwright projects found in playwright.config.ts")
+	}
+	for _, project := range projects {
+		if !regexp.MustCompile(`(?m)^\s*args: --project=` + project[1] + `( |$)`).MatchString(ci) {
+			t.Errorf("no e2e-test part in ci.yml runs the Playwright project %s", project[1])
 		}
 	}
 }
