@@ -66,10 +66,6 @@
 - 新版會在 `asked` 記住它回應的那次「內容不對」與當時的內容；施工項目的 `extraPay`（`open`／`none`）由 `MarkExtraPay` 依 `workOrderExtras` 標上。
 - 變更單項目用 `change_order:<id>:<position>` 對應，和師傅施工項目的 key 相同。
 
-## 驗證方式
-
-`work_order_test.go`、`crew_work_orders_test.go`、`share_leak_sweep_test.go`、`share_text_limits_test.go`、`backup_restore_test.go`、`workOrders.test.ts`、`CrewWorkOrders.test.tsx`、`CrewViewWorkOrder.test.tsx`、`ScheduleWorkOrder.test.tsx`、`e2e/crew-work-order.spec.ts`，並加入放大字檢查。
-
 ## 風險
 
 - 師傅確認過的追加不能取消，只能改金額或再加一筆減作。

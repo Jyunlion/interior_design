@@ -62,10 +62,6 @@
 - `cases.unneeded_quote_items`（JSON 陣列）；備份與刪除案件自動涵蓋。
 - 統計在 `domain/usual_items.go`、讀取在 `store/quote_usual_items.go`；和還沒儲存的草稿比對、固定四條在前端 `lib/missingItems.ts`。
 
-## 驗證方式
-
-- `usual_items_test.go`、`quote_usual_items_test.go`（版本、只傳未簽、同屋況、下一版記得、業主看不到、查詢數）、`missingItems.test.ts`、`QuotePageMissingItems.test.tsx`、`e2e/quote-missing-items.spec.ts`。
-
 ## 風險
 
 - 名稱寫法差很多時（「細清」與「交屋打掃」）會誤報，按「這案不需要」就不再出現。

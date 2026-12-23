@@ -47,11 +47,6 @@
 - `useSettledLoad`（輸入停下才查）、`LookupNote`（正在查／沒查到）、`useAgreedPay`（上次工錢帶入，排程與快速改工錢共用）。
 - `typingGuards.test.ts`：設計師畫面有輸入欄位卻沒登記，也沒寫明為什麼不用，就不會過。
 
-## 驗證方式
-
-- 單元測試：`useRowEditors`、`GuardedRouter`、`UnsavedEdits`、`useAgreedPay`、`slowNetwork`、`typingGuards`。
-- E2E：`keep-typing.spec.ts`（標 `@iphone`，CI 也在 WebKit 跑）：換列與復原、上一頁、換分頁、連結、填錯再改。
-
 ## 風險
 
 - 手機瀏覽器直接關掉分頁時，iOS Safari 不一定會跳提醒；這時還沒存的字仍會不見。

@@ -20,16 +20,10 @@
 - **整理成會議紀錄**：談過的編號列出；下次再談的列在「下次再談」底下。主題用今天的到場行程名稱。送業主確認照原本流程。
 - **傳給業主的文字**：只有項目名稱，沒有狀態、工班與金額。挑好的裡面，自己加的、草稿會議紀錄裡的、還沒傳出的報價、變更單、圖面與需求，還是點了才放進去。
 
-## 文件整理
-- 無
-
 ## 技術設計
 - API：`GET /api/cases/{id}/meeting-agenda`；`POST …/lines` 加一件；`PUT …/lines` 存一件（決定、下次再談、位置），都回傳整份清單；`POST …/meetings` 產生草稿。
 - 產生草稿在同一個交易內鎖住案件、讀清單、寫紀錄、收尾，連按兩次只會有一份。
 - 考慮過把整份清單存下來：資料會過時，也要處理同步，改成只存她改過的。
-
-## 驗證方式
-- `go test ./internal/httpapi -run 'Agenda|Backup|Leak|Archive'`、`npx vitest run src/lib/meetingAgenda.test.ts src/pages/MeetingAgendaPage.test.tsx`、`npx playwright test meeting-agenda`
 
 ## 風險
 - 手寫的會議紀錄沒有用上面的標題時，認不出沒做完的事；畫面最上面可以展開上次的紀錄對照。

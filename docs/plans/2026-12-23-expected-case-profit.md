@@ -54,9 +54,6 @@
 - 談好的工錢統一由 `CrewAssignmentInput.agreedPayFor` 讀取。
 - 前端：`components/CaseProfit.tsx`、`lib/caseProfit.ts`、`styles/case-profit.css`。
 
-## 驗證方式
-- `domain/case_profit_test.go`（手算例子）、`httpapi/case_profit_test.go`（重複計算、退款、提醒一次、不外洩）、`e2e/expected-case-profit.spec.ts`。
-
 ## 已知限制
 - 只要記過一筆材料支出，就不再標「不含料」，不會判斷買得夠不夠。
 - 點工、師傅自己帶料但沒寫明的，分不出缺不缺材料費，不標。

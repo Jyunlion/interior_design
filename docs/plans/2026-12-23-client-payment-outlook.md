@@ -38,6 +38,3 @@
 - `GET /api/cases/{id}/payments` 多 `outlook: { hidden, estimates: { 期別 id: 日期 } }`。
 - `PUT /api/cases/{id}/payment-outlook`（`{ hidden }`）回傳同一份帳務資料。
 - 分享頁沿用既有的 `expected.on`，隱藏時不給。
-
-## 驗證方式
-- `domain/billing_outlook_test.go`、`httpapi/payment_outlook_test.go`（週日、元旦、春節、案件不施工日、週日施工、跨年、延誤、封存、驗收、隱藏）；前端 `moneyLineState`、`PaymentOverview`、`PaymentsTabOutlook`。

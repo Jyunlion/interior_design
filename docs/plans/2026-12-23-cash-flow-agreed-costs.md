@@ -53,9 +53,6 @@
 - 讀取：原本三個查詢換成案件成本、進場、訂料三個，同一波讀，往返次數不變。
 - `domain.WorkCalendar.CrewLeavesOn`：最後一個可施工日，和 `CrewEntersOn` 對稱。
 
-## 驗證方式
-`domain/case_outgoings_test.go`（手算）、`domain/work_order_payments_test.go`、`httpapi/cash_flow_outgoings_test.go`、`cash_flow_test.go`、`money_round_trips_test.go`、`cashFlow.test.ts`、`cashFlowGaps.test.ts`、`CashFlowPage.test.tsx`。
-
 ## 已知限制
 - 「驗收後付」「保留一成」這類條件寫在備註裡，沒有欄位，仍排在完工日。
 - 點工只算已回報的工數，還沒做的天數由報價成本補；報價也沒填就列在「不知道成本」。

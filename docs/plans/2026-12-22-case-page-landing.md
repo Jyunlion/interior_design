@@ -57,10 +57,6 @@
 - `components/ScrollToTop.tsx`：只在換頁且不是返回時捲回最上面，切換分頁不動。
 - `lib/reveal.ts` 的 `revealWhenSettled` 一次只跟著最後一個目標。
 
-## 驗證方式
-
-`e2e/case-page-landing.spec.ts`（案件落點、工班落點與存檔、兩週行程），以及 `crewFold`、`selections`、`ScrollToTop`、`reveal` 與兩頁順序一致（`caseSummaryAlerts`）的單元測試。
-
 ## 風險
 
 - 收起的工班與選材要多點一下才看得到細節。
