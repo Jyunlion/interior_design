@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, estimatesApi } from '../../api/client.ts'
 import type { Case, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
 import { estimatePath, rangeText } from '../../lib/estimates.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, wholeAmounts } from '../../lib/format.ts'
 import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -49,6 +50,9 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
 
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
+  const canRevise = quotes !== null && hasConfirmed && !open
+  const nextStep = useCaseNextStep(caseData, hasConfirmed)
+  const quoteTone = nextStep ? 'button--secondary' : 'button--primary'
 
   async function handleCreate(copy?: CreateQuoteInput) {
     try {
@@ -112,16 +116,26 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
           ))}
         </ul>
       )}
-      {quotes && (
+      {canRevise && (
+        <button type="button" className="button button--secondary button--block" onClick={() => handleCreate()}>
+          建立新版本報價（複製已確認版）
+        </button>
+      )}
+      {quotes && (nextStep || !canRevise) && (
         <ActionBar>
-          {open ? (
-            <Link className="button button--primary" to={quotePath(open.id, caseData.id)}>
+          {canRevise ? null : open ? (
+            <Link className={`button ${quoteTone}`} to={quotePath(open.id, caseData.id)}>
               {open.status === 'draft' ? `繼續編輯第 ${open.version} 版報價` : `查看第 ${open.version} 版報價`}
             </Link>
           ) : (
-            <button type="button" className="button button--primary" onClick={() => handleCreate()}>
-              {hasConfirmed ? '建立新版本報價（複製已確認版）' : '建立報價'}
+            <button type="button" className={`button ${quoteTone}`} onClick={() => handleCreate()}>
+              建立報價
             </button>
+          )}
+          {nextStep && (
+            <Link className="button button--primary" to={nextStep.to}>
+              {wholeAmounts(nextStep.label)}
+            </Link>
           )}
         </ActionBar>
       )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { appendReplacingBlanks, itemWithoutQuantity, type DraftItem } from '../lib/items.ts'
+import { insertInSiteOrder, itemWithoutQuantity, type DraftItem } from '../lib/items.ts'
 import { habitText, type MissingItem } from '../lib/missingItems.ts'
 import type { MissingItemsState } from '../lib/useMissingItems.ts'
 import ErrorText from './ErrorText.tsx'
@@ -26,7 +26,7 @@ function MissingItems({ missing, items, onChange, onFillQuantity }: Props) {
 
   function add(item: MissingItem) {
     const line = itemWithoutQuantity(item, item.unitPrice)
-    onChange(appendReplacingBlanks(items, [line]))
+    onChange(insertInSiteOrder(items, [line]))
     setAdded({ key: line.key, name: item.name })
   }
 

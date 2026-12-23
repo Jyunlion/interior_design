@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone, StopNotice, StopNoticeBilling } from '../api/types.ts'
+import { requestLineLabel } from '../lib/activeSend.ts'
 import { billingByCase, paymentMessage } from '../lib/payments.ts'
 import { preBreakBillingTotal, preBreakReadyText } from '../lib/stopNotices.ts'
 import { formatMoney } from '../lib/format.ts'
@@ -16,6 +17,7 @@ type Props = { notice: Pick<StopNotice, 'cases' | 'billing'> }
 
 function PreBreakBilling({ notice }: Props) {
   const [requested, setRequested] = useState<Record<number, PaymentMilestone>>({})
+  const [latestId, setLatestId] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [combinedCases, setCombinedCases] = useState<number[]>([])
@@ -28,6 +30,7 @@ function PreBreakBilling({ notice }: Props) {
     try {
       const milestone = await api.requestPayment(item.milestoneId)
       setRequested((current) => ({ ...current, [item.milestoneId]: milestone }))
+      setLatestId(item.milestoneId)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -39,6 +42,7 @@ function PreBreakBilling({ notice }: Props) {
   function requestedTogether(caseId: number, milestones: PaymentMilestone[]) {
     setRequested((current) => ({ ...current, ...Object.fromEntries(milestones.map((m) => [m.id, m])) }))
     setCombinedCases((current) => [...current, caseId])
+    setLatestId(null)
     setTogetherIds((current) => [...current, ...milestones.map((m) => m.id)])
   }
 
@@ -77,6 +81,8 @@ function PreBreakBilling({ notice }: Props) {
                   message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone)}
                   title="請款通知連結"
                   previewLabel="預覽請款連結"
+                  lineTone={latestId === item.milestoneId ? 'primary' : 'secondary'}
+                  lineLabel={requestLineLabel(milestone, latestId === item.milestoneId ? 'primary' : 'secondary')}
                 />
               ) : item.readyNow ? (
                 <button
