@@ -33,6 +33,13 @@ export function delayRiskSummary(risks: DelayRisk[]): string {
   return risks.length > 1 ? `${first}（共 ${risks.length} 項）` : first
 }
 
+export function delayRiskDay(risks: DelayRisk[]): string | undefined {
+  return risks
+    .map((risk) => (risk.kind === 'unreported' ? risk.endsOn : risk.finishOn) ?? '')
+    .filter(Boolean)
+    .sort()[0]
+}
+
 export function crewDoneReminder(caseName: string, risk: DelayRisk, link: string): string {
   const greeting = crewGreeting(risk.crewName ?? '', '師傅您好')
   return `${greeting}，「${caseName}」${risk.trade}原定 ${formatDay(risk.endsOn ?? '')} 完工，做完了麻煩按連結回報完工；如果還要幾天，也請在連結裡申請改日期，我好跟業主說明：${link}\n謝謝！`

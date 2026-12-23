@@ -47,7 +47,7 @@ function stubApi({ cases = [], archived = [], quotes = {}, agreements = {}, stud
       return Promise.resolve(jsonResponse(studio))
     }
     if (url.includes('/api/day-reminders')) {
-      return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
+      return Promise.resolve(jsonResponse({ crews: [], appointments: [] }))
     }
     if (url.includes('/api/backup-status')) {
       return Promise.resolve(jsonResponse({ lastExportAt: null, lastAutoBackupAt: null, due: false, autoBackupHealth: 'ok', autoBackupDaysWithoutSuccess: null, lastAutoBackupFailure: null }))

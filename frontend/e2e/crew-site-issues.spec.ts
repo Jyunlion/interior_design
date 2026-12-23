@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -57,9 +57,9 @@ test('a hidden leak reported on site becomes a change order the client signs bef
   const reports = page.getByRole('region', { name: '師傅回報的現場問題' })
 
   const signPath = await test.step('designer finds it on the home page and sends a change order', async () => {
-    await page.goto('/')
-    await expect(page.locator('.case-card').filter({ hasText: caseName }).getByText('師傅停下來等你回覆 1 件')).toBeVisible()
-    await expect(page.getByText(`${crewName} 回報 水電現場問題`)).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, '師傅停下來等你回覆 1 件')).toBeVisible()
+    await expect(page.getByText(`${crewName} 回報 水電現場問題`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await expect(reports.getByText('停下來等你', { exact: true })).toBeVisible()
     await reports.getByRole('button', { name: '轉成變更單草稿' }).dblclick()
@@ -68,9 +68,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await crewPage.reload()
     await openIssues()
     await expect(issues.getByText('設計師準備變更單')).toBeVisible()
-    await page.goto('/')
-    await expect(page.getByRole('region', { name: '今天要做的事' }).getByText(/^草稿還沒傳給業主，師傅停工中/)).toBeVisible()
-    await expect(page.locator('.case-card').filter({ hasText: caseName }).getByText('變更單草稿還沒傳，師傅停工中')).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, '草稿還沒傳給業主，師傅停工中 1 張')).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await expect(reports.getByText('（1 件待處理）')).toBeVisible()
     await reports.getByRole('link', { name: '看變更單' }).click()
@@ -117,17 +116,17 @@ test('a hidden leak reported on site becomes a change order the client signs bef
 
   await test.step('designer is asked to tell the crew until the message is sent', async () => {
     const card = page.locator('.case-card').filter({ hasText: caseName })
-    await page.goto('/')
-    await expect(card.getByText('業主回覆了，還沒告訴師傅')).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, '業主已回覆，還沒告訴師傅 1 件')).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await reports.getByRole('link', { name: '看變更單' }).click()
     const notice = page.getByRole('region', { name: '告訴師傅業主的決定' })
     await notice.getByRole('button', { name: 'LINE 告訴師傅' }).click()
     await sendToLine(notice.getByRole('link', { name: '傳到 LINE' }))
     await expect(notice).toHaveCount(0)
-    await page.goto('/')
+    await openHome(page)
     await expect(card).toBeVisible()
-    await expect(card.getByText('業主回覆了，還沒告訴師傅')).toHaveCount(0)
+    await expect(homeTask(page, caseName, '業主已回覆，還沒告訴師傅')).toHaveCount(0)
   })
 
   await crew.close()

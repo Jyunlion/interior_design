@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, designAgreementInput, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
@@ -56,22 +56,28 @@ test('the case page lists what home counts, with what can be billed and repeated
   expect(failures).toEqual([])
 })
 
-test('tapping a home row shared by several cases brings those cases into view and back', async ({ page }) => {
+test('cases sharing a reminder open in place on home, and home, card and case page count the same', async ({ page }) => {
   const suffix = uniqueSuffix()
   await logIn(page)
-  for (const name of ['甲', '乙']) {
-    const { shareToken } = await seedSentQuote(page, `E2E 篩選${name} ${suffix}`, [{ trade: '木作', name: '天花板', unit: '式', quantity: 1, unitPrice: 50000 }])
+  const cases: { caseId: number; name: string }[] = []
+  for (const label of ['甲', '乙']) {
+    const name = `E2E 同一件事${label} ${suffix}`
+    const { caseId, shareToken } = await seedSentQuote(page, name, [{ trade: '木作', name: '天花板', unit: '式', quantity: 1, unitPrice: 50000 }])
     await apiCall(page, 'POST', `/share/${shareToken}/requests`, { name: '林小姐', location: '', description: '有含燈具嗎', photoIds: [] })
+    cases.push({ caseId, name })
   }
-  await page.goto('/')
-  const row = page.getByRole('region', { name: '今天要做的事' }).getByRole('button', { name: /^業主回覆待看/ })
-  await row.click()
-  const heading = page.getByRole('heading', { name: /^業主回覆待看 \d+ 案$/ })
-  await expect(heading).toBeFocused()
-  await expect(heading).toBeInViewport()
-  await expect(page.locator('.case-card').first()).toBeInViewport()
-  await expect(page.getByRole('link', { name: new RegExp(`E2E 篩選甲 ${suffix}`) })).toBeVisible()
-  await page.getByRole('button', { name: '看全部案件' }).click()
-  await expect(row).toBeFocused()
-  await expect(row).toBeInViewport()
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await openHome(page)
+    for (const { name } of cases) {
+      await expect(homeTask(page, name, '業主回覆待看 1 件')).toHaveCount(1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+  const [{ caseId, name }] = cases
+  await expect(page.locator('.case-card').filter({ hasText: name }).getByText('等業主 1 件', { exact: true })).toBeVisible()
+  await homeTask(page, name, '業主回覆待看 1 件').click()
+  await expect(page).toHaveURL(new RegExp(`/cases/${caseId}\\?tab=quotes`))
+  await page.goto(`/cases/${caseId}#waiting-client`)
+  await expect(page.getByRole('heading', { name: '等業主處理 1', exact: true })).toBeVisible()
 })

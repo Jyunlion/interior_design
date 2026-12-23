@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import type { Activity, ActivityKind, CaseSummary } from '../api/types.ts'
+import { withoutListed } from './recentActivity.ts'
+
+function reply(kind: ActivityKind, title: string, hour: number, extra: Partial<Activity> = {}): Activity {
+  return { kind, caseId: 3, caseName: '王宅', title, by: '某人', at: `2026-12-10T${String(hour).padStart(2, '0')}:00:00Z`, detail: '', nextTrade: null, ...extra }
+}
+
+function caseWaiting(summary: Partial<CaseSummary>) {
+  return [{ id: 3, summary: summary as CaseSummary }]
+}
+
+const titles = (activities: Activity[], summary: Partial<CaseSummary>, intakes: number[] = []) => withoutListed(activities, caseWaiting(summary), intakes).map(({ title }) => title)
+
+describe('replies still listed above', () => {
+  const claims = [reply('crew_claim', '已付清', 1), reply('crew_claim', '新的請款', 9), reply('crew_claim', '中間那筆', 5)]
+
+  it('leaves out as many of the newest as still wait, and keeps the ones already handled', () => {
+    expect(titles(claims, { pendingCrewClaims: 2 })).toEqual(['已付清'])
+    expect(titles(claims, { pendingCrewClaims: 0 })).toEqual(['新的請款', '中間那筆', '已付清'])
+  })
+
+  it.each([
+    ['crew_request', { openCrewRequests: 1 }],
+    ['crew_issue', { openCrewIssues: 1 }],
+    ['crew_done', { crewDoneToConfirm: 1 }],
+    ['client_request', { openClientRequests: 1 }],
+    ['appointment_reschedule', { appointmentRequests: 1 }],
+    ['transfer_reported', { pendingTransferReports: 1 }],
+    ['repair_reported', { openRepairs: 1 }],
+    ['selections_rejected', { selectionsToRedo: 1 }],
+    ['change_order_approved', { crewResultsToTell: [5] }],
+  ] as [ActivityKind, Partial<CaseSummary>][])('hides %s only while the home row is there', (kind, summary) => {
+    expect(titles([reply(kind, '這件', 3)], summary)).toEqual([])
+    expect(titles([reply(kind, '這件', 3)], {})).toEqual(['這件'])
+  })
+
+  it('counts each case on its own and never hides what home does not list', () => {
+    const others = [reply('crew_claim', '別案', 8, { caseId: 4 }), reply('quote_confirmed', '第 1 版報價', 7), reply('crew_claim', '這案', 6)]
+    expect(titles(others, { pendingCrewClaims: 5 })).toEqual(['別案', '第 1 版報價'])
+  })
+
+  it('leaves out a new enquiry while its notice still waits', () => {
+    const intake = [reply('intake_submitted', '填好需求調查', 3, { caseId: 0, intakeId: 7 })]
+    expect(titles(intake, {}, [7])).toEqual([])
+    expect(titles(intake, {}, [8])).toEqual(['填好需求調查'])
+  })
+})

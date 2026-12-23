@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
@@ -34,8 +34,8 @@ test('designer asks the crew for rework, the crew reports it done and the design
   })
 
   await test.step('home lists the done report waiting for confirmation', async () => {
-    await page.goto('/')
-    await expect(page.getByText(/^師傅完工待確認 \d+ 項$/)).toBeVisible()
+    await openHome(page)
+    await expect(page.getByText(/^師傅完工待確認 \d+ 項$/).first()).toBeVisible()
   })
 
   await test.step('designer asks for rework with a note', async () => {

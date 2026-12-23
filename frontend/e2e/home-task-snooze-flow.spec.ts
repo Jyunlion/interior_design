@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 function monthDay(isoDate: string): string {
@@ -30,7 +30,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
   const snoozedRow = today.getByRole('listitem').filter({ hasText: title }).filter({ hasText: '再提醒' })
 
   await test.step('the task is on the list and snoozing to tomorrow removes it', async () => {
-    await page.goto('/')
+    await openHome(page)
     await expect(row).toBeVisible()
     await expect(row).toContainText(caseName)
     await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
@@ -39,7 +39,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
   })
 
   await test.step('it sits under 已延後 with the case name and the reminder date, and stays there after a reload', async () => {
-    await page.reload()
+    await openHome(page)
     await expect(today).toBeVisible()
     await expect(row).toHaveCount(0)
     await snoozedToggle.click()
@@ -52,7 +52,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
     await snoozedRow.getByRole('button', { name: `取消延後：${taskLabel}`, exact: true }).click()
     await expect(row).toHaveCount(1)
     await expect(snoozedRow).toHaveCount(0)
-    await page.reload()
+    await openHome(page)
     await expect(row).toBeVisible()
   })
 
@@ -61,7 +61,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
     await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
     await expect(row).toHaveCount(0)
     await page.clock.setFixedTime(new Date(`${taipeiDaysFromToday(3)}T12:00:00+08:00`))
-    await page.reload()
+    await openHome(page)
     await expect(row).toBeVisible()
     await expect(row).toContainText(caseName)
   })

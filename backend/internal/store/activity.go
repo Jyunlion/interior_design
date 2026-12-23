@@ -72,7 +72,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 
 const (
 	activityWindow = 14 * 24 * time.Hour
-	maxActivities  = 20
+	maxActivities  = 60
 
 	selectionComments = `COALESCE(string_agg(DISTINCT CASE WHEN s.client_comment <> '' THEN btrim(s.location || ' ' || s.item) || '：' || s.client_comment END, '；'), '')`
 )

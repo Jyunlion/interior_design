@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer orders what the client confirmed in one go, and learns when the client changes a choice afterwards', async ({ page, browser }) => {
@@ -29,14 +29,12 @@ test('designer orders what the client confirmed in one go, and learns when the c
   const orders = page.getByRole('region', { name: /材料下訂/ })
 
   await test.step('home stays quiet until a crew is scheduled, then links to the list', async () => {
-    await page.goto('/')
-    const card = page.getByRole('listitem').filter({ hasText: caseName }).filter({ hasText: '還沒有業主確認的報價' })
-    await expect(card).toBeVisible()
-    await expect(card.getByText(/選材該下訂/)).toHaveCount(0)
+    await openHome(page)
+    await expect(page.locator('.case-card').filter({ hasText: caseName })).toBeVisible()
+    await expect(homeTask(page, caseName, '選材該下訂')).toHaveCount(0)
     await apiCall(page, 'POST', `${casePath}/schedule`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(10), endsOn: taipeiDaysFromToday(14) })
-    await page.reload()
-    await expect(card.getByText('選材該下訂 1 項')).toBeVisible()
-    await expect(page.getByRole('region', { name: '今天要做的事' }).getByText(/選材該下訂/)).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, '選材該下訂：客浴 地磚')).toBeVisible()
     await page.goto(casePath)
     await page.getByRole('link', { name: /選材該下訂：客浴 地磚/ }).first().click()
     await expect(section.getByRole('button', { name: '收起' })).toBeVisible()

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -21,13 +21,10 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
   })
   const gaps = page.locator(`#schedule-${tiler.id}`).getByRole('region', { name: '泥作進場前還缺' })
 
-  await test.step('home has one row for both cases and filters to them', async () => {
-    await page.goto('/')
-    const today = page.getByRole('region', { name: '今天要做的事' })
-    await expect(today.getByText(/進場前還缺東西/)).toHaveCount(1)
-    await today.getByRole('button', { name: /^進場前還缺東西 \d+ 案/ }).click()
-    await expect(page.getByRole('link', { name: new RegExp(caseName) })).toBeVisible()
-    await expect(page.getByRole('link', { name: new RegExp(otherCase) })).toBeVisible()
+  await test.step('home names both cases under one kind of reminder', async () => {
+    await openHome(page)
+    await expect(homeTask(page, caseName, '進場前還缺東西')).toBeVisible()
+    await expect(homeTask(page, otherCase, '進場前還缺東西')).toBeVisible()
   })
 
   await test.step('the schedule row names what is missing and offers the message that settles it', async () => {

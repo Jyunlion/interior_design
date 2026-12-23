@@ -3,7 +3,7 @@ import type { TodayTask } from './todayTasks.ts'
 import { formatSnoozeDate, nextMonday, snoozeFingerprint, snoozeOptions, splitSnoozed } from './taskSnooze.ts'
 
 const billing: TodayTask = { key: 'billing', label: '可以請款 1 期', detail: '林宅', to: '/money' }
-const delay: TodayTask = { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅', focus: 'delayRisk' }
+const delay: TodayTask = { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅' }
 const payables: TodayTask = { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 1', to: '/money#payables' }
 
 describe('nextMonday', () => {

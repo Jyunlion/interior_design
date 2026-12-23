@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -42,8 +42,8 @@ test('a crew working from the old drawing is told what changed and leaves a reco
   })
 
   await test.step('home and the schedule each say it once', async () => {
-    await page.goto('/')
-    await expect(page.getByRole('region', { name: '今天要做的事' }).getByText(/^圖面更新，師傅還沒看過/)).toHaveCount(1)
+    await openHome(page)
+    await expect(homeTask(page, caseName, '圖面更新，師傅還沒看過 1 組')).toHaveCount(1)
     await page.goto(`/cases/${created.id}?tab=schedule`)
     await expect(page.getByText('圖面更新，師傅還沒按「我看過新版」：配電圖 第 2 版')).toBeVisible()
   })

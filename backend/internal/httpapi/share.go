@@ -688,6 +688,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenQuoteQuestions = 0
 	summary.OpenAgreementQuestions = 0
 	summary.OpenCrewRequests = 0
+	summary.NextCrewRequest = nil
 	summary.OpenCrewIssues = 0
 	summary.WaitingCrewIssues = 0
 	summary.CrewChangeDrafts = nil

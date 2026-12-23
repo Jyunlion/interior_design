@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, CaseClientTodo } from '../../api/types.ts'
+import type { Case, CaseClientTodo, CaseSummary } from '../../api/types.ts'
 import WaitingOnClient from './WaitingOnClient.tsx'
+import { clientTodosWaiting } from '../../lib/attention.ts'
+import { combineLines } from '../../lib/caseAlertLines.ts'
+import type { CaseAlert } from '../../lib/caseAlerts.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
@@ -47,6 +50,18 @@ describe('WaitingOnClient', () => {
     expect(await screen.findByText('設計費折抵變了，要先更新報價，業主才能簽')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
     expect(onAlerts).toHaveBeenLastCalledWith('waiting-client', [])
+    await settleEffects()
+  })
+
+  it('counts what the client can act on, the same number home and the alerts use, and says apart what was never sent', async () => {
+    const todo = (kind: CaseClientTodo['kind'], targetId: number, extra: Partial<CaseClientTodo> = {}): CaseClientTodo => ({ kind, title: `${kind} ${targetId}`, overdue: false, token: 't', targetId, waitingDays: 1, ...extra })
+    stubTodos([todo('quote', 11), todo('quote', 12), todo('payment', 1, { amount: 5000 }), todo('meeting', 2), todo('change_order', 3), todo('proposal', 4), todo('drawing', 5, { unsent: true })])
+    const onAlerts = vi.fn()
+    render(<WaitingOnClient caseData={{ ...caseData, summary: { ...caseData.summary, clientTodos: 6, outdatedCreditQuotes: [12] } }} onAlerts={onAlerts} />, { wrapper: MemoryRouter })
+    const heading = await screen.findByRole('heading', { name: '等業主處理 5 另有 1 件連結還沒傳' })
+    expect(heading.querySelector('.badge')).toHaveTextContent(String(clientTodosWaiting({ clientTodos: 6, outdatedCreditQuotes: [12] } as CaseSummary)))
+    const alerts = combineLines(onAlerts.mock.lastCall?.[1] ?? [], todayInTaipei())
+    expect(alerts.map(({ title }: CaseAlert) => title)).toContain('等業主處理 5 件')
     await settleEffects()
   })
 

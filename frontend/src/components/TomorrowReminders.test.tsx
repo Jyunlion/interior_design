@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
+import type { CrewReminder, DayReminders } from '../api/types.ts'
 import TomorrowReminders from './TomorrowReminders.tsx'
 
 function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
@@ -13,12 +13,6 @@ const reminders: DayReminders = {
   appointments: [
     { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
   ],
-  crewRequests: [],
-}
-
-const pipeRequest: CrewRequestReminder = {
-  id: 9, caseId: 3, caseName: '林宅', crewAssignmentId: 4, trade: '水電', crewName: '阿明', item: 'PVC 管', quantity: '10 支', neededOn: '2026-12-11',
-  requester: '阿明', status: 'open', reply: '', createdAt: '2026-12-09T00:00:00Z', handledAt: null, photoIds: [],
 }
 
 function json(body: unknown) {
@@ -91,7 +85,7 @@ describe('TomorrowReminders', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
     const agreed = { ...crew(3, '木作', '阿華', 'crew-c'), agreedPay: 80000 }
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [] })))
     renderBlock()
     const ming = (await screen.findByRole('link', { name: '用 LINE 提醒阿明' })).closest('li')
     const hua = screen.getByRole('link', { name: '用 LINE 提醒阿華' }).closest('li')
@@ -112,7 +106,7 @@ describe('TomorrowReminders', () => {
     expect(screen.getByRole('link', { name: '再傳 LINE 提醒阿明' })).toHaveTextContent('再傳')
     unmount()
 
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [] })))
     const { container } = renderBlock()
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
@@ -123,7 +117,7 @@ describe('TomorrowReminders', () => {
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
     const replied = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: '2026-12-13', startsAt: '', message: '' }
     const appointment = { ...reminders.appointments[0], progressToken: 'progress-1', reply: replied }
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment] })))
     renderBlock()
     expect(await screen.findByText('業主想改時間')).toBeInTheDocument()
     const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒業主丈量' }).getAttribute('href') ?? '')
@@ -131,16 +125,6 @@ describe('TomorrowReminders', () => {
     expect(text).not.toContain('可以到')
   })
 
-  it('lists crew requests needed tomorrow without counting them as reminders', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [pipeRequest] })))
-    renderBlock()
-    expect(await screen.findByRole('heading', { name: '明天' })).toBeInTheDocument()
-    const row = screen.getByRole('link', { name: /叫料：PVC 管 10 支/ })
-    expect(row).toHaveAttribute('href', '/cases/3')
-    expect(row).toHaveTextContent('林宅・水電・阿明・明天要')
-  })
   it('fills agreed pay inline from the mark, prefilled with the last same-trade pay, and drops the mark after saving', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
@@ -151,7 +135,7 @@ describe('TomorrowReminders', () => {
         const url = String(input)
         calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
         if (url.includes('/day-reminders')) {
-          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [], crewRequests: [] })
+          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [] })
         }
         if (url.includes('/crew-last-pay')) {
           return json({ last: { amount: 65000, trade: '水電', caseId: 4, caseName: '林宅', startsOn: '2026-11-01' } })
@@ -188,7 +172,7 @@ describe('TomorrowReminders', () => {
         const url = String(input)
         calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
         if (url.includes('/day-reminders')) {
-          return json({ crews: [crew(1, '泥作', '阿土', 'crew-a')], appointments: [], crewRequests: [] })
+          return json({ crews: [crew(1, '泥作', '阿土', 'crew-a')], appointments: [] })
         }
         if (url.includes('/crew-last-pay')) {
           return json({ last: { amount: 2500, trade: '泥作', caseId: 4, caseName: '林宅', startsOn: '2026-11-01', perDay: true } })
@@ -225,7 +209,7 @@ describe('TomorrowReminders', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [] }) : json({ last: null }),
       ),
     )
     renderBlock()
@@ -244,7 +228,7 @@ describe('TomorrowReminders', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [] }) : json({ last: null }),
       ),
     )
     renderBlock()

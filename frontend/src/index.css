@@ -963,6 +963,20 @@ button.chip-link {
   text-decoration: none;
 }
 
+.case-card .tape__track {
+  height: 14px;
+}
+
+.case-card .tape__legend {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  white-space: nowrap;
+}
+
+.case-card .tape__legend strong {
+  font-size: inherit;
+}
+
 .case-card:active {
   background: var(--paper);
 }
@@ -994,19 +1008,6 @@ button.chip-link {
 .case-card__stage--quoting {
   border-style: dashed;
   border-color: var(--muted);
-}
-
-.case-card__reason {
-  padding-left: 8px;
-  border-left: 4px solid var(--tape);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.case-card__more {
-  align-self: center;
-  color: var(--muted);
-  font-size: 0.8125rem;
 }
 
 .case-card__flags {
@@ -2287,15 +2288,17 @@ details > summary {
   flex-shrink: 0;
 }
 
-.activity-case {
-  margin: 0;
-  padding: 12px 16px 0;
-  font-size: 0.9375rem;
+.activity-latest {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .activity-case__rows {
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--rule);
   list-style: none;
 }
 
@@ -3939,14 +3942,6 @@ html {
   gap: 4px;
 }
 
-.today-tasks {
-  border-left: 4px solid var(--tape);
-}
-
-.today-tasks__active {
-  background: var(--tape-soft);
-}
-
 .quote-diff {
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
@@ -4816,62 +4811,6 @@ html.share-large .items-table tfoot tr {
   .closing-pack .group__item {
     break-inside: avoid;
   }
-}
-
-.today-tasks__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding-right: 8px;
-}
-
-.today-tasks__row > .group__link,
-.today-tasks__row > .list__button {
-  flex: 1;
-  min-width: 0;
-}
-
-.today-tasks__snooze {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 8px;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.today-tasks__snooze-options {
-  display: flex;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.today-tasks__snoozed-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0 4px;
-  background: transparent;
-  border: none;
-  color: var(--primary);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.today-tasks__snoozed-main {
-  flex: 1;
-  padding: 8px 8px 8px 16px;
 }
 
 .close-check__ok {

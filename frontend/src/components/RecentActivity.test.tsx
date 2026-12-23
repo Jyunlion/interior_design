@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Activity } from '../api/types.ts'
 import RecentActivity from './RecentActivity.tsx'
 
+async function openCase(name: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
+
 describe('RecentActivity', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -29,7 +33,7 @@ describe('RecentActivity', () => {
     expect(screen.getByText('林美玲（林小姐） 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })
 
-  it('groups replies by case, newest first, each still opening its own place, and folds the older ones without losing them', async () => {
+  it('folds a case with several replies into one row that says the latest, and opens in place with each going to its own page', async () => {
     const reply = (kind: Activity['kind'], caseId: number, caseName: string, title: string, hour: string): Activity => ({ kind, caseId, caseName, title, by: '某人', at: `2026-12-10T${hour}:00:00Z`, detail: '', nextTrade: null })
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify([
       reply('crew_claim', 3, '王宅', '水電 NT$ 6,000', '09'),
@@ -45,12 +49,12 @@ describe('RecentActivity', () => {
         <RecentActivity />
       </MemoryRouter>,
     )
-    const heading = await screen.findByRole('heading', { name: '王宅 4 則' })
-    expect(screen.getAllByRole('heading', { level: 3 })).toEqual([heading])
+    const row = await screen.findByRole('button', { name: /^王宅 4 則/ })
+    expect(row).toHaveTextContent('某人 請款 水電 NT$ 6,000')
     const hrefs = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(hrefs()).toEqual(['/cases/3#crew-claims', '/cases/3#crew-requests', '/cases/4?tab=quotes', '/crews/8', '/crews/9'])
-    fireEvent.click(screen.getByRole('button', { name: '還有 2 則：王宅' }))
-    expect(hrefs().slice(0, 4)).toEqual(['/cases/3#crew-claims', '/cases/3#crew-requests', '/cases/3?tab=changes', '/cases/3?tab=meetings'])
+    expect(hrefs()).toEqual(['/cases/4?tab=quotes', '/crews/8', '/crews/9'])
+    fireEvent.click(row)
+    expect(hrefs()).toEqual(['/cases/3#crew-claims', '/cases/3#crew-requests', '/cases/3?tab=changes', '/cases/3?tab=meetings', '/cases/4?tab=quotes', '/crews/8', '/crews/9'])
   })
 
   it('shows a crew agreeing to the pay and links to the schedule', async () => {
@@ -91,7 +95,9 @@ describe('RecentActivity', () => {
         <RecentActivity />
       </MemoryRouter>,
     )
-    const waiting = (await screen.findByText('阿明 回報 水電現場問題')).closest('a')
+    expect(await screen.findByText('阿明 回報 水電現場問題')).toHaveClass('text-danger')
+    await openCase(/^王宅 2 則/)
+    const waiting = screen.getByText('阿明 回報 水電現場問題').closest('a')
     expect(waiting).toHaveAttribute('href', '/cases/3?tab=schedule#crew-issues')
     expect(waiting?.querySelector('.text-danger')).not.toBeNull()
     expect(screen.getByText('停下來等你回覆：牆內漏水')).toBeInTheDocument()
@@ -136,7 +142,8 @@ describe('RecentActivity', () => {
         <RecentActivity />
       </MemoryRouter>,
     )
-    const change = await screen.findByText('王太太 想把 選材改到 12/22')
+    await openCase(/^王宅 2 則/)
+    const change = screen.getByText('王太太 想把 選材改到 12/22')
     expect(change).toHaveClass('text-danger')
     expect(change.closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
     expect(screen.getByText('留言：那天要上班')).toBeInTheDocument()
@@ -213,7 +220,8 @@ describe('RecentActivity', () => {
       </MemoryRouter>,
     )
 
-    const notify = await screen.findByRole('button', { name: '通知下一個工種：木作' })
+    await openCase(/^王宅 2 則/)
+    const notify = screen.getByRole('button', { name: '通知下一個工種：木作' })
     expect(screen.getAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(1)
     fireEvent.click(notify)
     const line = await screen.findByRole('link', { name: '傳到 LINE' })

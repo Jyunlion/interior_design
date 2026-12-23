@@ -23,15 +23,9 @@ type AppointmentReminder struct {
 	ProgressToken string `json:"progressToken"`
 }
 
-type CrewRequestReminder struct {
-	CrewRequest
-	CaseName string `json:"caseName"`
-}
-
 type DayReminders struct {
 	Crews        []CrewReminder        `json:"crews"`
 	Appointments []AppointmentReminder `json:"appointments"`
-	CrewRequests []CrewRequestReminder `json:"crewRequests"`
 }
 
 func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, error) {
@@ -40,7 +34,6 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	}
 	var assignments []CrewAssignment
 	var appointments []Appointment
-	var crewRequests []CrewRequestReminder
 	err := s.concurrently(ctx,
 		func(ctx context.Context) (err error) {
 			assignments, err = s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on = ? AND a.done_at IS NULL`, day)
@@ -48,10 +41,6 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		},
 		func(ctx context.Context) (err error) {
 			appointments, err = s.ListAppointmentsBetween(ctx, day, day)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			crewRequests, err = s.crewRequestsNeededOn(ctx, day)
 			return err
 		})
 	if err != nil {
@@ -102,7 +91,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	if err != nil {
 		return DayReminders{}, err
 	}
-	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments)), CrewRequests: crewRequests}
+	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments))}
 	for _, a := range assignments {
 		work := CrewMessageItems(crewWork[workKeyFor(a.CaseID, a.Trade)])
 		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade)), Drawings: drawingTitlesFor(drawings.of(a.CaseID), a.Trade)})
@@ -117,35 +106,6 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		})
 	}
 	return reminders, nil
-}
-
-func (s *Store) crewRequestsNeededOn(ctx context.Context, day string) ([]CrewRequestReminder, error) {
-	reminders := []CrewRequestReminder{}
-	err := eachRow(ctx, s.db, "crew requests needed on",
-		`SELECT `+crewRequestColumns+`, c.name`+crewRequestFrom+` JOIN cases c ON c.id = r.case_id
-		 WHERE c.archived_at IS NULL AND r.status = ? AND r.needed_on = ? ORDER BY r.case_id, r.id`,
-		[]any{CrewRequestOpen, day},
-		func(row rowScanner) error {
-			var reminder CrewRequestReminder
-			request, err := scanCrewRequest(scanWithTail{row: row, tail: []any{&reminder.CaseName}})
-			if err != nil {
-				return err
-			}
-			reminder.CrewRequest = request
-			reminder.PhotoIDs = []int64{}
-			reminders = append(reminders, reminder)
-			return nil
-		})
-	return reminders, err
-}
-
-type scanWithTail struct {
-	row  rowScanner
-	tail []any
-}
-
-func (s scanWithTail) Scan(dest ...any) error {
-	return s.row.Scan(append(dest, s.tail...)...)
 }
 
 func (s *Store) activeShareTokensFor(ctx context.Context, kind ShareKind, targetIDs []int64) (map[int64]string, error) {

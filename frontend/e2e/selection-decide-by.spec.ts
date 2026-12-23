@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 function dayText(iso: string): string {
@@ -43,8 +43,8 @@ test('the client is told when to decide each selection, sees the day move with t
   })
 
   await test.step('the designer is reminded on the home and case pages, and the LINE text names the item', async () => {
-    await page.goto('/')
-    await expect(page.getByRole('region', { name: '今天要做的事' }).getByText(/該提醒業主/).first()).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, `客浴・地磚 ${firstDay}前要決定`)).toBeVisible()
     await page.goto(casePath)
     await page.getByRole('button', { name: /等業主確認選材.*客浴・地磚要先決定/ }).click()
     const waiting = page.getByRole('region', { name: /等業主處理/ })

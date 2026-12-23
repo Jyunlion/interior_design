@@ -1,5 +1,5 @@
 import type { CaseClientTodo, CrewClaim, CrewRequest, Todo } from '../api/types.ts'
-import { waitingClientAnchor } from './attention.ts'
+import { sentTodos, waitingClientAnchor } from './attention.ts'
 import type { CaseAlert, CaseAlertSource } from './caseAlerts.ts'
 import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from './clientTodoText.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -83,6 +83,7 @@ function alertDetail(todo: CaseClientTodo): string {
 export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
   const billed = todos.filter((todo) => billedKinds.includes(todo.kind) && !todo.transferReported)
   const others = todos.filter((todo) => !billedKinds.includes(todo.kind))
+  const total = sentTodos(todos).length || undefined
   return [
     ...billedAlert(billed),
     ...others.map((todo) => ({
@@ -95,7 +96,7 @@ export function clientTodoAlerts(todos: CaseClientTodo[]): CaseAlert[] {
       overdue: todo.overdue,
       timing: clientTodoTiming(todo),
       waitingDays: todo.waitingDays,
-      line: { kind: 'client', all: '等業主處理', name: clientTodoTitle(todo), short: clientTodoShort(todo), detail: todo.kind === 'task' ? '' : alertDetail(todo) },
+      line: { kind: 'client', all: '等業主處理', name: clientTodoTitle(todo), short: clientTodoShort(todo), detail: todo.kind === 'task' ? '' : alertDetail(todo), total },
     })),
   ]
 }
