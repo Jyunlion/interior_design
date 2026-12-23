@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput, Selection } from '../../api/types.ts'
+import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { materialOrderFrom } from '../../lib/materials.ts'
 import {
@@ -25,10 +25,13 @@ import LineShareLink from '../LineShareLink.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
 import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import LookupNote from '../LookupNote.tsx'
 import '../../styles/selection-orders.css'
 
 type Trades = CaseMaterialOrdersData['trades']
-type Editing = { id: number | null; input: MaterialOrderInput }
 
 function emptyInput(today: string): MaterialOrderInput {
   return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '', selectionId: null }
@@ -39,34 +42,26 @@ function toInput(order: MaterialOrder): MaterialOrderInput {
   return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
 }
 
-function useOrderableSelections(caseId: number, linkedId: number | null): Selection[] {
-  const [selections, setSelections] = useState<Selection[]>([])
-  useEffect(() => {
-    api
-      .listSelections(caseId)
-      .then((list) => setSelections(Array.isArray(list) ? orderableSelections(list, linkedId) : []))
-      .catch(() => setSelections([]))
-  }, [caseId, linkedId])
-  return selections
-}
-
 type FormProps = {
   caseId: number
-  editing: Editing
+  initial: MaterialOrderInput
+  isNew?: boolean
   trades: Trades
   onSave: (input: MaterialOrderInput) => Promise<boolean>
   onDelete?: () => Promise<unknown>
   onCancel: () => void
 }
 
-function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel }: FormProps) {
-  const [input, setInput] = useState(editing.input)
+function MaterialOrderForm({ caseId, initial, isNew = false, trades, onSave, onDelete, onCancel }: FormProps) {
+  const [opened] = useState(initial)
+  const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [picking, setPicking] = useState(false)
   const listId = useId()
   const form = useRef<HTMLFormElement>(null)
-  const selections = useOrderableSelections(caseId, editing.input.selectionId)
+  const selectionsInfo = useLoaded(`selections:${caseId}`, () => api.listSelections(caseId))
+  const selections = orderableSelections(selectionsInfo.value ?? [], opened.selectionId)
 
   function set<K extends keyof MaterialOrderInput>(key: K, value: MaterialOrderInput[K]) {
     setInput((current) => ({ ...current, [key]: value }))
@@ -88,7 +83,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
     return saved
   }
 
-  useUnsavedEdit({ dirty: differs(input, editing.input), what: `下訂 ${input.item.trim()}`.trim(), save: async () => input.item.trim() !== '' && input.orderedOn !== '' && !busy && store(), element: form })
+  useUnsavedEdit({ dirty: differs(input, opened), what: `下訂 ${input.item.trim()}`.trim(), save: async () => input.item.trim() !== '' && input.orderedOn !== '' && !busy && store(), undo: isNew ? undefined : () => onSave(opened), element: form })
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -104,11 +99,12 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   return (
     <>
       <form ref={form} className="material-order-form stack" onSubmit={handleSubmit}>
+        <LookupNote need={selectionsInfo} loading="正在載入這案的選材…" failed="選材沒載入，還不能從選材帶入。" />
         {selections.length > 0 && (
           <label className="field">
-            <span>{editing.id === null ? '從已確認選材帶入（選填）' : '對應的選材（選填，換了會改品項）'}</span>
+            <span>{isNew ? '從已確認選材帶入（選填）' : '對應的選材（選填，換了會改品項）'}</span>
             <select className="input" value={input.selectionId ?? ''} onChange={(e) => fillFromSelection(e.target.value)}>
-              <option value="">{editing.id === null ? '選一項選材…' : '沒有對應'}</option>
+              <option value="">{isNew ? '選一項選材…' : '沒有對應'}</option>
               {selections.map((s) => (
                 <option key={s.id} value={s.id}>
                   {[s.location, s.item, s.spec].filter(Boolean).join('・')}
@@ -117,7 +113,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
             </select>
           </label>
         )}
-        {editing.id === null && (
+        {isNew && (
           <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
             從材料庫帶入
           </button>
@@ -177,7 +173,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
         {onDelete &&
           (confirmingDelete ? (
             <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
-              確定刪除「{editing.input.item}」
+              確定刪除「{opened.item}」
             </button>
           ) : (
             <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
@@ -275,10 +271,10 @@ function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[];
 
 function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Case; refresh?: number; onChanged: () => void }) {
   const [data, setData] = useState<CaseMaterialOrdersData | null>(null)
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const rows = useRowEditors()
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [expensingId, setExpensingId] = useState<number | null>(null)
+  const [expensing, setExpensing] = useState<number[]>([])
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${materialOrdersAnchor}`
@@ -302,10 +298,14 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
 
   useEffect(load, [load, refresh])
 
-  async function run(action: () => Promise<unknown>): Promise<boolean> {
+  const stopExpensing = (id: number) => setExpensing((current) => current.filter((other) => other !== id))
+
+  async function run(action: () => Promise<unknown>, row?: RowKey): Promise<boolean> {
     try {
       await action()
-      setEditing((current) => (current === editing ? null : current))
+      if (row !== undefined) {
+        rows.close(row)
+      }
       setError('')
       load()
       onChanged()
@@ -327,7 +327,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
   }
   const open = data.orders.filter((order) => !materialOrderArrived(order))
   const warning = materialOrdersWarningSummary(open)
-  const editingId = editing?.id ?? null
+  const adding = rows.isOpen('new')
   const toSend = ordersToSend(data.orders, today)
   return (
     <section ref={section} id={materialOrdersAnchor} className="material-orders stack" aria-labelledby="material-orders-heading">
@@ -335,41 +335,44 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
         <h2 id="material-orders-heading" className="section-title">
           材料下訂{open.length > 0 && <span className="muted"> {open.length} 項未到</span>}
         </h2>
-        {!editing && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput(today) })}>
+        {!adding && (
+          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
             ＋ 新增下訂
           </button>
         )}
       </div>
-      {data.orders.length === 0 && !editing && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
+      {data.orders.length === 0 && !adding && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
       {warning && (
         <p className="notice notice--warning" role="status">
           {warning}，記得問廠商。
         </p>
       )}
       {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
-      {editing && editingId === null && (
+      <RowEditor rows={rows} row="new">
         <MaterialOrderForm
           caseId={caseData.id}
-          editing={editing}
+          initial={emptyInput(today)}
+          isNew
           trades={data.trades}
-          onSave={(input) => run(() => api.createMaterialOrder(caseData.id, input))}
-          onCancel={() => setEditing(null)}
+          onSave={(input) => run(() => api.createMaterialOrder(caseData.id, input), 'new')}
+          onCancel={() => rows.close('new')}
         />
-      )}
+      </RowEditor>
       {data.orders.length > 0 && (
         <ul className="group">
           {data.orders.map((order) =>
-            editingId === order.id && editing ? (
+            rows.isOpen(order.id) ? (
               <li key={order.id} className="group__item">
-                <MaterialOrderForm
-                  caseId={caseData.id}
-                  editing={editing}
-                  trades={data.trades}
-                  onSave={(input) => run(() => api.updateMaterialOrder(order.id, input))}
-                  onDelete={() => run(() => api.deleteMaterialOrder(order.id))}
-                  onCancel={() => setEditing(null)}
-                />
+                <RowEditor rows={rows} row={order.id}>
+                  <MaterialOrderForm
+                    caseId={caseData.id}
+                    initial={toInput(order)}
+                    trades={data.trades}
+                    onSave={(input) => run(() => api.updateMaterialOrder(order.id, input), order.id)}
+                    onDelete={() => run(() => api.deleteMaterialOrder(order.id), order.id)}
+                    onCancel={() => rows.close(order.id)}
+                  />
+                </RowEditor>
               </li>
             ) : (
               <OrderRow
@@ -378,16 +381,16 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
                 order={order}
                 today={today}
                 busy={busyId === order.id}
-                expensing={expensingId === order.id}
-                onExpense={(open) => setExpensingId(open ? order.id : null)}
+                expensing={expensing.includes(order.id)}
+                onExpense={(open) => (open ? setExpensing([...expensing, order.id]) : stopExpensing(order.id))}
                 onExpenseRecorded={() => {
-                  setExpensingId(null)
+                  stopExpensing(order.id)
                   load()
                   onChanged()
                 }}
                 onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
                 onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
-                onEdit={() => setEditing({ id: order.id, input: toInput(order) })}
+                onEdit={() => rows.open(order.id)}
               />
             ),
           )}

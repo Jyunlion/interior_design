@@ -86,16 +86,6 @@ export function lastPayPerDay(last: CrewLastPay | null, trade: string): boolean 
   return Boolean(last?.perDay) && last !== null && tradeKey(last.trade) === tradeKey(trade)
 }
 
-export type PayField = { text: string; auto: boolean }
-
-export function applyLastPay(field: PayField, hint: LastPayHint | null): PayField {
-  if (field.text.trim() && !field.auto) {
-    return field
-  }
-  const prefill = hint?.prefill ?? null
-  return prefill === null ? { text: '', auto: false } : { text: String(prefill), auto: true }
-}
-
 type PaidCrew = Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck' | 'workOrders'>
 
 export function payUnconfirmed(crew: PaidCrew): boolean {

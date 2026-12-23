@@ -73,10 +73,6 @@
 - 金額與狀態在 `domain/crew_price.go`；詢價項目和草稿的配對、分攤在前端 `lib/crewPrices.ts`，因為沒存的草稿只在瀏覽器裡。配對先比空間加名稱，再比只出現一次的名稱，不猜。
 - 首頁數字併在既有的 `pendingFollowUps` 查詢，沒有多一次往返。
 
-## 驗證方式
-
-- `crew_price_test.go`、`crew_prices_test.go`、`share_leak_sweep_test.go`、`share_text_limits_test.go`、`backup_restore_test.go`、`crewPrices.test.ts`、`CrewPricePanel.test.tsx`、`CrewPriceView.test.tsx`、`e2e/crew-price-request.spec.ts`，並加入無障礙與放大字檢查。
-
 ## 風險
 
 - 項目改名又換空間時配對不到，會列在「報價裡找不到」，要手動填成本。

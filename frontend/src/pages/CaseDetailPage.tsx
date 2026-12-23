@@ -150,21 +150,27 @@ function CaseDetailPage() {
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
   const [todosVersion, setTodosVersion] = useState(0)
-  const [tabSwitches, setTabSwitches] = useState(0)
+  const askedTab = useRef('')
   const { alerts, report, hasContent } = useCaseAlerts(caseData)
   const { section, openSection, toggleInPlace, closeSection } = useCaseSection(alerts)
   const progressLink = useProgressLink(caseId)
   const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
+  const shownTab = searchParams.get('tab') ?? ''
   useEffect(() => {
-    if (tabSwitches > 0) {
+    if (askedTab.current && askedTab.current === shownTab) {
+      askedTab.current = ''
       revealTabs(tabsAnchor.current)
     }
-  }, [tabSwitches])
+  }, [shownTab])
 
   function showTab(param: string) {
+    if (param === shownTab) {
+      revealTabs(tabsAnchor.current)
+      return
+    }
+    askedTab.current = param
     setSearchParams({ tab: param }, { replace: true })
-    setTabSwitches((count) => count + 1)
   }
 
   const reload = useCallback(() => {
@@ -291,8 +297,8 @@ function CaseDetailPage() {
       <CaseNeeds notes={caseData.notes} />
       {!caseData.archivedAt && (
         <CaseTodos
-          key={`todos-${todosVersion}`}
           caseId={caseData.id}
+          refresh={todosVersion}
           startOn={caseData.startOn}
           finishOn={caseData.finishOn}
           open={section === caseTodosAnchor}
@@ -320,7 +326,7 @@ function CaseDetailPage() {
           )
         })}
       </nav>
-      <div className="case-tab-panel">
+      <div className="case-tab-panel" data-tab-content>
         {tab === 'quotes' && (
           <>
             <div className="segmented" role="group" aria-label="報價、設計委託、提案與時程">

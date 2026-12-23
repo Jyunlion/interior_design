@@ -1,11 +1,12 @@
 import UndoNotice from './UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/client.ts'
 import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
 import PageHeader from './PageHeader.tsx'
 import type { TradeLinesDraft } from '../lib/tradeLists.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   title: string
@@ -20,13 +21,19 @@ type Props = {
 
 function TradeLinesEditor({ title, hint, emptyText, linesLabel, rows, load, save, restore }: Props) {
   const [drafts, setDrafts] = useState<TradeLinesDraft[] | null>(null)
+  const [stored, setStored] = useState(drafts)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
+  function showStored(next: TradeLinesDraft[]) {
+    setDrafts(next)
+    setStored(next)
+  }
+
   useEffect(() => {
     load()
-      .then(setDrafts)
+      .then(showStored)
       .catch((failure) => setError(errorMessage(failure)))
   }, [load])
 
@@ -41,29 +48,32 @@ function TradeLinesEditor({ title, hint, emptyText, linesLabel, rows, load, save
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
     try {
       const saved = await save(drafts ?? [])
       if ('error' in saved) {
         setError(saved.error)
-        return
+        return false
       }
-      setDrafts(saved)
+      showStored(saved)
       setError('')
       setNotice('已儲存，之後排工班會用新的清單；排好的工班不會變。')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: drafts, saved: stored, what: title, save: store })
+
   async function restoreDefaults() {
     setBusy(true)
     try {
-      setDrafts(await restore())
+      showStored(await restore())
       setError('')
       setNotice('已恢復預設內容。')
     } catch (failure) {
@@ -83,7 +93,7 @@ function TradeLinesEditor({ title, hint, emptyText, linesLabel, rows, load, save
           {!error && <p className="muted">載入中…</p>}
         </>
       ) : (
-        <form className="stack" onSubmit={handleSubmit}>
+        <form ref={form} className="stack" onSubmit={submit}>
           {drafts.length === 0 && <p className="muted">{emptyText}</p>}
           {drafts.map((draft, index) => (
             <fieldset className="fieldset stack" key={index}>

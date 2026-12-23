@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { errorMessage, intakeApi } from '../../api/client.ts'
 import type { ClientIntake } from '../../api/types.ts'
 import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = { intake: ClientIntake; onSaved: () => void; onCancel: () => void }
 
@@ -13,24 +14,23 @@ function MeetingForm({ intake, onSaved, onCancel }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function save(meetingOn: string, meetingAt: string) {
+  async function save(meetingOn: string, meetingAt: string): Promise<boolean> {
     setBusy(true)
     try {
       await intakeApi.setMeeting(intake.id, { meetingOn, meetingAt })
       onSaved()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
+      return false
     }
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    void save(day, time)
-  }
+  const { form, submit } = useKeepTyping({ value: [day, time], what: `${intakeTitle(intake)}的見面時間`, save: () => save(day, time) })
 
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label={`見面時間：${intakeTitle(intake)}`}>
+    <form ref={form} className="stack" onSubmit={submit} aria-label={`見面時間：${intakeTitle(intake)}`}>
       <div className="grid-2">
         <label className="field">
           <span>見面日期</span>

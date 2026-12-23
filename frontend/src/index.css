@@ -5093,7 +5093,8 @@ html.share-large .items-table tfoot tr {
   font-size: 0.875rem;
 }
 
-.stack[hidden] {
+.stack[hidden],
+.todo-list[hidden] {
   display: none;
 }
 

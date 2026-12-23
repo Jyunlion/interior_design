@@ -250,3 +250,10 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [shorter-progress-link](2026-12-22-shorter-progress-link.md) | 業主進度連結先列要處理的事、其餘收合，完成比例簽約後才顯示 | #478 |
 | [unsent-list-edits](2026-12-22-unsent-list-edits.md) | 清單改到一半不給業主看，完工後又改提醒補做 | #479 |
 | [simpler-case-page](2026-12-22-simpler-case-page.md) | 案件頁與收支頁按鈕減少，進度連結固定在最上面 | #480 |
+| [cash-flow-agreed-costs](2026-12-23-cash-flow-agreed-costs.md) | 60 天現金流的支出改用談好的工錢與實際付款日，沒日期或不知道成本的另外列出 | #514 |
+| [client-payment-outlook](2026-12-23-client-payment-outlook.md) | 業主知道下一期大約什麼時候請款 | #506 |
+| [home-today-first](2026-12-23-home-today-first.md) | 首頁先看今天，沒存的改動不會漏傳，收支頁先看毛利 | #511 |
+| [keep-typing-between-rows](2026-12-23-keep-typing-between-rows.md) | 換列自動存可復原，離開前問一次；慢網路沒查到會寫明 | #516 |
+| [meeting-topic-picks](2026-12-23-meeting-topic-picks.md) | 會前先挑要談的，開會時逐件記決定 | #509 |
+| [real-working-days](2026-12-23-real-working-days.md) | 改期、撞期只算可施工日，完工後追加提醒再排 | #515 |
+| [surface-schedule](2026-12-23-surface-schedule.md) | 面材表：每面用什麼、多少面積、定了沒，帶進報價 | #512 |

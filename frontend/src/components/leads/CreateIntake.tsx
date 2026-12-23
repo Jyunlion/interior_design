@@ -5,6 +5,7 @@ import { intakeMessage, intakeTitle } from '../../lib/clientIntakes.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = { onCreated: () => void; onClose?: () => void }
 
@@ -14,6 +15,8 @@ function CreateIntake({ onCreated, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState<ClientIntake | null>(null)
+
+  const { form } = useKeepTyping({ value: [label, note], what: '需求調查的稱呼和備註' })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -54,7 +57,7 @@ function CreateIntake({ onCreated, onClose }: Props) {
   }
 
   return (
-    <form className="card stack" onSubmit={handleSubmit} aria-label="產生需求調查連結">
+    <form ref={form} className="card stack" onSubmit={handleSubmit} aria-label="產生需求調查連結">
       <p className="hint">成案前請潛在業主先填預算、坪數、屋況與需求。</p>
       <label className="field">
         <span>稱呼（選填，會出現在對方畫面）</span>

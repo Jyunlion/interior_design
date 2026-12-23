@@ -48,6 +48,7 @@ function PhotoListField({ photos }: { photos: PhotoChoice }) {
           maxLength={maxPhotoNameLength}
           disabled={full}
           onChange={(event) => setExtra(event.target.value)}
+          onBlur={addExtra}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault()

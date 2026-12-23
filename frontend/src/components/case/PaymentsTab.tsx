@@ -1,7 +1,7 @@
 import MoneyField from '../MoneyField.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { flushSync } from 'react-dom'
@@ -19,7 +19,7 @@ import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installm
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
 import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
-import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
+import { useInvoiceSetting, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
 import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
@@ -32,7 +32,7 @@ import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
-import { useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useSingleRun } from '../../lib/useSingleRun.ts'
@@ -48,6 +48,7 @@ import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
 import TransferBatches from './TransferBatches.tsx'
+import LookupNote from '../LookupNote.tsx'
 import '../../styles/billing-due.css'
 
 type Props = { caseData: Case; onChanged: () => void }
@@ -91,6 +92,10 @@ function differenceText(difference: number): string {
 
 const requestCooldownMs = 800
 
+function splitOf({ milestones, suggested }: Payments) {
+  return milestones.length > 0 ? milestones : suggested
+}
+
 function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
@@ -115,6 +120,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const { hash, key: visit } = useLocation()
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
+  const invoices = useInvoiceSetting()
   const milestoneSaving = useSingleRun()
   const [checkingId, setCheckingId] = useState<number | null>(null)
   const requestLatest = useLatestCallback((id: number) => void requestPayment(id))
@@ -123,16 +129,21 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     studioGate.guard(() => requestLatest(id))
   }
 
+  const splitTyped = payments !== null && splitChanged(drafts, splitOf(payments))
+  const showLoaded = useLatestCallback((result: Payments) => {
+    setPayments(result)
+    if (!splitTyped) {
+      setDrafts(toDrafts(splitOf(result)))
+    }
+  })
+
   const load = useCallback(
     () =>
       api
         .listPayments(caseData.id)
-        .then((result) => {
-          setPayments(result)
-          setDrafts(toDrafts(result.milestones.length > 0 ? result.milestones : result.suggested))
-        })
+        .then(showLoaded)
         .catch((failure) => setError(errorMessage(failure))),
-    [caseData.id],
+    [caseData.id, showLoaded],
   )
 
   useEffect(() => {
@@ -211,7 +222,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
 
   const splitForm = useRef<HTMLDetailsElement>(null)
   const nothingUnsaved = useNothingUnsaved()
-  useUnsavedEdit({ dirty: milestones.length > 0 && !billingStarted && splitChanged(drafts, milestones), what: '付款節點', save: saveMilestones, element: splitForm })
+  useUnsavedEdit({ dirty: !billingStarted && splitTyped, what: '付款節點', save: saveMilestones, element: splitForm, notSent: milestones.length === 0 })
+  const { form: plannedDues } = useKeepTyping<HTMLDivElement>({ value: allPayments.some(({ id, status }) => status === 'pending' && requestDues[id]), saved: false, what: '還沒請款的付款期限' })
 
   function lockRequests(): boolean {
     if (requestingRef.current) {
@@ -438,7 +450,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         />
       )}
       {payments && (
-        <div className="row">
+        <div ref={plannedDues} className="row">
           <h2>工程款</h2>
           {caseData.summary.confirmedQuoteTotal > 0 && (
             <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/settlement`}>
@@ -447,6 +459,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           )}
         </div>
       )}
+      {allPayments.some(({ paidAmount }) => paidAmount > 0) && <LookupNote need={invoices} failed="工作室設定沒載入，看不到「複製開發票資料」。" />}
       {awaitingPayment.length >= 2 && (
         <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} onRecorded={refresh} onOpenChange={(open) => setActiveSend(open ? { kind: 'reminder' } : null)} lineTone={toneOf('reminder')} />
       )}
@@ -775,23 +788,25 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
     setAddingRevision(false)
   }
 
-  async function handleAdd(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const parsed = parseMoney(amount)
     if (!name.trim() || parsed === null || parsed <= 0) {
       onError('請填寫設計費名稱與金額')
-      return
+      return false
     }
-    if (await run(() => api.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))) {
+    const added = await run(() => api.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))
+    if (added) {
       setAdding(false)
       setName('')
       setAmount('')
     }
+    return added
   }
 
   const nextFee = fees.find((fee) => fee.status === 'pending')
   const usedNames = new Set(fees.map((fee) => fee.name))
   const suggestion = designFeeNames.find((n) => !usedNames.has(n)) ?? ''
+  const { form, submit } = useKeepTyping({ value: adding && (amount.trim() !== '' || name !== suggestion), saved: false, what: name.trim() || '設計費', save: store })
 
   return (
     <>
@@ -812,7 +827,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
       </div>
       {fees.length === 0 && !adding && <p className="hint">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
       {adding && (
-        <form className="card stack" onSubmit={handleAdd}>
+        <form ref={form} className="card stack" onSubmit={submit}>
           <div className="grid-2">
             <label className="field">
               <span>名稱</span>
@@ -893,10 +908,13 @@ type AdvancesProps = {
   onError: (message: string) => void
 }
 
+const advanceName = '代墊款'
+
 function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue, onRequest, sendingOf, onChanged, onError }: AdvancesProps) {
   const [excluded, setExcluded] = useState<Set<number>>(new Set())
-  const [name, setName] = useState('代墊款')
+  const [name, setName] = useState(advanceName)
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping<HTMLDivElement>({ value: [name, [...excluded]], what: '代墊款請款' })
   const chosen = unbilled.filter((expense) => !excluded.has(expense.id))
   const chosenTotal = chosen.reduce((sum, expense) => sum + expense.amount, 0)
 
@@ -926,7 +944,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
     setBusy(true)
     if (await run(() => api.billAdvances(caseData.id, { name: name.trim(), expenseIds: chosen.map((expense) => expense.id) }))) {
       setExcluded(new Set())
-      setName('代墊款')
+      setName(advanceName)
     }
     setBusy(false)
   }
@@ -936,7 +954,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
       <h2>代墊款</h2>
       <p className="hint">代墊的家電、自選材料不算進合約金額與毛利。</p>
       {unbilled.length > 0 && (
-        <div className="card stack">
+        <div ref={form} className="card stack">
           <strong>還沒請款的代墊（{unbilled.length} 筆）</strong>
           <div className="advance-pick">
             {unbilled.map((expense) => (
@@ -1045,20 +1063,24 @@ function RetentionSetting({ milestone, editing, setEditing, onRetention, onChang
   const held = milestone.retentionMonths ?? 0
   const [months, setMonths] = useState(held || defaultRetentionMonths)
 
-  async function save(value: number) {
+  async function save(value: number): Promise<boolean> {
     try {
       await onRetention(value)
       setEditing(false)
       onError('')
       onChanged()
+      return true
     } catch (failure) {
       onError(errorMessage(failure))
+      return false
     }
   }
 
+  const { form } = useKeepTyping<HTMLDivElement>({ value: editing && months !== (held || defaultRetentionMonths), saved: false, what: `${installmentLabel(milestone)}的保留款`, save: () => save(months) })
+
   if (editing) {
     return (
-      <div className="stack">
+      <div ref={form} className="stack">
         <label className="field">
           <span>驗收後幾個月可以請這筆保留款</span>
           <select className="input" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
@@ -1145,20 +1167,24 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
   const savedTrade = trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done' ? trigger.trade : undefined
   const tradeOptions = savedTrade && !trades.includes(savedTrade) ? [...trades, savedTrade] : trades
 
-  async function save() {
+  async function save(): Promise<boolean> {
     try {
       await onTrigger(triggerInput(choice))
       setEditing(false)
       onError('')
       onChanged()
+      return true
     } catch (failure) {
       onError(errorMessage(failure))
+      return false
     }
   }
 
+  const { form } = useKeepTyping<HTMLDivElement>({ value: editing && choice !== triggerChoice(trigger), saved: false, what: '請款時機', save })
+
   if (editing) {
     return (
-      <div className="stack">
+      <div ref={form} className="stack">
         <label className="field">
           <span>什麼時候可以請這期</span>
           <select className="input" value={choice} onChange={(e) => setChoice(e.target.value)}>
@@ -1217,7 +1243,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const receiptNo = useReceiptNoInput(milestone.receiptNo)
-  const issuesInvoices = useIssuesInvoices()
+  const { issuesInvoices } = useInvoiceSetting()
   const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [accountLast5, setAccountLast5] = useState('')
   const [editingReceipt, setEditingReceipt] = useState(false)
@@ -1228,26 +1254,39 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
   const [confirmingWaive, setConfirmingWaive] = useState(false)
   const [fromReport, setFromReport] = useState<TransferReport | null>(null)
-  const [dismissingId, setDismissingId] = useState<number | null>(null)
+  const [dismissing, setDismissing] = useState<number[]>([])
   const [dismissed, setDismissed] = useState<PaymentMilestone | null>(null)
   const canTrigger = onTrigger && milestone.status === 'pending' && !milestone.retentionMonths && !editingRetention
-  const paymentForm = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLLIElement>(null)
   const receiptForm = useRef<HTMLDivElement>(null)
   const { justRequested } = sending
 
   useEffect(() => (justRequested && row.current ? revealWhenSettled(row.current) : undefined), [justRequested])
 
-  async function handlePaid() {
+  const typedPayment = [amount, paidOn, receiptNo.value, method, accountLast5]
+  const [payingFrom, setPayingFrom] = useState(typedPayment)
+  const { form: paymentForm } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
+
+  function startPaying(filled: { amount?: string; paidOn?: string; accountLast5?: string } = {}) {
+    const next = { amount, paidOn, accountLast5, ...filled }
+    setAmount(next.amount)
+    setPaidOn(next.paidOn)
+    setMethod('transfer')
+    setAccountLast5(next.accountLast5)
+    setPayingFrom([next.amount, next.paidOn, receiptNo.value, 'transfer', next.accountLast5])
+    setPaying(true)
+  }
+
+  async function handlePaid(): Promise<boolean> {
     const paidAmount = parseMoney(amount)
     if (paidAmount === null || paidAmount <= 0) {
       onError(`收款金額要大於 0，${moneyExample}`)
-      return
+      return false
     }
     const last5 = method === 'transfer' ? accountLast5 : ''
     if (last5 !== '' && last5.length !== 5) {
       onError('帳號末五碼要填 5 個數字，或留空')
-      return
+      return false
     }
     const input = { paidAmount, paidOn, receiptNo: receiptNo.normalized, method, accountLast5: last5 }
     let paid: PaymentMilestone
@@ -1255,7 +1294,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
       paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)
     } catch (failure) {
       onError(errorMessage(failure))
-      return
+      return false
     }
     setPaying(false)
     setFromReport(null)
@@ -1264,15 +1303,12 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setAmount(String(paymentShortfall(paid) || paid.amount))
     await openReceipt(paid)
     onChanged()
+    return true
   }
 
   function confirmReport(report: TransferReport) {
     setFromReport(report)
-    setAmount(String(report.amount))
-    setPaidOn(report.transferredOn)
-    setMethod('transfer')
-    setAccountLast5(report.accountLast5)
-    setPaying(true)
+    startPaying({ amount: String(report.amount), paidOn: report.transferredOn, accountLast5: report.accountLast5 })
   }
 
   function cancelPaying() {
@@ -1284,10 +1320,12 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setAccountLast5('')
   }
 
+  const stopDismissing = (id: number) => setDismissing((current) => current.filter((other) => other !== id))
+
   async function dismissReport(report: TransferReport, reason: string) {
     try {
       setDismissed(await api.dismissTransferReport(report.id, reason))
-      setDismissingId(null)
+      stopDismissing(report.id)
       sending.onReply()
       onError('')
       onChanged()
@@ -1391,8 +1429,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           if (reports.length > 0) {
             confirmReport(reports[0])
           } else {
-            setAmount(String(shortfall))
-            setPaying(true)
+            startPaying({ amount: String(shortfall) })
           }
         }
       })
@@ -1466,13 +1503,14 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           </ul>
         )}
         {(milestone.deletedPayments ?? []).length > 0 && <DeletedPayments payments={milestone.deletedPayments ?? []} />}
-        {!paying &&
-          reports.map((report) =>
-            dismissingId === report.id ? (
+        {reports
+          .filter((report) => !paying || dismissing.includes(report.id))
+          .map((report) =>
+            dismissing.includes(report.id) ? (
               <DismissReportForm
                 key={report.id}
                 report={report}
-                onCancel={() => setDismissingId(null)}
+                onCancel={() => stopDismissing(report.id)}
                 onDismiss={(reason) => dismissReport(report, reason)}
               />
             ) : (
@@ -1493,7 +1531,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
                   <button type="button" className="button button--primary button--small" onClick={() => confirmReport(report)}>
                     確認收款
                   </button>
-                  <button type="button" className="button button--danger-text button--small" onClick={() => setDismissingId(report.id)}>
+                  <button type="button" className="button button--danger-text button--small" onClick={() => setDismissing([...dismissing, report.id])}>
                     回報有誤，刪除
                   </button>
                 </div>
@@ -1603,11 +1641,11 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
               </button>
             )}
             {reports.length === 0 ? (
-              <button type="button" className={`button ${early ? 'button--quiet' : 'button--secondary'} button--small`} onClick={() => setPaying(true)}>
+              <button type="button" className={`button ${early ? 'button--quiet' : 'button--secondary'} button--small`} onClick={() => startPaying()}>
                 {received ? '記錄後續收款' : early ? '這期提前收款' : '記錄收款'}
               </button>
             ) : (
-              <button type="button" className="button button--quiet button--small" onClick={() => setPaying(true)}>
+              <button type="button" className="button button--quiet button--small" onClick={() => startPaying()}>
                 其他金額或方式
               </button>
             )}

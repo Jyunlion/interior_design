@@ -8,7 +8,7 @@ const removingWords = '(?:移除|刪除|拿掉|清空|放棄)'
 const saysRemove = new RegExp(`aria-label=(?:"|\\{\`)${removingWords}|>\\s*${removingWords}|label: '${removingWords}`)
 const handler = /on(?:Click|Select)(?:=\{|: )/
 const undoable = /^(?:\(\) => )?\w*[rR]emoval\.remove\(/
-const opensConfirm = /^\(\) => set[A-Z]\w*\((?:true|'\w+'|\w+(?:\.id)?)\)$/
+const opensConfirm = /^\(\) => (?:set[A-Z]\w*|deleting\.open)\((?:true|'\w+'|\w+(?:\.id)?)\)$/
 const offersUndoElsewhere: readonly string[] = [
   './LineItemsEditor.tsx: () => remove(item)',
   './PhotoUploader.tsx: () => removePhoto(id, index)',

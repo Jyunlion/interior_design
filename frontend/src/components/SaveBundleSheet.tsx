@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { QuoteBundle } from '../api/types.ts'
 import { toLineItems, type DraftItem } from '../lib/items.ts'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const maxBundleItems = 60
 
@@ -22,6 +23,7 @@ function SaveBundleSheet({ items, onSaved, onClose }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { form } = useKeepTyping({ value: name, what: '要存成的套組' })
   const skipped = items.length - candidates.length
   const trades = [...new Set(candidates.map((item) => item.trade.trim()).filter(Boolean))]
   const allSelected = candidates.length > 0 && candidates.every((item) => selected.has(item.key))
@@ -79,7 +81,7 @@ function SaveBundleSheet({ items, onSaved, onClose }: Props) {
   return (
     <>
       <button type="button" className="sheet-backdrop" aria-label="關閉存成套組" onClick={onClose} />
-      <form className="sheet" role="dialog" aria-modal="true" aria-label="存成套組" onSubmit={submit}>
+      <form ref={form} className="sheet" role="dialog" aria-modal="true" aria-label="存成套組" onSubmit={submit}>
         <div className="sheet__header sheet__header--title">
           <h2 className="sheet__title">存成套組</h2>
           <button type="button" className="button button--secondary" onClick={onClose}>

@@ -13,6 +13,7 @@ export type TradeChoice = {
   options: string[]
   chosen: string[]
   toSave: string[] | undefined
+  typed: string[] | null
   choose: (lines: string[]) => void
   reset: () => void
 }
@@ -28,6 +29,7 @@ export function useTradeChoice({ trade, suggested, preselected = suggested, save
     options: [...new Set([...(keepsSaved ? savedLines : []), ...suggested, ...(own?.offered ?? []), ...chosen])],
     chosen,
     toSave: current === null && (keepsSaved || (chosen.length === 0 && savedLines.length === 0)) ? undefined : chosen,
+    typed: current,
     choose: (lines) => setChoice({ trade, lines, offered: [...new Set([...(own?.offered ?? []), ...chosen, ...lines])] }),
     reset: () => setChoice(null),
   }

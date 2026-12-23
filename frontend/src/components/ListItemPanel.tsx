@@ -8,6 +8,7 @@ type Props<D> = {
   what: string
   spaces: string[]
   confirmed: boolean
+  undoable: boolean
   fields: (draft: D, onChange: (draft: D) => void) => ReactNode
   incomplete: (draft: D) => boolean
   problemOf: (draft: D) => string
@@ -16,7 +17,7 @@ type Props<D> = {
   onRemove: () => Promise<boolean>
 }
 
-function ListItemPanel<D extends { space: string }>({ start, what, spaces, confirmed, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
+function ListItemPanel<D extends { space: string }>({ start, what, spaces, confirmed, undoable, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
   const [opened] = useState(start)
   const [draft, setDraft] = useState(start)
   const form = useRef<HTMLFormElement>(null)
@@ -48,7 +49,7 @@ function ListItemPanel<D extends { space: string }>({ start, what, spaces, confi
     return run(() => onSave(draft))
   }
 
-  useUnsavedEdit({ dirty: differs(draft, opened), what, save, element: form })
+  useUnsavedEdit({ dirty: differs(draft, opened), what, save, undo: undoable ? () => onSave(opened) : undefined, element: form })
 
   if (removing) {
     return (

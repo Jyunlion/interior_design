@@ -23,6 +23,7 @@ import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
 import { messageWithLink, shareUrl } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
@@ -72,7 +73,7 @@ function DesignAgreementPage() {
 
   const { caseId, version, status } = agreement
   const backTo = `/cases/${caseId}?tab=design-agreement`
-  const backToList = () => navigate(backTo, { replace: true })
+  const backToList = () => leaveQuietly(() => navigate(backTo, { replace: true }))
   const title = `設計委託單（第 ${version} 版）`
 
   function show(updated: DesignAgreement) {

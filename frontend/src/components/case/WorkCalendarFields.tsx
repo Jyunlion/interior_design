@@ -66,7 +66,7 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
       <div className="field">
         <label htmlFor="extra-off-date">其他不施工日（選填，例：社區大掃除）</label>
         <div className="row">
-          <input id="extra-off-date" className="input" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} />
+          <input id="extra-off-date" className="input" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} onBlur={addExtraDate} />
           <button type="button" className="button button--secondary button--small" disabled={!extraDate} onClick={addExtraDate}>
             加入
           </button>

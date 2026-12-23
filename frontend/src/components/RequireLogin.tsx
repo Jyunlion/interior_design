@@ -39,7 +39,7 @@ function RequireLogin({ onSignedIn }: Props) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   return (
-    <UnsavedEdits>
+    <UnsavedEdits page>
       <Outlet />
     </UnsavedEdits>
   )

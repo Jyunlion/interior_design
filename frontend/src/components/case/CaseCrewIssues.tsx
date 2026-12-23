@@ -13,12 +13,14 @@ import ErrorText from '../ErrorText.tsx'
 import MoreRows from '../MoreRows.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type ReplyFormProps = { issue: CrewIssue; busy: boolean; onSubmit: (reply: string) => void; onCancel: () => void }
 
 function ReplyForm({ issue, busy, onSubmit, onCancel }: ReplyFormProps) {
   const [reply, setReply] = useState(issue.reply)
   const field = useFieldError<'reply'>()
+  const { form } = useKeepTyping<HTMLDivElement>({ value: reply, what: '給師傅的回覆' })
 
   function submit() {
     if (!reply.trim()) {
@@ -29,7 +31,7 @@ function ReplyForm({ issue, busy, onSubmit, onCancel }: ReplyFormProps) {
   }
 
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <label className="field">
         <span>回覆師傅</span>
         <textarea

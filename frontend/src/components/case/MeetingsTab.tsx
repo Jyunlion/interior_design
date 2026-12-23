@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
@@ -15,6 +15,7 @@ import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import '../../styles/meeting-note.css'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
@@ -63,9 +64,11 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
           submitLabel="儲存"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.createMeeting(caseData.id, input))) {
+            const saved = await run(() => api.createMeeting(caseData.id, input))
+            if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       ) : (
@@ -111,9 +114,11 @@ function MeetingRow({ caseData, note, run }: RowProps) {
           submitLabel={note.status === 'sent' ? '儲存（需重新傳給業主）' : '儲存'}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateMeeting(note.id, input))) {
+            const saved = await run(() => api.updateMeeting(note.id, input))
+            if (saved) {
               setEditing(false)
             }
+            return saved
           }}
         />
       </li>
@@ -168,22 +173,29 @@ type FormProps = {
   initial: MeetingInput
   submitLabel: string
   onCancel: () => void
-  onSubmit: (input: MeetingInput) => Promise<void>
+  onSubmit: (input: MeetingInput) => Promise<boolean>
 }
 
 function MeetingForm({ initial, submitLabel, onCancel, onSubmit }: FormProps) {
   const [input, setInput] = useState<MeetingInput>({ heldOn: initial.heldOn, title: initial.title, attendees: initial.attendees, body: initial.body })
   const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  const complete = input.title.trim() !== '' && input.body.trim() !== '' && input.heldOn !== ''
+
+  async function store(): Promise<boolean> {
+    if (!complete) {
+      return false
+    }
     setBusy(true)
-    await onSubmit(input)
+    const saved = await onSubmit(input)
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: input, what: input.title.trim() || '會議紀錄', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <div className="grid-2">
         <label className="field">
           <span>日期</span>
@@ -212,7 +224,7 @@ function MeetingForm({ initial, submitLabel, onCancel, onSubmit }: FormProps) {
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.body.trim() || !input.heldOn}>
+        <button type="submit" className="button button--primary" disabled={busy || !complete}>
           {submitLabel}
         </button>
       </div>

@@ -1,9 +1,10 @@
-import { useState } from 'react'
 import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import { type FinishView, gapsOf, gapsText, type RoomView, sizeText, stateLabels, surfaceLabels, type SurfaceView, quoteText } from '../lib/surfaces.ts'
+import type { RowEditors } from '../lib/useRowEditors.ts'
+import RowEditor from './RowEditor.tsx'
 import SurfaceEditor from './SurfaceEditor.tsx'
 
-type Props = { room: RoomView; schedule: SurfaceSchedule; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
+type Props = { room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
 
 function StateBadge({ state }: Pick<FinishView, 'state'>) {
   const { label, tone } = stateLabels[state]
@@ -39,22 +40,24 @@ function FinishLine({ surface, view }: { surface: SurfaceView; view: FinishView 
   )
 }
 
-function SurfaceRow({ surface, schedule, onSave }: { surface: SurfaceView; schedule: SurfaceSchedule; onSave: Props['onSave'] }) {
-  const [open, setOpen] = useState(false)
+function SurfaceRow({ surface, schedule, rows, onSave }: { surface: SurfaceView } & Pick<Props, 'schedule' | 'rows' | 'onSave'>) {
+  const key = `${surface.space}-${surface.surface}`
   return (
     <li>
-      <button type="button" className="surface-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="surface-row" aria-expanded={rows.isOpen(key)} onClick={() => rows.toggle(key)}>
         {[surface.main, ...surface.parts].map((view) => (
           <FinishLine key={view.part} surface={surface} view={view} />
         ))}
         {surface.overflow && <span className="text-warning">分出去的比整面還大，請檢查尺寸</span>}
       </button>
-      {open && <SurfaceEditor surface={surface} schedule={schedule} onSave={onSave} onDone={() => setOpen(false)} />}
+      <RowEditor rows={rows} row={key}>
+        <SurfaceEditor surface={surface} schedule={schedule} onSave={onSave} onDone={() => rows.close(key)} />
+      </RowEditor>
     </li>
   )
 }
 
-function SurfaceRoom({ room, schedule, startsOpen, onSave }: Props) {
+function SurfaceRoom({ room, schedule, rows, startsOpen, onSave }: Props) {
   const gaps = gapsText(gapsOf(room.surfaces))
   return (
     <details id={`surfaces-${room.space}`} className="surface-room" open={startsOpen}>
@@ -67,7 +70,7 @@ function SurfaceRoom({ room, schedule, startsOpen, onSave }: Props) {
       </summary>
       <ul>
         {room.surfaces.map((surface) => (
-          <SurfaceRow key={surface.surface} surface={surface} schedule={schedule} onSave={onSave} />
+          <SurfaceRow key={surface.surface} surface={surface} schedule={schedule} rows={rows} onSave={onSave} />
         ))}
       </ul>
     </details>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.ts'
+import type { Case, SiteLog } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import { shareUrl } from '../../lib/share.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
@@ -14,12 +14,15 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import LineShareLink from '../LineShareLink.tsx'
 
 function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
-  const [assignments, setAssignments] = useState<CrewAssignment[]>([])
+  const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id))
+  const clientTodosInfo = useLoaded(`client-todos:${caseData.id}`, () => api.clientTodos(caseData.id))
+  const clientTodos = clientTodosInfo.value ?? []
   const [pendingDigests, setPendingDigests] = useState(0)
-  const [clientTodos, setClientTodos] = useState<ClientTodo[]>([])
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
 
@@ -29,16 +32,8 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
       .then(setLogs)
       .catch((failure) => setError(errorMessage(failure)))
     api
-      .listCaseSchedule(caseData.id)
-      .then(setAssignments)
-      .catch(() => undefined)
-    api
       .listLineDays(caseData.id)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
-      .catch(() => undefined)
-    api
-      .clientTodos(caseData.id)
-      .then(setClientTodos)
       .catch(() => undefined)
   }, [caseData.id])
 
@@ -72,14 +67,13 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
         </button>
       )}
       {hasProgressLogs && !needsReportLink && (
-        <a
+        <LineShareLink
           className="button button--line button--block"
-          href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl }))}
-          target="_blank"
-          rel="noreferrer"
+          needs={[scheduleInfo, clientTodosInfo]}
+          message={weeklyReport(caseData, logs, scheduleInfo.value ?? [], todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl })}
         >
-          本週進度傳 LINE 給業主{clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}
-        </a>
+          {`本週進度傳 LINE 給業主${clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}`}
+        </LineShareLink>
       )}
       <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}

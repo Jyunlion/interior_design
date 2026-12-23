@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import ActionBar from '../components/ActionBar.tsx'
 import AgendaLineRow from '../components/AgendaLineRow.tsx'
@@ -11,26 +11,30 @@ import { todayInTaipei } from '../lib/format.ts'
 import { type AgendaView, agendaBackPath, agendaEdit, agendaTitleLimit, agendaWhen, askedAgendaView, firstAgendaView } from '../lib/meetingAgenda.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { useMeetingAgenda } from '../lib/useMeetingAgenda.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import '../styles/meeting-agenda.css'
 
 function AddLine({ busy, onAdd }: { busy: boolean; onAdd: (title: string) => Promise<boolean> }) {
   const [title, setTitle] = useState('')
   const field = useRef<HTMLInputElement>(null)
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add(): Promise<boolean> {
     if (!title.trim()) {
       field.current?.focus()
-      return
+      return false
     }
-    if (await onAdd(title)) {
+    const added = await onAdd(title)
+    if (added) {
       setTitle('')
       field.current?.focus()
     }
+    return added
   }
 
+  const { form, submit } = useKeepTyping({ value: title.trim(), what: title.trim(), save: add })
+
   return (
-    <form className="agenda-add" onSubmit={(event) => void add(event)}>
+    <form ref={form} className="agenda-add" onSubmit={submit}>
       <input ref={field} className="input" aria-label="自己加一件" placeholder="自己加一件，例：沙發要不要換" maxLength={agendaTitleLimit} value={title} onChange={(event) => setTitle(event.target.value)} />
       <button type="submit" className="button button--secondary" disabled={busy}>
         加入

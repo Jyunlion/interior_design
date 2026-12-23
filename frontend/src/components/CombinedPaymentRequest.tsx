@@ -10,6 +10,7 @@ import type { StudioGate } from '../lib/useStudioGate.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 export type CombinedPaymentItem = { milestoneId: number; name: string; amount: number }
 
@@ -31,6 +32,7 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
   const [busy, setBusy] = useState(false)
   const [requested, setRequested] = useState<PaymentMilestone[]>([])
   const [error, setError] = useState('')
+  const { form } = useKeepTyping<HTMLDivElement>({ value: requested.length === 0 && dueOn !== defaultPaymentDue(today), saved: false, what: '一起請款的付款期限' })
 
   async function requestAll() {
     setBusy(true)
@@ -74,7 +76,7 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
   }
 
   return (
-    <div className="card stack" role="group" aria-label={`${caseName}一起請款`}>
+    <div ref={form} className="card stack" role="group" aria-label={`${caseName}一起請款`}>
       <p className="group__title">「{caseName}」一起請款這 {items.length} 期？</p>
       <ul className="group">
         {items.map((item) => (

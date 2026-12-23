@@ -19,6 +19,7 @@ import {
 } from '../lib/estimates.ts'
 import type { useFieldError } from '../lib/useFieldError.ts'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const typingPause = 800
 
@@ -34,6 +35,7 @@ type Props = {
 
 function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, onChange }: Props) {
   const [newName, setNewName] = useState('')
+  const { form } = useKeepTyping<HTMLDivElement>({ value: newName.trim(), what: `還沒加進概算的「${newName.trim()}」` })
   const removal = useUndoableRemoval(lines, (next) => onChange(next, lines.find((line) => !next.includes(line))?.name))
   const included = lines.filter((line) => line.included)
   const excluded = lines.filter((line) => !line.included)
@@ -159,7 +161,7 @@ function EstimateLines({ lines, hasArea, suggestion, field, edited, onEdited, on
           ))}
         </div>
       </section>
-      <div className="stack">
+      <div ref={form} className="stack">
         <label className="field">
           <span>加其他項目</span>
           <input

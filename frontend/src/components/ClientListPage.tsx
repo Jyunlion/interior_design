@@ -9,6 +9,7 @@ import { useLinkOpens } from '../lib/linkOpens.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
 import { useGuardedSend } from '../lib/unsavedEdits.ts'
+import { type RowEditors, useRowEditors } from '../lib/useRowEditors.ts'
 import ActionBar from './ActionBar.tsx'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
 import ClientWaitReminder from './ClientWaitReminder.tsx'
@@ -21,7 +22,7 @@ type Item = { id: number; space: string; needsReview: boolean }
 
 export type RunChange<S> = (change: () => Promise<S>) => Promise<boolean>
 
-type RowControls = { open: boolean; onToggle: () => void; confirmed: boolean }
+type RowControls = { rows: RowEditors; confirmed: boolean }
 
 type ListCalls<S> = { list: (caseId: number) => Promise<S>; share: (caseId: number) => Promise<S>; markReviewed: (caseId: number) => Promise<S>; recordReminder: (caseId: number) => Promise<S> }
 
@@ -55,8 +56,9 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const [list, setList] = useState<S | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
-  const [openId, setOpenId] = useState(Number(useSearchParams()[0].get('item')) || 0)
-  const linkedItem = useRef(openId)
+  const [linkedId] = useState(Number(useSearchParams()[0].get('item')) || 0)
+  const rows = useRowEditors(linkedId)
+  const linkedItem = useRef(linkedId)
   const [sharing, setSharing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
@@ -169,10 +171,9 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         opened={findOpen(kind, caseId)}
         sharing={sharing}
         adding={adding}
-        openId={openId}
+        rows={rows}
         run={run}
         onAdding={() => setAdding(true)}
-        onOpen={setOpenId}
         onSent={() => void run(() => recordSent(list.shareToken))}
         onShowNew={() => showNewVersion(list.shareToken)}
         onReviewed={() => void run(() => calls.markReviewed(caseId))}
@@ -197,10 +198,9 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   opened?: LinkOpen
   sharing: boolean
   adding: boolean
-  openId: number
+  rows: RowEditors
   run: RunChange<S>
   onAdding: () => void
-  onOpen: (id: number) => void
   onSent: () => void
   onShowNew: () => void
   onReviewed: () => void
@@ -208,7 +208,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
 }
 
 function ListBody<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: BodyProps<S, I, L>) {
-  const { name, list, messageCase, waiting, openId, run, onOpen } = props
+  const { name, list, messageCase, waiting, rows, run } = props
   const items = props.itemsOf(list)
   const [latest] = list.confirmations
   const edited = editedSinceSent(list)
@@ -273,7 +273,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
               props.row(
                 item,
                 list,
-                { open: openId === item.id, onToggle: () => onOpen(openId === item.id ? 0 : item.id), confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false },
+                { rows, confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false },
                 run,
               ),
             )}

@@ -11,6 +11,7 @@ import SurfaceRoom from '../components/SurfaceRoom.tsx'
 import { revealPanel } from '../lib/reveal.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
+import { useRowEditors } from '../lib/useRowEditors.ts'
 import { choiceSpec, choiceTitle, scheduleRooms, scheduleSummary, surfaceLabels } from '../lib/surfaces.ts'
 import '../styles/needs.css'
 import '../styles/surfaces.css'
@@ -38,6 +39,7 @@ function SurfacesPage() {
     }
   }, [caseId])
 
+  const editors = useRowEditors()
   const loaded = schedule !== null
   const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space
   const [firstLinked, setFirstLinked] = useState<string>()
@@ -103,7 +105,7 @@ function SurfacesPage() {
           />
           <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} />
           {rooms.map((room) => (
-            <SurfaceRoom key={room.space} room={room} schedule={schedule} startsOpen={rooms.length === 1 || room.space === firstLinked} onSave={save} />
+            <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} startsOpen={rooms.length === 1 || room.space === firstLinked} onSave={save} />
           ))}
           <p className="hint">
             連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先

@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { errorMessage } from '../api/client.ts'
 import type { CrewInsuranceInput } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   initial: CrewInsuranceInput
@@ -16,21 +17,24 @@ function CrewInsuranceForm({ initial, submitLabel, onSave, onCancel }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
     try {
       await onSave({ expiresOn, note })
       setError('')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: [expiresOn, note], what: '意外險', save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit}>
+    <form className="stack" ref={form} onSubmit={submit}>
       <label className="field">
         <span>意外險到期日</span>
         <input className="input" type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />

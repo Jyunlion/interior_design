@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
+import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
 
 const lump = (amount: number) => ({ amount, perDay: false })
 const perDay = (amount: number) => ({ amount, perDay: true })
@@ -51,14 +51,6 @@ describe('crewPay', () => {
     expect(lastPayPerDay(null, '泥作')).toBe(false)
     expect(lastPayHint(last, '水電', true)).toEqual({ text: '上次做泥作 點工每工 NT$ 2,500（王宅 11/3），工種不同沒帶入', prefill: null })
     expect(contactLastPayLine(last)).toBe('上次點工每工 NT$ 2,500（王宅 11/3）')
-  })
-
-  it('replaces only empty or prefilled pay', () => {
-    const hint = { text: '', prefill: 65000 }
-    expect(applyLastPay({ text: '', auto: false }, hint)).toEqual({ text: '65000', auto: true })
-    expect(applyLastPay({ text: '50000', auto: true }, hint)).toEqual({ text: '65000', auto: true })
-    expect(applyLastPay({ text: '50000', auto: true }, null)).toEqual({ text: '', auto: false })
-    expect(applyLastPay({ text: '40000', auto: false }, hint)).toEqual({ text: '40000', auto: false })
   })
 
   it('writes a short agreed pay confirmation with the crew greeting and optional link', () => {

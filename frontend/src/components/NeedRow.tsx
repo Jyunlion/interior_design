@@ -3,16 +3,17 @@ import type { Need, NeedInput, NeedStatusInput } from '../api/types.ts'
 import { needKinds, needStatuses, needTitle, maxNeedText } from '../lib/needs.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import type { RowEditors } from '../lib/useRowEditors.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
+import RowEditor from './RowEditor.tsx'
 
 type Props = {
   need: Need
   spaces: string[]
   confirmed: boolean
-  open: boolean
-  onToggle: () => void
+  rows: RowEditors
   onStatus: (input: NeedStatusInput) => Promise<boolean>
   onSave: (input: NeedInput) => Promise<boolean>
   onRemove: () => Promise<boolean>
@@ -20,7 +21,7 @@ type Props = {
 
 type Mode = 'actions' | 'skip' | 'edit' | 'remove'
 
-function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onToggle }: Omit<Props, 'open'>) {
+function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, rows }: Props) {
   const [mode, setMode] = useState<Mode>('actions')
   const [reason, setReason] = useState(need.skipReason)
   const [opened] = useState(need)
@@ -34,7 +35,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
     setBusy(true)
     const done = await change()
     if (done) {
-      onToggle()
+      rows.close(need.id)
     }
     setBusy(false)
     return done
@@ -56,6 +57,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
     dirty: mode === 'edit' ? differs(draft, opened) : mode === 'skip' && reason.trim() !== need.skipReason,
     what: needTitle(need),
     save: mode === 'edit' ? saveText : skip,
+    undo: () => (mode === 'edit' ? onSave(opened) : onStatus({ status: opened.status, reason: opened.skipReason })),
     element: mode === 'edit' ? form : panel,
   })
 
@@ -156,7 +158,7 @@ function NeedPanel({ need, spaces, confirmed, onStatus, onSave, onRemove, onTogg
 }
 
 function NeedRow(props: Props) {
-  const { need, open, onToggle, onStatus } = props
+  const { need, rows, onStatus } = props
   const [busy, setBusy] = useState(false)
   const planned = need.status === 'planned'
 
@@ -169,7 +171,7 @@ function NeedRow(props: Props) {
   return (
     <li id={`item-${need.id}`} className={`need${need.needsReview ? ' need--review' : ''}`}>
       <div className="need__head">
-        <button type="button" className="need__main" aria-expanded={open} onClick={onToggle}>
+        <button type="button" className="need__main" aria-expanded={rows.isOpen(need.id)} onClick={() => rows.toggle(need.id)}>
           <span className={`need__text${need.status === 'skipped' ? ' need__text--skipped' : ''}`}>{need.text}</span>
           <span className="need__meta">
             <NeedPriorityBadge priority={need.priority} />
@@ -186,7 +188,9 @@ function NeedRow(props: Props) {
           </label>
         )}
       </div>
-      {open && <NeedPanel {...props} />}
+      <RowEditor rows={rows} row={need.id}>
+        <NeedPanel {...props} />
+      </RowEditor>
     </li>
   )
 }

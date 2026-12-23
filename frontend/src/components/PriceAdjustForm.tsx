@@ -1,6 +1,7 @@
 import { formatMoney } from '../lib/format.ts'
 import MoneyReading from './MoneyReading.tsx'
 import { MAX_PERCENT, MIN_PERCENT, tradeLabel, typedAdjustment, type PriceAdjustDirection, type PriceAdjustMode, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const PREVIEW_LIMIT = 30
 
@@ -23,6 +24,7 @@ type FormProps = {
 
 export function PriceAdjustForm({ trades, settings, problem, onChange }: FormProps) {
   const all = settings.trades.length === 0
+  const { form } = useKeepTyping<HTMLDivElement>({ value: settings.value.trim(), what: '還沒套用的調價' })
 
   function toggleTrade(trade: string) {
     const chosen = settings.trades.includes(trade) ? settings.trades.filter((t) => t !== trade) : [...settings.trades, trade]
@@ -30,7 +32,7 @@ export function PriceAdjustForm({ trades, settings, problem, onChange }: FormPro
   }
 
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <div className="chip-row" role="group" aria-label="調價工種">
         <button type="button" className={`chip-link${all ? ' chip-link--active' : ''}`} aria-pressed={all} onClick={() => onChange({ ...settings, trades: [] })}>
           全部

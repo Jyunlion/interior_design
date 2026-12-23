@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, Case, CaseBeforeAfter as CaseBeforeAfterData, PairablePhoto } from '../../api/types.ts'
 import { groupPairablePhotos, maxBeforeAfterPairs, maxSpaceLength, movedIds, spaceChips } from '../../lib/beforeAfter.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 
 type Side = 'before' | 'after'
 type Draft = {
@@ -76,13 +79,15 @@ function PhotoPicker({
 
 function PairForm({
   initial,
+  isNew = false,
   photos,
   onSave,
   onCancel,
 }: {
   initial: Draft
+  isNew?: boolean
   photos: PairablePhoto[]
-  onSave: (input: BeforeAfterPairInput) => Promise<void>
+  onSave: (input: BeforeAfterPairInput) => Promise<boolean>
   onCancel: () => void
 }) {
   const [draft, setDraft] = useState(initial)
@@ -90,23 +95,23 @@ function PairForm({
   const [busy, setBusy] = useState(false)
   const ready = draft.space.trim() !== '' && draft.beforePhotoId !== null && draft.afterPhotoId !== null && draft.beforePhotoId !== draft.afterPhotoId
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!ready || draft.beforePhotoId === null || draft.afterPhotoId === null) {
-      return
+  const [opened] = useState(initial)
+
+  async function store({ space, beforePhotoId, afterPhotoId }: Draft): Promise<boolean> {
+    if (space.trim() === '' || beforePhotoId === null || afterPhotoId === null || beforePhotoId === afterPhotoId) {
+      return false
     }
     setBusy(true)
-    await onSave({
-      space: draft.space.trim(),
-      beforePhotoId: draft.beforePhotoId,
-      afterPhotoId: draft.afterPhotoId,
-    })
+    const saved = await onSave({ space: space.trim(), beforePhotoId, afterPhotoId })
     setBusy(false)
+    return saved
   }
+
+  const { form, submit } = useKeepTyping({ value: draft, what: `${draft.space.trim()}前後對照`, save: () => store(draft), undo: isNew ? undefined : () => store(opened) })
 
   const photoOf = (side: Side) => (side === 'before' ? draft.beforePhotoId : draft.afterPhotoId)
   return (
-    <form className="before-after-form stack" onSubmit={handleSubmit}>
+    <form ref={form} className="before-after-form stack" onSubmit={submit}>
       <div className="chip-row" role="group" aria-label="常用空間">
         {spaceChips.map((chip) => (
           <button
@@ -224,10 +229,7 @@ function PairRow({ pair, readOnly, first, last, onMove, onEdit, onDelete }: RowP
 
 function CaseBeforeAfter({ caseData }: { caseData: Case }) {
   const [data, setData] = useState<CaseBeforeAfterData | null>(null)
-  const [editing, setEditing] = useState<{
-    id: number | null
-    draft: Draft
-  } | null>(null)
+  const rows = useRowEditors()
   const [error, setError] = useState('')
   const startRequest = useLatestRequest()
 
@@ -246,14 +248,18 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
 
   useEffect(load, [load])
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, row?: RowKey): Promise<boolean> {
     try {
       await action()
-      setEditing((current) => (current === editing ? null : current))
+      if (row !== undefined) {
+        rows.close(row)
+      }
       setError('')
       load()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
@@ -262,7 +268,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
   }
   const ids = data.pairs.map((pair) => pair.id)
   const full = data.pairs.length >= maxBeforeAfterPairs
-  const editingId = editing?.id ?? null
+  const adding = rows.isOpen('new')
   return (
     <section className="before-after stack" aria-labelledby="before-after-heading">
       <div className="row">
@@ -270,35 +276,32 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
           前後對照
           {data.pairs.length > 0 && <span className="muted"> {data.pairs.length} 組</span>}
         </h2>
-        {!editing && !caseData.archivedAt && !full && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, draft: emptyDraft })}>
+        {!adding && !caseData.archivedAt && !full && (
+          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
             ＋ 新增一組
           </button>
         )}
       </div>
-      {data.pairs.length === 0 && !editing && (
+      {data.pairs.length === 0 && !adding && (
         <p className="hint">挑同一個空間的施工前和完工照片配成一組。只有放進對照的照片業主才看得到。</p>
       )}
       {full && <p className="hint">最多 {maxBeforeAfterPairs} 組，要再加請先刪掉一組。</p>}
-      {editing && editingId === null && (
-        <PairForm
-          initial={editing.draft}
-          photos={data.photos}
-          onSave={(input) => run(() => api.createBeforeAfter(caseData.id, input))}
-          onCancel={() => setEditing(null)}
-        />
-      )}
+      <RowEditor rows={rows} row="new">
+        <PairForm initial={emptyDraft} isNew photos={data.photos} onSave={(input) => run(() => api.createBeforeAfter(caseData.id, input), 'new')} onCancel={() => rows.close('new')} />
+      </RowEditor>
       {data.pairs.length > 0 && (
         <ul className="group">
           {data.pairs.map((pair, index) =>
-            editingId === pair.id && editing ? (
+            rows.isOpen(pair.id) ? (
               <li key={pair.id} className="group__item">
-                <PairForm
-                  initial={editing.draft}
-                  photos={data.photos}
-                  onSave={(input) => run(() => api.updateBeforeAfter(pair.id, input))}
-                  onCancel={() => setEditing(null)}
-                />
+                <RowEditor rows={rows} row={pair.id}>
+                  <PairForm
+                    initial={{ space: pair.space, beforePhotoId: pair.beforePhotoId, afterPhotoId: pair.afterPhotoId }}
+                    photos={data.photos}
+                    onSave={(input) => run(() => api.updateBeforeAfter(pair.id, input), pair.id)}
+                    onCancel={() => rows.close(pair.id)}
+                  />
+                </RowEditor>
               </li>
             ) : (
               <PairRow
@@ -308,16 +311,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
                 first={index === 0}
                 last={index === data.pairs.length - 1}
                 onMove={(delta) => void run(() => api.reorderBeforeAfter(caseData.id, movedIds(ids, pair.id, delta)))}
-                onEdit={() =>
-                  setEditing({
-                    id: pair.id,
-                    draft: {
-                      space: pair.space,
-                      beforePhotoId: pair.beforePhotoId,
-                      afterPhotoId: pair.afterPhotoId,
-                    },
-                  })
-                }
+                onEdit={() => rows.open(pair.id)}
                 onDelete={() => void run(() => api.deleteBeforeAfter(pair.id))}
               />
             ),

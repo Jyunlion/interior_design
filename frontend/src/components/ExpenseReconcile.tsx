@@ -9,6 +9,7 @@ import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
 import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const badgeClass: Record<ExpenseMatchLine['status'], string> = {
   recorded: 'badge badge--handled',
@@ -91,8 +92,10 @@ function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actio
             setError('')
             try {
               await actions.onCreate(line, chosen.id, input)
+              return true
             } catch (failure) {
               setError(errorMessage(failure))
+              return false
             }
           }}
         />
@@ -177,6 +180,8 @@ function ExpenseReconcile() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
 
+  const { form } = useKeepTyping<HTMLElement>({ value: match ? '' : text.trim(), what: '貼上的支出明細' })
+
   async function runMatch(source: string) {
     setMatching(true)
     setError('')
@@ -233,7 +238,7 @@ function ExpenseReconcile() {
 
   return (
     <>
-      <section className="stack" aria-label="貼上支出明細">
+      <section ref={form} className="stack" aria-label="貼上支出明細">
         <label className="field">
           <span>貼上信用卡或網銀支出明細</span>
           <textarea

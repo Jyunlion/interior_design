@@ -31,8 +31,5 @@
 - 搜尋：會議紀錄與到場行程加上「開會 會議 會前」，另外列出未封存案件的「會前準備」（`SearchAgenda`），點了直接到準備單。
 - 案件頁分頁「變更單」改名「變更會議」；整理完捲到新紀錄的標題，不被固定的分頁列蓋住。
 
-## 驗證方式
-- `go test ./internal/httpapi -run 'Agenda|Search|Backup'`、`npx vitest run src/lib/meetingAgenda.test.ts src/pages/MeetingAgendaPage.test.tsx`、`npx playwright test meeting-agenda`
-
 ## 風險
 - 短時間內很多選材同時到期時，先選好的會變多；可以整組拿掉。

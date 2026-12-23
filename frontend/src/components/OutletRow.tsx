@@ -1,15 +1,16 @@
 import type { Outlet, OutletInput } from '../api/types.ts'
 import { heightText, outletListed, outletTitle, requestedKind, usualHeight } from '../lib/outlets.ts'
+import type { RowEditors } from '../lib/useRowEditors.ts'
 import ListItemPanel from './ListItemPanel.tsx'
 import OutletFields from './OutletFields.tsx'
+import RowEditor from './RowEditor.tsx'
 
 type Props = {
   outlet: Outlet
   others: Outlet[]
   spaces: string[]
   confirmed: boolean
-  open: boolean
-  onToggle: () => void
+  rows: RowEditors
   onSave: (input: OutletInput) => Promise<boolean>
   onRemove: () => Promise<boolean>
 }
@@ -18,11 +19,11 @@ function startingDraft(outlet: Outlet): OutletInput {
   return outlet.kind === requestedKind ? { ...outlet, kind: '雙插', heightCm: usualHeight('雙插') } : outlet
 }
 
-function OutletRow({ outlet, others, spaces, confirmed, open, onToggle, onSave, onRemove }: Props) {
+function OutletRow({ outlet, others, spaces, confirmed, rows, onSave, onRemove }: Props) {
   const requested = outlet.kind === requestedKind
   return (
     <li id={`item-${outlet.id}`} className={`need${outlet.needsReview ? ' need--review' : ''}`}>
-      <button type="button" className="outlet-row" aria-expanded={open} onClick={onToggle}>
+      <button type="button" className="outlet-row" aria-expanded={rows.isOpen(outlet.id)} onClick={() => rows.toggle(outlet.id)}>
         <span className="outlet-row__what">
           <span className="need__text">{requested ? outlet.purpose : outlet.kind}</span>
           {!requested && outlet.purpose && <span>{outlet.purpose}</span>}
@@ -38,20 +39,21 @@ function OutletRow({ outlet, others, spaces, confirmed, open, onToggle, onSave, 
           </span>
         )}
       </button>
-      {open && (
+      <RowEditor rows={rows} row={outlet.id}>
         <ListItemPanel
           start={startingDraft(outlet)}
           what={outletTitle(requested ? startingDraft(outlet) : outlet)}
           spaces={spaces}
           confirmed={confirmed}
+          undoable={!requested}
           fields={(draft, onChange) => <OutletFields value={draft} onChange={onChange} />}
           incomplete={(draft) => !draft.kind.trim()}
           problemOf={(draft) => (outletListed(others, draft) ? '這個空間已經有同樣用途和高度的一項' : '')}
-          onDone={onToggle}
+          onDone={() => rows.close(outlet.id)}
           onSave={onSave}
           onRemove={onRemove}
         />
-      )}
+      </RowEditor>
     </li>
   )
 }

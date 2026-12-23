@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
@@ -11,8 +11,10 @@ import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 
-type Editing = { id: number | null; input: AppointmentInput }
 
 function emptyInput(today: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title: '', place: '', note: '', agreed: false }
@@ -26,7 +28,7 @@ function toInput(appointment: Appointment): AppointmentInput {
 function ClientAppointments({ caseData }: { caseData: Case }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const rows = useRowEditors()
   const [showPast, setShowPast] = useState(false)
   const [error, setError] = useState('')
   const today = todayInTaipei()
@@ -69,12 +71,12 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
     }
   }
 
-  async function save(input: AppointmentInput) {
-    const id = editing?.id
-    const saved = await run(() => (id ? api.updateAppointment(id, input) : api.createAppointment(caseData.id, input)))
+  async function save(row: RowKey, action: () => Promise<unknown>): Promise<boolean> {
+    const saved = await run(action)
     if (saved) {
-      setEditing((current) => (current === editing ? null : current))
+      rows.close(row)
     }
+    return saved
   }
 
   const upcoming = upcomingAppointments(appointments, today)
@@ -87,30 +89,32 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
         </h2>
-        {!editing && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput(today) })}>
+        {!rows.isOpen('new') && (
+          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
             ＋ 新增
           </button>
         )}
       </div>
       <ErrorText message={error} />
-      {editing && editing.id === null && (
-        <AppointmentForm today={today} initial={editing.input} submitLabel="加入行程" onSubmit={save} onCancel={() => setEditing(null)} />
-      )}
-      {upcoming.length === 0 && !editing && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
+      <RowEditor rows={rows} row="new">
+        <AppointmentForm today={today} initial={emptyInput(today)} submitLabel="加入行程" onSubmit={(input) => save('new', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+      </RowEditor>
+      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>
-            editing?.id === appointment.id ? (
+            rows.isOpen(appointment.id) ? (
               <li key={appointment.id} className="group__item">
-                <AppointmentForm
-                  today={today}
-                  initial={editing.input}
-                  submitLabel="儲存"
-                  replyNotice={appointment.reply !== null}
-                  onSubmit={save}
-                  onCancel={() => setEditing(null)}
-                />
+                <RowEditor rows={rows} row={appointment.id}>
+                  <AppointmentForm
+                    today={today}
+                    initial={toInput(appointment)}
+                    submitLabel="儲存"
+                    replyNotice={appointment.reply !== null}
+                    onSubmit={(input) => save(appointment.id, () => api.updateAppointment(appointment.id, input))}
+                    onCancel={() => rows.close(appointment.id)}
+                  />
+                </RowEditor>
               </li>
             ) : (
               <li key={appointment.id} className="group__item appointment">
@@ -131,7 +135,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                       產生進度連結再提醒
                     </button>
                   )}
-                  <button type="button" className="button button--secondary button--small" onClick={() => setEditing({ id: appointment.id, input: toInput(appointment) })}>
+                  <button type="button" className="button button--secondary button--small" onClick={() => rows.open(appointment.id)}>
                     修改
                   </button>
                   <AppointmentDelete appointment={appointment} run={run} />
@@ -196,11 +200,12 @@ type FormProps = {
   initial: AppointmentInput
   submitLabel: string
   replyNotice?: boolean
-  onSubmit: (input: AppointmentInput) => Promise<void>
+  onSubmit: (input: AppointmentInput) => Promise<boolean>
   onCancel: () => void
 }
 
-function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
+function AppointmentForm({ today, initial: current, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
+  const [initial] = useState(current)
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [ticked, setTicked] = useState<boolean | null>(null)
@@ -213,15 +218,20 @@ function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onS
     { label: '下週', value: addDays(today, 7) },
   ]
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
+    if (!input.title.trim() || !input.startsOn) {
+      return false
+    }
     setBusy(true)
-    await onSubmit({ ...input, agreed })
+    const saved = await onSubmit({ ...input, agreed })
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [input, ticked], what: input.title.trim() ? `業主到場：${input.title.trim()}` : '業主到場', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <div className="todo-add__row" role="group" aria-label="常用行程">
         {appointmentTitles.map((title) => (
           <button

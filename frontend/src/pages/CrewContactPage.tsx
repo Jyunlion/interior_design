@@ -21,6 +21,7 @@ import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/cr
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { schedulePath } from '../lib/schedule.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -68,7 +69,7 @@ function CrewContactPage() {
   async function remove() {
     try {
       await api.deleteCrewContact(id)
-      navigate('/crews')
+      leaveQuietly(() => navigate('/crews'))
     } catch (failure) {
       setError(errorMessage(failure))
     }

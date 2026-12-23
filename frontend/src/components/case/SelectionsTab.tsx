@@ -16,7 +16,7 @@ import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, select
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { differs, useGuardedClose, useGuardedSend, useKeepTyping, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -36,9 +36,15 @@ import SelectionsToRedo from './SelectionsToRedo.tsx'
 import SurfacesLink from './SurfacesLink.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
+import { useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 import '../../styles/selections.css'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
+
+function addKey({ location, item }: SelectionInput): string {
+  return `${location}-${item}`
+}
 
 type Saved = { id: number; text: string }
 
@@ -50,7 +56,9 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const [selections, setSelections] = useState<Selection[]>([])
   const [phase, setPhase] = useState<Needed['phase']>('loading')
   const loaded = phase === 'ready'
-  const [adding, setAdding] = useState<SelectionInput | null>(null)
+  const [added, setAdded] = useState<SelectionInput[]>([])
+  const rows = useRowEditors()
+  const adding = added.filter((input) => rows.isOpen(addKey(input)))
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
   const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id).then(openTrades))
@@ -127,10 +135,13 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const isOpen = (place: string) => openedPlaces[place] ?? place === linkedPlace
   const setPlaceOpen = (place: string, open: boolean) => setOpenedPlaces((current) => ({ ...current, [place]: open }))
 
-  function addOption({ location, item, trade }: Selection) {
+  function startAdding(input: SelectionInput) {
     setSaved(null)
-    setAdding({ ...emptyInput, location, item, trade })
+    setAdded((current) => [...current.filter((other) => rows.isOpen(addKey(other)) && addKey(other) !== addKey(input)), input])
+    rows.open(addKey(input))
   }
+
+  const addOption = ({ location, item, trade }: Selection) => startAdding({ ...emptyInput, location, item, trade })
 
   async function recordReminder() {
     try {
@@ -212,37 +223,39 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => api.setSelectionDecideBy(group.options[0].id, day))))} />}
         />
       )}
-      {!adding && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
+      {adding.length === 0 && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
       <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} run={run} />
-      {adding ? (
-        <SelectionForm
-          key={`${adding.location}-${adding.item}`}
-          caseId={caseData.id}
-          initial={adding}
-          taxRate={taxRate}
-          openItems={(location) => openItemsAt(selections, location)}
-          submitLabel="加入選材"
-          setsDeadline
-          scheduled={scheduled}
-          suggest={suggest}
-          tradeNeeds={tradeNeeds}
-          onCancel={() => setAdding(null)}
-          onSubmit={async (input) => {
-            const created: { id?: number } = {}
-            const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, input)))
-            if (stored) {
-              setAdding(null)
-              setSaved({ id: created.id ?? 0, text: '已加入' })
-            }
-            return stored
-          }}
-        />
-      ) : (
-        <button type="button" className="button button--secondary button--block" onClick={() => { setSaved(null); setAdding(emptyInput) }}>
+      {adding.map((input) => (
+        <RowEditor key={addKey(input)} rows={rows} row={addKey(input)}>
+          <SelectionForm
+            caseId={caseData.id}
+            initial={input}
+            taxRate={taxRate}
+            openItems={(location) => openItemsAt(selections, location)}
+            submitLabel="加入選材"
+            setsDeadline
+            scheduled={scheduled}
+            suggest={suggest}
+            tradeNeeds={tradeNeeds}
+            onCancel={() => rows.close(addKey(input))}
+            onSubmit={async (filled) => {
+              const created: { id?: number } = {}
+              const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, filled)))
+              if (stored) {
+                rows.close(addKey(input))
+                setSaved({ id: created.id ?? 0, text: '已加入' })
+              }
+              return stored
+            }}
+          />
+        </RowEditor>
+      ))}
+      {adding.length === 0 && (
+        <button type="button" className="button button--secondary button--block" onClick={() => startAdding(emptyInput)}>
           ＋ 新增選材
         </button>
       )}
-      {loaded && selections.length === 0 && !adding && <p className="empty">還沒有選材紀錄。</p>}
+      {loaded && selections.length === 0 && adding.length === 0 && <p className="empty">還沒有選材紀錄。</p>}
       {selections.length > 0 && (
         <ul className="group">
           {entries.map(({ key, confirmed, rows }) =>
@@ -269,16 +282,22 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
 type SettledPlaceProps = { confirmed: Selection; open: boolean; onToggle: () => void; children: ReactNode }
 
 function SettledPlace({ confirmed, open, onToggle, children }: SettledPlaceProps) {
+  const rows = useRef<HTMLUListElement>(null)
+  const toggle = useGuardedClose(rows, onToggle)
   return (
     <li>
-      <button type="button" className="settled-selection" aria-expanded={open} onClick={onToggle}>
+      <button type="button" className="settled-selection" aria-expanded={open} onClick={toggle}>
         <span className="settled-selection__text">
           <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, openPriceNote(confirmed)].filter(Boolean).join('・')}</span>
         </span>
         <span className="settled-selection__status">✓ 已確認</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
-      {open && <ul className="settled-selection__rows">{children}</ul>}
+      {open && (
+        <ul ref={rows} className="settled-selection__rows">
+          {children}
+        </ul>
+      )}
     </li>
   )
 }
@@ -443,18 +462,20 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   const [trade, setTrade] = useState(selection.trade || suggest(selection))
   const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
     const saved = await run(() => api.setSelectionTrade(selection.id, { trade }))
     setBusy(false)
     if (saved) {
       onClose()
     }
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: trade, what: `${selectionTitle(selection)}的工種`, save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit}>
+    <form ref={form} className="stack" onSubmit={submit}>
       <SelectionTradeField value={trade} scheduled={scheduled} onChange={setTrade} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>

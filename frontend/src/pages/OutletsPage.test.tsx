@@ -12,7 +12,7 @@ function showPage(schedule: object[], shown: object = list) {
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.endsWith('/outlets') ? shown : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.includes('/outlets') ? shown : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )

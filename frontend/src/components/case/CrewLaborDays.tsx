@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api } from '../../api/client.ts'
@@ -7,6 +7,9 @@ import { designerLaborLine, maxLaborNote, maxLaborWorkers, parseWorkers } from '
 import { todayInTaipei } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -23,10 +26,9 @@ function LaborDayEditor({ initial, onSave, onCancel }: EditorProps) {
   const [busy, setBusy] = useState(false)
   const parsed = parseWorkers(workers)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (parsed === null || !workOn) {
-      return
+      return false
     }
     setBusy(true)
     const saved = await onSave(workOn, parsed, note.trim())
@@ -34,10 +36,18 @@ function LaborDayEditor({ initial, onSave, onCancel }: EditorProps) {
     if (saved) {
       onCancel()
     }
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({
+    value: [workOn, workers, note],
+    what: `${workOn ? monthDay(workOn) : ''} 出工`.trim(),
+    save: store,
+    undo: initial && (() => onSave(initial.workOn, initial.workers, initial.note)),
+  })
+
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label={initial ? `改 ${monthDay(initial.workOn)} 出工` : '補一天出工'}>
+    <form ref={form} className="stack" onSubmit={submit} aria-label={initial ? `改 ${monthDay(initial.workOn)} 出工` : '補一天出工'}>
       <div className="grid-2">
         {initial ? (
           <p className="field">
@@ -80,7 +90,7 @@ function dayOrigin(day: CrewLaborDay): string {
 }
 
 function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: Run }) {
-  const [editing, setEditing] = useState<string | null>(null)
+  const rows = useRowEditors()
   if (!assignment.dayRate) {
     return null
   }
@@ -96,8 +106,10 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
         <ul className="group">
           {days.map((day) => (
             <li key={day.workOn} className="group__item">
-              {editing === day.workOn ? (
-                <LaborDayEditor initial={day} onSave={save} onCancel={() => setEditing(null)} />
+              {rows.isOpen(day.workOn) ? (
+                <RowEditor rows={rows} row={day.workOn}>
+                  <LaborDayEditor initial={day} onSave={save} onCancel={() => rows.close(day.workOn)} />
+                </RowEditor>
               ) : (
                 <>
                   <div className="row">
@@ -108,7 +120,7 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
                   </div>
                   {day.note && <p className="pre-wrap">{day.note}</p>}
                   <div className="button-row">
-                    <button type="button" className="button button--quiet button--small" aria-label={`改 ${monthDay(day.workOn)} 出工`} onClick={() => setEditing(day.workOn)}>
+                    <button type="button" className="button button--quiet button--small" aria-label={`改 ${monthDay(day.workOn)} 出工`} onClick={() => rows.open(day.workOn)}>
                       改
                     </button>
                     <ProposalDelete
@@ -124,10 +136,11 @@ function CrewLaborDays({ assignment, run }: { assignment: CrewAssignment; run: R
             </li>
           ))}
         </ul>
-        {editing === '' ? (
-          <LaborDayEditor onSave={save} onCancel={() => setEditing(null)} />
-        ) : (
-          <button type="button" className="button button--secondary button--small" onClick={() => setEditing('')}>
+        <RowEditor rows={rows} row="new">
+          <LaborDayEditor onSave={save} onCancel={() => rows.close('new')} />
+        </RowEditor>
+        {!rows.isOpen('new') && (
+          <button type="button" className="button button--secondary button--small" onClick={() => rows.open('new')}>
             補一天
           </button>
         )}

@@ -12,6 +12,7 @@ import '../styles/proposal-selections.css'
 import SaveToLibrary from './case/SaveToLibrary.tsx'
 import ErrorText from './ErrorText.tsx'
 import LoadRetryNotice from './LoadRetryNotice.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const reactionBadges = {
   like: { label: '業主喜歡', className: 'badge--confirmed' },
@@ -33,6 +34,8 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const nameError = useFieldError<string>()
+
+  const { form } = useKeepTyping<HTMLElement>({ value: Object.entries(names).filter(([id, name]) => name.trim() && !made?.some(({ itemId }) => String(itemId) === id)), what: '轉成選材的品名' })
 
   useEffect(() => {
     let active = true
@@ -132,7 +135,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
   }
 
   return (
-    <section className="card stack" aria-label="轉成選材">
+    <section ref={form} className="card stack" aria-label="轉成選材">
       <h2>轉成選材</h2>
       {!made && !error && <p className="muted">載入中…</p>}
       {made && (
