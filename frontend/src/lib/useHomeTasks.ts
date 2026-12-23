@@ -2,26 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, leadApi } from '../api/client.ts'
 import type { Case, TaskSnooze } from '../api/types.ts'
 import { todayInTaipei } from './format.ts'
-import { homeTasks, type HomeSources, type HomeTask } from './homeTasks.ts'
-import { snoozeFingerprint, splitSnoozed } from './taskSnooze.ts'
-import type { TodayTask } from './todayTasks.ts'
-
-export type SnoozedHomeTask = { task: TodayTask; until: string }
+import { homeTasks, keepItems, type HomeItem, type HomeSources, type HomeTask } from './homeTasks.ts'
+import { itemTarget, splitSnoozed, type SnoozedEntry, type SnoozeTarget } from './taskSnooze.ts'
 
 export type HomeTaskList = {
   visible: HomeTask[]
-  snoozed: SnoozedHomeTask[]
+  snoozed: SnoozedEntry[]
   failed: boolean
-  snooze: (task: TodayTask, until: string) => Promise<void>
-  unsnooze: (task: TodayTask) => Promise<void>
+  snooze: (home: HomeTask, items: HomeItem[], until: string) => Promise<boolean>
+  unsnooze: (target: SnoozeTarget) => Promise<boolean>
 }
 
 function listed<T>(loading: Promise<T[]>): Promise<T[]> {
   return loading.then((list) => (Array.isArray(list) ? list : [])).catch(() => [])
 }
 
-function sameSnooze(snooze: TaskSnooze, taskKey: string, fingerprint: string): boolean {
-  return snooze.taskKey === taskKey && snooze.fingerprint === fingerprint
+function sameTarget(a: SnoozeTarget, b: SnoozeTarget): boolean {
+  return a.taskKey === b.taskKey && a.fingerprint === b.fingerprint
 }
 
 export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
@@ -44,30 +41,40 @@ export function useHomeTasks(cases: Case[], enabled = true): HomeTaskList {
   }, [enabled])
 
   const { visible, snoozed } = useMemo(() => {
-    const all = enabled ? homeTasks({ ...sources, cases }, today) : []
-    const split = splitSnoozed(all.map(({ task }) => task), snoozes, today)
-    return { visible: all.filter(({ task }) => split.visible.includes(task)), snoozed: split.snoozed }
+    const everything = { ...sources, cases }
+    const all = enabled ? homeTasks(everything, today) : []
+    const split = splitSnoozed(all, snoozes, today)
+    return { visible: keepItems(all, (_, item) => !split.hidden.has(item), everything, today), snoozed: split.snoozed }
   }, [cases, enabled, sources, snoozes, today])
 
-  async function snooze(task: TodayTask, until: string) {
-    const next = { taskKey: task.key, fingerprint: snoozeFingerprint(task), until }
+  async function save(target: SnoozeTarget, until: string): Promise<boolean> {
+    const next = { ...target, until }
     try {
       await api.snoozeTask(next)
-      setFailed(false)
-      setSnoozes((current) => [...current.filter((entry) => !sameSnooze(entry, next.taskKey, next.fingerprint)), next])
+      setSnoozes((current) => [...current.filter((entry) => !sameTarget(entry, target)), next])
+      return true
     } catch {
-      setFailed(true)
+      return false
     }
   }
 
-  async function unsnooze(task: TodayTask) {
-    const target = { taskKey: task.key, fingerprint: snoozeFingerprint(task) }
+  async function snooze({ task }: HomeTask, items: HomeItem[], until: string): Promise<boolean> {
+    const saved = await Promise.all(items.map((item) => save(itemTarget(task, item), until)))
+    const complete = saved.every(Boolean)
+    setFailed(!complete)
+    return complete
+  }
+
+  async function unsnooze({ taskKey, fingerprint }: SnoozeTarget): Promise<boolean> {
+    const target = { taskKey, fingerprint }
     try {
       await api.clearTaskSnooze(target)
       setFailed(false)
-      setSnoozes((current) => current.filter((entry) => !sameSnooze(entry, target.taskKey, target.fingerprint)))
+      setSnoozes((current) => current.filter((entry) => !sameTarget(entry, target)))
+      return true
     } catch {
       setFailed(true)
+      return false
     }
   }
 

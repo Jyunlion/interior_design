@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -53,12 +53,12 @@ describe('TodayTasks snooze', () => {
     vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
     const calls = stubApi([])
     renderTasks([billingCase('林宅')])
-    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期' }))
-    expect(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期' }))
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    expect(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期（林宅）' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期（林宅）' }))
     await waitFor(() => expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull())
     const put = calls.find((call) => call.method === 'PUT')
-    expect(JSON.parse(put?.body ?? '{}')).toEqual({ taskKey: 'billing', fingerprint: '可以請款 1 期|林宅', until: '2026-12-21' })
+    expect(JSON.parse(put?.body ?? '{}')).toEqual({ taskKey: 'billing', fingerprint: 'billing-1|可以請款 1 期|林宅', until: '2026-12-21' })
     fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
     expect(screen.getByText('12/21 再提醒')).toBeInTheDocument()
   })
@@ -68,9 +68,9 @@ describe('TodayTasks snooze', () => {
     vi.setSystemTime(new Date('2026-12-20T04:00:00Z'))
     stubApi([])
     renderTasks([billingCase('林宅')])
-    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期' }))
-    expect(screen.getByRole('button', { name: '明天 12/21 再提醒：可以請款 1 期' })).toHaveTextContent('明天 12/21')
-    expect(screen.getByRole('button', { name: '下週一 12/28 再提醒：可以請款 1 期' })).toHaveTextContent('下週一 12/28')
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    expect(screen.getByRole('button', { name: '明天 12/21 再提醒：可以請款 1 期（林宅）' })).toHaveTextContent('明天 12/21')
+    expect(screen.getByRole('button', { name: '下週一 12/28 再提醒：可以請款 1 期（林宅）' })).toHaveTextContent('下週一 12/28')
   })
 
   it('lists snoozed items with detail and date', async () => {
@@ -149,20 +149,65 @@ describe('TodayTasks groups', () => {
     expect(reply).toHaveTextContent('師傅請款待核對 2 筆、師傅完工待確認 1 項')
     fireEvent.click(reply)
     expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項\s?林宅/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
-    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：師傅請款待核對 2 筆' }))
+    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：師傅請款待核對 2 筆（林宅）' }))
     fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：師傅請款待核對 2 筆/ }))
     await waitFor(() => expect(screen.queryByRole('link', { name: /師傅請款待核對/ })).toBeNull())
     expect(calls.some(({ method, body }) => method === 'PUT' && body.includes('"taskKey":"crewClaims"'))).toBe(true)
     expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項/ })).toBeInTheDocument()
   })
 
-  it('says that snoozing a row covers every case behind it', async () => {
-    stubApi([])
-    renderTasks([inCase(1, '林宅', { billingReady: 1 }), inCase(2, '陳宅', { billingReady: 2 })])
-    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 3 期' }))
-    expect(screen.getByText('2 案都延後')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '還有 1 案：可以請款 3 期' }))
+  const twoCases = () => [inCase(1, '林宅', { billingReady: 1 }), inCase(2, '陳宅', { billingReady: 2 })]
+  const puts = (calls: ReturnType<typeof stubApi>) => calls.filter(({ method }) => method === 'PUT').map(({ body }) => (JSON.parse(body) as { fingerprint: string }).fingerprint)
+
+  it('postpones only the case a row names and shows the next case in its place', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    const only = within(screen.getByRole('group', { name: '只延後這一案' }))
+    fireEvent.click(only.getByRole('button', { name: /^明天 .* 再提醒：可以請款 1 期（林宅）$/ }))
+    const next = await screen.findByRole('link', { name: /可以請款 2 期\s?陳宅/ })
+    expect(screen.queryByRole('link', { name: /林宅/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /還有/ })).toBeNull()
+    expect(screen.queryByRole('group', { name: /延後/ })).toBeNull()
+    expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^「可以請款 1 期（林宅）」已延後，.* 再提醒$/)
+    expect(next).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消延後：可以請款 1 期（林宅）' }))
+    expect(await screen.findByRole('link', { name: /可以請款 1 期\s?林宅/ })).toBeInTheDocument()
+  })
+
+  it('gives every opened case its own 稍後', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '還有 1 案：可以請款 3 期' }))
     expect(screen.getByRole('link', { name: '可以請款 3 期，一起看 ›' })).toHaveAttribute('href', '/money')
+    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：可以請款 2 期（陳宅）' }))
+    expect(screen.queryByText('2 案都延後')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：可以請款 2 期（陳宅）$/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /陳宅/ })).toBeNull())
+    expect(screen.getByRole('link', { name: /林宅/ })).toBeInTheDocument()
+    expect(puts(calls)).toEqual(['billing-2|可以請款 2 期|陳宅'])
+  })
+
+  it('can still postpone every case of a row, labelled as such', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    fireEvent.click(within(screen.getByRole('group', { name: '2 案都延後' })).getByRole('button', { name: /^明天/ }))
+    expect(await screen.findByRole('button', { name: '已延後 2 項' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /可以請款/ })).toBeNull()
+    expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅', 'billing-2|可以請款 2 期|陳宅'])
+  })
+
+  it('returns to 稍後 when postponing is cancelled', async () => {
+    stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    screen.getByRole('button', { name: '取消' }).focus()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('group', { name: /延後/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' })).toHaveFocus()
   })
 
   it('folds the studio and backup notices into 其他提醒, but shows a lone notice as it is', async () => {
