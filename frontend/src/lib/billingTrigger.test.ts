@@ -72,6 +72,7 @@ describe('billing trigger labels', () => {
 
   it('describes acceptance before it happens', () => {
     expect(triggerSettingLabel({ kind: 'accepted', ready: false })).toBe('請款時機：驗收完成')
+    expect(triggerSettingLabel({ kind: 'trade_done', trade: '油漆', ready: false, reported: true })).toBe('請款時機：油漆完工，師傅已回報，你確認完工後就能請款')
   })
 })
 
