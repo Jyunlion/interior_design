@@ -7,6 +7,7 @@ import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 import { completeStudio } from '../test/studio.ts'
+import { heldServer } from '../test/heldServer.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
@@ -40,6 +41,22 @@ function CurrentLocation() {
 describe('ReceivablesPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('holds the overdue reminder until the bank account it quotes is loaded', async () => {
+    const server = heldServer({ 'GET /receivables': { body: overview }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    const release = server.hold('GET /studio')
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '逾期未付' })
+    expect(within(section).getByRole('button', { name: '處理中…' })).toBeDisabled()
+    expect(within(section).queryByRole('link', { name: '傳催款訊息' })).toBeNull()
+    release()
+    const nudge = await within(section).findByRole('link', { name: '傳催款訊息' })
+    expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain(completeStudio.bankAccount)
   })
 
   it('shows no elapsed days for a request dated in the future', async () => {
