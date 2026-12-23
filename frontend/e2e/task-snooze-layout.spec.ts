@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { uniqueSuffix } from './journey.ts'
 
 test('snooze options sit on their own line and keep the row title wide at 360', async ({ page }) => {
@@ -17,7 +17,7 @@ test('snooze options sit on their own line and keep the row title wide at 360', 
     const patched = cases.map((c) => (c.id === created.id ? { ...c, summary: { ...c.summary, billingReady: 2 } } : c))
     return route.fulfill({ response, json: patched })
   })
-  await page.goto('/')
+  await openHome(page)
   const row = page.getByRole('listitem').filter({ hasText: '可以請款' }).first()
   await expect(row).toBeVisible()
   const before = await row.getByRole('link').boundingBox()
