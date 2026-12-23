@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
@@ -59,7 +59,7 @@ describe('CrewView finish and claim', () => {
     fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     await screen.findByText(/已於 .* 回報完工/)
-    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' })))
     expect(container.querySelector('.crew-share')).toHaveFocus()
   })
 
