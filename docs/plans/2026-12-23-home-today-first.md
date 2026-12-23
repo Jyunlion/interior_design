@@ -3,7 +3,7 @@
 - 日期：2026-12-23
 - 狀態：完成
 - 需求：#511（使用者測試第 27 輪：52 歲、第一次用 app 的設計師）；接 [simpler-home](2026-12-22-simpler-home.md)、[unsent-list-edits](2026-12-22-unsent-list-edits.md)
-- PR：（建立後補上）
+- PR：[#580](https://github.com/Jyunlion/interior_design/pull/580)
 
 ## 目標
 設計師打開首頁就知道今天誰幾點來、先做哪三件事；改了沒存的內容不會在她不知情時把舊的傳出去；收支頁看得懂也不用一直滑；收回已送出的報價後，直接停在項目。
