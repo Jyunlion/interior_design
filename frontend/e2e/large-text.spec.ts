@@ -114,7 +114,7 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
         await toggle.click()
       }
       await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      expect(await clientPage.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('20px')
+      await expect.poll(() => clientPage.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('20px')
       const box = await toggle.boundingBox()
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)

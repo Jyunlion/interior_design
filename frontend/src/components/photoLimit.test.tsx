@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment, ShareCrew } from '../api/types.ts'
@@ -32,7 +32,7 @@ describe('photo limit', () => {
     fireEvent.click(screen.getByRole('button', { name: '請師傅補做' }))
     const input = container.querySelector('input[type=file]')!
     fireEvent.change(input, { target: { files: Array.from({ length: 3 }, (_, index) => new File(['x'], `${index}.jpg`, { type: 'image/jpeg' })) } })
-    expect(await screen.findAllByAltText('補做照片')).toHaveLength(3)
+    await waitFor(() => expect(screen.getAllByAltText('補做照片')).toHaveLength(3))
     expect(container.querySelector('input[type=file]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '移除照片 3' }))
     expect(screen.getAllByAltText('補做照片')).toHaveLength(2)

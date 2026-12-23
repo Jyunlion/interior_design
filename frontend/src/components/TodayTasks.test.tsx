@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../api/types.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import TodayTasks from './TodayTasks.tsx'
+import { heldServer } from '../test/heldServer.ts'
+import { settleEffects } from '../test/settle.ts'
 
 function billingCase(name: string, summary: Record<string, unknown> = { billingReady: 1 }): Case {
   return { id: 1, name, warranty: null, summary } as unknown as Case
@@ -73,6 +75,22 @@ describe('TodayTasks snooze', () => {
     expect(JSON.parse(put?.body ?? '{}')).toEqual({ taskKey: 'billing', fingerprint: 'billing-1|可以請款 1 期|林宅', until: '2026-12-21' })
     fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
     expect(screen.getByText('12/21 再提醒')).toBeInTheDocument()
+  })
+
+  it('keeps what was just postponed when the list of earlier ones answers late', async () => {
+    const api = heldServer({
+      'GET /task-snoozes': { body: [{ taskKey: 'billing', fingerprint: 'billing-1|可以請款 1 期|陳宅', until: '2099-01-01' }] },
+      'PUT /task-snoozes': { body: {} },
+    })
+    const release = api.hold('GET /task-snoozes')
+    renderTasks([billingCase('林宅')])
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：可以請款 1 期（林宅）$/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull())
+    release()
+    await settleEffects()
+    expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '已延後 1 項' })).toBeInTheDocument()
   })
 
   it('shows dates on the options and distinct dates on Sunday', async () => {
@@ -196,7 +214,7 @@ describe('TodayTasks groups', () => {
     expect(screen.queryByRole('group', { name: /延後/ })).toBeNull()
     expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅'])
     expect(screen.getByRole('status')).toHaveTextContent(/^「可以請款 1 期（林宅）」已延後，.* 再提醒$/)
-    expect(next).toHaveFocus()
+    await waitFor(() => expect(next).toHaveFocus())
     fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
     fireEvent.click(screen.getByRole('button', { name: '取消延後：可以請款 1 期（林宅）' }))
     expect(await screen.findByRole('link', { name: /可以請款 1 期\s?林宅/ })).toBeInTheDocument()

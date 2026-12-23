@@ -67,7 +67,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
     const id = editing?.id
     const saved = await run(() => (id ? api.updateAppointment(id, input) : api.createAppointment(caseData.id, input)))
     if (saved) {
-      setEditing(null)
+      setEditing((current) => (current === editing ? null : current))
     }
   }
 

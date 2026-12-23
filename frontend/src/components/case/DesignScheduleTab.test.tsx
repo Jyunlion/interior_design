@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, DesignSchedule, DesignStep } from '../../api/types.ts'
+import { heldServer } from '../../test/heldServer.ts'
 import DesignScheduleTab from './DesignScheduleTab.tsx'
 
 const caseData = { id: 3, name: '林宅', clientName: '王太太' } as Case
@@ -78,8 +79,22 @@ describe('DesignScheduleTab', () => {
     await vi.waitFor(() => expect(writes(requests)).toEqual([{ method: 'PUT', url: '/api/design-steps/1', body: { name: '丈量', dueOn: '2026-12-11', shiftLater: true } }]))
     fireEvent.click(await screen.findByRole('button', { name: /^平面配置.*修改$/ }))
     fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-16' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: '只改這一步' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: '只改這一步' }))
     await vi.waitFor(() => expect(writes(requests).at(-1)?.body).toEqual({ name: '平面配置', dueOn: '2026-12-16', shiftLater: false }))
+  })
+
+  it('keeps the next step open and typed in when the save of the previous one answers late', async () => {
+    const api = heldServer({ 'GET /cases/3/design-steps': { body: planned }, 'PUT /design-steps/1': { body: planned } })
+    const release = api.hold('PUT /design-steps/1')
+    render(<DesignScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^丈量.*修改$/ }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    fireEvent.click(screen.getByRole('button', { name: /^平面配置.*修改$/ }))
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-16' } })
+    release()
+    await waitFor(() => expect(screen.getByRole('button', { name: '只改這一步' })).toBeEnabled())
+    expect(screen.getByLabelText('日期')).toHaveValue('2026-12-16')
   })
 
   it('restores a deleted step with its kind and state', async () => {

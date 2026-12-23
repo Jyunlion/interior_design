@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { answerSelections, apiCall, drawnSignature, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, drawnSignature, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 import { brokenNumbers, collidingText } from './unbroken.ts'
 
 async function uploadDrawing(page: Page, caseId: number, title: string): Promise<number> {
@@ -82,8 +82,7 @@ test('the final design overview empties as the client confirms, and the client k
 
   await test.step('the designer sends the client page', async () => {
     await page.getByRole('button', { name: '把定案內容傳給業主' }).click()
-    const line = await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')
-    expect(decodeURIComponent(line ?? '')).toContain(`/s/${progressToken}/final`)
+    await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), `/s/${progressToken}/final`)
     await expect(page.getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', new RegExp(`/s/${progressToken}/final$`))
   })
 

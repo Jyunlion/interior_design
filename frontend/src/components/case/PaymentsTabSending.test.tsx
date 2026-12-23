@@ -97,7 +97,7 @@ describe('one send button after a payment request', () => {
     stubPayments({ milestones: [woodwork(), period(3, '油漆完工', 120000, { trigger: ready })], designFees: [designFee()] })
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: /^王宅一起請款（2 期）NT\$\s170,000$/ }))
-    fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
     expect(await screen.findByText(/^已請款 2 期，共 NT\$ 170,000/)).toBeInTheDocument()
     expect(screen.getByText('設計費、油漆完工')).toBeInTheDocument()
     await waitFor(() => expect(link(/^再傳一次：油漆完工/)).toBeInTheDocument())
