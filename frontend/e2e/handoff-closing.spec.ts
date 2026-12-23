@@ -43,11 +43,7 @@ test('plumber leaves a handoff note for the carpenter on the same case only, and
     await report.getByRole('group', { name: /給下一個工種的話/ }).locator('input[type="file"]').setInputFiles({ name: 'pipes.png', mimeType: 'image/png', buffer: png })
     await expect(report.getByRole('img', { name: '交接照片' })).toHaveCount(1)
     await report.getByRole('button', { name: '送出完工回報' }).click()
-    const alert = crewPage.getByRole('alertdialog', { name: '確認回報完工' })
-    if (await alert.isVisible().catch(() => false)) {
-      await alert.getByRole('button', { name: '確定回報' }).click()
-    }
-    await expect(crewPage.getByText(/回報完工/).first()).toBeVisible()
+    await expect(crewPage.getByText(/已於 .+ 回報完工$/)).toBeVisible()
     await crewPage.getByText('我回報的內容').click()
     await expect(crewPage.getByText(noteText)).toBeVisible()
   })

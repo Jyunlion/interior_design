@@ -309,7 +309,7 @@ describe('CaseFormPage', () => {
     expect(area).toHaveAttribute('aria-invalid', 'true')
     expect(area).toHaveAttribute('aria-describedby', message.id)
     expect(area).toHaveFocus()
-    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' })))
     expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio') && !String(url).includes('/api/holiday-coverage'))).toEqual([])
 
     fireEvent.change(area, { target: { value: '3' } })
