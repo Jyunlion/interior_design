@@ -52,6 +52,7 @@ import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
+import { surfaceQuote } from '../lib/surfaceQuote.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
 import { useListedForQuote } from '../lib/useListedForQuote.ts'
 import { useMissingItems } from '../lib/useMissingItems.ts'
@@ -141,6 +142,7 @@ function QuotePage() {
   const draftCaseId = quote?.status === 'draft' ? quote.caseId : 0
   const outletsListed = useListedForQuote(outletQuote, draftCaseId)
   const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
+  const surfacesListed = useListedForQuote(surfaceQuote, draftCaseId)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts)
 
   useEffect(() => {
@@ -587,6 +589,7 @@ function QuotePage() {
       )}
       {quote.status === 'draft' && <ListQuoteNotice list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />}
       {quote.status === 'draft' && <ListQuoteNotice list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />}
+      {quote.status === 'draft' && <ListQuoteNotice list={surfaceQuote} listed={surfacesListed} items={drafts} onChange={changeItems} />}
       {pricesFirst && crewPrices}
       {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
       {quote.status === 'draft' ? (
@@ -603,6 +606,7 @@ function QuotePage() {
             <>
               <ListQuoteImport list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />
               <ListQuoteImport list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />
+              <ListQuoteImport list={surfaceQuote} listed={surfacesListed} items={drafts} onChange={changeItems} />
             </>
           }
           onChange={changeItems}

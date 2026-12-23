@@ -22,12 +22,15 @@ type LineItem struct {
 
 	CabinetKind    string `json:"cabinetKind,omitempty"`
 	CabinetWidthCm int64  `json:"cabinetWidthCm,omitempty"`
+	SurfaceKind    string `json:"surfaceKind,omitempty"`
+	SurfaceAmount  int64  `json:"surfaceAmount,omitempty"`
 	ListDetail     string `json:"listDetail,omitempty"`
 }
 
 func (item LineItem) WithoutListSource() LineItem {
 	item.OutletKind, item.OutletCount = "", 0
 	item.CabinetKind, item.CabinetWidthCm = "", 0
+	item.SurfaceKind, item.SurfaceAmount = "", 0
 	item.ListDetail = ""
 	return item
 }

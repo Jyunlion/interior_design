@@ -13,6 +13,7 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
+import SurfacesLink from './SurfacesLink.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
 function estimateSummary({ version, total, taxRate }: Estimate): string {
@@ -86,6 +87,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
         </span>
         <span aria-hidden="true">›</span>
       </Link>
+      <SurfacesLink caseId={caseData.id} />
       {quotes?.length === 0 && (
         <>
           <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>

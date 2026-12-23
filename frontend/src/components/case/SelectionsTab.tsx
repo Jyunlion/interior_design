@@ -33,6 +33,7 @@ import NewSelectionDeadline from './NewSelectionDeadline.tsx'
 import SelectionDecideBy from './SelectionDecideBy.tsx'
 import SelectionPriceDraft from './SelectionPriceDraft.tsx'
 import SelectionsToRedo from './SelectionsToRedo.tsx'
+import SurfacesLink from './SurfacesLink.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
@@ -176,6 +177,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <SurfacesLink caseId={caseData.id} from="selections" />
       <p className="hint">
         {'同一位置、同一項目新增兩筆以上，業主會從中挑一個。'}
         {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}

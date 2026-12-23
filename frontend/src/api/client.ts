@@ -105,11 +105,11 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
+import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, surfacesInput } from './inputs.ts'
 import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
 import { crewWorkOrderInput, crewWorkOrderObjectionInput, crewWorkOrderSkipInput, workOrderConfirmInput } from './inputs.ts'
 import type { CrewWorkOrderDraft, CrewWorkOrderInput, CrewWorkOrderObjectionInput } from './types.ts'
-import type { AskCabinetsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource } from './types.ts'
+import type { AskCabinetsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
@@ -1081,6 +1081,11 @@ export const cabinetsApi = {
   recordReminder: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reminded`),
   confirm: (token: string, input: ConfirmCabinetsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-confirm`, confirmCabinetsInput(input)),
   askChange: (token: string, input: AskCabinetsChangeInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-ask-change`, askCabinetsChangeInput(input)),
+}
+
+export const surfacesApi = {
+  get: (caseId: number) => request<SurfaceSchedule>('GET', `/cases/${caseId}/surfaces`),
+  save: (caseId: number, surfaces: SurfaceInput[]) => request<SurfaceSchedule>('PUT', `/cases/${caseId}/surfaces`, surfacesInput({ surfaces })),
 }
 
 export const designStepsApi = {

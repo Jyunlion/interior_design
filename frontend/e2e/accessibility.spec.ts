@@ -109,6 +109,12 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('櫃體表展開一座')
   })
 
+  await test.step('finish schedule', async () => {
+    await designer.open('面材表', `/cases/${caseId}/surfaces`)
+    await page.getByRole('button', { name: /^牆面/ }).click()
+    await designer.check('面材表展開一面')
+  })
+
   await test.step('needs list', async () => {
     await designer.open('需求清單', `/cases/${caseId}/needs`)
     await page.getByRole('button', { name: /大收納櫃/ }).click()

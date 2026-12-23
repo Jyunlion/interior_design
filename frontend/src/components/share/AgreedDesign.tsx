@@ -40,6 +40,7 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
     <>
       <span className="group__title">{selection.item}</span>
       <span>{selection.spec}</span>
+      {selection.surfaces && <span className="muted">用在：{selection.surfaces.join('、')}</span>}
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
       {selection.photoIds.length > 0 && (
         <div className="photo-grid">

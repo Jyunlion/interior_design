@@ -335,6 +335,11 @@ var seedStatements = []string{
 	`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm)
 	 SELECT c.id, i, '空間 ' || i, 400, 300, 280 FROM cases c CROSS JOIN generate_series(0, 6) i`,
 
+	`INSERT INTO case_surfaces (case_id, space, surface, selection_id, material, waste_percent, skipped, created_at)
+	 SELECT c.id, '空間 ' || i, surface, CASE WHEN surface = 'floor' THEN (SELECT MIN(s.id) FROM material_selections s WHERE s.case_id = c.id) END, CASE WHEN surface = 'wall' THEN '得利 A123' ELSE '' END,
+	        CASE WHEN surface = 'floor' THEN 10 ELSE 0 END, surface = 'skirting', c.created_at
+	 FROM cases c CROSS JOIN generate_series(0, 6) i CROSS JOIN unnest(ARRAY['floor','wall','skirting']) surface`,
+
 	`INSERT INTO client_supplied_items (case_id, name, needed_by, trade, status, status_by, created_at, updated_at)
 	 SELECT c.id, '業主自備 ' || i, to_char(c.start_on::date + i * 12, 'YYYY-MM-DD'), '水電',
 	        CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'delivered' ELSE 'pending' END, CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'client' ELSE '' END, c.created_at, c.created_at

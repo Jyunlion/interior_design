@@ -52,6 +52,7 @@ describe('searchHitPath', () => {
     expect(searchHitPath('need', hit)).toBe('/cases/3/needs?item=7')
     expect(searchHitPath('outlet', hit)).toBe('/cases/3/outlets?item=7')
     expect(searchHitPath('cabinet', hit)).toBe('/cases/3/cabinets?item=7')
+    expect(searchHitPath('surface', hit)).toBe('/cases/3/surfaces?item=7')
   })
 })
 
