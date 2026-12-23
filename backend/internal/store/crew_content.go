@@ -148,8 +148,9 @@ func listWaitingOf(states string, kind ShareKind) string {
 	return `(SELECT CASE WHEN st.unsent THEN '` + string(ListNotSent) + `' WHEN ` + unansweredAsk(kind, "st.case_id") + ` THEN '` + string(ListAskedToRevise) + `' WHEN st.awaiting THEN '` + string(ListNotConfirmed) + `' END FROM ` + states + ` st WHERE st.case_id = a.case_id)`
 }
 
-func cabinetsBetween(before, after []CrewCabinetLine) *BeforeAfter[[]CrewCabinetLine] {
-	return changeBetween(append([]CrewCabinetLine{}, before...), append([]CrewCabinetLine{}, after...))
+func cabinetsBetween(before, after []CrewCabinetLine, trade string) *BeforeAfter[[]CrewCabinetLine] {
+	concerns := cabinetsConcerning(trade, slices.Concat(before, after))
+	return changeBetween(append([]CrewCabinetLine{}, cabinetsWhere(before, concerns)...), append([]CrewCabinetLine{}, cabinetsWhere(after, concerns)...))
 }
 
 func changeBetween[T any](before, after T) *BeforeAfter[T] {
@@ -168,7 +169,7 @@ func (before *CrewContent) changeTo(after CrewContent, trade string) *CrewConten
 		change.Outlets = changeBetween(before.Outlets, after.Outlets)
 	}
 	if buildsCabinets(trade) {
-		change.Cabinets = cabinetsBetween(before.Cabinets, after.Cabinets)
+		change.Cabinets = cabinetsBetween(before.Cabinets, after.Cabinets, trade)
 	}
 	if len(change.sections()) == 0 {
 		return nil

@@ -107,6 +107,11 @@ export function cabinetsForTrade<L extends Pick<CabinetInput, 'kind'>>(cabinets:
   return { mine, unclear, others: cabinets.filter((cabinet) => !mine.includes(cabinet) && !unclear.includes(cabinet)) }
 }
 
+export function cabinetMakeup(cabinets: Pick<CabinetInput, 'kind'>[]): string {
+  const kinds = [...cabinetKinds, requestedCabinet].map((kind) => ({ kind, count: cabinets.filter((cabinet) => cabinet.kind === kind).length })).filter(({ count }) => count > 0)
+  return kinds.length > 1 ? kinds.map(({ kind, count }) => `${kind} ${count}`).join('、') : ''
+}
+
 export function cabinetTotals(cabinets: Pick<CabinetInput, 'kind'>[]): string {
   return cabinetKinds
     .map((kind) => ({ kind, count: cabinets.filter((cabinet) => cabinet.kind === kind).length }))

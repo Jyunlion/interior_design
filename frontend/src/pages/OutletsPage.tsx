@@ -12,7 +12,7 @@ import OutletRow from '../components/OutletRow.tsx'
 import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
-import { spaceChoices } from '../lib/clientList.ts'
+import { spaceChoices, waitsForChange } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
 import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
@@ -29,6 +29,7 @@ function OutletsPage() {
   const [params] = useSearchParams()
   const crewNews = useListCrews(caseId, 'outlets', listed)
   const [waiting, ...others] = crewNews.crews
+  const held = listed !== null && waitsForChange(listed)
   const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
   const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
 
@@ -78,8 +79,9 @@ function OutletsPage() {
       )}
       version={(lines) => <OutletVersion lines={lines} />}
       onListed={setListed}
-      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" />}
+      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" held={held} />}
       extraAction={
+        !held &&
         waiting &&
         others.length === 0 &&
         !crewNews.news && (

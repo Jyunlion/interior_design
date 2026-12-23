@@ -13,7 +13,7 @@ const maxFingerprintLength = 500
 
 const neverSnoozedKeys: readonly string[] = ['crewIssuesWaiting', 'crewChangeDrafts']
 
-const tomorrowOnlyKeys: readonly string[] = ['delayRisk', 'payables', 'crewReadiness', 'crewResults', 'drawingUpdates', 'selectionsToOrder', 'overduePayments', 'transferReports', 'clientLate', 'crewRequests', 'todos']
+const tomorrowOnlyKeys: readonly string[] = ['delayRisk', 'payables', 'crewReadiness', 'crewResults', 'workOrders', 'drawingUpdates', 'selectionsToOrder', 'overduePayments', 'transferReports', 'clientLate', 'crewRequests', 'todos']
 
 function rowTarget(task: TodayTask): SnoozeTarget {
   return { taskKey: task.key, fingerprint: `${task.label}|${task.detail}` }

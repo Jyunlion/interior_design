@@ -388,8 +388,8 @@ describe('todayTasks order', () => {
   it('defines the order once with happening problems first and preparation last', () => {
     expect(todayTaskOrder.slice(0, 5)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'delayRisk', 'payables'])
     expect(todayTaskOrder.slice(5, 12)).toEqual(['overduePayments', 'transferReports', 'billing', 'todos', 'clientLate', 'overpayments', 'overdueDeposits'])
-    expect(todayTaskOrder.slice(12, 16)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder'])
-    expect(todayTaskOrder.slice(16, 23)).toEqual(['quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
+    expect(todayTaskOrder.slice(12, 17)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder', 'workOrders'])
+    expect(todayTaskOrder.slice(17, 24)).toEqual(['quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
     expect(todayTaskOrder.slice(-11)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady', 'permit', 'depositDates', 'changeTotal'])
   })
 })
