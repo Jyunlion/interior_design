@@ -3,8 +3,10 @@ import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import { nearChoices } from '../lib/surfaceSuggestions.ts'
 import { basisText, finishDraft, type FinishDraft, maxSurfacePart, maxSurfaceParts, partRaw, partsProblem, quoteText, readDraft, scheduleRooms, sizeText, surfaceInputs, surfaceLabels, type SurfaceView, withWaste } from '../lib/surfaces.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import ErrorText from './ErrorText.tsx'
 import SurfaceMaterialFields from './SurfaceMaterialFields.tsx'
+import UndoNotice from './UndoNotice.tsx'
 
 type Props = { surface: SurfaceView; schedule: SurfaceSchedule; onSave: (surfaces: SurfaceInput[]) => Promise<boolean>; onDone: () => void }
 
@@ -32,6 +34,8 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
     setDraft({ ...draft, ...next })
     setError('')
   }
+
+  const removal = useUndoableRemoval(draft.parts, (parts) => change({ parts }))
 
   function changePart(changed: FinishDraft) {
     change({ parts: draft.parts.map((part) => (part.key === changed.key ? changed : part)) })
@@ -97,11 +101,12 @@ function SurfaceEditor({ surface: view, schedule, onSave, onDone }: Props) {
             )}
           </div>
           <SurfaceMaterialFields value={part} choices={schedule.choices} near={near} of="這一塊" onChange={changePart} />
-          <button type="button" className="button button--danger-text button--small" onClick={() => change({ parts: draft.parts.filter(({ key }) => key !== part.key) })}>
+          <button type="button" className="button button--danger-text button--small" onClick={() => removal.remove(part, part.part.trim() || '分出來的一塊')}>
             不分出這一塊
           </button>
         </fieldset>
       ))}
+      <UndoNotice removal={removal} />
       {draft.parts.length < maxSurfaceParts && (
         <button type="button" className="button button--secondary button--small" onClick={() => change({ parts: [...draft.parts, finishDraft()] })}>
           ＋ 分出一塊（別的材料，或不用做）
