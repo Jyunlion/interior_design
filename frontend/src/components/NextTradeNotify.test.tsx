@@ -57,7 +57,7 @@ describe('NextTradeNotify', () => {
     const text = await lineText()
     expect(text).toContain('阿防師傅您好，「林宅」防水還有 2 項沒拍照')
     expect(text).toContain('/s/waterproofer')
-    expect(requests).toEqual(['POST /api/schedule/4/link'])
+    expect(requests).toEqual(['POST /api/schedule/4/photos-needed', 'POST /api/schedule/4/link'])
   })
 
   it('waives the items and then writes the ordinary notice', async () => {

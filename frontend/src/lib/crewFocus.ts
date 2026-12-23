@@ -2,7 +2,7 @@ import type { ShareCrew } from '../api/types.ts'
 import { crewClaimable, openReturnedClaims } from './crewClaims.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { crewPayAckPending } from './crewPay.ts'
-import { missingPhotoItems } from './photoLists.ts'
+import { owedPhotoItems } from './photoLists.ts'
 
 export type CrewFocus = 'confirm' | 'drawing' | 'pay' | 'go' | 'labor' | 'finish' | 'rework' | 'leftover' | 'punch' | 'photos' | 'returned' | 'claim' | 'wait'
 
@@ -69,7 +69,7 @@ function doneFocus(crew: ShareCrew): CrewFocus {
   if (punchWaiting(crew)) {
     return 'punch'
   }
-  if (review === 'pending' && missingPhotoItems(crew.photoItems ?? []).length > 0) {
+  if (owedPhotoItems(crew.photoItems ?? []).some((item) => item.askedAgain || review === 'pending')) {
     return 'photos'
   }
   if (openReturnedClaims(crew.claims ?? []).length > 0) {

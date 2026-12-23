@@ -57,6 +57,8 @@ type ReadinessGap struct {
 
 	Edited bool `json:"edited,omitempty"`
 	Count  int  `json:"count,omitempty"`
+
+	Reason string `json:"reason,omitempty"`
 }
 
 type CrewReadiness struct {
@@ -123,6 +125,7 @@ type photosWaiting struct {
 	EndsOn       string   `json:"endsOn"`
 	Done         bool     `json:"done"`
 	Names        []string `json:"names"`
+	Reason       string   `json:"reason"`
 }
 
 var upcomingWorkColumn = `
@@ -332,7 +335,7 @@ func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []R
 	gaps := []ReadinessGap{}
 	for _, missing := range waiting {
 		if missing.dueBefore(crew.ID, crew.Trade, string(crew.StartsOn), today) {
-			gaps = append(gaps, ReadinessGap{Kind: GapPhotos, ID: missing.AssignmentID, Trade: missing.Trade, Names: missing.Names})
+			gaps = append(gaps, ReadinessGap{Kind: GapPhotos, ID: missing.AssignmentID, Trade: missing.Trade, Names: missing.Names, Reason: missing.Reason})
 		}
 	}
 	return gaps

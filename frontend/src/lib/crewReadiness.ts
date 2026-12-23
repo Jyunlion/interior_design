@@ -170,6 +170,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'unreported':
       return `前面的${gap.trade} ${formatDay(gap.dueOn ?? '')}該完工，還沒回報`
     case 'photos':
+      if (gap.reason) {
+        return `前面的${gap.trade}說「${gap.reason}」，${names.length} 項沒拍，等你確認：${nameList(names)}`
+      }
       return `前面的${gap.trade}還有 ${names.length} 項沒拍，封起來就看不到：${nameList(names)}`
     case 'issue':
       return `${gap.trade}師傅停下來等你回覆：${nameList(names)}`

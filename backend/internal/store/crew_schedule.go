@@ -593,6 +593,9 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}
+		if err := rememberMissingAnswers(ctx, tx, id, reason); err != nil {
+			return err
+		}
 		if err := rememberDoneContent(ctx, tx, id, doneAsShownToCrew); err != nil {
 			return err
 		}

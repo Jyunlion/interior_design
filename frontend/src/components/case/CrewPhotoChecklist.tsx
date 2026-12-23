@@ -7,6 +7,7 @@ import type { CrewAssignment, CrewPhotoItem } from '../../api/types.ts'
 import { maxPhotosPerItem, missingPhotoItems, photoListAnchor } from '../../lib/photoLists.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import PhotoUploader from '../PhotoUploader.tsx'
+import CrewPhotoAnswer from './CrewPhotoAnswer.tsx'
 import '../../styles/crew-photo-list.css'
 
 type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
@@ -17,7 +18,13 @@ function stateText(item: CrewPhotoItem): string {
   if (item.photoIds.length > 0) {
     return `✓ ${item.photoIds.length} 張`
   }
-  return item.waived ? '這次不用拍' : '還沒拍'
+  if (item.waived) {
+    return '這次不用拍'
+  }
+  if (item.answer) {
+    return `師傅說「${item.answer}」`
+  }
+  return item.askedAgain ? '還沒拍，已請師傅補拍' : '還沒拍'
 }
 
 function ChecklistRow({ caseId, item, run }: RowProps) {
@@ -76,21 +83,25 @@ function CrewPhotoChecklist({ assignment, run }: { assignment: CrewAssignment; r
     return null
   }
   const missing = missingPhotoItems(items)
+  const answered = missing.some((item) => item.answer)
   const wanted = items.filter((item) => !item.waived || item.photoIds.length > 0).length
   return (
-    <details ref={fold} id={anchor} className="crew-photo-checklist">
-      <summary>
-        封起來前要拍 {wanted - missing.length}/{wanted}
-        {missing.length > 0 && <span className="muted">・還缺 {missing.map((item) => item.name).join('、')}</span>}
-      </summary>
-      {assignment.photosMissingReason && <p className="notice notice--warning pre-wrap">師傅沒拍的原因：{assignment.photosMissingReason}</p>}
-      <ul className="crew-photo-items">
-        {items.map((item) => (
-          <ChecklistRow key={item.id} caseId={assignment.caseId} item={item} run={run} />
-        ))}
-      </ul>
-      <p className="hint">業主看不到；要給業主看，寫日誌時按「帶入」。</p>
-    </details>
+    <>
+      <CrewPhotoAnswer assignment={assignment} onChanged={() => void run(() => Promise.resolve())} />
+      <details ref={fold} id={anchor} className="crew-photo-checklist">
+        <summary>
+          封起來前要拍 {wanted - missing.length}/{wanted}
+          {missing.length > 0 && <span className="muted">・還缺 {missing.map((item) => item.name).join('、')}</span>}
+        </summary>
+        {assignment.photosMissingReason && !answered && missing.length > 0 && <p className="notice notice--warning pre-wrap">師傅沒拍的原因：{assignment.photosMissingReason}</p>}
+        <ul className="crew-photo-items">
+          {items.map((item) => (
+            <ChecklistRow key={item.id} caseId={assignment.caseId} item={item} run={run} />
+          ))}
+        </ul>
+        <p className="hint">業主看不到；要給業主看，寫日誌時按「帶入」。</p>
+      </details>
+    </>
   )
 }
 

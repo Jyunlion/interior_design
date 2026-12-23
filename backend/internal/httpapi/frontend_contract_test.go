@@ -43,6 +43,7 @@ var frontendInputTypes = map[string]any{
 	"CrewRequestHandleInput":     store.CrewRequestHandleInput{},
 	"CrewIssueInput":             store.CrewIssueInput{},
 	"CrewPhotoItemPhotosInput":   store.CrewPhotoItemPhotosInput{},
+	"ConstructionFinishedInput":  store.ConstructionFinishedInput{},
 	"CrewPhotoItemWaivedInput":   store.CrewPhotoItemWaivedInput{},
 	"WorkStandardListInput":      store.WorkStandardListInput{},
 	"PhotoListInput":             store.PhotoListInput{},

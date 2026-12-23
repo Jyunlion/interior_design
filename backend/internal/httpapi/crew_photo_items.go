@@ -17,6 +17,9 @@ type shareCrewPhotoItem struct {
 	PhotoIDs []int64 `json:"photoIds"`
 
 	RemovableIDs []int64 `json:"removableIds,omitempty"`
+
+	Answer     string `json:"answer,omitempty"`
+	AskedAgain bool   `json:"askedAgain,omitempty"`
 }
 
 func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
@@ -28,6 +31,7 @@ func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
 		"POST /api/photo-items/{id}/photos":             a.addPhotoItemPhotos,
 		"DELETE /api/photo-items/{id}/photos/{photoId}": a.removePhotoItemPhoto,
 		"PUT /api/photo-items/{id}/waived":              a.setPhotoItemWaived,
+		"POST /api/schedule/{id}/photos-needed":         a.askCrewForPhotosAgain,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -41,7 +45,7 @@ func shareCrewPhotoItems(assignment store.CrewAssignment, undoable []int64) []sh
 	for _, item := range assignment.PhotoItems {
 		if !item.Waived {
 			removable := slices.DeleteFunc(slices.Clone(item.PhotoIDs), func(id int64) bool { return !slices.Contains(undoable, id) })
-			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs, RemovableIDs: removable})
+			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs, RemovableIDs: removable, Answer: item.Answer, AskedAgain: item.AskedAgain})
 		}
 	}
 	return shared
@@ -112,6 +116,15 @@ func (a *api) setPhotoItemWaived(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := a.store.SetCrewPhotoItemWaived(r.Context(), id, input)
 	respond(w, http.StatusOK, item, err)
+}
+
+func (a *api) askCrewForPhotosAgain(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignment, err := a.store.AskCrewForPhotosAgain(r.Context(), id)
+	respond(w, http.StatusOK, assignment, err)
 }
 
 func (a *api) uploadCrewPhotoItemPhoto(w http.ResponseWriter, r *http.Request) {

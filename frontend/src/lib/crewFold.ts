@@ -3,7 +3,7 @@ import { crewReviewState } from './crewDoneReview.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
 import { startsSoon } from './crewReadiness.ts'
 import { crewPayExpense } from './expensePrefill.ts'
-import { missingPhotoItems } from './photoLists.ts'
+import { owedPhotoItems } from './photoLists.ts'
 
 const alwaysOpenCrews = 3
 
@@ -23,7 +23,7 @@ function waitsForDesigner(crew: CaseCrewAssignment): boolean {
 }
 
 function settled(crew: CaseCrewAssignment): boolean {
-  const photosMissing = missingPhotoItems(crew.photoItems ?? []).length > 0 && !crew.photosMissingReason
+  const photosMissing = owedPhotoItems(crew.photoItems ?? []).length > 0
   return crewReviewState(crew) === 'confirmed' && !photosMissing
 }
 

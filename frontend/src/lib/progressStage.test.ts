@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProgressStage } from '../api/types.ts'
-import { stageHeadline, stageNextLine, stagePercentLine, stageSummaryLine } from './progressStage.ts'
+import { designerStageLine, stageHeadline, stageNextLine, stagePercentLine, stageSummaryLine } from './progressStage.ts'
 
 const working: ProgressStage = {
   phase: 'working',
@@ -63,6 +63,14 @@ describe('stageSummaryLine', () => {
   it('uses the headline outside the working phase', () => {
     expect(stageSummaryLine({ phase: 'not_started', startsOn: '2027-01-05', current: [], next: [] })).toBe('尚未開工，預計 1/5 開工')
     expect(stageSummaryLine({ phase: 'finished', current: [], next: [] })).toBe('已完工，等待驗收')
+  })
+
+  it('tells the designer what has no date yet, and the client only that more is coming', () => {
+    const stage: ProgressStage = { phase: 'unscheduled', current: [], next: [] }
+    expect(designerStageLine(stage, ['泥作', '水電', '廚具'])).toBe('目前排的工班都做完了，還有 3 個工種沒排')
+    expect(stageSummaryLine(stage)).toBe('目前排定的工程做完了，後續工程安排好會更新在這裡')
+    expect(stageHeadline(stage)).toBe(stageSummaryLine(stage))
+    expect(designerStageLine(working)).toBe(stageSummaryLine(working))
   })
 
   it('names trades waiting for the designer and leaves out a missing or zero percentage', () => {

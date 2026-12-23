@@ -97,6 +97,7 @@ describe('unmetTriggerText', () => {
   it('says what the installment waits for and when that is scheduled', () => {
     expect(waitingFor({ kind: 'trade_done', trade: '油漆', ready: false, expectedOn: '2027-01-28' })).toBe('還沒到請款時機：油漆完工，排程到 1/28（四）。')
     expect(waitingFor({ kind: 'trade_done', trade: '油漆', ready: false, expectedOn: '2026-12-20' })).toBe('還沒到請款時機：油漆完工，排程到 12/20（日），還沒回報完工。')
+    expect(waitingFor({ kind: 'trade_done', trade: '油漆', ready: false, reported: true, expectedOn: '2026-12-20' })).toBe('還沒到請款時機：油漆完工，師傅已回報，你確認完工後就能請款。')
     expect(waitingFor({ kind: 'trade_start', trade: '油漆', ready: false, expectedOn: '2027-01-20' })).toBe('還沒到請款時機：油漆進場，排在 1/20（三）。')
     expect(waitingFor({ kind: 'accepted', ready: false })).toBe('還沒到請款時機：驗收完成。')
   })

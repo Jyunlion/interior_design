@@ -57,6 +57,9 @@ export function combinedBillingWaitText(milestones: PaymentMilestone[]): string 
 }
 
 function plannedText(trigger: MilestoneTrigger, today: string): string {
+  if (trigger.reported) {
+    return '，師傅已回報，你確認完工後就能請款'
+  }
   if (!trigger.expectedOn) {
     return ''
   }

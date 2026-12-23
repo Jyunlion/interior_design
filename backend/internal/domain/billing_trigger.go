@@ -31,12 +31,17 @@ type CaseMoments struct {
 type TradeProgress struct {
 	Assignments int
 	Done        int
+	Confirmed   int
 	LastDoneAt  *time.Time
 	FirstStart  string
 	LastEnd     string
 }
 
 func (p TradeProgress) Finished() bool {
+	return p.Reported() && p.Confirmed == p.Assignments
+}
+
+func (p TradeProgress) Reported() bool {
 	return p.Assignments > 0 && p.Done == p.Assignments && p.LastDoneAt != nil
 }
 

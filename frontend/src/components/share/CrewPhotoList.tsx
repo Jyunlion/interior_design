@@ -1,13 +1,23 @@
 import { useCallback, useState } from 'react'
 import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrewPhotoItem } from '../../api/types.ts'
-import { maxPhotosPerItem, missingPhotoItems } from '../../lib/photoLists.ts'
+import { answeredPhotoItems, maxPhotosPerItem, owedPhotoItems, ownAnswerText } from '../../lib/photoLists.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { crewPhotoListId } from '../../lib/openFold.ts'
 import ShareFold from './ShareFold.tsx'
 import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
 import '../../styles/crew-photo-list.css'
+
+function itemState(item: ShareCrewPhotoItem): string {
+  if (item.photoIds.length > 0) {
+    return `✓ 已拍 ${item.photoIds.length} 張`
+  }
+  if (item.answer) {
+    return ownAnswerText(item.answer)
+  }
+  return item.askedAgain ? '設計師請你補拍，拍不到請 LINE 設計師' : '還沒拍'
+}
 
 type RowProps = { token: string; item: ShareCrewPhotoItem; photos: CrewPhotoItems }
 
@@ -31,7 +41,7 @@ function PhotoItemRow({ token, item, photos }: RowProps) {
     <li className="crew-photo-item">
       <span className="crew-photo-item__name">
         {item.name}
-        <span className={`crew-photo-item__state${taken > 0 ? ' crew-photo-item__state--taken' : ''}`}>{taken > 0 ? `✓ 已拍 ${taken} 張` : '還沒拍'}</span>
+        <span className={`crew-photo-item__state${taken > 0 ? ' crew-photo-item__state--taken' : ''}`}>{itemState(item)}</span>
       </span>
       <PhotoUploader
         upload={(file) => api.uploadCrewPhotoItemPhoto(token, item.id, file)}
@@ -77,12 +87,13 @@ type Props = { token: string; photos: CrewPhotoItems; done: boolean; started: bo
 
 function CrewPhotoList({ token, photos, done, started, open }: Props) {
   const { items } = photos
-  const missing = missingPhotoItems(items).length
+  const missing = owedPhotoItems(items).length
+  const settled = answeredPhotoItems(items).length > 0 ? '等設計師確認' : '都拍好了'
   if (items.length === 0) {
     return null
   }
   return (
-    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : '都拍好了'} metaTone={missing > 0 && (started || done) ? 'danger' : undefined} open={open} className="no-print">
+    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : settled} metaTone={missing > 0 && (started || done) ? 'danger' : undefined} open={open} className="no-print">
       <ul className="crew-photo-items">
         {items.map((item) => (
           <PhotoItemRow key={item.id} token={token} item={item} photos={photos} />

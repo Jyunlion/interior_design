@@ -1,0 +1,130 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type scopeFixture struct {
+	tc       *testClient
+	client   *testClient
+	caseID   int64
+	progress string
+}
+
+func newScopeFixture(t *testing.T, trades ...string) *scopeFixture {
+	t.Helper()
+	tc := newTestClient(t)
+	*tc.clock = time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	items := []map[string]any{}
+	for _, trade := range trades {
+		items = append(items, item(trade, trade+"施作", "式", 1000, 50000))
+	}
+	tc.confirmedQuoteVersion(caseID, items...)
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	return &scopeFixture{tc: tc, client: tc.anonymous(), caseID: caseID, progress: "/api/share/" + link.Token}
+}
+
+func (f *scopeFixture) finish(trade, startsOn, endsOn string) int64 {
+	f.tc.t.Helper()
+	id := f.tc.assign(f.caseID, store.CrewAssignmentInput{Trade: trade, CrewName: "阿木", StartsOn: startsOn, EndsOn: endsOn})
+	f.report(id)
+	f.confirm(id, true)
+	return id
+}
+
+func (f *scopeFixture) report(id int64) {
+	f.tc.t.Helper()
+	f.client.do(http.MethodPost, "/api/share/"+f.tc.assignmentLink(id)+"/done", map[string]any{"name": "阿木"}, http.StatusOK, nil)
+}
+
+func (f *scopeFixture) confirm(id int64, confirmed bool) {
+	f.tc.t.Helper()
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", id), store.CrewDoneConfirmInput{Confirmed: confirmed}, http.StatusOK, nil)
+}
+
+func (f *scopeFixture) detail() caseDetail {
+	f.tc.t.Helper()
+	var detail caseDetail
+	f.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", f.caseID), nil, http.StatusOK, &detail)
+	return detail
+}
+
+func (f *scopeFixture) expect(step string, phase stagePhase, unscheduled ...string) {
+	f.tc.t.Helper()
+	detail := f.detail()
+	if detail.Stage == nil || detail.Stage.Phase != phase || !slices.Equal(detail.UnscheduledTrades, unscheduled) {
+		f.tc.t.Fatalf("%s: designer sees %s %v, want %s %v", step, stageLine(detail.Stage), detail.UnscheduledTrades, phase, unscheduled)
+	}
+	var view shareView
+	f.client.do(http.MethodGet, f.progress, nil, http.StatusOK, &view)
+	if view.Progress.Stage == nil || view.Progress.Stage.Phase != phase {
+		f.tc.t.Fatalf("%s: client sees %s, want %s", step, stageLine(view.Progress.Stage), phase)
+	}
+}
+
+func (f *scopeFixture) declareFinished(finished bool, wantStatus int) {
+	f.tc.t.Helper()
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", f.caseID), store.ConstructionFinishedInput{Finished: finished}, wantStatus, nil)
+}
+
+func TestOneFinishedTradeDoesNotFinishTheWholeCase(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "木作", "泥作", "水電", "廚具", "工程管理費")
+	f.finish("木作工程", "2026-12-21", "2026-12-23")
+	f.expect("only the carpenter is done", stageUnscheduled, "泥作", "水電", "廚具")
+	f.finish("泥作、水電", "2026-12-24", "2026-12-26")
+	f.expect("two more trades", stageUnscheduled, "廚具")
+	kitchen := f.tc.assign(f.caseID, store.CrewAssignmentInput{Trade: "廚具", StartsOn: "2026-12-28", EndsOn: "2026-12-29"})
+	f.expect("the kitchen has a date", stageWorking)
+	f.report(kitchen)
+	f.expect("the kitchen is reported, not confirmed", stageWorking)
+	f.confirm(kitchen, true)
+	f.expect("everything is done", stageFinished)
+}
+
+func TestDesignerDeclaresConstructionFinished(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "泥作", "窗簾")
+	tiler := f.finish("泥作", "2026-12-21", "2026-12-23")
+	f.client.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", f.caseID), store.ConstructionFinishedInput{Finished: true}, http.StatusUnauthorized, nil)
+	f.confirm(tiler, false)
+	f.declareFinished(true, http.StatusConflict)
+	f.confirm(tiler, true)
+	f.expect("before declaring", stageUnscheduled, "窗簾")
+	f.declareFinished(true, http.StatusOK)
+	f.expect("declared", stageFinished)
+	if f.detail().FinishedAt == nil {
+		t.Fatal("the designer must be able to see and undo the declaration")
+	}
+	f.declareFinished(false, http.StatusOK)
+	f.expect("taken back", stageUnscheduled, "窗簾")
+	f.declareFinished(true, http.StatusOK)
+
+	*f.tc.clock = f.tc.clock.Add(time.Hour)
+	f.tc.approvedChangeOrder(f.caseID, "加做層板", 1000, 8000)
+	if left := f.detail().UnscheduledTrades; !slices.Equal(left, []string{"木作"}) {
+		t.Fatalf("work agreed after the declaration still needs a crew: %v", left)
+	}
+}
+
+func TestCaseSentToAcceptanceDoesNotGoBack(t *testing.T) {
+	t.Parallel()
+	f := newScopeFixture(t, "木作", "泥作")
+	f.finish("木作", "2026-12-21", "2026-12-23")
+	var link shareLinkResponse
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", f.caseID), nil, http.StatusOK, &link)
+	f.expect("a prepared link is not sent yet", stageUnscheduled, "泥作")
+	f.tc.do(http.MethodPost, "/api/share-links/"+link.Token+"/sent", nil, http.StatusNoContent, nil)
+	f.expect("the acceptance link went out", stageFinished)
+	f.client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	f.expect("accepted", stageAccepted)
+}

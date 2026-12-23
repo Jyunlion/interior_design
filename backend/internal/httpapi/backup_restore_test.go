@@ -173,6 +173,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/photo-items/%d/waived", waterproof.PhotoItems[2].ID), store.CrewPhotoItemWaivedInput{Waived: true}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+waterproofToken+"/confirm", map[string]string{"name": "阿防"}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+waterproofToken+"/done", store.CrewDoneInput{Name: "阿防", PhotosMissingReason: "已經貼磚"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/photos-needed", waterproof.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", tc.newCase("收尾案")), store.ConstructionFinishedInput{Finished: true}, http.StatusOK, nil)
 	removedVisit := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "空調", CrewName: "阿涼", StartsOn: "2027-01-12", EndsOn: "2027-01-12"}, "冷媒管走向")
 	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-items/%d/photos", removedVisit.PhotoItems[0].ID), store.CrewPhotoItemPhotosInput{PhotoIDs: []int64{tc.uploadPhoto(caseID).ID}}, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d", removedVisit.ID), nil, http.StatusNoContent, nil)
@@ -397,6 +399,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["photos"], "crew_photo_item_id") || !anyRowHas(t, tables["crew_photo_items"], "waived_at") || !anyRowContains(t, tables["crew_photo_items"], "kept_trade", "空調") ||
 		!anyRowContains(t, tables["crew_assignments"], "photo_missing_reason", "已經貼磚") || !anyRowHas(t, tables["studio_photo_lists"], "lists") {
 		t.Fatal("seed data must include concealed work photo lists with a photo, a waived item, a reason and an item kept after its schedule was deleted")
+	}
+	if !anyRowContains(t, tables["crew_photo_items"], "missing_answer", "已經貼磚") || !anyRowHas(t, tables["crew_photo_items"], "missing_asked_at") || !anyRowHas(t, tables["cases"], "construction_finished_at") {
+		t.Fatal("seed data must include a missing photo answer the designer turned down and a case whose construction was declared finished")
 	}
 	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "outlets": [], "standards": ["防水做兩底三度"]}`) {
 		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")

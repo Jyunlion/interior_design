@@ -50,6 +50,7 @@ import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
+import ConstructionScope from './ConstructionScope.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewPhotoChecklist from './CrewPhotoChecklist.tsx'
@@ -167,6 +168,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
+      <ConstructionScope caseData={caseData} run={run} />
       <AssignmentForm
         caseId={caseData.id}
         calendar={caseData.workCalendar}

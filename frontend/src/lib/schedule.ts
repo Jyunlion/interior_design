@@ -7,7 +7,7 @@ import { payMessageLine } from './crewPay.ts'
 import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
-import { missingPhotoItems } from './photoLists.ts'
+import { owedPhotoItems } from './photoLists.ts'
 import { crewStandardsLine } from './workStandards.ts'
 import { offDaysText } from './workCalendar.ts'
 
@@ -67,7 +67,7 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   if (link && standardsLine) {
     lines.push(standardsLine)
   }
-  const toPhotograph = missingPhotoItems(assignment.photoItems ?? []).length
+  const toPhotograph = owedPhotoItems(assignment.photoItems ?? []).length
   if (link && toPhotograph > 0) {
     lines.push(`有 ${toPhotograph} 項要先拍照才能封起來，清單在連結裡。`)
   }

@@ -1606,3 +1606,10 @@ CREATE TABLE IF NOT EXISTS crew_price_quotes (
 );
 CREATE INDEX IF NOT EXISTS crew_price_quotes_case ON crew_price_quotes (case_id, id);
 CREATE INDEX IF NOT EXISTS crew_price_quotes_contact ON crew_price_quotes (crew_contact_id);
+ALTER TABLE crew_photo_items ADD COLUMN IF NOT EXISTS missing_answer TEXT;
+ALTER TABLE crew_photo_items ADD COLUMN IF NOT EXISTS missing_asked_at TEXT;
+UPDATE crew_photo_items i SET missing_answer = COALESCE((SELECT a.photo_missing_reason FROM crew_assignments a
+        WHERE a.id = i.crew_assignment_id AND i.waived_at IS NULL AND a.done_at IS NOT NULL AND i.created_at <= a.done_at
+            AND NOT EXISTS (SELECT 1 FROM photos p WHERE p.crew_photo_item_id = i.id)), '')
+    WHERE i.missing_answer IS NULL;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS construction_finished_at TEXT;

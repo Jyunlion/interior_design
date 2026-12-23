@@ -250,6 +250,7 @@ function CrewDoneReview({ assignment, run }: Props) {
           cancelLabel="先不確認"
           onProceed={confirmUnlessPunch}
           onWaived={photosWaived}
+          onAsked={() => void run(() => Promise.resolve())}
           onCancel={() => setAsking(null)}
         />
       )}

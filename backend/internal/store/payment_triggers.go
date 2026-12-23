@@ -19,6 +19,7 @@ type MilestoneTrigger struct {
 	Ready bool                      `json:"ready"`
 
 	ExpectedOn string `json:"expectedOn,omitempty"`
+	Reported   bool   `json:"reported,omitempty"`
 }
 
 type MilestoneTriggerInput struct {
@@ -64,7 +65,7 @@ var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + 
 	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
- LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'startsOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on)) AS TEXT) AS crews
+ LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'confirmed', a.done_confirmed_at IS NOT NULL OR c.accepted_at IS NOT NULL, 'startsOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on)) AS TEXT) AS crews
    FROM crew_assignments a WHERE a.case_id = m.case_id) t ON m.trigger_kind IN ('trade_done', 'trade_start')
  LEFT JOIN LATERAL (SELECT MIN(cq.confirmed_at) AS confirmed_at FROM quotes cq WHERE cq.case_id = m.case_id AND cq.status = ?) q ON m.trigger_kind = ''
  LEFT JOIN design_agreements da ON da.id = m.design_agreement_id
@@ -95,6 +96,7 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		if !met && entry.Open {
 			entry.Trigger.ExpectedOn, _ = domain.BillingTriggerForecastOn(entry.Trigger.Kind, progress, noForecastLimit)
 		}
+		entry.Trigger.Reported = entry.Trigger.Kind == domain.BillingTriggerTradeDone && !met && progress.Reported()
 		entry.Progress = progress
 		result = append(result, entry)
 		return nil
@@ -103,8 +105,11 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 }
 
 type triggerCrew struct {
-	Trade    string       `json:"trade"`
-	DoneAt   string       `json:"doneAt"`
+	Trade  string `json:"trade"`
+	DoneAt string `json:"doneAt"`
+
+	Confirmed bool `json:"confirmed"`
+
 	StartsOn crewEntryDay `json:"startsOn"`
 	EndsOn   string       `json:"endsOn"`
 }
@@ -125,6 +130,9 @@ func tradeProgress(trade, rawCrews string) (domain.TradeProgress, error) {
 		progress.Assignments++
 		if doneAt := parseTime(sql.NullString{String: crew.DoneAt, Valid: true}); doneAt != nil {
 			progress.Done++
+			if crew.Confirmed {
+				progress.Confirmed++
+			}
 			if progress.LastDoneAt == nil || doneAt.After(*progress.LastDoneAt) {
 				progress.LastDoneAt = doneAt
 			}
