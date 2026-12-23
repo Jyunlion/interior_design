@@ -59,8 +59,15 @@ describe('todayTasks readiness before a crew starts', () => {
     expect(todayTasks([makeCase(7, '林宅', reminders)], [], '2026-12-21').map(({ key }) => key)).toEqual(['remind'])
   })
 
+  it('does not ask twice about a cabinet list the carpenter waits for', () => {
+    const reminders = { clientRemindsDue: 1, cabinetRemindsDue: 1 }
+    expect(todayTasks([makeCase(7, '林宅', { ...unready('2026-12-24', [{ kind: 'cabinets', sent: true }]), ...reminders })], [], '2026-12-21').map(({ key }) => key)).toEqual(['crewReadiness'])
+    expect(todayTasks([makeCase(7, '林宅', reminders)], [], '2026-12-21').map(({ key }) => key)).toEqual(['remind'])
+  })
+
   it('opens the outlet list the client added to', () => {
     expect(todayTasks([makeCase(7, '林宅', { outletsToReview: 2 })], [], '2026-12-21')[0].to).toBe('/cases/7/outlets')
+    expect(todayTasks([makeCase(7, '林宅', { cabinetsToReview: 2 })], [], '2026-12-21')[0].to).toBe('/cases/7/cabinets')
   })
 
   it('still lists a waiting drawing that no upcoming crew needs', () => {

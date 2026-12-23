@@ -62,6 +62,7 @@ describe('crewLayout', () => {
     expect(crewLayout('finish', { ...options, started: true, contentChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'contentUpdate'])
     const usual = crewLayout('go', options)
     expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
+    expect(usual[usual.indexOf('drawings') + 2]).toBe('cabinets')
   })
 
   it('puts what changed after completion before everything else a finished crew reads', () => {

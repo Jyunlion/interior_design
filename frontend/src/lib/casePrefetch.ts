@@ -1,4 +1,4 @@
-import { api, designStepsApi, estimatesApi, needsApi, outletsApi, prefetch } from '../api/client.ts'
+import { api, cabinetsApi, designStepsApi, estimatesApi, needsApi, outletsApi, prefetch } from '../api/client.ts'
 import type { CaseTabState } from './caseTabs.ts'
 
 function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quoteView }: CaseTabState): void {
@@ -6,6 +6,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listProposals(caseId)
     needsApi.list(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'quotes' && quoteView === 'design-agreement') {
     api.listDesignAgreements(caseId)
@@ -40,6 +41,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
   } else if (tab === 'site' && siteView === 'schedule') {
     api.listCaseSchedule(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
     api.listCrewIssues(caseId)
     api.listCaseAppointments(caseId)
     api.listLinkOpens(caseId)
@@ -51,18 +53,21 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
     api.listClientItems(caseId)
     api.listSelectionOrders(caseId)
     api.listMaterialOrders(caseId)
   } else if (tab === 'site' && siteView === 'documents') {
     api.listDocuments(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
     api.listDrawingReviews(caseId)
     api.listDrawingViews(caseId)
     api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
     api.concealedPhotos(caseId)
@@ -97,5 +102,6 @@ export function prefetchQuoteCase(caseId: number): void {
     api.listLinkOpens(caseId)
     estimatesApi.list(caseId)
     outletsApi.list(caseId)
+    cabinetsApi.list(caseId)
   })
 }

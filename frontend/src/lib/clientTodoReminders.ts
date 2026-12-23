@@ -1,4 +1,4 @@
-import { api, needsApi, outletsApi } from '../api/client.ts'
+import { api, cabinetsApi, needsApi, outletsApi } from '../api/client.ts'
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import {
   acceptanceReminderMessage,
@@ -17,6 +17,7 @@ import {
 import type { MessageCase } from './clientMessages.ts'
 import { handoverReminderMessage } from './handover.ts'
 import { needsReminderMessage } from './needs.ts'
+import { cabinetsReminderMessage } from './cabinets.ts'
 import { outletsReminderMessage } from './outlets.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { dueDecisions } from './selectionDecisions.ts'
@@ -24,7 +25,7 @@ import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
 
-const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'needs', 'outlets']
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'needs', 'outlets', 'cabinets']
 
 const expiringKinds: ClientTodoKind[] = ['quote', 'design_agreement']
 
@@ -86,6 +87,8 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
       return needsReminderMessage(caseData, link)
     case 'outlets':
       return outletsReminderMessage(caseData, link)
+    case 'cabinets':
+      return cabinetsReminderMessage(caseData, link)
     case 'design_agreement':
       return designAgreementReminderMessage(caseData, { total: todo.amount ?? 0, validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
     case 'change_order':
@@ -115,7 +118,8 @@ export async function recordTodoReminder(caseId: number, todo: CaseClientTodo): 
       return api.recordProposalReminder(todo.targetId)
     case 'needs':
     case 'outlets':
-      await (todo.kind === 'needs' ? needsApi : outletsApi).recordReminder(caseId)
+    case 'cabinets':
+      await { needs: needsApi, outlets: outletsApi, cabinets: cabinetsApi }[todo.kind].recordReminder(caseId)
       return { lastRemindedAt: new Date().toISOString(), remindCount: (todo.remindCount ?? 0) + 1 }
     case 'design_agreement':
       return api.recordDesignAgreementReminder(todo.targetId)

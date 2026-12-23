@@ -12,8 +12,7 @@ import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
 import { billingDuePath } from './billingTrigger.ts'
 import { quotePath } from './quoteLinks.ts'
-import { listPath } from './clientList.ts'
-import { needsPath } from './needs.ts'
+import { type ListKind, listPath } from './clientList.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -113,7 +112,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0)
+  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -127,7 +126,8 @@ export function clientItemsDueCount(summary: CaseSummary): number {
 export function remindCount(summary: CaseSummary): number {
   const selections = readinessCovers(summary, 'selections') ? (summary.selectionRemindsDue ?? 0) : 0
   const outlets = readinessCovers(summary, 'outlets') ? (summary.outletRemindsDue ?? 0) : 0
-  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets)
+  const cabinets = readinessCovers(summary, 'cabinets') ? (summary.cabinetRemindsDue ?? 0) : 0
+  return Math.max(0, (summary.clientRemindsDue ?? 0) - (summary.drawingRemindsDue ?? 0) - selections - outlets - cabinets)
 }
 
 function transferReportCount(summary: CaseSummary): number {
@@ -219,10 +219,13 @@ function clientReplyPath({ id, summary }: Case): string {
   if (summary.appointmentRequests) {
     return `/cases/${id}?tab=schedule`
   }
-  if (summary.outletsToReview && !summary.needsToReview && !summary.openClientRequests) {
-    return listPath('outlets', id)
-  }
-  return summary.needsToReview && !summary.openClientRequests ? needsPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
+  const listReplies: [ListKind, number | undefined][] = [
+    ['needs', summary.needsToReview],
+    ['outlets', summary.outletsToReview],
+    ['cabinets', summary.cabinetsToReview],
+  ]
+  const replied = listReplies.find(([, count]) => count)
+  return replied && !summary.openClientRequests ? listPath(replied[0], id) : `/cases/${id}?tab=${openRequestTab(summary)}`
 }
 
 function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
@@ -436,6 +439,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.appointmentRequests, '業主想改到場時間', '個'],
         [summary.needsToReview, '需求清單的補充', '項'],
         [summary.outletsToReview, '開關插座表的補充', '項'],
+        [summary.cabinetsToReview, '櫃體表的補充', '項'],
       ])
     case 'materialOrders':
       return joinCounts([

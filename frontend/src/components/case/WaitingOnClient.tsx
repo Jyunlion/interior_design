@@ -47,7 +47,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
     case 'needs':
       return needsPath(caseId)
     case 'outlets':
-      return listPath('outlets', caseId)
+    case 'cabinets':
+      return listPath(todo.kind, caseId)
     case 'design_agreement':
       return `/design-agreements/${todo.targetId}`
     case 'acceptance':

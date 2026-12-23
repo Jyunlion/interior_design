@@ -48,6 +48,7 @@ const verbs: Record<ActivityKind, string> = {
   selection_taken_back: '收回了',
   needs_confirmed: '確認了',
   outlets_confirmed: '確認了',
+  cabinets_confirmed: '確認了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -83,6 +84,7 @@ const tabs: Record<ActivityKind, string> = {
   selection_taken_back: 'selections',
   needs_confirmed: '',
   outlets_confirmed: '',
+  cabinets_confirmed: '',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -103,6 +105,9 @@ function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'outlets_confirmed') {
     return listPath('outlets', activity.caseId)
+  }
+  if (activity.kind === 'cabinets_confirmed') {
+    return listPath('cabinets', activity.caseId)
   }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)

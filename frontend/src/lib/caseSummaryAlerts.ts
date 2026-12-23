@@ -140,6 +140,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你看過',
     })),
+    ...onlyWhen(summary.cabinetsToReview, () => ({
+      key: 'cabinetsToReview',
+      title: `業主補充了櫃體表 ${summary.cabinetsToReview} 項`,
+      opens: { to: listPath('cabinets', id) },
+      like: 'clientReplies',
+      timing: '等你看過',
+    })),
   ]
 }
 

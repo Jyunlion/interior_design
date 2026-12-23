@@ -1,0 +1,142 @@
+import type { CabinetAdditionInput, CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
+import { foldText, listChanges, wholeHome } from './clientList.ts'
+import { clientGreeting, type MessageCase } from './clientMessages.ts'
+
+export const maxCabinetName = 30
+export const maxCabinetText = 60
+export const maxCabinetNote = 100
+export const maxCabinetWidth = 2000
+export const maxCabinetDepth = 300
+export const maxCabinetHeight = 400
+export const requestedCabinet = '業主想加'
+
+export const cabinetKinds: CabinetKind[] = ['系統櫃', '木作', '廚具']
+export const cabinetForms: CabinetForm[] = ['高櫃', '半高櫃', '矮櫃', '吊櫃']
+export const commonHardware = ['緩衝鉸鏈', '抽屜', '拉籃', '把手', '按壓開門', '燈條']
+
+const tallFrom = 180
+const midFrom = 100
+
+export const blankCabinetRequest: CabinetAdditionInput = { space: wholeHome, name: '' }
+
+export function blankCabinet(space: string): CabinetInput {
+  return { space, name: '', kind: '系統櫃', form: '高櫃', widthCm: null, depthCm: null, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }
+}
+
+export function formByHeight({ form, heightCm, toCeiling }: Pick<CabinetInput, 'form' | 'heightCm' | 'toCeiling'>): CabinetForm {
+  if (form === '吊櫃' || (!toCeiling && heightCm === null)) {
+    return form
+  }
+  if (toCeiling || (heightCm ?? 0) >= tallFrom) {
+    return '高櫃'
+  }
+  return (heightCm ?? 0) >= midFrom ? '半高櫃' : '矮櫃'
+}
+
+export function cabinetInputOf({ space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }: CabinetInput): CabinetInput {
+  return { space, name, kind, form, widthCm, depthCm, heightCm, toCeiling, door, board, hardware, interior, note }
+}
+
+export function cabinetTitle({ space, name }: Pick<CabinetInput, 'space' | 'name'>): string {
+  return `${space}：${name}`
+}
+
+export function sizeText({ widthCm, depthCm, heightCm, toCeiling }: Pick<CabinetInput, 'widthCm' | 'depthCm' | 'heightCm' | 'toCeiling'>): string {
+  const sizes = [
+    { name: '寬', cm: widthCm },
+    { name: '深', cm: depthCm },
+    ...(toCeiling ? [] : [{ name: '高', cm: heightCm }]),
+  ]
+  const lastMeasured = sizes.findLastIndex(({ cm }) => cm !== null)
+  const parts = sizes.map(({ name, cm }, index) => (cm === null ? `${name}未定` : `${name} ${cm}${index === lastMeasured ? ' cm' : ''}`))
+  return [...parts, ...(toCeiling ? ['高到頂'] : [])].join(' × ')
+}
+
+export function makingText({ kind, form }: Pick<CabinetInput, 'kind' | 'form'>): string {
+  return [kind, form].filter(Boolean).join('・')
+}
+
+export function cabinetDetails({ door, board, hardware, interior }: Pick<CabinetInput, 'door' | 'board' | 'hardware' | 'interior'>): { label: string; text: string }[] {
+  return [
+    { label: '門板', text: door },
+    { label: '板材', text: board },
+    { label: '五金', text: hardware },
+    { label: '內部', text: interior },
+  ].filter(({ text }) => text)
+}
+
+export function sizeMissing({ widthCm, depthCm, heightCm, toCeiling }: Pick<CabinetInput, 'widthCm' | 'depthCm' | 'heightCm' | 'toCeiling'>): boolean {
+  return widthCm === null || depthCm === null || (heightCm === null && !toCeiling)
+}
+
+export function isRequested({ kind }: Pick<CabinetInput, 'kind'>): boolean {
+  return kind === requestedCabinet
+}
+
+export function cabinetPending(cabinet: CabinetInput & { checking?: boolean }): boolean {
+  return Boolean(cabinet.checking) || isRequested(cabinet) || sizeMissing(cabinet)
+}
+
+function samePlace(a: Pick<CabinetInput, 'space' | 'name'>, b: Pick<CabinetInput, 'space' | 'name'>): boolean {
+  return foldText(a.space.trim() || wholeHome) === foldText(b.space.trim() || wholeHome) && foldText(a.name) === foldText(b.name)
+}
+
+export function cabinetListed(listed: Pick<CabinetInput, 'space' | 'name'>[], cabinet: Pick<CabinetInput, 'space' | 'name'>): boolean {
+  return listed.some((other) => samePlace(other, cabinet))
+}
+
+export function cabinetsNotListed<T extends Pick<CabinetInput, 'space' | 'name'>>(listed: Pick<CabinetInput, 'space' | 'name'>[], cabinets: T[]): T[] {
+  return cabinets.filter((cabinet) => !cabinetListed(listed, cabinet))
+}
+
+export function cabinetTotals(cabinets: Pick<CabinetInput, 'kind'>[]): string {
+  return cabinetKinds
+    .map((kind) => ({ kind, count: cabinets.filter((cabinet) => cabinet.kind === kind).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ kind, count }) => `${kind} ${count}`)
+    .join('、')
+}
+
+export function cabinetsSummary(cabinets: CabinetInput[]): string {
+  const totals = cabinetTotals(cabinets)
+  const requested = cabinets.filter(isRequested).length
+  const unsized = cabinets.filter((cabinet) => !isRequested(cabinet) && sizeMissing(cabinet)).length
+  return [`共 ${cabinets.length} 座${totals && `：${totals}`}`, unsized > 0 && `${unsized} 座尺寸未定`, requested > 0 && `${requested} 座業主想加的還沒填規格`].filter(Boolean).join('，')
+}
+
+function textChange(label: string, before: string, after: string): string {
+  if (before === after) {
+    return ''
+  }
+  return after ? `${label}改成${after}` : `${label}拿掉了`
+}
+
+function lineChanges(before: CabinetInput, after: CabinetInput): string[] {
+  const changes = [
+    before.space !== after.space && `移到${after.space}`,
+    before.name !== after.name && `改名為${after.name}`,
+    makingText(before) !== makingText(after) && `做法改成${makingText(after)}`,
+    sizeText(before) !== sizeText(after) && `尺寸「${sizeText(before)}」改成「${sizeText(after)}」`,
+    textChange('門板', before.door, after.door),
+    textChange('板材', before.board, after.board),
+    textChange('五金', before.hardware, after.hardware),
+    textChange('內部', before.interior, after.interior),
+    textChange('備註', before.note, after.note),
+  ].filter(Boolean)
+  return changes.length > 0 ? [`「${cabinetTitle(before)}」${changes.join('，')}`] : []
+}
+
+export function cabinetChanges<L extends CabinetInput & { id: number }>(before: L[], after: L[]): string[] {
+  return listChanges(before, after, (line) => (isRequested(line) ? cabinetTitle(line) : `${cabinetTitle(line)}（${sizeText(line)}）`), lineChanges)
+}
+
+export function cabinetsMessage(caseData: MessageCase, again: boolean): string {
+  const greeting = `${clientGreeting(caseData)}，「${caseData.name}」`
+  return again
+    ? `${greeting}的櫃體表有更新，改了哪裡都標在最上面，麻煩點連結再看一次並按確認：`
+    : `${greeting}每個櫃子的尺寸、板材和五金整理好了。麻煩點連結對照要收的東西，想改或想多做一個可以直接寫，沒問題請按確認，師傅會照這張表製作：`
+}
+
+export function cabinetsReminderMessage(caseData: MessageCase, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的櫃體表，不知道您看過了嗎？櫃子下料後就不能改尺寸；沒問題的話麻煩按確認，謝謝！\n${link}`
+}

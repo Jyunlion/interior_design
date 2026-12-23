@@ -32,7 +32,7 @@ const oneCase: Expected[] = [
   ['drawings', 'client', '圖面該提醒業主確認 1 份', lin({ clientRemindsDue: 1, drawingRemindsDue: 1 })],
   ['clientItems', 'client', '業主自備品快到期 1 項', lin({ clientItemsDue: 1 })],
   ['clientReplies', 'reply', '業主回覆待看 3 件', lin({ openClientRequests: 2, appointmentRequests: 1 })],
-  ['clientReplies', 'reply', '業主回覆待看 2 件', lin({ needsToReview: 1, outletsToReview: 1 })],
+  ['clientReplies', 'reply', '業主回覆待看 3 件', lin({ needsToReview: 1, outletsToReview: 1, cabinetsToReview: 1 })],
   ['crewIssues', 'reply', '師傅回報現場問題 1 件', lin({ openCrewIssues: 1 })],
   ['crewRequests', 'reply', '師傅要的東西 3 項', lin({ openCrewRequests: 3 })],
   ['crewClaims', 'reply', '師傅請款待核對 1 筆', lin({ pendingCrewClaims: 1 })],

@@ -15,8 +15,8 @@ import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
 import QuoteEstimate from '../components/QuoteEstimate.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
-import OutletQuoteImport from '../components/OutletQuoteImport.tsx'
-import OutletQuoteNotice from '../components/OutletQuoteNotice.tsx'
+import ListQuoteImport from '../components/ListQuoteImport.tsx'
+import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
@@ -45,7 +45,9 @@ import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
-import { useOutletCounts } from '../lib/useOutletCounts.ts'
+import { cabinetQuote } from '../lib/cabinetQuote.ts'
+import { outletQuote } from '../lib/outletQuote.ts'
+import { useListedForQuote } from '../lib/useListedForQuote.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
@@ -109,7 +111,9 @@ function QuotePage() {
   const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
   const unitGuard = useDefaultUnitGuard()
-  const outletCounts = useOutletCounts(quote?.status === 'draft' ? quote.caseId : 0)
+  const draftCaseId = quote?.status === 'draft' ? quote.caseId : 0
+  const outletsListed = useListedForQuote(outletQuote, draftCaseId)
+  const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
 
   useEffect(() => {
     if (caseHint) {
@@ -504,7 +508,8 @@ function QuotePage() {
           onChange={changeItems}
         />
       )}
-      {quote.status === 'draft' && <OutletQuoteNotice counts={outletCounts} items={drafts} onChange={changeItems} />}
+      {quote.status === 'draft' && <ListQuoteNotice list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />}
+      {quote.status === 'draft' && <ListQuoteNotice list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           editorRef={editor}
@@ -515,7 +520,12 @@ function QuotePage() {
           spaces={spaces}
           needSpaces={needSpaces}
           addsFromMeasurements
-          imports={<OutletQuoteImport counts={outletCounts} items={drafts} onChange={changeItems} />}
+          imports={
+            <>
+              <ListQuoteImport list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />
+              <ListQuoteImport list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />
+            </>
+          }
           onChange={changeItems}
         />
       ) : (
