@@ -64,3 +64,20 @@
   justify-content: space-between;
   padding: 4px 0;
 }
+
+.missing-items__details-title {
+  margin: 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}
+
+.missing-items__more > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--primary);
+}
+
+.missing-items__more[open] > summary::after {
+  transform: rotate(180deg);
+}

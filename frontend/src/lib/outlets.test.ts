@@ -31,7 +31,9 @@ describe('outlet lines', () => {
   })
 
   it('adds up quantities by kind and names an undecided height', () => {
-    expect(outletsSummary([outlet(), outlet({ quantity: 3 }), outlet({ kind: '網路', quantity: 1 })])).toBe('共 3 項：雙插 5、網路 1')
+    expect(outletsSummary([outlet(), outlet({ quantity: 3 }), outlet({ kind: '網路', quantity: 1 })])).toBe('共 6 個：雙插 5、網路 1')
+    expect(outletsSummary([outlet({ quantity: 3 }), outlet({ kind: '業主想加', quantity: 1 })])).toBe('共 3 個：雙插 3，另有 1 項業主想加的還沒填規格')
+    expect(outletsSummary([outlet({ kind: '業主想加', quantity: 1 })])).toBe('1 項業主想加的還沒填規格')
     expect([heightText(null), heightText(0), heightText(30)]).toEqual(['高度未定', '離地 0 cm', '離地 30 cm'])
   })
 

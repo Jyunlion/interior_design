@@ -135,7 +135,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **項目編輯**（`LineItemsEditor`，報價與變更單共用）
 - 欄位順序：名稱（[項目庫建議](plans/2026-12-15-item-name-suggestions.md)）→ 工種 chip → 空間（選填，一列可橫捲的 chip）→ 數量＋單位 → 常用單位 chip → 單價（旁邊是減項 chip）→「更多（規格、備註、成本）」→「完成這一項」＋「⋯」選單。一項打開時在 390×844 與 360×640 都看得到「完成這一項」。
 - 沒填單價的列加黃色「未定價」、沒填數量的加「未填數量」，操作列上方可跳到第一項（先單價、再數量）。系統建議加入、但不知道數量的項目，數量一律留空，不預設 1。
-- 漏項提醒（`MissingItems`，[quote-missing-items](plans/2026-12-23-quote-missing-items.md)）：項目下方收合一行，操作列上方只提一次，打開過就不再出現；不擋送出。
+- 漏項提醒（`MissingItems`，[quote-missing-items](plans/2026-12-23-quote-missing-items.md)）：項目下方收合一行，操作列上方只提一次，打開過就不再出現；不擋送出。件數只算整個工種與前後不一致，已有工種的細項另外收合，補得越多數字只會越小。
 - 師傅報價（`CrewPricePanel`，[crew-price-request](plans/2026-12-23-crew-price-request.md)）：放在毛利正上方，帶入成本後馬上看得到毛利。缺項、過期或含料基準不同的總價不標「最低」。
 
 **傳 LINE 與狀態**
@@ -154,6 +154,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列。
 
 **輸入元件**
+- 公分尺寸一律走 `useCmFields`＋`SizeQuestions`（判斷在 `lib/sizeCheck.ts`）：超出常見範圍先問「是不是 180 公分？」，一鍵改正，也能按「沒錯」保留；只有存不進去的值才擋。不要悄悄截成上限。
 - 業主多選一（`.selection-option`）：每個選項一張可點的框，選中墨綠框線；不預選，只有一個選項也要業主自己點（設計提案例外：只有一個方案時自動選定）。沒有照片的選項用 `.text-warning` 說明。
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 

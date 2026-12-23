@@ -46,6 +46,14 @@ it('asks about a height typed in millimetres before saving one item', async () =
   expect(screen.getByRole('status')).toHaveTextContent('「冰箱」已儲存，還有 2 項沒填好')
 })
 
+it('lets the client finish with an item that is not decided yet', () => {
+  render(<ClientItemSizes token="t" items={[item(5, '電視', { plan: 'undecided' })]} onUpdated={vi.fn()} />)
+  expect(screen.getByText('都回覆了')).toBeInTheDocument()
+  expect(row('電視')).toHaveTextContent('✓ 已回覆，決定後再回來填')
+  fireEvent.click(within(row('電視')).getByText('修改'))
+  expect(within(row('電視')).getByText(/不是螢幕吋數/)).toBeInTheDocument()
+})
+
 it('keeps what the client typed when someone else changed the item first', async () => {
   stubReply(409, { error: 'content_changed', message: '這一項剛被改過' })
   render(<ClientItemSizes token="t" items={[item(5, '床', { gaps: [], used: true })]} onUpdated={vi.fn()} />)

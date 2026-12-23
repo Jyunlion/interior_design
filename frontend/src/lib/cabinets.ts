@@ -1,13 +1,17 @@
 import type { CabinetAdditionInput, CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import type { SizeRule } from './sizeCheck.ts'
+import { sameTrade } from './tradeKey.ts'
 
 export const maxCabinetName = 30
 export const maxCabinetText = 60
 export const maxCabinetNote = 100
-export const maxCabinetWidth = 2000
-export const maxCabinetDepth = 300
-export const maxCabinetHeight = 400
+export const cabinetSizeRules = {
+  width: { label: '寬', usual: [15, 500], allowed: [1, 2000], whole: true },
+  depth: { label: '深', usual: [4, 120], allowed: [1, 300], whole: true },
+  height: { label: '高', usual: [10, 320], allowed: [1, 400], whole: true },
+} satisfies Record<string, SizeRule>
 export const requestedCabinet = '業主想加'
 
 export const cabinetKinds: CabinetKind[] = ['系統櫃', '木作', '廚具']
@@ -87,6 +91,20 @@ export function cabinetListed(listed: Pick<CabinetInput, 'space' | 'name'>[], ca
 
 export function cabinetsNotListed<T extends Pick<CabinetInput, 'space' | 'name'>>(listed: Pick<CabinetInput, 'space' | 'name'>[], cabinets: T[]): T[] {
   return cabinets.filter((cabinet) => !cabinetListed(listed, cabinet))
+}
+
+const oneMakerForBoth: string[] = ['系統櫃', '廚具']
+
+export type CabinetShares<L> = { mine: L[]; unclear: L[]; others: L[] }
+
+export function cabinetsForTrade<L extends Pick<CabinetInput, 'kind'>>(cabinets: L[], trade: string): CabinetShares<L> {
+  const mine = cabinets.filter(({ kind }) => sameTrade(kind, trade))
+  if (mine.length === 0) {
+    return { mine: cabinets, unclear: [], others: [] }
+  }
+  const mayMakeAll = oneMakerForBoth.some((kind) => sameTrade(kind, trade))
+  const unclear = cabinets.filter((cabinet) => !mine.includes(cabinet) && (isRequested(cabinet) || (mayMakeAll && oneMakerForBoth.includes(cabinet.kind))))
+  return { mine, unclear, others: cabinets.filter((cabinet) => !mine.includes(cabinet) && !unclear.includes(cabinet)) }
 }
 
 export function cabinetTotals(cabinets: Pick<CabinetInput, 'kind'>[]): string {

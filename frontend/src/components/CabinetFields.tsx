@@ -1,6 +1,10 @@
 import { type Ref, useId, useState } from 'react'
 import type { CabinetInput } from '../api/types.ts'
-import { cabinetDetails, cabinetForms, cabinetKinds, commonHardware, formByHeight, maxCabinetDepth, maxCabinetHeight, maxCabinetName, maxCabinetNote, maxCabinetText, maxCabinetWidth } from '../lib/cabinets.ts'
+import { cabinetDetails, cabinetForms, cabinetKinds, cabinetSizeRules, commonHardware, formByHeight, maxCabinetName, maxCabinetNote, maxCabinetText } from '../lib/cabinets.ts'
+import SizeQuestions from './SizeQuestions.tsx'
+import { useCmFields } from './useCmFields.ts'
+
+const sides = ['width', 'depth', 'height'] as const
 
 type Props = { value: CabinetInput; nameRef?: Ref<HTMLInputElement>; onChange: (value: CabinetInput) => void }
 
@@ -22,26 +26,6 @@ function Picks<T extends string>({ label, options, value, onPick }: { label: str
   )
 }
 
-type SizeProps = { label: string; value: number | null; max: number; placeholder?: string; onChange: (cm: number | null) => void }
-
-function SizeField({ label, value, max, placeholder = '未定', onChange }: SizeProps) {
-  return (
-    <label className="field">
-      <span>{label}（cm）</span>
-      <input
-        className="input"
-        inputMode="numeric"
-        value={value ?? ''}
-        placeholder={placeholder}
-        onChange={(event) => {
-          const typed = Number(event.target.value.replace(/\D/g, ''))
-          onChange(typed === 0 ? null : Math.min(typed, max))
-        }}
-      />
-    </label>
-  )
-}
-
 function TextField({ label, value, placeholder, max = maxCabinetText, onChange }: { label: string; value: string; placeholder: string; max?: number; onChange: (text: string) => void }) {
   return (
     <label className="field">
@@ -60,6 +44,12 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
     onChange({ ...next, form: value.form === formByHeight(value) ? formByHeight(next) : value.form })
   }
 
+  const sizes = useCmFields([
+    { key: 'width', rule: cabinetSizeRules.width, value: value.widthCm, onChange: (widthCm) => onChange({ ...value, widthCm }) },
+    { key: 'depth', rule: cabinetSizeRules.depth, value: value.depthCm, onChange: (depthCm) => onChange({ ...value, depthCm }) },
+    { key: 'height', rule: cabinetSizeRules.height, value: value.heightCm, onChange: (heightCm) => resize({ heightCm, toCeiling: value.toCeiling && heightCm === null }) },
+  ])
+
   function toggleHardware(item: string) {
     const next = (hardware.includes(item) ? hardware.filter((other) => other !== item) : [...hardware, item]).join('、')
     if (next.length <= maxCabinetText) {
@@ -75,10 +65,14 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
       </label>
       <Picks label="做法" options={cabinetKinds} value={value.kind} onPick={(kind) => onChange({ ...value, kind })} />
       <div className="cabinet-sizes">
-        <SizeField label="寬" value={value.widthCm} max={maxCabinetWidth} onChange={(widthCm) => onChange({ ...value, widthCm })} />
-        <SizeField label="深" value={value.depthCm} max={maxCabinetDepth} onChange={(depthCm) => onChange({ ...value, depthCm })} />
-        <SizeField label="高" value={value.heightCm} max={maxCabinetHeight} placeholder={value.toCeiling ? '到頂' : '未定'} onChange={(heightCm) => resize({ heightCm, toCeiling: value.toCeiling && heightCm === null })} />
+        {sides.map((side) => (
+          <label key={side} className="field">
+            <span>{cabinetSizeRules[side].label}（cm）</span>
+            <input className="input" {...sizes.inputProps(side)} placeholder={side === 'height' && value.toCeiling ? '到頂' : '未定'} />
+          </label>
+        ))}
       </div>
+      <SizeQuestions {...sizes.questions} />
       <label className="checkbox">
         <input type="checkbox" checked={value.toCeiling} onChange={(event) => resize({ toCeiling: event.target.checked, heightCm: null })} />
         做到天花板（到頂）

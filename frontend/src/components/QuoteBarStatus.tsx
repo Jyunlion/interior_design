@@ -36,7 +36,7 @@ function QuoteBarStatus({ unpriced, withoutQuantity, missing, notice, save, onJu
   const hints = [
     unpriced.length > 0 && hint('unpriced', `還有 ${unpriced.length} 項未填單價`, '去填', () => onJump(unpriced[0].key, 'unitPrice')),
     withoutQuantity.length > 0 && hint('quantity', `還有 ${withoutQuantity.length} 項未填數量`, '去填', () => onJump(withoutQuantity[0].key, 'quantity')),
-    !missing.seen && missing.needed.length > 0 && hint('missing', `可能漏了 ${missing.needed.length} 項`, '看一下', missing.open),
+    !missing.seen && missing.needed.length > 0 && hint('missing', missing.main.length > 0 ? missing.title : '還有常報的細項', '看一下', missing.open),
   ].filter(Boolean)
 
   return (
