@@ -17,15 +17,69 @@ export function meetsSoon(day: string | undefined, today: string): boolean {
 }
 
 export function agendaEdit({ key, title, outcome, decision }: AgendaLine, change: Partial<AgendaLineInput> = {}): AgendaLineInput {
-  return { key, title, outcome, decision, dropped: false, move: '', ...change }
+  return { key, title, outcome, decision, move: '', ...change }
 }
 
 export function withTyped(line: AgendaLine, decision: string): AgendaLine {
   return { ...line, decision, outcome: line.outcome || (decision.trim() ? 'talked' : '') }
 }
 
-export function talkedCount(lines: AgendaLine[]): number {
-  return lines.filter(({ outcome }) => outcome !== '').length
+export type AgendaView = 'pick' | 'record'
+
+export function askedAgendaView(params: URLSearchParams): AgendaView | null {
+  const asked = params.get('view')
+  return asked === 'pick' || asked === 'record' ? asked : null
+}
+
+export function firstAgendaView(lines: AgendaLine[]): AgendaView {
+  return lines.some(({ picked, outcome }) => picked && outcome) ? 'record' : 'pick'
+}
+
+const agendaGroupLabels = {
+  asked: '業主問的、想調整的',
+  unfinished: '上次沒談完的',
+  selections: '還沒選定的建材',
+  prices: '選材價差',
+  documents: '報價、圖面與簽名',
+  lists: '清單與尺寸',
+  needs: '「一定要」的需求',
+  talked: '上次談過，還沒定案',
+  own: '自己加的',
+} as const
+
+type AgendaGroupKey = keyof typeof agendaGroupLabels
+
+export type AgendaGroup = { key: AgendaGroupKey; label: string; lines: AgendaLine[] }
+
+function groupOf(line: AgendaLine): AgendaGroupKey {
+  if (line.talked) {
+    return 'talked'
+  }
+  if (line.deferred || line.kind === 'promise') {
+    return 'unfinished'
+  }
+  switch (line.kind) {
+    case 'request':
+      return 'asked'
+    case 'selections':
+      return line.gap?.kind === 'selection_price' ? 'prices' : 'selections'
+    case 'needs':
+    case 'outlets':
+    case 'cabinets':
+    case 'sizes':
+      return 'lists'
+    case 'need':
+      return 'needs'
+    case 'own':
+      return 'own'
+    default:
+      return 'documents'
+  }
+}
+
+export function agendaGroups(lines: AgendaLine[]): AgendaGroup[] {
+  const keys = Object.keys(agendaGroupLabels) as AgendaGroupKey[]
+  return keys.map((key) => ({ key, label: agendaGroupLabels[key], lines: lines.filter((line) => groupOf(line) === key) })).filter((group) => group.lines.length > 0)
 }
 
 const signedKinds: ReadinessGap['kind'][] = ['drawing', 'change_order']
@@ -82,8 +136,8 @@ function lineStatus(line: AgendaLine): string {
 
 export function lineDetail(line: AgendaLine, today: string): string {
   const due = line.dueOn && (line.kind === 'design_agreement' ? `有效至 ${formatDay(line.dueOn)}` : `${formatDay(line.dueOn)}前要決定`)
-  const deferred = line.deferred && ['上次說下次再談', line.lastNote].filter(Boolean).join('：')
-  return [deferred, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
+  const before = (line.deferred || line.talked) && [line.talked ? '上次談過' : '上次說下次再談', line.lastNote].filter(Boolean).join('：')
+  return [before, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
 }
 
 export function lineScreen(caseId: number, line: AgendaLine): { to: string; label: string } | null {
