@@ -4,6 +4,7 @@ import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.
 
 type Props = {
   token?: string
+  link?: string
   message: string
   title?: string
   onRevoke?: () => void
@@ -16,10 +17,10 @@ type Props = {
   onClose?: () => void
 }
 
-function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', reveal = false, onClose }: Props) {
+function ShareActions({ token, link, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', reveal = false, onClose }: Props) {
   const [copiedMessage, setCopiedMessage] = useState('')
   const panel = useRef<HTMLDivElement>(null)
-  const url = token ? shareUrl(token) : ''
+  const url = link ?? (token ? shareUrl(token) : '')
   const fullMessage = token ? messageWithLink(message, token) : message
 
   const copied = copiedMessage === fullMessage

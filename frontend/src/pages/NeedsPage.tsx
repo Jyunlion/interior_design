@@ -8,12 +8,13 @@ import NeedPriorityBadge from '../components/NeedPriorityBadge.tsx'
 import NeedRow from '../components/NeedRow.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
 import { spaceChoices } from '../lib/clientList.ts'
+import { listBackPath } from '../lib/listEntry.ts'
 import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage } from '../lib/needs.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 
 function NeedsPage() {
   const caseId = Number(useParams().caseId)
-  const from = useSearchParams()[0].get('from') === 'quotes' ? 'quotes' : 'proposals'
+  const [params] = useSearchParams()
   const spacesOf = (list: NeedList) => spaceChoices(list.needs.map((need) => need.space), list.rooms)
   const add = (run: RunChange<NeedList>) => (needs: NeedInput[]) => run(() => needsApi.add(caseId, needs))
 
@@ -21,7 +22,7 @@ function NeedsPage() {
     <ClientListPage<NeedLine, Need, NeedList>
       kind="needs"
       name="需求清單"
-      backTo={(id) => `/cases/${id}?tab=${from}`}
+      backTo={(id) => (params.get('from') === 'quotes' ? `/cases/${id}?tab=quotes` : listBackPath(params, id))}
       calls={needsApi}
       empty="把業主說過的需求依空間記下來，傳給業主確認。之後做提案、圖面和報價時逐項核對，不會漏做。"
       itemsOf={(list) => list.needs}

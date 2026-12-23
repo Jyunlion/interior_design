@@ -82,6 +82,7 @@ type ListShare struct {
 	ChangedAt        *time.Time
 	ConfirmedVersion int
 	ConfirmedAt      *time.Time
+	ConfirmedBy      string
 	SelectionsReminder
 }
 
@@ -387,14 +388,14 @@ func (s *Store) distinctNames(ctx context.Context, query string, args ...any) ([
 
 func listShareColumns(alias string) string {
 	return strings.ReplaceAll(`@.token, @.sent_at, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
-		COALESCE(@_done.version, 0), @_done.confirmed_at`, "@", alias)
+		COALESCE(@_done.version, 0), @_done.confirmed_at, COALESCE(@_done.confirmed_by, '')`, "@", alias)
 }
 
 func (list clientList[I, L]) shareJoins(alias string) string {
 	return strings.ReplaceAll(`
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) @ ON true
 		 LEFT JOIN `+list.states+` @_state ON @_state.case_id = c.id
-		 LEFT JOIN LATERAL (SELECT version, confirmed_at FROM `+list.confirmations+` WHERE case_id = c.id ORDER BY version DESC LIMIT 1) @_done ON true`, "@", alias)
+		 LEFT JOIN LATERAL (SELECT version, confirmed_at, confirmed_by FROM `+list.confirmations+` WHERE case_id = c.id ORDER BY version DESC LIMIT 1) @_done ON true`, "@", alias)
 }
 
 type listShareScan struct {
@@ -403,7 +404,7 @@ type listShareScan struct {
 }
 
 func (scan *listShareScan) targets() []any {
-	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt}
+	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt, &scan.found.ConfirmedBy}
 }
 
 func (scan *listShareScan) share() ListShare {

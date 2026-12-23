@@ -14,8 +14,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
-import CabinetsLink from '../components/case/CabinetsLink.tsx'
-import OutletsLink from '../components/case/OutletsLink.tsx'
+import FinalDesignLink from '../components/case/FinalDesignLink.tsx'
 import CaseBudget from '../components/CaseBudget.tsx'
 import CaseNeeds from '../components/CaseNeeds.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
@@ -411,8 +410,7 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            <OutletsLink caseId={caseData.id} from={siteView} />
-            <CabinetsLink caseId={caseData.id} from={siteView} />
+            <FinalDesignLink caseId={caseData.id} from={siteView} />
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
             <Suspense fallback={tabLoading}>
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}

@@ -35,6 +35,16 @@ const (
 	GapIssue         ReadinessGapKind = "issue"
 	GapPhotos        ReadinessGapKind = "photos"
 	GapCrew          ReadinessGapKind = "crew"
+
+	GapQuote          ReadinessGapKind = "quote"
+	GapChangeOrder    ReadinessGapKind = "change_order"
+	GapNeeds          ReadinessGapKind = "needs"
+	GapSizes          ReadinessGapKind = "sizes"
+	GapSizesChanged   ReadinessGapKind = "sizes_changed"
+	GapSelectionPrice ReadinessGapKind = "selection_price"
+	GapNeedsReview    ReadinessGapKind = "needs_review"
+	GapOutletsReview  ReadinessGapKind = "outlets_review"
+	GapCabinetsReview ReadinessGapKind = "cabinets_review"
 )
 
 type ReadinessGap struct {
@@ -46,6 +56,7 @@ type ReadinessGap struct {
 	Sent  bool             `json:"sent,omitempty"`
 
 	Edited bool `json:"edited,omitempty"`
+	Count  int  `json:"count,omitempty"`
 }
 
 type CrewReadiness struct {
@@ -206,7 +217,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		}
 		gaps := []ReadinessGap{}
 		gaps = append(gaps, selectionGaps(crew, work)...)
-		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, domain.SameTrade(crew.Trade, electricalTrade))...)
+		gaps = append(gaps, listGaps(GapOutlets, work.Outlets, wiresOutlets(crew.Trade))...)
 		gaps = append(gaps, listGaps(GapCabinets, work.Cabinets, buildsCabinets(crew.Trade))...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
@@ -271,13 +282,24 @@ func materialMayMissCrew(expectedOn, startsOn, today string) bool {
 	return expectedOn < today || expectedOn > startsOn || startsOn <= shiftDate(today, materialDueBeforeCrewDays)
 }
 
+func wiresOutlets(trade string) bool {
+	return domain.SameTrade(trade, electricalTrade)
+}
+
+func concernsTrade(tags []string, trade string) bool {
+	return len(tags) == 0 || taggedForTrade(tags, trade)
+}
+
+func versionedTitle(title string, version int64) string {
+	return fmt.Sprintf("%s 第 %d 版", title, version)
+}
+
 func drawingGaps(crew upcomingWorkCrew, drawings []upcomingDrawing) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, drawing := range drawings {
-		if drawing.Trades != "" && !taggedForTrade(splitLines(drawing.Trades), crew.Trade) {
-			continue
+		if concernsTrade(splitLines(drawing.Trades), crew.Trade) {
+			gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{versionedTitle(drawing.Title, drawing.Version)}, Sent: drawing.Sent})
 		}
-		gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version)}, Sent: drawing.Sent})
 	}
 	return gaps
 }
