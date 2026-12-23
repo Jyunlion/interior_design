@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, MeetingNote } from '../../api/types.ts'
 import MeetingsTab from './MeetingsTab.tsx'
@@ -35,7 +36,7 @@ describe('MeetingsTab', () => {
       }),
     )
     const onChanged = vi.fn()
-    render(<MeetingsTab caseData={caseData} onChanged={onChanged} />)
+    render(<MeetingsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
     fireEvent.click(await screen.findByRole('button', { name: '新增會議紀錄' }))
     expect(screen.getByLabelText('參與者')).toHaveValue('王先生')
@@ -77,7 +78,7 @@ describe('MeetingsTab', () => {
     )
     try {
       const onChanged = vi.fn()
-      render(<MeetingsTab caseData={caseData} onChanged={onChanged} />)
+      render(<MeetingsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
       const reminder = await screen.findByRole('region', { name: '會議紀錄確認提醒' })
       expect(screen.getAllByRole('region', { name: '會議紀錄確認提醒' })).toHaveLength(1)
       expect(reminder).toHaveTextContent('傳出 3 天，業主還沒確認')

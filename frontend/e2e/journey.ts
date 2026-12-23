@@ -34,7 +34,7 @@ export async function openClient(browser: Browser): Promise<{ client: BrowserCon
   return { client, clientPage, clientFailures: failedApiCalls(clientPage) }
 }
 
-type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number }
+type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number; unitCost?: number }
 
 export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
   const response = await page.request.fetch(`/api${path}`, { method, data })
@@ -56,6 +56,7 @@ export async function seedSentQuote(page: Page, caseName: string, items: SeedIte
     unit: item.unit,
     quantityMilli: item.quantity * 1000,
     unitPrice: item.unitPrice,
+    unitCost: item.unitCost ?? 0,
     brandModel: '',
     note: '',
   }))
@@ -132,11 +133,17 @@ export async function markSent(page: Page, token: string) {
   expect(response.ok()).toBe(true)
 }
 
-export async function sendToLine(link: Locator) {
+export async function openInLine(link: Locator) {
   const context = link.page().context()
   await context.route('https://line.me/**', (route) => route.abort())
   const [opened] = await Promise.all([context.waitForEvent('page'), link.click()])
   await opened.close()
+}
+
+export async function sendToLine(link: Locator) {
+  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /sent$/.test(new URL(response.url()).pathname))
+  const [response] = await Promise.all([recorded, openInLine(link)])
+  expect(response.ok(), `${response.url()} → ${response.status()}`).toBe(true)
 }
 
 export async function answerSelections(page: Page, token: string, name: string, choices: number[]) {

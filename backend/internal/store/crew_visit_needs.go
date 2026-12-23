@@ -234,13 +234,7 @@ func (reads crewVisitReads) returnedNeed(assignment CrewAssignment) []CrewNeed {
 }
 
 func (links crewVisitLinks) claimable(assignment CrewAssignment) int64 {
-	agreed := int64(0)
-	switch {
-	case assignment.DayRate != nil:
-		agreed = *assignment.DayRate * links.workerDays
-	case assignment.AgreedPay != nil:
-		agreed = *assignment.AgreedPay
-	}
+	agreed, _ := assignment.agreedPayFor(links.workerDays)
 	return agreed - assignment.ClaimedPay - links.recordedPay
 }
 

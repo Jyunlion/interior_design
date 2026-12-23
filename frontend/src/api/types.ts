@@ -93,6 +93,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
   depositsOutstanding?: number
@@ -193,6 +194,37 @@ export type FinalDesign = {
   settled: FinalGroup[]
   absent: FinalKind[]
 }
+
+export type AgendaOutcome = '' | 'talked' | 'later'
+
+export type AgendaLine = {
+  key: string
+  kind: FinalKind | 'need' | 'request' | 'proposal' | 'design_agreement' | 'promise' | 'own'
+  id?: number
+  title: string
+  source?: 'quote' | 'design_agreement'
+  gap?: ReadinessGap
+  crew: FinalCrew | null
+  dueOn?: string
+  forClient: boolean
+  outcome: AgendaOutcome
+  decision: string
+  deferred?: boolean
+  lastNote?: string
+  closed?: boolean
+}
+
+export type MeetingAgenda = {
+  lines: AgendaLine[]
+  dropped: AgendaLine[]
+  talked: AgendaLine[]
+  next: { title: string; startsOn: string; startsAt: string } | null
+  lastMeeting: { id: number; heldOn: string; title: string; body: string } | null
+}
+
+export type AgendaOwnLineInput = { title: string }
+
+export type AgendaLineInput = { key: string; title: string; outcome: AgendaOutcome; decision: string; dropped: boolean; move: '' | 'first' | 'last' }
 
 export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; reopened?: boolean }
 
@@ -1454,7 +1486,44 @@ export type AdvanceDue = { caseId: number; caseName: string; count: number; amou
 
 export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string }
 
-export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; completed: boolean }
+export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean }
+
+export type ProfitLevel = '' | 'below_target' | 'loss'
+
+export type ProfitDrop = { level: Exclude<ProfitLevel, ''>; profit: number; revenue: number; targetPercent: number; atMost?: boolean }
+
+export type TradeProfit = {
+  trade: string
+  quoted: number
+  estimatedCost: number
+  missingCost: number
+  spent: number
+  pendingClaims: number
+  agreedLeft: number
+  otherPayees: number
+  openOrders: number
+  cost: number
+  over: number
+  below: number
+  unknown: boolean
+}
+
+export type CaseProfit = {
+  completed: boolean
+  revenue: number
+  changeRevenue: number
+  cost: number
+  profit: number
+  changeProfit: number
+  unknownTrades: string[]
+  uncostedDeductions: number
+  signing: { revenue: number; cost: number; profit: number; missingCost: number } | null
+  trades: TradeProfit[]
+  designFeeTotal: number
+  targetPercent: number
+  level: ProfitLevel
+  seenLevel: ProfitLevel
+}
 
 export type ReceivablesOverview = {
   month: string

@@ -1,0 +1,212 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+type AgendaMove string
+
+const (
+	AgendaMoveNone  AgendaMove = ""
+	AgendaMoveFirst AgendaMove = "first"
+	AgendaMoveLast  AgendaMove = "last"
+)
+
+const (
+	defaultMeetingTitle = "會議討論"
+	talkedWithoutWords  = "討論過"
+)
+
+type AgendaOwnLineInput struct {
+	Title string `json:"title"`
+}
+
+type AgendaLineInput struct {
+	Key      string        `json:"key"`
+	Title    string        `json:"title"`
+	Outcome  AgendaOutcome `json:"outcome"`
+	Decision string        `json:"decision"`
+	Dropped  bool          `json:"dropped"`
+	Move     AgendaMove    `json:"move"`
+}
+
+func agendaTitle(title string) (string, error) {
+	title = strings.Join(strings.Fields(title), " ")
+	if title == "" || tooLong(title, maxAgendaTitleRunes) {
+		return "", fmt.Errorf("%w: agenda line needs a title of reasonable length", ErrInvalid)
+	}
+	return title, nil
+}
+
+func (input AgendaLineInput) normalized() (AgendaLineInput, error) {
+	var err error
+	if input.Title, err = agendaTitle(input.Title); err != nil {
+		return input, err
+	}
+	input.Decision = strings.Join(strings.Fields(input.Decision), " ")
+	if tooLong(input.Decision, maxAgendaDecisionRunes) {
+		return input, fmt.Errorf("%w: agenda decision is too long", ErrInvalid)
+	}
+	if input.Dropped {
+		input.Outcome = AgendaUntouched
+	}
+	knownOutcome := slices.Contains([]AgendaOutcome{AgendaUntouched, AgendaTalked, AgendaLater}, input.Outcome)
+	knownMove := slices.Contains([]AgendaMove{AgendaMoveNone, AgendaMoveFirst, AgendaMoveLast}, input.Move)
+	if input.Key == "" || tooLong(input.Key, maxAgendaKeyRunes) || !knownOutcome || !knownMove {
+		return input, fmt.Errorf("%w: unknown agenda line change", ErrInvalid)
+	}
+	return input, nil
+}
+
+func (s *Store) AddAgendaLine(ctx context.Context, caseID int64, input AgendaOwnLineInput) (MeetingAgenda, error) {
+	title, err := agendaTitle(input.Title)
+	if err != nil {
+		return MeetingAgenda{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := lockCase(ctx, tx, caseID); err != nil {
+			return err
+		}
+		var open int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_agenda_lines WHERE case_id = ? AND settled_at IS NULL AND line_key LIKE ?`, caseID, agendaOwnPrefix+"%").Scan(&open); err != nil {
+			return fmt.Errorf("count own agenda lines: %w", err)
+		}
+		if open >= maxOwnAgendaLines {
+			return fmt.Errorf("%w: too many agenda lines", ErrInvalid)
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO meeting_agenda_lines (case_id, line_key, title, created_at) VALUES (?, CAST(? AS TEXT) || gen_random_uuid(), ?, ?)`,
+			caseID, agendaOwnPrefix, title, s.timestamp())
+		if err != nil {
+			return fmt.Errorf("add agenda line: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return MeetingAgenda{}, err
+	}
+	return s.CaseMeetingAgenda(ctx, caseID)
+}
+
+func (s *Store) SaveAgendaLine(ctx context.Context, caseID int64, input AgendaLineInput) (MeetingAgenda, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return MeetingAgenda{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := lockCase(ctx, tx, caseID); err != nil {
+			return err
+		}
+		var first, last int64
+		if err := tx.QueryRowContext(ctx, `SELECT LEAST(COALESCE(MIN(rank), 0), 0) - 1, GREATEST(COALESCE(MAX(rank), 0), 0) + 1 FROM meeting_agenda_lines WHERE case_id = ? AND settled_at IS NULL`, caseID).
+			Scan(&first, &last); err != nil {
+			return fmt.Errorf("rank agenda lines: %w", err)
+		}
+		rank := map[AgendaMove]int64{AgendaMoveFirst: first, AgendaMoveLast: last}[input.Move]
+		_, err := tx.ExecContext(ctx, `INSERT INTO meeting_agenda_lines AS kept (case_id, line_key, title, outcome, decision, dropped, rank, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (case_id, line_key) DO UPDATE SET title = EXCLUDED.title, outcome = EXCLUDED.outcome, decision = EXCLUDED.decision, dropped = EXCLUDED.dropped, settled_at = NULL,
+				rank = CASE WHEN EXCLUDED.rank = 0 AND kept.settled_at IS NULL THEN kept.rank ELSE EXCLUDED.rank END`,
+			caseID, input.Key, input.Title, input.Outcome, input.Decision, input.Dropped, rank, s.timestamp())
+		if err != nil {
+			return fmt.Errorf("save agenda line: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return MeetingAgenda{}, err
+	}
+	return s.CaseMeetingAgenda(ctx, caseID)
+}
+
+func (s *Store) readingIn(tx *Tx) *Store {
+	return &Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}
+}
+
+func (s *Store) CreateMeetingFromAgenda(ctx context.Context, caseID int64) (MeetingNote, error) {
+	var id int64
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := lockCase(ctx, tx, caseID); err != nil {
+			return err
+		}
+		agenda, err := s.readingIn(tx).CaseMeetingAgenda(ctx, caseID)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(agenda.Lines, func(line AgendaLine) bool { return line.Outcome != AgendaUntouched }) {
+			return fmt.Errorf("%w: nothing on the agenda was discussed", ErrInvalid)
+		}
+		input, err := agenda.minutes(s.today()).normalized()
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		if id, err = insertMeeting(ctx, tx, caseID, input, now); err != nil {
+			return err
+		}
+		return agenda.settle(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return MeetingNote{}, err
+	}
+	return s.GetMeeting(ctx, id)
+}
+
+func (agenda MeetingAgenda) minutes(today string) MeetingInput {
+	input := MeetingInput{HeldOn: today, Title: defaultMeetingTitle, Attendees: agenda.clientName}
+	if agenda.Next != nil && agenda.Next.StartsOn == today {
+		input.Title = agenda.Next.Title
+	}
+	decided, later := []string{}, []string{}
+	for _, line := range agenda.Lines {
+		switch line.Outcome {
+		case AgendaTalked:
+			decision := line.Decision
+			if decision == "" {
+				decision = talkedWithoutWords
+			}
+			decided = append(decided, fmt.Sprintf("%d. %s%s%s", len(decided)+1, line.Title, meetingNoteSeparator, decision))
+		case AgendaLater:
+			item := "- " + line.Title
+			if line.Decision != "" {
+				item += meetingNoteSeparator + line.Decision
+			}
+			later = append(later, item)
+		case AgendaUntouched:
+		}
+	}
+	if len(later) > 0 {
+		if len(decided) > 0 {
+			decided = append(decided, "")
+		}
+		decided = append(append(decided, agendaLaterHeading), later...)
+	}
+	input.Body = strings.Join(decided, "\n")
+	return input
+}
+
+func (agenda MeetingAgenda) settle(ctx context.Context, tx *Tx, caseID int64, now string) error {
+	for _, line := range agenda.Lines {
+		if line.Kind != AgendaPromise {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO meeting_agenda_lines (case_id, line_key, title, created_at) VALUES (?, ?, ?, ?)`, caseID, line.Key, line.Title, now); err != nil {
+			return fmt.Errorf("keep an open item of the last meeting: %w", err)
+		}
+	}
+	settled, kept := []int64{}, []int64{}
+	for _, edit := range agenda.edits {
+		switch {
+		case edit.SettledAt != nil:
+		case edit.Outcome == AgendaUntouched && !edit.Dropped && (edit.ownWords() || edit.Decision != ""):
+			kept = append(kept, edit.id)
+		default:
+			settled = append(settled, edit.id)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE meeting_agenda_lines SET settled_at = CASE WHEN id = ANY(?) THEN CAST(? AS TEXT) END, rank = 0 WHERE id = ANY(?)`, settled, now, slices.Concat(settled, kept)); err != nil {
+		return fmt.Errorf("close the agenda: %w", err)
+	}
+	return nil
+}

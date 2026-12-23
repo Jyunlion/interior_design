@@ -189,6 +189,8 @@ var frontendInputTypes = map[string]any{
 	"CrewChangesSeenInput":        crewChangesSeenRequest{},
 	"EstimateInput":               store.EstimateInput{},
 	"EstimateLineInput":           store.EstimateLine{},
+	"AgendaOwnLineInput":          store.AgendaOwnLineInput{},
+	"AgendaLineInput":             store.AgendaLineInput{},
 }
 
 var (

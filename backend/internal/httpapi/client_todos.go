@@ -213,7 +213,7 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		scope, err = a.store.ConstructionScope(ctx, id)
 		return err
 	}
-	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, readAssignments, readBudgetQuote, readScope)
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, a.store.AddProfitDrops, readAssignments, readBudgetQuote, readScope)
 	if err != nil {
 		return caseDetail{}, err
 	}

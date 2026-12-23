@@ -15,6 +15,8 @@ import { billingDuePath } from './billingTrigger.ts'
 import { quotePath } from './quoteLinks.ts'
 import { type ListKind, listPath } from './clientList.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
+import { profitDropText } from './caseProfit.ts'
+import { caseMarginPath } from './expenses.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewPricesAnchor } from './crewPrices.ts'
@@ -28,7 +30,7 @@ import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './se
 import { clientRefundsPath } from './settlement.ts'
 import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -76,6 +78,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'unpaidLabor',
   'clientReplies',
   'repairs',
+  'profitDrop',
   'stopNotice',
   'resume',
   'lateFinish',
@@ -283,6 +286,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   overdueDeposits: (c) => `/cases/${c.id}?tab=deposits`,
   depositDates: (c) => `/cases/${c.id}?tab=deposits`,
   changeTotal: (c) => `/cases/${c.id}?tab=changes`,
+  profitDrop: (c) => caseMarginPath(c.id, false),
 }
 
 export function focusPath(c: Case, focus: TodayFocus): string {
@@ -327,6 +331,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   overdueDeposits: (summary) => summary.overdueDeposits ?? 0,
   depositDates: (summary) => summary.depositsMissingRefundDate ?? 0,
   changeTotal: (summary) => (summary.changeOrderWarning ? 1 : 0),
+  profitDrop: (summary) => (summary.profitDrop ? 1 : 0),
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -367,6 +372,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   overdueDeposits: '押金到期未退',
   depositDates: '押金未填退還日',
   changeTotal: '追加減已超過原報價 20%',
+  profitDrop: '預估毛利變低',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -377,7 +383,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
 
 const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'crewReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates'] as const
 
-const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal'>, string> = {
+const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps' | 'selectionsToOrder' | 'clientLate' | 'changeTotal' | 'profitDrop'>, string> = {
   crewIssuesWaiting: '件',
   crewIssues: '件',
   drawingUpdates: '組',
@@ -454,6 +460,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return crewRequestReason(summary, today)
     case 'changeTotal':
       return focusLabels.changeTotal
+    case 'profitDrop':
+      return summary.profitDrop ? profitDropText(summary.profitDrop) : ''
     case 'clientReplies':
       return joinCounts([
         [summary.openClientRequests, '業主提問或調整', '項'],
@@ -600,7 +608,7 @@ function permitTasks(cases: Case[]): TodayTask[] {
   return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: `/cases/${only.id}/edit` } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
 }
 
-function reasonTask(key: 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal', cases: Case[], unit: string, today: string): TodayTask[] {
+function reasonTask(key: 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {
   const entries = countsBy(cases, (summary) => focusCounts[key](summary, today))
   if (entries.length === 0) {
     return []
@@ -641,6 +649,7 @@ export function todayTasks(
   tasks.push(...reasonTask('clientLate', cases, '件', today))
   tasks.push(...reasonTask('crewRequests', cases, '項', today))
   tasks.push(...reasonTask('changeTotal', cases, '案', today))
+  tasks.push(...reasonTask('profitDrop', cases, '案', today))
   tasks.push(...lateFinishTasks(cases, today))
   tasks.push(...permitTasks(cases))
   tasks.push(...stopNoticeTasks(notices, today))

@@ -226,7 +226,7 @@ func respond[T any](w http.ResponseWriter, status int, value T, err error) {
 }
 
 func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
-	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true", a.countClientTodos)
+	cases, err := a.store.ListCasesWithProfit(r.Context(), r.URL.Query().Get("archived") == "true", a.countClientTodos)
 	if cases == nil {
 		cases = []store.CaseWithSummary{}
 	}

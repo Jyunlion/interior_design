@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { settleEffects } from '../../test/settle.ts'
 import PeerShareCard from './PeerShareCard.tsx'
 
 function jsonResponse(body: unknown) {
@@ -53,6 +54,7 @@ describe('PeerShareCard scrolling', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ token: 'existing' }))))
     const { unmount } = render(<PeerShareCard caseId={7} caseName="林宅" />)
     await screen.findByRole('link', { name: '預覽同業畫面' })
+    await settleEffects()
     expect(revealed).not.toHaveBeenCalled()
     unmount()
 
@@ -60,6 +62,6 @@ describe('PeerShareCard scrolling', () => {
     render(<PeerShareCard caseId={7} caseName="林宅" />)
     fireEvent.click(await screen.findByRole('button', { name: '產生同業唯讀連結' }))
     await screen.findByRole('link', { name: '預覽同業畫面' })
-    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
+    await vi.waitFor(() => expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' })))
   })
 })

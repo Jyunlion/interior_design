@@ -18,7 +18,7 @@ const overview: ReceivablesOverview = {
   spentThisMonth: 129000,
   spentLastMonth: 80000,
   payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '', note: '' }],
-  margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000, estimatedCost: 700000, completed: false }],
+  margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: false }],
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
   ],
@@ -79,17 +79,17 @@ describe('ReceivablesPage', () => {
     const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
     expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明師傅您好，目前還沒付給您的款項')
     expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
-    const margin = screen.getByRole('link', { name: /王宅.*預估毛利（30%）/ })
-    expect(margin).toHaveAttribute('href', '/cases/1?tab=expenses')
-    expect(within(margin).getByText(/目前・支出還沒記完（80%）/)).toHaveClass('margin-current--pending')
+    const margin = screen.getByRole('link', { name: /王宅.*預估毛利（25%）/ })
+    expect(margin).toHaveAttribute('href', '/cases/1?tab=expenses#profit')
   })
 
-  it('shows the actual margin after acceptance and flags quotes without costs', async () => {
+  it('shows the actual margin after acceptance and says what the expected margin still misses', async () => {
     const margins: ReceivablesOverview = {
       ...overview,
       margins: [
-        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, completed: true },
-        { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 60000, estimatedCost: 0, completed: false },
+        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true },
+        { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 0, estimatedCost: 0, expectedCost: 0, unknownTrades: 2, completed: false },
+        { caseId: 3, caseName: '張宅', contractTotal: 315000, contractTax: 15000, expenseTotal: 60000, estimatedCost: 90000, expectedCost: 120000, unknownTrades: 1, completed: false },
       ],
     }
     vi.stubGlobal(
@@ -105,12 +105,14 @@ describe('ReceivablesPage', () => {
     const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利（25%）/ })
     expect(accepted).toHaveAttribute('href', '/cases/1?tab=expenses#cost-variance')
     expect(within(accepted).getByText('看各工種預估成本對照')).toBeInTheDocument()
-    expect(within(accepted).getByText(/預估毛利（30%）/)).not.toHaveClass('margin-current--pending')
+    expect(within(accepted).getByText(/預估毛利（30%）/)).toBeInTheDocument()
     const uncosted = screen.getByRole('link', { name: /林宅/ })
-    expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses')
+    expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
     expect(within(uncosted).queryByText('看各工種預估成本對照')).toBeNull()
-    expect(within(uncosted).getByText('預估毛利：報價沒填成本')).toBeInTheDocument()
-    expect(within(uncosted).getByText(/目前・支出還沒記完（80%）/)).toHaveClass('margin-current--pending')
+    expect(within(uncosted).getByText('預估毛利：還算不出來')).toBeInTheDocument()
+    const partly = screen.getByRole('link', { name: /張宅.*預估毛利最多（60%）/ })
+    expect(partly).toHaveTextContent('少算 1 個工種，已記支出 NT$ 60,000')
+    expect(partly).toHaveTextContent('NT$ 180,000')
   })
 
   it('lists retention that can be requested now', async () => {

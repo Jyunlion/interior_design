@@ -46,6 +46,7 @@ import type {
   SettlementRecord,
   Payments,
   CaseDocument,
+  CaseProfit,
   LinkOpen,
   MeetingInput,
   MeetingNote,
@@ -165,6 +166,8 @@ import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
+import { agendaLineInput, agendaOwnLineInput } from './inputs.ts'
+import type { AgendaLineInput, MeetingAgenda } from './types.ts'
 import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
 import { estimateInput } from './inputs.ts'
 import { unneededItemsInput } from './inputs.ts'
@@ -604,6 +607,8 @@ export const api = {
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
   crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; drawings?: string[]; coverHolds?: CoverHold[] }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
+  getCaseProfit: (caseId: number) => request<CaseProfit | null>('GET', `/cases/${caseId}/profit`),
+  seeCaseProfit: (caseId: number) => request<CaseProfit | null>('POST', `/cases/${caseId}/profit/seen`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
@@ -1038,6 +1043,13 @@ export const itemSizesApi = {
 
 export const finalDesignApi = {
   get: (caseId: number) => request<FinalDesign>('GET', `/cases/${caseId}/final-design`),
+}
+
+export const agendaApi = {
+  get: (caseId: number) => request<MeetingAgenda>('GET', `/cases/${caseId}/meeting-agenda`),
+  add: (caseId: number, title: string) => request<MeetingAgenda>('POST', `/cases/${caseId}/meeting-agenda/lines`, agendaOwnLineInput({ title })),
+  save: (caseId: number, input: AgendaLineInput) => request<MeetingAgenda>('PUT', `/cases/${caseId}/meeting-agenda/lines`, agendaLineInput(input)),
+  createMeeting: (caseId: number) => request<MeetingNote>('POST', `/cases/${caseId}/meeting-agenda/meetings`),
 }
 
 export const outletsApi = {

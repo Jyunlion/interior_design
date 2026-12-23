@@ -63,6 +63,7 @@ var tableLabels = map[string]string{
 	"case_todos":                 "待辦",
 	"case_appointments":          "業主到場行程",
 	"design_steps":               "設計時程",
+	"meeting_agenda_lines":       "開會前準備單",
 	"meeting_notes":              "會議紀錄",
 	"signatures":                 "簽名",
 	"document_approvals":         "圖面確認",

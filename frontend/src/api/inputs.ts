@@ -290,3 +290,6 @@ export const crewWorkOrderInput = (input: CrewWorkOrderInput) => crewWorkOrderFi
 export const crewWorkOrderSkipInput = only<CrewWorkOrderSkipInput>({ sourceKeys: true })
 export const crewWorkOrderObjectionInput = only<CrewWorkOrderObjectionInput>({ name: true, reason: true })
 export const workOrderConfirmInput = only<WorkOrderConfirmInput>({ name: true })
+import type { AgendaLineInput, AgendaOwnLineInput } from './types.ts'
+export const agendaOwnLineInput = only<AgendaOwnLineInput>({ title: true })
+export const agendaLineInput = only<AgendaLineInput>({ key: true, title: true, outcome: true, decision: true, dropped: true, move: true })

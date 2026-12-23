@@ -22,6 +22,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await page.getByRole('checkbox', { name: /加 5% 營業稅（開發票）/ }).check()
     await expect(page.getByText('總計（含稅）NT$ 84,000')).toBeVisible()
     await expect(page.getByText(/營業稅 NT\$ 4,000，請款分期/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '付款分期' })).toBeVisible()
 
     await page.getByRole('button', { name: '送給業主確認' }).click()
     await skipStudioGateIfShown(page, page.getByText('還沒設付款分期，業主看不到分幾期'))
@@ -111,6 +112,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(figures).toContainText('合約金額（含稅）')
     await expect(figures).toContainText('NT$ 96,600')
     await expect(figures).toContainText('毛利以未稅 NT$ 92,000 計算')
+    await expect(page.locator('#profit')).toContainText('合計NT$ 92,000')
   })
 
   const settlementLink = await test.step('designer issues the settlement with tax-included totals', async () => {

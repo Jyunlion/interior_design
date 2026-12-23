@@ -1,0 +1,14 @@
+.agenda-link {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.crew-row:has(> .agenda-link) {
+  flex-wrap: wrap;
+}

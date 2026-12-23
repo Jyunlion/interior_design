@@ -77,6 +77,7 @@ const homeSamples: Record<Exclude<TaskGroup, 'leads' | 'stopNotice' | 'resume'>,
   overdueDeposits: { overdueDeposits: 1 },
   depositDates: { depositsMissingRefundDate: 1 },
   changeTotal: { changeOrderWarning: true },
+  profitDrop: { profitDrop: { level: 'below_target', profit: 15000, revenue: 100000, targetPercent: 20 } },
 }
 
 const caseFields: Partial<Record<TaskGroup, Partial<Case>>> = {
@@ -127,6 +128,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   pendingCrewClaims: homeSamples.crewClaims,
   crewPricesBack: homeSamples.crewPrices,
   workOrdersQuestioned: homeSamples.workOrders,
+  profitDrop: homeSamples.profitDrop,
   overdueCrewReports: { overdueCrewReports: 1 },
   clientItemsDue: homeSamples.clientItems,
   materialOrdersOverdue: homeSamples.materialOrders,

@@ -97,6 +97,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
 	}
 	records.SelectionTakeBacks = []store.SelectionTakeBack{}
+	records.MeetingAgenda = []store.AgendaEdit{}
 	for i := range records.DesignFees {
 		records.DesignFees[i].AgreementID = 0
 	}

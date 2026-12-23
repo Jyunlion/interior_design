@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, openInLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number }[] }
 
@@ -72,7 +72,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('link', { name: feeSend })).toBeVisible()
       await expect(page.locator('a.button--line')).toHaveCount(1)
       await page.goto(`/cases/${caseId}?tab=payments`)
-      await sendToLine(page.getByRole('link', { name: feeSend }))
+      await openInLine(page.getByRole('link', { name: feeSend }))
       expect(failures).toEqual([])
     })
 

@@ -1,0 +1,126 @@
+import type { AgendaLine, AgendaLineInput, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
+import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
+import { listPath } from './clientList.ts'
+import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { finalKindNames, neededText, recordScreen } from './finalDesign.ts'
+import { addDays, formatDay } from './schedule.ts'
+
+export const agendaTitleLimit = 200
+export const agendaDecisionLimit = 300
+
+export function agendaBackPath(params: URLSearchParams, caseId: number): string {
+  return params.get('from') === 'home' ? '/' : `/cases/${caseId}?tab=meetings`
+}
+
+export function meetsSoon(day: string | undefined, today: string): boolean {
+  return day === today || day === addDays(today, 1)
+}
+
+export function agendaEdit({ key, title, outcome, decision }: AgendaLine, change: Partial<AgendaLineInput> = {}): AgendaLineInput {
+  return { key, title, outcome, decision, dropped: false, move: '', ...change }
+}
+
+export function withTyped(line: AgendaLine, decision: string): AgendaLine {
+  return { ...line, decision, outcome: line.outcome || (decision.trim() ? 'talked' : '') }
+}
+
+export function talkedCount(lines: AgendaLine[]): number {
+  return lines.filter(({ outcome }) => outcome !== '').length
+}
+
+const signedKinds: ReadinessGap['kind'][] = ['drawing', 'change_order']
+
+function gapStatus(gap: ReadinessGap): string {
+  switch (gap.kind) {
+    case 'selections':
+      return gap.sent ? '業主還沒選' : '還沒傳給業主'
+    case 'selection_options':
+      return '業主都不喜歡，要看新選項'
+    case 'selection_price':
+      return '價差還沒做成變更單'
+    case 'sizes':
+      return '業主還沒填'
+    case 'sizes_changed':
+      return '業主改了尺寸'
+    case 'needs_review':
+    case 'outlets_review':
+    case 'cabinets_review':
+      return `業主補充或寫了備註 ${gap.count ?? 0} 項`
+    default:
+      if (gap.edited) {
+        return '有修改還沒傳給業主'
+      }
+      if (gap.asked) {
+        return '業主請你修改'
+      }
+      return gap.sent ? `業主還沒${signedKinds.includes(gap.kind) ? '簽' : '確認'}` : '還沒傳給業主'
+  }
+}
+
+function lineStatus(line: AgendaLine): string {
+  if (line.closed) {
+    return '已經更新好了'
+  }
+  if (line.gap) {
+    return gapStatus(line.gap)
+  }
+  switch (line.kind) {
+    case 'request':
+      return line.source ? `業主問${line.source === 'quote' ? '報價單' : '設計委託單'}` : '業主想調整'
+    case 'need':
+      return '「一定要」，還沒安排'
+    case 'proposal':
+      return '業主還沒選方案'
+    case 'design_agreement':
+      return '業主還沒簽'
+    case 'promise':
+      return '上次會議紀錄留下的'
+    default:
+      return ''
+  }
+}
+
+export function lineDetail(line: AgendaLine, today: string): string {
+  const due = line.dueOn && (line.kind === 'design_agreement' ? `有效至 ${formatDay(line.dueOn)}` : `${formatDay(line.dueOn)}前要決定`)
+  const deferred = line.deferred && ['上次說下次再談', line.lastNote].filter(Boolean).join('：')
+  return [deferred, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
+}
+
+export function lineScreen(caseId: number, line: AgendaLine): { to: string; label: string } | null {
+  if (line.closed) {
+    return null
+  }
+  switch (line.kind) {
+    case 'own':
+    case 'promise':
+      return null
+    case 'request': {
+      const tab = line.source === 'quote' ? 'quotes' : line.source === 'design_agreement' ? 'design-agreement' : 'changes'
+      return { to: `/cases/${caseId}?tab=${tab}`, label: '去回覆業主' }
+    }
+    case 'proposal':
+      return { to: `/proposals/${line.id}`, label: '去設計提案' }
+    case 'design_agreement':
+      return { to: `/design-agreements/${line.id}`, label: '去設計委託單' }
+    case 'need':
+    case 'needs':
+    case 'outlets':
+    case 'cabinets': {
+      const kind = line.kind === 'need' ? 'needs' : line.kind
+      return { to: `${listPath(kind, caseId)}?via=agenda`, label: `去${finalKindNames[kind]}` }
+    }
+    default: {
+      const kind: FinalKind = line.kind
+      return { to: recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections'), label: `去${finalKindNames[kind]}` }
+    }
+  }
+}
+
+export function agendaWhen(next: MeetingAgenda['next'], today: string): string {
+  return next ? [appointmentDayLabel(next.startsOn, today), appointmentWhen(next)].filter(Boolean).join(' ') : ''
+}
+
+export function agendaMessage(caseData: MessageCase, next: MeetingAgenda['next'], titles: string[], today: string): string {
+  const when = next ? `${agendaWhen(next, today)}見面` : '這次見面'
+  return [`${clientGreeting(caseData)}，「${caseData.name}」${when}想跟您談這幾件事：`, ...titles.map((title, index) => `${index + 1}. ${title}`), '您有別的想談，直接回我就好。'].join('\n')
+}

@@ -54,6 +54,7 @@ const oneCase: Expected[] = [
   ['materialOrders', 'prepare', '材料到貨要追 1 項', lin({ materialOrdersLate: 1 })],
   ['designSteps', 'send', '設計步驟到期：施工圖', lin({ designStepsDue: [{ name: '施工圖', dueOn: '2026-12-25' }] })],
   ['crewReports', 'prepare', '師傅沒回報完工 2 組', lin({ overdueCrewReports: 2 })],
+  ['profitDrop', 'other', '預估毛利剩 15%，低於目標 20%', lin({ profitDrop: { level: 'below_target', profit: 15000, revenue: 100000, targetPercent: 20 } })],
   ['unpaidLabor', 'other', '點工還沒記工資 1 位', lin({ unpaidLabor: 1, unpaidLaborAmount: 2500 })],
   ['punch', 'other', '驗收缺失 3 項', lin({ openPunchItems: 3 })],
   ['warrantyCheckin', 'other', '保固 10 天後到期：林宅', lin({ warrantyCheckinDue: 1 }, { warranty: { startsOn: '2026-01-01', endsOn: '2027-01-01', daysLeft: 10, status: 'expiring' } })],
