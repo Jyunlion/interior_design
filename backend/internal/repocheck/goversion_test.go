@@ -58,17 +58,19 @@ func TestCIBackendJobReadsGoVersionFromGoMod(t *testing.T) {
 	}
 }
 
-func TestRequiredBackendCheckCoversEveryBackendJob(t *testing.T) {
+func TestRequiredChecksCoverEveryPartialJob(t *testing.T) {
 	ci := readRepoFile(t, ".github/workflows/ci.yml")
-	needs := capture(t, "ci.yml", ci, `(?m)^  backend:\n    if: always\(\)\n    needs: \[([^\]]+)\]$`)
-	covered := strings.Split(needs, ", ")
-	parts := regexp.MustCompile(`(?m)^  (backend-[a-z0-9-]+):$`).FindAllStringSubmatch(ci, -1)
-	if len(parts) == 0 {
-		t.Fatal("ci.yml has no backend-* jobs")
-	}
-	for _, part := range parts {
-		if !slices.Contains(covered, part[1]) {
-			t.Errorf("ci.yml job %s is missing from the needs of the required check backend", part[1])
+	for _, check := range []string{"backend", "e2e"} {
+		needs := capture(t, "ci.yml", ci, `(?m)^  `+check+`:\n    if: always\(\).*\n    needs: \[([^\]]+)\]$`)
+		covered := strings.Split(needs, ", ")
+		parts := regexp.MustCompile(`(?m)^  (`+check+`-[a-z0-9-]+):$`).FindAllStringSubmatch(ci, -1)
+		if len(parts) == 0 {
+			t.Fatalf("ci.yml has no %s-* jobs", check)
+		}
+		for _, part := range parts {
+			if !slices.Contains(covered, part[1]) {
+				t.Errorf("ci.yml job %s is missing from the needs of the required check %s", part[1], check)
+			}
 		}
 	}
 }

@@ -19,7 +19,7 @@ function jsonKeysAndNumbers(value: unknown, keys: Set<string>, numbers: Set<numb
   }
 }
 
-test('crew opens the link without prices, confirms, reports done with one unfinished item and asks for material', async ({ page, browser }) => {
+test('crew opens the link without prices, confirms, reports done with one unfinished item and asks for material', { tag: '@iphone' }, async ({ page, browser }) => {
   const caseName = `E2E 張宅水電 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)

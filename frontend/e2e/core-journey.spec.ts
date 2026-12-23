@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
-test('designer quotes, client confirms, designer bills, client sees amount due', async ({ page, browser }) => {
+test('designer quotes, client confirms, designer bills, client sees amount due', { tag: '@iphone' }, async ({ page, browser }) => {
   const runId = uniqueSuffix()
   const caseName = `E2E 林宅 ${runId}`
   const catalogName = `E2E 插座迴路 ${runId}`
