@@ -15,6 +15,7 @@ import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import '../../styles/meeting-note.css'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const { hash } = useLocation()
@@ -120,7 +121,7 @@ function MeetingRow({ caseData, note, run }: RowProps) {
   }
 
   return (
-    <li id={meetingAnchor(note.id)} className="group__item">
+    <li id={meetingAnchor(note.id)} className="group__item meeting-note">
       <div className="row">
         <span className="group__title">{note.title}</span>
         <StatusBadge status={note.status} />

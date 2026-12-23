@@ -1663,3 +1663,4 @@ CREATE TABLE IF NOT EXISTS meeting_agenda_lines (
     UNIQUE (case_id, line_key)
 );
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS payment_outlook_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE meeting_agenda_lines ADD COLUMN IF NOT EXISTS picked BOOLEAN NOT NULL DEFAULT FALSE;

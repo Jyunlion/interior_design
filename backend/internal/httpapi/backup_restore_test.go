@@ -259,7 +259,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.answerAgenda(caseID, "沙發要不要換", store.AgendaTalked, "換布沙發")
 	tc.meetingFromAgenda(caseID)
 	kept := tc.addAgendaLine(caseID, "窗簾").Lines
-	tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: agendaLine(tc.t, kept, "窗簾").Key, Title: "窗簾", Dropped: true, Move: store.AgendaMoveFirst})
+	tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: agendaLine(tc.t, kept, "窗簾").Key, Title: "窗簾", Move: store.AgendaMoveFirst})
+	tc.addAgendaLine(caseID, "地毯")
+	tc.pickAgenda(caseID, false, "地毯")
 	agreement := tc.sentAgreement(caseID, agreementInput())
 	tc.anonymous().do(http.MethodPost, "/api/share/"+agreement.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "王太太"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/design-agreements/%d/reminded", agreement.ID), nil, http.StatusOK, nil)
@@ -394,7 +396,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["crew_work_orders"], "confirmed_by", "阿明") || !strings.Contains(string(tables["crew_work_orders"]), "配管配線") {
 		t.Fatal("seed data must include a work order the crew confirmed")
 	}
-	if !anyRowHas(t, tables["meeting_agenda_lines"], "settled_at") || !anyRowIsTrue(t, tables["meeting_agenda_lines"], "dropped") || !anyRowContains(t, tables["meeting_agenda_lines"], "decision", "換布沙發") {
+	if !anyRowHas(t, tables["meeting_agenda_lines"], "settled_at") || !anyRowIsTrue(t, tables["meeting_agenda_lines"], "dropped") || !anyRowIsTrue(t, tables["meeting_agenda_lines"], "picked") || !anyRowContains(t, tables["meeting_agenda_lines"], "decision", "換布沙發") {
 		t.Fatal("seed data must include an agenda line written into the minutes and a dropped one")
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
