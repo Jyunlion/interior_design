@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, todayCrew } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { apiCall, failedApiCalls, markSent, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
@@ -89,8 +89,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
 
   const card = page.locator(`#schedule-${crewId}`)
   await test.step('home lands on the card', async () => {
-    await page.goto('/')
-    await page.getByRole('region', { name: '今天的行程' }).getByRole('link').filter({ hasText: crewName }).click()
+    await (await todayCrew(page, crewName)).click()
     await expect(card).toBeVisible()
     await atRest(page)
     expect(await topInView(card)).toBeGreaterThanOrEqual(0)
