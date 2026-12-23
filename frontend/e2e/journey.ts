@@ -42,7 +42,7 @@ export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: strin
   return (await response.json()) as T
 }
 
-export const worksEveryDay = { offWeekdays: [], workOnHolidays: true }
+export const worksEveryDay = { offWeekdays: [] as number[], workOnHolidays: true }
 
 type SeedCalendar = Partial<typeof worksEveryDay>
 type SeedCase = { address?: string; startOn?: string; calendar?: SeedCalendar }

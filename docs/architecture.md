@@ -86,7 +86,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **圖面**：`case_documents` → `document_approvals`（業主簽名確認某一版）、`crew_drawing_views`（師傅按「我看過新版」的紀錄，工種與師傅名另存，刪除排程後仍留著）、`drawing_reviews` → `drawing_review_items`（AI 檢查，每版只留最近一次）。
 - **請款時間估計**：`domain.EstimateBillingDays` 是唯一定義，業主連結、帳務分頁與現金流共用；`cases.payment_outlook_hidden` 只決定業主看不看得到
 - **工種成本**：`domain/case_profit.go` 是唯一定義，預估毛利與現金流共用；`domain/case_outgoings.go` 把還沒付的部分拆成待核對請款、談好未請款與還沒談好，`store/cash_flow_outgoings.go` 只決定日期
-- **驗收與完工**：`cases.construction_finished_at`（設計師說不用再排工班；是否整案完工由 `store/construction_scope.go` 比對報價、變更單與排程）、`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權）。
+- **驗收與完工**：`cases.construction_finished_at`（設計師說不用再排工班；是否整案完工由 `store/construction_scope.go` 比對報價、變更單與排程，工種做完後才簽的追加也由它找出，`change_orders.no_visit_trades` 記設計師說不用再排的工種）、`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權）。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
 - **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（三張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。

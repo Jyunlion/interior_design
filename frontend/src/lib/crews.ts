@@ -1,7 +1,8 @@
-import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
+import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput, WorkCalendar } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
-import { formatDay, formatDayRange } from './schedule.ts'
+import { formatDay, formatDayRange, scheduledCrewsOnDay } from './schedule.ts'
 import { sameTrade } from './tradeKey.ts'
+import { crewCalendar, datesBetween, offReason } from './workCalendar.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
   const wanted = name.trim()
@@ -39,7 +40,7 @@ export function knownTrades(crews: Crew[]): string[] {
   return [...new Set(crews.map((crew) => crew.trade).filter(Boolean))]
 }
 
-export type Booking = { crewName: string; startsOn: string; endsOn: string }
+export type Booking = { crewName: string; startsOn: string; endsOn: string; sundayWork?: boolean }
 
 export function bookingRange(booking: Booking): { from: string; to: string } | null {
   if (!booking.crewName.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(booking.startsOn)) {
@@ -49,14 +50,16 @@ export function bookingRange(booking: Booking): { from: string; to: string } | n
   return { from: booking.startsOn, to }
 }
 
-export function bookingConflicts(assignments: CrewAssignment[], booking: Booking, excludeId?: number): CrewAssignment[] {
+export function bookingConflicts(assignments: CrewAssignment[], booking: Booking, calendar?: WorkCalendar, excludeId?: number): CrewAssignment[] {
   const range = bookingRange(booking)
   if (!range) {
     return []
   }
   const name = booking.crewName.trim()
+  const own = crewCalendar(calendar, booking.sundayWork)
+  const workDays = datesBetween(range.from, range.to).filter((day) => !offReason(own, day))
   return assignments.filter(
-    (assignment) => assignment.id !== excludeId && assignment.crewName.trim() === name && assignment.startsOn <= range.to && assignment.endsOn >= range.from,
+    (assignment) => assignment.id !== excludeId && assignment.crewName.trim() === name && workDays.some((day) => scheduledCrewsOnDay([assignment], day).length > 0),
   )
 }
 

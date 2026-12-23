@@ -1,13 +1,44 @@
-import type { Case } from '../../api/types.ts'
+import type { AddedWork, Case } from '../../api/types.ts'
 import { api } from '../../api/client.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { unscheduledLine } from '../../lib/progressStage.ts'
 
-type Props = { caseData: Pick<Case, 'id' | 'stage' | 'unscheduledTrades' | 'constructionFinishedAt'>; run: (action: () => Promise<unknown>) => Promise<boolean> }
+type Props = { caseData: Pick<Case, 'id' | 'stage' | 'unscheduledTrades' | 'constructionFinishedAt'>; added?: AddedWork[]; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
-function ConstructionScope({ caseData, run }: Props) {
-  const { id, stage, unscheduledTrades = [], constructionFinishedAt } = caseData
-  if (stage?.phase === 'unscheduled') {
+function AddedAfterDone({ caseId, added, run }: { caseId: number; added: AddedWork[]; run: Props['run'] }) {
+  return (
+    <section className="notice notice--warning stack" aria-label="做完後又追加的工種">
+      <p>
+        <strong>做完又追加，還沒排師傅</strong>
+      </p>
+      {added.map(({ trade, changeOrders }) => (
+        <div key={trade} className="row">
+          <span>
+            {trade}（變更單 #{changeOrders.join('、#')}）
+          </span>
+          <button type="button" className="button button--secondary button--small" aria-label={`${trade}不用再排`} onClick={() => void run(() => api.setNoVisitNeeded(caseId, trade))}>
+            不用再排
+          </button>
+        </div>
+      ))}
+      <p className="hint">在下面排一組進場日，或把追加寫進師傅的發包單，這則提醒就會消失。已經順手做完的，按「不用再排」。</p>
+    </section>
+  )
+}
+
+function ConstructionScope({ caseData, added = [], run }: Props) {
+  return (
+    <>
+      {added.length > 0 && <AddedAfterDone caseId={caseData.id} added={added} run={run} />}
+      <NeverScheduled caseData={caseData} added={added} run={run} />
+    </>
+  )
+}
+
+function NeverScheduled({ caseData, added = [], run }: Props) {
+  const { id, stage, constructionFinishedAt } = caseData
+  const unscheduledTrades = (caseData.unscheduledTrades ?? []).filter((trade) => !added.some((work) => work.trade === trade))
+  if (stage?.phase === 'unscheduled' && unscheduledTrades.length > 0) {
     return (
       <section className="notice notice--warning stack" aria-label="還沒排的工種">
         <p>

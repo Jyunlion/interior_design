@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -114,20 +115,20 @@ type upcomingDrawing struct {
 }
 
 type upcomingIssue struct {
-	ID          int64  `json:"id"`
-	Trade       string `json:"trade"`
-	StartsOn    string `json:"startsOn"`
-	Description string `json:"description"`
+	ID          int64        `json:"id"`
+	Trade       string       `json:"trade"`
+	StartsOn    crewEntryDay `json:"startsOn"`
+	Description string       `json:"description"`
 }
 
 type photosWaiting struct {
-	AssignmentID int64    `json:"assignmentId"`
-	Trade        string   `json:"trade"`
-	StartsOn     string   `json:"startsOn"`
-	EndsOn       string   `json:"endsOn"`
-	Done         bool     `json:"done"`
-	Names        []string `json:"names"`
-	Reason       string   `json:"reason"`
+	AssignmentID int64        `json:"assignmentId"`
+	Trade        string       `json:"trade"`
+	StartsOn     crewEntryDay `json:"startsOn"`
+	EndsOn       string       `json:"endsOn"`
+	Done         bool         `json:"done"`
+	Names        []string     `json:"names"`
+	Reason       string       `json:"reason"`
 }
 
 var upcomingWorkColumn = `
@@ -152,7 +153,7 @@ var upcomingWorkColumn = `
 			WHERE d.case_id = cases.id AND da.confirmed_at IS NULL
 				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
 				AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL)),
-		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ka.starts_on, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
+		'issues', (SELECT json_agg(json_build_object('id', ki.id, 'trade', ka.trade, 'startsOn', ` + crewEntryDayOf("ka") + `, 'description', LEFT(ki.description, ?)) ORDER BY ki.id)
 			FROM crew_issues ki JOIN crew_assignments ka ON ka.id = ki.crew_assignment_id
 			WHERE ki.case_id = cases.id AND ki.status = ? AND ki.waiting),
 		'photosWaiting',` + photosWaitingOf("cases.id") + `)
@@ -186,6 +187,7 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 	if err := json.Unmarshal([]byte(raw.String), work); err != nil {
 		return nil, fmt.Errorf("decode upcoming crew work: %w", err)
 	}
+	slices.SortStableFunc(work.Crews, func(a, b upcomingWorkCrew) int { return cmp.Compare(a.StartsOn, b.StartsOn) })
 	return work, nil
 }
 
@@ -328,7 +330,7 @@ func precedingTradeGaps(crew upcomingWorkCrew, crews []upcomingWorkCrew, today s
 }
 
 func (missing photosWaiting) dueBefore(crewID int64, trade, startsOn, today string) bool {
-	if missing.AssignmentID == crewID || missing.StartsOn >= startsOn || !domain.CoversConcealedWork(trade, missing.Trade) {
+	if missing.AssignmentID == crewID || string(missing.StartsOn) >= startsOn || !domain.CoversConcealedWork(trade, missing.Trade) {
 		return false
 	}
 	return missing.Done || missing.EndsOn <= today || startsOn <= shiftDate(today, photosDueBeforeCrewDays)
@@ -347,7 +349,7 @@ func photoGaps(crew upcomingWorkCrew, waiting []photosWaiting, today string) []R
 func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 	gaps := []ReadinessGap{}
 	for _, issue := range issues {
-		if issue.StartsOn <= string(crew.StartsOn) {
+		if issue.StartsOn <= crew.StartsOn {
 			gaps = append(gaps, ReadinessGap{Kind: GapIssue, ID: issue.ID, Trade: issue.Trade, Names: []string{issue.Description}})
 		}
 	}

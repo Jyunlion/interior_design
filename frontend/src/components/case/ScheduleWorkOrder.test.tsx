@@ -37,7 +37,7 @@ function openSchedule(first: Partial<CaseCrewAssignment>, afterSave: Partial<Cas
   )
   render(
     <MemoryRouter initialEntries={[path]}>
-      <ScheduleTab caseData={{ id: 7, name: '陳宅' } as Case} />
+      <ScheduleTab caseData={{ id: 7, name: '陳宅', summary: {} } as Case} />
     </MemoryRouter>,
   )
 }

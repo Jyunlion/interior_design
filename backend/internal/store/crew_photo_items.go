@@ -78,7 +78,7 @@ const crewPhotoItemsColumn = `
 
 func photosWaitingOf(caseID string) string {
 	return `
-		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', pa.starts_on, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names, 'reason', missing.reason) ORDER BY pa.starts_on, pa.id)
+		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', ` + crewEntryDayOf("pa") + `, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names, 'reason', missing.reason) ORDER BY pa.starts_on, pa.id)
 			FROM crew_assignments pa JOIN (
 				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names,
 					CASE WHEN bool_and(COALESCE(` + crewPhotoItemAnswer + `, '') <> '') THEN MAX(i.missing_answer) ELSE '' END AS reason FROM crew_photo_items i
