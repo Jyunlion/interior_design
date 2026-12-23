@@ -56,6 +56,13 @@ describe('OutletsView', () => {
     expect(sent).toEqual([{ name: '王太太', seen: 'v1', notes: [{ id: 1, note: '想再高一點' }], added: [{ space: '餐廳', purpose: '餐桌下的電磁爐' }] }])
   })
 
+  it('shows the designer a version not sent yet without a way to confirm it', () => {
+    render(<Harness outlets={{ ...waiting([line(1, '主臥')]), unsent: true }} />)
+    expect(screen.getByText(/^預覽：這一版還沒傳給業主/)).toBeTruthy()
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
+    expect(screen.queryByRole('button', { name: /寫備註/ })).toBeNull()
+  })
+
   it('refuses a stale confirmation, says what changed and keeps what was typed', async () => {
     const lines = [line(1, '主臥', { heightCm: 60, purpose: '床頭' })]
     stubServer({ status: 409, body: { error: { code: 'content_changed', message: '清單剛更新' } } }, { kind: 'outlets', outlets: waiting([{ ...lines[0], quantity: 1 }], 'v2') })

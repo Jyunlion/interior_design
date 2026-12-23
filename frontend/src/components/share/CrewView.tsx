@@ -287,7 +287,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined }).map((block) => (
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

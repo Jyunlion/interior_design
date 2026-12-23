@@ -123,8 +123,8 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
-		'outlets', (SELECT json_build_object('sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL))
-			FROM case_outlet_lists ol WHERE ol.case_id = cases.id AND ol.awaiting),
+		'outlets', (SELECT json_build_object('sent', NOT ol.unsent AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL))
+			FROM case_outlet_lists ol WHERE ol.case_id = cases.id AND (ol.awaiting OR ol.unsent)),
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id

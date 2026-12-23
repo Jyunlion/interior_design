@@ -5,6 +5,7 @@ import type { CrewNews } from '../lib/crewChanges.ts'
 
 export type OutletCrews = {
   crews: CaseCrewAssignment[]
+  finished: CaseCrewAssignment[]
   news: CrewNews | null
   busy: boolean
   error: string
@@ -12,7 +13,7 @@ export type OutletCrews = {
 }
 
 export function useOutletCrews(caseId: number, list: OutletList | null): OutletCrews {
-  const [crews, setCrews] = useState<CaseCrewAssignment[]>([])
+  const [schedule, setSchedule] = useState<CaseCrewAssignment[]>([])
   const [told, setTold] = useState<{ crew: CaseCrewAssignment; token: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -24,8 +25,8 @@ export function useOutletCrews(caseId: number, list: OutletList | null): OutletC
     let active = true
     api
       .listCaseSchedule(caseId)
-      .then((schedule) => active && setCrews(schedule.filter((crew) => crew.contentChange?.outlets)))
-      .catch(() => active && setCrews([]))
+      .then((found) => active && setSchedule(found))
+      .catch(() => active && setSchedule([]))
     return () => {
       active = false
     }
@@ -42,6 +43,8 @@ export function useOutletCrews(caseId: number, list: OutletList | null): OutletC
     setBusy(false)
   }
 
+  const crews = schedule.filter((crew) => crew.contentChange?.outlets)
+  const finished = schedule.filter((crew) => crew.doneChange?.outlets)
   const latest = told && crews.find(({ id }) => id === told.crew.id)
-  return { crews, news: told && latest ? { assignment: latest, before: latest.dateChange, token: told.token } : null, busy, error, tell: (crew) => void tell(crew) }
+  return { crews, finished, news: told && latest ? { assignment: latest, before: latest.dateChange, token: told.token } : null, busy, error, tell: (crew) => void tell(crew) }
 }

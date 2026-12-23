@@ -694,7 +694,9 @@ export type BeforeAfter<T> = { before: T; after: T }
 
 export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]> }
 
-export type ShareCrewContentUpdate = CrewContentChange & { seen: string }
+export type ShareCrewContentUpdate = CrewContentChange & { seen: string; afterDone?: boolean }
+
+export type CrewDoneChange = CrewContentChange & { outletsWaiting?: 'send' | 'confirm' }
 
 export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
 
@@ -1266,6 +1268,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   datesSeenAt?: string | null
   contentChange?: CrewContentChange
   contentSeenAt?: string
+  doneChange?: CrewDoneChange
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
@@ -3360,6 +3363,7 @@ export type ListConfirmation<L> = {
 export type ClientList<L> = {
   lines: L[]
   awaiting: boolean
+  unsent?: boolean
   seen: string
   confirmed: ListConfirmation<L> | null
 }
@@ -3369,6 +3373,8 @@ export type NeedConfirmation = ListConfirmation<NeedLine>
 export type NeedList = {
   needs: Need[]
   awaiting: boolean
+  unsent?: boolean
+  sentLines?: NeedLine[]
   confirmations: NeedConfirmation[]
   shareToken: string
   sentAt: string | null
@@ -3409,6 +3415,8 @@ export type Outlet = OutletLine & { needsReview: boolean; createdAt: string }
 export type OutletList = {
   outlets: Outlet[]
   awaiting: boolean
+  unsent?: boolean
+  sentLines?: OutletLine[]
   confirmations: ListConfirmation<OutletLine>[]
   shareToken: string
   sentAt: string | null
@@ -3424,4 +3432,5 @@ export type CrewOutletLine = OutletInput & { id: number; checking?: boolean }
 export type ShareCrewOutlets = {
   lines: CrewOutletLine[]
   confirmedAt: string | null
+  revising?: boolean
 }

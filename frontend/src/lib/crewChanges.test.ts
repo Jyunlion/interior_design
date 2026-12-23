@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseCrewAssignment, CrewContentChange, CrewDrawingStatus } from '../api/types.ts'
-import { changeSections, changesSeenText, crewNewsMessage, crewNewsTitle, newsAfterSaving, standardChanges, unseenChangeText } from './crewChanges.ts'
+import { changeSections, doneChangeReworkNote, changesSeenText, crewNewsMessage, crewNewsTitle, newsAfterSaving, standardChanges, unseenChangeText } from './crewChanges.ts'
 
 const dates = { startsOn: '2026-12-22', endsOn: '2026-12-22' }
 const oldDates = { startsOn: '2026-12-28', endsOn: '2026-12-28' }
@@ -9,6 +9,16 @@ const standards = { before: ['留縫 2 mm', '先排磚'], after: ['留縫 3 mm',
 const outlets = { before: [outlet], after: [{ ...outlet, quantity: 3 }] }
 const drawing = { groupId: 1, documentId: 2, title: '配電圖', version: 2, changes: [{ version: 2, updatedAt: '', note: '插座右移' }], state: 'waiting' } as unknown as CrewDrawingStatus
 const crew = { id: 4, caseName: '林宅', trade: '水電', crewName: '阿明', ...dates, doneAt: null, datesSeenAt: '2026-12-01T00:00:00Z' } as CaseCrewAssignment
+
+describe('doneChangeReworkNote', () => {
+  it('stays within the limit and points to the link for the rest', () => {
+    const standards = { before: ['甲'.repeat(20), '乙'.repeat(20), '丙'.repeat(20)], after: ['子'.repeat(20)] }
+    expect(doneChangeReworkNote({ standards }, 300)).toContain(`拿掉「${'丙'.repeat(20)}」`)
+    const short = doneChangeReworkNote({ standards }, 80)
+    expect(short.length).toBeLessThanOrEqual(80)
+    expect(short).toContain('・其他修改請看連結')
+  })
+})
 
 describe('standardChanges', () => {
   it('pairs a reworded line with the old one wherever it ended up in the list', () => {

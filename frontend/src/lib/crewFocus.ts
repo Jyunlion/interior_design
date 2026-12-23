@@ -105,6 +105,9 @@ function waitingForPay(crew: Pick<ShareCrew, 'claims'>): boolean {
 }
 
 export function doneWaitText(crew: ShareCrew): string {
+  if (crew.contentUpdate?.afterDone) {
+    return ''
+  }
   if (crewReviewState(crew) === 'pending') {
     return afterDoneClaim(crew) ? '等設計師確認，現在可以先請款' : '等設計師確認，現在不用做什麼'
   }
@@ -162,14 +165,17 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean; changedAfterDone?: boolean }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged, changedAfterDone }: LayoutOptions): CrewBlock[] {
   const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
   const changes: CrewBlock[] = contentChanged ? ['contentUpdate'] : []
+  if (changedAfterDone) {
+    return ['contentUpdate', ...focusBlocks[focus], ...claims, ...money]
+  }
   return [...focusBlocks[focus], ...changes, ...claims, ...working, ...planning, ...money]
 }
 

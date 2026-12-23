@@ -15,6 +15,24 @@ function lines(value: ShareCrew, drawingsShown = false): string[] {
   return crewHolds(value, today, drawingsShown).map((hold) => `${hold.what}：${hold.why}`)
 }
 
+const outlet = { id: 1, space: '廚房', kind: '雙插', quantity: 1, heightCm: 30, purpose: '電鍋', note: '' }
+
+describe('outlet holds', () => {
+  it('holds everything while the list is edited or unconfirmed, and single lines the client asked for', () => {
+    expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: null, revising: true } })).toEqual(['開關插座：設計師正在修改，先不要開槽配線'])
+    expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: null } })).toEqual(['開關插座：還在等業主確認，數量和高度可能會改'])
+    expect(lines({ ...crew, outlets: { lines: [outlet, { ...outlet, kind: '業主想加', purpose: '中島' }], confirmedAt: at } })).toEqual(['廚房 中島：業主補充的還沒定案，等設計師通知'])
+    expect(lines({ ...crew, outlets: { lines: [outlet], confirmedAt: at } })).toEqual([])
+  })
+
+  it('holds a finished crew only when the list changed after they finished', () => {
+    const done = { ...crew, doneAt: at, outlets: { lines: [outlet], confirmedAt: null } }
+    expect(lines(done)).toEqual([])
+    expect(lines({ ...done, contentUpdate: { seen: 'v2', afterDone: true, outlets: { before: [], after: [outlet] } } })).toEqual(['開關插座：還在等業主確認，數量和高度可能會改'])
+    expect(lines({ ...done, outlets: { ...done.outlets, revising: true } })).toEqual(['開關插座：設計師正在修改，先不要開槽配線'])
+  })
+})
+
 describe('crewHolds', () => {
   it('gives one line per reason and keeps what each one says', () => {
     expect(

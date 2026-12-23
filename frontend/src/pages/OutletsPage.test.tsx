@@ -7,12 +7,12 @@ const outlet = { id: 1, space: '客廳', kind: '雙插', quantity: 3, heightCm: 
 const list = { outlets: [outlet], awaiting: false, confirmations: [], shareToken: '', sentAt: null, rooms: [] }
 const electrician = { id: 4, caseId: 7, caseName: '陳宅', trade: '水電', crewName: '阿明', startsOn: '2099-12-28', endsOn: '2099-12-28', datesSeenAt: '2026-12-01T02:00:00Z', doneAt: null, contentChange: { outlets: { before: [{ ...outlet, quantity: 2 }], after: [outlet] } } }
 
-function showPage(schedule: object[]) {
+function showPage(schedule: object[], shown: object = list) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.endsWith('/outlets') ? list : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.endsWith('/outlets') ? shown : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -44,6 +44,22 @@ describe('OutletsPage', () => {
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('阿強師傅您好')
     expect(screen.queryByRole('button', { name: '告訴水電改了' })).toBeNull()
     expect(screen.getByRole('button', { name: 'LINE 告訴水電 阿明改了什麼' })).toBeInTheDocument()
+  })
+
+  it('says what is not sent yet and sends it with one button', async () => {
+    const confirmed = { version: 1, lines: [{ ...outlet, quantity: 2 }], confirmedBy: '王太太', confirmedAt: '2026-12-20T02:00:00Z' }
+    showPage([], { ...list, awaiting: true, unsent: true, sentLines: [{ ...outlet, quantity: 2 }], confirmations: [confirmed], shareToken: 'tok' })
+    const status = await screen.findByRole('region', { name: '確認狀態' })
+    expect(status).toHaveTextContent('有修改還沒傳')
+    expect(status).toHaveTextContent('業主的連結還是上次傳的內容')
+    expect(status).toHaveTextContent('數量 2 改成 3')
+    expect(screen.getByRole('button', { name: '把修改傳給業主' })).toBeInTheDocument()
+  })
+
+  it('sends the designer to the schedule when the electrician had already finished', async () => {
+    showPage([{ ...electrician, doneAt: '2026-12-20T02:00:00Z', contentChange: undefined, doneChange: electrician.contentChange }])
+    expect(await screen.findByText(/^水電 阿明已回報完工/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去排程請他補做' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
   })
 
   it('says nothing when no crew has seen an older list', async () => {
