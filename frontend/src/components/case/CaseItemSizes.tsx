@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { errorMessage, itemSizesApi, photoUrl } from '../../api/client.ts'
 import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
 import { answeredByClient, askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
@@ -6,6 +6,7 @@ import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useSizeDraft } from '../useSizeDraft.ts'
+import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import '../../styles/item-sizes.css'
 
 type Run = (change: () => Promise<unknown>) => Promise<boolean>
@@ -60,26 +61,36 @@ type PanelProps = { item: ClientItem; run: Run; onMarkUsed: (used: boolean) => v
 function SizePanel({ item, run, onMarkUsed, onDone, details, onDetails }: PanelProps) {
   const { size } = item
   const form = useSizeDraft(item.name, size)
+  const [opened] = useState(form.draft)
+  const panel = useRef<HTMLFormElement>(null)
   const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const spec = form.finish()
     if (!spec) {
-      return
+      return false
     }
     setBusy(true)
-    if (await run(() => itemSizesApi.save(item.id, { ...spec, seen: size.revision }))) {
+    const saved = await run(() => itemSizesApi.save(item.id, { ...spec, seen: size.revision }))
+    if (saved) {
       onDone()
     }
     setBusy(false)
+    return saved
+  }
+
+  useUnsavedEdit({ dirty: !details && differs(form.draft, opened), what: `${item.name}的尺寸`, save: store, element: panel })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   if (details) {
     return <div className="size-panel">{details}</div>
   }
   return (
-    <form className="stack size-panel" onSubmit={handleSubmit}>
+    <form ref={panel} className="stack size-panel" onSubmit={handleSubmit}>
       {size.photoIds.map((id) => (
         <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
           看業主拍的標籤
@@ -153,6 +164,8 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
       return false
     }
   }
+
+  const askSizes = useGuardedSend(async () => setSharing(Boolean(progressToken) || (await onProgressLink())))
 
   const markUsed = (marked: ClientItem[], used: boolean) =>
     run(() => itemSizesApi.markUsed(caseData.id, { items: marked.map(({ id, size }) => ({ id, seen: size.revision })), used }))
@@ -230,7 +243,7 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
             onClose={() => setSharing(false)}
           />
         ) : (
-          <button type="button" className="button button--primary" onClick={() => void (progressToken ? Promise.resolve(true) : onProgressLink()).then(setSharing)}>
+          <button type="button" className="button button--primary" onClick={() => askSizes()}>
             請業主填還缺的 {toAnswer.length} 項
           </button>
         ))}

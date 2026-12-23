@@ -11,7 +11,7 @@ function SentDesignCreditNote({ quote, onWithdraw }: { quote: Quote; onWithdraw:
           業主簽了新版設計委託單，{agreed > 0 ? `折抵改為 ${unbrokenMoney(agreed)}` : '已沒有折抵'}，和這份報價不同，業主現在不能簽。
         </span>
         <button type="button" className="button button--primary button--small" onClick={onWithdraw}>
-          撤回修改
+          收回來改
         </button>
       </div>
     )
@@ -21,7 +21,7 @@ function SentDesignCreditNote({ quote, onWithdraw }: { quote: Quote; onWithdraw:
   }
   return (
     <p className="notice">
-      委託單約定可折抵設計費 {unbrokenMoney(agreed)}，這版沒有折抵。要折抵請{quote.status === 'confirmed' ? '建立新版報價' : '撤回修改'}。
+      委託單約定可折抵設計費 {unbrokenMoney(agreed)}，這版沒有折抵。要折抵請{quote.status === 'confirmed' ? '建立新版報價' : '收回來改'}。
     </p>
   )
 }

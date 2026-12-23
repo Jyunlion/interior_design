@@ -16,12 +16,13 @@ import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, select
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
-import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
+import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionPriceField from '../SelectionPriceField.tsx'
@@ -141,13 +142,13 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     }
   }
 
-  async function handleLink() {
+  const handleLink = useGuardedSend(async () => {
     try {
       setLinkToken((await api.selectionsLink(caseData.id)).token)
     } catch (failure) {
       setError(errorMessage(failure))
     }
-  }
+  })
 
   const row = (selection: Selection) => (
     <SelectionRow
@@ -185,7 +186,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
         </p>
       )}
       {drafts > 0 && !linkToken && (
-        <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+        <button type="button" className="button button--secondary button--small" onClick={() => handleLink()}>
           選材確認連結給業主
         </button>
       )}
@@ -226,10 +227,12 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           onCancel={() => setAdding(null)}
           onSubmit={async (input) => {
             const created: { id?: number } = {}
-            if (await run(async () => Object.assign(created, await api.createSelection(caseData.id, input)))) {
+            const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, input)))
+            if (stored) {
               setAdding(null)
               setSaved({ id: created.id ?? 0, text: '已加入' })
             }
+            return stored
           }}
         />
       ) : (
@@ -290,7 +293,7 @@ type FormProps = TradeProps & {
   initial?: SelectionInput
   submitLabel: string
   setsDeadline?: boolean
-  onSubmit: (input: NewSelectionInput) => Promise<void>
+  onSubmit: (input: NewSelectionInput) => Promise<boolean>
   onCancel: () => void
 }
 
@@ -326,16 +329,25 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
     }
   }
 
-  async function store() {
+  async function store(): Promise<boolean> {
     const priced = readPriceForm(price)
     if ('error' in priced) {
       priceField.fail('amount', priced.error)
-      return
+      return false
     }
     setBusy(true)
-    await onSubmit({ ...input, trade, priceDelta: priced.delta, ...deadline, decideBy: deadline.decideBy || undefined })
+    const stored = await onSubmit({ ...input, trade, priceDelta: priced.delta, ...deadline, decideBy: deadline.decideBy || undefined })
     setBusy(false)
+    return stored
   }
+
+  const complete = photosPending === 0 && input.item.trim() !== '' && input.spec.trim() !== ''
+  useUnsavedEdit({
+    dirty: differs(input, initial) || differs(price, toPriceForm(initial.priceDelta)) || Boolean(deadline.decideBy),
+    what: input.item.trim() || '選材',
+    save: async () => complete && !handling && (tradePicked || allLoaded(tradeNeeds)) && store(),
+    element: form,
+  })
 
   const items = openItems(input.location)
   const joined = prefill !== null && items.includes(input.item.trim())
@@ -406,7 +418,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
           <button type="button" className="button button--secondary" onClick={onCancel}>
             取消
           </button>
-          <button type="submit" className="button button--primary" disabled={handling || photosPending > 0 || !input.item.trim() || !input.spec.trim()} aria-busy={handling}>
+          <button type="submit" className="button button--primary" disabled={handling || !complete} aria-busy={handling}>
             {handling ? '處理中…' : submitLabel}
           </button>
         </div>
@@ -476,10 +488,12 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           tradeNeeds={tradeNeeds}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateSelection(selection.id, input))) {
+            const stored = await run(() => api.updateSelection(selection.id, input))
+            if (stored) {
               setEditing(false)
               onSaved('已儲存')
             }
+            return stored
           }}
         />
       </li>

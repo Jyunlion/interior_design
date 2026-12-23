@@ -19,7 +19,9 @@ import { scrollBehavior } from '../../lib/reveal.ts'
 import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
 import { orderableSelections } from '../../lib/selections.ts'
 import { lineShareUrl } from '../../lib/share.ts'
+import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
+import LineShareLink from '../LineShareLink.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
 import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
@@ -52,8 +54,8 @@ type FormProps = {
   caseId: number
   editing: Editing
   trades: Trades
-  onSave: (input: MaterialOrderInput) => Promise<void>
-  onDelete?: () => Promise<void>
+  onSave: (input: MaterialOrderInput) => Promise<boolean>
+  onDelete?: () => Promise<unknown>
   onCancel: () => void
 }
 
@@ -63,6 +65,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [picking, setPicking] = useState(false)
   const listId = useId()
+  const form = useRef<HTMLFormElement>(null)
   const selections = useOrderableSelections(caseId, editing.input.selectionId)
 
   function set<K extends keyof MaterialOrderInput>(key: K, value: MaterialOrderInput[K]) {
@@ -78,11 +81,18 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
     setInput((current) => ({ ...current, selectionId: selection.id, item: selectionOrderItem(selection), note: current.note || selection.location }))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
-    await onSave(input)
+    const saved = await onSave(input)
     setBusy(false)
+    return saved
+  }
+
+  useUnsavedEdit({ dirty: differs(input, editing.input), what: `下訂 ${input.item.trim()}`.trim(), save: async () => input.item.trim() !== '' && input.orderedOn !== '' && !busy && store(), element: form })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   async function remove() {
@@ -93,7 +103,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
 
   return (
     <>
-      <form className="material-order-form stack" onSubmit={handleSubmit}>
+      <form ref={form} className="material-order-form stack" onSubmit={handleSubmit}>
         {selections.length > 0 && (
           <label className="field">
             <span>{editing.id === null ? '從已確認選材帶入（選填）' : '對應的選材（選填，換了會改品項）'}</span>
@@ -253,9 +263,9 @@ function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[];
             <span>
               {vendor || '沒填廠商'} <span className="muted">{orders.length} 項</span>
             </span>
-            <a className="button button--line button--small" aria-label={`LINE 下訂：${vendor || '沒填廠商'}`} href={lineShareUrl(vendorOrderMessage(vendor, orders, address))} target="_blank" rel="noreferrer">
+            <LineShareLink className="button button--line button--small" label={`LINE 下訂：${vendor || '沒填廠商'}`} message={vendorOrderMessage(vendor, orders, address)}>
               LINE 下訂
-            </a>
+            </LineShareLink>
           </li>
         ))}
       </ul>
@@ -292,15 +302,17 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
 
   useEffect(load, [load, refresh])
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action()
       setEditing(null)
       setError('')
       load()
       onChanged()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 

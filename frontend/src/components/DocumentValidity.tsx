@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { errorMessage } from '../api/client.ts'
 import { expiryNeedsReminder, remindedOnText } from '../lib/clientReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, maxQuoteValidDaysAway } from '../lib/quoteValidity.ts'
 import { addDays } from '../lib/schedule.ts'
 import type { Needed } from '../lib/useLoaded.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import LineShareLink from './LineShareLink.tsx'
 
 type Props = {
@@ -24,20 +25,25 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, needs,
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState(validUntil || extendedValidUntil('', today))
   const [saving, setSaving] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const [extendedNow, setExtendedNow] = useState(false)
 
-  async function save(date: string) {
+  async function save(date: string): Promise<boolean> {
     setSaving(true)
     try {
       await onSave(date)
       setPicking(false)
       setExtendedNow(expired || extendedNow)
+      return true
     } catch (failure) {
       onError(errorMessage(failure))
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  useUnsavedEdit({ dirty: picking && picked !== '' && picked !== validUntil, what: `${name}的有效期限`, save: () => save(picked), element: panel })
 
   async function recordReminder() {
     try {
@@ -89,7 +95,7 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, needs,
       </div>
       {remind && document.lastRemindedAt && <p className="muted">{remindedOnText(document.lastRemindedAt, document.remindCount)}</p>}
       {picking && (
-        <div className="quote-validity__pick">
+        <div ref={panel} className="quote-validity__pick">
           <input
             className="input"
             type="date"

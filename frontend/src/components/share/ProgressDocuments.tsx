@@ -156,7 +156,7 @@ export function ClientDocumentDetail({ token, progress, opened, finishOn, calend
           onUpdated={() => undefined}
         />
       )}
-      {!quote && !order && <p className="empty">找不到這份文件，可能已被設計師撤回。</p>}
+      {!quote && !order && <p className="empty">找不到這份文件，可能已被設計師收回。</p>}
     </section>
   )
 }

@@ -29,10 +29,7 @@
 }
 
 .money-fold__title {
+  flex: 1;
   margin: 0;
   font-size: 0.9375rem;
-}
-
-.money-fold__count {
-  margin-left: auto;
 }

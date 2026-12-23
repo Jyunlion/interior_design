@@ -187,3 +187,14 @@
 .crew-price-choices__line .muted {
   flex-shrink: 0;
 }
+
+.crew-prices-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crew-prices-ask .button {
+  flex: none;
+}

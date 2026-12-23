@@ -127,9 +127,9 @@ describe('DesignAgreementPage', () => {
   it('takes a sent agreement back to a draft after asking', async () => {
     serve({ ...sent, id: 5 })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '撤回修改' }))
-    expect(screen.getByRole('alertdialog', { name: '撤回委託單' })).toHaveTextContent('業主手上的連結會失效')
-    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    fireEvent.click(await screen.findByRole('button', { name: '收回來改' }))
+    expect(screen.getByRole('alertdialog', { name: '收回委託單來改' })).toHaveTextContent('業主手上的連結會失效')
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
     expect(await screen.findByRole('button', { name: '傳給業主' })).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual(['/api/design-agreements/5/withdraw'])
   })

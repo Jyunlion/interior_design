@@ -1,7 +1,8 @@
-import { type FormEvent, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Cabinet, CabinetInput } from '../api/types.ts'
 import { cabinetPresetsFor } from '../lib/cabinetPresets.ts'
 import { blankCabinet, cabinetListed, cabinetsNotListed, cabinetTitle } from '../lib/cabinets.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import CabinetFields from './CabinetFields.tsx'
 import CabinetSpec from './CabinetSpec.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -16,6 +17,7 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const name = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
 
   function change(value: CabinetInput) {
     setDraft(value)
@@ -31,24 +33,27 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
     return saved
   }
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add(): Promise<boolean> {
     if (!draft.name.trim()) {
       setError('請寫櫃子名稱')
-      return
+      return false
     }
     if (cabinetListed(cabinets, draft)) {
       setError('這個空間已經有同名的櫃子，請換個名稱，例如「衣櫃 2」')
-      return
+      return false
     }
     setBusy(true)
-    if (await onAdd([draft])) {
+    const saved = await onAdd([draft])
+    if (saved) {
       setAdded(`已加入：${cabinetTitle(draft)}`)
       setDraft({ ...draft, name: '', widthCm: null, interior: '', note: '' })
       name.current?.focus()
     }
     setBusy(false)
+    return saved
   }
+
+  useUnsavedEdit({ dirty: draft.name.trim() !== '' || draft.widthCm !== null || draft.note.trim() !== '', what: `要加的${draft.name.trim() || '櫃子'}`, save: add, element: form })
 
   return (
     <section className="card stack" aria-label="加櫃子">
@@ -64,7 +69,15 @@ function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
         line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
         onAdd={addPresets}
       />
-      <form className="stack" aria-label="加一座" onSubmit={(event) => void add(event)}>
+      <form
+        ref={form}
+        className="stack"
+        aria-label="加一座"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void add()
+        }}
+      >
         <CabinetFields value={draft} nameRef={name} onChange={change} />
         <ErrorText message={error} />
         <button type="submit" className="button button--secondary" disabled={busy}>

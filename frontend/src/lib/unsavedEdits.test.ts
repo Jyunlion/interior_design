@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+
+const sources = import.meta.glob<string>(['../components/**/*.tsx', '../pages/**/*.tsx', '!../components/share/**', '!../**/*.test.*'], { query: '?raw', import: 'default', eager: true })
+
+const saves = /type="submit"|^\s*(?:儲存|存[^在到檔成放入]{1,4}|改成這天|訂這天|加入清單)\s*$/m
+
+const nothingHereIsSent: readonly string[] = [
+  'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx',
+  'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/TradeLinesEditor.tsx', 'components/UninvoicedPayments.tsx',
+  'components/case/CaseBeforeAfter.tsx', 'components/case/CaseCrewClaims.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',
+  'components/case/DepositsTab.tsx', 'components/case/DismissReportForm.tsx', 'components/case/DrawingReviewPanel.tsx', 'components/case/ExpensesTab.tsx', 'components/case/PaymentDeleteConfirm.tsx',
+  'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/LeadRow.tsx', 'components/leads/MeetingForm.tsx',
+  'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'pages/MaterialPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
+  'pages/StudioPage.tsx', 'pages/TodoTemplatesPage.tsx',
+]
+
+const formTakesThePlaceOfTheSendButton: readonly string[] = [
+  'components/case/CaseCrewIssues.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
+  'components/case/DocumentsTab.tsx', 'components/case/MeetingsTab.tsx', 'components/case/ScheduleTab.tsx', 'pages/StopNoticesPage.tsx',
+]
+
+const sendingSavesFirst: readonly string[] = ['pages/ChangeOrderPage.tsx', 'pages/QuotePage.tsx']
+
+const addsLinesOneByOne: readonly string[] = ['pages/MeetingAgendaPage.tsx']
+
+const plainLineLinks: readonly string[] = [
+  'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',
+  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseMaterialOrders.tsx', 'components/case/CaseRepairs.tsx', 'components/case/ClientAppointments.tsx',
+  'components/case/PaymentsTab.tsx', 'components/case/SiteLogsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/FirstMeetingLink.tsx', 'components/leads/LeadRow.tsx',
+  'pages/MaterialOrdersPage.tsx',
+]
+
+const filesWhere = (matches: (source: string) => boolean) =>
+  Object.entries(sources)
+    .filter(([, source]) => matches(source))
+    .map(([path]) => path.replace(/^\.\.\//, ''))
+    .sort()
+
+describe('typing that is not saved yet', () => {
+  it('is known to every send button: a form with its own save button calls useUnsavedEdit, or is listed here with the reason it cannot send an old version', () => {
+    const silent = filesWhere((source) => saves.test(source) && !source.includes('useUnsavedEdit('))
+    expect(silent).toEqual([...nothingHereIsSent, ...formTakesThePlaceOfTheSendButton, ...sendingSavesFirst, ...addsLinesOneByOne].sort())
+  })
+
+  it('is checked before LINE opens: new links use LineShareLink or ShareActions', () => {
+    expect(filesWhere((source) => source.includes('href={lineShareUrl('))).toEqual([...plainLineLinks].sort())
+  })
+})

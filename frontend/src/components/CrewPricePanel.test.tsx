@@ -33,10 +33,11 @@ const contacts = vi.spyOn(api, 'listCrewContacts')
 
 const onChange = vi.fn()
 
-function Page({ items, editable }: { items: DraftItem[]; editable: boolean }) {
+function Page({ items, editable, compact }: { items: DraftItem[]; editable: boolean; compact?: boolean }) {
   const [drafts, setDrafts] = useState(items)
+  const [asking, setAsking] = useState(false)
   onChange.mockImplementation(setDrafts)
-  return <CrewPricePanel caseId={7} drafts={drafts} editable={editable} onChange={onChange} />
+  return <CrewPricePanel caseId={7} drafts={drafts} editable={editable} compact={compact} asking={asking} onAskingChange={setAsking} onChange={onChange} />
 }
 
 function show(items = [draft], editable = true) {
@@ -48,6 +49,14 @@ describe('CrewPricePanel', () => {
     vi.clearAllMocks()
     contacts.mockResolvedValue([{ id: 1, name: '阿明', trades: ['水電工程'] }, { id: 2, name: '阿木', trades: ['木作'] }] as CrewContact[])
     markSeen.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false }), quote(2, '阿土', 400, { unseen: false })))
+  })
+
+  it('says how many items still lack a cost when it sits above them', async () => {
+    list.mockResolvedValue(prices())
+    render(<Page items={[draft, { ...draft, key: 'b', name: '迴路', unitCost: '' }]} editable compact />, { wrapper: MemoryRouter })
+    expect(await screen.findByText('1 項還不知道成本，先問師傅再報給業主')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '向師傅詢價' }))
+    expect(screen.getByRole('region', { name: '向師傅詢價' })).toBeInTheDocument()
   })
 
   it('sends only what a crew needs', async () => {

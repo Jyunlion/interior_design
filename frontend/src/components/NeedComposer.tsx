@@ -1,6 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import type { Need, NeedInput } from '../api/types.ts'
 import { alreadyListed, blankNeed } from '../lib/needs.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 
@@ -11,28 +12,40 @@ function NeedComposer({ needs, spaces, onAdd }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const text = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add(): Promise<boolean> {
     if (!draft.text.trim()) {
       setError('請先寫需求')
       text.current?.focus()
-      return
+      return false
     }
     if (alreadyListed(needs, draft)) {
       setError('這個空間已經有同樣的需求')
-      return
+      return false
     }
     setBusy(true)
-    if (await onAdd([draft])) {
+    const saved = await onAdd([draft])
+    if (saved) {
       setDraft({ ...blankNeed, space: draft.space })
       text.current?.focus()
     }
     setBusy(false)
+    return saved
   }
 
+  useUnsavedEdit({ dirty: draft.text.trim() !== '', what: `要加的需求 ${draft.text.trim()}`, save: add, element: form })
+
   return (
-    <form className="card stack" aria-label="加一項需求" onSubmit={(event) => void add(event)}>
+    <form
+      ref={form}
+      className="card stack"
+      aria-label="加一項需求"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void add()
+      }}
+    >
       <NeedFields
         value={draft}
         spaces={spaces}

@@ -85,8 +85,8 @@ test('a new client gets a price range at the first meeting, and the quote is com
 
   await test.step('withdrawing closes the client link', async () => {
     await page.goto(`/cases/${caseId}/estimate`)
-    await page.getByRole('button', { name: '撤回修改' }).click()
-    await page.getByRole('button', { name: '確定撤回' }).click()
+    await page.getByRole('button', { name: '收回來改' }).click()
+    await page.getByRole('button', { name: '確定收回' }).click()
     await expect(page.getByRole('button', { name: '傳給業主' })).toBeVisible()
     expect(clientFailures).toEqual([])
     await clientPage.reload()

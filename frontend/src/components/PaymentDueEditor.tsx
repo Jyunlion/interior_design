@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { todayInTaipei } from '../lib/format.ts'
 import { maxPaymentDueDaysAway, paymentDuePresets } from '../lib/paymentDue.ts'
 import { addDays } from '../lib/schedule.ts'
+import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import '../styles/payment-due.css'
 
 type Props = {
@@ -17,16 +18,21 @@ function PaymentDueEditor({ name, text, dueOn, note, onSave }: Props) {
   const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState(dueOn)
   const [saving, setSaving] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const latest = addDays(today, maxPaymentDueDaysAway)
   const valid = picked >= today && picked <= latest
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true)
-    if (await onSave(picked)) {
+    const saved = await onSave(picked)
+    if (saved) {
       setEditing(false)
     }
     setSaving(false)
+    return saved
   }
+
+  useUnsavedEdit({ dirty: editing && picked !== dueOn, what: `${name}的付款期限`, save: async () => valid && save(), element: panel })
 
   if (!editing) {
     return (
@@ -50,7 +56,7 @@ function PaymentDueEditor({ name, text, dueOn, note, onSave }: Props) {
     )
   }
   return (
-    <div className="payment-due stack" role="group" aria-label={`${name}付款期限`}>
+    <div ref={panel} className="payment-due stack" role="group" aria-label={`${name}付款期限`}>
       <div className="chip-row">
         {paymentDuePresets.map((days) => {
           const date = addDays(today, days)

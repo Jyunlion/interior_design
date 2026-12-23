@@ -17,9 +17,11 @@ import {
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
-import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
+import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { messageWithLink } from '../../lib/share.ts'
 import { isSizeOnly, itemSizesAnchor } from '../../lib/itemSizes.ts'
 import ErrorText from '../ErrorText.tsx'
+import LineShareLink from '../LineShareLink.tsx'
 import CaseItemSizes from './CaseItemSizes.tsx'
 import { sameTrade } from '../../lib/tradeKey.ts'
 
@@ -43,13 +45,14 @@ function statusNote(item: ClientItem): string {
   return `業主 ${formatShortDateTime(item.statusAt)} 回報${clientItemStatusLabels[item.status]}`
 }
 
-type FormProps = { editing: Editing; trades: Trades; onSave: (input: ClientItemInput) => Promise<void>; onDelete?: () => Promise<void>; onCancel: () => void }
+type FormProps = { editing: Editing; trades: Trades; onSave: (input: ClientItemInput) => Promise<boolean>; onDelete?: () => Promise<unknown>; onCancel: () => void }
 
 function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormProps) {
   const [input, setInput] = useState(editing.input)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const listId = useId()
+  const form = useRef<HTMLFormElement>(null)
   const tradeStart = trades.find((t) => sameTrade(t.trade, input.trade))
   const suggestion = tradeStart ? suggestedNeededBy(tradeStart.startsOn) : ''
 
@@ -57,11 +60,18 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
     setInput((current) => ({ ...current, [key]: value }))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
-    await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
+    const saved = await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
     setBusy(false)
+    return saved
+  }
+
+  useUnsavedEdit({ dirty: differs(input, editing.input), what: input.name.trim() || '自備品', save: async () => input.name.trim() !== '' && !busy && store(), element: form })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   async function remove() {
@@ -71,7 +81,7 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
   }
 
   return (
-    <form className="client-item-form stack" onSubmit={handleSubmit}>
+    <form ref={form} className="client-item-form stack" onSubmit={handleSubmit}>
       <label className="field">
         <span>品名</span>
         <input className="input" value={input.name} maxLength={100} required placeholder="例：嵌燈、冰箱、馬桶" onChange={(e) => set('name', e.target.value)} />
@@ -196,15 +206,17 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
 
   useEffect(load, [load])
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action()
       setEditing(null)
       setError('')
       load()
       onChanged()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
@@ -274,14 +286,9 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
               <p key={line}>{line}</p>
             ))}
             {data.progressToken ? (
-              <a
-                className="button button--line button--small"
-                href={lineShareUrl(messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken))}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <LineShareLink className="button button--line button--small" message={messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken)}>
                 LINE 提醒業主
-              </a>
+              </LineShareLink>
             ) : (
               <button type="button" className="button button--secondary button--small" onClick={() => void ensureProgressLink()}>
                 產生進度連結以提醒業主

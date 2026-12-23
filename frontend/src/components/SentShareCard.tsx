@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { copyText, messageWithLink, shareUrl } from '../lib/share.ts'
+import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
 import type { Needed } from '../lib/useLoaded.ts'
 import LineShareLink from './LineShareLink.tsx'
 import StatusBadge from './StatusBadge.tsx'
@@ -15,9 +16,12 @@ type Props = {
 function SentShareCard({ token, message, needs, opened, statusLabel }: Props) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const url = shareUrl(token)
+  const nothingUnsaved = useNothingUnsaved()
 
   async function handleCopy() {
-    setCopied(await copyText(url))
+    if (nothingUnsaved()) {
+      setCopied(await copyText(url))
+    }
   }
 
   return (

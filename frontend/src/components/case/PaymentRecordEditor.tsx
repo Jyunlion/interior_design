@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { MilestonePayment, PaymentMethod, PaymentMilestone } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { useReceiptNoInput } from '../../lib/receiptNo.ts'
+import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentDeleteConfirm from './PaymentDeleteConfirm.tsx'
 
@@ -20,32 +21,38 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   const receiptNo = useReceiptNoInput(payment.receiptNo)
   const [invoiceNotNeeded, setInvoiceNotNeeded] = useState(payment.invoiceNotNeeded ?? false)
   const [saving, setSaving] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const [deleting, setDeleting] = useState(false)
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const last5 = method === 'transfer' ? accountLast5 : ''
     if (last5 !== '' && last5.length !== 5) {
       onError('帳號末五碼要填 5 個數字，或留空')
-      return
+      return false
     }
     setSaving(true)
     try {
       const saved = await api.updatePaymentRecord(payment.id, { method, accountLast5: last5, receiptNo: receiptNo.normalized, invoiceNotNeeded })
       onError('')
       onSaved(saved)
+      return true
     } catch (failure) {
       onError(errorMessage(failure))
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  const changed = method !== (payment.method ?? '') || accountLast5 !== (payment.accountLast5 ?? '') || receiptNo.normalized !== payment.receiptNo || invoiceNotNeeded !== (payment.invoiceNotNeeded ?? false)
+  useUnsavedEdit({ dirty: !deleting && changed, what: `${formatDate(payment.paidOn)} 這筆收款`, save, element: panel })
 
   if (deleting) {
     return <PaymentDeleteConfirm milestone={milestone} payment={payment} onDeleted={onSaved} onCancel={() => setDeleting(false)} onError={onError} />
   }
 
   return (
-    <div className="stack payment-record-editor" role="group" aria-label="修改收款紀錄">
+    <div ref={panel} className="stack payment-record-editor" role="group" aria-label="修改收款紀錄">
       <p className="hint">
         {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}。金額與收款日已在給業主的收據上，不能改。
       </p>
