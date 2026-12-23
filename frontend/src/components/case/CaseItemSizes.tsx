@@ -1,0 +1,239 @@
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { errorMessage, itemSizesApi, photoUrl } from '../../api/client.ts'
+import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
+import { askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
+import ErrorText from '../ErrorText.tsx'
+import ItemSizeFields from '../ItemSizeFields.tsx'
+import ShareActions from '../ShareActions.tsx'
+import { useSizeDraft } from '../useSizeDraft.ts'
+import '../../styles/item-sizes.css'
+
+type Run = (change: () => Promise<unknown>) => Promise<boolean>
+
+function AskPicker({ asked, onAsk, onCancel }: { asked: string[]; onAsk: (names: string[]) => Promise<boolean>; onCancel: () => void }) {
+  const [picked, setPicked] = useState<string[]>([])
+  const [other, setOther] = useState('')
+  const [busy, setBusy] = useState(false)
+  const choices = sizePresets.map(({ name }) => name).filter((name) => !asked.includes(name))
+  const names = [...picked, ...other.split(/[、,，\n]/).map((name) => name.trim()).filter(Boolean)]
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onAsk(names)
+    setBusy(false)
+  }
+
+  return (
+    <form className="client-item-form stack" aria-label="挑要問的家電家具" onSubmit={handleSubmit}>
+      <div className="size-picks">
+        {choices.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={`chip-link${picked.includes(name) ? ' chip-link--active' : ''}`}
+            aria-pressed={picked.includes(name)}
+            onClick={() => setPicked((current) => (current.includes(name) ? current.filter((one) => one !== name) : [...current, name]))}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>其他（用頓號分開）</span>
+        <input className="input" value={other} maxLength={100} placeholder="例：飲水機、床（次臥）" onChange={(e) => setOther(e.target.value)} />
+      </label>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || names.length === 0}>
+          {names.length > 0 ? `加入 ${names.length} 項` : '加入'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type PanelProps = { item: ClientItem; run: Run; onMarkUsed: (used: boolean) => void; onDone: () => void; details?: ReactNode; onDetails?: () => void }
+
+function SizePanel({ item, run, onMarkUsed, onDone, details, onDetails }: PanelProps) {
+  const { size } = item
+  const form = useSizeDraft(item.name, size)
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const spec = form.finish()
+    if (!spec) {
+      return
+    }
+    setBusy(true)
+    if (await run(() => itemSizesApi.save(item.id, { ...spec, seen: size.revision }))) {
+      onDone()
+    }
+    setBusy(false)
+  }
+
+  if (details) {
+    return <div className="size-panel">{details}</div>
+  }
+  return (
+    <form className="stack size-panel" onSubmit={handleSubmit}>
+      {size.photoIds.map((id) => (
+        <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+          看業主拍的標籤
+        </a>
+      ))}
+      <ItemSizeFields name={item.name} form={form} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onDone}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          儲存
+        </button>
+      </div>
+      <div className="size-panel__more">
+        {size.used && !size.changed && (
+          <button type="button" className="button button--quiet button--small" onClick={() => onMarkUsed(false)}>
+            改回還沒用在圖上
+          </button>
+        )}
+        {onDetails && (
+          <button type="button" className="button button--quiet button--small" onClick={onDetails}>
+            改名稱、送達日或刪除
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function ChangedNotice({ item, used, onAccept }: { item: ClientItem; used: ClientItemSpec; onAccept: () => void }) {
+  return (
+    <div className="notice notice--warning size-question">
+      <p>圖上用的是 {specText(used)}，業主改了。</p>
+      <button type="button" className="button button--secondary button--small" aria-label={`圖已照新的改：${item.name}`} disabled={item.size.widthMm * item.size.depthMm * item.size.heightMm === 0} onClick={onAccept}>
+        圖已照新的改
+      </button>
+    </div>
+  )
+}
+
+type Props = {
+  caseData: Case
+  items: ClientItem[]
+  progressToken: string
+  onProgressLink: () => Promise<boolean>
+  onChanged: () => void
+  onDetails: (item: ClientItem) => void
+  detailsOf: (item: ClientItem) => ReactNode
+}
+
+function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChanged, onDetails, detailsOf }: Props) {
+  const [picking, setPicking] = useState(false)
+  const [openId, setOpenId] = useState(0)
+  const [sharing, setSharing] = useState(false)
+  const [error, setError] = useState('')
+  const asked = askedItems(items).sort((a, b) => a.id - b.id)
+  const missing = missingSizes(asked)
+  const ready = asked.filter((item) => item.size.gaps.length === 0 && !item.size.used)
+
+  const run: Run = async (change) => {
+    try {
+      await change()
+      setError('')
+      onChanged()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      onChanged()
+      return false
+    }
+  }
+
+  const markUsed = (marked: ClientItem[], used: boolean) =>
+    run(() => itemSizesApi.markUsed(caseData.id, { items: marked.map(({ id, size }) => ({ id, seen: size.revision })), used }))
+
+  return (
+    <section id={itemSizesAnchor} className="stack" aria-labelledby="item-sizes-heading">
+      <div className="row">
+        <h2 id="item-sizes-heading" className="section-title">
+          家電家具尺寸{asked.length > 0 && <span className="muted size-count"> {missing.length > 0 ? `${asked.length} 項，還缺 ${missing.length} 項` : `${asked.length} 項都有了`}</span>}
+        </h2>
+        {!picking && (
+          <button type="button" className="button button--quiet button--small" onClick={() => setPicking(true)}>
+            ＋ 挑要問的
+          </button>
+        )}
+      </div>
+      {asked.length === 0 && !picking && <p className="hint">冰箱、洗衣機、床等會影響櫃子和插座的尺寸，挑好後業主在進度連結填。</p>}
+      {picking && (
+        <AskPicker
+          asked={asked.map(({ name }) => name)}
+          onCancel={() => setPicking(false)}
+          onAsk={async (names) => {
+            const added = await run(() => itemSizesApi.ask(caseData.id, names))
+            setPicking(!added)
+            return added
+          }}
+        />
+      )}
+      {asked.length > 0 && (
+        <ul className="group">
+          {asked.map((item) => {
+            const { size } = item
+            const open = openId === item.id
+            return (
+              <li key={item.id}>
+                <button type="button" className="size-line" aria-expanded={open} onClick={() => setOpenId(open ? 0 : item.id)}>
+                  <strong>{item.name}</strong>
+                  <span className="size-line__facts">
+                    {specText(size) && <span>{specText(size)}</span>}
+                    {size.gaps.length > 0 && <span className="text-warning">{gapsText(size.gaps, size)}</span>}
+                    {size.used && !size.changed && <span className="muted">✓ 已用在圖上</span>}
+                  </span>
+                </button>
+                {size.changed && size.used && <ChangedNotice item={item} used={size.used} onAccept={() => void markUsed([item], true)} />}
+                {open && (
+                  <SizePanel
+                    item={item}
+                    run={run}
+                    onMarkUsed={(used) => void markUsed([item], used)}
+                    onDone={() => setOpenId(0)}
+                    details={detailsOf(item)}
+                    onDetails={isSizeOnly(item) ? () => onDetails(item) : undefined}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <ErrorText message={error} />
+      {ready.length > 0 && (
+        <button type="button" className="button button--secondary" onClick={() => void markUsed(ready, true)}>
+          標記 {ready.length} 項已用在圖上
+        </button>
+      )}
+      {missing.length > 0 &&
+        (sharing && progressToken ? (
+          <ShareActions
+            reveal
+            token={progressToken}
+            title={`請業主填 ${missing.length} 項尺寸`}
+            message={sizesAskMessage(caseData, missing)}
+            onShared={() => void run(() => itemSizesApi.recordAsked(caseData.id))}
+            onClose={() => setSharing(false)}
+          />
+        ) : (
+          <button type="button" className="button button--primary" onClick={() => void (progressToken ? Promise.resolve(true) : onProgressLink()).then(setSharing)}>
+            請業主填還缺的 {missing.length} 項
+          </button>
+        ))}
+    </section>
+  )
+}
+
+export default CaseItemSizes

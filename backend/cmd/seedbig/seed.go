@@ -340,6 +340,12 @@ var seedStatements = []string{
 	        CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'delivered' ELSE 'pending' END, CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'client' ELSE '' END, c.created_at, c.created_at
 	 FROM cases c CROSS JOIN generate_series(1, 4) i`,
 
+	`INSERT INTO client_supplied_items (case_id, name, needs_size, size_asked_at, size_plan, brand_model, width_mm, depth_mm, height_mm, voltage, size_by, created_at, updated_at)
+	 SELECT c.id, (ARRAY['冰箱','洗衣機','電視','床'])[i], TRUE, c.created_at, CASE WHEN i <= 2 THEN 'keep' ELSE '' END, CASE WHEN i = 1 THEN '國際牌 NR-D611' ELSE '' END,
+	        CASE WHEN i <= 2 THEN 685 ELSE 0 END, CASE WHEN i <= 2 THEN 700 ELSE 0 END, CASE WHEN i = 1 THEN 1800 ELSE 0 END, CASE WHEN i = 1 THEN '110' ELSE '' END,
+	        CASE WHEN i <= 2 THEN 'client' ELSE '' END, c.created_at, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 4) i`,
+
 	`INSERT INTO meeting_notes (case_id, held_on, title, attendees, body, status, created_at, sent_at, confirmed_at, confirmed_by)
 	 SELECT c.id, c.start_on, '討論 ' || i, c.client_name, repeat('水電插座位置與數量確認。', 20),
 	        CASE WHEN c.archived_at IS NOT NULL OR i < 4 THEN 'confirmed' ELSE 'sent' END, c.created_at, c.created_at,

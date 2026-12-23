@@ -99,6 +99,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.NeedsToReview = 0
 	export.Case.Summary.OutletsToReview = 0
 	export.Case.Summary.OutletRemindsDue = 0
+	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.DesignStepsDue = nil
 	export.Case.Summary.DepositsMissingRefundDate = 0
 	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})

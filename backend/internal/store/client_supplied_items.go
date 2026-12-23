@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -34,6 +35,8 @@ type ClientItemInput struct {
 	NeededBy string           `json:"neededBy"`
 	Trade    string           `json:"trade"`
 	Status   ClientItemStatus `json:"status"`
+
+	NeedsSize bool `json:"needsSize"`
 }
 
 type ClientItemStatusInput struct {
@@ -52,6 +55,10 @@ type ClientItem struct {
 	StatusBy  string           `json:"statusBy"`
 	StatusAt  *time.Time       `json:"statusAt"`
 	CreatedAt time.Time        `json:"createdAt"`
+
+	NeedsSize   bool           `json:"needsSize"`
+	SizeAskedAt *time.Time     `json:"-"`
+	Size        ClientItemSize `json:"size"`
 }
 
 func (status ClientItemStatus) valid() bool {
@@ -107,26 +114,44 @@ func (input ClientItemInput) normalized() (ClientItemInput, error) {
 	return input, nil
 }
 
-const clientItemColumns = `id, case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at`
+const clientItemColumns = `id, case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at,
+	needs_size, size_asked_at, size_plan, brand_model, width_mm, depth_mm, height_mm, voltage, size_revision, size_by, size_at, size_used, size_changed,
+	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_item_id = client_supplied_items.id), '')`
 
 const clientItemOrder = ` ORDER BY CASE WHEN status = 'delivered' THEN 1 ELSE 0 END, CASE WHEN needed_by = '' THEN 1 ELSE 0 END, needed_by, id`
 
 func scanClientItem(row rowScanner) (ClientItem, error) {
 	var item ClientItem
-	var statusAt sql.NullString
-	var createdAt string
+	var statusAt, askedAt, sizeAt, used sql.NullString
+	var createdAt, photoIDs string
+	size := &item.Size
 	if err := row.Scan(&item.ID, &item.CaseID, &item.Name, &item.Quantity, &item.SpecNote, &item.NeededBy, &item.Trade,
-		&item.Status, &item.StatusBy, &statusAt, &createdAt); err != nil {
+		&item.Status, &item.StatusBy, &statusAt, &createdAt,
+		&item.NeedsSize, &askedAt, &size.Plan, &size.BrandModel, &size.WidthMm, &size.DepthMm, &size.HeightMm, &size.Voltage, &size.Revision, &size.By, &sizeAt, &used, &size.Changed, &photoIDs); err != nil {
 		return ClientItem{}, err
 	}
 	item.StatusAt = parseTime(statusAt)
 	item.CreatedAt = mustParseTime(createdAt)
+	item.SizeAskedAt = parseTime(askedAt)
+	size.At = parseTime(sizeAt)
+	size.PhotoIDs = nonNilIDs(parseIDList(photoIDs))
+	if used.Valid {
+		size.Used = &ClientItemSpec{}
+		if err := json.Unmarshal([]byte(used.String), size.Used); err != nil {
+			return ClientItem{}, fmt.Errorf("decode used client item size: %w", err)
+		}
+	}
+	item.noteSizeGaps()
 	return item, nil
 }
 
 func (s *Store) queryClientItems(ctx context.Context, where string, args ...any) ([]ClientItem, error) {
+	return queryClientItemsIn(ctx, s.db, where, args...)
+}
+
+func queryClientItemsIn(ctx context.Context, q queryer, where string, args ...any) ([]ClientItem, error) {
 	items := []ClientItem{}
-	err := eachRow(ctx, s.db, "client items", `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE `+where+clientItemOrder, args,
+	err := eachRow(ctx, q, "client items", `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE `+where+clientItemOrder, args,
 		func(row rowScanner) error {
 			item, err := scanClientItem(row)
 			if err == nil {
@@ -154,8 +179,8 @@ func (s *Store) listClientItems(ctx context.Context, scope caseScope) (byCase[Cl
 	return groupByCase(items, func(item ClientItem) int64 { return item.CaseID }), err
 }
 
-func (s *Store) OpenDatedClientItems(ctx context.Context, caseIDs []int64) ([]ClientItem, error) {
-	return s.queryClientItems(ctx, `case_id = ANY(?) AND status <> 'delivered' AND needed_by <> ''`, caseIDs)
+func (s *Store) OpenClientItems(ctx context.Context, caseIDs []int64) ([]ClientItem, error) {
+	return s.queryClientItems(ctx, `case_id = ANY(?) AND ((status <> 'delivered' AND needed_by <> '') OR needs_size)`, caseIDs)
 }
 
 func (s *Store) getClientItem(ctx context.Context, id int64) (ClientItem, error) {
@@ -179,9 +204,9 @@ func (s *Store) CreateClientItem(ctx context.Context, caseID int64, input Client
 		now := s.timestamp()
 		statusBy, statusAt := statusStamp(input.Status, now)
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO client_supplied_items (case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, input.Status, statusBy, statusAt, now, now).Scan(&id); err != nil {
+			`INSERT INTO client_supplied_items (case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at, updated_at, needs_size, size_asked_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, input.Status, statusBy, statusAt, now, now, input.NeedsSize, askedStamp(input.NeedsSize, now)).Scan(&id); err != nil {
 			return fmt.Errorf("insert client item: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -190,6 +215,10 @@ func (s *Store) CreateClientItem(ctx context.Context, caseID int64, input Client
 		return ClientItem{}, err
 	}
 	return s.getClientItem(ctx, id)
+}
+
+func askedStamp(asked bool, now string) sql.NullString {
+	return sql.NullString{String: now, Valid: asked}
 }
 
 func statusStamp(status ClientItemStatus, now string) (string, any) {
@@ -211,8 +240,9 @@ func (s *Store) UpdateClientItem(ctx context.Context, id int64, input ClientItem
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE client_supplied_items SET name = ?, quantity = ?, spec_note = ?, needed_by = ?, trade = ?, updated_at = ? WHERE id = ?`,
-			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, id); err != nil {
+			`UPDATE client_supplied_items SET name = ?, quantity = ?, spec_note = ?, needed_by = ?, trade = ?, updated_at = ?,
+			   size_asked_at = CASE WHEN NOT CAST(? AS BOOLEAN) THEN NULL WHEN needs_size THEN size_asked_at ELSE ? END, needs_size = ? WHERE id = ?`,
+			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, input.NeedsSize, now, input.NeedsSize, id); err != nil {
 			return fmt.Errorf("update client item: %w", err)
 		}
 		if input.Status != current.Status {
@@ -236,6 +266,9 @@ func (s *Store) DeleteClientItem(ctx context.Context, id int64) error {
 		return err
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE photos SET client_item_id = NULL WHERE client_item_id = ?`, id); err != nil {
+			return fmt.Errorf("detach client item photos: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM client_supplied_items WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete client item: %w", err)
 		}

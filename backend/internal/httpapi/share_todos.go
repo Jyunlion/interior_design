@@ -30,6 +30,7 @@ const (
 	todoDesignAgreement clientTodoKind = "design_agreement"
 	todoNeeds           clientTodoKind = "needs"
 	todoOutlets         clientTodoKind = "outlets"
+	todoItemSizes       clientTodoKind = "item_sizes"
 )
 
 type clientTodo struct {
@@ -94,6 +95,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
 	sources.NeedsShare, sources.OutletsShare = shares.NeedsShare, shares.OutletsShare
+	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
 		return nil
 	}
@@ -160,6 +162,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	if sources.Case.AcceptedAt != nil {
 		return todos
 	}
+	todos = append(todos, itemSizesTodo(sources)...)
 	return append(todos, clientItemTodos(today, sources.ClientItems)...)
 }
 
@@ -308,7 +311,7 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 		readByID(&sources.Quotes, caseID, a.store.ListQuotes),
 		readByID(&sources.ClientTasks, caseID, a.store.ListOpenClientTodos),
 		readInto(&sources.ClientItems, func(ctx context.Context) ([]store.ClientItem, error) {
-			return a.store.OpenDatedClientItems(ctx, []int64{caseID})
+			return a.store.OpenClientItems(ctx, []int64{caseID})
 		}),
 	}, a.clientTodoReads(caseID, &sources)...)
 	if err := a.store.Together(ctx, reads...); err != nil {

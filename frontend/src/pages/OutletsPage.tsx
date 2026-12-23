@@ -6,6 +6,7 @@ import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx
 import OutletComposer from '../components/OutletComposer.tsx'
 import OutletCopy from '../components/OutletCopy.tsx'
 import OutletCrewNews from '../components/OutletCrewNews.tsx'
+import OutletItemSizes from '../components/OutletItemSizes.tsx'
 import OutletQuoteCard from '../components/OutletQuoteCard.tsx'
 import OutletRow from '../components/OutletRow.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
@@ -37,6 +38,7 @@ function OutletsPage() {
       reminder={outletsReminderMessage}
       imports={(list, run) => (
         <>
+          <OutletItemSizes caseId={caseId} />
           <OutletQuoteCard caseId={caseId} outlets={list.outlets} />
           <OutletCopy caseId={caseId} outlets={list.outlets} onAdd={add(run)} />
         </>

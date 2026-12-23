@@ -70,7 +70,8 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
   )
 }
 
-function ClientSuppliedItems({ token, items, accepted = false, onUpdated }: Props) {
+function ClientSuppliedItems({ token, items: all, accepted = false, onUpdated }: Props) {
+  const items = all.filter((item) => !item.sizeOnly)
   if (items.length === 0) {
     return null
   }

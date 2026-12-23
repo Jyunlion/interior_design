@@ -174,8 +174,8 @@ import { crewLaborDayInput, crewLaborReportInput } from './inputs.ts'
 import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders, TodoAckInput } from './types.ts'
 import type { CrewLaborDayInput, CrewLaborReportInput } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
-import { clientItemInput, clientItemStatusInput } from './inputs.ts'
-import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
+import { clientItemInput, clientItemsAskInput, clientItemSizeInput, clientItemSizeReplyInput, clientItemSizesUsedInput, clientItemStatusInput } from './inputs.ts'
+import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemSizeInput, ClientItemSizeReplyInput, ClientItemSizesUsedInput, ClientItemStatus } from './types.ts'
 import { materialOrderInput } from './inputs.ts'
 import { selectionCrewSuppliedInput, selectionDecideByInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
 import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
@@ -1005,6 +1005,15 @@ export const needsApi = {
   markReviewed: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reviewed`),
   recordReminder: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reminded`),
   confirm: (token: string, input: ConfirmNeedsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/needs-confirm`, confirmNeedsInput(input)),
+}
+
+export const itemSizesApi = {
+  ask: (caseId: number, names: string[]) => request<ClientItem[]>('POST', `/cases/${caseId}/client-items/ask-sizes`, clientItemsAskInput({ names })),
+  recordAsked: (caseId: number) => request<{ lastRemindedAt: string | null; remindCount: number }>('POST', `/cases/${caseId}/client-items/sizes-asked`),
+  markUsed: (caseId: number, input: ClientItemSizesUsedInput) => request<ClientItem[]>('POST', `/cases/${caseId}/client-items/sizes-used`, clientItemSizesUsedInput(input)),
+  save: (id: number, input: ClientItemSizeInput) => request<ClientItem>('PUT', `/client-items/${id}/size`, clientItemSizeInput(input)),
+  reply: (token: string, id: number, input: ClientItemSizeReplyInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/size`, clientItemSizeReplyInput(input)),
 }
 
 export const outletsApi = {

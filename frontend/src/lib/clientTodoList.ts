@@ -101,6 +101,8 @@ export function clientTodoSubject(todo: ClientTodo): string {
       return '有空時給我們評分與幾句話'
     case 'handover':
       return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
+    case 'item_sizes':
+      return `還有 ${todo.count ?? 0} 項沒填好`
     default:
       return todo.label ?? todo.title
   }
@@ -120,7 +122,7 @@ export function clientTodoDeadline(todo: ClientTodo): string {
 
 export type NextStep = { title: string; detail: string; token?: string }
 
-const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'feedback'])
+const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'item_sizes', 'feedback'])
 
 function stepFor(entry: ClientTodoEntry): NextStep {
   if (entry.type === 'design_dates') {
