@@ -37,7 +37,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   await expect(page.getByRole('region', { name: '待辦' }).getByRole('checkbox', { name: /矽利康/ })).toHaveCount(10)
 
   await alerts.getByRole('link', { name: /^進場前還缺東西/ }).click()
-  await expect(page.locator('[id^="schedule-"]').filter({ hasText: '阿土' })).toBeInViewport()
+  await expect(page.locator('li[id^="schedule-"]').filter({ hasText: '阿土' })).toBeInViewport()
   expect(failures).toEqual([])
 })
 

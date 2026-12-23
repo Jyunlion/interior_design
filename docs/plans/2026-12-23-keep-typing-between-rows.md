@@ -3,7 +3,7 @@
 - 日期：2026-12-23
 - 狀態：完成
 - 需求：#516；接 #505（慢網路，[#575](https://github.com/Jyunlion/interior_design/pull/575)）與 [home-today-first](2026-12-23-home-today-first.md)（#511）的已知缺口
-- PR：（建立後補上）
+- PR：[#584](https://github.com/Jyunlion/interior_design/pull/584)
 
 ## 目標
 
