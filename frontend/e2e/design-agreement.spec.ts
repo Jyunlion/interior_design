@@ -90,7 +90,7 @@ test('client signs the design agreement, installments become design fees once, a
     await page.getByRole('button', { name: '刪除', exact: true }).last().click()
     await page.getByRole('button', { name: '確定刪除' }).click()
     await expect(page.getByRole('button', { name: '刪除', exact: true })).toHaveCount(1)
-    expect(await fees()).toHaveLength(4)
+    await expect.poll(fees).toHaveLength(4)
   })
 
   await test.step('site search finds the agreement', async () => {

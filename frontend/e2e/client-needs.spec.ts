@@ -17,6 +17,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
   })
   await page.goto('/intakes')
   await leadRow(page, name).getByRole('link', { name: `建案抓概算：${name}` }).click()
+  await expect(page.getByLabel('案件名稱')).toHaveValue(name)
   await page.getByRole('button', { name: '建立案件' }).click()
   await expect(page.getByRole('heading', { name: '概算（第 1 版）' })).toBeVisible()
   const caseId = Number(/cases\/(\d+)/.exec(page.url())?.[1])
