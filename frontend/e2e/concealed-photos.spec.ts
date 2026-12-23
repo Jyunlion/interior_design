@@ -8,7 +8,7 @@ const photo = {
   buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
 }
 
-test('waterproofing is photographed item by item before the tiles cover it, and is found again later', async ({ page, browser }) => {
+test('waterproofing is photographed item by item before the tiles cover it, and is found again later', { tag: '@iphone' }, async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const failures = failedApiCalls(page)
   await logIn(page)

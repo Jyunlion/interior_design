@@ -1,12 +1,13 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { uniqueSuffix } from './journey.ts'
 
 test('snooze options sit on their own line and keep the row title wide at 360', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
+  const caseName = `E2E 長名稱的王宅整層翻新 ${uniqueSuffix()}`
   const created = await (await (async () => {
     await logIn(page)
-    return page.request.post('/api/cases', { data: { name: `E2E 長名稱的王宅整層翻新 ${uniqueSuffix()}`, clientName: '王先生' } })
+    return page.request.post('/api/cases', { data: { name: caseName, clientName: '王先生' } })
   })()).json()
   await page.route('**/api/cases', async (route) => {
     if (route.request().method() !== 'GET') {
@@ -14,11 +15,11 @@ test('snooze options sit on their own line and keep the row title wide at 360', 
     }
     const response = await route.fetch()
     const cases = (await response.json()) as { id: number; summary: Record<string, unknown> }[]
-    const patched = cases.map((c) => (c.id === created.id ? { ...c, summary: { ...c.summary, billingReady: 2 } } : c))
+    const patched = cases.filter((c) => c.id === created.id).map((c) => ({ ...c, summary: { ...c.summary, billingReady: 2 } }))
     return route.fulfill({ response, json: patched })
   })
-  await page.goto('/')
-  const row = page.getByRole('listitem').filter({ hasText: '可以請款' }).first()
+  await openHome(page)
+  const row = page.getByRole('listitem').filter({ hasText: '可以請款' }).filter({ hasText: caseName }).filter({ hasNot: page.getByRole('listitem') })
   await expect(row).toBeVisible()
   const before = await row.getByRole('link').boundingBox()
   await row.getByRole('button', { name: /稍後再提醒/ }).click()

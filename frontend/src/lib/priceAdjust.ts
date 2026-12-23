@@ -3,9 +3,12 @@ import { parseMoney, parseWholeNumber } from './format.ts'
 
 export type PriceAdjustMode = 'percent' | 'amount'
 
+export type PriceAdjustDirection = 'up' | 'down'
+
 export type PriceAdjustSettings = {
   trades: string[]
   mode: PriceAdjustMode
+  direction: PriceAdjustDirection
   value: string
   includeCost: boolean
 }
@@ -27,7 +30,7 @@ export const MAX_PERCENT = 100
 export const MAX_AMOUNT = 1_000_000
 const TEN_DOLLAR_ROUNDING_FROM = 1000
 
-export const defaultPriceAdjustSettings: PriceAdjustSettings = { trades: [], mode: 'percent', value: '', includeCost: false }
+export const defaultPriceAdjustSettings: PriceAdjustSettings = { trades: [], mode: 'percent', direction: 'up', value: '', includeCost: false }
 
 function roundDiv(numerator: number, denominator: number): number {
   return Math.floor((numerator + denominator / 2) / denominator)
@@ -48,18 +51,27 @@ export function adjustPrice(price: number, rule: PriceAdjustRule): { price: numb
   return { price: roundDiv(scaled, 100), clamped: false }
 }
 
+export function typedAdjustment(text: string): Partial<Pick<PriceAdjustSettings, 'direction'>> & Pick<PriceAdjustSettings, 'value'> {
+  const sign = /^\s*([-－+＋])/.exec(text)
+  if (!sign) {
+    return { value: text }
+  }
+  return { direction: /[-－]/.test(sign[1]) ? 'down' : 'up', value: text.slice(sign[0].length) }
+}
+
 export function parseRule(settings: PriceAdjustSettings): { rule: PriceAdjustRule | null; problem: string } {
   const text = settings.value.trim().replace(/^[+＋]/, '').replace(/[%％]$/, '')
   if (!text) {
     return { rule: null, problem: '' }
   }
-  const value = settings.mode === 'percent' ? parseWholeNumber(text) : parseMoney(text)
+  const typed = settings.mode === 'percent' ? parseWholeNumber(text) : parseMoney(text)
+  const value = typed !== null && settings.direction === 'down' ? -Math.abs(typed) : typed
   if (settings.mode === 'percent') {
     if (value === null || value < MIN_PERCENT || value > MAX_PERCENT) {
-      return { rule: null, problem: `百分比請填 ${MIN_PERCENT} 到 +${MAX_PERCENT} 之間的整數` }
+      return { rule: null, problem: `百分比請填整數，調高最多 ${MAX_PERCENT}%，調低最多 ${-MIN_PERCENT}%` }
     }
   } else if (value === null || Math.abs(value) > MAX_AMOUNT) {
-    return { rule: null, problem: '金額請填正負 100 萬元以內的整數，調降填負數' }
+    return { rule: null, problem: '金額請填 100 萬元以內的整數' }
   }
   if (value === 0) {
     return { rule: null, problem: '' }
