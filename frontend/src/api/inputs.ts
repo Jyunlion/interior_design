@@ -228,7 +228,7 @@ const confirmNeedsFields = only<ConfirmNeedsInput>({ name: true, seen: true, not
 export const confirmNeedsInput = (input: ConfirmNeedsInput) =>
   confirmNeedsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
 
-import type { ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
+import type { CabinetAdditionInput, CabinetInput, CabinetsInput, ConfirmCabinetsInput, ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
 export const outletInput = only<OutletInput>({ space: true, kind: true, quantity: true, heightCm: true, purpose: true, note: true })
 const outletsFields = only<OutletsInput>({ outlets: true })
 export const outletsInput = (input: OutletsInput) => outletsFields({ outlets: input.outlets.map(outletInput) })
@@ -237,3 +237,11 @@ const outletAdditionInput = only<OutletAdditionInput>({ space: true, purpose: tr
 const confirmOutletsFields = only<ConfirmOutletsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmOutletsInput = (input: ConfirmOutletsInput) =>
   confirmOutletsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(outletAdditionInput) })
+
+export const cabinetInput = only<CabinetInput>({ space: true, name: true, kind: true, form: true, widthCm: true, depthCm: true, heightCm: true, toCeiling: true, door: true, board: true, hardware: true, interior: true, note: true })
+const cabinetsFields = only<CabinetsInput>({ cabinets: true })
+export const cabinetsInput = (input: CabinetsInput) => cabinetsFields({ cabinets: input.cabinets.map(cabinetInput) })
+const cabinetAdditionInput = only<CabinetAdditionInput>({ space: true, name: true })
+const confirmCabinetsFields = only<ConfirmCabinetsInput>({ name: true, seen: true, notes: true, added: true })
+export const confirmCabinetsInput = (input: ConfirmCabinetsInput) =>
+  confirmCabinetsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(cabinetAdditionInput) })

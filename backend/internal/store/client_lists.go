@@ -18,6 +18,7 @@ const (
 	maxListConfirmations = 100
 	maxListSpaceRunes    = 20
 	maxListNoteRunes     = 200
+	maxListSourceCases   = 30
 	wholeHomeSpace       = "全室"
 )
 
@@ -27,6 +28,13 @@ type clientListLine[L any] interface {
 	shownContent() string
 	noteFromClient() string
 	withNote(note string) L
+}
+
+type requestableLine[L any] interface {
+	clientListLine[L]
+	sameItem(other L) bool
+	requestedByClient() bool
+	listedAs(id int64, byClient bool) L
 }
 
 type clientListItem[L clientListLine[L]] interface {
@@ -40,6 +48,22 @@ type clientList[I clientListItem[L], L clientListLine[L]] struct {
 	share                        ShareKind
 	scan                         func(row rowScanner) (I, error)
 	restore                      func(ctx context.Context, tx *Tx, caseID int64, line L, now string) error
+	insert                       func(ctx context.Context, tx *Tx, caseID int64, line L, now string) (int64, error)
+}
+
+type ListSource struct {
+	CaseID int64  `json:"caseId"`
+	Name   string `json:"name"`
+	Count  int    `json:"count"`
+}
+
+type clientListDetail[I clientListItem[L], L clientListLine[L]] struct {
+	items         []I
+	awaiting      bool
+	confirmations []ListConfirmation[L]
+	rooms         []string
+	sentLines     []L
+	link          ListLink
 }
 
 type ListConfirmation[L any] struct {
@@ -289,6 +313,52 @@ func (list clientList[I, L]) reads(s *Store, caseID int64, link *ListLink, items
 			return err
 		},
 	}
+}
+
+func (list clientList[I, L]) detail(ctx context.Context, s *Store, caseID int64) (clientListDetail[I, L], error) {
+	var found clientListDetail[I, L]
+	var fromNeeds []string
+	var state clientListState[I, L]
+	err := s.Together(ctx, append(list.reads(s, caseID, &found.link, &found.items, &found.confirmations, &state),
+		func(ctx context.Context) (err error) {
+			found.rooms, err = s.measuredRooms(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			fromNeeds, err = s.distinctNames(ctx, `SELECT space FROM client_needs WHERE case_id = ? AND space <> ? ORDER BY id`, caseID, wholeHomeSpace)
+			return err
+		})...)
+	if err != nil {
+		return clientListDetail[I, L]{}, err
+	}
+	state.items, state.confirmed = found.items, latestConfirmation(found.confirmations)
+	found.awaiting, found.sentLines = state.designerView()
+	for _, space := range fromNeeds {
+		if !slices.Contains(found.rooms, space) {
+			found.rooms = append(found.rooms, space)
+		}
+	}
+	return found, nil
+}
+
+func (list clientList[I, L]) sources(ctx context.Context, s *Store, caseID int64) ([]ListSource, error) {
+	sources := []ListSource{}
+	err := eachRow(ctx, s.db, "list sources", `SELECT c.id, c.name, COUNT(*) FROM `+list.items+` i JOIN cases c ON c.id = i.case_id
+		WHERE c.id <> ? GROUP BY c.id, c.name ORDER BY MAX(i.id) DESC LIMIT ?`, []any{caseID, maxListSourceCases}, func(row rowScanner) error {
+		var source ListSource
+		err := row.Scan(&source.CaseID, &source.Name, &source.Count)
+		sources = append(sources, source)
+		return err
+	})
+	return sources, err
+}
+
+func nullableInt(value sql.NullInt64) *int {
+	if !value.Valid {
+		return nil
+	}
+	number := int(value.Int64)
+	return &number
 }
 
 func latestConfirmation[L any](newestFirst []ListConfirmation[L]) *ListConfirmation[L] {

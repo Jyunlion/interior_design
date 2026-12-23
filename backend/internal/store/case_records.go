@@ -46,6 +46,9 @@ type CaseRecords struct {
 	Outlets             []Outlet             `json:"outlets"`
 	OutletConfirmations []OutletConfirmation `json:"outletConfirmations"`
 
+	Cabinets             []Cabinet             `json:"cabinets"`
+	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
+
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
 	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
 
@@ -94,8 +97,11 @@ type caseRecordSets struct {
 	needConfirmations   byCase[NeedConfirmation]
 	outlets             byCase[Outlet]
 	outletConfirmations byCase[OutletConfirmation]
-	crewPhotoItems      byCase[CaseCrewPhotoItem]
-	drawingViews        byCase[CrewDrawingView]
+
+	cabinets             byCase[Cabinet]
+	cabinetConfirmations byCase[CabinetConfirmation]
+	crewPhotoItems       byCase[CaseCrewPhotoItem]
+	drawingViews         byCase[CrewDrawingView]
 
 	selectionTakeBacks byCase[SelectionTakeBack]
 }
@@ -178,6 +184,11 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.needConfirmations, err = s.listNeedConfirmations(ctx, scope); return err },
 		func() (err error) { sets.outlets, err = s.listOutlets(ctx, scope); return err },
 		func() (err error) { sets.outletConfirmations, err = s.listOutletConfirmations(ctx, scope); return err },
+		func() (err error) { sets.cabinets, err = s.listCabinets(ctx, scope); return err },
+		func() (err error) {
+			sets.cabinetConfirmations, err = s.listCabinetConfirmations(ctx, scope)
+			return err
+		},
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
 		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
 		func() (err error) { sets.selectionTakeBacks, err = s.listSelectionTakeBacks(ctx, scope); return err },
@@ -233,8 +244,11 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		NeedConfirmations:   sets.needConfirmations.of(caseID),
 		Outlets:             sets.outlets.of(caseID),
 		OutletConfirmations: sets.outletConfirmations.of(caseID),
-		CrewPhotoItems:      sets.crewPhotoItems.of(caseID),
-		DrawingViews:        sets.drawingViews.of(caseID),
+
+		Cabinets:             sets.cabinets.of(caseID),
+		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
+		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
+		DrawingViews:         sets.drawingViews.of(caseID),
 
 		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
 	}

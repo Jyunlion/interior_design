@@ -52,6 +52,7 @@ var shareMetaByKind = map[store.ShareKind]shareMeta{
 	store.ShareDesignAgreement: {title: "設計委託單", description: "打開查看委託內容，有疑問可以先提問，確認後線上簽名。"},
 	store.ShareEstimate:        {title: "裝修概算", description: "打開查看大概的費用範圍。這是概算，不是報價。"},
 	store.ShareNeeds:           {title: "需求清單", description: "打開核對您說過的需求，可以補充，看完請按確認。"},
+	store.ShareCabinets:        {title: "櫃體表", description: "打開看每個空間的櫃體尺寸、板材和五金，可以寫備註，看完請按確認。"},
 	store.ShareOutlets:         {title: "開關插座表", description: "打開看每個空間的開關、插座數量和高度，可以寫備註，看完請按確認。"},
 	store.ShareClientIntake:    {title: "裝修需求調查", description: "打開填寫裝修需求，幾分鐘就能完成。"},
 }

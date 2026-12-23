@@ -43,6 +43,7 @@ const (
 	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
+	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
 )
 
 type Activity struct {
@@ -68,6 +69,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true,
+	ActivityCabinetsConfirmed: true,
 }
 
 const (
@@ -237,6 +239,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, '開關插座表第 ' || oc.version || ' 版', oc.confirmed_by, oc.confirmed_at, '', oc.id
 		   FROM case_outlet_confirmations oc JOIN cases c ON c.id = oc.case_id
 		   WHERE oc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '櫃體表第 ' || kc.version || ' 版', kc.confirmed_by, kc.confirmed_at, '', kc.id
+		   FROM case_cabinet_confirmations kc JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.confirmed_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -270,6 +276,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,
+		ActivityCabinetsConfirmed, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

@@ -17,7 +17,6 @@ const (
 	maxOutletNoteRunes    = 100
 	maxOutletQuantity     = 99
 	maxOutletHeightCm     = 400
-	maxOutletSourceCases  = 30
 	clientOutletKind      = "業主想加"
 	electricalTrade       = "水電"
 )
@@ -29,6 +28,7 @@ var outletList = clientList[Outlet, OutletLine]{
 	columns: `id, case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at`,
 	scan:    scanOutlet,
 	restore: restoreOutlet,
+	insert:  insertOutlet,
 }
 
 type OutletSpec struct {
@@ -73,12 +73,6 @@ type OutletList struct {
 }
 
 type ClientOutlets = clientListView[OutletLine]
-
-type OutletSource struct {
-	CaseID int64  `json:"caseId"`
-	Name   string `json:"name"`
-	Count  int    `json:"count"`
-}
 
 func (spec OutletSpec) normalized() (OutletSpec, error) {
 	spec.Space, spec.Kind = listSpace(spec.Space), strings.TrimSpace(spec.Kind)
@@ -129,6 +123,19 @@ func (line OutletLine) withNote(note string) OutletLine {
 	return line
 }
 
+func (line OutletLine) sameItem(other OutletLine) bool {
+	return line.samePlace(other.OutletSpec)
+}
+
+func (line OutletLine) listedAs(id int64, byClient bool) OutletLine {
+	line.ID, line.AddedByClient = id, byClient
+	return line
+}
+
+func (line OutletLine) requestedByClient() bool {
+	return line.AddedByClient
+}
+
 func (line OutletLine) agreedContent() string {
 	return fmt.Sprintf("%d %q %q %d %q %q %q", line.ID, line.Space, line.Kind, line.Quantity, line.heightText(), line.Purpose, line.Note)
 }
@@ -145,10 +152,7 @@ func scanOutlet(row rowScanner) (Outlet, error) {
 		&outlet.AddedByClient, &outlet.NeedsReview, &createdAt); err != nil {
 		return Outlet{}, err
 	}
-	if height.Valid {
-		cm := int(height.Int64)
-		outlet.HeightCm = &cm
-	}
+	outlet.HeightCm = nullableInt(height)
 	outlet.CreatedAt = mustParseTime(createdAt)
 	return outlet, nil
 }
@@ -162,41 +166,12 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 }
 
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
-	var list OutletList
-	var fromNeeds []string
-	var state clientListState[Outlet, OutletLine]
-	err := s.Together(ctx, append(outletList.reads(s, caseID, &list.ListLink, &list.Outlets, &list.Confirmations, &state),
-		func(ctx context.Context) (err error) {
-			list.Rooms, err = s.measuredRooms(ctx, caseID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			fromNeeds, err = s.distinctNames(ctx, `SELECT space FROM client_needs WHERE case_id = ? AND space <> ? ORDER BY id`, caseID, wholeHomeSpace)
-			return err
-		})...)
-	if err != nil {
-		return OutletList{}, err
-	}
-	state.items, state.confirmed = list.Outlets, latestConfirmation(list.Confirmations)
-	list.Awaiting, list.SentLines = state.designerView()
-	for _, space := range fromNeeds {
-		if !slices.Contains(list.Rooms, space) {
-			list.Rooms = append(list.Rooms, space)
-		}
-	}
-	return list, nil
+	list, err := outletList.detail(ctx, s, caseID)
+	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, ListLink: list.link}, err
 }
 
-func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]OutletSource, error) {
-	sources := []OutletSource{}
-	err := eachRow(ctx, s.db, "outlet sources", `SELECT c.id, c.name, COUNT(*) FROM case_outlets o JOIN cases c ON c.id = o.case_id
-		WHERE c.id <> ? GROUP BY c.id, c.name ORDER BY MAX(o.id) DESC LIMIT ?`, []any{caseID, maxOutletSourceCases}, func(row rowScanner) error {
-		var source OutletSource
-		err := row.Scan(&source.CaseID, &source.Name, &source.Count)
-		sources = append(sources, source)
-		return err
-	})
-	return sources, err
+func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]ListSource, error) {
+	return outletList.sources(ctx, s, caseID)
 }
 
 func (s *Store) ClientOutlets(ctx context.Context, caseID int64) (ClientOutlets, error) {
@@ -217,41 +192,22 @@ func (s *Store) outletsAfter(ctx context.Context, caseID int64, err error) (Outl
 }
 
 func (s *Store) AddOutlets(ctx context.Context, caseID int64, input OutletsInput) (OutletList, error) {
-	if len(input.Outlets) == 0 {
-		return OutletList{}, fmt.Errorf("%w: add at least one list item", ErrInvalid)
-	}
-	err := outletList.change(ctx, s, caseID, func(tx *Tx, state *clientListState[Outlet, OutletLine], now string) error {
-		return insertOutlets(ctx, tx, caseID, state.items, input.Outlets, now)
-	})
-	return s.outletsAfter(ctx, caseID, err)
-}
-
-func insertOutlets(ctx context.Context, tx *Tx, caseID int64, existing []Outlet, specs []OutletSpec, now string) error {
-	known := slices.Clone(existing)
-	for _, spec := range specs {
+	lines := make([]OutletLine, len(input.Outlets))
+	for i, spec := range input.Outlets {
 		spec, err := spec.normalized()
 		if err != nil {
-			return err
+			return OutletList{}, err
 		}
-		if slices.ContainsFunc(known, func(outlet Outlet) bool { return spec.samePlace(outlet.OutletSpec) }) {
-			continue
-		}
-		if _, err := insertOutlet(ctx, tx, caseID, len(known), spec, false, now); err != nil {
-			return err
-		}
-		known = append(known, Outlet{OutletSpec: spec})
+		lines[i] = OutletLine{OutletSpec: spec}
 	}
-	return nil
+	return s.outletsAfter(ctx, caseID, addListLines(ctx, s, outletList, caseID, lines))
 }
 
-func insertOutlet(ctx context.Context, tx *Tx, caseID int64, listed int, spec OutletSpec, byClient bool, now string) (int64, error) {
-	if listed >= maxListItems {
-		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
-	}
+func insertOutlet(ctx context.Context, tx *Tx, caseID int64, line OutletLine, now string) (int64, error) {
 	var id int64
 	if err := tx.QueryRowContext(ctx,
 		`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, added_by_client, needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, spec.Space, spec.Kind, spec.Quantity, spec.HeightCm, spec.Purpose, spec.Note, byClient, byClient, now).Scan(&id); err != nil {
+		caseID, line.Space, line.Kind, line.Quantity, line.HeightCm, line.Purpose, line.Note, line.AddedByClient, line.AddedByClient, now).Scan(&id); err != nil {
 		return 0, fmt.Errorf("insert outlet: %w", err)
 	}
 	return id, nil
@@ -312,39 +268,18 @@ type OutletsReply struct {
 	Added []OutletAddition `json:"added"`
 }
 
-func (s *Store) ConfirmOutlets(ctx context.Context, caseID int64, by Requester, reply OutletsReply) error {
-	add := func(tx *Tx, state *clientListState[Outlet, OutletLine], now string) (int, error) {
-		return addRequestedOutlets(ctx, tx, caseID, state, reply.Added, now)
+func (addition OutletAddition) line() (OutletLine, error) {
+	if strings.TrimSpace(addition.Purpose) == "" {
+		return OutletLine{}, fmt.Errorf("%w: outlet purpose is required", ErrInvalid)
 	}
-	return outletList.confirm(ctx, s, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, add)
+	spec, err := OutletSpec{Space: addition.Space, Kind: clientOutletKind, Quantity: 1, Purpose: addition.Purpose}.normalized()
+	return OutletLine{OutletSpec: spec, AddedByClient: true}, err
 }
 
-func addRequestedOutlets(ctx context.Context, tx *Tx, caseID int64, state *clientListState[Outlet, OutletLine], additions []OutletAddition, now string) (int, error) {
-	before := len(state.sent)
-	for _, addition := range additions {
-		if strings.TrimSpace(addition.Purpose) == "" {
-			return 0, fmt.Errorf("%w: outlet purpose is required", ErrInvalid)
-		}
-		spec, err := OutletSpec{Space: addition.Space, Kind: clientOutletKind, Quantity: 1, Purpose: addition.Purpose}.normalized()
-		if err != nil {
-			return 0, err
-		}
-		if slices.ContainsFunc(state.sent, func(line OutletLine) bool { return spec.samePlace(line.OutletSpec) }) {
-			continue
-		}
-		line := OutletLine{OutletSpec: spec, AddedByClient: true}
-		if index := slices.IndexFunc(state.items, func(outlet Outlet) bool { return spec.samePlace(outlet.OutletSpec) }); index >= 0 {
-			line.ID, line.AddedByClient = state.items[index].ID, state.items[index].AddedByClient
-			err = outletList.flagForReview(ctx, tx, line.ID)
-		} else {
-			line.ID, err = insertOutlet(ctx, tx, caseID, max(len(state.items), len(state.sent)), spec, true, now)
-		}
-		if err != nil {
-			return 0, err
-		}
-		state.sent = append(state.sent, line)
-	}
-	return len(state.sent) - before, nil
+func (s *Store) ConfirmOutlets(ctx context.Context, caseID int64, by Requester, reply OutletsReply) error {
+	return confirmWithRequests(ctx, s, outletList, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, func() ([]OutletLine, error) {
+		return requestedLines(reply.Added, OutletAddition.line)
+	})
 }
 
 type CrewOutletLine struct {

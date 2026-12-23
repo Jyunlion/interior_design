@@ -99,6 +99,8 @@ func markListSent(ctx context.Context, tx *Tx, kind ShareKind, caseID int64, now
 		return needList.markSent(ctx, tx, caseID, now)
 	case ShareOutlets:
 		return outletList.markSent(ctx, tx, caseID, now)
+	case ShareCabinets:
+		return cabinetList.markSent(ctx, tx, caseID, now)
 	}
 	return nil
 }
@@ -109,6 +111,8 @@ func (s *Store) sendOpenedList(ctx context.Context, kind ShareKind, caseID int64
 		return needList.sendIfNeverSent(ctx, s, caseID)
 	case ShareOutlets:
 		return outletList.sendIfNeverSent(ctx, s, caseID)
+	case ShareCabinets:
+		return cabinetList.sendIfNeverSent(ctx, s, caseID)
 	}
 	return nil
 }
@@ -204,6 +208,75 @@ func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64
 		}
 		return list.saveConfirmation(ctx, tx, caseID, *state, by, name, now)
 	})
+}
+
+func requestedLines[A, L any](additions []A, line func(A) (L, error)) ([]L, error) {
+	lines := make([]L, len(additions))
+	for i, addition := range additions {
+		var err error
+		if lines[i], err = line(addition); err != nil {
+			return nil, err
+		}
+	}
+	return lines, nil
+}
+
+func confirmWithRequests[I clientListItem[L], L requestableLine[L]](ctx context.Context, s *Store, list clientList[I, L], caseID int64, by Requester, reply listReply, requested func() ([]L, error)) error {
+	return list.confirm(ctx, s, caseID, by, reply, func(tx *Tx, state *clientListState[I, L], now string) (int, error) {
+		lines, err := requested()
+		if err != nil {
+			return 0, err
+		}
+		return addRequestedLines(ctx, tx, list, caseID, state, lines, now)
+	})
+}
+
+func addRequestedLines[I clientListItem[L], L requestableLine[L]](ctx context.Context, tx *Tx, list clientList[I, L], caseID int64, state *clientListState[I, L], lines []L, now string) (int, error) {
+	before, drafted := len(state.sent), state.draft()
+	for _, line := range lines {
+		if slices.ContainsFunc(state.sent, line.sameItem) {
+			continue
+		}
+		id, byClient := int64(0), true
+		var err error
+		if index := slices.IndexFunc(drafted, line.sameItem); index >= 0 {
+			id, byClient = drafted[index].lineID(), drafted[index].requestedByClient()
+			err = list.flagForReview(ctx, tx, id)
+		} else {
+			id, err = list.insertWithin(ctx, tx, caseID, max(len(drafted), len(state.sent)), line, now)
+		}
+		if err != nil {
+			return 0, err
+		}
+		state.sent = append(state.sent, line.listedAs(id, byClient))
+	}
+	return len(state.sent) - before, nil
+}
+
+func addListLines[I clientListItem[L], L requestableLine[L]](ctx context.Context, s *Store, list clientList[I, L], caseID int64, lines []L) error {
+	if len(lines) == 0 {
+		return fmt.Errorf("%w: add at least one list item", ErrInvalid)
+	}
+	return list.change(ctx, s, caseID, func(tx *Tx, state *clientListState[I, L], now string) error {
+		listed := state.draft()
+		for _, line := range lines {
+			if slices.ContainsFunc(listed, line.sameItem) {
+				continue
+			}
+			if _, err := list.insertWithin(ctx, tx, caseID, len(listed), line, now); err != nil {
+				return err
+			}
+			listed = append(listed, line)
+		}
+		return nil
+	})
+}
+
+func (list clientList[I, L]) insertWithin(ctx context.Context, tx *Tx, caseID int64, listed int, line L, now string) (int64, error) {
+	if listed >= maxListItems {
+		return 0, fmt.Errorf("%w: too many list items", ErrInvalid)
+	}
+	return list.insert(ctx, tx, caseID, line, now)
 }
 
 func (list clientList[I, L]) saveConfirmation(ctx context.Context, tx *Tx, caseID int64, state clientListState[I, L], by Requester, name, now string) error {

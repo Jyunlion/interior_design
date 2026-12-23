@@ -56,6 +56,7 @@ type shareProgress struct {
 	Proposals []shareAgreedProposal `json:"proposals,omitempty"`
 	Needs     *shareConfirmedList   `json:"needs,omitempty"`
 	Outlets   *shareConfirmedList   `json:"outlets,omitempty"`
+	Cabinets  *shareConfirmedList   `json:"cabinets,omitempty"`
 
 	DesignAgreement *shareSignedAgreement `json:"designAgreement,omitempty"`
 
@@ -137,6 +138,7 @@ type shareView struct {
 	PriorEstimate   *sharePriorEstimate   `json:"priorEstimate,omitempty"`
 	Needs           *store.ClientNeeds    `json:"needs,omitempty"`
 	Outlets         *store.ClientOutlets  `json:"outlets,omitempty"`
+	Cabinets        *store.ClientCabinets `json:"cabinets,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -184,6 +186,7 @@ type shareCrew struct {
 	Materials     []shareCrewMaterial          `json:"materials"`
 	Selections    []shareCrewSelection         `json:"selections"`
 	Outlets       *store.CrewOutlets           `json:"outlets,omitempty"`
+	Cabinets      *store.CrewCabinets          `json:"cabinets,omitempty"`
 	Claims        []shareCrewClaim             `json:"claims"`
 	Statement     string                       `json:"statementLink,omitempty"`
 	Pay           *shareCrewPay                `json:"pay"`
@@ -269,6 +272,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
 	mux.HandleFunc("POST /api/share/{token}/needs-confirm", a.limitShareWrite(a.confirmShareNeeds))
 	mux.HandleFunc("POST /api/share/{token}/outlets-confirm", a.limitShareWrite(a.confirmShareOutlets))
+	mux.HandleFunc("POST /api/share/{token}/cabinets-confirm", a.limitShareWrite(a.confirmShareCabinets))
 	mux.HandleFunc("POST /api/share/{token}/selections/{id}/take-back", a.limitShareWrite(a.takeBackShareSelection))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
@@ -480,6 +484,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		needs, err := a.store.ClientNeeds(ctx, link.CaseID)
 		view.Needs = &needs
 		return view, err
+	case store.ShareCabinets:
+		cabinets, err := a.store.ClientCabinets(ctx, link.CaseID)
+		view.Cabinets = &cabinets
+		return view, err
 	case store.ShareOutlets:
 		outlets, err := a.store.ClientOutlets(ctx, link.CaseID)
 		view.Outlets = &outlets
@@ -541,11 +549,13 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		materials       []shareCrewMaterial
 		selections      []shareCrewSelection
 		outlets         *store.CrewOutlets
+		cabinets        *store.CrewCabinets
 	)
 	err = a.store.Together(ctx,
 		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
 		readForCrew(&selections, assignment, a.shareCrewSelections),
 		readForCrew(&outlets, assignment, a.store.CrewOutlets),
+		readForCrew(&cabinets, assignment, a.store.CrewCabinets),
 		readInto(&work, func(ctx context.Context) (store.CrewWork, error) {
 			return a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
 		}),
@@ -569,7 +579,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
+		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
@@ -668,7 +678,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -706,6 +716,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.NeedsToReview = 0
 	summary.OutletsToReview = 0
 	summary.OutletRemindsDue = 0
+	summary.CabinetsToReview = 0
+	summary.CabinetRemindsDue = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0

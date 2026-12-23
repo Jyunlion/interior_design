@@ -35,6 +35,7 @@ const (
 	SearchMaterial      SearchKind = "material"
 	SearchNeed          SearchKind = "need"
 	SearchOutlet        SearchKind = "outlet"
+	SearchCabinet       SearchKind = "cabinet"
 
 	SearchDesignAgreement SearchKind = "design_agreement"
 )
@@ -225,6 +226,12 @@ var searchSources = []searchSource{
 		title:  `o.space || ' ' || o.kind || ' ×' || o.quantity`,
 		body:   `concat_ws(E'\n', NULLIF(o.purpose, ''), NULLIF(o.note, ''), NULLIF(o.client_note, ''))`,
 		sortAt: `o.created_at`,
+	},
+	{
+		kind: SearchCabinet, from: `case_cabinets k JOIN cases c ON c.id = k.case_id`, id: `k.id`, cased: true,
+		title:  `k.space || ' ' || k.name`,
+		body:   `concat_ws(E'\n', k.kind || ' ' || k.form, NULLIF(k.door, ''), NULLIF(k.board, ''), NULLIF(k.hardware, ''), NULLIF(k.interior, ''), NULLIF(k.note, ''), NULLIF(k.client_note, ''))`,
+		sortAt: `k.created_at`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,

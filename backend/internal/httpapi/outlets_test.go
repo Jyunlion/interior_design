@@ -304,9 +304,9 @@ func TestOutletsOfferKnownSpacesAndPastCases(t *testing.T) {
 	}
 	past := tc.newCase("舊宅")
 	tc.addOutlets(past, outletSpec("主臥", "雙插", 2, 60, "床頭"))
-	var sources []store.OutletSource
+	var sources []store.ListSource
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/outlets/sources", caseID), nil, http.StatusOK, &sources)
-	if len(sources) != 1 || sources[0] != (store.OutletSource{CaseID: past, Name: "舊宅", Count: 1}) {
+	if len(sources) != 1 || sources[0] != (store.ListSource{CaseID: past, Name: "舊宅", Count: 1}) {
 		t.Fatalf("sources = %+v", sources)
 	}
 }
