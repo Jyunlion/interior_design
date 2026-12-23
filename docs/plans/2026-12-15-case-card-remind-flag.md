@@ -23,7 +23,7 @@
 ## 技術設計
 - `httpapi/client_reminds_due.go`：`countRemindsDue` 用既有 `buildClientTodos` 結果計算，`countClientTodos`（案件列表與單一案件）一起填入，不多查詢。
 - `store.batchCaseShareTokens` 改為一次讀出選材／驗收連結的建立時間與提醒紀錄（原本只讀 token），讓列表與單一案件頁的待辦一致。
-- 前端：`caseFlags` 加標示、`caseCardPath` 回傳 `/cases/{id}#waiting-client`、`WaitingOnClient` 有錨點時載入後 `scrollIntoView`。
+- 前端：案件卡標示與直達順序在 `lib/attention.ts`，連到 `/cases/{id}#waiting-client`、`WaitingOnClient` 有錨點時載入後 `scrollIntoView`。
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與其他提醒相同。

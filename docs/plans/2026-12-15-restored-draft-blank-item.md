@@ -17,4 +17,4 @@
 
 ## 技術設計
 - `lib/items.ts`：`itemProblem(draft)` 回傳第一個有問題的欄位與訊息；`toLineItems` 略過 `isUntouchedBlank` 的列，失敗時回傳 `invalid: { key, field }`。
-- `LineItemsEditor` 的 `editorRef.revealPrice(key)` 改成 `revealItem(key, field)`，成本欄在「更多」裡時一併展開。`QuotePage`、`ChangeOrderPage` 儲存失敗時呼叫它。
+- `LineItemsEditor` 的 `editorRef.revealItem(key, field)` 可指定欄位，成本欄在「更多」裡時一併展開。`QuotePage`、`ChangeOrderPage` 儲存失敗時呼叫它。

@@ -27,7 +27,7 @@
 
 ## 技術設計
 - 後端：`store/crew_labor.go` `ReportCrewLaborDay` 改用 `inTx`，新增 `confirmEntryByLabor`。API、schema 不變。
-- 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`、`crewSignerInputId`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
+- 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
 
 ## 風險
 - 師傅在進場日前預先回報出工不可能（後端已擋早於進場日），因此不會提早誤確認。

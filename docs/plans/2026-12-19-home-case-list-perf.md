@@ -73,11 +73,9 @@
 
 SQL 次數完全不變（並行不減少句數，只減少依序等待）；新測試確認首頁 12 個請求在 1 個與 6 個忙碌案件時句數相同。
 
-## 驗證方式
+## 量測指令
 
-- 測試：`TestConcurrently*`（並行、快照內逐一執行、回傳錯誤）、`TestOpenTurnsOffJITForTheDatabase`（拿掉 schema 語句時會失敗）、`TestHomePageQueryCountDoesNotGrowWithCases`、`TestHomePathsUseTaipeiTodayAndTomorrow`；案件、明日提醒、匯出（快照路徑）相關測試加 `-race` 跑兩輪無 data race。
-- 指令：`go test ./internal/store/ ./cmd/seedbig/`、`go test ./internal/httpapi/ -run 'Case|Day|Home|Export|Schedule|Share|Snapshot|Settlement|Billing'`、`golangci-lint run ./...`、`go vet ./...`。
-- 量測：`go run ./cmd/seedbig -database-url <可丟棄的資料庫> -measure -home -db-latency 10ms`。
+- `go run ./cmd/seedbig -database-url <可丟棄的資料庫> -measure -home -db-latency 10ms`。
 
 ## 風險
 

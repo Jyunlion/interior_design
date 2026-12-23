@@ -17,4 +17,4 @@
 
 ## 技術設計
 - `crew_assignments.sunday_work BOOLEAN NOT NULL DEFAULT false`（schema.sql 末尾）；`CrewAssignmentInput.SundayWork`、`shareCrew.SundayWork`；備份沿用整表匯出，還原測試種子勾一筆。
-- 前端 `crewAssignmentInput` 加 `sundayWork`；`scheduledCrewsOnDay` 的週日判斷改為 `isSunday && !sundayWork`。
+- 前端 `crewAssignmentInput` 加 `sundayWork`；`scheduledCrewsOnDay` 的週日判斷後來改看案件可施工日（[construction-allowed-days](2026-12-19-construction-allowed-days.md) #328）。

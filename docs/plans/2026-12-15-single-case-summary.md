@@ -25,10 +25,6 @@
 - `queryCasesWithSummary` 帶 scope：`GetCaseWithSummary` 用 `oneCase`，`ListCases` 用 `everyCase`；結果裡沒有未封存案件時跳過應收與保留款兩句查詢（原本兩句都有 `c.archived_at IS NULL`，結果一定是空的）。
 - `buildProgress` 先讀一次報價與選材，交給 `clientTodos`（`sources.Quotes`／`sources.Selections` 已給就不再讀）；`confirmedQuoteForClient`、`confirmedSelections` 改成純函式。
 
-## 回應不變的驗證
-
-改前、改後兩版伺服器各接一份由同一個 seedbig（200 案）資料庫複製出的資料庫，依同樣順序抓每一案的案件頁、請款分頁、業主待辦、單案匯出、變更單、報價，所有未撤銷分享連結（進度、報價、變更單、請款、師傅），案件列表（含封存）、收支頁、現金流量，共 6105 個回應：狀態碼全部 200，除了單案匯出的 `exportedAt`，全部逐位元相同。
-
 ## 結果（seedbig 200 案，50 案未封存，本機 Postgres）
 
 | 端點 | 前查詢 | 後查詢 | 備註 |

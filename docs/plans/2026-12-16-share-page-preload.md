@@ -28,10 +28,7 @@
 - `static.go`：`resolve` 對 `assets/` 下找不到的檔不再退回 `index.html`；`/s/` 路徑改走預載版本。
 - `frontend/src/sharePage.ts`：分享頁 lazy 元件與 `isSharePath`；`main.tsx` 在分享路徑 `SharePage.preload().then(render)`；預載失敗時照常 render，`lazyPage` 的重新整理一次機制接手。
 
-## 驗證方式
-- Go：`share_preload_test.go`（分享連結預載正確 chunk、不含入口與其他頁面、gzip 與 no-cache、設計師路徑不變、新版部署後更新、manifest 缺少或壞掉時回原 HTML、`SharePage.tsx` 存在）、`spa_test.go`（缺少的 `assets/` 回 404）。
-- 前端：`lazyPage.test.tsx`（預載後直接顯示、不出現載入畫面、只 import 一次）、`sharePage.test.ts`。
-- E2E：`share-preload.spec.ts`（真實建置的 HTML 有預載且每個檔都存在、設計師頁沒有、缺檔 404）；`stale-chunk.spec.ts` 改由真伺服器回 404，並新增分享頁 chunk 不見時重新整理一次後報價單打開。
+## 量測
 - 量測（Playwright，模擬 4G：延遲 150 ms、下載 9 Mbps，7 次取中位數，報價單分享連結到看見品項）：
   - 之前：HTML → 入口 JS → 分享頁＋7 個共用 chunk → `/api/share`，4 段往返，1433 ms。
   - 只靠前端等模組（無 manifest 時）：1348 ms。

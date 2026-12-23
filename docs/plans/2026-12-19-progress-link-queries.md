@@ -1,5 +1,7 @@
 # 業主進度連結與業主待辦的查詢減量（自主開發 #310）
 
+- 狀態：完成
+
 ## 目的
 
 這一輪多了圖面確認、業主自備品、工班出工日、施工前後對照、停工日，業主進度連結第一次開啟已到 53 次查詢、`GET /api/cases/{id}/client-todos` 24 次。先列出實際 SQL、依功能分組找重複，再減少；回應 JSON 一個欄位都不變，也不改資料表。
@@ -21,12 +23,7 @@
 - **業主用摘要**：`store.ClientCaseSummary` 只跑摘要主查詢與保留款，不跑應收逾期與可請款條件；進度連結原本就把那些欄位歸零（歸零邏輯抽成 `clientProgressSummary`）。
 - **選材與驗收連結一次查**：`store.CaseClientShares` 重用列表用的批次查詢，一次取得兩種連結與提醒次數；已驗收時仍不使用驗收連結。
 
-## 回應不變的驗證
-
-- `TestCaseReadsKeepProgressAndClientTodosUnchanged`：用分享外洩掃描的完整案件（報價、變更單、施工日誌照片、選材、排程、業主待辦…），同一份資料分別在有、無 `WithCaseReads` 下組進度畫面與業主待辦，JSON 與結構完全相同；並確認業主用摘要經 `clientProgressSummary` 後與設計師摘要相同。把照片暫存故意改壞時測試會失敗。
-- 既有分享外洩掃描、分享、業主待辦、工班連結、需求調查測試全過。
-
-## 測試與預算
+## 查詢預算
 
 - 進度連結預算 53 → 39、業主待辦 24 → 20（`share_payments_query_count_test.go`）。
 - `TestProgressLinkReadsQuotesAndSelectionsOnce` 另檢查 `line_items`、`photos`、依案件的 `share_links` 各只查一次。

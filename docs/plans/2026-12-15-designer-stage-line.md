@@ -12,10 +12,10 @@
 - 不包含：案件列表顯示階段、可調整的階段或百分比。
 
 ## 假設（重大決策）
-- 規則完全沿用 `progressStage`（台北今天、只算已回報完工的天數）；沒有階段（沒排程且開工日已過或沒填）就不顯示也不寫進訊息。
+- 規則完全沿用 `progressStage`（台北今天、只算設計師已確認完工的天數）；沒有階段（沒排程且開工日已過或沒填）就不顯示也不寫進訊息。
 - 單行版本不列日期區間，只寫工種、下一步進場日、回報完工待確認的工種與百分比（規則見 [shorter-progress-link](2026-12-22-shorter-progress-link.md)）；開工前、完工待驗收、已驗收沿用階段卡第一行的說法。
 - 訊息裡的階段行放在本週日誌後、「接下來一週預定」前。
 
 ## 技術設計
-- 後端：`caseWithSummary` 改回傳 `caseDetail{CaseWithSummary, stage}`，`designerCaseStage`（`progress_stage.go`）讀該案排程後呼叫 `progressStage`；只有單一案件的回應（取得、新增、修改、封存）多一次查詢，案件列表不算。
+- 後端：`caseWithSummary` 改回傳 `caseDetail{CaseWithSummary, stage}`，讀該案排程後呼叫 `progressStage`（`progress_stage.go`）；只有單一案件的回應（取得、新增、修改、封存）多一次查詢，案件列表不算。
 - 前端：`Case.stage?`；`lib/progressStage.ts` 新增 `stageSummaryLine`；`CaseDetailPage` 顯示 `.case-head__stage`；`weeklyReport` 讀 `caseData.stage`；`ScheduleTab` 新增 `onChanged`。

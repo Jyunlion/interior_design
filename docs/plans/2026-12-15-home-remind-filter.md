@@ -23,7 +23,7 @@
 
 ## 技術設計
 - `lib/clientTodoReminders.ts`：`canRemindTodo`、`remindedRecently`（3 個台北日，與後端 `countRemindsDue` 一致）、`remindersDue`、`todoReminderMessage`、`recordTodoReminder`；`WaitingOnClient` 改用它。
-- `components/CaseRemindButton.tsx`：兩步驟按鈕；`CaseListPage` 加 `remindOnly` 篩選與 `markReminded`。
+- `components/CaseRemindButton.tsx`：兩步驟按鈕；`CaseListPage` 加篩選。
 
 ## 風險
 - 記錄的是「按了按鈕」不是「真的傳出」，與其他提醒相同。
