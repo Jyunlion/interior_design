@@ -2,6 +2,7 @@ import type { SharePunch } from '../../api/types.ts'
 import PunchFixList from './PunchFixList.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import '../../styles/crew-link.css'
 
 function PunchView({ token, punch, address, onUpdated }: UpdateProps & { punch: SharePunch; address: string }) {
   return (

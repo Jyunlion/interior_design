@@ -23,6 +23,14 @@ describe('usePhotoChoice', () => {
     expect(result.current.toSave).toBeUndefined()
   })
 
+  it('still lists a name the designer typed after it is switched off', () => {
+    const { result } = renderHook(() => usePhotoChoice({ lists, listedElsewhere: [], trade: '水電' }))
+    act(() => result.current.choose([...result.current.chosen, '糞管接頭']))
+    act(() => result.current.choose(result.current.chosen.filter((name) => name !== '糞管接頭')))
+    expect(result.current.options).toContain('糞管接頭')
+    expect(result.current.toSave).not.toContain('糞管接頭')
+  })
+
   it('leaves an existing assignment alone until the designer changes the list', () => {
     const saved = { trade: '水電', items: [] }
     const { result } = renderHook(() => usePhotoChoice({ lists, listedElsewhere: [], trade: '水電', saved }))

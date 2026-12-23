@@ -83,11 +83,7 @@ func scanMeeting(row interface{ Scan(...any) error }) (MeetingNote, error) {
 }
 
 func (s *Store) ListMeetings(ctx context.Context, caseID int64) ([]MeetingNote, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	notes, err := s.listMeetings(ctx, oneCase(caseID))
-	return notes.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listMeetings)
 }
 
 func (s *Store) listMeetings(ctx context.Context, scope caseScope) (byCase[MeetingNote], error) {

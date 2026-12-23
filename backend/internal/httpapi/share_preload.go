@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
 const (
@@ -19,26 +21,56 @@ const (
 	sharePageSource  = "src/pages/SharePage.tsx"
 )
 
+var shareViewNames = map[store.ShareKind]string{
+	store.ShareQuote:           "QuoteView",
+	store.ShareChangeOrder:     "ChangeOrderView",
+	store.SharePayment:         "PaymentView",
+	store.ShareProgress:        "ProgressView",
+	store.ShareAcceptance:      "AcceptanceView",
+	store.ShareHandover:        "HandoverView",
+	store.ShareMeeting:         "MeetingView",
+	store.ShareProposal:        "ProposalView",
+	store.ShareDesignAgreement: "DesignAgreementView",
+	store.ShareEstimate:        "EstimateView",
+	store.ShareNeeds:           "NeedsView",
+	store.ShareOutlets:         "OutletsView",
+	store.ShareCabinets:        "CabinetsView",
+	store.ShareDocument:        "DocumentView",
+	store.ShareDrawingApproval: "DrawingApprovalView",
+	store.ShareCrew:            "CrewView",
+	store.SharePunch:           "PunchView",
+	store.SharePeer:            "PeerView",
+	store.ShareSelections:      "SelectionsView",
+	store.ShareSettlement:      "SettlementView",
+	store.ShareCrewSchedule:    "CrewScheduleView",
+	store.ShareCrewStatement:   "CrewStatementPage",
+	store.ShareClientIntake:    "ClientIntakeView",
+}
+
 type viteChunk struct {
-	File    string   `json:"file"`
-	IsEntry bool     `json:"isEntry"`
-	Imports []string `json:"imports"`
-	CSS     []string `json:"css"`
+	File           string   `json:"file"`
+	Name           string   `json:"name"`
+	IsEntry        bool     `json:"isEntry"`
+	Imports        []string `json:"imports"`
+	DynamicImports []string `json:"dynamicImports"`
+	CSS            []string `json:"css"`
 }
 
 type shareIndexEntry struct {
-	modTime time.Time
-	size    int64
-	body    []byte
+	modTime  time.Time
+	size     int64
+	raw      []byte
+	manifest map[string]viteChunk
+	byView   map[string][]byte
 }
 
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
-	index, ok := s.loadShareIndex(info)
+	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
+	index, ok := s.loadShareIndex(info, shareViewNames[meta.kind])
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
 	body := withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage))
 	etag := fmt.Sprintf("%x", sha256.Sum256(body))[:32]
 	header := w.Header()
@@ -54,23 +86,25 @@ func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, inf
 	http.ServeContent(w, r, spaIndex, time.Time{}, bytes.NewReader(body))
 }
 
-func (s *staticSite) loadShareIndex(info os.FileInfo) ([]byte, bool) {
+func (s *staticSite) loadShareIndex(info os.FileInfo, view string) ([]byte, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cached := s.shareIndex
-	if cached.body != nil && cached.modTime.Equal(info.ModTime()) && cached.size == info.Size() {
-		return cached.body, true
+	if s.shareIndex.raw == nil || !s.shareIndex.modTime.Equal(info.ModTime()) || s.shareIndex.size != info.Size() {
+		raw, err := s.root.ReadFile(spaIndex)
+		if err != nil {
+			return nil, false
+		}
+		s.shareIndex = shareIndexEntry{modTime: info.ModTime(), size: info.Size(), raw: raw, manifest: s.readManifest(), byView: map[string][]byte{}}
 	}
-	raw, err := s.root.ReadFile(spaIndex)
-	if err != nil {
-		return nil, false
+	body, ok := s.shareIndex.byView[view]
+	if !ok {
+		body = withPreloadLinks(s.shareIndex.raw, sharePageAssets(s.shareIndex.manifest, view))
+		s.shareIndex.byView[view] = body
 	}
-	body := withPreloadLinks(raw, s.sharePageAssets())
-	s.shareIndex = shareIndexEntry{modTime: info.ModTime(), size: info.Size(), body: body}
 	return body, true
 }
 
-func (s *staticSite) sharePageAssets() []string {
+func (s *staticSite) readManifest() map[string]viteChunk {
 	raw, err := s.root.ReadFile(viteManifestPath)
 	if err != nil {
 		return nil
@@ -79,10 +113,20 @@ func (s *staticSite) sharePageAssets() []string {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return nil
 	}
-	return chunkAssets(manifest, sharePageSource)
+	return manifest
 }
 
-func chunkAssets(manifest map[string]viteChunk, key string) []string {
+func sharePageAssets(manifest map[string]viteChunk, view string) []string {
+	keys := []string{sharePageSource}
+	for _, key := range manifest[sharePageSource].DynamicImports {
+		if view != "" && manifest[key].Name == view {
+			keys = append(keys, key)
+		}
+	}
+	return chunkAssets(manifest, keys...)
+}
+
+func chunkAssets(manifest map[string]viteChunk, keys ...string) []string {
 	var assets []string
 	seen := map[string]bool{}
 	var visit func(string)
@@ -102,7 +146,9 @@ func chunkAssets(manifest map[string]viteChunk, key string) []string {
 			visit(imported)
 		}
 	}
-	visit(key)
+	for _, key := range keys {
+		visit(key)
+	}
 	return assets
 }
 

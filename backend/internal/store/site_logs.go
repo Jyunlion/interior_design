@@ -115,11 +115,7 @@ func (s *Store) loadSiteLog(ctx context.Context, id int64) (SiteLog, error) {
 }
 
 func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	logs, err := s.listSiteLogs(ctx, oneCase(caseID))
-	return logs.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listSiteLogs)
 }
 
 func (s *Store) ListProgressSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {

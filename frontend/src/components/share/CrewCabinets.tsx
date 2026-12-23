@@ -4,6 +4,7 @@ import { groupBySpace } from '../../lib/clientList.ts'
 import { formatDate } from '../../lib/format.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import ShareFold from './ShareFold.tsx'
+import '../../styles/needs.css'
 
 type Standing = { meta: string; tone?: 'danger'; text: string }
 

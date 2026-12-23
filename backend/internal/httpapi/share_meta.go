@@ -20,6 +20,7 @@ const (
 )
 
 type shareMeta struct {
+	kind        store.ShareKind
 	title       string
 	description string
 }
@@ -74,6 +75,7 @@ func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
 		return unknownShareMeta
 	}
 	meta, ok := shareMetaByKind[preview.Kind]
+	meta.kind = preview.Kind
 	if page != "" {
 		meta, ok = progressPageMeta[page]
 		ok = ok && preview.Kind == store.ShareProgress

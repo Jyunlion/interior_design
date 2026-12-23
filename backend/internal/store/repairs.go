@@ -74,11 +74,7 @@ func scanRepair(row interface{ Scan(...any) error }) (RepairRequest, error) {
 }
 
 func (s *Store) ListRepairs(ctx context.Context, caseID int64) ([]RepairRequest, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	repairs, err := s.listRepairs(ctx, oneCase(caseID))
-	return repairs.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listRepairs)
 }
 
 func (s *Store) listRepairs(ctx context.Context, scope caseScope) (byCase[RepairRequest], error) {

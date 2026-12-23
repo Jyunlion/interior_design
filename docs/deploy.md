@@ -12,7 +12,7 @@
 | `DATA_DIR` | `./data` | 本機照片資料夾的上層目錄 |
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
-| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex） |
+| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁與該種連結畫面程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
 | `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
 | `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |

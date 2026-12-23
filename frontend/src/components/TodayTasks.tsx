@@ -1,14 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Case } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeTask } from '../lib/homeTasks.ts'
-import { formatSnoozeDate } from '../lib/taskSnooze.ts'
-import type { HomeTaskList, SnoozedHomeTask } from '../lib/useHomeTasks.ts'
-import type { TodayTask } from '../lib/todayTasks.ts'
+import { focusIsLost, focusRegion } from '../lib/focus.ts'
+import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
+import { formatSnoozeDate, type SnoozedEntry, type SnoozeTarget } from '../lib/taskSnooze.ts'
+import type { HomeTaskList } from '../lib/useHomeTasks.ts'
 import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
 import '../styles/today-tasks.css'
 
 const urgentShown = 5
+
+type Settled = { message: string; taskKey?: SnoozeTarget['taskKey'] }
 
 type Props = { cases: Case[]; list: HomeTaskList; notices?: string[]; onReminded: (caseId: number) => void; children?: ReactNode }
 
@@ -61,7 +63,7 @@ function LaterGroup({ group, notices = [], open, onToggle, actions }: LaterGroup
   )
 }
 
-function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedHomeTask[]; onUnsnooze: (task: TodayTask) => void }) {
+function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedEntry[]; onUnsnooze: (entry: SnoozedEntry) => void }) {
   const [open, setOpen] = useState(false)
   if (snoozed.length === 0) {
     return null
@@ -76,14 +78,14 @@ function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedHomeTask[]; onU
       </button>
       {open && (
         <ul className="group">
-          {snoozed.map(({ task, until }) => (
-            <li key={task.key} className="today-tasks__row">
+          {snoozed.map((entry) => (
+            <li key={`${entry.taskKey}|${entry.fingerprint}`} className="today-tasks__row">
               <span className="group__main today-tasks__snoozed-main">
-                <span className="group__title">{task.label}</span>
-                {task.detail && <span className="muted">{task.detail}</span>}
-                <span className="muted">{formatSnoozeDate(until)} 再提醒</span>
+                <span className="group__title">{entry.title}</span>
+                {entry.detail && <span className="muted">{entry.detail}</span>}
+                <span className="muted">{formatSnoozeDate(entry.until)} 再提醒</span>
               </span>
-              <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${task.label}`} onClick={() => onUnsnooze(task)}>
+              <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${entry.name}`} onClick={() => onUnsnooze(entry)}>
                 取消延後
               </button>
             </li>
@@ -96,13 +98,39 @@ function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedHomeTask[]; onU
 
 function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) {
   const [open, setOpen] = useState<HomeGroup['place'][]>([])
+  const [settled, setSettled] = useState<Settled>({ message: '' })
+  const section = useRef<HTMLElement>(null)
   const { visible, snoozed, failed, snooze, unsnooze } = list
   const urgent = urgentTasks(visible)
   const later = laterGroups(visible, cases)
   const others = later.find(({ place }) => place === 'other')?.tasks.length ?? 0
   const folded = notices.length > 0 && others + notices.length > 1
   const groups = folded && others === 0 ? [...later, otherGroup] : later
-  const actions: RowActions = { cases, today: todayInTaipei(), onReminded, onSnooze: (task, until) => void snooze(task, until) }
+  const actions: RowActions = { cases, today: todayInTaipei(), onReminded, onSnooze: (home, items, until) => void postpone(home, items, until) }
+
+  useEffect(() => {
+    if (settled.message && focusIsLost()) {
+      const row = settled.taskKey && section.current?.querySelector<HTMLElement>(`[data-task="${settled.taskKey}"] a`)
+      if (row) {
+        row.focus({ preventScroll: true })
+      } else {
+        focusRegion(section.current)
+      }
+    }
+  }, [settled])
+
+  async function postpone(home: HomeTask, items: HomeItem[], until: string) {
+    if (await snooze(home, items, until)) {
+      const what = items.length > 1 ? `${items.length} ${home.unit}「${home.task.label}」` : `「${items[0].name}」`
+      setSettled({ message: `${what}已延後，${formatSnoozeDate(until)} 再提醒`, taskKey: home.task.key })
+    }
+  }
+
+  async function bringBack(entry: SnoozedEntry) {
+    if (await unsnooze(entry)) {
+      setSettled({ message: `「${entry.name}」已放回清單`, taskKey: entry.taskKey })
+    }
+  }
 
   function toggle(place: HomeGroup['place']) {
     setOpen((current) => (current.includes(place) ? current.filter((entry) => entry !== place) : [...current, place]))
@@ -110,7 +138,7 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
 
   const listed = visible.length + snoozed.length > 0 || folded
   return (
-    <section className="stack" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
+    <section ref={section} className="stack" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
       {listed && <h2 className="section-title">今天要做的事</h2>}
       {urgent.length > 0 && <UrgentTasks tasks={urgent} actions={actions} />}
       {groups.length > 0 && (
@@ -135,7 +163,10 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
           操作失敗，請再試一次。
         </p>
       )}
-      <SnoozedTasks snoozed={snoozed} onUnsnooze={(task) => void unsnooze(task)} />
+      <p className={settled.message && !failed ? 'hint' : 'visually-hidden'} role="status">
+        {failed ? '' : settled.message}
+      </p>
+      <SnoozedTasks snoozed={snoozed} onUnsnooze={(entry) => void bringBack(entry)} />
     </section>
   )
 }

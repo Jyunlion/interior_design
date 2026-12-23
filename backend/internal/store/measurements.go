@@ -105,11 +105,7 @@ func normalizeMeasurements(inputs []MeasurementInput) ([]MeasurementInput, error
 }
 
 func (s *Store) ListMeasurements(ctx context.Context, caseID int64) ([]Measurement, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	items, err := s.listMeasurements(ctx, oneCase(caseID))
-	return items.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listMeasurements)
 }
 
 func (s *Store) listMeasurements(ctx context.Context, scope caseScope) (byCase[Measurement], error) {

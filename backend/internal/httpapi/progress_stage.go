@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"slices"
 	"time"
 
@@ -79,14 +78,6 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 		stage.Percent = &percent
 	}
 	return stage
-}
-
-func (a *api) designerCaseStage(ctx context.Context, c store.Case, contractSigned bool) (*shareStage, error) {
-	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
-	if err != nil {
-		return nil, err
-	}
-	return progressStage(c, assignments, contractSigned, a.store.Now().In(taipei).Format(time.DateOnly)), nil
 }
 
 func confirmedDayPercent(assignments []store.CrewAssignment) int {

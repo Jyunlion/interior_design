@@ -13,6 +13,7 @@ import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import '../../styles/selections.css'
 
 type Props = UpdateProps & { proposal: ShareProposal }
 

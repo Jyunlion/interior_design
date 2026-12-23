@@ -110,6 +110,7 @@ const (
 			'toCeiling', k.to_ceiling, 'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note) ORDER BY k.id) FROM case_cabinets k WHERE k.case_id = a.case_id), '[]')`
 
 	crewContentNow     = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentEnd
+	crewContentOnce    = `(SELECT ` + crewContentNow + ` AS now OFFSET 0)`
 	crewContentPlanned = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
@@ -118,7 +119,7 @@ const (
 
 	recordCrewContentShown = `INSERT INTO crew_content_views AS v (crew_assignment_id, case_id, known, shown)
 		SELECT a.id, a.case_id, content.now, content.now
-		FROM opened JOIN crew_assignments a ON a.id = opened.target_id CROSS JOIN LATERAL (SELECT ` + crewContentNow + ` AS now) content
+		FROM opened JOIN crew_assignments a ON a.id = opened.target_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE opened.kind = '` + string(ShareCrew) + `'
 		ON CONFLICT (crew_assignment_id) DO UPDATE SET known = CASE WHEN v.known = '' THEN excluded.known ELSE v.known END, shown = excluded.shown,
 			changes_seen_at = CASE WHEN v.shown <> '' THEN ? END
@@ -129,14 +130,14 @@ var (
 	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
 				` + listWaitingOf("case_outlet_lists") + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists") + `) END
-		FROM crew_content_views v CROSS JOIN LATERAL (SELECT ` + crewContentNow + ` AS now) content
+		FROM crew_content_views v CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.crew_assignment_id = a.id AND CASE WHEN ` + crewWorkOpen + ` THEN v.shown ELSE v.done END <> '' AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
 
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
 		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'startsOn', a.starts_on, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
 			'shown', v.shown::json, 'now', content.now::json) ORDER BY a.starts_on, a.id)
-		FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL (SELECT ` + crewContentNow + ` AS now) content
+		FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
 	END`
 )
@@ -271,7 +272,7 @@ func (a *CrewAssignment) CrewUpdate() *CrewContentUpdate {
 func (s *Store) MarkCrewContentSeen(ctx context.Context, assignmentID int64, seen string) error {
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE crew_content_views v SET known = content.now, shown = content.now, changes_seen_at = CASE WHEN v.shown = content.now THEN v.changes_seen_at ELSE ? END
-		 FROM crew_assignments a CROSS JOIN LATERAL (SELECT `+crewContentNow+` AS now) content
+		 FROM crew_assignments a CROSS JOIN LATERAL `+crewContentOnce+` content
 		 WHERE a.id = ? AND v.crew_assignment_id = a.id AND `+fingerprintOf(`content.now`)+` = ?`, s.timestamp(), assignmentID, strings.TrimSpace(seen))
 	if err != nil {
 		return fmt.Errorf("mark crew content seen: %w", err)
@@ -285,7 +286,7 @@ func (s *Store) MarkCrewContentSeen(ctx context.Context, assignmentID int64, see
 func fillCrewContentViews(ctx context.Context, db *DB) error {
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
-		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL (SELECT `+crewContentNow+` AS now) content
+		 SELECT a.id, a.case_id, content.now, content.now FROM crew_assignments a CROSS JOIN LATERAL `+crewContentOnce+` content
 		 WHERE EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.first_opened_at IS NOT NULL)
 		   AND NOT EXISTS (SELECT 1 FROM crew_content_views v WHERE v.crew_assignment_id = a.id)
 		 ON CONFLICT (crew_assignment_id) DO NOTHING`, ShareCrew)

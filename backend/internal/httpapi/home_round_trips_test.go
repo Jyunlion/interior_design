@@ -30,7 +30,7 @@ var homeRoundTripBudgets = map[string]int{
 	"/api/appointments?from=2026-12-01&to=2026-12-31": 2,
 }
 
-var caseListRoundTripBudgets = map[string]int{"needs": 2, "outlets": 2, "cabinets": 2, "design-steps": 2, "material-orders": 4, "client-items": 5}
+var caseListRoundTripBudgets = map[string]int{"needs": 2, "outlets": 2, "cabinets": 2, "design-steps": 2, "material-orders": 4, "client-items": 3}
 
 func (tc *testClient) busyOverpaidHome() {
 	tc.t.Helper()
