@@ -123,7 +123,7 @@ describe('StudioPage', () => {
     const message = await screen.findByText('統一編號是 8 位數字')
     expect(taxId).toHaveAttribute('aria-describedby', message.id)
     expect(taxId).toHaveFocus()
-    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' })))
     expect(saved).toHaveLength(0)
   })
 
