@@ -186,7 +186,19 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell "$E2E_BROWSER"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-${{ matrix.browser }}-
+      - name: Install browser
+        run: |
+          if [ -d ~/.cache/playwright-debs ]; then
+            sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/
+          fi
+          npx playwright install --with-deps --only-shell "$E2E_BROWSER"
       - name: npm run e2e
         env:
           ARGS: ${{ matrix.args }}
