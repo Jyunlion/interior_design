@@ -159,9 +159,13 @@ func milestoneTriggers(ctx context.Context, q queryer, today string, caseIDs []i
 	return result, nil
 }
 
-func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, error) {
-	entries, err := triggeredMilestones(ctx, s.db, s.today(),
+func (s *Store) openTriggeredMilestones(ctx context.Context) ([]triggeredMilestone, error) {
+	return triggeredMilestones(ctx, s.db, s.today(),
 		` AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0`)
+}
+
+func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, error) {
+	entries, err := s.openTriggeredMilestones(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { agreedBreakdown, agreedLine, agreedShares, expectedLabel, installmentSummary, lineState, signedChangesText } from '../../lib/moneyLineState.ts'
+import { agreedBreakdown, agreedLine, agreedShares, estimateNote, expectedLabel, hasEstimate, installmentSummary, lineState, signedChangesText } from '../../lib/moneyLineState.ts'
 import Money from '../Money.tsx'
 
 function plannedTiming(line: ShareMoneyLine, today: string): string {
@@ -14,13 +14,13 @@ function periodLabel(name: string, index: number): string {
 function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: boolean; today: string }) {
   if (planned) {
     const timing = plannedTiming(line, today)
-    return timing ? <span className="muted">{timing}</span> : null
+    return timing ? <span className="muted money-card__wait">{timing}</span> : null
   }
   const state = lineState(line, today)
   return (
     <span className="money-card__status">
       <span className={`badge badge--${state.badge}`}>{state.label}</span>
-      {state.detail && <span className="muted">{wholeAmounts(state.detail)}</span>}
+      {state.detail && <span className={line.status === 'pending' ? 'muted money-card__wait' : 'muted'}>{wholeAmounts(state.detail)}</span>}
     </span>
   )
 }
@@ -42,6 +42,7 @@ function InstallmentSchedule({ plan, quoteTotal, showSummary = true, title = 'ไป
       )}
       {showSummary && <p className="installments__summary">{wholeAmounts(installmentSummary(plan))}</p>}
       {changes && <p className="hint">{wholeAmounts(changes)}</p>}
+      {hasEstimate(plan.lines) && <p className="hint">{estimateNote}</p>}
       <ol className="group">
         {plan.lines.map((line, index) => {
           const current = index === plan.current

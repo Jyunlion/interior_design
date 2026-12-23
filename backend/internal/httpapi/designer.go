@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -38,6 +39,7 @@ type paymentsResponse struct {
 	ExtraRevision    *store.ExtraRevision     `json:"extraRevision,omitempty"`
 
 	SplitBase store.MilestoneSplitBase `json:"splitBase"`
+	Outlook   store.PaymentOutlook     `json:"outlook"`
 }
 
 type receiptNoRequest struct {
@@ -129,6 +131,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
+		"PUT /api/cases/{id}/payment-outlook":              a.setPaymentOutlook,
 		"POST /api/payments/{id}/request":                  a.requestPayment,
 		"PUT /api/payments/{id}/due-on":                    a.setPaymentDue,
 		"POST /api/payments/{id}/withdraw":                 a.withdrawPaymentRequest,
@@ -610,6 +613,7 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 	var all store.CaseMilestones
 	var triggers store.MilestoneTriggers
 	var deleted map[int64][]store.DeletedPayment
+	var c store.Case
 	err := a.store.Together(r.Context(),
 		func(ctx context.Context) (err error) {
 			if all, err = readMilestones(ctx, caseID); err != nil {
@@ -620,6 +624,7 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 			}
 			return err
 		},
+		readByID(&c, caseID, a.store.GetCase),
 		readByID(&response.UnbilledAdvances, caseID, a.store.UnbilledAdvances),
 		readByID(&response.SplitBase, caseID, a.store.MilestoneSplitBase),
 		readByID(&triggers, caseID, a.store.CaseMilestoneTriggers),
@@ -631,9 +636,26 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 	}
 	response.Suggested = store.SuggestedPayments(response.SplitBase.Total)
 	response.Milestones = store.WithDeletedPayments(triggers.AttachTo(all.Payments), deleted)
+	response.Outlook = c.PaymentOutlook(response.Milestones, a.store.Now().In(taipei).Format(time.DateOnly))
 	response.DesignFees = store.WithDeletedPayments(triggers.AttachTo(all.DesignFees), deleted)
 	response.Advances = store.WithDeletedPayments(all.Advances, deleted)
 	writeJSON(w, http.StatusOK, response)
+}
+
+func (a *api) setPaymentOutlook(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentOutlookInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetPaymentOutlook(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.listPayments(w, r)
 }
 
 func (a *api) billAdvances(w http.ResponseWriter, r *http.Request) {

@@ -176,6 +176,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+waterproofToken+"/done", store.CrewDoneInput{Name: "阿防", PhotosMissingReason: "已經貼磚"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/photos-needed", waterproof.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/construction-finished", tc.newCase("收尾案")), store.ConstructionFinishedInput{Finished: true}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/payment-outlook", caseID), store.PaymentOutlookInput{Hidden: true}, http.StatusOK, nil)
 	removedVisit := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "空調", CrewName: "阿涼", StartsOn: "2027-01-12", EndsOn: "2027-01-12"}, "冷媒管走向")
 	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-items/%d/photos", removedVisit.PhotoItems[0].ID), store.CrewPhotoItemPhotosInput{PhotoIDs: []int64{tc.uploadPhoto(caseID).ID}}, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d", removedVisit.ID), nil, http.StatusNoContent, nil)
@@ -398,6 +399,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
 		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")
+	}
+	if !anyRowIsTrue(t, tables["cases"], "payment_outlook_hidden") {
+		t.Error("restored backup lost the hidden payment outlook")
 	}
 	if !anyRowIsTrue(t, tables["cases"], "work_on_holidays") || !anyRowContains(t, tables["cases"], "extra_off_dates", "2027-01-05") || !anyRowContains(t, tables["cases"], "work_hours", "平日 08:30–17:30") {
 		t.Fatal("seed data must include a case work calendar")

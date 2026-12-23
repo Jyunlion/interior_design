@@ -145,6 +145,7 @@ import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
+import { paymentOutlookInput } from './inputs.ts'
 import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
 import type { WorkStandardList, WorkStandardListInput } from './types.ts'
@@ -430,6 +431,7 @@ export const api = {
   recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),
 
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
+  setPaymentOutlook: (caseId: number, hidden: boolean) => request<Payments>('PUT', `/cases/${caseId}/payment-outlook`, paymentOutlookInput({ hidden })),
   addDesignFee: (caseId: number, input: MilestoneInput) =>
     request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
   addExtraRevision: (caseId: number, number: number) =>

@@ -13,7 +13,7 @@ import { formatDate, formatMoney, moneyExample, parseMoney, runningTotals, today
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
+import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
 import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
@@ -97,6 +97,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [requestDues, setRequestDues] = useState<Record<number, string>>({})
   const [confirmingEarlyId, setConfirmingEarlyId] = useState<number | null>(null)
   const [combinedOpen, setCombinedOpen] = useState(false)
+  const [savingOutlook, setSavingOutlook] = useState(false)
   const dueSection = useRef<HTMLDivElement>(null)
   const { hash, key: visit } = useLocation()
   const findOpen = useLinkOpens(caseData.id)
@@ -142,6 +143,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const justBilled = justRequested?.id === owed?.id ? undefined : justRequested
   const billingReady = [...billingReadyMilestones(payments?.designFees ?? []), ...(beforeConfirm ? [] : billingReadyMilestones(milestones))]
   const confirmingEarly = allPayments.find((m) => m.id === confirmingEarlyId && m.status === 'pending')
+  const outlook = payments?.outlook
+  const hasOutlook = outlook !== undefined && (outlook.hidden || Object.keys(outlook.estimates).length > 0)
   const hasDue = billingReady.length > 0
   const inBarId = combinedOpen || confirmingEarly ? undefined : justBilled?.id
   const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || findOpen('payment', id) !== undefined, today)
@@ -157,6 +160,18 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
     return undefined
   }, [hasDue, hash, visit])
+
+  async function showEstimates(shown: boolean) {
+    setSavingOutlook(true)
+    try {
+      setPayments(await api.setPaymentOutlook(caseData.id, !shown))
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setSavingOutlook(false)
+    }
+  }
 
   const refresh = () => {
     void load()
@@ -486,6 +501,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               caseData={caseData}
               milestone={milestone}
               share={shares[index]}
+              estimatedOn={outlook?.estimates[milestone.id]}
               opened={findOpen('payment', milestone.id)}
               onChanged={refresh}
               onError={setError}
@@ -503,6 +519,15 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             />
           ))}
         </ol>
+      )}
+      {hasOutlook && (
+        <div>
+          <label className="checkbox">
+            <input type="checkbox" checked={!outlook.hidden} disabled={savingOutlook} onChange={(e) => void showEstimates(e.target.checked)} />
+            讓業主看到「大約什麼時候請款」
+          </label>
+          <p className="hint">依排程與工期推算，業主連結只寫到上旬、中旬、下旬。</p>
+        </div>
       )}
       {!beforeConfirm && combinedBillingWaitText(milestones) !== '' && <p className="hint">{combinedBillingWaitText(milestones)}</p>}
       {payments && (payments.advances.length > 0 || payments.unbilledAdvances.length > 0) && (
@@ -910,6 +935,7 @@ type RowProps = {
   offsetHint?: string
   caseData: Case
   milestone: PaymentMilestone
+  estimatedOn?: string
   opened: LinkOpen | undefined
   requesting?: boolean
   onRequest?: () => void
@@ -1119,7 +1145,7 @@ function requestLinkTitle({ status }: PaymentMilestone, tone: RowSending['reques
   return status === 'overdue' ? '提醒付款連結' : '請款通知連結'
 }
 
-function MilestoneRow({ sending, caseData, milestone, opened, requesting = false, onRequest, due = false, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
+function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, requesting = false, onRequest, due = false, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -1317,7 +1343,7 @@ function MilestoneRow({ sending, caseData, milestone, opened, requesting = false
               ? `${formatDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
               : milestone.requestedAt
                 ? `${formatDate(milestone.requestedAt)} 請款`
-                : milestone.withdrawnAt && `${formatDate(milestone.withdrawnAt)} 撤回請款`}
+                : [milestone.withdrawnAt && `${formatDate(milestone.withdrawnAt)} 撤回請款`, estimatedOn && `${roughTime(estimatedOn, today)}請款`].filter(Boolean).join('・')}
           </span>
         </div>
         {balanceText && <span className={milestone.status === 'paid' ? 'muted' : 'text-warning'}>{balanceText}</span>}

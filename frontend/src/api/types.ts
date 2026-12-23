@@ -579,6 +579,13 @@ export type Payments = {
   triggerTrades?: string[]
   splitBase?: MilestoneSplitBase
   extraRevision?: ExtraRevision
+  outlook?: PaymentOutlook
+}
+
+export type PaymentOutlook = { hidden: boolean; estimates: Record<string, string> }
+
+export type PaymentOutlookInput = {
+  hidden: boolean
 }
 
 export type ExtraRevision = { number: number; name: string; amount: number; tax: number; includedRevisions: number }
@@ -2053,7 +2060,7 @@ export type ShareMoneyChange = {
 }
 
 export type ShareMoneyExpected = {
-  after?: TradeTriggerKind | 'accepted' | 'quote_confirmed'
+  after?: TradeTriggerKind | 'accepted' | 'quote_confirmed' | 'agreement_signed'
   trade?: string
   soon?: boolean
   on?: string

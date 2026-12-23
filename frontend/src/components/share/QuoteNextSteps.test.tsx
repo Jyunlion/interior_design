@@ -21,7 +21,7 @@ describe('QuoteNextSteps', () => {
     render(<QuoteNextSteps startOn="2027-01-05" installments={plan} today="2026-12-15" />)
     const card = screen.getByRole('region', { name: '接下來' })
     expect(card).toHaveTextContent('預計 2027/1/5 開工')
-    expect(card).toHaveTextContent(`開工款 ${formatMoney(150000)}：預計 1 月上旬請款，請款時會傳請款連結給您`)
+    expect(card).toHaveTextContent(`開工款 ${formatMoney(150000)}：大約 1 月上旬請款，請款時會傳請款連結給您`)
     expect(card).not.toHaveTextContent('訂金')
   })
 
