@@ -85,6 +85,27 @@ describe('leaving a page with something typed', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('leaves even when the answer comes before the browser has returned to the page', async () => {
+    await openCase(vi.fn())
+    type('先拆舊櫃')
+    const realGo = window.history.go.bind(window.history)
+    const delayed: number[] = []
+    const go = vi.spyOn(window.history, 'go').mockImplementation((delta) => void delayed.push(delta ?? 0))
+    await phoneBack()
+    await asked()
+    press('不存')
+    go.mockRestore()
+    for (const delta of delayed) {
+      await act(async () => {
+        const landed = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }))
+        realGo(delta)
+        await landed
+      })
+    }
+    expect(await screen.findByRole('link', { name: '開案件' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
   it('saves once and then goes where the designer was going', async () => {
     const save = vi.fn(async () => true)
     await openCase(save)

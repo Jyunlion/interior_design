@@ -7,6 +7,7 @@ function GuardedRouter({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState({ action: history.action, location: history.location })
   const place = useRef(shown.location)
   const popping = useRef<'returning' | 'leaving' | null>(null)
+  const leaveOnceBack = useRef<(() => void) | null>(null)
 
   useLayoutEffect(
     () =>
@@ -14,9 +15,15 @@ function GuardedRouter({ children }: { children: ReactNode }) {
         const step = popping.current
         popping.current = null
         if (step === 'returning') {
+          leaveOnceBack.current?.()
+          leaveOnceBack.current = null
           return
         }
         const leave = () => {
+          if (popping.current === 'returning') {
+            leaveOnceBack.current = leave
+            return
+          }
           popping.current = 'leaving'
           history.go(delta ?? 0)
         }
