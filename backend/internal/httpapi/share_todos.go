@@ -30,6 +30,7 @@ const (
 	todoDesignAgreement clientTodoKind = "design_agreement"
 	todoNeeds           clientTodoKind = "needs"
 	todoOutlets         clientTodoKind = "outlets"
+	todoCabinets        clientTodoKind = "cabinets"
 	todoItemSizes       clientTodoKind = "item_sizes"
 )
 
@@ -94,7 +95,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
-	sources.NeedsShare, sources.OutletsShare = shares.NeedsShare, shares.OutletsShare
+	sources.NeedsShare, sources.OutletsShare, sources.CabinetsShare = shares.NeedsShare, shares.OutletsShare, shares.CabinetsShare
 	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
 		return nil
@@ -133,6 +134,7 @@ func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	todos := append(designAgreementTodos(today, sources.DesignAgreements), listTodo(todoNeeds, "依空間整理的需求", sources.NeedsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
+	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {

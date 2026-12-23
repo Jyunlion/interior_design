@@ -11,16 +11,17 @@ import (
 )
 
 type sharedListLinks struct {
-	needs, outlets, electrician, painter, estimate string
-	need, outlet                                   int64
-	needsSeen, outletsSeen                         string
+	needs, outlets, cabinets, electrician, painter, estimate string
+	need, outlet, cabinet                                    int64
+	needsSeen, outletsSeen, cabinetsSeen                     string
 }
 
 func (tc *testClient) sharedLists(caseID int64) sharedListLinks {
 	tc.t.Helper()
 	links := sharedListLinks{
-		needs:   tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust)),
-		outlets: tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視")),
+		needs:    tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust)),
+		outlets:  tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視")),
+		cabinets: tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120)),
 	}
 	crew := func(trade string) string {
 		return tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: trade, StartsOn: "2026-12-04", EndsOn: "2026-12-06"}))
@@ -30,6 +31,8 @@ func (tc *testClient) sharedLists(caseID int64) sharedListLinks {
 	needs, outlets := tc.shareView(links.needs).Needs, tc.shareView(links.outlets).Outlets
 	links.need, links.needsSeen = needs.Lines[0].ID, needs.Seen
 	links.outlet, links.outletsSeen = outlets.Lines[0].ID, outlets.Seen
+	cabinets := tc.shareView(links.cabinets).Cabinets
+	links.cabinet, links.cabinetsSeen = cabinets.Lines[0].ID, cabinets.Seen
 	return links
 }
 
@@ -80,6 +83,11 @@ func TestSharedListWritesRefuseOversizedAndMalformedInput(t *testing.T) {
 		"changes seen on a client link":  {links.outlets, "changes-seen", `{"seen":"electrician"}`, http.StatusBadRequest},
 		"changes seen with an old page":  {links.electrician, "changes-seen", `{"seen":"old\u0000"}`, http.StatusBadRequest},
 		"needs on the outlets link":      {links.outlets, "needs-confirm", listConfirmBody(t, links.needsSeen, nil), http.StatusBadRequest},
+		"cabinets unknown field":         {links.cabinets, "cabinets-confirm", `{"name":"王太太","widthCm":3}`, http.StatusBadRequest},
+		"cabinets more notes than lines": {links.cabinets, "cabinets-confirm", listConfirmBody(t, links.cabinetsSeen, repeatedNotes(links.cabinet, 151)), http.StatusBadRequest},
+		"cabinets null character":        {links.cabinets, "cabinets-confirm", listConfirmBody(t, links.cabinetsSeen, nil, map[string]any{"space": "客廳", "name": null}), http.StatusBadRequest},
+		"cabinets of another case":       {links.cabinets, "cabinets-confirm", listConfirmBody(t, links.cabinetsSeen, []store.ListNoteInput{{ID: other.cabinet, Note: "別案"}}), http.StatusConflict},
+		"cabinets on the outlets link":   {links.outlets, "cabinets-confirm", listConfirmBody(t, links.cabinetsSeen, nil), http.StatusBadRequest},
 		"outlets on a crew link":         {links.electrician, "outlets-confirm", listConfirmBody(t, links.outletsSeen, nil), http.StatusBadRequest},
 		"confirming an estimate":         {links.estimate, "confirm", `{"name":"王太太"}`, http.StatusBadRequest},
 		"question on an estimate":        {links.estimate, "requests", `{"name":"王太太","description":"為什麼"}`, http.StatusBadRequest},
@@ -99,6 +107,9 @@ func TestSharedListWritesRefuseOversizedAndMalformedInput(t *testing.T) {
 	if len(outlets.Outlets) != 1 || outlets.Outlets[0].ClientNote != "" || len(outlets.Confirmations) != 0 {
 		t.Errorf("refused writes changed the outlets: %+v", outlets)
 	}
+	if cabinets := tc.cabinets(caseID); len(cabinets.Cabinets) != 1 || cabinets.Cabinets[0].ClientNote != "" || len(cabinets.Confirmations) != 0 {
+		t.Errorf("refused writes changed the cabinets: %+v", cabinets)
+	}
 }
 
 func TestSharedListWritesAreLimitedPerLink(t *testing.T) {
@@ -107,7 +118,7 @@ func TestSharedListWritesAreLimitedPerLink(t *testing.T) {
 	tc.login()
 	links := tc.sharedLists(tc.newCase("王宅"))
 	client := tc.anonymous()
-	for action, token := range map[string]string{"needs-confirm": links.needs, "outlets-confirm": links.outlets, "changes-seen": links.electrician} {
+	for action, token := range map[string]string{"needs-confirm": links.needs, "outlets-confirm": links.outlets, "cabinets-confirm": links.cabinets, "changes-seen": links.electrician} {
 		write := shareWrite{method: http.MethodPost, path: "/api/share/" + token + "/" + action, body: `{`,
 			header: http.Header{"X-Forwarded-For": {"203.0.113." + fmt.Sprint(len(action))}}}
 		for i := range shareWritesPerLink.burst {

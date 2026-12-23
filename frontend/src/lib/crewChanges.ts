@@ -1,4 +1,5 @@
-import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewContentChange, CrewDates, CrewDrawingStatus, CrewOutletLine } from '../api/types.ts'
+import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewCabinetLine, CrewContentChange, CrewDates, CrewDrawingStatus, CrewOutletLine } from '../api/types.ts'
+import { cabinetChanges } from './cabinets.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { crewDateChangeMessage, datesMovedText, sameDates, shortRange } from './crewDateChange.ts'
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
@@ -67,13 +68,14 @@ function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: (
   return after.length === 0 && before.length > listedOneByOne ? [`${before.length} ${unit}全部拿掉`] : each()
 }
 
-export function changeSections({ standards, note, outlets }: CrewContentChange): ChangeSection[] {
+export function changeSections({ standards, note, outlets, cabinets }: CrewContentChange): ChangeSection[] {
   const lines: Record<CrewContentSection, string[]> = {
     standards: standards ? wholeList(standards, '條', () => standardChanges(standards)) : [],
     note: note ? [noteChange(note)] : [],
     outlets: outlets ? wholeList<CrewOutletLine>(outlets, '項', () => outletChanges(outlets.before, outlets.after)) : [],
+    cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after)) : [],
   }
-  return (['standards', 'note', 'outlets'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
+  return (['standards', 'note', 'outlets', 'cabinets'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
 }
 
 type Watched = Pick<CaseCrewAssignment, 'dateChange' | 'datesSeenAt' | 'startsOn' | 'endsOn' | 'contentChange' | 'drawingUpdates'>
@@ -168,6 +170,7 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
     ...[...listed, ...(payLine ? [payLine] : [])].map((line) => `・${line}`),
     ...(drawingUpdates.length > 0 ? ['手機裡存的舊圖請不要再照著做。'] : []),
     ...(contentChange?.outlets ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
+    ...(contentChange?.cabinets ? ['已經照舊尺寸下料的櫃子請先停下來，跟我對過再繼續。'] : []),
     ...(holdLine ? [holdLine] : []),
     `${before ? '麻煩按連結看最新的內容，並重新確認進場' : '請按連結看最新的內容'}：${link}`,
     '有問題再跟我說，謝謝！',

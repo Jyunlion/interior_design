@@ -6,9 +6,9 @@ import { shareUrl } from '../lib/share.ts'
 import CrewNewsNotice from './CrewNewsNotice.tsx'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
-import type { OutletCrews } from './useOutletCrews.ts'
+import type { ListCrews } from './useListCrews.ts'
 
-function OutletCrewNews({ caseId, crews, finished, news, busy, error, tell }: OutletCrews & { caseId: number }) {
+function ListCrewNews({ caseId, redo, crews, finished, news, busy, error, tell }: ListCrews & { caseId: number; redo: string }) {
   if (crews.length + finished.length === 0) {
     return null
   }
@@ -22,7 +22,7 @@ function OutletCrewNews({ caseId, crews, finished, news, busy, error, tell }: Ou
       ))}
       {finished.map((crew) => (
         <div key={crew.id} className="notice notice--warning crew-news__line">
-          <span className="crew-news__text">{crewLabel(crew)}已回報完工，做的時候還沒有這些修改。封牆前要請他回來補做。</span>
+          <span className="crew-news__text">{crewLabel(crew)}已回報完工，做的時候還沒有這些修改。{redo}</span>
           <Link className="button button--secondary button--small" to={`/cases/${caseId}?tab=schedule#${scheduleAnchor(crew.id)}`}>
             去排程請他補做
           </Link>
@@ -33,4 +33,4 @@ function OutletCrewNews({ caseId, crews, finished, news, busy, error, tell }: Ou
   )
 }
 
-export default OutletCrewNews
+export default ListCrewNews

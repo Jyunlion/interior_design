@@ -2,4 +2,4 @@ import type { UnseenCrewChange } from '../api/types.ts'
 
 export type CrewContentSection = UnseenCrewChange['sections'][number]
 
-export const contentSectionNames: Record<CrewContentSection, string> = { standards: '施工要求', note: '設計師交代', outlets: '開關插座' }
+export const contentSectionNames: Record<CrewContentSection, string> = { standards: '施工要求', note: '設計師交代', outlets: '開關插座', cabinets: '櫃體' }

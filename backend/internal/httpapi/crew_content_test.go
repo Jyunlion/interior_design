@@ -268,14 +268,14 @@ func TestOutletsAddedAfterTheCrewFinishedAreShownToBothSides(t *testing.T) {
 	}
 
 	f.tc.addOutlets(f.caseID, outletSpec("廚房", "專用迴路", 1, 110, "電鍋"))
-	if change := f.row().DoneChange; change == nil || change.Outlets == nil || len(change.Outlets.After) != 2 || change.OutletsWaiting != store.OutletsNotSent {
+	if change := f.row().DoneChange; change == nil || change.Outlets == nil || len(change.Outlets.After) != 2 || change.OutletsWaiting != store.ListNotSent {
 		t.Fatalf("an unsent outlet: the designer is told %+v", change)
 	}
 	if crew := f.open(); crew.ContentUpdate != nil || !crew.Outlets.Revising {
 		t.Fatalf("an unsent outlet: the crew sees %+v, %+v", crew.ContentUpdate, crew.Outlets)
 	}
 	f.tc.markShareSent(token)
-	if change := f.row().DoneChange; change.OutletsWaiting != store.OutletsNotConfirmed {
+	if change := f.row().DoneChange; change.OutletsWaiting != store.ListNotConfirmed {
 		t.Fatalf("sent, but the designer is told %+v", change)
 	}
 	f.tc.confirmOutlets(token, store.OutletsReply{}, http.StatusOK)

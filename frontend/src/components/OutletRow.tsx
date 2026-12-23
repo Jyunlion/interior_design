@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import type { Outlet, OutletInput } from '../api/types.ts'
 import { heightText, outletListed, requestedKind, usualHeight } from '../lib/outlets.ts'
-import ErrorText from './ErrorText.tsx'
+import ListItemPanel from './ListItemPanel.tsx'
 import OutletFields from './OutletFields.tsx'
-import SpacePicker from './SpacePicker.tsx'
 
 type Props = {
   outlet: Outlet
@@ -20,76 +18,7 @@ function startingDraft(outlet: Outlet): OutletInput {
   return outlet.kind === requestedKind ? { ...outlet, kind: '雙插', heightCm: usualHeight('雙插') } : outlet
 }
 
-function OutletPanel({ outlet, others, spaces, confirmed, onToggle, onSave, onRemove }: Omit<Props, 'open'>) {
-  const [draft, setDraft] = useState<OutletInput>(startingDraft(outlet))
-  const [removing, setRemoving] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function run(change: () => Promise<boolean>) {
-    setBusy(true)
-    if (await change()) {
-      onToggle()
-    }
-    setBusy(false)
-  }
-
-  function save() {
-    if (outletListed(others, draft)) {
-      setError('這個空間已經有同樣用途和高度的一項')
-      return
-    }
-    void run(() => onSave(draft))
-  }
-
-  if (removing) {
-    return (
-      <div className="need-panel stack" role="alert">
-        <p>{confirmed ? '業主確認過這一項，刪除後要再請業主確認。' : '刪除後救不回來。'}</p>
-        <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" onClick={() => setRemoving(false)}>
-            不刪了
-          </button>
-          <button type="button" className="button button--danger" disabled={busy} onClick={() => void run(onRemove)}>
-            確定刪除
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <form
-      className="need-panel stack"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save()
-      }}
-    >
-      <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => setDraft({ ...draft, space })} />
-      <OutletFields
-        value={draft}
-        onChange={(value) => {
-          setDraft(value)
-          setError('')
-        }}
-      />
-      {confirmed && <p className="hint">業主確認過這一項，改了要再請業主確認。</p>}
-      <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--danger-text" onClick={() => setRemoving(true)}>
-          刪除
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy || !draft.kind.trim()}>
-          儲存
-        </button>
-      </div>
-    </form>
-  )
-}
-
-function OutletRow(props: Props) {
-  const { outlet, open, onToggle } = props
+function OutletRow({ outlet, others, spaces, confirmed, open, onToggle, onSave, onRemove }: Props) {
   const requested = outlet.kind === requestedKind
   return (
     <li id={`item-${outlet.id}`} className={`need${outlet.needsReview ? ' need--review' : ''}`}>
@@ -109,7 +38,19 @@ function OutletRow(props: Props) {
           </span>
         )}
       </button>
-      {open && <OutletPanel {...props} />}
+      {open && (
+        <ListItemPanel
+          start={startingDraft(outlet)}
+          spaces={spaces}
+          confirmed={confirmed}
+          fields={(draft, onChange) => <OutletFields value={draft} onChange={onChange} />}
+          incomplete={(draft) => !draft.kind.trim()}
+          problemOf={(draft) => (outletListed(others, draft) ? '這個空間已經有同樣用途和高度的一項' : '')}
+          onDone={onToggle}
+          onSave={onSave}
+          onRemove={onRemove}
+        />
+      )}
     </li>
   )
 }

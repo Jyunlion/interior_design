@@ -93,10 +93,18 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await apiCall(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ space: '廚房', kind: '專用迴路', quantity: 1, heightCm: 110, purpose: '電鍋', note: '靠窗側' }, { space: '主臥', kind: '雙插', quantity: 2, heightCm: null, purpose: '床頭', note: '' }] })
   const { shareToken: outletsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/outlets/share`)
 
+  await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '平光白', board: 'E1 塑合板', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關' }] })
+  const { shareToken: cabinetsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/cabinets/share`)
   await apiCall(page, 'POST', `/cases/${caseId}/client-items/ask-sizes`, { names: ['冰箱', '床'] })
 
   await test.step('outlet list', async () => {
     await designer.open('開關插座表', `/cases/${caseId}/outlets`)
+  })
+
+  await test.step('cabinet table', async () => {
+    await designer.open('櫃體表', `/cases/${caseId}/cabinets`)
+    await page.getByRole('button', { name: /鞋櫃/ }).click()
+    await designer.check('櫃體表展開一座')
   })
 
   await test.step('needs list', async () => {
@@ -139,6 +147,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await clientPage.getByRole('button', { name: '＋ 補上沒列到的需求' }).click()
     await shared.check('需求清單補充')
     await openShared('開關插座表分享頁', outletsToken)
+    await openShared('櫃體表分享頁', cabinetsToken)
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')

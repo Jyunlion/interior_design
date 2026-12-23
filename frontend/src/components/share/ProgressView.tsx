@@ -120,7 +120,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           </ShareFold>
         )}
         <ClientDocumentList
-          lists={[progress.needs, progress.outlets].filter((list) => list !== undefined)}
+          lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
           designAgreement={progress.designAgreement}
           proposals={progress.proposals ?? []}
           quote={progress.quote ?? null}

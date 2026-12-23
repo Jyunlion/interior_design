@@ -43,6 +43,7 @@ const (
 	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
+	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 )
 
@@ -69,6 +70,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
+	ActivityCabinetsConfirmed: true,
 }
 
 const (
@@ -239,6 +241,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM case_outlet_confirmations oc JOIN cases c ON c.id = oc.case_id
 		   WHERE oc.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '櫃體表第 ' || kc.version || ' 版', kc.confirmed_by, kc.confirmed_at, '', kc.id
+		   FROM case_cabinet_confirmations kc JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(si.name, '、' ORDER BY si.id) || '的尺寸', '業主', MAX(si.size_at),
 		          COALESCE('已用在圖上的有改：' || string_agg(si.name, '、' ORDER BY si.id) FILTER (WHERE si.size_changed), ''), 0
 		   FROM client_supplied_items si JOIN cases c ON c.id = si.case_id
@@ -277,6 +283,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,
+		ActivityCabinetsConfirmed, since,
 		ActivityItemSizesFilled, since, ClientItemByClient,
 		maxActivities)
 	if err != nil {

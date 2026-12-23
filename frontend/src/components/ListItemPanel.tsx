@@ -1,0 +1,85 @@
+import { type ReactNode, useState } from 'react'
+import ErrorText from './ErrorText.tsx'
+import SpacePicker from './SpacePicker.tsx'
+
+type Props<D> = {
+  start: D
+  spaces: string[]
+  confirmed: boolean
+  fields: (draft: D, onChange: (draft: D) => void) => ReactNode
+  incomplete: (draft: D) => boolean
+  problemOf: (draft: D) => string
+  onDone: () => void
+  onSave: (draft: D) => Promise<boolean>
+  onRemove: () => Promise<boolean>
+}
+
+function ListItemPanel<D extends { space: string }>({ start, spaces, confirmed, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
+  const [draft, setDraft] = useState(start)
+  const [removing, setRemoving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function run(change: () => Promise<boolean>) {
+    setBusy(true)
+    if (await change()) {
+      onDone()
+    }
+    setBusy(false)
+  }
+
+  function change(next: D) {
+    setDraft(next)
+    setError('')
+  }
+
+  function save() {
+    const problem = problemOf(draft)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    void run(() => onSave(draft))
+  }
+
+  if (removing) {
+    return (
+      <div className="need-panel stack" role="alert">
+        <p>{confirmed ? '業主確認過這一項，刪除後要再請業主確認。' : '刪除後救不回來。'}</p>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setRemoving(false)}>
+            不刪了
+          </button>
+          <button type="button" className="button button--danger" disabled={busy} onClick={() => void run(onRemove)}>
+            確定刪除
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="need-panel stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save()
+      }}
+    >
+      <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => change({ ...draft, space })} />
+      {fields(draft, change)}
+      {confirmed && <p className="hint">業主確認過這一項，改了要再請業主確認。</p>}
+      <ErrorText message={error} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--danger-text" onClick={() => setRemoving(true)}>
+          刪除
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || incomplete(draft)}>
+          儲存
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default ListItemPanel

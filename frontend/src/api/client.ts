@@ -97,8 +97,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
-import type { ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, OutletSource } from './types.ts'
+import { cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
+import type { CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
@@ -1026,11 +1026,23 @@ export const outletsApi = {
   add: (caseId: number, outlets: OutletInput[]) => request<OutletList>('POST', `/cases/${caseId}/outlets`, outletsInput({ outlets })),
   update: (id: number, input: OutletInput) => request<OutletList>('PUT', `/outlets/${id}`, outletInput(input)),
   remove: (id: number) => request<OutletList>('DELETE', `/outlets/${id}`),
-  sources: (caseId: number) => request<OutletSource[]>('GET', `/cases/${caseId}/outlets/sources`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/outlets/sources`),
   share: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/share`),
   markReviewed: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/reviewed`),
   recordReminder: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/reminded`),
   confirm: (token: string, input: ConfirmOutletsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/outlets-confirm`, confirmOutletsInput(input)),
+}
+
+export const cabinetsApi = {
+  list: (caseId: number) => request<CabinetList>('GET', `/cases/${caseId}/cabinets`),
+  add: (caseId: number, cabinets: CabinetInput[]) => request<CabinetList>('POST', `/cases/${caseId}/cabinets`, cabinetsInput({ cabinets })),
+  update: (id: number, input: CabinetInput) => request<CabinetList>('PUT', `/cabinets/${id}`, cabinetInput(input)),
+  remove: (id: number) => request<CabinetList>('DELETE', `/cabinets/${id}`),
+  sources: (caseId: number) => request<ListSource[]>('GET', `/cases/${caseId}/cabinets/sources`),
+  share: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/share`),
+  markReviewed: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reviewed`),
+  recordReminder: (caseId: number) => request<CabinetList>('POST', `/cases/${caseId}/cabinets/reminded`),
+  confirm: (token: string, input: ConfirmCabinetsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/cabinets-confirm`, confirmCabinetsInput(input)),
 }
 
 export const designStepsApi = {

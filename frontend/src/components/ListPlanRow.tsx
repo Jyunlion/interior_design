@@ -1,15 +1,15 @@
 import { formatMoney } from '../lib/format.ts'
-import { countText, planUnit, spacesText, withoutCatalog, type OutletPlan, type OutletSetting } from '../lib/outletQuote.ts'
+import { planUnit, withoutCatalog, type QuoteList, type QuotePlan, type QuoteSetting } from '../lib/listQuote.ts'
 import Money from './Money.tsx'
 
-type Props = { plan: OutletPlan; onChange: (setting: OutletSetting) => void }
+type Props = { list: QuoteList; plan: QuotePlan; onChange: (setting: QuoteSetting) => void }
 
-function quotedText({ existing, target }: OutletPlan): string {
+function quotedText({ existing, target }: QuotePlan): string {
   const lines = existing.length > 0 ? existing : target ? [target] : []
   return lines.map((item) => `${item.name} ${item.quantity} ${item.unit}`).join('、')
 }
 
-function OutletPlanRow({ plan, onChange }: Props) {
+function ListPlanRow({ list, plan, onChange }: Props) {
   const { count, options, option, picked, existing, target, reuse, linked, quantity, price, amount } = plan
   const { kind } = count
   const unit = planUnit(plan)
@@ -21,8 +21,8 @@ function OutletPlanRow({ plan, onChange }: Props) {
       <label className="checkbox measured-work__pick">
         <input type="checkbox" checked={picked} onChange={(event) => onChange({ picked: event.target.checked })} />
         <span className="group__main">
-          <span className="group__title">{countText(count)}</span>
-          <span className="muted">{spacesText(count)}</span>
+          <span className="group__title">{list.countText(count)}</span>
+          <span className="muted">{list.spacesText(count)}</span>
         </span>
       </label>
       {picked && (
@@ -53,7 +53,7 @@ function OutletPlanRow({ plan, onChange }: Props) {
               </button>
             </div>
           )}
-          <div className="outlet-plan__numbers">
+          <div className="list-plan__numbers">
             <label className="field">
               <span>數量（{unit}）</span>
               <input className="input" inputMode="decimal" aria-label={`${kind}數量`} value={quantity} onChange={(event) => onChange({ quantity: event.target.value })} />
@@ -65,9 +65,9 @@ function OutletPlanRow({ plan, onChange }: Props) {
               </label>
             )}
             {unpriced ? (
-              <p className="hint outlet-plan__amount">單價可以加入後再填，送出報價前要填好。</p>
+              <p className="hint list-plan__amount">單價可以加入後再填，送出報價前要填好。</p>
             ) : (
-              <p className="outlet-plan__amount">
+              <p className="list-plan__amount">
                 小計 <Money amount={amount} />
               </p>
             )}
@@ -78,4 +78,4 @@ function OutletPlanRow({ plan, onChange }: Props) {
   )
 }
 
-export default OutletPlanRow
+export default ListPlanRow

@@ -29,6 +29,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   material: '材料庫',
   need: '需求清單',
   outlet: '開關插座表',
+  cabinet: '櫃體表',
 }
 
 const quoteStatusLabels: Record<string, string> = {
@@ -138,6 +139,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `${listPath('needs', hit.caseId)}?item=${hit.id}`
     case 'outlet':
       return `${listPath('outlets', hit.caseId)}?item=${hit.id}`
+    case 'cabinet':
+      return `${listPath('cabinets', hit.caseId)}?item=${hit.id}`
     case 'material':
       return materialPath(hit.id)
   }

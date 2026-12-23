@@ -78,7 +78,7 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets'): boolean {
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets' | 'cabinets'): boolean {
   return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
 }
 
@@ -98,6 +98,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
     ...gaps.filter((gap) => gap.kind === 'photos').map((gap) => `${gap.trade}照片`),
     ...(countOf(gaps, 'outlets') > 0 ? ['開關插座表確認'] : []),
+    ...(countOf(gaps, 'cabinets') > 0 ? ['櫃體表確認'] : []),
     ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
   ].join('、')
 }
@@ -136,6 +137,13 @@ function materialText(gap: ReadinessGap, startsOn: string, today: string): strin
   return gap.dueOn > startsOn ? `${item} ${formatDay(gap.dueOn)}才到` : `${item}預計 ${formatDay(gap.dueOn)}到，還沒到`
 }
 
+function listGapText(name: string, { edited, sent }: ReadinessGap): string {
+  if (edited) {
+    return `${name}有修改還沒傳給業主確認`
+  }
+  return sent ? `業主還沒確認${name}` : `${name}還沒傳給業主確認`
+}
+
 export function readinessGapText(gap: ReadinessGap, startsOn: string, today: string): string {
   const names = gap.names ?? []
   switch (gap.kind) {
@@ -148,10 +156,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'drawing':
       return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
     case 'outlets':
-      if (gap.edited) {
-        return '開關插座表有修改還沒傳給業主確認'
-      }
-      return gap.sent ? '業主還沒確認開關插座表' : '開關插座表還沒傳給業主確認'
+      return listGapText('開關插座表', gap)
+    case 'cabinets':
+      return listGapText('櫃體表', gap)
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':

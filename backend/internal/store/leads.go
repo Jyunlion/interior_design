@@ -125,7 +125,7 @@ const sentEstimateBrief = `(SELECT jsonb_build_object('id', e.id, 'low', e.low_t
 	FROM case_estimates e WHERE e.case_id = c.id AND e.sent_at IS NOT NULL ORDER BY e.version DESC LIMIT 1)`
 
 var clientLeadLinks = []string{
-	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
+	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
 }
 
 func (s *Store) OpenLeads(ctx context.Context) (OpenLeads, error) {

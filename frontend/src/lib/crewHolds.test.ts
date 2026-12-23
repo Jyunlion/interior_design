@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewNeighbor, ShareCrew, ShareCrewIssue } from '../api/types.ts'
+import type { CrewCabinetLine, CrewNeighbor, ShareCrew, ShareCrewIssue } from '../api/types.ts'
 import { crewHolds } from './crewHolds.ts'
 
 const today = '2026-12-15'
@@ -16,6 +16,22 @@ function lines(value: ShareCrew, drawingsShown = false): string[] {
 }
 
 const outlet = { id: 1, space: '廚房', kind: '雙插', quantity: 1, heightCm: 30, purpose: '電鍋', note: '' }
+
+const cabinet: CrewCabinetLine = { id: 1, space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }
+
+describe('cabinet holds', () => {
+  it('stops cutting before a confirmed version, during edits and for each cabinet still open', () => {
+    expect(lines({ ...crew, cabinets: { lines: [], confirmedAt: null, revising: true } })).toEqual(['櫃體：業主還沒確認尺寸和材質，先不要下料'])
+    expect(lines({ ...crew, cabinets: { lines: [cabinet], confirmedAt: at, version: 1, revising: true } })).toEqual(['櫃體：設計師正在修改，先不要下料'])
+    expect(lines({ ...crew, cabinets: { lines: [cabinet, { ...cabinet, name: '穿鞋椅', widthCm: null }], confirmedAt: at, version: 1 } })).toEqual(['玄關：穿鞋椅：尺寸或做法還沒定案，等設計師通知再下料'])
+    expect(lines({ ...crew, cabinets: { lines: [cabinet], confirmedAt: at, version: 1 } })).toEqual([])
+  })
+
+  it('leaves a crew that finished without a table alone', () => {
+    expect(lines({ ...crew, doneAt: at, cabinets: { lines: [], confirmedAt: null, revising: true } })).toEqual([])
+    expect(lines({ ...crew, doneAt: at, cabinets: { lines: [cabinet], confirmedAt: at, version: 1, revising: true } })).toEqual(['櫃體：設計師正在修改，先不要下料'])
+  })
+})
 
 describe('outlet holds', () => {
   it('holds everything while the list is edited or unconfirmed, and single lines the client asked for', () => {

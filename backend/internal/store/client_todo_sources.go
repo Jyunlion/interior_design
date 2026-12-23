@@ -30,6 +30,7 @@ type ClientTodoSources struct {
 	DesignAgreements []DesignAgreementBrief
 	NeedsShare       ListShare
 	OutletsShare     ListShare
+	CabinetsShare    ListShare
 	SizesShare       SizesShare
 }
 
@@ -189,31 +190,31 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
 		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
-		   `+listShareColumns("need")+`, `+listShareColumns("outlet")+`,
+		   `+listShareColumns("need")+`, `+listShareColumns("outlet")+`, `+listShareColumns("cabinet")+`,
 		   c.sizes_sent_at, c.sizes_reminded_at, c.sizes_remind_count
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
-		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+`
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+`
 		 WHERE c.id = ANY(?)`,
-		[]any{ShareSelections, ShareAcceptance, ShareHandover, ShareNeeds, ShareOutlets, ids},
+		[]any{ShareSelections, ShareAcceptance, ShareHandover, ShareNeeds, ShareOutlets, ShareCabinets, ids},
 		func(row rowScanner) error {
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
 			var handToken, handAt, handReminded, handSigned sql.NullString
 			var proposals, agreements string
-			var needs, outlets listShareScan
+			var needs, outlets, cabinets listShareScan
 			var sizesSent, sizesReminded sql.NullString
 			var sizesCount int
 			var selCount, accCount, handCount, handItems, handPending int
 			targets := []any{&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
 				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements}
-			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount})...); err != nil {
+			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), cabinets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount})...); err != nil {
 				return err
 			}
 			source := sources[caseID]
-			source.NeedsShare, source.OutletsShare = needs.share(), outlets.share()
+			source.NeedsShare, source.OutletsShare, source.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
 			source.SizesShare = SizesShare{SentAt: parseTime(sizesSent), SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(sizesReminded), RemindCount: sizesCount}}
 			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}

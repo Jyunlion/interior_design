@@ -18,16 +18,6 @@
   padding-inline: 4px;
 }
 
-.outlet-added {
-  margin: 0;
-  color: var(--primary-strong);
-  font-weight: 700;
-}
-
-.outlet-added:empty {
-  display: none;
-}
-
 .outlet-row {
   display: flex;
   align-items: flex-start;

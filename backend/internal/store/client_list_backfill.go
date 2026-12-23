@@ -10,7 +10,10 @@ func fillSentLists(ctx context.Context, db *DB) error {
 	if err := needList.fillSent(ctx, db); err != nil {
 		return err
 	}
-	return outletList.fillSent(ctx, db)
+	if err := outletList.fillSent(ctx, db); err != nil {
+		return err
+	}
+	return cabinetList.fillSent(ctx, db)
 }
 
 func (list clientList[I, L]) fillSent(ctx context.Context, db *DB) error {

@@ -163,7 +163,10 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.confirmSelections(caseID, answered.ID)
 	needs := tc.sentNeeds(caseID, needInput("客廳", "收納", store.NeedMust))
 	outlets := tc.sentOutlets(caseID, outletSpec("客廳", "雙插", 2, 30, "電視"))
+	cabinets := tc.sentCabinets(caseID, cabinetSpec("玄關", "鞋櫃", 120))
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/cabinets-confirm", token: cabinets, ignored: []string{"seen"},
+			input: confirmCabinetsRequest{Name: "王小明", CabinetsReply: store.CabinetsReply{Seen: tc.shareView(cabinets).Cabinets.Seen}}},
 		{route: "POST /api/share/{token}/outlets-confirm", token: outlets, ignored: []string{"seen"},
 			input: confirmOutletsRequest{Name: "王小明", OutletsReply: store.OutletsReply{Seen: tc.shareView(outlets).Outlets.Seen}}},
 		{route: "POST /api/share/{token}/needs-confirm", token: needs, ignored: []string{"seen"},

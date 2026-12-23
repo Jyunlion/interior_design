@@ -36,5 +36,5 @@
 ## 技術設計
 
 - `line_items` 加 `outlet_kind`、`outlet_count`，API 是報價項目的選填欄位 `outletKind`（20 字內）、`outletCount`（0–14850），沒有新路由。
-- 換算、比對與套用都在 `frontend/src/lib/outletQuote.ts`；畫面是 `OutletItemsSheet`、`OutletPlanRow`、`OutletQuoteImport`、`OutletQuoteNotice`、`OutletQuoteCard`。報價編輯器只多一個 `imports` 插槽。
+- 開關插座的換算在 `frontend/src/lib/outletQuote.ts`；比對與套用在 `lib/listQuote.ts`，畫面是 `ListItemsSheet`、`ListPlanRow`、`ListQuoteImport`、`ListQuoteNotice`、`ListQuoteCard`，和[櫃體表](2026-12-23-cabinet-list.md)共用。報價編輯器只多一個 `imports` 插槽。
 - 搜尋來源在 `store/search.go`；清單頁用 `?item=<id>` 展開並捲到那一項。

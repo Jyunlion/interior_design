@@ -1,6 +1,5 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
-import { siteViews, type SiteView } from './caseTabs.ts'
-import { foldText, listChanges, listPath, wholeHome } from './clientList.ts'
+import { foldText, listChanges, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 
 export const maxOutletKind = 20
@@ -80,16 +79,6 @@ export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): s
     totals.set(kind, (totals.get(kind) ?? 0) + quantity)
   }
   return [...totals].map(([kind, quantity]) => `${kind} ${quantity}`).join('、')
-}
-
-export type OutletsEntry = 'proposals' | SiteView
-
-export function outletsPath(caseId: number, from: OutletsEntry = 'proposals'): string {
-  return `${listPath('outlets', caseId)}${from === 'proposals' ? '' : `?from=${from}`}`
-}
-
-export function outletsEntry(from: string | null): OutletsEntry {
-  return siteViews.find(({ key }) => key === from)?.key ?? 'proposals'
 }
 
 export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {

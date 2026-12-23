@@ -45,7 +45,7 @@ function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update:
     <section className="crew-changes" aria-labelledby="crew-changes-title">
       <h2 id="crew-changes-title">{title}</h2>
       <ChangeList sections={changeSections(update)} />
-      {update.afterDone && <p>{update.outlets ? '牆還沒封的話先不要封。要不要回來補做，等設計師通知，或直接 LINE 問設計師。' : '要不要回來補做，等設計師通知，或直接 LINE 問設計師。'}</p>}
+      {update.afterDone && <p>{update.outlets ? '牆還沒封的話先不要封。' : ''}要不要回來補做，等設計師通知，或直接 LINE 問設計師。</p>}
       <ErrorText message={error} />
       {update.seen && (
         <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => void markSeen()}>

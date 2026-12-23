@@ -1,0 +1,81 @@
+import { type FormEvent, useRef, useState } from 'react'
+import type { Cabinet, CabinetInput } from '../api/types.ts'
+import { cabinetPresetsFor } from '../lib/cabinetPresets.ts'
+import { blankCabinet, cabinetListed, cabinetsNotListed, cabinetTitle } from '../lib/cabinets.ts'
+import CabinetFields from './CabinetFields.tsx'
+import CabinetSpec from './CabinetSpec.tsx'
+import ErrorText from './ErrorText.tsx'
+import ListImport from './ListImport.tsx'
+import SpacePicker from './SpacePicker.tsx'
+
+type Props = { cabinets: Cabinet[]; spaces: string[]; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
+
+function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
+  const [draft, setDraft] = useState<CabinetInput>(blankCabinet(spaces[0]))
+  const [added, setAdded] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const name = useRef<HTMLInputElement>(null)
+
+  function change(value: CabinetInput) {
+    setDraft(value)
+    setError('')
+    setAdded('')
+  }
+
+  async function addPresets(picked: CabinetInput[]) {
+    const saved = await onAdd(picked)
+    if (saved) {
+      setAdded(`已加入：${draft.space}常用 ${picked.length} 座，點開每一座填寬度`)
+    }
+    return saved
+  }
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    if (!draft.name.trim()) {
+      setError('請寫櫃子名稱')
+      return
+    }
+    if (cabinetListed(cabinets, draft)) {
+      setError('這個空間已經有同名的櫃子，請換個名稱，例如「衣櫃 2」')
+      return
+    }
+    setBusy(true)
+    if (await onAdd([draft])) {
+      setAdded(`已加入：${cabinetTitle(draft)}`)
+      setDraft({ ...draft, name: '', widthCm: null, interior: '', note: '' })
+      name.current?.focus()
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="card stack" aria-label="加櫃子">
+      <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => change({ ...draft, space })} />
+      <ListImport
+        key={draft.space}
+        name={`${draft.space}常用`}
+        openLabel={`帶入${draft.space}常用`}
+        hint="深度和高度是常見做法，寬度要照現場填。不要的取消勾選，加入後都能改。"
+        inset
+        suggestions={cabinetsNotListed(cabinets, cabinetPresetsFor(draft.space))}
+        keyOf={(cabinet) => cabinet.name}
+        line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
+        onAdd={addPresets}
+      />
+      <form className="stack" aria-label="加一座" onSubmit={(event) => void add(event)}>
+        <CabinetFields value={draft} nameRef={name} onChange={change} />
+        <ErrorText message={error} />
+        <button type="submit" className="button button--secondary" disabled={busy}>
+          加入清單
+        </button>
+      </form>
+      <p role="status" className="list-added">
+        {added}
+      </p>
+    </section>
+  )
+}
+
+export default CabinetComposer

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ApiError, api, errorMessage, outletsApi } from '../../api/client.ts'
+import { ApiError, api, cabinetsApi, errorMessage, outletsApi } from '../../api/client.ts'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { drawingApprovalMessage } from '../../lib/documents.ts'
@@ -9,6 +9,7 @@ import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
+import { cabinetsMessage, cabinetsReminderMessage } from '../../lib/cabinets.ts'
 import { outletsMessage, outletsReminderMessage } from '../../lib/outlets.ts'
 import { photoListAnchor } from '../../lib/photoLists.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -54,13 +55,19 @@ async function drawingShare(caseData: Case, gap: ReadinessGap): Promise<Share> {
   return { token, title: '提醒業主簽圖面', message, onShared: () => api.recordDocumentApprovalReminder(documentId) }
 }
 
-async function outletsShare(caseData: Case, sent: boolean): Promise<Share> {
-  const list = await outletsApi.share(caseData.id)
+const sharedLists = {
+  outlets: { name: '開關插座表', calls: outletsApi, message: outletsMessage, reminder: outletsReminderMessage },
+  cabinets: { name: '櫃體表', calls: cabinetsApi, message: cabinetsMessage, reminder: cabinetsReminderMessage },
+}
+
+async function listShare(caseData: Case, kind: keyof typeof sharedLists, sent: boolean): Promise<Share> {
+  const { name, calls, message, reminder } = sharedLists[kind]
+  const list = await calls.share(caseData.id)
   const token = list.shareToken
   if (!sent) {
-    return { token, title: '傳開關插座表給業主', message: outletsMessage(caseData, list.confirmations.length > 0), onShared: () => api.recordShareLinkSent(token) }
+    return { token, title: `傳${name}給業主`, message: message(caseData, list.confirmations.length > 0), onShared: () => api.recordShareLinkSent(token) }
   }
-  return { token, title: '提醒業主確認開關插座表', message: outletsReminderMessage(caseData, shareUrl(token)), onShared: () => outletsApi.recordReminder(caseData.id) }
+  return { token, title: `提醒業主確認${name}`, message: reminder(caseData, shareUrl(token)), onShared: () => calls.recordReminder(caseData.id) }
 }
 
 async function vendorShare(caseData: Case, gap: ReadinessGap): Promise<Share> {
@@ -91,7 +98,10 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap): Gap
     case 'drawing':
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => drawingShare(caseData, gap) }
     case 'outlets':
-      return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => outletsShare(caseData, Boolean(gap.sent)) }
+    case 'cabinets': {
+      const { kind } = gap
+      return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => listShare(caseData, kind, Boolean(gap.sent)) }
+    }
     case 'material':
       return { label: 'LINE 問廠商', prepare: () => vendorShare(caseData, gap) }
     case 'rework':

@@ -4,6 +4,7 @@ import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
 import { crewMaterialStatus } from './crewMaterials.ts'
 import { neighborState } from './crewNeighbors.ts'
 import { crewReviewState } from './crewDoneReview.ts'
+import { cabinetPending, cabinetTitle } from './cabinets.ts'
 import { outletPending } from './outlets.ts'
 import { addDays } from './schedule.ts'
 import { selectionTitle } from './selections.ts'
@@ -59,8 +60,23 @@ function pendingOutletHold({ outlets }: ShareCrew): CrewHold[] {
   return pending.length > 0 ? [{ key: 'outlets-pending', what: pending.map(({ space, kind, purpose }) => `${space} ${purpose || kind}`).join('、'), why: '業主補充的還沒定案，等設計師通知' }] : []
 }
 
+function cabinetHold({ cabinets }: ShareCrew): CrewHold[] {
+  if (!cabinets?.revising) {
+    return []
+  }
+  return [{ key: 'cabinets', what: '櫃體', why: cabinets.confirmedAt ? '設計師正在修改，先不要下料' : '業主還沒確認尺寸和材質，先不要下料' }]
+}
+
+function pendingCabinetHold({ cabinets }: ShareCrew): CrewHold[] {
+  const pending = cabinets && !cabinets.revising ? cabinets.lines.filter(cabinetPending) : []
+  return pending.length > 0 ? [{ key: 'cabinets-pending', what: pending.map(cabinetTitle).join('、'), why: '尺寸或做法還沒定案，等設計師通知再下料' }] : []
+}
+
 function holdsAfterDone(crew: ShareCrew): CrewHold[] {
-  return crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []
+  return [
+    ...(crew.outlets?.revising || (crew.contentUpdate?.afterDone && crew.contentUpdate.outlets) ? outletHold(crew) : []),
+    ...(crew.cabinets?.confirmedAt ? cabinetHold(crew) : []),
+  ]
 }
 
 function materialHold(crew: ShareCrew): CrewHold[] {
@@ -82,6 +98,8 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
     ...outletHold(crew),
     ...pendingOutletHold(crew),
+    ...cabinetHold(crew),
+    ...pendingCabinetHold(crew),
     ...materialHold(crew),
   ]
 }

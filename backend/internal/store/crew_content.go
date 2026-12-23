@@ -19,6 +19,7 @@ const (
 	CrewSectionStandards CrewContentSection = "standards"
 	CrewSectionNote      CrewContentSection = "note"
 	CrewSectionOutlets   CrewContentSection = "outlets"
+	CrewSectionCabinets  CrewContentSection = "cabinets"
 	CrewSectionDrawings  CrewContentSection = "drawings"
 )
 
@@ -26,6 +27,8 @@ type CrewContent struct {
 	Note      string           `json:"note"`
 	Standards []string         `json:"standards"`
 	Outlets   []CrewOutletLine `json:"outlets"`
+
+	Cabinets []CrewCabinetLine `json:"cabinets"`
 }
 
 type BeforeAfter[T any] struct {
@@ -37,6 +40,8 @@ type CrewContentChange struct {
 	Standards *BeforeAfter[[]string]         `json:"standards,omitempty"`
 	Note      *BeforeAfter[string]           `json:"note,omitempty"`
 	Outlets   *BeforeAfter[[]CrewOutletLine] `json:"outlets,omitempty"`
+
+	Cabinets *BeforeAfter[[]CrewCabinetLine] `json:"cabinets,omitempty"`
 }
 
 type CrewContentUpdate struct {
@@ -45,16 +50,17 @@ type CrewContentUpdate struct {
 	AfterDone bool   `json:"afterDone,omitempty"`
 }
 
-type OutletsWaitingFor string
+type ListWaitingFor string
 
 const (
-	OutletsNotSent      OutletsWaitingFor = "send"
-	OutletsNotConfirmed OutletsWaitingFor = "confirm"
+	ListNotSent      ListWaitingFor = "send"
+	ListNotConfirmed ListWaitingFor = "confirm"
 )
 
 type CrewDoneChange struct {
 	CrewContentChange
-	OutletsWaiting OutletsWaitingFor `json:"outletsWaiting,omitempty"`
+	OutletsWaiting  ListWaitingFor `json:"outletsWaiting,omitempty"`
+	CabinetsWaiting ListWaitingFor `json:"cabinetsWaiting,omitempty"`
 }
 
 type UnseenCrewChange struct {
@@ -74,7 +80,8 @@ type crewContentScan struct {
 	Done        *CrewContent `json:"done"`
 	Planned     CrewContent  `json:"planned"`
 
-	OutletsWaiting OutletsWaitingFor `json:"outletsWaiting"`
+	OutletsWaiting  ListWaitingFor `json:"outletsWaiting"`
+	CabinetsWaiting ListWaitingFor `json:"cabinetsWaiting"`
 }
 
 type crewWithUnseenContent struct {
@@ -93,11 +100,17 @@ const (
 			'heightCm', line->'heightCm', 'purpose', line->'purpose', 'note', line->'note') ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(ol.sent_lines::jsonb) line), '[]')
 		FROM case_outlet_lists ol WHERE ol.case_id = a.case_id AND ol.sent_lines <> ''), ` + draftOutlets + `)`
 
-	crewContentStart = `(SELECT jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets', CASE WHEN a.trade LIKE '%` + electricalTrade + `%' THEN `
-	crewContentEnd   = ` ELSE '[]' END)::text)`
+	crewContentStart    = `(SELECT (jsonb_build_object('note', a.note, 'standards', a.work_standards::jsonb, 'outlets', CASE WHEN a.trade LIKE '%` + electricalTrade + `%' THEN `
+	crewContentCabinets = ` ELSE '[]' END) || CASE WHEN a.trade ~ '木|系統|廚' THEN COALESCE((SELECT jsonb_build_object('cabinets', `
+	crewContentEnd      = `) FROM case_cabinet_confirmations kc JOIN case_cabinet_lists kl ON kl.case_id = kc.case_id WHERE kc.case_id = a.case_id ORDER BY kc.version DESC LIMIT 1), '{}') ELSE '{}' END)::text)`
 
-	crewContentNow     = crewContentStart + sentOutlets + crewContentEnd
-	crewContentPlanned = crewContentStart + draftOutlets + crewContentEnd
+	confirmedCabinets = `CASE WHEN kl.sent_lines = '[]' THEN '[]' ELSE (SELECT jsonb_agg(line - 'clientNote' - 'addedByClient' ORDER BY (line->>'id')::bigint) FROM jsonb_array_elements(kc.lines::jsonb) line) END`
+
+	draftCabinets = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'space', k.space, 'name', k.name, 'kind', k.kind, 'form', k.form, 'widthCm', k.width_cm, 'depthCm', k.depth_cm, 'heightCm', k.height_cm,
+			'toCeiling', k.to_ceiling, 'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note) ORDER BY k.id) FROM case_cabinets k WHERE k.case_id = a.case_id), '[]')`
+
+	crewContentNow     = crewContentStart + sentOutlets + crewContentCabinets + confirmedCabinets + crewContentEnd
+	crewContentPlanned = crewContentStart + draftOutlets + crewContentCabinets + draftCabinets + crewContentEnd
 
 	crewWorkOpen = `(a.done_at IS NULL OR (a.rework_requested_at IS NOT NULL AND a.rework_done_at IS NULL AND a.done_confirmed_at IS NULL))`
 
@@ -115,7 +128,7 @@ const (
 var (
 	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
-				(SELECT CASE WHEN ol.unsent THEN '` + string(OutletsNotSent) + `' WHEN ol.awaiting THEN '` + string(OutletsNotConfirmed) + `' END FROM case_outlet_lists ol WHERE ol.case_id = a.case_id)) END
+				` + listWaitingOf("case_outlet_lists") + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists") + `) END
 		FROM crew_content_views v CROSS JOIN LATERAL (SELECT ` + crewContentNow + ` AS now) content
 		WHERE v.crew_assignment_id = a.id AND CASE WHEN ` + crewWorkOpen + ` THEN v.shown ELSE v.done END <> '' AND c.archived_at IS NULL AND c.accepted_at IS NULL)`
 
@@ -127,6 +140,14 @@ var (
 		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
 	END`
 )
+
+func listWaitingOf(states string) string {
+	return `(SELECT CASE WHEN st.unsent THEN '` + string(ListNotSent) + `' WHEN st.awaiting THEN '` + string(ListNotConfirmed) + `' END FROM ` + states + ` st WHERE st.case_id = a.case_id)`
+}
+
+func cabinetsBetween(before, after []CrewCabinetLine) *BeforeAfter[[]CrewCabinetLine] {
+	return changeBetween(append([]CrewCabinetLine{}, before...), append([]CrewCabinetLine{}, after...))
+}
 
 func changeBetween[T any](before, after T) *BeforeAfter[T] {
 	if reflect.DeepEqual(before, after) {
@@ -142,6 +163,9 @@ func (before *CrewContent) changeTo(after CrewContent, trade string) *CrewConten
 	}
 	if domain.SameTrade(trade, electricalTrade) {
 		change.Outlets = changeBetween(before.Outlets, after.Outlets)
+	}
+	if buildsCabinets(trade) {
+		change.Cabinets = cabinetsBetween(before.Cabinets, after.Cabinets)
 	}
 	if len(change.sections()) == 0 {
 		return nil
@@ -163,6 +187,9 @@ func (change CrewContentChange) sections() []CrewContentSection {
 	}
 	if change.Outlets != nil {
 		sections = append(sections, CrewSectionOutlets)
+	}
+	if change.Cabinets != nil {
+		sections = append(sections, CrewSectionCabinets)
 	}
 	return sections
 }
@@ -188,14 +215,23 @@ func (a *CrewAssignment) setContentChanges(raw sql.NullString) error {
 }
 
 func (a *CrewAssignment) setChangesAfterDone(scan crewContentScan) {
+	if scan.Done.Cabinets == nil {
+		scan.Planned.Cabinets, scan.Now.Cabinets = nil, nil
+	}
 	if change := scan.Done.changeTo(scan.Planned, a.Trade); change != nil {
 		a.DoneChange = &CrewDoneChange{CrewContentChange: *change}
 		if change.Outlets != nil {
 			a.DoneChange.OutletsWaiting = scan.OutletsWaiting
 		}
+		if change.Cabinets != nil {
+			a.DoneChange.CabinetsWaiting = scan.CabinetsWaiting
+		}
 	}
-	if scan.OutletsWaiting == OutletsNotSent {
+	if scan.OutletsWaiting == ListNotSent {
 		scan.Now.Outlets = scan.Done.Outlets
+	}
+	if scan.CabinetsWaiting != "" {
+		scan.Now.Cabinets = scan.Done.Cabinets
 	}
 	change := scan.Done.changeTo(scan.Now, a.Trade)
 	if change == nil {
