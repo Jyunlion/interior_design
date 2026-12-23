@@ -109,6 +109,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await expect(crewPage.getByText(/下面還是業主 .* 確認的第 1 版/)).toHaveCount(1)
     await page.getByRole('button', { name: '把修改傳給業主' }).click()
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
+    await expect(status).not.toContainText('有修改還沒傳')
     await clientPage.reload()
     await expect(clientPage.getByText(/「玄關：鞋櫃」尺寸「寬 120 .*」改成「寬 150 /)).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
