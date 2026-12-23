@@ -8,7 +8,7 @@ const receipt = {
   buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
 }
 
-test('crew sends a claim with a receipt photo, the designer records it as a paid expense and the crew sees it paid', async ({ page, browser }) => {
+test('crew sends a claim with a receipt photo, the designer records it as a paid expense and the crew sees it paid', { tag: '@iphone' }, async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 李宅水電 ${suffix}`
   const crewName = `阿德${suffix}`

@@ -106,10 +106,14 @@ jobs:
       - run: npm run build
       - run: npm run size
 
-  e2e:
+  e2e-browser:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     services:
       postgres:
         image: postgres:17-alpine
@@ -125,6 +129,7 @@ jobs:
           --health-retries 10
     env:
       E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/e2e?sslmode=disable
+      E2E_BROWSER: ${{ matrix.browser }}
     defaults:
       run:
         working-directory: frontend
@@ -148,21 +153,35 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps "$E2E_BROWSER"
       - if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install-deps "$E2E_BROWSER"
       - run: npm run e2e
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: |
             frontend/playwright-report
             frontend/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  e2e:
+    if: always() && github.event_name != 'push'
+    needs: [e2e-browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every browser to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   security:
     if: github.event_name != 'push'

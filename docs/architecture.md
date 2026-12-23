@@ -53,7 +53,7 @@ frontend/
   src/components  共用元件；case/ 案件頁分頁、share/ 業主與師傅連結頁
   src/lib         純函式（金額、提醒判斷、文字產生等），與測試放一起
   src/styles      單一功能的 CSS，由該元件 import；共用樣式與變數在 src/index.css
-  e2e/            Playwright 端對端測試
+  e2e/            Playwright 端對端測試；標 `@iphone` 的關鍵流程另外用 WebKit（iPhone）跑一次
 ```
 
 ## 模組與依賴方向

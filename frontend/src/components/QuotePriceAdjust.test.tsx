@@ -81,6 +81,16 @@ describe('QuotePriceAdjust', () => {
     expect(screen.getByText(/其中 1 項變成 0 元/)).toBeTruthy()
   })
 
+  it('lowers prices with digits only, as typed on the iPhone number pad', async () => {
+    renderQuote(draft)
+    fireEvent.click(await screen.findByRole('button', { name: '依工種調價' }))
+    const panel = screen.getByRole('region', { name: '依工種調價' })
+    fireEvent.click(within(panel).getByRole('button', { name: '木作' }))
+    fireEvent.click(within(panel).getByRole('button', { name: '調低' }))
+    fireEvent.change(within(panel).getByLabelText(/調整幅度/), { target: { value: '10' } })
+    expect(within(panel).getByText(/3,800 → NT\$ 3,420/)).toBeTruthy()
+  })
+
   it('is not offered on a confirmed quote', async () => {
     renderQuote({ ...draft, status: 'confirmed', confirmedBy: '王先生', confirmedAt: '2026-12-11T02:00:00Z' })
     expect(await screen.findByText(/王先生 於/)).toBeTruthy()

@@ -4,7 +4,7 @@ import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
-test('the client confirms two items, leaves the tiles for later and comes back', async ({ page, browser }) => {
+test('the client confirms two items, leaves the tiles for later and comes back', { tag: '@iphone' }, async ({ page, browser }) => {
   const failures = failedApiCalls(page)
   await logIn(page)
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 選材分次回覆 ${uniqueSuffix()}` })
