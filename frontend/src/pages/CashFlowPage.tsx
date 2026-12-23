@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { CashFlow, CashFlowItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import CashFlowGaps from '../components/CashFlowGaps.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import MoneyReading from '../components/MoneyReading.tsx'
 import HelpFold from '../components/HelpFold.tsx'
@@ -16,6 +17,7 @@ import {
   loadOpeningBalance,
   lowestBalance,
   openingBalanceOf,
+  outgoingParts,
   saveOpeningBalance,
   weekBalances,
   weekLabel,
@@ -104,6 +106,11 @@ function WeekCard({ row, current, mode }: { row: WeekBalance; current: boolean; 
       {row.items.length > 0 ? (
         <details>
           <summary>明細 {row.items.length} 筆</summary>
+          {outgoingParts(row.items).map((part) => (
+            <p key={part} className="hint">
+              {part}
+            </p>
+          ))}
           <ul className="group cash-week__items">
             {row.items.map((item, index) => (
               <ItemRow key={`${item.kind}-${item.caseId}-${item.label}-${index}`} item={item} />
@@ -117,19 +124,20 @@ function WeekCard({ row, current, mode }: { row: WeekBalance; current: boolean; 
   )
 }
 
-function Outlook({ rows, opening }: { rows: WeekBalance[]; opening: number }) {
+function Outlook({ rows, opening, incomplete }: { rows: WeekBalance[]; opening: number; incomplete: boolean }) {
   const shortfall = firstShortfall(rows)
+  const caveat = incomplete ? '還有支出沒算進來，見下面。' : ''
   if (shortfall) {
     return (
       <p className="notice notice--danger" role="status">
         <strong>{weekLabel(shortfall.week)} 這週會缺錢</strong>：週末結餘 <Money amount={shortfall.balance} />，最低到 <Money amount={lowestBalance(rows)} />
-        。可以提早請款或和師傅約晚一點付。
+        。可以提早請款或和師傅約晚一點付。{caveat}
       </p>
     )
   }
   return (
     <p className="notice" role="status">
-      未來 {forecastDays} 天每週結餘都在 0 以上{opening === 0 ? '（從 0 起算）' : ''}。
+      未來 {forecastDays} 天每週結餘都在 0 以上{opening === 0 ? '（從 0 起算）' : ''}。{caveat}
     </p>
   )
 }
@@ -194,7 +202,7 @@ function CashFlowPage() {
             ))}
           </div>
           <HelpFold topic="確定與估計怎麼算">
-            <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：依案件工期推算的期款、依報價成本推算的師傅工錢。
+            <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。支出和案件「預估毛利」用同一份工種成本。
           </HelpFold>
           <section className="figures" aria-label="60 天合計">
             <div className="figure">
@@ -212,7 +220,8 @@ function CashFlowPage() {
               </span>
             </div>
           </section>
-          <Outlook rows={rows} opening={opening} />
+          <Outlook rows={rows} opening={opening} incomplete={mode === 'all' && flow.undatedOut.length + flow.missingCosts.length > 0} />
+          <CashFlowGaps undated={flow.undatedOut} missing={flow.missingCosts} />
           {rows.map((row, index) => (
             <WeekCard key={row.week.start} row={row} current={index === 0} mode={mode} />
           ))}
@@ -220,11 +229,6 @@ function CashFlowPage() {
             <p className="hint">
               另有 {flow.unscheduledCount} 筆還沒請款的款項（<Money amount={flow.unscheduledAmount} />
               ）沒有日期可推算，沒列入；在案件填「預計開工」與「預計完工」就會依工期估計。
-            </p>
-          )}
-          {flow.uncostedCrews > 0 && (
-            <p className="hint">
-              {flow.uncostedCrews} 筆工班排程的工種在報價沒有成本單價，沒列入估計支出；在報價項目填「成本單價」就會列入。
             </p>
           )}
         </>
