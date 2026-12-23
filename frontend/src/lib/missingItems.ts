@@ -12,7 +12,12 @@ export type MissingItem = {
   unitPrice: number
   reason: string
   quotes: number
+  detail?: boolean
 }
+
+export type TradeDetails = { trade: string; items: MissingItem[] }
+
+export type MissingGroups = { main: MissingItem[]; details: TradeDetails[] }
 
 type QuotedLine = { trade: string; name: string; space: string; text: string; removal: boolean }
 
@@ -116,7 +121,7 @@ function missingFromHabit(usual: QuoteUsualItems, lines: QuotedLine[]): MissingI
   const items = usual.items.filter((item) => !absent.has(tradeKey(item.trade)) && !quotesItem(lines, item))
   return [
     ...trades.map((trade) => ({ ...fromUsual(trade.top), keys: [`trade:${trade.key}`], title: trade.trade, reason: `整個工種都沒有，常報「${trade.top.name}」`, quotes: trade.quotes })),
-    ...items.map(fromUsual),
+    ...items.map((item) => ({ ...fromUsual(item), detail: true })),
   ].sort((a, b) => b.quotes - a.quotes)
 }
 
@@ -149,8 +154,28 @@ export function splitUnneeded(missing: MissingItem[], unneeded: string[]): { nee
   return { needed: missing.filter((item) => !skip(item)), skipped: missing.filter(skip) }
 }
 
+export function splitDetails(needed: MissingItem[]): MissingGroups {
+  const details: TradeDetails[] = []
+  for (const item of needed.filter(({ detail }) => detail)) {
+    const listed = details.find(({ trade }) => sameTrade(trade, item.trade))
+    if (listed) {
+      listed.items.push(item)
+    } else {
+      details.push({ trade: item.trade, items: [item] })
+    }
+  }
+  return { main: needed.filter(({ detail }) => !detail), details }
+}
+
+export function missingTitle({ main, details }: MissingGroups): string {
+  if (main.length > 0) {
+    return `可能漏了 ${main.length} 項`
+  }
+  return details.length > 0 ? '常報的工種都有了，還有細項可以看' : '常報的項目都看過了'
+}
+
 export function habitText(item: MissingItem, pastQuotes: number): string {
-  const often = item.quotes > 0 ? `過去 ${pastQuotes} 份有 ${item.quotes} 份` : ''
+  const often = item.quotes === 0 ? '' : item.quotes >= pastQuotes ? '每次都有' : `過去 ${pastQuotes} 份有 ${item.quotes} 份`
   const price = item.unitPrice > 0 ? `上次 ${formatMoney(item.unitPrice)}／${item.unit}` : '單價要自己填'
   return [often, price].filter(Boolean).join('・')
 }

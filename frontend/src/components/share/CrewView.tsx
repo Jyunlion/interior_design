@@ -286,7 +286,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
         <SeenDrawings crew={crew} />
       </>
     ),
-    cabinets: <CrewCabinets cabinets={crew.cabinets} changed={crew.contentUpdate?.cabinets !== undefined} />,
+    cabinets: <CrewCabinets trade={crew.trade} cabinets={crew.cabinets} changed={crew.contentUpdate?.cabinets !== undefined} />,
     outlets: <CrewOutlets outlets={crew.outlets} changed={crew.contentUpdate?.outlets !== undefined} />,
     punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={focus !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,

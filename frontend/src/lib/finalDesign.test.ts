@@ -21,7 +21,8 @@ describe('final design overview', () => {
   })
 
   it('keeps the lists it replaced findable by name from the case row', () => {
-    expect(finalRow(design({ absent: ['outlets', 'cabinets', 'needs'] }), today)).toEqual({ title: '定案總覽', detail: '還沒列開關插座表、櫃體表' })
+    expect(finalRow(design({ absent: ['outlets', 'cabinets', 'needs', 'sizes'] }), today)).toEqual({ title: '定案總覽', detail: '還沒列開關插座表、櫃體表，還沒問家電尺寸' })
+    expect(finalRow(design({ absent: ['sizes'] }), today).detail).toBe('還沒問家電尺寸')
     expect(finalRow(design({ open: [outlets], absent: ['cabinets'] }), today)).toEqual({ title: '定案總覽：還有 1 件沒定', detail: '最早要用到的是水電 12/26（六）進場；還沒列櫃體表' })
     expect(finalRow(design({ settled: [quote, cabinets] }), today)).toEqual({ title: '定案總覽：都定案了', detail: '已定案：報價單、櫃體表' })
   })

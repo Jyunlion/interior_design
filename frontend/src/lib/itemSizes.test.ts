@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientItemSpec } from '../api/types.ts'
-import { asksVoltage, dimensionsText, gapsText, readSide, sizeDraft, specText, toSpec } from './itemSizes.ts'
+import { answeredByClient, asksVoltage, dimensionsText, gapsText, measureHint, readSide, sizeDraft, specText, toSpec } from './itemSizes.ts'
 
 const blank: ClientItemSpec = { plan: '', brandModel: '', widthMm: 0, depthMm: 0, heightMm: 0, voltage: '' }
 
@@ -49,4 +49,18 @@ it('writes one line per item and names only what is missing', () => {
   expect(gapsText(['height'], spec)).toBe('還缺高')
   expect(gapsText(['plan'], { plan: 'undecided' })).toBe('還沒決定買不買')
   expect(gapsText([], spec)).toBe('')
+})
+
+it('says what to measure when the height is not obvious', () => {
+  expect(measureHint('床（主臥）')).toContain('床架加床墊')
+  expect(measureHint('電視')).toContain('不是螢幕吋數')
+  expect(measureHint('飲水機')).toBe('')
+})
+
+it('takes undecided as an answer from the client while the designer still sees the gap', () => {
+  const size = { ...blank, plan: 'undecided' as const, gaps: ['plan' as const, 'height' as const] }
+  expect(answeredByClient({ size })).toBe(true)
+  expect(answeredByClient({ size: { ...size, plan: 'keep' } })).toBe(false)
+  expect(answeredByClient({ size: { ...blank, plan: 'keep', gaps: [] } })).toBe(true)
+  expect(gapsText(size.gaps, size)).toBe('還缺高，還沒決定買不買')
 })

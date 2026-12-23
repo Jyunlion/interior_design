@@ -1,31 +1,30 @@
 import type { ClientItem, ClientItemSizeGap, ClientItemSpec, ClientItemPlan, ClientItemVoltage, ShareClientItem } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import { type Range, readSize, type SizeReading } from './sizeCheck.ts'
 
 export const itemSizesAnchor = 'item-sizes'
 export const itemSizesPath = (caseId: number) => `/cases/${caseId}?tab=selections#${itemSizesAnchor}`
 export const maxBrandModel = 60
 export const widestCm = 500
 const mmPerCm = 10
-const cmPerMeter = 100
 
 export type SizeSide = 'width' | 'depth' | 'height'
 export const sizeSides: SizeSide[] = ['width', 'depth', 'height']
 const sideKeys = { width: 'widthMm', depth: 'depthMm', height: 'heightMm' } as const
 export const sideLabels: Record<SizeSide, string> = { width: '寬', depth: '深', height: '高' }
 
-type Range = [least: number, most: number]
-type Preset = { name: string; plain?: boolean; width: Range; depth: Range; height: Range }
+type Preset = { name: string; plain?: boolean; measure?: string; width: Range; depth: Range; height: Range }
 
 export const sizePresets: Preset[] = [
-  { name: '冰箱', width: [40, 130], depth: [40, 95], height: [45, 220] },
-  { name: '洗衣機', width: [35, 90], depth: [35, 95], height: [50, 200] },
-  { name: '烘衣機', width: [35, 90], depth: [35, 95], height: [50, 200] },
-  { name: '洗碗機', width: [40, 95], depth: [40, 80], height: [40, 100] },
-  { name: '烤箱', width: [30, 95], depth: [25, 75], height: [20, 95] },
-  { name: '電視', width: [50, 270], depth: [1, 45], height: [30, 170] },
-  { name: '床', plain: true, width: [70, 260], depth: [150, 260], height: [10, 170] },
-  { name: '沙發', plain: true, width: [55, 450], depth: [55, 320], height: [40, 140] },
-  { name: '餐桌', plain: true, width: [50, 350], depth: [45, 220], height: [35, 120] },
+  { name: '冰箱', measure: '深要含門把。機身的寬深高就好，散熱空間設計師會另外留。', width: [40, 130], depth: [40, 95], height: [45, 220] },
+  { name: '洗衣機', measure: '深要含機門和後面的水管接頭。', width: [35, 90], depth: [35, 95], height: [50, 200] },
+  { name: '烘衣機', measure: '深要含機門和後面的排氣口。', width: [35, 90], depth: [35, 95], height: [50, 200] },
+  { name: '洗碗機', measure: '嵌入式的量機身，說明書上寫的開孔尺寸也可以。', width: [40, 95], depth: [40, 80], height: [40, 100] },
+  { name: '烤箱', measure: '嵌入式的量機身，說明書上寫的開孔尺寸也可以。', width: [30, 95], depth: [25, 75], height: [20, 95] },
+  { name: '電視', measure: '量整台電視的外框，不是螢幕吋數；高不含腳架。', width: [50, 270], depth: [1, 45], height: [30, 170] },
+  { name: '床', measure: '寬是左右，深是床頭到床尾，高是床架加床墊（地板到床墊最上面），床頭的插座和燈會照這個高度避開。', plain: true, width: [70, 260], depth: [150, 260], height: [10, 170] },
+  { name: '沙發', measure: '寬是左右最寬的地方，深是椅背到坐墊最前面，高是地板到椅背最上面。', plain: true, width: [55, 450], depth: [55, 320], height: [40, 140] },
+  { name: '餐桌', measure: '寬和深量桌面，高是地板到桌面；能拉長的填拉開後的長度。', plain: true, width: [50, 350], depth: [45, 220], height: [35, 120] },
 ]
 
 const anything: Range = [2, 400]
@@ -37,6 +36,10 @@ function presetFor(name: string): Preset | undefined {
 
 export function asksVoltage(name: string): boolean {
   return !presetFor(name)?.plain
+}
+
+export function measureHint(name: string): string {
+  return presetFor(name)?.measure ?? ''
 }
 
 export const planLabels: Record<Exclude<ClientItemPlan, ''>, string> = { keep: '沿用舊的', buy: '要新買', undecided: '還沒決定' }
@@ -53,36 +56,11 @@ export function sizeDraft(spec: ClientItemSpec): SizeDraft {
   return { plan: spec.plan, brandModel: spec.brandModel, voltage: spec.voltage, width: side(spec.widthMm), depth: side(spec.depthMm), height: side(spec.heightMm) }
 }
 
-export type SideReading = { mm: number; doubt?: string; suggestion?: number; unusable?: boolean }
-
-function within(cm: number, [least, most]: Range): boolean {
-  return cm >= least && cm <= most
-}
-
-function roundedCm(cm: number): number {
-  return Math.round(cm * mmPerCm) / mmPerCm
-}
+export type SideReading = Omit<SizeReading, 'cm'> & { mm: number }
 
 export function readSide(name: string, side: SizeSide, text: string): SideReading {
-  const typed = text.normalize('NFKC').replace(/公分|cm/gi, '').replaceAll(',', '').trim()
-  if (typed === '') {
-    return { mm: 0 }
-  }
-  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(typed)) {
-    return { mm: 0, unusable: true, doubt: '請只填數字，單位是公分' }
-  }
-  const cm = roundedCm(Number(typed))
-  const mm = Math.round(cm * mmPerCm)
-  const range = presetFor(name)?.[side] ?? anything
-  const unusable = cm < 1 || cm > widestCm
-  if (within(cm, range) && !unusable) {
-    return { mm }
-  }
-  const suggestion = [cm / mmPerCm, cm * cmPerMeter].map(roundedCm).find((guess) => within(guess, range) && (cm > range[1] ? guess < cm : guess > cm))
-  if (suggestion !== undefined) {
-    return { mm, unusable, suggestion, doubt: `是不是 ${suggestion} 公分？` }
-  }
-  return { mm, unusable, doubt: unusable ? `請填 1 到 ${widestCm} 公分` : `${sideLabels[side]} ${cm} 公分比常見的${cm > range[1] ? '大' : '小'}很多，請再看一次` }
+  const { cm, ...reading } = readSize(text, { label: sideLabels[side], usual: presetFor(name)?.[side] ?? anything, allowed: [1, widestCm] })
+  return { ...reading, mm: Math.round((cm ?? 0) * mmPerCm) }
 }
 
 export function toSpec(name: string, draft: SizeDraft): ClientItemSpec {
@@ -128,6 +106,10 @@ export function askedItems<T extends SizedItem>(items: T[]): T[] {
 
 export function missingSizes<T extends { size: { gaps: ClientItemSizeGap[] } }>(items: T[]): T[] {
   return items.filter((item) => item.size.gaps.length > 0)
+}
+
+export function answeredByClient({ size }: { size: Pick<ClientItem['size'], 'gaps' | 'plan'> }): boolean {
+  return size.gaps.length === 0 || size.plan === 'undecided'
 }
 
 export function isSizeOnly(item: Pick<ClientItem, 'needsSize' | 'neededBy' | 'trade' | 'status'>): boolean {

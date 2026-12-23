@@ -82,6 +82,14 @@ describe('QuotePage missing items', () => {
     expect(screen.getByText('總計').closest('.action-bar__total')).toHaveTextContent('108,400')
   })
 
+  it('adds a lump sum as one, because nothing has to be measured', async () => {
+    renderQuote()
+    fireEvent.click(await screen.findByRole('button', { name: '加入報價：保護' }))
+    expect(screen.getByText('已加入「保護工程」1 式。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '去填數量' })).toBeNull()
+    expect(screen.getByText('總計').closest('.action-bar__total')).toHaveTextContent('112,000')
+  })
+
   it('asks for the quantity before sending instead of guessing one', async () => {
     const calls = renderQuote()
     fireEvent.click(await screen.findByRole('button', { name: '加入報價：清潔' }))

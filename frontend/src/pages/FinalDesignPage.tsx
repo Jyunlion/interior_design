@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, finalDesignApi } from '../api/client.ts'
-import type { Case, FinalDesign, FinalGroup } from '../api/types.ts'
+import type { Case, FinalDesign, FinalGroup, FinalKind } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ReadinessGapRow from '../components/case/ReadinessGapRow.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
-import { finalDesignMessage, finalHeadline, finalKindNames, gapScreen, groupByCrew, groupTitle, hasClientPage, kindScreen, latestText, neededText, recordScreen, recordText } from '../lib/finalDesign.ts'
+import { finalDesignMessage, finalHeadline, finalKindNames, gapScreen, groupByCrew, groupTitle, hasClientPage, kindScreen, latestText, neededText, recordScreen, recordText, startableKinds } from '../lib/finalDesign.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
 import { agreedDesignPath } from '../lib/share.ts'
@@ -91,6 +91,28 @@ function SettledGroup({ caseId, from, group }: PlaceProps & { group: FinalGroup 
   )
 }
 
+function AbsentKinds({ caseId, from, title, kinds }: PlaceProps & { title: string; kinds: FinalKind[] }) {
+  const id = useId()
+  if (kinds.length === 0) {
+    return null
+  }
+  return (
+    <section className="stack" aria-labelledby={id}>
+      <h2 id={id} className="section-title">
+        {title}
+      </h2>
+      <div className="final-absent">
+        {kinds.map((kind) => (
+          <Link key={kind} className="chip-link" to={kindScreen(caseId, kind, from)}>
+            {kind === 'sizes' && '問'}
+            {finalKindNames[kind]}
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function FinalDesignPage() {
   const caseId = Number(useParams().caseId)
   const from = finalEntry(useSearchParams()[0])
@@ -150,20 +172,8 @@ function FinalDesignPage() {
           </ul>
         </section>
       )}
-      {design.absent.length > 0 && (
-        <section className="stack" aria-labelledby="final-absent">
-          <h2 id="final-absent" className="section-title">
-            這案沒有
-          </h2>
-          <div className="final-absent">
-            {design.absent.map((kind) => (
-              <Link key={kind} className="chip-link" to={kindScreen(caseId, kind, from)}>
-                {finalKindNames[kind]}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      <AbsentKinds caseId={caseId} from={from} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />
+      <AbsentKinds caseId={caseId} from={from} title="這案沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
       {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
       {hasClientPage(design) && (
         <ActionBar>

@@ -25,6 +25,8 @@ describe('cabinet holds', () => {
     expect(lines({ ...crew, cabinets: { lines: [cabinet], confirmedAt: at, version: 1, revising: true } })).toEqual(['櫃體：設計師正在修改，先不要下料'])
     expect(lines({ ...crew, cabinets: { lines: [cabinet, { ...cabinet, name: '穿鞋椅', widthCm: null }], confirmedAt: at, version: 1 } })).toEqual(['玄關：穿鞋椅：尺寸或做法還沒定案，等設計師通知再下料'])
     expect(lines({ ...crew, cabinets: { lines: [cabinet], confirmedAt: at, version: 1 } })).toEqual([])
+    const mine = { ...cabinet, id: 2, name: '電視櫃', kind: '木作' as const }
+    expect(lines({ ...crew, trade: '木作', cabinets: { lines: [mine, { ...cabinet, widthCm: null }], confirmedAt: at, version: 1 } })).toEqual([])
   })
 
   it('leaves a crew that finished without a table alone', () => {

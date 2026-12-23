@@ -1,7 +1,9 @@
 import { type Ref, useId, useState } from 'react'
 import type { OutletInput } from '../api/types.ts'
-import { commonHeights, heightText, maxOutletHeight, maxOutletKind, maxOutletNote, maxOutletPurpose, maxOutletQuantity, outletKinds, usualHeight } from '../lib/outlets.ts'
+import { commonHeights, heightText, maxOutletKind, maxOutletNote, maxOutletPurpose, maxOutletQuantity, outletHeightRule, outletKinds, usualHeight } from '../lib/outlets.ts'
 import CountStepper from './CountStepper.tsx'
+import SizeQuestions from './SizeQuestions.tsx'
+import { useCmFields } from './useCmFields.ts'
 
 type Props = { value: OutletInput; purposeRef?: Ref<HTMLInputElement>; onChange: (value: OutletInput) => void }
 
@@ -41,24 +43,21 @@ function KindPicker({ value, onChange }: { value: string; onChange: (kind: strin
 
 function HeightField({ value, onChange }: { value: number | null; onChange: (heightCm: number | null) => void }) {
   const id = useId()
+  const height = useCmFields([{ key: 'height', rule: outletHeightRule, value, onChange }])
   return (
     <div className="field">
       <label htmlFor={id}>離地高度（cm，從完成的地板量）</label>
       <input
         id={id}
         className="input"
-        inputMode="numeric"
-        value={value ?? ''}
+        {...height.inputProps('height')}
         placeholder="還沒定可以先留空"
-        onChange={(e) => {
-          const typed = e.target.value.replace(/\D/g, '')
-          onChange(typed === '' ? null : Math.min(Number(typed), maxOutletHeight))
-        }}
       />
+      <SizeQuestions {...height.questions} />
       <div className="outlet-heights" role="group" aria-label="常用高度">
-        {[...commonHeights, null].map((height) => (
-          <button key={height ?? 'open'} type="button" className={`chip-link${value === height ? ' chip-link--active' : ''}`} aria-pressed={value === height} aria-label={heightText(height)} onClick={() => onChange(height)}>
-            {height ?? '未定'}
+        {[...commonHeights, null].map((common) => (
+          <button key={common ?? 'open'} type="button" className={`chip-link${value === common ? ' chip-link--active' : ''}`} aria-pressed={value === common} aria-label={heightText(common)} onClick={() => onChange(common)}>
+            {common ?? '未定'}
           </button>
         ))}
       </div>
