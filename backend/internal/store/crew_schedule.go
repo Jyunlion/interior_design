@@ -240,32 +240,27 @@ func (s *Store) AssignmentsOfCases(ctx context.Context, caseIDs []int64) ([]Crew
 }
 
 func (s *Store) ListCaseSchedule(ctx context.Context, caseID int64) ([]CrewAssignment, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	assignments, err := s.listCaseSchedules(ctx, oneCase(caseID))
-	return assignments.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listCaseSchedules)
 }
 
 func (s *Store) listCaseSchedules(ctx context.Context, scope caseScope) (byCase[CrewAssignment], error) {
 	where, args := scope.filter("a.case_id")
-	assignments, err := s.queryCrewAssignments(ctx, where, args...)
-	if err != nil {
-		return nil, err
+	var assignments []CrewAssignment
+	var photos, handoffPhotos, reworkPhotos map[int64][]int64
+	var labor map[int64][]CrewLaborDay
+	ownedPhotos := func(target *map[int64][]int64, owner photoOwner) func(context.Context) error {
+		return readInto(target, func(ctx context.Context) (map[int64][]int64, error) { return photoIDsByOwner(ctx, s.db, owner, scope) })
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrew, scope)
-	if err != nil {
-		return nil, err
-	}
-	handoffPhotos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrewHandoff, scope)
-	if err != nil {
-		return nil, err
-	}
-	reworkPhotos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrewRework, scope)
-	if err != nil {
-		return nil, err
-	}
-	labor, err := s.laborDaysByAssignment(ctx, scope)
+	err := s.togetherUnlessBesideOthers(ctx,
+		readInto(&assignments, func(ctx context.Context) ([]CrewAssignment, error) {
+			return s.queryCrewAssignments(ctx, where, args...)
+		}),
+		ownedPhotos(&photos, photoOwnerCrew),
+		ownedPhotos(&handoffPhotos, photoOwnerCrewHandoff),
+		ownedPhotos(&reworkPhotos, photoOwnerCrewRework),
+		readInto(&labor, func(ctx context.Context) (map[int64][]CrewLaborDay, error) {
+			return s.laborDaysByAssignment(ctx, scope)
+		}))
 	if err != nil {
 		return nil, err
 	}
@@ -290,29 +285,30 @@ func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]Cre
 }
 
 func (s *Store) GetCrewAssignment(ctx context.Context, id int64) (CrewAssignment, error) {
-	row := s.db.QueryRowContext(ctx,
-		`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id)
-	a, err := scanCrewAssignment(row)
-	if err != nil {
-		return CrewAssignment{}, notFoundIfNoRows(err)
+	var assignment CrewAssignment
+	var photos, handoffPhotos, reworkPhotos []int64
+	var labor []CrewLaborDay
+	ownedPhotos := func(target *[]int64, owner photoOwner) func(context.Context) error {
+		return readInto(target, func(ctx context.Context) ([]int64, error) { return photoIDsFor(ctx, s.db, owner, id) })
 	}
-	a.setCoverHolds(s.today())
-	a.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerCrew, id)
+	err := s.togetherUnlessBesideOthers(ctx,
+		func(ctx context.Context) (err error) {
+			assignment, err = scanCrewAssignment(s.db.QueryRowContext(ctx,
+				`SELECT `+crewAssignmentColumns+` FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id))
+			return notFoundIfNoRows(err)
+		},
+		ownedPhotos(&photos, photoOwnerCrew),
+		ownedPhotos(&handoffPhotos, photoOwnerCrewHandoff),
+		ownedPhotos(&reworkPhotos, photoOwnerCrewRework),
+		readOf(&labor, id, s.laborDaysFor))
 	if err != nil {
-		return a, err
+		return CrewAssignment{}, err
 	}
-	handoffPhotos, err := photoIDsFor(ctx, s.db, photoOwnerCrewHandoff, id)
-	if err != nil {
-		return a, err
-	}
-	a.setHandoffPhotos(handoffPhotos)
-	reworkPhotos, err := photoIDsFor(ctx, s.db, photoOwnerCrewRework, id)
-	if err != nil {
-		return a, err
-	}
-	a.setRework(reworkPhotos)
-	a.LaborDays, err = s.laborDaysFor(ctx, id)
-	return a, err
+	assignment.setCoverHolds(s.today())
+	assignment.PhotoIDs, assignment.LaborDays = photos, labor
+	assignment.setHandoffPhotos(handoffPhotos)
+	assignment.setRework(reworkPhotos)
+	return assignment, nil
 }
 
 func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input CrewAssignmentInput) (CrewAssignment, error) {

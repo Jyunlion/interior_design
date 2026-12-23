@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientTodo, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import '../test/loadedShareViews.ts'
 
 const caseInfo = { name: '林宅', address: '台北市', clientName: '林美華' }
 const noMoney = { lines: [], total: 0, paid: 0, remaining: 0 }

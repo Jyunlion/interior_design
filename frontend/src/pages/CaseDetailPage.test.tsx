@@ -98,7 +98,7 @@ describe('CaseDetailPage', () => {
     expect(screen.queryByRole('button', { name: /進度連結/ })).toBeNull()
   })
 
-  it.each(['schedule', 'documents'])('leads from %s to the outlet list and back', async (view) => {
+  it.each(['schedule', 'documents'])('leads from %s to the final design overview', async (view) => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter initialEntries={[`/cases/1?tab=${view}`]}>
@@ -107,7 +107,7 @@ describe('CaseDetailPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('link', { name: /開關插座表/ })).toHaveAttribute('href', `/cases/1/outlets?from=${view}`)
+    expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
   })
 
   it('compares the client budget with the latest quote and links to it', async () => {

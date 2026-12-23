@@ -118,11 +118,7 @@ func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, erro
 }
 
 func (s *Store) ListClientRequests(ctx context.Context, caseID int64) ([]ClientRequest, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	requests, err := s.listClientRequests(ctx, oneCase(caseID))
-	return requests.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listClientRequests)
 }
 
 func (s *Store) listClientRequests(ctx context.Context, scope caseScope) (byCase[ClientRequest], error) {

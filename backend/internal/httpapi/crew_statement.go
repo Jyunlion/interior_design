@@ -49,24 +49,10 @@ func (a *api) buildCrewStatementView(ctx context.Context, token string) (crewSta
 		return crewStatementView{}, err
 	}
 	view := crewStatementView{Kind: store.ShareCrewStatement, Statement: statement}
-	contactID, err := a.store.CrewContactIDByStatementToken(ctx, token)
-	if err != nil {
-		return crewStatementView{}, err
-	}
-	if view.LatestReply, err = a.store.LatestCrewStatementReply(ctx, contactID); err != nil {
-		return crewStatementView{}, err
-	}
-	studio, err := a.store.GetStudio(ctx)
-	if err != nil {
-		return crewStatementView{}, err
-	}
-	studio = studio.ForClients().WithoutBankAccount()
-	studio.TaxID = ""
-	studio.Address = ""
-	if !studio.IsEmpty() {
-		view.Studio = &studio
-	}
-	return view, nil
+	err = a.store.Together(ctx,
+		readByID(&view.LatestReply, statement.ContactID(), a.store.LatestCrewStatementReply),
+		readInto(&view.Studio, a.crewStudio))
+	return view, err
 }
 
 func (a *api) serveCrewStatement(w http.ResponseWriter, r *http.Request, token string, stamp shareViewStamp) bool {

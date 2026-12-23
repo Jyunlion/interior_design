@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
+import { agreedDesignPath } from '../../lib/share.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { handoverSignedLine } from '../../lib/handover.ts'
 import { useReturnedFrom } from '../../lib/progressVisit.ts'
@@ -43,6 +44,10 @@ type ProgressViewProps = UpdateProps & {
 
 function repliedName(progress: Progress): string {
   return (progress.appointments ?? []).find((appointment) => appointment.reply)?.reply?.by ?? ''
+}
+
+function hasAgreedDesign({ outlets, cabinets, selections, documents }: Progress): boolean {
+  return Boolean(outlets || cabinets) || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
 }
 
 function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }: ProgressViewProps) {
@@ -114,6 +119,17 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           onUpdated={onUpdated}
         />
         <PaymentOverview money={progress.money} listedTokens={todoTokens} />
+        {hasAgreedDesign(progress) && (
+          <Link className="group__link measure-link" to={agreedDesignPath(token)}>
+            <span className="group__main">
+              <span className="group__title">您確認過的內容</span>
+              <span className="muted">依空間列出選材、櫃體和插座，可以列印</span>
+            </span>
+            <span className="chevron" aria-hidden="true">
+              ›
+            </span>
+          </Link>
+        )}
         {progress.documents.length > 0 && (
           <ShareFold id="client-drawings-title" title="圖面與合約" meta={`${progress.documents.length} 份`}>
             <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" />

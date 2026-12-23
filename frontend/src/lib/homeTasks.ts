@@ -69,7 +69,7 @@ const laterPlaces: { place: LaterPlace; title: string }[] = [
   otherGroup,
 ]
 
-export type HomeItem = { key: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; onSite?: boolean }
+export type HomeItem = { key: string; name: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; onSite?: boolean }
 
 export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; unit: '案' | '筆' | '項'; items: HomeItem[] }
 
@@ -126,26 +126,36 @@ function caseCount(group: TaskGroup, { summary }: Case, today: string): number {
   }
 }
 
-function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem>): HomeItem {
-  return { title: task.label, detail: task.detail, to: task.to ?? '/', count: 1, ...extra }
+function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem>, caseName = ''): HomeItem {
+  const title = extra.title ?? task.label
+  return { name: caseName && !title.includes(caseName) ? `${title}（${caseName}）` : title, title, detail: task.detail, to: task.to ?? '/', count: 1, ...extra }
 }
+
+function placed(task: TodayTask, group: TaskGroup, unit: HomeTask['unit'], items: HomeItem[], today: string): HomeTask {
+  const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
+  const urgency = urgencyOf({ ...sorted[0], group }, today)
+  return { task, group, place: urgency === 'site' || urgency === 'soon' ? 'now' : taskPlaces[group], unit, items: sorted }
+}
+
+function byRank(tasks: HomeTask[], today: string): HomeTask[] {
+  return tasks.sort((a, b) => compareRank({ ...a.items[0], group: a.group }, { ...b.items[0], group: b.group }, today))
+}
+
+const payableKey = ({ expenseId }: Payable) => `payable-${expenseId}`
+const todoKey = ({ id }: Todo) => `todo-${id}`
+const overpaymentKey = ({ caseId }: OpenOverpayment) => `overpayment-${caseId}`
 
 function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, TodayTask[]>, today: string): HomeTask {
   const group = taskGroup(task.key)
   const { payables = [], overpayments = [], notices = [], todos = [] } = sources
-  const listed = (unit: HomeTask['unit'], items: HomeItem[]): HomeTask => {
-    const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
-    const urgency = urgencyOf({ ...sorted[0], group }, today)
-    const place = urgency === 'site' || urgency === 'soon' ? 'now' : taskPlaces[group]
-    return { task, group, place, unit, items: sorted }
-  }
+  const listed = (unit: HomeTask['unit'], items: HomeItem[]) => placed(task, group, unit, items, today)
   switch (group) {
     case 'payables':
-      return listed('筆', payables.map((p) => itemOf(payablesTask([p], today), { key: `payable-${p.expenseId}`, caseId: p.caseId, dueOn: p.dueOn })))
+      return listed('筆', payables.map((p) => itemOf(payablesTask([p], today), { key: payableKey(p), caseId: p.caseId, dueOn: p.dueOn }, p.caseName)))
     case 'todos':
-      return listed('項', todos.map((todo) => itemOf(dueTodosTask([todo], today), { key: `todo-${todo.id}`, caseId: todo.caseId, dueOn: todo.dueOn })))
+      return listed('項', todos.map((todo) => itemOf(dueTodosTask([todo], today), { key: todoKey(todo), caseId: todo.caseId, dueOn: todo.dueOn }, todo.caseName)))
     case 'overpayments':
-      return listed('案', overpayments.map((open) => itemOf(overpaymentsTask([open]), { key: `overpayment-${open.caseId}`, caseId: open.caseId })))
+      return listed('案', overpayments.map((open) => itemOf(overpaymentsTask([open]), { key: overpaymentKey(open), caseId: open.caseId }, open.caseName)))
     case 'stopNotice':
       return listed('案', [itemOf(task, { key: task.key, dueOn: notices.find(({ id }) => task.key === `stopNotice-${id}`)?.startsOn })])
     case 'leads':
@@ -156,7 +166,7 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
         own.filter(({ key }) => key === task.key).map((single) => {
           const title = group === 'remind' ? focusReason(c, 'remind', today) : single.label
           const detail = group === 'remind' ? c.name : single.detail
-          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today), onSite: crewOnSite(group, c, today) })
+          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today), onSite: crewOnSite(group, c, today) }, c.name)
         }),
       ))
   }
@@ -165,9 +175,34 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
 export function homeTasks(sources: HomeSources, today: string): HomeTask[] {
   const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [] } = sources
   const tasksOfCase = new Map(cases.map((c) => [c, todayTasks([c], [], today, notices)]))
-  return todayTasks(cases, payables, today, notices, overpayments, leads, todos)
-    .map((task) => homeTask(task, sources, tasksOfCase, today))
-    .sort((a, b) => compareRank({ ...a.items[0], group: a.group }, { ...b.items[0], group: b.group }, today))
+  return byRank(todayTasks(cases, payables, today, notices, overpayments, leads, todos).map((task) => homeTask(task, sources, tasksOfCase, today)), today)
+}
+
+function taskOfItems({ task, group }: HomeTask, items: HomeItem[], { cases, payables = [], overpayments = [], todos = [] }: HomeSources, today: string): TodayTask {
+  const keys = new Set(items.map(({ key }) => key))
+  switch (group) {
+    case 'payables':
+      return payablesTask(payables.filter((p) => keys.has(payableKey(p))), today)
+    case 'todos':
+      return dueTodosTask(todos.filter((todo) => keys.has(todoKey(todo))), today)
+    case 'overpayments':
+      return overpaymentsTask(overpayments.filter((open) => keys.has(overpaymentKey(open))))
+    default: {
+      const caseIds = new Set(items.map(({ caseId }) => caseId))
+      return todayTasks(cases.filter(({ id }) => caseIds.has(id)), [], today).find(({ key }) => key === task.key) ?? task
+    }
+  }
+}
+
+export function keepItems(tasks: HomeTask[], keeps: (home: HomeTask, item: HomeItem) => boolean, sources: HomeSources, today: string): HomeTask[] {
+  const kept = tasks.flatMap((home) => {
+    const items = home.items.filter((item) => keeps(home, item))
+    if (items.length === home.items.length) {
+      return [home]
+    }
+    return items.length === 0 ? [] : [placed(taskOfItems(home, items, sources, today), home.group, home.unit, items, today)]
+  })
+  return byRank(kept, today)
 }
 
 export function urgentTasks(tasks: HomeTask[]): HomeTask[] {

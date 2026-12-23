@@ -10,7 +10,7 @@ import LoginPage from './pages/LoginPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { lazyPage } from './lib/lazyPage.ts'
-import { ClosingPackPage, SharePage } from './sharePage.ts'
+import { AgreedDesignPage, ClosingPackPage, SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
 const CatalogPage = lazyPage(() => import('./pages/CatalogPage.tsx'))
@@ -40,6 +40,7 @@ const EstimatePage = lazyPage(() => import('./pages/EstimatePage.tsx'))
 const NeedsPage = lazyPage(() => import('./pages/NeedsPage.tsx'))
 const OutletsPage = lazyPage(() => import('./pages/OutletsPage.tsx'))
 const CabinetsPage = lazyPage(() => import('./pages/CabinetsPage.tsx'))
+const FinalDesignPage = lazyPage(() => import('./pages/FinalDesignPage.tsx'))
 const SiteLogFormPage = lazyPage(() => import('./pages/SiteLogFormPage.tsx'))
 const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
@@ -50,7 +51,7 @@ const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage.tsx'))
 const MaterialPage = lazyPage(() => import('./pages/MaterialPage.tsx'))
 const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, EstimatePage, NeedsPage, OutletsPage, CabinetsPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, EstimatePage, NeedsPage, OutletsPage, CabinetsPage, FinalDesignPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage]
 
 function preloadDesignerPages() {
   for (const page of [...lazyCaseTabs, ...designerPages]) {
@@ -71,6 +72,7 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/s/:token" element={<SharePage />} />
           <Route path="/s/:token/closing" element={<ClosingPackPage />} />
+          <Route path="/s/:token/final" element={<AgreedDesignPage />} />
           <Route path="/s/*" element={<NotFoundPage shared />} />
           <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
             <Route path="/" element={<CaseListPage />} />
@@ -89,6 +91,7 @@ function App() {
             <Route path="/cases/:caseId/needs" element={<NeedsPage />} />
             <Route path="/cases/:caseId/outlets" element={<OutletsPage />} />
             <Route path="/cases/:caseId/cabinets" element={<CabinetsPage />} />
+            <Route path="/cases/:caseId/final" element={<FinalDesignPage />} />
             <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />
             <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
             <Route path="/catalog" element={<CatalogPage />} />

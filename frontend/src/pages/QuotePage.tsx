@@ -27,6 +27,7 @@ import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
 import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
@@ -500,14 +501,7 @@ function QuotePage() {
       )}
       <ErrorText message={error} reveal />
       <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} />
-      {restoredAt && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>
-          <button type="button" className="button button--secondary button--small" onClick={() => apply(quote)}>
-            放棄修改
-          </button>
-        </div>
-      )}
+      {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
       {areaCheck && areaCheckCount > 0 && (
         <div className="notice notice--action notice--warning" role="status">
           <span>{areaCheckNotice(areaCheck, areaCheckCount)}</span>

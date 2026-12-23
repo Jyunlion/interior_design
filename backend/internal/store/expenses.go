@@ -121,11 +121,7 @@ func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 }
 
 func (s *Store) ListExpenses(ctx context.Context, caseID int64) ([]Expense, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	expenses, err := s.listExpenses(ctx, oneCase(caseID))
-	return expenses.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listExpenses)
 }
 
 func (s *Store) listExpenses(ctx context.Context, scope caseScope) (byCase[Expense], error) {

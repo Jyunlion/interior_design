@@ -126,28 +126,30 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 		To:    end.AddDate(0, 0, -1).Format(time.DateOnly),
 		AsOf:  asOf.In(domain.Taipei).Format(time.DateOnly),
 	}
-	if report.Studio, err = s.GetStudio(ctx); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Collections, err = s.reportCollections(ctx, start, end); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Expenses, err = s.reportPaidExpenses(ctx, start, end); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.UnpaidExpenses, err = s.reportUnpaidExpenses(ctx, start, end, report.AsOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Receivables, err = s.receivablesAsOf(ctx, asOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Retention, err = s.retentionDueAsOf(ctx, asOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly)); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.AcceptedCases, err = s.reportAcceptedCases(ctx, start, end); err != nil {
+	err = s.Together(ctx,
+		readInto(&report.Collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
+		readInto(&report.AcceptedCases, func(ctx context.Context) ([]ReportAcceptedCase, error) {
+			return s.reportAcceptedCases(ctx, start, end)
+		}),
+		readInto(&report.Studio, s.GetStudio),
+		readInto(&report.Expenses, func(ctx context.Context) ([]ReportExpense, error) { return s.reportPaidExpenses(ctx, start, end) }),
+		readInto(&report.UnpaidExpenses, func(ctx context.Context) ([]ReportExpense, error) {
+			return s.reportUnpaidExpenses(ctx, start, end, report.AsOf)
+		}),
+		func(ctx context.Context) (err error) {
+			report.Receivables, err = s.receivablesAsOf(ctx, asOf)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			report.Retention, err = s.retentionDueAsOf(ctx, asOf)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly))
+			return err
+		},
+	)
+	if err != nil {
 		return MonthlyReport{}, err
 	}
 	report.summarize()

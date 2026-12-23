@@ -86,6 +86,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases":                                  a.createCase,
 		"GET /api/cases/{id}":                              a.getCase,
 		"PUT /api/cases/{id}":                              a.updateCase,
+		"GET /api/cases/{id}/final-design":                 listAction(a.store.CaseFinalDesign),
 		"GET /api/cases/{id}/link-opens":                   a.listLinkOpens,
 		"DELETE /api/cases/{id}":                           a.deleteCase,
 		"GET /api/cases/{id}/export":                       a.exportCase,
@@ -600,48 +601,38 @@ func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := store.WithLoadedCase(r.Context(), c)
-	milestones, err := a.store.ListCaseMilestones(ctx, id)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	a.respondPayments(w, r.WithContext(ctx), id, milestones)
+	a.respondPayments(w, r.WithContext(ctx), id, a.store.ListCaseMilestones)
 }
 
-func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, all store.CaseMilestones) {
-	splitBase, err := a.store.MilestoneSplitBase(r.Context(), caseID)
+func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, readMilestones func(context.Context, int64) (store.CaseMilestones, error)) {
+	var response paymentsResponse
+	var all store.CaseMilestones
+	var triggers store.MilestoneTriggers
+	var deleted map[int64][]store.DeletedPayment
+	err := a.store.Together(r.Context(),
+		func(ctx context.Context) (err error) {
+			if all, err = readMilestones(ctx, caseID); err != nil {
+				return err
+			}
+			if slices.ContainsFunc(all.DesignFees, func(fee store.PaymentMilestone) bool { return fee.AgreementID != 0 }) {
+				response.ExtraRevision, err = a.store.NextExtraRevision(ctx, caseID)
+			}
+			return err
+		},
+		readByID(&response.UnbilledAdvances, caseID, a.store.UnbilledAdvances),
+		readByID(&response.SplitBase, caseID, a.store.MilestoneSplitBase),
+		readByID(&triggers, caseID, a.store.CaseMilestoneTriggers),
+		readByID(&response.TriggerTrades, caseID, a.store.ScheduledTrades),
+		readByID(&deleted, caseID, a.store.DeletedPayments))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	billable, err := a.store.WithMilestoneTriggers(r.Context(), caseID, append(slices.Clone(all.Payments), all.DesignFees...))
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	milestones, designFees := billable[:len(all.Payments):len(all.Payments)], billable[len(all.Payments):]
-	response := paymentsResponse{Milestones: milestones, Suggested: store.SuggestedPayments(splitBase.Total), DesignFees: designFees, Advances: all.Advances, SplitBase: splitBase}
-	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if slices.ContainsFunc(all.DesignFees, func(fee store.PaymentMilestone) bool { return fee.AgreementID != 0 }) {
-		if response.ExtraRevision, err = a.store.NextExtraRevision(r.Context(), caseID); err != nil {
-			writeStoreError(w, err)
-			return
-		}
-	}
-	deleted, err := a.store.DeletedPayments(r.Context(), caseID)
-	if len(deleted) > 0 {
-		response.Milestones = store.WithDeletedPayments(response.Milestones, deleted)
-		response.DesignFees = store.WithDeletedPayments(response.DesignFees, deleted)
-		response.Advances = store.WithDeletedPayments(response.Advances, deleted)
-	}
-	respond(w, http.StatusOK, response, err)
+	response.Suggested = store.SuggestedPayments(response.SplitBase.Total)
+	response.Milestones = store.WithDeletedPayments(triggers.AttachTo(all.Payments), deleted)
+	response.DesignFees = store.WithDeletedPayments(triggers.AttachTo(all.DesignFees), deleted)
+	response.Advances = store.WithDeletedPayments(all.Advances, deleted)
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (a *api) billAdvances(w http.ResponseWriter, r *http.Request) {
@@ -705,7 +696,7 @@ func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.respondPayments(w, r, id, all)
+	a.respondPayments(w, r, id, func(context.Context, int64) (store.CaseMilestones, error) { return all, nil })
 }
 
 func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {

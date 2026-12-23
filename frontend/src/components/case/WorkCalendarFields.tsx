@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { CaseInput } from '../../api/types.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { weekdayLabels } from '../../lib/workCalendar.ts'
+import UndoNotice from '../UndoNotice.tsx'
 
 type CalendarFields = Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'>
 
@@ -16,6 +18,8 @@ type Props = {
 function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThroughYear = 0, onChange }: Props) {
   const beyondHolidayData = holidayThroughYear > 0 && !value.workOnHolidays && [startOn, finishOn].some((day) => day !== '' && Number(day.slice(0, 4)) > holidayThroughYear)
   const [extraDate, setExtraDate] = useState('')
+
+  const removal = useUndoableRemoval(value.extraOffDates, (dates) => onChange({ extraOffDates: dates.toSorted() }))
 
   function toggleWeekday(day: number) {
     const next = value.offWeekdays.includes(day) ? value.offWeekdays.filter((d) => d !== day) : [...value.offWeekdays, day].sort((a, b) => a - b)
@@ -75,13 +79,14 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
                 type="button"
                 className="chip-link"
                 aria-label={`移除 ${formatDay(date)}`}
-                onClick={() => onChange({ extraOffDates: value.extraOffDates.filter((d) => d !== date) })}
+                onClick={() => removal.remove(date, formatDay(date))}
               >
                 {formatDay(date)} ✕
               </button>
             ))}
           </div>
         )}
+        <UndoNotice removal={removal} />
       </div>
       <label className="field">
         <span>可施工時間（選填）</span>

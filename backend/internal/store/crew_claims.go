@@ -132,11 +132,7 @@ func scanCrewClaim(row interface{ Scan(...any) error }) (CrewClaim, error) {
 }
 
 func (s *Store) ListCrewClaims(ctx context.Context, caseID int64) ([]CrewClaim, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	claims, err := s.listCrewClaims(ctx, oneCase(caseID))
-	return claims.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listCrewClaims)
 }
 
 func (s *Store) ListAssignmentCrewClaims(ctx context.Context, assignment CrewAssignment) ([]CrewClaim, error) {

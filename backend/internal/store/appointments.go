@@ -144,11 +144,7 @@ func (s *Store) queryAppointments(ctx context.Context, where string, args ...any
 }
 
 func (s *Store) ListAppointments(ctx context.Context, caseID int64) ([]Appointment, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	appointments, err := s.listAppointments(ctx, oneCase(caseID))
-	return appointments.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listAppointments)
 }
 
 func (s *Store) listAppointments(ctx context.Context, scope caseScope) (byCase[Appointment], error) {

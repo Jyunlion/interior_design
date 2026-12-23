@@ -5,6 +5,7 @@ import type { CrewAssignment, SiteLog, SiteLogInput, StopReason, WorkCalendar } 
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import PhrasePicker from '../components/PhrasePicker.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
@@ -163,14 +164,7 @@ function SiteLogFormPage() {
       <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
       {logId !== null && loading && <ErrorText message={error} />}
       {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容。</p>}
-      {restored && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
-          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
-            清空重寫
-          </button>
-        </div>
-      )}
+      {restored && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的內容。`} action="清空重寫" onDiscard={discardRestored} />}
       {!loading && (
         <form className="stack" onSubmit={handleSubmit}>
           <label className="field">

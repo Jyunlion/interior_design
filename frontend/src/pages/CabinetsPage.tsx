@@ -14,7 +14,7 @@ import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
 import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsReminderMessage, cabinetsSummary, isRequested } from '../lib/cabinets.ts'
 import { spaceChoices } from '../lib/clientList.ts'
-import { listEntry } from '../lib/listEntry.ts'
+import { listBackPath } from '../lib/listEntry.ts'
 
 async function cabinetsOf(caseId: number): Promise<CabinetInput[]> {
   const { cabinets } = await cabinetsApi.list(caseId)
@@ -24,7 +24,7 @@ async function cabinetsOf(caseId: number): Promise<CabinetInput[]> {
 function CabinetsPage() {
   const caseId = Number(useParams().caseId)
   const [listed, setListed] = useState<CabinetList | null>(null)
-  const from = listEntry(useSearchParams()[0].get('from'))
+  const [params] = useSearchParams()
   const crewNews = useListCrews(caseId, 'cabinets', listed)
   const [waiting, ...others] = crewNews.crews
   const spacesOf = (list: CabinetList) => spaceChoices(list.cabinets.map((cabinet) => cabinet.space), list.rooms)
@@ -34,7 +34,7 @@ function CabinetsPage() {
     <ClientListPage<CabinetLine, Cabinet, CabinetList>
       kind="cabinets"
       name="櫃體表"
-      backTo={(id) => `/cases/${id}?tab=${from}`}
+      backTo={(id) => listBackPath(params, id)}
       calls={cabinetsApi}
       empty="把家裡每一座櫃子的尺寸、板材和五金列出來，傳給業主確認一次。木作、系統櫃和廚具師傅會在自己的連結看到確認過的表，報價也能直接帶入尺數。"
       itemsOf={(list) => list.cabinets}

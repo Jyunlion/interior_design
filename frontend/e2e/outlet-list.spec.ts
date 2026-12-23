@@ -22,7 +22,8 @@ test('the outlet list goes from presets to the client to the electrician, and la
 
   await test.step('designer adds presets after a preview, one by hand and some from a past case', async () => {
     await page.goto(`/cases/${caseId}?tab=proposals`)
-    await page.getByRole('link', { name: /^開關插座表/ }).click()
+    await page.getByRole('link', { name: /^定案總覽/ }).click()
+    await page.getByRole('link', { name: '開關插座表', exact: true }).click()
     const composer = page.getByRole('region', { name: '加開關插座' })
     await expect(composer.getByRole('button', { name: '孝親房', exact: true })).toBeVisible()
     await composer.getByRole('button', { name: '廚房', exact: true }).click()

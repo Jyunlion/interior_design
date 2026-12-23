@@ -5,8 +5,10 @@ import { changedNotes, confirmLabel, groupBySpace, type ListWording, maxClientAd
 import { formatDateTime } from '../../lib/format.ts'
 import { loadLocalListReply, saveLocalListReply } from '../../lib/localDrafts.ts'
 import { revealHeading } from '../../lib/reveal.ts'
+import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { ListChanges } from '../ClientListStatus.tsx'
 import ErrorText from '../ErrorText.tsx'
+import UndoNotice from '../UndoNotice.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -92,6 +94,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
     return desk.isBlank(typing) ? listed : [...listed, desk.tidied(typing)]
   }
 
+  const removal = useUndoableRemoval(added, setAdded)
   const editing = !unsent && (awaiting || amending)
   const additions = withDraft(added, draft)
   const noteInputs = changedNotes(lines, notes, desk.noteOf)
@@ -108,6 +111,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
   }, [refused, sent])
 
   function startOver() {
+    removal.forget()
     setNotes({})
     setAdded([])
     setDraft(desk.blank)
@@ -195,11 +199,11 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
         <section className="need-group" aria-label="您要補充的">
           <h3>您要補充的</h3>
           <ul className="group">
-            {added.map((addition, index) => (
+            {added.map((addition) => (
               <li key={desk.additionTitle(addition)} className="group__item">
                 <div className="row">
                   {desk.addition(addition)}
-                  <button type="button" className="button button--secondary button--small" aria-label={`拿掉：${desk.additionTitle(addition)}`} onClick={() => setAdded(added.filter((_, other) => other !== index))}>
+                  <button type="button" className="button button--secondary button--small" aria-label={`拿掉：${desk.additionTitle(addition)}`} onClick={() => removal.remove(addition, desk.additionTitle(addition))}>
                     拿掉
                   </button>
                 </div>
@@ -208,6 +212,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           </ul>
         </section>
       )}
+      {editing && added.length < maxClientAdditions && <UndoNotice removal={removal} />}
       {editing && !adding && desk.isBlank(draft) && added.length < maxClientAdditions && (
         <button type="button" className="button button--secondary" onClick={() => setAdding(true)}>
           ＋ {desk.addLabel}

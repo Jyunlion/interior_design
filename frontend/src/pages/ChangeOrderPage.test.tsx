@@ -483,6 +483,7 @@ describe('ChangeOrderPage new order draft', () => {
     )
     renderNew()
     fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定清空重寫' }))
     expect(screen.queryByDisplayValue('舊標題')).toBeNull()
     expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
   })

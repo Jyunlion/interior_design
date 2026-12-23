@@ -118,11 +118,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 }
 
 func (s *Store) ListCrewIssues(ctx context.Context, caseID int64) ([]CrewIssue, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	issues, err := s.listCrewIssues(ctx, oneCase(caseID))
-	return issues.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listCrewIssues)
 }
 
 func (s *Store) ListAssignmentCrewIssues(ctx context.Context, assignment CrewAssignment) ([]CrewIssue, error) {

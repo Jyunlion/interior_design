@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { materialsApi, photoUrl, thumbUrl } from '../api/client.ts'
 import type { ProposalItemInput } from '../api/types.ts'
 import { movedEarlier, type DraftSection } from '../lib/proposals.ts'
+import { useUndoableUpdate } from '../lib/useUndoableRemoval.ts'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
 import MaterialPicker from './MaterialPicker.tsx'
 import PhotoUploader from './PhotoUploader.tsx'
 import ProposalColors from './ProposalColors.tsx'
+import UndoNotice from './UndoNotice.tsx'
 
 type Props = {
   caseId: number
@@ -27,6 +29,8 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
   function changeItems(update: (items: ProposalItemInput[]) => ProposalItemInput[]) {
     onChange((current) => ({ ...current, items: update(current.items) }))
   }
+
+  const removal = useUndoableUpdate(section.items, changeItems)
 
   function changePhoto(photoId: number, change: Partial<ProposalItemInput>) {
     changeItems((items) => items.map((item) => (item.photoId === photoId ? { ...item, ...change } : item)))
@@ -91,10 +95,7 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
             <button
               type="button"
               className="button button--danger-text button--small"
-              onClick={() => {
-                setOpenPhoto(null)
-                changeItems((items) => items.filter((item) => item.photoId !== opened.photoId))
-              }}
+              onClick={() => removal.remove(opened, opened.title.trim() || `照片 ${openIndex + 1}`)}
             >
               移除照片
             </button>
@@ -104,6 +105,7 @@ function ProposalSectionCard({ caseId, section, first, onChange, onMoveUp, onRem
           </div>
         </div>
       )}
+      <UndoNotice removal={removal} />
       <PhotoUploader
         caseId={caseId}
         onUploaded={(photoId) => changeItems((items) => [...items, { photoId, title: '', spec: '' }])}

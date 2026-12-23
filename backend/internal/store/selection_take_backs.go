@@ -289,11 +289,7 @@ func insertSelectionTakeBack(ctx context.Context, tx *Tx, answer Selection, opti
 }
 
 func (s *Store) ListSelectionTakeBacks(ctx context.Context, caseID int64) ([]SelectionTakeBack, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	takeBacks, err := s.listSelectionTakeBacks(ctx, oneCase(caseID))
-	return takeBacks.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listSelectionTakeBacks)
 }
 
 func (s *Store) listSelectionTakeBacks(ctx context.Context, scope caseScope) (byCase[SelectionTakeBack], error) {

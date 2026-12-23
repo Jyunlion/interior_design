@@ -106,11 +106,7 @@ func (input SelectionInput) normalized() (SelectionInput, error) {
 }
 
 func (s *Store) ListSelections(ctx context.Context, caseID int64) ([]Selection, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	selections, err := s.listSelections(ctx, oneCase(caseID))
-	return selections.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listSelections)
 }
 
 func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Selection], error) {

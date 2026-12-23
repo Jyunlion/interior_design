@@ -1,4 +1,6 @@
 import type {
+  AgreedDesign,
+  FinalDesign,
   AnnualSummary,
   PayeeAnnual,
   YearEndCheck,
@@ -748,6 +750,7 @@ export const api = {
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),
   getShareTodosLeft: (token: string) => request<ShareTodosLeft>('GET', `/share/${encodeURIComponent(token)}/todos`),
+  getShareFinal: (token: string) => request<AgreedDesign>('GET', `/share/${encodeURIComponent(token)}/final`),
   getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
   confirmShare: (token: string, name: string, extra: { signature?: string; seen?: string[] } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
@@ -1025,6 +1028,10 @@ export const itemSizesApi = {
   save: (id: number, input: ClientItemSizeInput) => request<ClientItem>('PUT', `/client-items/${id}/size`, clientItemSizeInput(input)),
   reply: (token: string, id: number, input: ClientItemSizeReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/size`, clientItemSizeReplyInput(input)),
+}
+
+export const finalDesignApi = {
+  get: (caseId: number) => request<FinalDesign>('GET', `/cases/${caseId}/final-design`),
 }
 
 export const outletsApi = {

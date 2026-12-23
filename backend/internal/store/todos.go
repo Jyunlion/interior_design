@@ -146,11 +146,7 @@ func (s *Store) queryTodos(ctx context.Context, where string, args ...any) ([]To
 }
 
 func (s *Store) ListTodos(ctx context.Context, caseID int64) ([]Todo, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	todos, err := s.listTodos(ctx, oneCase(caseID))
-	return todos.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listTodos)
 }
 
 func (s *Store) listTodos(ctx context.Context, scope caseScope) (byCase[Todo], error) {

@@ -162,12 +162,43 @@ export type DelayRisk = {
 
 export type ReadinessGap = {
   kind: 'selections' | 'selection_options' | 'outlets' | 'cabinets' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'drawing_update' | 'crew'
+    | 'quote' | 'change_order' | 'needs' | 'sizes' | 'sizes_changed' | 'selection_price' | 'needs_review' | 'outlets_review' | 'cabinets_review'
   id?: number
   trade?: string
   names?: string[]
   dueOn?: string
   sent?: boolean
   edited?: boolean
+  count?: number
+}
+
+export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'drawings' | 'selections' | 'outlets' | 'cabinets' | 'sizes'
+
+export type FinalCrew = { assignmentId: number; trade: string; startsOn: string }
+
+export type OpenFinalItem = ReadinessGap & { crew: FinalCrew | null }
+
+export type FinalRecord = { id: number; title: string; detail?: string; version?: number; at: string | null; by: string }
+
+export type FinalGroup = { kind: FinalKind; records: FinalRecord[] }
+
+export type FinalDesign = {
+  open: OpenFinalItem[]
+  unsigned: { id: number; title: string; signedVersion?: number }[]
+  settled: FinalGroup[]
+  absent: FinalKind[]
+}
+
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; reopened?: boolean }
+
+export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
+
+export type AgreedDocument = { kind: FinalKind; title: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean }
+
+export type AgreedDesign = {
+  spaces: AgreedSpace[]
+  sizes: { name: string; quantity: number; size: string; plan: ClientItemPlan }[]
+  documents: AgreedDocument[]
 }
 
 export type CrewReadiness = {

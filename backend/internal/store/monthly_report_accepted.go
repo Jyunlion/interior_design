@@ -22,14 +22,9 @@ type ReportAcceptedCase struct {
 
 func (s *Store) reportAcceptedCases(ctx context.Context, from, to time.Time) ([]ReportAcceptedCase, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT c.id, c.name, c.accepted_at,
-		   COALESCE((SELECT total FROM quotes q WHERE q.case_id = c.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
-		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = c.id AND o.status = ?), 0),
-		   COALESCE((SELECT tax FROM quotes q WHERE q.case_id = c.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
-		   COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = c.id AND o.status = ?), 0),
-		   COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = c.id AND NOT e.reimbursable), 0)
+		`SELECT c.id, c.name, c.accepted_at,`+caseMoneyColumns+`
 		 FROM cases c WHERE c.accepted_at >= ? AND c.accepted_at < ?
-		 ORDER BY c.accepted_at, c.id`, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed, ChangeOrderApproved, formatTime(from), formatTime(to))
+		 ORDER BY c.accepted_at, c.id`, formatTime(from), formatTime(to))
 	if err != nil {
 		return nil, fmt.Errorf("list report accepted cases: %w", err)
 	}

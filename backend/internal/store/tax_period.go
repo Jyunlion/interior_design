@@ -107,18 +107,33 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		Refunds:  []TaxPeriodRefund{},
 		Inputs:   []TaxPeriodInput{},
 	}
-	studio, err := s.GetStudio(ctx)
+	var studio Studio
+	var refunds []refundMove
+	err := s.Together(ctx,
+		readInto(&studio, s.GetStudio),
+		func(ctx context.Context) error { return s.addTaxPeriodPayments(ctx, &report, start, end) },
+		readInto(&refunds, func(ctx context.Context) ([]refundMove, error) {
+			return s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
+		}),
+		func(ctx context.Context) error { return s.addTaxPeriodInputs(ctx, &report, start, end) })
 	if err != nil {
 		return TaxPeriodReport{}, err
 	}
 	report.IssuesInvoices = studio.IssuesInvoices
+	report.addRefunds(refunds)
+	report.OutputTotals = report.Totals.minus(report.RefundTotals)
+	report.EstimatedTax = report.OutputTotals.Tax - report.InputTotals.Tax
+	return report, nil
+}
+
+func (s *Store) addTaxPeriodPayments(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, c.id, c.name, `+installmentLabel+`, m.kind, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(start), formatTime(end))
 	if err != nil {
-		return TaxPeriodReport{}, fmt.Errorf("list tax period payments: %w", err)
+		return fmt.Errorf("list tax period payments: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
@@ -127,7 +142,7 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		var invoiceNotNeeded bool
 		if err := rows.Scan(&payment.PaymentID, &payment.CaseID, &payment.CaseName, &payment.Name, &payment.Kind,
 			&paidAt, &payment.ReceiptNo, &payment.Amount, &invoiceNotNeeded); err != nil {
-			return TaxPeriodReport{}, fmt.Errorf("scan tax period payment: %w", err)
+			return fmt.Errorf("scan tax period payment: %w", err)
 		}
 		payment.ReceiptNo = strings.TrimSpace(payment.ReceiptNo)
 		if payment.ReceiptNo == "" {
@@ -145,24 +160,12 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		report.Totals.add(payment.Amount, payment.Net, payment.Tax)
 	}
 	if err := rows.Err(); err != nil {
-		return TaxPeriodReport{}, fmt.Errorf("iterate tax period payments: %w", err)
+		return fmt.Errorf("iterate tax period payments: %w", err)
 	}
-	if err := s.addTaxPeriodRefunds(ctx, &report, start, end); err != nil {
-		return TaxPeriodReport{}, err
-	}
-	if err := s.addTaxPeriodInputs(ctx, &report, start, end); err != nil {
-		return TaxPeriodReport{}, err
-	}
-	report.OutputTotals = report.Totals.minus(report.RefundTotals)
-	report.EstimatedTax = report.OutputTotals.Tax - report.InputTotals.Tax
-	return report, nil
+	return nil
 }
 
-func (s *Store) addTaxPeriodRefunds(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
-	moves, err := s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
-	if err != nil {
-		return err
-	}
+func (report *TaxPeriodReport) addRefunds(moves []refundMove) {
 	for _, m := range moves {
 		if !m.invoiced {
 			continue
@@ -172,7 +175,6 @@ func (s *Store) addTaxPeriodRefunds(ctx context.Context, report *TaxPeriodReport
 		report.Refunds = append(report.Refunds, refund)
 		report.RefundTotals.add(refund.Amount, refund.Net, refund.Tax)
 	}
-	return nil
 }
 
 func (s *Store) addTaxPeriodInputs(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
