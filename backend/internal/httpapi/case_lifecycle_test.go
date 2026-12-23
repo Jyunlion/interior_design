@@ -35,6 +35,8 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 	photo := tc.uploadPhoto(doomed.ID)
 	tc.do(http.MethodPost, casePath+"/site-logs", map[string]any{"logDate": "2026-12-01", "summary": "拆除", "photoIds": []int64{photo.ID}}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, casePath+"/measurements", map[string]any{"items": []map[string]any{{"name": "客廳", "lengthCm": 500, "widthCm": 400}}}, http.StatusOK, nil)
+	floor := tc.addSelection(doomed.ID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "橡木"})
+	tc.saveSurfaces(doomed.ID, http.StatusOK, surfaceOf("客廳", store.SurfaceFloor, store.SurfaceFinishSpec{SelectionID: floor.ID}))
 	tc.do(http.MethodPut, casePath+"/payments", map[string]any{"milestones": []map[string]any{{"name": "訂金", "amount": 15000}}}, http.StatusOK, nil)
 
 	tc.addAgendaLine(doomed.ID, "窗簾")

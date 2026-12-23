@@ -13,6 +13,8 @@ export type LineItem = {
   outletCount?: number
   cabinetKind?: string
   cabinetWidthCm?: number
+  surfaceKind?: string
+  surfaceAmount?: number
   listDetail?: string
 }
 
@@ -235,7 +237,7 @@ export type AgendaPick = { key: string; title: string }
 
 export type AgendaPicksInput = { lines: AgendaPick[]; picked: boolean }
 
-export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; surfaces?: string[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
@@ -1092,6 +1094,7 @@ export type ShareCrewSelection = {
   note?: string
   photoIds: number[]
   waiting: boolean
+  surfaces?: string[]
   priceUnsigned?: boolean
 }
 
@@ -1995,7 +1998,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'agenda' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet' | 'cabinet' | 'surface'
 
 export type SearchHit = {
   id: number
@@ -3754,6 +3757,36 @@ export type CabinetList = {
 }
 
 export type ClientCabinets = ClientList<CabinetLine>
+
+export type SurfaceKey = 'floor' | 'wall' | 'ceiling' | 'skirting'
+
+export type SurfaceFinishInput = {
+  part: string
+  widthCm: number
+  heightCm: number
+  selectionId: number
+  material: string
+  wastePercent: number
+  skipped: boolean
+}
+
+export type SurfaceInput = { space: string; surface: SurfaceKey; finishes: SurfaceFinishInput[] }
+
+export type SurfacesInput = { surfaces: SurfaceInput[] }
+
+export type SurfaceFinish = SurfaceFinishInput & { id: number; space: string; surface: SurfaceKey }
+
+export type SurfaceChoice = {
+  id: number
+  location: string
+  item: string
+  spec: string
+  trade: string
+  options: number
+  status: 'waiting' | 'rejected' | 'unsigned' | 'confirmed'
+}
+
+export type SurfaceSchedule = { rooms: Measurement[]; choices: SurfaceChoice[]; finishes: SurfaceFinish[] }
 
 export type CrewCabinetLine = CabinetInput & { id: number; checking?: boolean }
 

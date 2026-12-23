@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgreedDesign } from '../api/types.ts'
@@ -31,8 +31,10 @@ describe('AgreedDesignPage', () => {
     expect(bathroom).toHaveTextContent('選材 1・開關插座 1')
     expect(bathroom).toHaveTextContent('您的備註：靠左')
     expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(0)
-    window.dispatchEvent(new Event('beforeprint'))
-    expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(2)
+    await waitFor(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+      expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(2)
+    })
   })
 
   it('shows only what is settled by room, and lists what is still open apart with a link to act', async () => {
@@ -40,7 +42,7 @@ describe('AgreedDesignPage', () => {
       spaces: [
         {
           space: '主浴',
-          selections: [{ item: '壁磚', spec: '米白', photoIds: [12] }, { item: '龍頭', spec: '金', photoIds: [], priceOpen: true }],
+          selections: [{ item: '壁磚', spec: '米白', photoIds: [12], surfaces: ['主浴 牆面'] }, { item: '龍頭', spec: '金', photoIds: [], priceOpen: true }],
           cabinets: [],
           outlets: [],
         },
@@ -58,7 +60,7 @@ describe('AgreedDesignPage', () => {
       ],
     })
     const bathroom = await screen.findByRole('region', { name: '主浴' })
-    expect(bathroom).toHaveTextContent('米白')
+    expect(bathroom).toHaveTextContent('米白用在：主浴 牆面')
     expect(bathroom).not.toHaveTextContent('龍頭')
     expect(screen.queryByRole('region', { name: '客廳' })).toBeNull()
     const open = screen.getByRole('region', { name: /^還沒定案的/ })

@@ -2,8 +2,8 @@ import type { Measurement, MeasurementInput, MeasurementOpeningInput } from '../
 
 export const spaceNames = ['客廳', '餐廳', '主臥', '次臥', '廚房', '浴室', '陽台', '玄關'] as const
 
-const cm2PerPing = 33058
-const cmPerChi = 30.3
+export const cm2PerPing = 33058
+export const cmPerChi = 30.3
 const maxSideCm = 10000
 const maxHeightCm = 1000
 const maxOpeningCount = 99
@@ -57,7 +57,7 @@ function newKey(): string {
   return `m${Date.now().toString(36)}${draftCounter}`
 }
 
-function tenths(value: number): number {
+export function tenths(value: number): number {
   return Math.round(value * 10 + Number.EPSILON)
 }
 
@@ -65,22 +65,30 @@ export function formatTenths(value: number): string {
   return (value / 10).toFixed(1)
 }
 
-type SpaceSizes = Pick<Measurement, 'lengthCm' | 'widthCm' | 'heightCm' | 'openings'>
+export type SpaceSizes = Pick<Measurement, 'lengthCm' | 'widthCm' | 'heightCm' | 'openings'>
 
-function floorCm2(m: SpaceSizes): number {
+export function floorCm2(m: SpaceSizes): number {
   return m.lengthCm * m.widthCm
 }
 
-function perimeterCm(m: SpaceSizes): number {
+export function perimeterCm(m: SpaceSizes): number {
   return 2 * (m.lengthCm + m.widthCm)
 }
 
-function openingsCm2(m: SpaceSizes): number {
+export function openingsCm2(m: SpaceSizes): number {
   return (m.openings ?? []).reduce((sum, opening) => sum + opening.widthCm * opening.heightCm * opening.count, 0)
 }
 
-function wallCm2(m: SpaceSizes): number | null {
+export function wallCm2(m: SpaceSizes): number | null {
   return m.heightCm > 0 ? Math.max(0, perimeterCm(m) * m.heightCm - openingsCm2(m)) : null
+}
+
+export function doorWidthsCm(m: SpaceSizes): number {
+  return (m.openings ?? []).reduce((sum, opening) => sum + (opening.kind === 'door' ? opening.widthCm * opening.count : 0), 0)
+}
+
+export function skirtingCm(m: SpaceSizes): number {
+  return Math.max(0, perimeterCm(m) - doorWidthsCm(m))
 }
 
 function floorWallCm2(m: SpaceSizes): number | null {

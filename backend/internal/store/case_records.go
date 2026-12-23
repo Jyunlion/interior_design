@@ -48,6 +48,7 @@ type CaseRecords struct {
 
 	Cabinets             []Cabinet             `json:"cabinets"`
 	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
+	Surfaces             []SurfaceFinish       `json:"surfaces"`
 	ListAsks             []CaseListAsk         `json:"listAsks"`
 
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
@@ -105,6 +106,7 @@ type caseRecordSets struct {
 
 	cabinets             byCase[Cabinet]
 	cabinetConfirmations byCase[CabinetConfirmation]
+	surfaces             byCase[SurfaceFinish]
 	listAsks             byCase[CaseListAsk]
 	crewPhotoItems       byCase[CaseCrewPhotoItem]
 	drawingViews         byCase[CrewDrawingView]
@@ -198,6 +200,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 			sets.cabinetConfirmations, err = s.listCabinetConfirmations(ctx, scope)
 			return err
 		},
+		func() (err error) { sets.surfaces, err = s.listSurfaceFinishes(ctx, scope); return err },
 		func() (err error) { sets.listAsks, err = s.listClientListAsks(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
 		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
@@ -258,6 +261,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 
 		Cabinets:             sets.cabinets.of(caseID),
 		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
+		Surfaces:             sets.surfaces.of(caseID),
 		ListAsks:             sets.listAsks.of(caseID),
 		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
 		DrawingViews:         sets.drawingViews.of(caseID),

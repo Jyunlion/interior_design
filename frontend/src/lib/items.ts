@@ -19,6 +19,7 @@ export type DraftItem = {
   space?: string
   outlet?: ListQuoteSource
   cabinet?: ListQuoteSource
+  surface?: ListQuoteSource
 }
 
 let nextKey = 0
@@ -32,12 +33,12 @@ function listSource({ listDetail }: LineItem, kind: string, count = 0): ListQuot
   return { kind, count, ...(listDetail ? { detail: listDetail } : {}) }
 }
 
-export function listDetailOf({ outlet, cabinet }: Pick<DraftItem, 'outlet' | 'cabinet'>): string {
-  return outlet?.detail ?? cabinet?.detail ?? ''
+export function listDetailOf({ outlet, cabinet, surface }: Pick<DraftItem, 'outlet' | 'cabinet' | 'surface'>): string {
+  return outlet?.detail ?? cabinet?.detail ?? surface?.detail ?? ''
 }
 
 export function listDetailText(detail: string): string {
-  return `含：${detail.replace(/ (\d+) (cm|處|迴)(?=、|$)/g, '\u00a0$1\u00a0$2')}`
+  return `含：${detail.replace(/ (\d+(?:\.\d+)?) (cm|處|迴|坪|尺)(?=、|（|$)/g, '\u00a0$1\u00a0$2')}`
 }
 
 export function toDraftItems(items: LineItem[]): DraftItem[] {
@@ -56,6 +57,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     ...(item.space ? { space: item.space } : {}),
     ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
     ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
+    ...(item.surfaceKind ? { surface: listSource(item, item.surfaceKind, item.surfaceAmount) } : {}),
   }))
 }
 
@@ -146,6 +148,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
+      ...(draft.surface ? { surfaceKind: draft.surface.kind, surfaceAmount: draft.surface.count } : {}),
       ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
     })
   }
@@ -168,7 +171,7 @@ export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): D
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined, cabinet: undefined, surface: undefined }
 }
 
 export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }

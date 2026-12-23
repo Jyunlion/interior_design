@@ -32,3 +32,8 @@ export function roomsNamedIn(itemName: string, spaces: Pick<Measurement, 'name'>
   }
   return spaces.flatMap((space, index) => ([...roomTypes(space.name)].some((type) => wanted.has(type)) ? [index] : []))
 }
+
+export function isWetOrOutdoor(space: string): boolean {
+  const types = roomTypes(space)
+  return types.has('bath') || types.has('balcony')
+}

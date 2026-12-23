@@ -9,13 +9,14 @@ import (
 )
 
 type AgreedSelection struct {
-	Item      string  `json:"item"`
-	Spec      string  `json:"spec"`
-	Note      string  `json:"note,omitempty"`
-	PhotoIDs  []int64 `json:"photoIds"`
-	PriceOpen bool    `json:"priceOpen,omitempty"`
-	PriceSent bool    `json:"priceSent,omitempty"`
-	Reopened  bool    `json:"reopened,omitempty"`
+	Item      string   `json:"item"`
+	Spec      string   `json:"spec"`
+	Note      string   `json:"note,omitempty"`
+	PhotoIDs  []int64  `json:"photoIds"`
+	Surfaces  []string `json:"surfaces,omitempty"`
+	PriceOpen bool     `json:"priceOpen,omitempty"`
+	PriceSent bool     `json:"priceSent,omitempty"`
+	Reopened  bool     `json:"reopened,omitempty"`
 }
 
 type AgreedSpace struct {
@@ -54,6 +55,7 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 	var rooms []string
 	var outlets []OutletConfirmation
 	var cabinets []CabinetConfirmation
+	var finishes []SurfaceFinish
 	const newest = `case_id = ? ORDER BY version DESC LIMIT 1`
 	err := s.Together(WithLoadedCase(ctx, c), append(s.finalReads(c.ID, &found),
 		func(ctx context.Context) (err error) {
@@ -67,14 +69,15 @@ func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) 
 		func(ctx context.Context) (err error) {
 			cabinets, err = cabinetList.queryConfirmations(ctx, s.db, newest, c.ID)
 			return err
-		})...)
+		},
+		readOf(&finishes, c.ID, s.surfaceFinishes))...)
 	if err != nil {
 		return AgreedDesign{}, err
 	}
-	spaces := newAgreedSpaces(rooms)
+	spaces, covered := newAgreedSpaces(rooms), surfacesByPlace(finishes, found.selections)
 	for _, selection := range agreedSelections(found.selections) {
 		space := spaces.at(selection.Location)
-		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs,
+		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs, Surfaces: covered[selection.place()],
 			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Reopened: selection.progress.hasDraft && found.SelectionsShare.SharedAt != nil})
 	}
 	for _, confirmation := range cabinets {

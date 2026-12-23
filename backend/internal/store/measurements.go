@@ -140,8 +140,15 @@ func (s *Store) ReplaceMeasurements(ctx context.Context, caseID int64, inputs []
 	if err != nil {
 		return nil, err
 	}
+	before, err := s.ListMeasurements(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		if err := moveSurfaces(ctx, tx, caseID, renamedRooms(before, items)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM case_measurements WHERE case_id = ?`, caseID); err != nil {

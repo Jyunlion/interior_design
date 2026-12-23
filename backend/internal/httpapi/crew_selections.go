@@ -7,18 +7,19 @@ import (
 )
 
 type shareCrewSelection struct {
-	Location string  `json:"location"`
-	Item     string  `json:"item"`
-	Spec     string  `json:"spec,omitempty"`
-	Note     string  `json:"note,omitempty"`
-	PhotoIDs []int64 `json:"photoIds"`
-	Waiting  bool    `json:"waiting"`
+	Location string   `json:"location"`
+	Item     string   `json:"item"`
+	Spec     string   `json:"spec,omitempty"`
+	Note     string   `json:"note,omitempty"`
+	PhotoIDs []int64  `json:"photoIds"`
+	Waiting  bool     `json:"waiting"`
+	Surfaces []string `json:"surfaces,omitempty"`
 
 	PriceUnsigned bool `json:"priceUnsigned,omitempty"`
 }
 
 func (a *api) shareCrewSelections(ctx context.Context, assignment store.CrewAssignment) ([]shareCrewSelection, error) {
-	selections, err := a.store.CrewSelections(ctx, assignment.CaseID, assignment.Trade)
+	selections, err := a.store.CrewSelectionsWithSurfaces(ctx, assignment.CaseID, assignment.Trade)
 	if err != nil {
 		return nil, err
 	}

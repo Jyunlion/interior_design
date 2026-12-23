@@ -36,7 +36,7 @@ function distinctTrades(trades: string[]): string[] {
   return [...seen.values()]
 }
 
-function guessTrade(item: string, scheduled: string[]): string {
+export function guessTrade(item: string, scheduled: string[]): string {
   const rule = tradeRules.find(({ words }) => words.some((word) => item.includes(word)))
   if (!rule) {
     return ''

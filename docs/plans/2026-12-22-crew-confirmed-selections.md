@@ -13,7 +13,7 @@
 ## 規則
 - 工種選填，用 chip 選或自己打；依項目名稱預填：先沿用同名選材（同位置優先）的工種，再看關鍵字，有排程的工種優先並用排程的寫法。設計師改過後就不再跟著項目變。
 - 只有同工種（`domain.SameTrade`）看得到；沒設工種、業主沒選的都不給。
-- 已確認：位置、項目、規格、備註、照片。備註在業主的選材頁一律看得到，所以也給師傅。
+- 已確認：位置、項目、規格、備註、照片，以及[面材表](2026-12-23-surface-schedule.md)寫的用在哪一面（價差還沒簽的不寫）。備註在業主的選材頁一律看得到，所以也給師傅。
 - 待確認：只有位置、項目，每個位置＋項目一列；API 不回傳規格、備註與照片。
 - 業主都不喜歡、或有價差而變更單還沒簽的，也算先不要施作，見 [selection-price-difference](2026-12-22-selection-price-difference.md)。
 - 不回傳金額、業主姓名、確認人。
@@ -30,7 +30,7 @@
 ## 技術設計
 - `material_selections.trade TEXT NOT NULL DEFAULT ''`；`SelectionInput.trade`。
 - `PUT /api/selections/{id}/trade`：`{trade}`，任何狀態可改。
-- `GET /api/share/{token}`（`crew`）加 `crew.selections[]{location, item, spec?, note?, photoIds, waiting}`；`POST /api/schedule/{id}/link` 與 `GET /api/day-reminders` 的師傅加 `selections{confirmed, waiting}` 給 LINE 文字用。
+- `GET /api/share/{token}`（`crew`）加 `crew.selections[]{location, item, spec?, note?, surfaces?, photoIds, waiting}`；`POST /api/schedule/{id}/link` 與 `GET /api/day-reminders` 的師傅加 `selections{confirmed, waiting}` 給 LINE 文字用。
 - 篩選集中在 `store/crew_selections.go`；照片權限 `CrewSelectionPhotoVisible` 用同一份結果，看得到的照片與畫面列出的完全一致。
 - 分享快取沿用全站資料版本，任何寫入都會失效。
 - 前端：`lib/selectionTrades.ts`（猜工種、chip、提示）、`SelectionTradeField`、`share/CrewSelections`。

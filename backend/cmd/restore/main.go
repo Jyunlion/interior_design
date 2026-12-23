@@ -72,6 +72,7 @@ var tableLabels = map[string]string{
 	"settlements":                "結算",
 	"case_warranty_items":        "分項保固",
 	"case_measurements":          "丈量尺寸",
+	"case_surfaces":              "面材表",
 	"case_finish_changes":        "完工日異動",
 	"case_deposits":              "押金",
 	"crew_leftover_reports":      "師傅補做回報",

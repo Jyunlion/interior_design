@@ -245,7 +245,7 @@ const askNeedsChangeFields = only<AskNeedsChangeInput>({ message: true, name: tr
 export const askNeedsChangeInput = (input: AskNeedsChangeInput) =>
   askNeedsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
 
-import type { AskCabinetsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, CabinetInput, CabinetsInput, ConfirmCabinetsInput, ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
+import type { AskCabinetsChangeInput, AskOutletsChangeInput, CabinetAdditionInput, CabinetInput, CabinetsInput, ConfirmCabinetsInput, ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput, SurfaceFinishInput, SurfaceInput, SurfacesInput } from './types.ts'
 export const outletInput = only<OutletInput>({ space: true, kind: true, quantity: true, heightCm: true, purpose: true, note: true })
 const outletsFields = only<OutletsInput>({ outlets: true })
 export const outletsInput = (input: OutletsInput) => outletsFields({ outlets: input.outlets.map(outletInput) })
@@ -261,6 +261,11 @@ export const askOutletsChangeInput = (input: AskOutletsChangeInput) =>
 export const cabinetInput = only<CabinetInput>({ space: true, name: true, kind: true, form: true, widthCm: true, depthCm: true, heightCm: true, toCeiling: true, door: true, board: true, hardware: true, interior: true, note: true })
 const cabinetsFields = only<CabinetsInput>({ cabinets: true })
 export const cabinetsInput = (input: CabinetsInput) => cabinetsFields({ cabinets: input.cabinets.map(cabinetInput) })
+const surfaceFinishInput = only<SurfaceFinishInput>({ part: true, widthCm: true, heightCm: true, selectionId: true, material: true, wastePercent: true, skipped: true })
+const surfaceFields = only<SurfaceInput>({ space: true, surface: true, finishes: true })
+const surfaceInput = (input: SurfaceInput) => surfaceFields({ ...input, finishes: input.finishes.map(surfaceFinishInput) })
+const surfacesFields = only<SurfacesInput>({ surfaces: true })
+export const surfacesInput = (input: SurfacesInput) => surfacesFields({ surfaces: input.surfaces.map(surfaceInput) })
 const cabinetAdditionInput = only<CabinetAdditionInput>({ space: true, name: true })
 const confirmCabinetsFields = only<ConfirmCabinetsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmCabinetsInput = (input: ConfirmCabinetsInput) =>

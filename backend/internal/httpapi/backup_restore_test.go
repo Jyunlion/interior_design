@@ -280,6 +280,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
+	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("主臥", store.SurfaceWall, store.SurfaceFinishSpec{SelectionID: tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白"}).ID, WastePercent: 10}, store.SurfaceFinishSpec{Part: "衣櫃後面", WidthCm: 240, HeightCm: 240, Skipped: true}))
+	tc.editQuote(tc.newQuote(tc.newCase("面材報價")).ID, 0, map[string]any{"items": []map[string]any{surfaceItem("主臥 牆面漆（牆面）", 5400, 178513)}})
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
@@ -530,6 +532,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowIsTrue(t, tables["case_cabinets"], "added_by_client") || !anyRowIsTrue(t, tables["case_cabinets"], "to_ceiling") || !anyRowHas(t, tables["case_cabinets"], "width_cm") ||
 		!anyRowIsTrue(t, tables["case_cabinet_lists"], "unsent") || !anyRowContains(t, tables["line_items"], "cabinet_kind", "系統櫃 高櫃") {
 		t.Fatal("seed data must include cabinets to the ceiling with a width, one the client asked for, an unsent edit and a quote line measured from the list")
+	}
+	if !anyRowHas(t, tables["case_surfaces"], "selection_id") || !anyRowIsTrue(t, tables["case_surfaces"], "skipped") || !anyRowContains(t, tables["case_surfaces"], "part", "衣櫃後面") || !anyRowContains(t, tables["line_items"], "surface_kind", "主臥 牆面漆（牆面）") {
+		t.Fatal("seed data must include a surface with a selection, a part that is not covered and a quote line measured from the surfaces")
 	}
 	if !anyRowContains(t, tables["client_list_asks"], "message", "電視櫃太長") || !anyRowContains(t, tables["line_items"], "list_detail", "主臥衣櫃 寬 240 cm") {
 		t.Fatal("seed data must include a list sent back by the client and a quote line that says which cabinets it covers")
