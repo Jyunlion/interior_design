@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentMessage, combinedPaymentTotal, combinedRequestLabel } from '../lib/payments.ts'
+import { combinedPaymentMessage, combinedPaymentTotal, combinedRequestLabel, installmentLabel } from '../lib/payments.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import { defaultPaymentDue, maxPaymentDueDaysAway } from '../lib/paymentDue.ts'
 import { addDays } from '../lib/schedule.ts'
+import type { SendTone } from '../lib/activeSend.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
@@ -21,9 +22,9 @@ type Props = {
   onDone?: () => void
 }
 
-type FormProps = Omit<Props, 'gate'> & { onCancel: () => void }
+type FormProps = Omit<Props, 'gate'> & { onCancel: () => void; lineTone?: SendTone }
 
-export function CombinedPaymentForm({ caseName, clientName, items, onRequested, onCancel, onDone }: FormProps) {
+export function CombinedPaymentForm({ caseName, clientName, items, onRequested, onCancel, onDone, lineTone }: FormProps) {
   const today = todayInTaipei()
   const latest = addDays(today, maxPaymentDueDaysAway)
   const [dueOn, setDueOn] = useState(defaultPaymentDue(today))
@@ -59,7 +60,9 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
           reveal
           message={combinedPaymentMessage({ name: caseName, clientName }, requested)}
           title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
+          extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
           lineLabel={`傳到 LINE：${requested.length} 期請款`}
+          lineTone={lineTone}
         />
         {onDone && (
           <button type="button" className="button button--quiet button--small" onClick={onDone}>

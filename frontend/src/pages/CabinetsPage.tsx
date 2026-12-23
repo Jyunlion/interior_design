@@ -7,6 +7,7 @@ import CabinetRow from '../components/CabinetRow.tsx'
 import CabinetSpec from '../components/CabinetSpec.tsx'
 import CabinetVersion from '../components/CabinetVersion.tsx'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import ItemSizesReference from '../components/ItemSizesReference.tsx'
 import ListCopy from '../components/ListCopy.tsx'
 import ListCrewNews from '../components/ListCrewNews.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
@@ -45,6 +46,7 @@ function CabinetsPage() {
       reminder={cabinetsReminderMessage}
       imports={(list, run) => (
         <>
+          <ItemSizesReference caseId={caseId} />
           <ListQuoteCard list={cabinetQuote} caseId={caseId} listed={measuredForQuote(list.cabinets)} />
           <ListCopy
             name="櫃體"

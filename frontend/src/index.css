@@ -1201,6 +1201,17 @@ button.chip-link {
   border-radius: var(--radius-group);
 }
 
+.share-actions--quiet {
+  border-left-color: var(--rule);
+}
+
+.share-actions__line {
+  padding: 4px 12px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .share-actions__title {
   margin: 0;
   font-weight: 700;

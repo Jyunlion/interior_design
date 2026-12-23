@@ -62,6 +62,21 @@ describe('OutletsPage', () => {
     expect(screen.getByRole('link', { name: '去排程請他補做' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
   })
 
+  it('asks about a height typed in millimetres before saving', async () => {
+    showPage([])
+    fireEvent.click(await screen.findByRole('button', { name: /雙插/ }))
+    const height = screen.getByLabelText('離地高度（cm，從完成的地板量）')
+    const saves = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT')
+    fireEvent.change(height, { target: { value: '1100' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByText('離地高度寫 1100：是不是 110 公分？')).toBeInTheDocument()
+    expect(saves()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '改成 110 公分' }))
+    expect(height).toHaveValue('110')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(saves()).toHaveLength(1))
+  })
+
   it('says nothing when no crew has seen an older list', async () => {
     showPage([{ ...electrician, contentChange: undefined }])
     expect(await screen.findByRole('button', { name: /雙插/ })).toBeInTheDocument()

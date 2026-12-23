@@ -7,7 +7,7 @@ import CabinetsPage from './CabinetsPage.tsx'
 const shoes: Cabinet = { id: 1, space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '' }
 const list = { cabinets: [shoes], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: [] }
 
-function showPage(shown: object = list) {
+function showPage(shown: object = list, clientItems: object[] = []) {
   const sent: { url: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -16,7 +16,7 @@ function showPage(shown: object = list) {
       if (init?.method === 'POST' || init?.method === 'PUT') {
         sent.push({ url, body: JSON.parse(String(init.body)) })
       }
-      const body = url.includes('/cabinets') ? shown : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -67,6 +67,43 @@ describe('CabinetsPage', () => {
     expect(within(notice).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['玄關：鞋櫃：太寬，門會打到', '想加「全室：行李櫃」'])
     expect(screen.queryByText('業主已確認')).toBeNull()
     expect(screen.getByRole('button', { name: '再傳給業主確認' })).toBeInTheDocument()
+  })
+
+  it('asks about millimetres before adding, fixes them in one tap and lets an odd size through', async () => {
+    const sent = showPage()
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 加櫃子' }))
+    const composer = screen.getByRole('region', { name: '加櫃子' })
+    const field = (name: string) => within(composer).getByLabelText(name)
+    const add = () => fireEvent.click(within(composer).getByRole('button', { name: '加入清單' }))
+    fireEvent.change(field('櫃子名稱'), { target: { value: '衣櫃' } })
+    fireEvent.change(field('寬（cm）'), { target: { value: '1800' } })
+    fireEvent.change(field('深（cm）'), { target: { value: '600' } })
+    fireEvent.change(field('高（cm）'), { target: { value: '2400' } })
+    add()
+    expect(sent).toEqual([])
+    expect(within(composer).getByText('寬寫 1800：是不是 180 公分？')).toBeInTheDocument()
+    fireEvent.click(within(composer).getByRole('button', { name: '沒錯，就是 1800 公分' }))
+    fireEvent.click(within(composer).getByRole('button', { name: '改成 60 公分' }))
+    expect(within(composer).queryByRole('button', { name: '沒錯，就是 2400 公分' })).toBeNull()
+    fireEvent.click(within(composer).getByRole('button', { name: '改成 240 公分' }))
+    expect(field('高（cm）')).toHaveValue('240')
+    add()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ cabinets: [{ name: '衣櫃', widthCm: 1800, depthCm: 60, heightCm: 240, toCeiling: false }] })
+  })
+
+  it('does not ask again about a size that was saved on purpose', async () => {
+    const sent = showPage({ ...list, cabinets: [{ ...shoes, widthCm: 700 }] })
+    fireEvent.click(await screen.findByRole('button', { name: /鞋櫃/ }))
+    fireEvent.change(screen.getByLabelText('備註（選填，業主和師傅都看得到）'), { target: { value: '轉角' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it('shows the appliance sizes the client filled', async () => {
+    const size = { plan: 'keep', brandModel: '', widthMm: 685, depthMm: 700, heightMm: 1800, voltage: '110', photoIds: [], gaps: [], revision: 1, by: 'client', at: null, used: null, changed: false }
+    showPage(list, [{ id: 3, name: '冰箱', needsSize: true, size }])
+    expect(await screen.findByRole('region', { name: '家電家具尺寸' })).toHaveTextContent('冰箱 68.5×70×180 cm・110V')
   })
 
   it('refuses a second cabinet with the same name in a space', async () => {
