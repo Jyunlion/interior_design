@@ -2,6 +2,7 @@ import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { clientTodoActions } from '../../lib/clientTodoActions.ts'
 import { clientTodoDeadline, clientTodoSubject, stillDue } from '../../lib/clientTodoList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
+import { itemSizesAnchor } from '../../lib/itemSizes.ts'
 import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { wholeAmounts } from '../../lib/format.ts'
@@ -11,7 +12,7 @@ import { OpenDecisions } from './DecideBy.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 
-const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
+const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, item_sizes: itemSizesAnchor, feedback: clientFeedbackAnchor }
 
 function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) {
   return kind === 'change_order' ? <span className="money">{changeAmountText(amount)}</span> : <Money amount={amount} />

@@ -12,6 +12,7 @@ import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import ClientFeedbackCard from './ClientFeedbackCard.tsx'
 import ClientRequestSection from './ClientRequestSection.tsx'
+import ClientItemSizes from './ClientItemSizes.tsx'
 import ClientSuppliedItems from './ClientSuppliedItems.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import ConfirmedSelections from './ConfirmedSelections.tsx'
@@ -88,6 +89,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         <ScheduleChart items={progress.schedule} today={today} />
         {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}
         {(designSteps.length === 0 || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} />}
+        <ClientItemSizes token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
         <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={Boolean(progress.acceptedAt)} onUpdated={onUpdated} />
         <ClientRequestSection token={token} requests={progress.requests} changeOrders={progress.changeOrders} canRequest={progress.canRequest} onUpdated={onUpdated} />
         <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />

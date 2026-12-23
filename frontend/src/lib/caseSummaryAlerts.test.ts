@@ -114,6 +114,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   appointmentRequests: { appointmentRequests: 1 },
   needsToReview: { needsToReview: 2 },
   outletsToReview: { outletsToReview: 1 },
+  sizesToReview: { sizesToReview: 1 },
   overdueDeposits: { overdueDeposits: 1 },
   depositsMissingRefundDate: { depositsMissingRefundDate: 1 },
   openCrewRequests: { openCrewRequests: 1 },

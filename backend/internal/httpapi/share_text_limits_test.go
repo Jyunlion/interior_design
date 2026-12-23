@@ -150,7 +150,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	var todo store.Todo
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "挑磁磚", ForClient: true}, http.StatusCreated, &todo)
 	var clientItem store.ClientItem
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 2}, http.StatusCreated, &clientItem)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 2, NeedsSize: true}, http.StatusCreated, &clientItem)
 	acceptedCase := tc.newCase("已驗收宅")
 	tc.acceptCase(acceptedCase)
 	accepted := tc.progressToken(acceptedCase)
@@ -176,6 +176,8 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
 		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},
 		{route: "POST /api/share/{token}/client-items/{id}/status", token: progress, id: clientItem.ID, input: store.ClientItemStatusInput{Status: store.ClientItemBought}},
+		{route: "POST /api/share/{token}/client-items/{id}/size", token: progress, id: clientItem.ID, ignored: []string{"plan", "voltage"},
+			input: store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{Plan: store.ClientItemKeep, BrandModel: "國際牌 NR-D611", WidthMm: 685, Voltage: store.ClientItemVoltage110}}},
 		{route: "POST /api/share/{token}/repairs", token: accepted, input: store.RepairInput{Name: "王小明", Location: "客浴", Description: "漏水"}},
 		{route: "POST /api/share/{token}/feedback", token: accepted, input: store.ClientFeedbackInput{Rating: 5, Comment: "很好", DisplayName: "王小姐"}},
 		{route: "POST /api/share/{token}/transfer", token: payment, input: store.TransferReportInput{Amount: 60000, TransferredOn: "2026-12-01", AccountLast5: "12345", Note: "用太太的帳戶匯"}},

@@ -662,7 +662,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {
-		sharedItems = withoutDeadlines(sharedItems)
+		sharedItems = withoutOpenQuestions(sharedItems)
 	}
 	var unseenDecideDays []store.ShownDecideDay
 	if sources.SelectionsShare.Token != "" {
@@ -708,6 +708,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.NeedsToReview = 0
 	summary.OutletsToReview = 0
 	summary.OutletRemindsDue = 0
+	summary.SizesToReview = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0

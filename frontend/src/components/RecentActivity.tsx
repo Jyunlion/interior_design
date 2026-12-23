@@ -9,6 +9,7 @@ import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
 import { formatDateTime } from '../lib/format.ts'
+import { itemSizesPath } from '../lib/itemSizes.ts'
 import { needsPath } from '../lib/needs.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
@@ -48,6 +49,7 @@ const verbs: Record<ActivityKind, string> = {
   selection_taken_back: '收回了',
   needs_confirmed: '確認了',
   outlets_confirmed: '確認了',
+  item_sizes_filled: '填了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -83,6 +85,7 @@ const tabs: Record<ActivityKind, string> = {
   selection_taken_back: 'selections',
   needs_confirmed: '',
   outlets_confirmed: '',
+  item_sizes_filled: '',
 }
 
 const caseSectionOf: Partial<Record<ActivityKind, string>> = {
@@ -103,6 +106,9 @@ function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'outlets_confirmed') {
     return listPath('outlets', activity.caseId)
+  }
+  if (activity.kind === 'item_sizes_filled') {
+    return itemSizesPath(activity.caseId)
   }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)

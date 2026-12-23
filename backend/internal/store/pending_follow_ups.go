@@ -14,6 +14,7 @@ type pendingFollowUps struct {
 	ToPrice       int     `json:"toPrice"`
 	NeedsReview   int     `json:"needsReview"`
 	OutletsReview int     `json:"outletsReview"`
+	SizesReview   int     `json:"sizesReview"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
@@ -46,7 +47,8 @@ const pendingFollowUpsColumn = `
 		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
 		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
-		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review))
+		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review),
+		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed))
 	END`
 
 func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
@@ -65,5 +67,6 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.SelectionsToPrice = pending.ToPrice
 	summary.NeedsToReview = pending.NeedsReview
 	summary.OutletsToReview = pending.OutletsReview
+	summary.SizesToReview = pending.SizesReview
 	return nil
 }

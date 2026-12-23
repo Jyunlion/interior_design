@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseStage, designStepsText, expiryLabel, waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
+import { itemSizesPath } from './itemSizes.ts'
 import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { addDays, formatDay, formatDayRange, scheduleAnchor } from './schedule.ts'
@@ -113,7 +114,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0)
+  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.sizesToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -218,6 +219,9 @@ function unpaidLaborPath(c: Case): string {
 function clientReplyPath({ id, summary }: Case): string {
   if (summary.appointmentRequests) {
     return `/cases/${id}?tab=schedule`
+  }
+  if (summary.sizesToReview && !summary.outletsToReview && !summary.needsToReview && !summary.openClientRequests) {
+    return itemSizesPath(id)
   }
   if (summary.outletsToReview && !summary.needsToReview && !summary.openClientRequests) {
     return listPath('outlets', id)
@@ -436,6 +440,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.appointmentRequests, '業主想改到場時間', '個'],
         [summary.needsToReview, '需求清單的補充', '項'],
         [summary.outletsToReview, '開關插座表的補充', '項'],
+        [summary.sizesToReview, '已用的家電尺寸有改', '項'],
       ])
     case 'materialOrders':
       return joinCounts([

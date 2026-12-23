@@ -1515,4 +1515,22 @@ UPDATE change_orders o SET from_selections = TRUE
 WHERE NOT o.from_selections AND o.status = 'draft'
   AND (EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id)
     OR EXISTS (SELECT 1 FROM selection_take_backs t WHERE t.change_order_id = o.id));
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS needs_size BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_asked_at TEXT;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_plan TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS brand_model TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS width_mm INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS depth_mm INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS height_mm INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS voltage TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_revision INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_at TEXT;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_used TEXT;
+ALTER TABLE client_supplied_items ADD COLUMN IF NOT EXISTS size_changed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS client_item_id BIGINT;
+CREATE INDEX IF NOT EXISTS photos_client_item ON photos (client_item_id) WHERE client_item_id IS NOT NULL;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_sent_at TEXT;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_reminded_at TEXT;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_remind_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS unneeded_quote_items TEXT NOT NULL DEFAULT '[]';
