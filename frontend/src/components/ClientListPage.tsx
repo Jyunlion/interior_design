@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListConfirmation } from '../api/types.ts'
-import { editedSinceSent, groupBySpace, sendLabel, type SharedListState } from '../lib/clientList.ts'
+import { editedSinceSent, groupBySpace, type ListKind, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
 import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
@@ -25,7 +25,7 @@ type RowControls = { open: boolean; onToggle: () => void; confirmed: boolean }
 type ListCalls<S> = { list: (caseId: number) => Promise<S>; share: (caseId: number) => Promise<S>; markReviewed: (caseId: number) => Promise<S>; recordReminder: (caseId: number) => Promise<S> }
 
 type Props<S, I, L> = {
-  kind: 'needs' | 'outlets'
+  kind: ListKind
   name: string
   backTo: (caseId: number) => string
   calls: ListCalls<S>

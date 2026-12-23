@@ -4,21 +4,29 @@ import { outletsApi } from '../api/client.ts'
 import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
-import OutletCopy from '../components/OutletCopy.tsx'
-import OutletCrewNews from '../components/OutletCrewNews.tsx'
-import OutletQuoteCard from '../components/OutletQuoteCard.tsx'
+import ListCopy from '../components/ListCopy.tsx'
+import ListCrewNews from '../components/ListCrewNews.tsx'
+import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import OutletRow from '../components/OutletRow.tsx'
+import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
-import { useOutletCrews } from '../components/useOutletCrews.ts'
+import { useListCrews } from '../components/useListCrews.ts'
 import { spaceChoices } from '../lib/clientList.ts'
-import { outletChanges, outletsEntry, outletsMessage, outletsReminderMessage, outletsSummary } from '../lib/outlets.ts'
+import { listEntry } from '../lib/listEntry.ts'
+import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
+import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, requestedKind } from '../lib/outlets.ts'
 import '../styles/outlets.css'
+
+async function outletsOf(caseId: number): Promise<OutletInput[]> {
+  const { outlets } = await outletsApi.list(caseId)
+  return outlets.filter(({ kind }) => kind !== requestedKind).map(({ space, kind, quantity, heightCm, purpose, note }) => ({ space, kind, quantity, heightCm, purpose, note }))
+}
 
 function OutletsPage() {
   const caseId = Number(useParams().caseId)
   const [listed, setListed] = useState<OutletList | null>(null)
-  const from = outletsEntry(useSearchParams()[0].get('from'))
-  const crewNews = useOutletCrews(caseId, listed)
+  const from = listEntry(useSearchParams()[0].get('from'))
+  const crewNews = useListCrews(caseId, 'outlets', listed)
   const [waiting, ...others] = crewNews.crews
   const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
   const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
@@ -37,8 +45,17 @@ function OutletsPage() {
       reminder={outletsReminderMessage}
       imports={(list, run) => (
         <>
-          <OutletQuoteCard caseId={caseId} outlets={list.outlets} />
-          <OutletCopy caseId={caseId} outlets={list.outlets} onAdd={add(run)} />
+          <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />
+          <ListCopy
+            name="開關插座"
+            unit="項"
+            sources={() => outletsApi.sources(caseId)}
+            itemsOf={outletsOf}
+            notListed={(outlets) => notListed(list.outlets, outlets)}
+            keyOf={(outlet) => `${outlet.space}-${outletSpecText(outlet)}`}
+            line={(outlet) => <OutletSpec outlet={outlet} />}
+            onAdd={add(run)}
+          />
         </>
       )}
       composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
@@ -58,7 +75,7 @@ function OutletsPage() {
       )}
       version={(lines) => <OutletVersion lines={lines} />}
       onListed={setListed}
-      notice={<OutletCrewNews {...crewNews} caseId={caseId} />}
+      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" />}
       extraAction={
         waiting &&
         others.length === 0 &&

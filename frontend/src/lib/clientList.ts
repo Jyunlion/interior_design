@@ -85,6 +85,8 @@ export function listStatus({ awaiting, sentAt, unsent, sentLines }: Pick<SharedL
   return sentAt ? { status: 'sent', label: '等業主確認' } : { status: 'draft', label: '還沒傳給業主' }
 }
 
-export function listPath(kind: 'needs' | 'outlets', caseId: number): string {
+export type ListKind = 'needs' | 'outlets' | 'cabinets'
+
+export function listPath(kind: ListKind, caseId: number): string {
   return `/cases/${caseId}/${kind}`
 }

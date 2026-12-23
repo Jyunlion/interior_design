@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
 import { draftAmount, duplicateItem, toDraftItems, toLineItems, type DraftItem } from './items.ts'
-import {
-  applyOutletChanges,
-  applyOutletPlans,
-  catalogOptions,
-  changeText,
-  countOutlets,
-  countText,
-  keepQuotedQuantities,
-  missingOutlets,
-  outletChangeOrder,
-  outletChanges,
-  planOutlet,
-  planProblem,
-  planSummary,
-  spacesText,
-  withoutCatalog,
-  type OutletSetting,
-} from './outletQuote.ts'
+import { applyChanges, applyPlans, changeOrderFor, changesSince, keepQuoted, missingFrom, planFor, planProblem, planSummary, withoutCatalog, type ListCount, type QuoteChange, type QuotePlan, type QuoteSetting } from './listQuote.ts'
+import { catalogOptions, changeText, countOutlets, countText, outletQuote, spacesText } from './outletQuote.ts'
+
+const outletChanges = (items: DraftItem[], listed: ListCount[]) => changesSince(outletQuote, items, listed)
+const applyOutletChanges = (items: DraftItem[], changes: QuoteChange[]) => applyChanges(outletQuote, items, changes)
+const keepQuotedQuantities = (items: DraftItem[], changes: QuoteChange[]) => keepQuoted(outletQuote, items, changes)
+const missingOutlets = (items: DraftItem[], listed: ListCount[]) => missingFrom(outletQuote, items, listed)
+const planOutlet = (count: ListCount, setting: QuoteSetting, catalog: CatalogItem[], items: DraftItem[]) => planFor(outletQuote, count, setting, catalog, items)
+const applyOutletPlans = (items: DraftItem[], plans: QuotePlan[]) => applyPlans(outletQuote, items, plans)
+const outletChangeOrder = (changes: QuoteChange[], missing: ListCount[]) => changeOrderFor(outletQuote, changes, missing)
 
 let nextId = 0
 const catalogItem = (name: string, unitPrice: number, change: Partial<CatalogItem> = {}): CatalogItem => {
@@ -39,7 +31,7 @@ const [doubles, circuits] = counts
 
 const quoteLine = (change: Partial<DraftItem> = {}): DraftItem => ({ key: 'q1', trade: '水電', name: '雙插', unit: '處', quantity: '10', unitPrice: '850', brandModel: '', note: '', deduction: false, ...change })
 
-function plansFor(items: DraftItem[], catalog: CatalogItem[], settings: Record<string, OutletSetting> = {}) {
+function plansFor(items: DraftItem[], catalog: CatalogItem[], settings: Record<string, QuoteSetting> = {}) {
   return counts.map((count) => planOutlet(count, settings[count.kind] ?? {}, catalog, items)).filter((plan) => plan.picked)
 }
 

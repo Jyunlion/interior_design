@@ -72,7 +72,7 @@ function OutletComposer({ outlets, spaces, onAdd }: Props) {
           加入清單
         </button>
       </form>
-      <p role="status" className="outlet-added">
+      <p role="status" className="list-added">
         {added}
       </p>
     </section>

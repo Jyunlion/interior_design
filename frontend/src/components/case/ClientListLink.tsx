@@ -5,9 +5,9 @@ import StatusBadge from '../StatusBadge.tsx'
 
 export type ListOverview = { list: SharedListState; items: { needsReview: boolean }[]; summary: string }
 
-type Props = { caseId: number; to: string; title: string; about: string; load: (caseId: number) => Promise<ListOverview> }
+type Props = { caseId: number; to: string; title: string; about: string; load: (caseId: number) => Promise<ListOverview>; onlyStarted?: boolean }
 
-function ClientListLink({ caseId, to, title, about, load }: Props) {
+function ClientListLink({ caseId, to, title, about, load, onlyStarted }: Props) {
   const [found, setFound] = useState<ListOverview | null>(null)
 
   useEffect(() => {
@@ -22,6 +22,9 @@ function ClientListLink({ caseId, to, title, about, load }: Props) {
 
   const started = found && (found.items.length > 0 || editedSinceSent(found.list))
   const toReview = found?.items.filter((item) => item.needsReview).length ?? 0
+  if (onlyStarted && !started) {
+    return null
+  }
   return (
     <Link className="group__link measure-link" to={to}>
       <span className="group__main">
