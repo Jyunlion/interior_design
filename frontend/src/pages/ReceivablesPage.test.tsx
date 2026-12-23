@@ -44,7 +44,8 @@ describe('ReceivablesPage', () => {
   })
 
   it('holds the overdue reminder until the bank account it quotes is loaded', async () => {
-    const server = heldServer({ 'GET /receivables': { body: overview }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    const late = { ...overview, receivables: [{ ...overview.receivables[0], dueOn: '2026-12-08', daysOverdue: 12 }] }
+    const server = heldServer({ 'GET /receivables': { body: late }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
     const release = server.hold('GET /studio')
     render(
       <MemoryRouter>
