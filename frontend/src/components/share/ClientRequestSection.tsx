@@ -93,7 +93,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-          disabled={photoIds.length >= maxPhotos}
+          full={photoIds.length >= maxPhotos}
           addLabel="拍照或選照片（最多 5 張）"
           alt="想調整的位置照片"
         />

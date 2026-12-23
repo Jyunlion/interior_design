@@ -82,7 +82,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
   const crewName = `阿誠${suffix}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
-  const caseId = await seedConfirmedQuote(page, caseName, items, '新北市板橋區文化路一段 1 號')
+  const caseId = await seedConfirmedQuote(page, caseName, items, '新北市板橋區文化路一段 1 號', {})
   const saturday = taipeiDaysFromToday(daysUntilNextSaturday())
   const friday = taipeiDaysFromToday(daysUntilNextSaturday() - 1)
   const sunday = taipeiDaysFromToday(daysUntilNextSaturday() + 1)

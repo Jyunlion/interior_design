@@ -36,7 +36,7 @@ import { maxStandards } from '../../lib/workStandards.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
-import { nextWorkingDay, rangeOffDaysText, workingDaysHint } from '../../lib/workCalendar.ts'
+import { nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
 import CrewNewsNotice from '../CrewNewsNotice.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -50,6 +50,7 @@ import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
+import ConstructionScope from './ConstructionScope.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewPhotoChecklist from './CrewPhotoChecklist.tsx'
@@ -167,6 +168,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
+      <ConstructionScope caseData={caseData} run={run} />
       <AssignmentForm
         caseId={caseData.id}
         calendar={caseData.workCalendar}
@@ -456,7 +458,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
       {workDays && <p className="hint">{workDays}</p>}
       {offWarning && (
         <p className="notice notice--warning" role="status">
-          {offWarning}。仍可儲存，記得跟師傅講好那幾天不進場。
+          {offWarning}。{shiftedEntryText(calendar, input.startsOn, input.endsOn, input.sundayWork)}仍可儲存，記得跟師傅講好那幾天不進場。
         </p>
       )}
       <label className="checkbox">

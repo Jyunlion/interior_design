@@ -424,7 +424,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.id, a.case_id, c.name, a.trade, a.starts_on, a.ends_on, a.done_at
+		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
@@ -437,7 +437,7 @@ func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewCon
 	for rows.Next() {
 		var assignment CrewContactAssignment
 		var doneAt sql.NullString
-		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, &assignment.StartsOn, &assignment.EndsOn, &doneAt); err != nil {
+		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, scanEntryDay(&assignment.StartsOn), &assignment.EndsOn, &doneAt); err != nil {
 			return nil, fmt.Errorf("scan crew contact assignment: %w", err)
 		}
 		assignment.DoneAt = parseTime(doneAt)

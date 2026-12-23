@@ -158,46 +158,49 @@ type shareView struct {
 }
 
 type shareCrew struct {
-	Trade         string                       `json:"trade"`
-	CrewName      string                       `json:"crewName"`
-	StartsOn      string                       `json:"startsOn"`
-	EndsOn        string                       `json:"endsOn"`
-	SundayWork    bool                         `json:"sundayWork"`
-	Note          string                       `json:"note"`
-	SiteRules     string                       `json:"siteRules"`
-	WorkHours     string                       `json:"workHours"`
-	WorkCalendar  *domain.WorkCalendar         `json:"workCalendar,omitempty"`
-	ConfirmedAt   *time.Time                   `json:"confirmedAt"`
-	ConfirmedBy   string                       `json:"confirmedBy"`
-	DoneAt        *time.Time                   `json:"doneAt"`
-	DoneBy        string                       `json:"doneBy"`
-	DoneNote      string                       `json:"doneNote"`
-	Unfinished    []store.CrewUnfinishedItem   `json:"unfinished"`
-	PhotoIDs      []int64                      `json:"photoIds"`
-	Drawings      []store.CaseDocument         `json:"drawings"`
-	Updates       []shareDrawingUpdate         `json:"drawingUpdates"`
-	DrawingViews  []shareDrawingView           `json:"drawingViews"`
-	Reschedule    *store.CrewRescheduleRequest `json:"reschedule"`
-	DateChange    *store.CrewDates             `json:"dateChange,omitempty"`
-	Neighbors     []shareCrewNeighbor          `json:"neighbors"`
-	Work          store.CrewWork               `json:"work"`
-	PunchItems    []sharePunchItem             `json:"punchItems"`
-	Requests      []shareCrewRequest           `json:"requests"`
-	Issues        []shareCrewIssue             `json:"issues"`
-	Materials     []shareCrewMaterial          `json:"materials"`
-	Selections    []shareCrewSelection         `json:"selections"`
-	Outlets       *store.CrewOutlets           `json:"outlets,omitempty"`
-	Cabinets      *store.CrewCabinets          `json:"cabinets,omitempty"`
-	Claims        []shareCrewClaim             `json:"claims"`
-	Statement     string                       `json:"statementLink,omitempty"`
-	Pay           *shareCrewPay                `json:"pay"`
-	Labor         *shareCrewLabor              `json:"labor"`
-	Handoff       *shareOwnHandoff             `json:"handoff"`
-	Handoffs      []shareCrewHandoff           `json:"previousHandoffs"`
-	PhotoItems    []shareCrewPhotoItem         `json:"photoItems"`
-	Standards     []store.CrewStandard         `json:"standards"`
-	ContentUpdate *store.CrewContentUpdate     `json:"contentUpdate,omitempty"`
-	CoverHolds    []store.CoverHold            `json:"coverHolds,omitempty"`
+	Trade        string                       `json:"trade"`
+	CrewName     string                       `json:"crewName"`
+	StartsOn     string                       `json:"startsOn"`
+	EndsOn       string                       `json:"endsOn"`
+	SundayWork   bool                         `json:"sundayWork"`
+	Note         string                       `json:"note"`
+	SiteRules    string                       `json:"siteRules"`
+	WorkHours    string                       `json:"workHours"`
+	WorkCalendar *domain.WorkCalendar         `json:"workCalendar,omitempty"`
+	ConfirmedAt  *time.Time                   `json:"confirmedAt"`
+	ConfirmedBy  string                       `json:"confirmedBy"`
+	DoneAt       *time.Time                   `json:"doneAt"`
+	DoneBy       string                       `json:"doneBy"`
+	DoneNote     string                       `json:"doneNote"`
+	Unfinished   []store.CrewUnfinishedItem   `json:"unfinished"`
+	PhotoIDs     []int64                      `json:"photoIds"`
+	Drawings     []store.CaseDocument         `json:"drawings"`
+	Updates      []shareDrawingUpdate         `json:"drawingUpdates"`
+	DrawingViews []shareDrawingView           `json:"drawingViews"`
+	Reschedule   *store.CrewRescheduleRequest `json:"reschedule"`
+	DateChange   *store.CrewDates             `json:"dateChange,omitempty"`
+	Neighbors    []shareCrewNeighbor          `json:"neighbors"`
+	Work         store.CrewWork               `json:"work"`
+	PunchItems   []sharePunchItem             `json:"punchItems"`
+	Requests     []shareCrewRequest           `json:"requests"`
+	Issues       []shareCrewIssue             `json:"issues"`
+	Materials    []shareCrewMaterial          `json:"materials"`
+	Selections   []shareCrewSelection         `json:"selections"`
+	Outlets      *store.CrewOutlets           `json:"outlets,omitempty"`
+	Cabinets     *store.CrewCabinets          `json:"cabinets,omitempty"`
+	Claims       []shareCrewClaim             `json:"claims"`
+	Statement    string                       `json:"statementLink,omitempty"`
+	Pay          *shareCrewPay                `json:"pay"`
+	Labor        *shareCrewLabor              `json:"labor"`
+	Handoff      *shareOwnHandoff             `json:"handoff"`
+	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
+	PhotoItems   []shareCrewPhotoItem         `json:"photoItems"`
+
+	RemovablePhotoIDs []int64 `json:"removablePhotoIds,omitempty"`
+
+	Standards     []store.CrewStandard     `json:"standards"`
+	ContentUpdate *store.CrewContentUpdate `json:"contentUpdate,omitempty"`
+	CoverHolds    []store.CoverHold        `json:"coverHolds,omitempty"`
 	store.CrewDoneReview
 }
 
@@ -583,7 +586,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case)
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
-		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
@@ -615,6 +618,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		orders        []store.ChangeOrder
 		selections    []store.Selection
 		plan          progressSchedule
+		scope         store.ConstructionScope
 		logs          []store.SiteLog
 		repairs       []store.RepairRequest
 		requests      []store.ClientRequest
@@ -633,6 +637,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		readByID(&milestones, caseID, a.store.ListCaseMilestones),
 		readByID(&quotes, caseID, a.store.ListQuotes),
 		readInto(&plan, func(ctx context.Context) (progressSchedule, error) { return a.caseSchedule(ctx, c) }),
+		readByID(&scope, caseID, a.store.ConstructionScope),
 		readByID(&summary, caseID, a.store.ClientCaseSummary),
 		readByID(&design, caseID, a.store.ClientDesignSchedule),
 		readByID(&orders, caseID, a.store.ListChangeOrders),
@@ -686,7 +691,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: progressStage(c, plan.assignments, scope.UnscheduledTrades, summary.ConfirmedQuoteTotal > 0, a.todayInTaipei()), ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -798,7 +803,7 @@ type progressSchedule struct {
 }
 
 func (a *api) caseSchedule(ctx context.Context, c store.Case) (progressSchedule, error) {
-	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
+	assignments, err := a.store.AssignmentsOfCases(ctx, []int64{c.ID})
 	if err != nil {
 		return progressSchedule{}, err
 	}

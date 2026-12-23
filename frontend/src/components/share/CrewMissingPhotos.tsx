@@ -1,6 +1,7 @@
 import type { ShareCrewPhotoItem } from '../../api/types.ts'
+import { notDoneThisTime } from '../../lib/photoLists.ts'
 
-const reasons = ['已經封起來了', '這次沒做這項', '改天補拍']
+const reasons = ['已經封起來了', notDoneThisTime, '改天補拍']
 const maxReasonLength = 100
 
 type Props = { items: ShareCrewPhotoItem[]; reason: string; onReason: (reason: string) => void }

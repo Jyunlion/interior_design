@@ -63,25 +63,29 @@ func TestProgressStageRules(t *testing.T) {
 		assignments []store.CrewAssignment
 		today       string
 		want        string
+		unscheduled []string
 	}{
-		{"no schedule and no start date hides the card", store.Case{}, nil, "2026-12-15", "nil"},
-		{"no schedule uses the case start date", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-20"}}, nil, "2026-12-15", "not_started start=2026-12-20 first= current=[] next=[]"},
-		{"no schedule after the start date hides the card", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-01"}}, nil, "2026-12-15", "nil"},
-		{"before the first trade", store.Case{}, plan[1:], "2026-12-15", "not_started start= first=2026-12-16 current=[] next=[]"},
-		{"planned start before the first trade keeps both dates", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-15"}}, plan[1:], "2026-12-12", "not_started start=2026-12-15 first=2026-12-16 current=[] next=[]"},
-		{"planned start already passed keeps only the first trade", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-10"}}, plan[1:], "2026-12-12", "not_started start= first=2026-12-16 current=[] next=[]"},
-		{"in progress with completed days and next trades on the same day", store.Case{}, plan, "2026-12-17", "working start= first= current=[水電 2026-12-16~2026-12-18] next=[泥作 2026-12-19~2026-12-22,油漆 2026-12-19~2026-12-20] 30%"},
-		{"gap between trades", store.Case{}, plan, "2026-12-15", "working start= first= current=[] next=[水電 2026-12-16~2026-12-18] 30%"},
-		{"overdue unreported trade stays in progress percent", store.Case{}, plan[:2], "2026-12-19", "working start= first= current=[] next=[] 57%"},
-		{"a trade confirmed done early is not current", store.Case{}, []store.CrewAssignment{plan[0], stageAssignment("水電", "2026-12-16", "2026-12-18", true), plan[2]}, "2026-12-17", "working start= first= current=[] next=[泥作 2026-12-19~2026-12-22] 63%"},
-		{"every trade confirmed done", store.Case{}, []store.CrewAssignment{plan[0]}, "2026-12-14", "finished start= first= current=[] next=[]"},
-		{"a reported trade counts only after the designer confirms it", store.Case{}, []store.CrewAssignment{reportedAssignment("拆除", "2026-12-10", "2026-12-13"), plan[1]}, "2026-12-15", "working start= first= current=[] next=[水電 2026-12-16~2026-12-18] checking=拆除 0%"},
-		{"every trade reported but one waits for the designer", store.Case{}, []store.CrewAssignment{plan[0], reportedAssignment("水電", "2026-12-14", "2026-12-15")}, "2026-12-16", "working start= first= current=[] next=[] checking=水電 66%"},
-		{"accepted case", store.Case{AcceptedAt: &accepted}, plan, "2026-12-21", "accepted start= first= current=[] next=[]"},
+		{"no schedule and no start date hides the card", store.Case{}, nil, "2026-12-15", "nil", nil},
+		{"no schedule uses the case start date", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-20"}}, nil, "2026-12-15", "not_started start=2026-12-20 first= current=[] next=[]", nil},
+		{"no schedule after the start date hides the card", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-01"}}, nil, "2026-12-15", "nil", nil},
+		{"before the first trade", store.Case{}, plan[1:], "2026-12-15", "not_started start= first=2026-12-16 current=[] next=[]", nil},
+		{"planned start before the first trade keeps both dates", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-15"}}, plan[1:], "2026-12-12", "not_started start=2026-12-15 first=2026-12-16 current=[] next=[]", nil},
+		{"planned start already passed keeps only the first trade", store.Case{CaseInput: store.CaseInput{StartOn: "2026-12-10"}}, plan[1:], "2026-12-12", "not_started start= first=2026-12-16 current=[] next=[]", nil},
+		{"in progress with completed days and next trades on the same day", store.Case{}, plan, "2026-12-17", "working start= first= current=[水電 2026-12-16~2026-12-18] next=[泥作 2026-12-19~2026-12-22,油漆 2026-12-19~2026-12-20] 30%", nil},
+		{"gap between trades", store.Case{}, plan, "2026-12-15", "working start= first= current=[] next=[水電 2026-12-16~2026-12-18] 30%", nil},
+		{"overdue unreported trade stays in progress percent", store.Case{}, plan[:2], "2026-12-19", "working start= first= current=[] next=[] 57%", nil},
+		{"a trade confirmed done early is not current", store.Case{}, []store.CrewAssignment{plan[0], stageAssignment("水電", "2026-12-16", "2026-12-18", true), plan[2]}, "2026-12-17", "working start= first= current=[] next=[泥作 2026-12-19~2026-12-22] 63%", nil},
+		{"every trade confirmed done", store.Case{}, []store.CrewAssignment{plan[0]}, "2026-12-14", "finished start= first= current=[] next=[]", nil},
+		{"a reported trade counts only after the designer confirms it", store.Case{}, []store.CrewAssignment{reportedAssignment("拆除", "2026-12-10", "2026-12-13"), plan[1]}, "2026-12-15", "working start= first= current=[] next=[水電 2026-12-16~2026-12-18] checking=拆除 0%", nil},
+		{"every trade reported but one waits for the designer", store.Case{}, []store.CrewAssignment{plan[0], reportedAssignment("水電", "2026-12-14", "2026-12-15")}, "2026-12-16", "working start= first= current=[] next=[] checking=水電 66%", nil},
+		{"accepted case", store.Case{AcceptedAt: &accepted}, plan, "2026-12-21", "accepted start= first= current=[] next=[]", nil},
+		{"every scheduled trade confirmed done but the quote has more", store.Case{}, []store.CrewAssignment{plan[0]}, "2026-12-14", "unscheduled start= first= current=[] next=[]", []string{"泥作"}},
+		{"no percent while part of the work has no date yet", store.Case{}, plan, "2026-12-17", "working start= first= current=[水電 2026-12-16~2026-12-18] next=[泥作 2026-12-19~2026-12-22,油漆 2026-12-19~2026-12-20]", []string{"木作"}},
+		{"an accepted case stays accepted", store.Case{AcceptedAt: &accepted}, plan[:1], "2026-12-21", "accepted start= first= current=[] next=[]", []string{"泥作"}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stageLine(progressStage(tt.c, tt.assignments, true, tt.today)); got != tt.want {
+			if got := stageLine(progressStage(tt.c, tt.assignments, tt.unscheduled, true, tt.today)); got != tt.want {
 				t.Fatalf("stage = %s\nwant    %s", got, tt.want)
 			}
 		})
@@ -91,7 +95,7 @@ func TestProgressStageRules(t *testing.T) {
 func TestProgressStageHasNoPercentBeforeTheContractIsSigned(t *testing.T) {
 	t.Parallel()
 	assignments := []store.CrewAssignment{stageAssignment("拆除", "2026-12-10", "2026-12-13", true), stageAssignment("水電", "2026-12-16", "2026-12-18", false)}
-	if got := stageLine(progressStage(store.Case{}, assignments, false, "2026-12-17")); got != "working start= first= current=[水電 2026-12-16~2026-12-18] next=[]" {
+	if got := stageLine(progressStage(store.Case{}, assignments, nil, false, "2026-12-17")); got != "working start= first= current=[水電 2026-12-16~2026-12-18] next=[]" {
 		t.Fatalf("stage = %s", got)
 	}
 }

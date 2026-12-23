@@ -195,7 +195,7 @@ func (reads crewVisitReads) finishedVisit(assignment CrewAssignment, today strin
 		needs = append(needs, CrewNeed{Kind: CrewNeedsLeftover, Count: count})
 	}
 	needs = append(needs, reads.punchNeed(assignment)...)
-	if count := missingPhotoCount(assignment.PhotoItems); count > 0 && assignment.DoneConfirmedAt == nil && !links.caseAccepted {
+	if count := assignment.photosOwed(); count > 0 && !links.caseAccepted {
 		needs = append(needs, CrewNeed{Kind: CrewNeedsPhotos, Count: count})
 	}
 	needs = slices.Concat(needs, reads.contentNeed(assignment), reads.returnedNeed(assignment))
@@ -244,10 +244,10 @@ func (links crewVisitLinks) claimable(assignment CrewAssignment) int64 {
 	return agreed - assignment.ClaimedPay - links.recordedPay
 }
 
-func missingPhotoCount(items []CrewPhotoItem) int {
+func (a CrewAssignment) photosOwed() int {
 	count := 0
-	for _, item := range items {
-		if !item.Waived && len(item.PhotoIDs) == 0 {
+	for _, item := range a.PhotoItems {
+		if item.owedByCrew() && (item.AskedAgain || a.DoneConfirmedAt == nil) {
 			count++
 		}
 	}

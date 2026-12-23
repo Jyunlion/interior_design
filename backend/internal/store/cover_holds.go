@@ -13,6 +13,8 @@ type CoverHold struct {
 type MissingPhotoItem struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+
+	Answer string `json:"answer,omitempty"`
 }
 
 var casePhotosWaitingColumn = `COALESCE(CASE WHEN c.accepted_at IS NULL AND a.done_at IS NULL THEN CAST(` + photosWaitingOf("a.case_id") + ` AS TEXT) END, '[]')`
@@ -37,8 +39,8 @@ func (a *CrewAssignment) setCoverHolds(today string) {
 func (a *CrewAssignment) MissingPhotoItems() []MissingPhotoItem {
 	var missing []MissingPhotoItem
 	for _, item := range a.PhotoItems {
-		if !item.Waived && len(item.PhotoIDs) == 0 {
-			missing = append(missing, MissingPhotoItem{ID: item.ID, Name: item.Name})
+		if item.missing() {
+			missing = append(missing, MissingPhotoItem{ID: item.ID, Name: item.Name, Answer: item.Answer})
 		}
 	}
 	return missing

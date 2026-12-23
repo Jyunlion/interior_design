@@ -17,6 +17,9 @@ type shareCrewPhotoItem struct {
 	PhotoIDs []int64 `json:"photoIds"`
 
 	RemovableIDs []int64 `json:"removableIds,omitempty"`
+
+	Answer     string `json:"answer,omitempty"`
+	AskedAgain bool   `json:"askedAgain,omitempty"`
 }
 
 func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
@@ -28,6 +31,7 @@ func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
 		"POST /api/photo-items/{id}/photos":             a.addPhotoItemPhotos,
 		"DELETE /api/photo-items/{id}/photos/{photoId}": a.removePhotoItemPhoto,
 		"PUT /api/photo-items/{id}/waived":              a.setPhotoItemWaived,
+		"POST /api/schedule/{id}/photos-needed":         a.askCrewForPhotosAgain,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -36,12 +40,20 @@ func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/photo-items/{id}/photos/{photoId}/remove", a.limitShareWrite(a.removeCrewPhotoItemPhoto))
 }
 
+func onlyUndoable(photoIDs, undoable []int64) []int64 {
+	return slices.DeleteFunc(slices.Clone(photoIDs), func(id int64) bool { return !slices.Contains(undoable, id) })
+}
+
+func removableDonePhotos(assignment store.CrewAssignment, undoable []int64) []int64 {
+	return onlyUndoable(assignment.DonePhotoIDs(), undoable)
+}
+
 func shareCrewPhotoItems(assignment store.CrewAssignment, undoable []int64) []shareCrewPhotoItem {
 	shared := []shareCrewPhotoItem{}
 	for _, item := range assignment.PhotoItems {
 		if !item.Waived {
-			removable := slices.DeleteFunc(slices.Clone(item.PhotoIDs), func(id int64) bool { return !slices.Contains(undoable, id) })
-			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs, RemovableIDs: removable})
+			removable := onlyUndoable(item.PhotoIDs, undoable)
+			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs, RemovableIDs: removable, Answer: item.Answer, AskedAgain: item.AskedAgain})
 		}
 	}
 	return shared
@@ -114,6 +126,15 @@ func (a *api) setPhotoItemWaived(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, item, err)
 }
 
+func (a *api) askCrewForPhotosAgain(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignment, err := a.store.AskCrewForPhotosAgain(r.Context(), id)
+	respond(w, http.StatusOK, assignment, err)
+}
+
 func (a *api) uploadCrewPhotoItemPhoto(w http.ResponseWriter, r *http.Request) {
 	_, assignment, ok := a.crewAssignment(w, r)
 	if !ok {
@@ -158,4 +179,21 @@ func (a *api) removeCrewPhotoItemPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) removeCrewDonePhoto(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	photoID, ok := pathID(w, r, "photoId")
+	if !ok {
+		return
+	}
+	if err := a.store.RemoveOwnCrewDonePhoto(r.Context(), assignment, photoID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
 }

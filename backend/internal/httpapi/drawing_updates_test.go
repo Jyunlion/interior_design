@@ -51,7 +51,7 @@ func TestCrewConfirmsAChangedDrawingAndTheDesignerSeesWhoHasNot(t *testing.T) {
 	crew := tc.anonymous()
 	caseID := tc.newCase("林宅")
 	soon := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-24", EndsOn: "2026-12-26"})
-	working := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電工程", CrewName: "阿電", StartsOn: "2026-12-20", EndsOn: "2026-12-26"})
+	working := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電工程", CrewName: "阿電", StartsOn: "2026-12-19", EndsOn: "2026-12-26"})
 	unopened := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿新", StartsOn: "2026-12-25", EndsOn: "2026-12-26"})
 	carpenter := tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-20", EndsOn: "2026-12-26"})
 	finished := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿完", StartsOn: "2026-12-10", EndsOn: "2026-12-12"})

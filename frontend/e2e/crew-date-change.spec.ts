@@ -65,7 +65,7 @@ test('crew sees what the date was after the designer moves it, confirms again, f
   await test.step('after finishing with photos missing the claim stays right under the photos and needs no details', async () => {
     const today = taipeiToday()
     await apiCall(page, 'PUT', `/schedule/${assignment.id}`, { ...input, startsOn: today, endsOn: today })
-    await apiCall(page, 'POST', `/share/${crewLink.token}/done`, { name: crewName, note: '', photoIds: [], unfinishedItemKeys: [], handoffNote: '', handoffPhotoIds: [], photosMissingReason: '已經貼磚' })
+    await apiCall(page, 'POST', `/share/${crewLink.token}/done`, { name: crewName, note: '', photoIds: [], unfinishedItemKeys: [], handoffNote: '', handoffPhotoIds: [], photosMissingReason: '改天補拍' })
     await crewPage.goto(`/s/${crewLink.token}`)
     const claim = crewPage.getByRole('button', { name: /^請款，還可請/ })
     await expect(claim).toBeVisible()

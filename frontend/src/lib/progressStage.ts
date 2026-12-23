@@ -32,6 +32,8 @@ export function stageHeadline(stage: ProgressStage): string {
   switch (stage.phase) {
     case 'accepted':
       return '已驗收'
+    case 'unscheduled':
+      return '目前排定的工程做完了，後續工程安排好會更新在這裡'
     case 'finished':
       return '已完工，等待驗收'
     case 'not_started':
@@ -59,6 +61,14 @@ export function stageCheckingLine(stage: ProgressStage): string {
 
 function shortCurrent(current: ProgressStageItem[]): string {
   return current.length === 0 ? '目前：今天沒有工班進場' : `目前：${current.map((item) => item.trade).join('、')}進行中`
+}
+
+export function unscheduledLine(trades: string[]): string {
+  return `目前排的工班都做完了，還有 ${trades.length} 個工種沒排`
+}
+
+export function designerStageLine(stage: ProgressStage, unscheduledTrades: string[] = []): string {
+  return stage.phase === 'unscheduled' ? unscheduledLine(unscheduledTrades) : stageSummaryLine(stage)
 }
 
 export function stageSummaryLine(stage: ProgressStage): string {

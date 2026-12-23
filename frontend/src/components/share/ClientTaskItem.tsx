@@ -71,7 +71,7 @@ function ClientTaskItem({ token, todo, onUpdated, onSent }: Props) {
             srcFor={(id) => sharePhotoUrl(token, id)}
             photoIds={photoIds}
             onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxClientTaskPhotos))}
-            disabled={photoIds.length >= maxClientTaskPhotos}
+            full={photoIds.length >= maxClientTaskPhotos}
             addLabel="附照片（選填，最多 3 張）"
             alt={`${todo.title} 的照片`}
           />

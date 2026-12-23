@@ -94,7 +94,7 @@ func TestCrewContactHistoryAndPayments(t *testing.T) {
 	var detail store.CrewContactDetail
 	tc.do(http.MethodGet, fmt.Sprintf("/api/crew-contacts/%d", ming.ID), nil, http.StatusOK, &detail)
 	if len(detail.Assignments) != 2 || detail.Assignments[0].CaseName != "林辦公室" || detail.Assignments[0].Trade != "冷氣" ||
-		detail.Assignments[1].StartsOn != "2026-11-01" || detail.Assignments[1].EndsOn != "2026-11-03" {
+		detail.Assignments[1].StartsOn != "2026-11-02" || detail.Assignments[1].EndsOn != "2026-11-03" {
 		t.Fatalf("assignments = %+v", detail.Assignments)
 	}
 	if detail.PaidTotal != 42000 || detail.UnpaidTotal != 5000 || len(detail.Payments) != 2 {

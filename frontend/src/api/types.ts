@@ -173,6 +173,7 @@ export type ReadinessGap = {
   edited?: boolean
   asked?: boolean
   count?: number
+  reason?: string
 }
 
 export type FinalKind = 'quote' | 'change_orders' | 'needs' | 'drawings' | 'selections' | 'outlets' | 'cabinets' | 'sizes'
@@ -226,6 +227,8 @@ export type Case = CaseInput & {
   warranty: Warranty | null
   summary: CaseSummary
   stage?: ProgressStage | null
+  unscheduledTrades?: string[]
+  constructionFinishedAt?: string
   invoiceInfo?: InvoiceInfo | null
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
@@ -507,6 +510,7 @@ export type MilestoneTrigger = {
   metOn?: string
   ready: boolean
   expectedOn?: string
+  reported?: boolean
 }
 
 export type MilestoneTriggerInput = {
@@ -997,6 +1001,7 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  removablePhotoIds?: number[]
   standards?: ShareCrewStandard[]
   contentUpdate?: ShareCrewContentUpdate
   coverHolds?: CoverHold[]
@@ -1006,7 +1011,7 @@ export type CrewDates = { startsOn: string; endsOn: string }
 
 export type CoverHold = { trade: string; names: string[] }
 
-export type MissingPhotoItem = { id: number; name: string }
+export type MissingPhotoItem = { id: number; name: string; answer?: string }
 
 export type ShareCrewStandard = { text: string; new: boolean }
 
@@ -1015,6 +1020,8 @@ export type ShareCrewPhotoItem = {
   name: string
   photoIds: number[]
   removableIds?: number[]
+  answer?: string
+  askedAgain?: boolean
 }
 
 export type ShareCrewMaterial = {
@@ -1234,6 +1241,10 @@ export type CrewPhotoItem = ShareCrewPhotoItem & { waived: boolean }
 
 export type CrewPhotoItemPhotosInput = {
   photoIds: number[]
+}
+
+export type ConstructionFinishedInput = {
+  finished: boolean
 }
 
 export type CrewPhotoItemWaivedInput = {
@@ -2619,7 +2630,7 @@ export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }
 export type ProgressStageItem = { trade: string; startsOn: string; endsOn: string }
 
 export type ProgressStage = {
-  phase: 'not_started' | 'working' | 'finished' | 'accepted'
+  phase: 'not_started' | 'working' | 'unscheduled' | 'finished' | 'accepted'
   startsOn?: string
   firstEntryOn?: string
   current: ProgressStageItem[]

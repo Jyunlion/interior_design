@@ -18,6 +18,7 @@ import (
 const (
 	MaxPhotosPerCrewPhotoItem = 10
 	maxMissingPhotosReason    = 100
+	photosPromisedLater       = "改天補拍"
 )
 
 type CrewPhotoItem struct {
@@ -25,6 +26,17 @@ type CrewPhotoItem struct {
 	Name     string  `json:"name"`
 	Waived   bool    `json:"waived"`
 	PhotoIDs []int64 `json:"photoIds"`
+
+	Answer     string `json:"answer,omitempty"`
+	AskedAgain bool   `json:"askedAgain,omitempty"`
+}
+
+func (item CrewPhotoItem) missing() bool {
+	return !item.Waived && len(item.PhotoIDs) == 0
+}
+
+func (item CrewPhotoItem) owedByCrew() bool {
+	return item.missing() && item.Answer == ""
 }
 
 type CaseCrewPhotoItem struct {
@@ -53,16 +65,24 @@ type ConcealedPhotoGroup struct {
 
 const crewPhotoItemPhotoIDs = `COALESCE((SELECT json_agg(ip.id ORDER BY ip.id) FROM photos ip WHERE ip.crew_photo_item_id = i.id), CAST('[]' AS JSON))`
 
+const crewPhotoItemUnphotographed = `(i.waived_at IS NULL AND (SELECT ip.id FROM photos ip WHERE ip.crew_photo_item_id = i.id LIMIT 1) IS NULL)`
+
+const crewPhotoItemAnswer = `CASE WHEN ` + crewPhotoItemUnphotographed + ` AND i.missing_asked_at IS NULL AND i.missing_answer <> '` + photosPromisedLater + `' THEN i.missing_answer ELSE '' END`
+
+const crewPhotoItemAskedAgain = `(i.missing_asked_at IS NOT NULL AND ` + crewPhotoItemUnphotographed + `)`
+
 const crewPhotoItemsColumn = `
-	COALESCE((SELECT CAST(json_agg(json_build_object('id', i.id, 'name', i.name, 'waived', i.waived_at IS NOT NULL, 'photoIds', ` + crewPhotoItemPhotoIDs + `)
+	COALESCE((SELECT CAST(json_agg(json_build_object('id', i.id, 'name', i.name, 'waived', i.waived_at IS NOT NULL, 'photoIds', ` + crewPhotoItemPhotoIDs + `,
+		'answer', ` + crewPhotoItemAnswer + `, 'askedAgain', ` + crewPhotoItemAskedAgain + `)
 		ORDER BY i.position, i.id) AS TEXT) FROM crew_photo_items i WHERE i.crew_assignment_id = a.id), '[]')`
 
 func photosWaitingOf(caseID string) string {
 	return `
-		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', pa.starts_on, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names) ORDER BY pa.starts_on, pa.id)
+		(SELECT json_agg(json_build_object('assignmentId', pa.id, 'trade', pa.trade, 'startsOn', pa.starts_on, 'endsOn', pa.ends_on, 'done', pa.done_at IS NOT NULL, 'names', missing.names, 'reason', missing.reason) ORDER BY pa.starts_on, pa.id)
 			FROM crew_assignments pa JOIN (
-				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names FROM crew_photo_items i
-				WHERE i.case_id = ` + caseID + ` AND i.waived_at IS NULL AND (SELECT ip.id FROM photos ip WHERE ip.crew_photo_item_id = i.id LIMIT 1) IS NULL
+				SELECT i.crew_assignment_id, json_agg(i.name ORDER BY i.position, i.id) AS names,
+					CASE WHEN bool_and(COALESCE(` + crewPhotoItemAnswer + `, '') <> '') THEN MAX(i.missing_answer) ELSE '' END AS reason FROM crew_photo_items i
+				WHERE i.case_id = ` + caseID + ` AND ` + crewPhotoItemUnphotographed + `
 				GROUP BY i.crew_assignment_id) missing ON missing.crew_assignment_id = pa.id)`
 }
 
@@ -169,7 +189,7 @@ func (s *Store) saveCrewPhotoItems(ctx context.Context, tx *Tx, caseID, assignme
 			continue
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO crew_photo_items (case_id, crew_assignment_id, position, name, created_at) VALUES (?, ?, ?, ?, ?)`,
+			`INSERT INTO crew_photo_items (case_id, crew_assignment_id, position, name, missing_answer, created_at) VALUES (?, ?, ?, ?, '', ?)`,
 			caseID, assignmentID, position, name, s.timestamp()); err != nil {
 			return fmt.Errorf("insert crew photo item: %w", err)
 		}
@@ -211,14 +231,17 @@ func (s *Store) addPhotosToItem(ctx context.Context, tx *Tx, caseID, itemID int6
 	if err := attachPhotos(ctx, tx, caseID, photoIDs, photoOwnerCrewPhotoItem, itemID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_photo_items SET missing_answer = '', missing_asked_at = NULL WHERE id = ?`, itemID); err != nil {
+		return fmt.Errorf("clear missing photo answer: %w", err)
+	}
 	return touchCase(ctx, tx, caseID, s.timestamp())
 }
 
 func (s *Store) getCrewPhotoItem(ctx context.Context, id int64) (CrewPhotoItem, error) {
 	item := CrewPhotoItem{ID: id}
 	var photoIDs string
-	err := s.db.QueryRowContext(ctx, `SELECT i.name, i.waived_at IS NOT NULL, CAST(`+crewPhotoItemPhotoIDs+` AS TEXT) FROM crew_photo_items i WHERE i.id = ?`, id).
-		Scan(&item.Name, &item.Waived, &photoIDs)
+	err := s.db.QueryRowContext(ctx, `SELECT i.name, i.waived_at IS NOT NULL, CAST(`+crewPhotoItemPhotoIDs+` AS TEXT), COALESCE(`+crewPhotoItemAnswer+`, ''), `+crewPhotoItemAskedAgain+` FROM crew_photo_items i WHERE i.id = ?`, id).
+		Scan(&item.Name, &item.Waived, &photoIDs, &item.Answer, &item.AskedAgain)
 	if err != nil {
 		return CrewPhotoItem{}, notFoundIfNoRows(err)
 	}
@@ -252,7 +275,7 @@ func (s *Store) RemoveCrewPhotoItemPhoto(ctx context.Context, id, photoID int64)
 		if err != nil {
 			return err
 		}
-		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ?`, photoID, id); err != nil {
+		if err := detachPhoto(ctx, tx, `crew_photo_item_id = NULL`, `id = ? AND crew_photo_item_id = ?`, photoID, id); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, item.caseID, s.timestamp())
@@ -263,10 +286,10 @@ func (s *Store) RemoveCrewPhotoItemPhoto(ctx context.Context, id, photoID int64)
 	return s.getCrewPhotoItem(ctx, id)
 }
 
-func detachItemPhoto(ctx context.Context, tx *Tx, where string, args ...any) error {
-	result, err := tx.ExecContext(ctx, `UPDATE photos SET crew_photo_item_id = NULL WHERE `+where, args...)
+func detachPhoto(ctx context.Context, tx *Tx, detach, where string, args ...any) error {
+	result, err := tx.ExecContext(ctx, `UPDATE photos SET `+detach+` WHERE `+where, args...)
 	if err != nil {
-		return fmt.Errorf("detach crew photo item photo: %w", err)
+		return fmt.Errorf("detach crew photo: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return ErrNotFound
@@ -331,11 +354,19 @@ func (s *Store) SaveCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssig
 
 const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL
 	AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE b.before_photo_id = photos.id OR b.after_photo_id = photos.id)
-	AND NOT EXISTS (SELECT 1 FROM crew_photo_items ci JOIN cases uc ON uc.id = ci.case_id LEFT JOIN crew_assignments ua ON ua.id = ci.crew_assignment_id
-		WHERE ci.id = photos.crew_photo_item_id AND (ua.done_confirmed_at >= photos.created_at OR uc.accepted_at >= photos.created_at))`
+	AND NOT EXISTS (SELECT 1 FROM cases uc WHERE uc.id = photos.case_id AND uc.accepted_at >= photos.created_at)
+	AND NOT EXISTS (SELECT 1 FROM crew_assignments ua WHERE ua.done_confirmed_at >= photos.created_at AND ua.id IN (photos.crew_assignment_id, photos.crew_handoff_assignment_id,
+		(SELECT ci.crew_assignment_id FROM crew_photo_items ci WHERE ci.id = photos.crew_photo_item_id)))`
+
+func (a *CrewAssignment) DonePhotoIDs() []int64 {
+	if a.Handoff == nil {
+		return slices.Clone(a.PhotoIDs)
+	}
+	return slices.Concat(a.PhotoIDs, a.Handoff.PhotoIDs)
+}
 
 func (s *Store) PhotosTheCrewCanUndo(ctx context.Context, assignment CrewAssignment) ([]int64, error) {
-	taken := []int64{}
+	taken := assignment.DonePhotoIDs()
 	for _, item := range assignment.PhotoItems {
 		taken = append(taken, item.PhotoIDs...)
 	}
@@ -355,13 +386,13 @@ func (s *Store) PhotosTheCrewCanUndo(ctx context.Context, assignment CrewAssignm
 	return undoable, err
 }
 
-func whyPhotoStays(ctx context.Context, tx *Tx, photoID, itemID int64, refusal error) error {
+func whyPhotoStays(ctx context.Context, tx *Tx, refusal error, where string, args ...any) error {
 	if !errors.Is(refusal, ErrNotFound) {
 		return refusal
 	}
 	var kept bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE id = ? AND crew_photo_item_id = ?)`, photoID, itemID).Scan(&kept); err != nil {
-		return fmt.Errorf("find crew photo item photo: %w", err)
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE `+where+`)`, args...).Scan(&kept); err != nil {
+		return fmt.Errorf("find crew photo: %w", err)
 	}
 	if !kept {
 		return refusal
@@ -373,17 +404,52 @@ func (s *Store) RemoveOwnCrewPhotoItemPhoto(ctx context.Context, assignment Crew
 	if _, err := ownCrewPhotoItem(assignment, itemID); err != nil {
 		return err
 	}
+	return s.undoCrewPhoto(ctx, assignment.CaseID, photoID, `crew_photo_item_id = NULL`, `id = ? AND crew_photo_item_id = ?`, photoID, itemID)
+}
+
+func (s *Store) RemoveOwnCrewDonePhoto(ctx context.Context, assignment CrewAssignment, photoID int64) error {
+	return s.undoCrewPhoto(ctx, assignment.CaseID, photoID, `crew_assignment_id = NULL, crew_handoff_assignment_id = NULL`,
+		`id = ? AND (crew_assignment_id = ? OR crew_handoff_assignment_id = ?)`, photoID, assignment.ID, assignment.ID)
+}
+
+func (s *Store) undoCrewPhoto(ctx context.Context, caseID, photoID int64, detach, own string, args ...any) error {
 	err := s.inTx(ctx, func(tx *Tx) error {
-		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ? AND `+photoTheCrewCanUndo, photoID, itemID); err != nil {
-			return whyPhotoStays(ctx, tx, photoID, itemID, err)
+		if err := detachPhoto(ctx, tx, detach, own+` AND `+photoTheCrewCanUndo, args...); err != nil {
+			return whyPhotoStays(ctx, tx, err, own, args...)
 		}
-		return touchCase(ctx, tx, assignment.CaseID, s.timestamp())
+		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return err
 	}
 	_, err = s.pruneShareUpload(ctx, shareUploadKind{table: "photos", where: unattachedLinkPhoto}, formatTime(s.Now().Add(time.Minute)), photoID)
 	return err
+}
+
+func (s *Store) AskCrewForPhotosAgain(ctx context.Context, assignmentID int64) (CrewAssignment, error) {
+	current, err := s.GetCrewAssignment(ctx, assignmentID)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE crew_photo_items i SET missing_asked_at = ? WHERE i.crew_assignment_id = ? AND `+crewPhotoItemUnphotographed, s.timestamp(), assignmentID); err != nil {
+			return fmt.Errorf("ask crew for photos again: %w", err)
+		}
+		return touchCase(ctx, tx, current.CaseID, s.timestamp())
+	})
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	return s.GetCrewAssignment(ctx, assignmentID)
+}
+
+func rememberMissingAnswers(ctx context.Context, tx *Tx, assignmentID int64, reason string) error {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE crew_photo_items i SET missing_answer = CASE WHEN `+crewPhotoItemUnphotographed+` THEN CAST(? AS TEXT) ELSE '' END, missing_asked_at = NULL WHERE i.crew_assignment_id = ?`, reason, assignmentID); err != nil {
+		return fmt.Errorf("remember missing photo answers: %w", err)
+	}
+	return nil
 }
 
 func missingPhotosReason(ctx context.Context, tx *Tx, assignmentID int64, reason string) (string, error) {

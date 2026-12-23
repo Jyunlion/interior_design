@@ -14,7 +14,7 @@ func TestPhotoGapsWarnTheTradeThatCoversTheWork(t *testing.T) {
 	later := waterproof
 	later.StartsOn, later.EndsOn = "2026-12-28", "2026-12-29"
 	tiler := func(startsOn string) upcomingWorkCrew {
-		return upcomingWorkCrew{ID: 2, Trade: "泥作", StartsOn: startsOn}
+		return upcomingWorkCrew{ID: 2, Trade: "泥作", StartsOn: crewEntryDay(startsOn)}
 	}
 	painter := tiler("2026-12-26")
 	painter.Trade = "油漆"

@@ -81,6 +81,7 @@ function NextTradeNotify({ caseId, caseName, notice, onChanged }: Props) {
           onChanged?.()
           void createLink()
         }}
+        onAsked={onChanged}
         onCancel={() => setAsking(false)}
       />
     )

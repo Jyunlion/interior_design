@@ -8,7 +8,7 @@
 業主想一眼看到「現在在哪個階段、下一步是什麼、大概完成幾成」，不用自己讀日誌或看橫條圖。
 
 ## 範圍
-- 包含：進度連結最上方一張階段卡，例如「目前：水電進行中（12/16–12/18）／下一步：泥作 12/19 進場／約完成 35%」＋細長進度條；開工前「尚未開工，預計 M/D 開工」；全部工項確認完工後「已完工，等待驗收」；驗收簽認後「已驗收」。
+- 包含：進度連結最上方一張階段卡，例如「目前：水電進行中（12/16–12/18）／下一步：泥作 12/19 進場／約完成 35%」＋細長進度條；開工前「尚未開工，預計 M/D 開工」；全部工種確認完工後「已完工，等待驗收」（怎樣算全部見 [crew-done-truth](2026-12-23-crew-done-truth.md)）；驗收簽認後「已驗收」。
 - 不包含：設計師手動指定階段或百分比、依金額或報價項目算進度。
 
 ## 假設（重大決策）
@@ -19,7 +19,7 @@
 - 卡片只放工種與日期，不放師傅姓名、電話、備註或工錢。
 
 ## 技術設計
-- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|finished|accepted, startsOn?, current[], next[], percent }`。
+- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|unscheduled|finished|accepted, startsOn?, current[], next[], percent }`。
 - 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 的「待您處理」之後；開工前有設計時程時排在「設計進度」之後（[design-schedule](2026-12-22-design-schedule.md)）。
 
 ## 後續（需求 #375，使用者測試第 16 輪）

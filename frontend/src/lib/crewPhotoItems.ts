@@ -15,6 +15,7 @@ export function withPhotoRemoved(changes: PhotoItemChanges, photoId: number): Ph
 export function mergePhotoItems(items: ShareCrewPhotoItem[], changes: PhotoItemChanges): ShareCrewPhotoItem[] {
   return items.map((item) => ({
     ...item,
+    ...(changes.added[item.id] && { answer: undefined, askedAgain: undefined }),
     photoIds: [...new Set([...item.photoIds, ...(changes.added[item.id] ?? [])])].filter((id) => !changes.removed.includes(id)),
   }))
 }

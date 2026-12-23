@@ -69,7 +69,7 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxReworkPhotos))}
         onPendingChange={setPending}
-        disabled={photoIds.length >= maxReworkPhotos}
+        full={photoIds.length >= maxReworkPhotos}
         addLabel={`拍要補做的地方（最多 ${maxReworkPhotos} 張）`}
         alt="補做照片"
       />
@@ -250,6 +250,7 @@ function CrewDoneReview({ assignment, run }: Props) {
           cancelLabel="先不確認"
           onProceed={confirmUnlessPunch}
           onWaived={photosWaived}
+          onAsked={() => void run(() => Promise.resolve())}
           onCancel={() => setAsking(null)}
         />
       )}

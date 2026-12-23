@@ -21,9 +21,11 @@ export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): 
   return `${trigger.trade ?? ''}${trigger.kind === 'trade_start' ? '進場' : '完工'}`
 }
 
+const reportedText = '，師傅已回報，你確認完工後就能請款'
+
 export function triggerSettingLabel(trigger: MilestoneTrigger): string {
   const met = trigger.metOn ? `，${monthDay(trigger.metOn)} 已達成` : ''
-  return `請款時機：${triggerName(trigger)}${met}`
+  return `請款時機：${triggerName(trigger)}${trigger.reported ? reportedText : met}`
 }
 
 export function billingReadyLabel(milestone: PaymentMilestone): string {
@@ -57,6 +59,9 @@ export function combinedBillingWaitText(milestones: PaymentMilestone[]): string 
 }
 
 function plannedText(trigger: MilestoneTrigger, today: string): string {
+  if (trigger.reported) {
+    return reportedText
+  }
   if (!trigger.expectedOn) {
     return ''
   }

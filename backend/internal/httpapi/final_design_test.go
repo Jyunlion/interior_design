@@ -92,7 +92,7 @@ func TestFinalDesignSortsWhatIsOpenByTheFirstCrewThatNeedsIt(t *testing.T) {
 	t.Parallel()
 	tc, caseID := seedOpenFinalCase(t)
 	want := strings.Join([]string{
-		"拆除 2026-12-20: quote 報價單 第 1 版 sent=false edited=false count=0",
+		"拆除 2026-12-21: quote 報價單 第 1 版 sent=false edited=false count=0",
 		"水電 2026-12-26: change_order #1 加插座 sent=true edited=false count=0",
 		"水電 2026-12-26: outlets  sent=false edited=false count=0",
 		"水電 2026-12-26: sizes 冰箱、洗衣機 sent=false edited=false count=0",

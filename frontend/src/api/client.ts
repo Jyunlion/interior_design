@@ -142,7 +142,7 @@ import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
-import { crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
+import { constructionFinishedInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
 import { workStandardListInput } from './inputs.ts'
 import type { WorkStandardList, WorkStandardListInput } from './types.ts'
 import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
@@ -372,6 +372,7 @@ export const api = {
   submitInvoiceInfo: (token: string, input: InvoiceInfoInput) =>
     request<ShareView>('PUT', `/share/${encodeURIComponent(token)}/invoice-info`, invoiceInfoInput(input)),
   listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
+  setConstructionFinished: (id: number, finished: boolean) => request<Case>('PUT', `/cases/${id}/construction-finished`, constructionFinishedInput({ finished })),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
@@ -445,6 +446,7 @@ export const api = {
   concealedPhotos: (caseId: number) => request<ConcealedPhotoGroup[]>('GET', `/cases/${caseId}/concealed-photos`),
   addPhotoItemPhotos: (itemId: number, photoIds: number[]) => request<CrewPhotoItem>('POST', `/photo-items/${itemId}/photos`, crewPhotoItemPhotosInput({ photoIds })),
   removePhotoItemPhoto: (itemId: number, photoId: number) => request<CrewPhotoItem>('DELETE', `/photo-items/${itemId}/photos/${photoId}`),
+  askCrewForPhotosAgain: (assignmentId: number) => request<CrewAssignment>('POST', `/schedule/${assignmentId}/photos-needed`),
   setPhotoItemWaived: (itemId: number, waived: boolean) => request<CrewPhotoItem>('PUT', `/photo-items/${itemId}/waived`, crewPhotoItemWaivedInput({ waived })),
   listTodoTemplates: () => request<TodoTemplate[]>('GET', '/todo-templates'),
   replaceTodoTemplates: (templates: TodoTemplateInput[]) => request<TodoTemplate[]>('PUT', '/todo-templates', { templates: templates.map((template) => todoTemplateInput({ ...template, items: template.items.map(todoTemplateItemInput) })) }),
@@ -799,6 +801,7 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos`, form)
   },
+  removeCrewDonePhoto: (token: string, photoId: number) => request<ShareView>('POST', `/share/${token}/done-photos/${photoId}/remove`),
   removeCrewPhotoItemPhoto: (token: string, itemId: number, photoId: number) =>
     request<void>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos/${photoId}/remove`),
   submitCrewIssue: (token: string, input: CrewIssueInput) =>

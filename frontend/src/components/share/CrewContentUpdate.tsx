@@ -39,7 +39,7 @@ function CrewContentUpdate({ token, update, onUpdated }: UpdateProps & { update:
     setBusy(false)
   }
 
-  const title = update.afterDone ? '您回報完工後，設計師又改了' : '設計師改了內容，和你上次看的不同'
+  const title = update.afterDone ? '您回報完工時還沒看到這次修改' : '設計師改了內容，和你上次看的不同'
 
   return (
     <section className="crew-changes" aria-labelledby="crew-changes-title">

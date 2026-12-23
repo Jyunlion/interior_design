@@ -146,7 +146,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxCrewIssuePhotos))}
-        disabled={photoIds.length >= maxCrewIssuePhotos}
+        full={photoIds.length >= maxCrewIssuePhotos}
         addLabel={`拍照（最多 ${maxCrewIssuePhotos} 張）`}
         alt="現場問題照片"
         waitingAction="送出"

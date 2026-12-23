@@ -41,7 +41,7 @@ import { permitNotice } from '../lib/permit.ts'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { planStatus } from '../lib/plannedDates.ts'
 import { handoverSignedLine } from '../lib/handover.ts'
-import { stageSummaryLine } from '../lib/progressStage.ts'
+import { designerStageLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
@@ -259,7 +259,7 @@ function CaseDetailPage() {
       <section className="case-head">
         {caseData.stage && caseData.stage.phase !== 'accepted' && (
           <p className="case-head__stage" role="group" aria-label="工程階段">
-            {stageSummaryLine(caseData.stage)}
+            {designerStageLine(caseData.stage, caseData.unscheduledTrades)}
           </p>
         )}
         {caseData.handoverSignedAt && <p className="case-head__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}

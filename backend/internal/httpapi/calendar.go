@@ -230,7 +230,7 @@ func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
 	condition := "業主驗收完成"
 	switch ready.TriggerKind {
 	case domain.BillingTriggerTradeDone:
-		condition = "「" + ready.Trade + "」師傅全部回報完工"
+		condition = "「" + ready.Trade + "」已全部確認完工"
 	case domain.BillingTriggerTradeStart:
 		condition = "「" + ready.Trade + "」師傅已進場"
 	case domain.BillingTriggerQuoteConfirmed:

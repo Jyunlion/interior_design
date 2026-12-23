@@ -19,6 +19,20 @@ export function missingPhotoItems<T extends ShareCrewPhotoItem & Partial<Pick<Cr
   return items.filter((item) => !item.waived && item.photoIds.length === 0)
 }
 
+export function owedPhotoItems<T extends ShareCrewPhotoItem & Partial<Pick<CrewPhotoItem, 'waived'>>>(items: T[]): T[] {
+  return missingPhotoItems(items).filter((item) => !item.answer)
+}
+
+export function answeredPhotoItems<T extends ShareCrewPhotoItem & Partial<Pick<CrewPhotoItem, 'waived'>>>(items: T[]): T[] {
+  return missingPhotoItems(items).filter((item) => item.answer)
+}
+
+export const notDoneThisTime = '這次沒做這項'
+
+export function ownAnswerText(answer: string): string {
+  return answer === notDoneThisTime ? '你說這次沒做，等設計師確認' : `你說「${answer}」，等設計師確認`
+}
+
 export function listedPhotoNames(assignments: { id: number; photoItems?: CrewPhotoItem[] }[], exceptId?: number): string[] {
   return assignments.filter((assignment) => assignment.id !== exceptId).flatMap((assignment) => (assignment.photoItems ?? []).map((item) => item.name))
 }

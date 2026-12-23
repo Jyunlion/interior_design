@@ -190,6 +190,7 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 
 type caseDetail struct {
 	store.CaseWithSummary
+	store.ConstructionScope
 	Stage       *shareStage        `json:"stage"`
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 }
@@ -207,11 +208,33 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		}
 		return err
 	}
-	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, readAssignments, readBudgetQuote)
+	var scope store.ConstructionScope
+	readScope := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
+		scope, err = a.store.ConstructionScope(ctx, id)
+		return err
+	}
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, readAssignments, readBudgetQuote, readScope)
 	if err != nil {
 		return caseDetail{}, err
 	}
 	today := a.store.Now().In(taipei).Format(time.DateOnly)
-	stage := progressStage(c.Case, assignments, c.Summary.ConfirmedQuoteTotal > 0, today)
-	return caseDetail{CaseWithSummary: c, Stage: stage, BudgetQuote: budgetQuote}, nil
+	stage := progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today)
+	return caseDetail{CaseWithSummary: c, ConstructionScope: scope, Stage: stage, BudgetQuote: budgetQuote}, nil
+}
+
+func (a *api) setConstructionFinished(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ConstructionFinishedInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetConstructionFinished(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	detail, err := a.caseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, detail, err)
 }

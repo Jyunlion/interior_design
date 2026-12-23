@@ -97,14 +97,14 @@ type revisedDrawing struct {
 }
 
 type drawingCrew struct {
-	ID       int64      `json:"id"`
-	Trade    string     `json:"trade"`
-	CrewName string     `json:"crewName"`
-	StartsOn string     `json:"startsOn"`
-	EndsOn   string     `json:"endsOn"`
-	Rework   bool       `json:"rework"`
-	Linked   bool       `json:"linked"`
-	OpenedAt *time.Time `json:"openedAt"`
+	ID       int64        `json:"id"`
+	Trade    string       `json:"trade"`
+	CrewName string       `json:"crewName"`
+	StartsOn crewEntryDay `json:"startsOn"`
+	EndsOn   string       `json:"endsOn"`
+	Rework   bool         `json:"rework"`
+	Linked   bool         `json:"linked"`
+	OpenedAt *time.Time   `json:"openedAt"`
 }
 
 type drawingCrewViewed struct {
@@ -114,13 +114,13 @@ type drawingCrewViewed struct {
 	By           string    `json:"by"`
 }
 
-const drawingUpdatesColumn = `
+var drawingUpdatesColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM case_documents d WHERE d.case_id = cases.id AND d.needs_crew_check) THEN json_build_object(
 		'versions', (SELECT json_agg(json_build_object('id', d.id, 'groupId', d.group_id, 'title', d.title, 'version', d.version, 'note', d.note,
 				'contentType', d.content_type, 'createdAt', d.created_at, 'needsCheck', d.needs_crew_check, 'trades', d.revision_trades) ORDER BY d.group_id, d.version)
 			FROM case_documents d WHERE d.case_id = cases.id
 				AND d.group_id IN (SELECT changed.group_id FROM case_documents changed WHERE changed.case_id = cases.id AND changed.needs_crew_check)),
-		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ka.starts_on, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
+		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
 				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id AND l.revoked_at IS NULL),
 				'openedAt', (SELECT MIN(l.first_opened_at) FROM share_links l WHERE l.kind = '` + string(ShareCrew) + `' AND l.target_id = ka.id)) ORDER BY ka.starts_on, ka.id)
 			FROM crew_assignments ka WHERE ka.case_id = cases.id
@@ -169,7 +169,7 @@ func (u drawingUpdates) statuses() []CrewDrawingStatus {
 func (u drawingUpdates) statusOf(crew drawingCrew, versions []revisedDrawing) (CrewDrawingStatus, bool) {
 	latest := versions[len(versions)-1]
 	status := CrewDrawingStatus{DrawingVersionRef: latest.ref(), GroupID: latest.GroupID, Title: latest.Title, AssignmentID: crew.ID, Trade: crew.Trade, CrewName: crew.CrewName,
-		StartsOn: crew.StartsOn, State: DrawingSeen, Changes: []DrawingChange{}, endsOn: crew.EndsOn, rework: crew.Rework}
+		StartsOn: string(crew.StartsOn), State: DrawingSeen, Changes: []DrawingChange{}, endsOn: crew.EndsOn, rework: crew.Rework}
 	affected := false
 	for _, version := range versions {
 		viewed, confirmed := u.viewOf(version.ID, crew.ID)

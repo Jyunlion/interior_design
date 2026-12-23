@@ -121,13 +121,13 @@ func (crew crewCommitment) reliesOnAnswerFrom(answeredAt time.Time, today string
 func (s *Store) builtOnSelections(ctx context.Context, q queryer, caseID int64) (builtOnSelections, error) {
 	built := builtOnSelections{today: s.today()}
 	err := eachRow(ctx, q, "work built on selections",
-		`SELECT selection_id, '', '', NULL, NULL FROM material_orders WHERE case_id = ? AND selection_id IS NOT NULL
-		 UNION ALL SELECT 0, trade, starts_on, confirmed_at, done_at FROM crew_assignments WHERE case_id = ?`, []any{caseID, caseID},
+		`SELECT selection_id, '', NULL, NULL, NULL FROM material_orders WHERE case_id = ? AND selection_id IS NOT NULL
+		 UNION ALL SELECT 0, trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), confirmed_at, done_at FROM crew_assignments a WHERE case_id = ?`, []any{caseID, caseID},
 		func(row rowScanner) error {
 			var orderedID int64
 			var crew crewCommitment
 			var confirmedAt, doneAt sql.NullString
-			if err := row.Scan(&orderedID, &crew.trade, &crew.startsOn, &confirmedAt, &doneAt); err != nil {
+			if err := row.Scan(&orderedID, &crew.trade, scanEntryDay(&crew.startsOn), &confirmedAt, &doneAt); err != nil {
 				return err
 			}
 			if orderedID != 0 {

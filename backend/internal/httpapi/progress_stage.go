@@ -14,6 +14,8 @@ const (
 	stageWorking    stagePhase = "working"
 	stageFinished   stagePhase = "finished"
 	stageAccepted   stagePhase = "accepted"
+
+	stageUnscheduled stagePhase = "unscheduled"
 )
 
 type shareStage struct {
@@ -26,7 +28,7 @@ type shareStage struct {
 	Percent      *int                `json:"percent,omitempty"`
 }
 
-func progressStage(c store.Case, assignments []store.CrewAssignment, contractSigned bool, today string) *shareStage {
+func progressStage(c store.Case, assignments []store.CrewAssignment, unscheduled []string, contractSigned bool, today string) *shareStage {
 	stage := &shareStage{Current: []shareScheduleItem{}, Next: []shareScheduleItem{}}
 	if c.AcceptedAt != nil {
 		stage.Phase = stageAccepted
@@ -42,6 +44,9 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 	reported := 0
 	nextStart := ""
 	for _, assignment := range assignments {
+		if assignment.DoneAt == nil && !assignment.HasWorkingDay() {
+			continue
+		}
 		if assignment.DoneAt != nil {
 			reported++
 			if assignment.DoneConfirmedAt == nil && !slices.Contains(stage.Checking, assignment.Trade) {
@@ -62,10 +67,13 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 	}
 	if reported == len(assignments) && len(stage.Checking) == 0 {
 		stage.Phase = stageFinished
+		if len(unscheduled) > 0 {
+			stage.Phase = stageUnscheduled
+		}
 		return stage
 	}
 	if reported == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
-		stage.Phase, stage.FirstEntryOn = stageNotStarted, earliestStart(assignments)
+		stage.Phase, stage.FirstEntryOn = stageNotStarted, nextStart
 		if c.StartOn > today {
 			stage.StartsOn = c.StartOn
 		}
@@ -73,7 +81,7 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, contractSig
 		return stage
 	}
 	stage.Phase = stageWorking
-	if contractSigned {
+	if contractSigned && len(unscheduled) == 0 {
 		percent := confirmedDayPercent(assignments)
 		stage.Percent = &percent
 	}
