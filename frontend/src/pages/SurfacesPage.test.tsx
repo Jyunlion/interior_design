@@ -91,6 +91,25 @@ describe('SurfacesPage', () => {
     ])
   })
 
+  it('keeps what she typed when the row is tapped shut or another one is opened, and brings back a part removed by mistake', async () => {
+    showPage(measured)
+    await screen.findByRole('heading', { name: '客廳' })
+    const livingRoom = within(roomOf('客廳'))
+    fireEvent.click(livingRoom.getByRole('button', { name: /^牆面/ }))
+    const wall = within(screen.getByRole('form', { name: '客廳牆面' }))
+    fireEvent.click(wall.getByRole('button', { name: /分出一塊/ }))
+    fireEvent.change(wall.getByLabelText('哪一塊'), { target: { value: '主牆' } })
+    fireEvent.click(livingRoom.getByRole('button', { name: /^牆面/ }))
+    expect(await livingRoom.findByText('還沒存')).toBeInTheDocument()
+    fireEvent.click(livingRoom.getByRole('button', { name: /^地板/ }))
+    expect(screen.getByRole('form', { name: '客廳地板' })).toBeInTheDocument()
+    expect(wall.getByLabelText('哪一塊')).toHaveValue('主牆')
+    fireEvent.click(wall.getByRole('button', { name: '不分出這一塊' }))
+    expect(wall.queryByLabelText('哪一塊')).toBeNull()
+    fireEvent.click(wall.getByRole('button', { name: /復原/ }))
+    expect(wall.getByLabelText('哪一塊')).toHaveValue('主牆')
+  })
+
   it('previews what it read from the selections and leaves out the unticked', async () => {
     const sent = showPage(measured)
     fireEvent.click(await screen.findByRole('button', { name: '從選材對上（2 項）' }))
