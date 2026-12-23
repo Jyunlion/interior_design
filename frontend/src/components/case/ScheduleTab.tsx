@@ -824,7 +824,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
     })
   }
 
-  const askThenSend = useGuardedSend(sendToCrew)
+  const askThenSend = useGuardedSend(() => sendToCrew())
 
   const fold = crewFold(assignment, crews, today, unseen, missing)
   const [startsOpen] = useState(fold === null || justAdded || startOrder)

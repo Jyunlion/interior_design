@@ -26,6 +26,7 @@ for (const viewport of [
 
     await test.step('tomorrow’s appointment on the home page opens the topics with nothing picked for her', async () => {
       await openHome(page)
+      await page.getByRole('region', { name: '明天要提醒的人' }).locator('summary').click()
       await page.getByRole('link', { name: `準備這次要談的：${caseName}` }).click()
       await expect(page.getByRole('heading', { name: '這次要談的', level: 1 })).toBeVisible()
       await expect(pickRow('開關插座表')).toHaveAttribute('aria-pressed', 'false')
