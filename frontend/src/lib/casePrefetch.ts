@@ -50,6 +50,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listWorkStandards()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
+    outletsApi.list(caseId)
     api.listClientItems(caseId)
     api.listSelectionOrders(caseId)
     api.listMaterialOrders(caseId)
@@ -61,6 +62,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
     api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
+    outletsApi.list(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
     api.concealedPhotos(caseId)

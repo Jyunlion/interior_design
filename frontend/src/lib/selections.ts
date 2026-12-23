@@ -1,4 +1,5 @@
 import type { Selection } from '../api/types.ts'
+import { changeOrderOutcome } from './crewIssues.ts'
 
 export type SelectionGroup = { key: string; title: string; options: Selection[] }
 
@@ -6,7 +7,7 @@ export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>):
   return [selection.location, selection.item].filter(Boolean).join('・')
 }
 
-function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
+export function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
   return `${selection.location}\u0000${selection.item}`
 }
 
@@ -64,6 +65,45 @@ function progressByPlace(selections: Selection[]): Map<string, PlaceProgress> {
 
 function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boolean {
   return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
+}
+
+export function openPriceNote({ priceDelta, priceSettled, changeOrderId, changeOrderNumber, changeOrderStatus }: Selection): string {
+  if (changeOrderId) {
+    return changeOrderStatus === 'approved' ? '' : changeOrderOutcome({ changeOrderNumber: changeOrderNumber ?? 0, changeOrderStatus: changeOrderStatus ?? '' })
+  }
+  if (priceSettled) {
+    return '價差不另開變更單'
+  }
+  return priceDelta ? '價差還沒開變更單' : ''
+}
+
+export type SelectionEntry = { key: string; confirmed?: Selection; rows: Selection[] }
+
+export function selectionEntries(selections: Selection[], needsTrade: (selection: Selection) => boolean): SelectionEntry[] {
+  const places = progressByPlace(selections)
+  const folded = new Set<string>()
+  return selections.flatMap((selection): SelectionEntry[] => {
+    const key = placeKey(selection)
+    const rows = selections.filter((other) => placeKey(other) === key)
+    const progress = places.get(key)
+    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !rows.some(needsTrade)
+    if (!settled) {
+      return [{ key: String(selection.id), rows: [selection] }]
+    }
+    if (folded.has(key)) {
+      return []
+    }
+    folded.add(key)
+    return [{ key, confirmed: progress.confirmed, rows }]
+  })
+}
+
+export function selectionAnchor(selectionId: number): string {
+  return `selection-${selectionId}`
+}
+
+export function selectionPath(caseId: number, selectionId: number): string {
+  return `/cases/${caseId}?tab=selections#${selectionAnchor(selectionId)}`
 }
 
 export function rejectedPlaces(selections: Selection[]): Selection[] {

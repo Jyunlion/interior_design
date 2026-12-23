@@ -12,18 +12,21 @@ import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
 import { awaitsReply } from '../../lib/clientTodoList.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
-import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
+import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
+import { foldRows } from '../../lib/foldRows.ts'
+import { compareRank, type Ranked } from '../../lib/taskRank.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
-import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
+import { datedDecisions, decisionLine, dueDecisions, firstDecideDay, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { waitingHeadingNote } from '../../lib/unsentShares.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import MoreRows from '../MoreRows.tsx'
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   switch (todo.kind) {
@@ -85,6 +88,12 @@ function isBlockedQuote({ summary }: Case, todo: CaseClientTodo): boolean {
   return todo.kind === 'quote' && Boolean(summary?.outdatedCreditQuotes?.includes(todo.targetId))
 }
 
+const shownTodos = 3
+
+function rankOf(todo: CaseClientTodo): Ranked {
+  return { group: billedKinds.includes(todo.kind) ? undefined : 'remind', dueOn: todo.dueOn || firstDecideDay(todo.decisions), overdue: todo.overdue, waitingDays: todo.waitingDays }
+}
+
 function todoKey(todo: CaseClientTodo): string {
   return `${todo.kind}-${todo.targetId}`
 }
@@ -129,6 +138,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   const [error, setError] = useState('')
   const [extending, setExtending] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
+  const [unfolded, setUnfolded] = useState(false)
   const [extendedKeys, setExtendedKeys] = useState<string[]>([])
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
@@ -205,7 +215,8 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   }
   const waiting = sentTodos(todos).filter((todo) => !cannotSign(todo)).length
   const headingNote = waitingHeadingNote(todos)
-  const sorted = [...todos].sort((a, b) => Number(b.overdue) - Number(a.overdue))
+  const sorted = [...todos].sort((a, b) => compareRank(rankOf(a), rankOf(b), today))
+  const { first, hidden } = foldRows(sorted, shownTodos)
   return (
     <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">
       <h2 id="waiting-client-title" className="section-title">
@@ -213,7 +224,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
         {headingNote && <span className="muted">{headingNote}</span>}
       </h2>
       <ul className="group">
-        {sorted.map((todo) => (
+        {(unfolded ? sorted : first).map((todo) => (
           <li key={todoKey(todo)} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
             <TodoRow path={clientTodoPath(caseData.id, todo)}>
               <span className="group__main">
@@ -250,6 +261,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
             )}
           </li>
         ))}
+        <MoreRows hidden={hidden} open={unfolded} onToggle={() => setUnfolded(!unfolded)} />
       </ul>
       {visits > 0 && (
         <p className="hint">

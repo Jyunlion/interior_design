@@ -18,14 +18,6 @@
   flex: 1 0 100%;
 }
 
-.today-tasks__side {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  padding-right: 8px;
-}
-
 .today-tasks__snooze {
   flex: none;
   min-width: 44px;
@@ -39,9 +31,26 @@
   cursor: pointer;
 }
 
+.today-tasks__later {
+  align-self: stretch;
+  min-width: 64px;
+  margin-left: 8px;
+  border-left: 1px solid var(--rule);
+}
+
 .today-tasks__others {
+  flex: 1 0 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--rule);
   color: var(--primary);
+  font: inherit;
+  font-size: 0.875rem;
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
 }
 
 .today-tasks__snooze-options {

@@ -4,11 +4,13 @@ import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewIssue } from '../../api/types.ts'
 import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
+import { foldRows } from '../../lib/foldRows.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoreRows from '../MoreRows.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
@@ -196,13 +198,18 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
   )
 }
 
+const shownIssues = 3
+
 type Props = { caseId: number; onChanged?: () => void; onTodosAdded?: () => void }
 
 function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
   const [issues, setIssues] = useState<CrewIssue[]>([])
   const [handledHere, setHandledHere] = useState<number[]>([])
   const [error, setError] = useState('')
-  const { hash } = useLocation()
+  const { hash, key } = useLocation()
+  const visit = `${key}${hash}`
+  const linked = hash === `#${crewIssuesAnchor}`
+  const [choice, setChoice] = useState<{ visit: string; open: boolean } | null>(null)
   const section = useRef<HTMLElement>(null)
 
   const load = useCallback(() => {
@@ -216,10 +223,10 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
 
   const shown = issues.length > 0
   useEffect(() => {
-    if (shown && hash === `#${crewIssuesAnchor}` && section.current) {
+    if (shown && linked && section.current) {
       return revealWhenSettled(section.current)
     }
-  }, [shown, hash])
+  }, [shown, linked, visit])
 
   if (!shown) {
     return <ErrorText message={error} />
@@ -231,16 +238,23 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
     onChanged?.()
   }
 
-  const open = issues.filter(needsFollowUp)
+  const unanswered = issues.filter(needsFollowUp)
   const current = issues.filter((issue) => needsFollowUp(issue) || handledHere.includes(issue.id))
   const past = issues.filter((issue) => !current.includes(issue))
+  const { first, hidden } = foldRows(current, shownIssues)
+  const open = linked && choice?.visit !== visit ? true : (choice?.open ?? false)
   const row = (issue: CrewIssue) => <IssueItem key={issue.id} issue={issue} onUpdated={updated} onTodosAdded={onTodosAdded} />
   return (
     <section ref={section} id={crewIssuesAnchor} className="stack" aria-label="師傅回報的現場問題">
       <h2 className="section-title">
-        師傅回報的現場問題{open.length > 0 && <span className="muted">（{open.length} 件待處理）</span>}
+        師傅回報的現場問題{unanswered.length > 0 && <span className="muted">（{unanswered.length} 件待處理）</span>}
       </h2>
-      {current.length > 0 && <ul className="group">{current.map(row)}</ul>}
+      {current.length > 0 && (
+        <ul className="group">
+          {(open ? current : first).map(row)}
+          <MoreRows hidden={hidden} open={open} onToggle={() => setChoice({ visit, open: !open })} />
+        </ul>
+      )}
       {past.length > 0 && (
         <details>
           <summary className="muted">已處理 {past.length} 件</summary>

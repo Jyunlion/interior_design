@@ -4,6 +4,7 @@ import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { needStatuses } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
+import { selectionPath } from './selections.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',
@@ -120,7 +121,7 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'quote_item':
       return quotePath(hit.parentId, hit.caseId)
     case 'selection':
-      return `/cases/${hit.caseId}?tab=selections`
+      return selectionPath(hit.caseId, hit.id)
     case 'expense':
       return `/cases/${hit.caseId}?tab=expenses`
     case 'deposit':

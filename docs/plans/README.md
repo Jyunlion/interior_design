@@ -231,6 +231,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-content-changes](2026-12-22-crew-content-changes.md) | 師傅看過後改了施工要求、交代或開關插座，兩邊都看得到改了哪裡 | #474 |
 | [quote-by-space](2026-12-22-quote-by-space.md) | 報價項目可標空間，業主切換依工種或依空間看小計 | #475 |
 | [designer-pages-after-new-lists](2026-12-22-designer-pages-after-new-lists.md) | 新增多張清單後首頁與案件分頁仍然快，清單備註有筆數上限 | #476 |
+| [case-page-landing](2026-12-22-case-page-landing.md) | 案件頁落在該看的地方，長清單先收合，首頁與案件頁同一套排序 | #487 |
+| [client-next-step](2026-12-22-client-next-step.md) | 業主回覆一件後接著看下一件，選完就能送出，過期報價改列「等設計師」 | #486 |
 | [simpler-home](2026-12-22-simpler-home.md) | 首頁精簡：先看今天最急的幾件，同一件事只出現一次 | #477 |
 | [shorter-progress-link](2026-12-22-shorter-progress-link.md) | 業主進度連結先列要處理的事、其餘收合，完成比例簽約後才顯示 | #478 |
 | [unsent-list-edits](2026-12-22-unsent-list-edits.md) | 清單改到一半不給業主看，完工後又改提醒補做 | #479 |

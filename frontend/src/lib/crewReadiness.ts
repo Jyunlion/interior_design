@@ -17,6 +17,18 @@ export function withoutDrawingUpdates(readiness: CrewReadiness | undefined): Cre
   return readiness && gaps.length > 0 ? { ...readiness, gaps } : undefined
 }
 
+export function withoutRepeatedIssues(readiness: CrewReadiness[]): CrewReadiness[] {
+  const told = new Set<number | undefined>()
+  return [...readiness]
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+    .map((crew) => {
+      const gaps = crew.gaps.filter((gap) => gap.kind !== 'issue' || !told.has(gap.id))
+      gaps.filter((gap) => gap.kind === 'issue').forEach((gap) => told.add(gap.id))
+      return { ...crew, gaps }
+    })
+    .filter((crew) => crew.gaps.length > 0)
+}
+
 export function startsSoon(startsOn: string, today: string): boolean {
   return startsOn <= addDays(today, readinessWindowDays)
 }

@@ -176,7 +176,7 @@ describe('CrewContactPage', () => {
     const history = screen.getByRole('region', { name: '合作過的案件' })
     expect(within(history).getByText('排程中')).toBeInTheDocument()
     expect(within(history).getByText('已完工')).toBeInTheDocument()
-    expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
     const money = screen.getByRole('region', { name: '付給師傅的款項' })
     expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
     expect(within(money).getAllByText('NT$ 5,000').length).toBeGreaterThan(0)

@@ -4,7 +4,7 @@ import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { materialOrdersPagePath } from '../lib/materialOrders.ts'
-import { doneOnDay, offCasesOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
+import { doneOnDay, offCasesOnDay, scheduledCrewsOnDay, schedulePath } from '../lib/schedule.ts'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
 function UpcomingCrews() {
@@ -53,7 +53,7 @@ function UpcomingCrews() {
       <ul className="group">
         {assignments.map((assignment) => (
           <li key={assignment.id} className="crew-row">
-            <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+            <Link className="group__link" to={schedulePath(assignment.caseId, assignment.id)}>
               <span className="group__main">
                 <span className="group__title">
                   {assignment.trade}

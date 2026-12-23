@@ -59,18 +59,17 @@ function HomeTaskRow({ home, cases, today, onSnooze, onReminded }: { home: HomeT
   return (
     <li className="today-tasks__row">
       <ItemLink item={first} />
-      <span className="today-tasks__side">
-        {rest.length > 0 && (
-          <button type="button" className="today-tasks__snooze today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
-            還有 {rest.length} {unit}
-          </button>
-        )}
-        {!snoozing && snoozeOptions(task, today).length > 0 && (
-          <button type="button" className="today-tasks__snooze" aria-label={`稍後再提醒：${task.label}`} onClick={() => setSnoozing(true)}>
-            稍後
-          </button>
-        )}
-      </span>
+      {!snoozing && snoozeOptions(task, today).length > 0 && (
+        <button type="button" className="today-tasks__snooze today-tasks__later" aria-label={`稍後再提醒：${task.label}`} onClick={() => setSnoozing(true)}>
+          稍後
+        </button>
+      )}
+      {rest.length > 0 && (
+        <button type="button" className="today-tasks__others" aria-expanded={open} aria-label={`還有 ${rest.length} ${unit}：${task.label}`} onClick={() => setOpen(!open)}>
+          還有 {rest.length} {unit}
+          <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
+        </button>
+      )}
       {snoozing && <SnoozeOptions home={home} today={today} onSnooze={(until) => onSnooze(task, until)} onCancel={() => setSnoozing(false)} />}
       <RemindOne group={group} item={first} cases={cases} onReminded={onReminded} />
       {open && (

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
@@ -12,8 +12,9 @@ import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
 import { dueDecisionText, groupsWithoutDay } from '../../lib/selectionDecisions.ts'
-import { draftGroups, openItemsAt, optionLabels, selectionTitle } from '../../lib/selections.ts'
+import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, selectionAnchor, selectionEntries, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
@@ -34,6 +35,8 @@ import '../../styles/selections.css'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
 
+type Saved = { id: number; text: string }
+
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
 function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
@@ -45,6 +48,8 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const [scheduled, setScheduled] = useState<string[]>([])
   const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
   const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
+  const [saved, setSaved] = useState<Saved | null>(null)
+  const [openedPlaces, setOpenedPlaces] = useState<Record<string, boolean>>({})
 
   const load = useCallback(() => {
     api
@@ -73,6 +78,16 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       .catch(() => setScheduled([]))
   }, [caseData.id])
 
+  const { hash } = useLocation()
+  const linked = selections.find(({ id }) => hash === `#${selectionAnchor(id)}`)
+  const linkedPlace = linked && placeKey(linked)
+  const revealed = selections.find(({ id }) => id === saved?.id) ?? linked
+  const revealedAnchor = revealed ? selectionAnchor(revealed.id) : ''
+  useEffect(() => {
+    const row = document.getElementById(revealedAnchor)
+    return row ? revealWhenSettled(row) : undefined
+  }, [saved, revealedAnchor])
+
   const run: Run = async (action) => {
     try {
       await action()
@@ -96,10 +111,14 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const untraded = missingTrades(selections, scheduled)
   const suggest: Suggest = (place) => suggestedTrade(place, selections, scheduled)
   const taxRate = caseData.summary?.taxRate ?? 0
+  const entries = selectionEntries(selections, ({ id }) => untraded.has(id))
+
+  const isOpen = (place: string) => openedPlaces[place] ?? place === linkedPlace
+  const setPlaceOpen = (place: string, open: boolean) => setOpenedPlaces((current) => ({ ...current, [place]: open }))
 
   function addOption({ location, item, trade }: Selection) {
+    setSaved(null)
     setAdding({ ...emptyInput, location, item, trade })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function recordReminder() {
@@ -120,6 +139,28 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       setError(errorMessage(failure))
     }
   }
+
+  const row = (selection: Selection) => (
+    <SelectionRow
+      key={selection.id}
+      caseId={caseData.id}
+      selection={selection}
+      optionLabel={labels.get(selection.id)}
+      onAddOption={() => addOption(selection)}
+      taxRate={taxRate}
+      run={(action) => {
+        setPlaceOpen(placeKey(selection), true)
+        return run(action)
+      }}
+      scheduled={scheduled}
+      suggest={suggest}
+      leading={leading.has(selection.id)}
+      missingTrade={untraded.get(selection.id)}
+      takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
+      saved={saved?.id === selection.id ? saved.text : ''}
+      onSaved={(text) => setSaved(text ? { id: selection.id, text } : null)}
+    />
+  )
 
   return (
     <section className="stack">
@@ -173,35 +214,30 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           suggest={suggest}
           onCancel={() => setAdding(null)}
           onSubmit={async (input) => {
-            if (await run(() => api.createSelection(caseData.id, input))) {
+            const created: { id?: number } = {}
+            if (await run(async () => Object.assign(created, await api.createSelection(caseData.id, input)))) {
               setAdding(null)
+              setSaved({ id: created.id ?? 0, text: '已加入' })
             }
           }}
         />
       ) : (
-        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(emptyInput)}>
+        <button type="button" className="button button--secondary button--block" onClick={() => { setSaved(null); setAdding(emptyInput) }}>
           ＋ 新增選材
         </button>
       )}
       {loaded && selections.length === 0 && !adding && <p className="empty">還沒有選材紀錄。</p>}
       {selections.length > 0 && (
         <ul className="group">
-          {selections.map((selection) => (
-            <SelectionRow
-              key={selection.id}
-              caseId={caseData.id}
-              selection={selection}
-              optionLabel={labels.get(selection.id)}
-              onAddOption={() => addOption(selection)}
-              taxRate={taxRate}
-              run={run}
-              scheduled={scheduled}
-              suggest={suggest}
-              leading={leading.has(selection.id)}
-              missingTrade={untraded.get(selection.id)}
-              takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
-            />
-          ))}
+          {entries.map(({ key, confirmed, rows }) =>
+            confirmed ? (
+              <SettledPlace key={key} confirmed={confirmed} open={isOpen(key)} onToggle={() => setPlaceOpen(key, !isOpen(key))}>
+                {rows.map(row)}
+              </SettledPlace>
+            ) : (
+              rows.map(row)
+            ),
+          )}
         </ul>
       )}
       {removed.length > 0 && (
@@ -211,6 +247,23 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
         </section>
       )}
     </section>
+  )
+}
+
+type SettledPlaceProps = { confirmed: Selection; open: boolean; onToggle: () => void; children: ReactNode }
+
+function SettledPlace({ confirmed, open, onToggle, children }: SettledPlaceProps) {
+  return (
+    <li>
+      <button type="button" className="settled-selection" aria-expanded={open} onClick={onToggle}>
+        <span className="settled-selection__text">
+          <strong>{selectionTitle(confirmed)}</strong> <span className="muted">{[confirmed.spec, openPriceNote(confirmed)].filter(Boolean).join('・')}</span>
+        </span>
+        <span className="settled-selection__status">✓ 已確認</span>
+        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {open && <ul className="settled-selection__rows">{children}</ul>}
+    </li>
   )
 }
 
@@ -240,7 +293,11 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   const [price, setPrice] = useState(() => toPriceForm(initial.priceDelta))
   const [deadline, setDeadline] = useState<SelectionDeadline>({})
   const priceField = useFieldError<'amount'>()
+  const form = useRef<HTMLFormElement>(null)
+  const asOption = setsDeadline && initial.item !== ''
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
+
+  useEffect(() => (asOption && form.current ? revealWhenSettled(form.current) : undefined), [asOption])
 
   const trade = tradePicked ? input.trade : suggest(input)
 
@@ -269,7 +326,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
 
   return (
     <>
-      <form className="card stack" onSubmit={handleSubmit}>
+      <form ref={form} className="card stack" onSubmit={handleSubmit}>
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從材料庫帶入
         </button>
@@ -332,7 +389,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   )
 }
 
-type RowProps = TradeProps & { taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
+type RowProps = TradeProps & { taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; saved: string; onAddOption: () => void; onSaved: (text: string) => void; run: Run }
 
 const statusBadges = {
   draft: { label: '待確認', className: 'badge--warning' },
@@ -370,7 +427,7 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   )
 }
 
-function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, leading, takeBacks }: RowProps) {
+function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, leading, takeBacks, saved, onSaved }: RowProps) {
   const [editingTrade, setEditingTrade] = useState(false)
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
@@ -393,6 +450,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           onSubmit={async (input) => {
             if (await run(() => api.updateSelection(selection.id, input))) {
               setEditing(false)
+              onSaved('已儲存')
             }
           }}
         />
@@ -402,7 +460,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
 
   const title = selectionTitle(selection)
   return (
-    <li className={`group__item${selection.status === 'declined' || rejected ? ' selection--declined' : ''}`}>
+    <li id={selectionAnchor(selection.id)} className={`group__item${selection.status === 'declined' || rejected ? ' selection--declined' : ''}`}>
       <div className="row">
         <span className="group__title">
           {title}
@@ -410,6 +468,11 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
         </span>
         <span className={`badge ${badge.className}`}>{badge.label}</span>
       </div>
+      {saved && (
+        <p className="selection-saved" role="status">
+          ✓ {saved}
+        </p>
+      )}
       <p className="selection-spec">{selection.spec}</p>
       {price && <p className="selection-price">{price}</p>}
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
@@ -471,7 +534,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
               設為{missingTrade}
             </button>
           )}
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+          <button type="button" className="button button--quiet button--small" onClick={() => { onSaved(''); setEditing(true) }}>
             編輯
           </button>
           <button type="button" className="button button--quiet button--small" onClick={onAddOption}>

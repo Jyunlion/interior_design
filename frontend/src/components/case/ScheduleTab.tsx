@@ -24,12 +24,13 @@ import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUn
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
+import { crewFold } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
-import { nothingMissingText, readinessOf, withoutDrawingUpdates } from '../../lib/crewReadiness.ts'
+import { nothingMissingText, withoutDrawingUpdates, withoutRepeatedIssues } from '../../lib/crewReadiness.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
-import { listedPhotoNames } from '../../lib/photoLists.ts'
+import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -145,6 +146,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }
 
   const today = todayInTaipei()
+  const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
   const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
@@ -215,7 +217,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             <AssignmentRow
               key={assignment.id}
               assignment={assignment}
-              crews={crews}
+              knownCrews={crews}
               contacts={contacts}
               photoLists={photoLists}
               workStandards={workStandards}
@@ -225,7 +227,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
               findOpen={findOpen}
               calendar={caseData.workCalendar}
               caseData={caseData}
-              readiness={readinessOf(caseData.summary, assignment.id)}
+              readiness={readiness.find((crew) => crew.assignmentId === assignment.id)}
+              crews={assignments}
+              today={today}
+              justAdded={created?.id === assignment.id}
               onReminded={onChanged}
             />
           ))}
@@ -600,7 +605,10 @@ type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
 
 type RowProps = {
   assignment: CaseCrewAssignment
-  crews: Crew[]
+  crews: CaseCrewAssignment[]
+  today: string
+  justAdded: boolean
+  knownCrews: Crew[]
   contacts: CrewContact[]
   photoLists: PhotoList[]
   workStandards: WorkStandardList[]
@@ -655,9 +663,20 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
   return assignment.confirmedAt ? 'crew-status crew-status--confirmed' : 'muted'
 }
 
+type OpenChoice = { visit: string; open: boolean }
+
+function useCrewFold(assignmentId: number, startsOpen: boolean) {
+  const { hash, key } = useLocation()
+  const visit = `${key}${hash}`
+  const [choice, setChoice] = useState<OpenChoice | null>(null)
+  const linked = hash === `#${scheduleAnchor(assignmentId)}` || hash === `#${photoListAnchor(assignmentId)}`
+  const open = linked && choice?.visit !== visit ? true : (choice?.open ?? startsOpen)
+  return { open, toggle: () => setChoice({ visit, open: !open }), keepOpen: () => setChoice({ visit, open: true }) }
+}
+
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, crews, today, justAdded, knownCrews, contacts, photoLists, workStandards, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkToken, setLinkToken] = useState('')
@@ -667,6 +686,9 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [news, setNews] = useState<CrewNews | null>(null)
   const [payIncluded, setPayIncluded] = useState<boolean | null>(null)
+  const [saves, setSaves] = useState(0)
+  const item = useRef<HTMLLIElement>(null)
+  const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
   const unseen = unseenChangeText(assignment, readiness?.gaps.some((gap) => gap.kind === 'drawing_update'))
   const missing = unseen ? withoutDrawingUpdates(readiness) : readiness
@@ -687,6 +709,11 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
       訊息附上議定工錢
     </label>
   ) : undefined
+
+  function startEditing() {
+    setSaves(0)
+    setEditing(true)
+  }
 
   function stopSharing() {
     setLinkToken('')
@@ -714,12 +741,22 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
     })
   }
 
+  const fold = crewFold(assignment, crews, today, unseen, missing)
+  const [startsOpen] = useState(fold === null || justAdded)
+  const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
+  const folded = fold !== null && !open
+
+  useEffect(() => {
+    const target = savedLine.current ?? item.current
+    return saves > 0 && target ? revealWhenSettled(target) : undefined
+  }, [saves, assignment.startsOn, assignment.endsOn])
+
   if (editing) {
     return (
       <li className="group__item">
         <AssignmentForm
           calendar={calendar}
-          crews={crews}
+          crews={knownCrews}
           contacts={contacts}
           photoLists={photoLists}
           workStandards={workStandards}
@@ -732,6 +769,8 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
             const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
               setEditing(false)
+              keepOpen()
+              setSaves((count) => count + 1)
               const changed = newsAfterSaving(assignment, result.value)
               setNews(changed)
               if (changed || (result.value && (!result.value.shareToken || !sameDates(assignment, result.value)))) {
@@ -746,15 +785,44 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
     )
   }
 
+  const heading = (
+    <>
+      <span className="group__title">
+        {assignment.trade}
+        {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
+      </span>
+      <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
+    </>
+  )
+  const foldRow = fold && (
+    <button type="button" className="crew-fold" aria-expanded={open} onClick={toggle}>
+      <span className="crew-fold__main">
+        {heading}
+        {folded && fold.note && <span className={`crew-fold__note${fold.kind === 'done' ? ' crew-fold__note--done' : ''}`}>{fold.note}</span>}
+      </span>
+      <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+    </button>
+  )
+  const itemClass = `group__item${past ? ' schedule-item--past' : ''}${fold ? ' crew-card--foldable' : ''}`
+
+  if (folded) {
+    return (
+      <li id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass}>
+        {foldRow}
+      </li>
+    )
+  }
+
+  const saved = saves > 0 && (
+    <p ref={news ? savedLine : undefined} className="crew-card__saved" role="status">
+      ✓ 已儲存
+    </p>
+  )
+
   return (
-    <li id={scheduleAnchor(assignment.id)} tabIndex={-1} className={`group__item${past ? ' schedule-item--past' : ''}`}>
-      <div className="row">
-        <span className="group__title">
-          {assignment.trade}
-          {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
-        </span>
-        <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
-      </div>
+    <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass}>
+      {foldRow ?? <div className="row">{heading}</div>}
+      {!news && saved}
       {missing && (
         <CrewReadinessGaps
           caseData={caseData}
@@ -813,7 +881,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
           text="更多"
           label={`更多：${assignment.trade} ${who}`}
           actions={[
-            { label: '改期、編輯', onSelect: () => setEditing(true) },
+            { label: '改期、編輯', onSelect: startEditing },
             ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
             { label: '刪除', danger: true, onSelect: () => setDeleting(true) },
           ]}
@@ -841,6 +909,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
           message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
         />
       )}
+      {news && saved}
       {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onClose={stopSharing} />}
       {linkToken && !reply && (
         <ShareActions

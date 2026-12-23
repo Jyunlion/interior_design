@@ -99,7 +99,7 @@ describe('WaitingOnClient', () => {
     expect(screen.getByRole('heading', { name: '等業主處理 1' })).toBeInTheDocument()
   })
 
-  it('lists what the client still has to do, overdue first, linking to designer screens', async () => {
+  it('shows the three most urgent things the client has to do, the rest in place, linking to designer screens', async () => {
     const fetchMock = stubTodos([
       { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q', targetId: 11, since: '2026-12-08T02:00:00Z', waitingDays: 3 },
       {
@@ -116,25 +116,26 @@ describe('WaitingOnClient', () => {
 
     const section = await screen.findByRole('region', { name: /等業主處理/ })
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/cases/7/client-todos')
-    const links = within(section)
-      .getAllByRole('link')
-      .filter((link) => link.textContent !== 'LINE 提醒業主')
+    const listedLinks = () => within(section).getAllByRole('link').filter((link) => link.textContent !== 'LINE 提醒業主')
+    expect(listedLinks().map((link) => link.getAttribute('href'))).toEqual(['/change-orders/21', '/cases/7?tab=payments', '/cases/7?tab=meetings'])
+    fireEvent.click(within(section).getByRole('button', { name: /^還有 4 件/ }))
+    const links = listedLinks()
     expect(within(section).getAllByRole('link', { name: 'LINE 提醒業主' })).toHaveLength(2)
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/change-orders/21',
-      '/quotes/11?case=7',
       '/cases/7?tab=payments',
-      '/cases/7?tab=selections',
       '/cases/7?tab=meetings',
-      '/cases/7?tab=punch',
+      '/quotes/11?case=7',
       '/cases/7/settlement',
+      '/cases/7?tab=selections',
+      '/cases/7?tab=punch',
     ])
     expect(within(links[0]).getByText('回覆期限 12/4（五）・已逾期').className).toBe('text-danger')
     expect(within(links[0]).getByText('已等 10 天・業主 12/2 14:30 看過')).toBeTruthy()
-    expect(within(links[1]).getByText('已等 3 天・業主還沒開連結').className).toBe('text-warning')
-    expect(within(links[2]).getByText('今天請款・業主還沒開連結')).toBeTruthy()
-    expect(within(links[3]).getByText('2 項待選')).toBeTruthy()
-    expect(within(links[6]).getByText('確認結算單')).toBeTruthy()
+    expect(within(links[3]).getByText('已等 3 天・業主還沒開連結').className).toBe('text-warning')
+    expect(within(links[1]).getByText('今天請款・業主還沒開連結')).toBeTruthy()
+    expect(within(links[5]).getByText('2 項待選')).toBeTruthy()
+    expect(within(links[4]).getByText('確認結算單')).toBeTruthy()
     expect(within(section).getByText('7')).toBeTruthy()
   })
 

@@ -136,7 +136,7 @@ describe('SearchPage', () => {
     expect(Array.from(quoteLink.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['滲水'])
     const selections = screen.getByRole('region', { name: '選材' })
     const selectionLink = within(selections).getByRole('link')
-    expect(selectionLink).toHaveAttribute('href', '/cases/2?tab=selections')
+    expect(selectionLink).toHaveAttribute('href', '/cases/2?tab=selections#selection-40')
     expect(within(selectionLink).getByText(/待確認/)).toBeInTheDocument()
   })
 

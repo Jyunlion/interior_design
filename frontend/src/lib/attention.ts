@@ -1,7 +1,5 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
 import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
-import { crewRequestsAnchor } from './crewRequests.ts'
-import { crewClaimsAnchor } from './crewClaims.ts'
 import { formatDay } from './schedule.ts'
 
 export const followUpDays = 3
@@ -24,11 +22,7 @@ export function expiryLabel(document: string, daysLeft: number): string {
 
 export const waitingClientAnchor = 'waiting-client'
 
-const cardAnchors = [waitingClientAnchor, crewRequestsAnchor, crewClaimsAnchor] as const
-
-type CaseAnchor = (typeof cardAnchors)[number]
-
-type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | CaseAnchor
+type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | 'top'
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues || s.crewChangeDrafts?.length || s.crewResultsToTell?.length) },
@@ -36,15 +30,15 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
   { tab: 'quotes', when: (s) => Boolean(s.outdatedCreditQuotes?.length) },
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
-  { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
+  { tab: 'top', when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues) },
   { tab: 'schedule', when: (s) => Boolean(s.unseenCrewChanges?.length) },
   { tab: 'documents', when: (s) => Boolean(s.unseenDrawings?.length) },
-  { tab: crewRequestsAnchor, when: (s) => Boolean(s.openCrewRequests) },
+  { tab: 'top', when: (s) => Boolean(s.openCrewRequests) },
   { tab: 'selections', when: (s) => Boolean(s.clientItemsDue || s.selectionsToRedo || s.selectionsToPrice) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },
-  { tab: crewClaimsAnchor, when: (s) => Boolean(s.pendingCrewClaims) },
+  { tab: 'top', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
   { tab: 'proposals', when: (s) => Boolean(s.needsToReview || s.outletsToReview) },
@@ -61,10 +55,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
 
 export function caseCardPath(c: Case): string {
   const destination = cardDestinations.find((d) => d.when(c.summary))
-  if (cardAnchors.some((anchor) => anchor === destination?.tab)) {
-    return `/cases/${c.id}#${destination?.tab}`
-  }
-  return destination ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
+  return destination && destination.tab !== 'top' ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
 }
 
 export function matchesQuery(c: Case, query: string): boolean {

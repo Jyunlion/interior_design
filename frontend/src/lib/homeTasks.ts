@@ -3,10 +3,10 @@ import { clientTodosWaiting } from './attention.ts'
 import { homeReadiness } from './crewReadiness.ts'
 import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
-import { addDays } from './schedule.ts'
+import { compareRank, urgencyOf } from './taskRank.ts'
 import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
 
-export type HomePlace = 'now' | 'client' | 'reply' | 'prepare' | 'other'
+export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
 
 type LaterPlace = Exclude<HomePlace, 'now'>
 
@@ -34,15 +34,15 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewReadiness: 'prepare',
   drawingUpdates: 'prepare',
   selectionsToOrder: 'prepare',
-  selectionsToRedo: 'prepare',
-  selectionsToPrice: 'prepare',
-  changeDrafts: 'prepare',
-  changeTotal: 'prepare',
-  quoteCredit: 'prepare',
-  unsentShares: 'prepare',
   materialOrders: 'prepare',
-  designSteps: 'prepare',
   crewReports: 'prepare',
+  selectionsToRedo: 'send',
+  selectionsToPrice: 'send',
+  changeDrafts: 'send',
+  changeTotal: 'send',
+  quoteCredit: 'send',
+  unsentShares: 'send',
+  designSteps: 'send',
   unpaidLabor: 'other',
   overpayments: 'other',
   leads: 'other',
@@ -63,11 +63,12 @@ export const otherGroup: HomeGroup = { place: 'other', title: '其他提醒', co
 const laterPlaces: { place: LaterPlace; title: string }[] = [
   { place: 'client', title: '等業主回覆' },
   { place: 'reply', title: '等你回覆' },
-  { place: 'prepare', title: '選材、變更單與進場' },
+  { place: 'send', title: '要傳給業主' },
+  { place: 'prepare', title: '進場前要備好' },
   otherGroup,
 ]
 
-export type HomeItem = { key: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string }
+export type HomeItem = { key: string; caseId?: number; title: string; detail: string; to: string; count: number; dueOn?: string; onSite?: boolean }
 
 export type HomeTask = { task: TodayTask; group: TaskGroup; place: HomePlace; unit: '案' | '筆' | '項'; items: HomeItem[] }
 
@@ -100,6 +101,19 @@ function dueDay(group: TaskGroup, { summary, finishOn, warranty }: Case, today: 
   }
 }
 
+function crewOnSite(group: TaskGroup, { summary }: Case, today: string): boolean {
+  switch (group) {
+    case 'crewReadiness':
+      return homeReadiness(summary, today).some(({ startsOn }) => startsOn <= today)
+    case 'drawingUpdates':
+      return unseenByCrews(summary).some(({ startsOn }) => startsOn <= today)
+    case 'selectionsToOrder':
+      return (summary.selectionsToOrder ?? []).some(({ crewStartsOn }) => crewStartsOn <= today)
+    default:
+      return false
+  }
+}
+
 function caseCount(group: TaskGroup, { summary }: Case, today: string): number {
   switch (group) {
     case 'billing':
@@ -115,17 +129,13 @@ function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem
   return { title: task.label, detail: task.detail, to: task.to ?? '/', count: 1, ...extra }
 }
 
-function soonestFirst(a: HomeItem, b: HomeItem): number {
-  return (a.dueOn || '9999').localeCompare(b.dueOn || '9999')
-}
-
 function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, TodayTask[]>, today: string): HomeTask {
   const group = taskGroup(task.key)
   const { payables = [], overpayments = [], notices = [], todos = [] } = sources
   const listed = (unit: HomeTask['unit'], items: HomeItem[]): HomeTask => {
-    const sorted = [...items].sort(soonestFirst)
-    const due = sorted[0]?.dueOn
-    const place = due && due <= addDays(today, 1) ? 'now' : taskPlaces[group]
+    const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
+    const urgency = urgencyOf({ ...sorted[0], group }, today)
+    const place = urgency === 'site' || urgency === 'soon' ? 'now' : taskPlaces[group]
     return { task, group, place, unit, items: sorted }
   }
   switch (group) {
@@ -145,7 +155,7 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
         own.filter(({ key }) => key === task.key).map((single) => {
           const title = group === 'remind' ? focusReason(c, 'remind', today) : single.label
           const detail = group === 'remind' ? c.name : single.detail
-          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today) })
+          return itemOf(single, { key: `${group}-${c.id}`, caseId: c.id, title, detail, count: caseCount(group, c, today), dueOn: dueDay(group, c, today), onSite: crewOnSite(group, c, today) })
         }),
       ))
   }
@@ -154,7 +164,9 @@ function homeTask(task: TodayTask, sources: HomeSources, tasksOfCase: Map<Case, 
 export function homeTasks(sources: HomeSources, today: string): HomeTask[] {
   const { cases, payables = [], notices = [], overpayments = [], leads = [], todos = [] } = sources
   const tasksOfCase = new Map(cases.map((c) => [c, todayTasks([c], [], today, notices)]))
-  return todayTasks(cases, payables, today, notices, overpayments, leads, todos).map((task) => homeTask(task, sources, tasksOfCase, today))
+  return todayTasks(cases, payables, today, notices, overpayments, leads, todos)
+    .map((task) => homeTask(task, sources, tasksOfCase, today))
+    .sort((a, b) => compareRank({ ...a.items[0], group: a.group }, { ...b.items[0], group: b.group }, today))
 }
 
 export function urgentTasks(tasks: HomeTask[]): HomeTask[] {

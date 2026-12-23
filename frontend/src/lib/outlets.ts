@@ -1,4 +1,5 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
+import { siteViews, type SiteView } from './caseTabs.ts'
 import { foldText, listChanges, listPath, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 
@@ -81,14 +82,14 @@ export function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): s
   return [...totals].map(([kind, quantity]) => `${kind} ${quantity}`).join('、')
 }
 
-export type OutletsEntry = 'proposals' | 'schedule' | 'documents'
+export type OutletsEntry = 'proposals' | SiteView
 
 export function outletsPath(caseId: number, from: OutletsEntry = 'proposals'): string {
   return `${listPath('outlets', caseId)}${from === 'proposals' ? '' : `?from=${from}`}`
 }
 
 export function outletsEntry(from: string | null): OutletsEntry {
-  return from === 'schedule' || from === 'documents' ? from : 'proposals'
+  return siteViews.find(({ key }) => key === from)?.key ?? 'proposals'
 }
 
 export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {

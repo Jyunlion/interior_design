@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
+import { crewFold } from './crewFold.ts'
+import { withoutRepeatedIssues } from './crewReadiness.ts'
+
+const today = '2026-12-22'
+const base = { id: 1, trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-10', endsOn: '2026-12-15', doneAt: null, unfinished: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: null, claimedPay: 0 } as unknown as CaseCrewAssignment
+const done = { ...base, doneAt: '2026-12-15T08:00:00Z', doneConfirmedAt: '2026-12-16T08:00:00Z' }
+const later = { ...base, startsOn: '2026-12-30', endsOn: '2027-01-03' }
+const gaps = (count: number) => ({ assignmentId: 1, trade: '木作', startsOn: '2026-12-30', gaps: Array.from({ length: count }, (_, id) => ({ kind: 'drawing', id })) }) as unknown as CrewReadiness
+
+const list = (length: number) => Array.from({ length }, (_, index) => ({ ...base, id: index + 100 }))
+
+describe('crewFold', () => {
+  it('folds a crew whose work is confirmed, saying when pay is still open', () => {
+    expect(crewFold(done, list(1), today, '')).toEqual({ kind: 'done', note: '✓ 已確認完工' })
+    expect(crewFold({ ...done, agreedPay: 60000, claimedPay: 20000 }, list(1), today, '')?.note).toBe('✓ 已確認完工・工錢還沒記完')
+  })
+
+  it.each([
+    ['done but not confirmed yet', { doneConfirmedAt: null }],
+    ['asked to redo something', { doneConfirmedAt: null, rework: { requestedAt: '2026-12-16T08:00:00Z', doneAt: null } }],
+    ['with work left over', { unfinished: [{ key: 'a', name: '踢腳板', changeOrderNumber: 0 }] }],
+    ['with photos missing', { photoItems: [{ id: 1, name: '管線', photoIds: [], waived: false }] }],
+    ['whose content changed after it was done', { doneChange: {} }],
+  ])('keeps a crew open that is %s', (_, extra) => {
+    expect(crewFold({ ...done, ...extra } as unknown as CaseCrewAssignment, list(9), today, '')).toBeNull()
+  })
+
+  it('keeps only the last finished crew open until the trade after it has started', () => {
+    const nextTrade = { assignmentId: 9, startsOn: '2026-12-24' }
+    const first = { ...done, id: 1, nextTrade } as unknown as CaseCrewAssignment
+    const last = { ...done, id: 2, endsOn: '2026-12-18', nextTrade } as unknown as CaseCrewAssignment
+    expect(crewFold(first, [first, last], today, '')?.kind).toBe('done')
+    expect(crewFold(last, [first, last], today, '')).toBeNull()
+    const started = { ...last, nextTrade: { ...nextTrade, startsOn: '2026-12-21' } } as unknown as CaseCrewAssignment
+    expect(crewFold(started, [started], today, '')?.kind).toBe('done')
+  })
+
+  it('folds crews coming after a week once the list is long, saying what they still wait for', () => {
+    expect(crewFold(later, list(4), today, '改了日期，師傅還沒看過', gaps(3))).toEqual({ kind: 'later', note: '還缺 3 項・改過的內容師傅還沒看過' })
+    expect(crewFold({ ...later, confirmedAt: '2026-12-20T08:00:00Z' }, list(4), today, '')).toEqual({ kind: 'later', note: '師傅已確認進場' })
+    expect(crewFold(later, list(3), today, '')).toBeNull()
+    expect(crewFold({ ...later, startsOn: '2026-12-29' }, list(9), today, '')).toBeNull()
+    expect(crewFold({ ...later, reschedule: { startsOn: '2027-01-05' } } as unknown as CaseCrewAssignment, list(9), today, '')).toBeNull()
+  })
+
+  it('keeps today’s crew and one that is late open', () => {
+    expect(crewFold({ ...base, startsOn: today, endsOn: today }, list(9), today, '')).toBeNull()
+    expect(crewFold(base, list(9), today, '')).toBeNull()
+  })
+})
+
+describe('withoutRepeatedIssues', () => {
+  it('names each site issue once, at the first crew it holds up, and drops a crew with nothing else missing', () => {
+    const issue = (id: number) => ({ kind: 'issue' as const, id, names: ['漏水'] })
+    const crew = (assignmentId: number, startsOn: string, list: CrewReadiness['gaps']) => ({ assignmentId, trade: '', startsOn, gaps: list }) as CrewReadiness
+    const told = withoutRepeatedIssues([
+      crew(3, '2027-01-09', [issue(1), issue(2), { kind: 'crew' }]),
+      crew(2, '2027-01-05', [issue(1)]),
+      crew(4, '2027-01-12', [issue(1)]),
+    ])
+    expect(told.map(({ assignmentId, gaps: left }) => [assignmentId, left.map(({ kind, id }) => id ?? kind)])).toEqual([[2, [1]], [3, [2, 'crew']]])
+  })
+})

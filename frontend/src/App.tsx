@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import RequireLogin from './components/RequireLogin.tsx'
 import SiteBanner from './components/SiteBanner.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
+import ScrollToTop from './components/ScrollToTop.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
@@ -59,6 +60,7 @@ function preloadDesignerPages() {
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="top-banners">
         <SiteBanner />
         <OfflineBanner />

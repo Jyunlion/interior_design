@@ -41,10 +41,9 @@ function billedAlert(billed: CaseClientTodo[]): CaseAlert[] {
       amount: sum(main),
       note: billedNote(main, later),
       opens: { tab: 'payments' },
-      like: 'billing',
+      like: overdue.length > 0 ? 'overduePayments' : 'remind',
       dueOn: earliest(main),
       overdue: overdue.length > 0,
-      money: true,
     },
   ]
 }
@@ -113,12 +112,13 @@ export function dueTodoAlerts(todos: Todo[], today: string): CaseAlert[] {
       key: `todo-${todo.id}`,
       title: `待辦：${todo.title}`,
       opens: { section: caseTodosAnchor } as const,
+      like: 'todos' as const,
       dueOn: todo.dueOn,
       line: { kind: 'todo', all: '待辦', name: `待辦：${todo.title.trim()}`, short: todo.title.trim(), detail: '' },
     }))
 }
 
-export function crewRequestAlerts(requests: CrewRequest[], today: string): CaseAlert[] {
+export function crewRequestAlerts(requests: CrewRequest[]): CaseAlert[] {
   return requests
     .filter((request) => request.status === 'open')
     .map((request) => ({
@@ -126,21 +126,20 @@ export function crewRequestAlerts(requests: CrewRequest[], today: string): CaseA
       title: requestSummary(request),
       note: `師傅要的東西・${request.trade} ${request.requester}`,
       opens: { section: crewRequestsAnchor } as const,
-      like: 'crewReadiness' as const,
+      like: 'crewRequests' as const,
       dueOn: request.neededOn || undefined,
-      onSite: Boolean(request.neededOn) && request.neededOn <= addDays(today, 1),
       line: { kind: 'crew-request', all: '師傅要的東西', name: `師傅要的：${request.item.trim()}`, short: request.item.trim(), detail: `${request.trade} ${request.requester}` },
     }))
 }
 
 export function crewClaimAlerts(waiting: CrewClaim[]): CaseAlert[] {
   return waiting.length > 0
-    ? [{ key: 'crewClaims', title: `師傅請款 ${waiting.length} 筆`, amount: sum(waiting), opens: { section: crewClaimsAnchor }, like: 'crewClaims', timing: '待核對', money: true }]
+    ? [{ key: 'crewClaims', title: `師傅請款 ${waiting.length} 筆`, amount: sum(waiting), opens: { section: crewClaimsAnchor }, like: 'crewClaims', timing: '待核對' }]
     : []
 }
 
 export function settlementAlerts(caseId: number, needed: boolean): CaseAlert[] {
-  return needed ? [{ key: 'settlement', title: '驗收已簽，可以產生結算單了', opens: { to: `/cases/${caseId}/settlement` }, like: 'billing', money: true }] : []
+  return needed ? [{ key: 'settlement', title: '驗收已簽，可以產生結算單了', opens: { to: `/cases/${caseId}/settlement` }, like: 'billing' }] : []
 }
 
 export type ReportedAlerts = Partial<Record<CaseAlertSource, CaseAlert[]>>

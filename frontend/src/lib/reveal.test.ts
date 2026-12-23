@@ -113,6 +113,13 @@ describe('revealWhenSettled', () => {
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start', behavior: 'auto' })
   })
 
+  it('follows only the last thing revealed', () => {
+    const { element, disconnect } = setup()
+    revealWhenSettled(element)
+    revealWhenSettled(document.createElement('section'))
+    expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+
   it('stops following once the user touches the page or the time runs out', () => {
     vi.useFakeTimers()
     const touched = setup()
