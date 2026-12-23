@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudioPage from './StudioPage.tsx'
@@ -58,7 +58,7 @@ describe('StudioPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
 
     const bar = screen.getByRole('contentinfo')
-    expect(await within(bar).findByRole('status')).toHaveTextContent('已儲存')
+    await waitFor(() => expect(within(bar).getByRole('status')).toHaveTextContent('已儲存'))
     expect(saved).toHaveLength(1)
 
     fireEvent.change(screen.getByLabelText('工作室名稱'), { target: { value: '木與光設計' } })
@@ -216,7 +216,7 @@ describe('StudioPage', () => {
     expect(screen.getByRole('button', { name: '登出所有裝置' })).toBeInTheDocument()
 
     await act(async () => answerStudio?.())
-    expect(screen.getByLabelText('工作室名稱')).toHaveValue('木與光')
+    expect(await screen.findByLabelText('工作室名稱')).toHaveValue('木與光')
     expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
   })
 

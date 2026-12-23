@@ -1,7 +1,7 @@
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openHome } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { apiCall, failedApiCalls, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -34,7 +34,7 @@ for (const viewport of [
       await expect(page.getByRole('button', { name: '先傳給業主' })).toBeDisabled()
       await expect(page.getByRole('button', { name: '整理成會議紀錄' })).toBeInViewport({ ratio: 1 })
       await expect(page.getByText('明天')).toContainText('14:00・選材')
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      await expectNoSidewaysScroll(page)
     })
 
     await test.step('she picks a group and two topics, adds her own line and moves it first', async () => {
@@ -64,12 +64,11 @@ for (const viewport of [
     await test.step('the LINE text leaves out what only she wrote', async () => {
       await page.getByRole('button', { name: '先傳給業主' }).click()
       const line = page.getByRole('link', { name: '傳到 LINE' })
-      const text = async () => decodeURIComponent((await line.getAttribute('href')) ?? '')
-      expect(await text()).toContain('1. 開關插座表')
-      expect(await text()).not.toContain('追加預算')
-      expect(await text()).not.toContain('需求清單')
+      await expectLinkText(line, '1. 開關插座表')
+      expect(await linkText(line)).not.toContain('追加預算')
+      expect(await linkText(line)).not.toContain('需求清單')
       await page.getByRole('button', { name: '主臥 更衣室', exact: true }).click()
-      await expect.poll(text).toContain('主臥 更衣室')
+      await expectLinkText(line, '主臥 更衣室')
       await page.getByRole('button', { name: '關閉' }).click()
     })
 

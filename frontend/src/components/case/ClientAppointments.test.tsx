@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment, Case } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { settleEffects } from '../../test/settle.ts'
 import ClientAppointments from './ClientAppointments.tsx'
 
 const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
@@ -76,6 +77,30 @@ describe('ClientAppointments', () => {
 
     fireEvent.click(within(section).getByRole('button', { name: '顯示已過的行程（1）' }))
     expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
+  })
+
+  it('keeps a visit just added when the first list answers after the reload', async () => {
+    const added = { id: 9, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(todayInTaipei(), 1), startsAt: '', title: '選材', place: '', note: '', agreed: true, reply: null }
+    const lists: ((appointments: Appointment[]) => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? Promise.resolve(jsonResponse(added, 201))
+          : new Promise<Response>((resolve) => lists.push((appointments) => resolve(jsonResponse({ appointments, progressToken: '' })))),
+      ),
+    )
+    render(<ClientAppointments caseData={caseData} />)
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
+    fireEvent.click(screen.getByRole('button', { name: '選材' }))
+    fireEvent.click(screen.getByRole('button', { name: '明天' }))
+    fireEvent.click(screen.getByRole('button', { name: '加入行程' }))
+    await waitFor(() => expect(lists).toHaveLength(2))
+    lists[1]([added])
+    expect(await screen.findByText('已約好')).toBeInTheDocument()
+    lists[0]([])
+    await settleEffects()
+    expect(screen.getByText('已約好')).toBeInTheDocument()
   })
 
   it('records an appointment already agreed with the client without asking for a reply', async () => {

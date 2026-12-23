@@ -344,7 +344,7 @@ describe('CaseFormPage', () => {
     expect(screen.queryByLabelText('地址')).not.toBeInTheDocument()
 
     await act(async () => pending.get('/api/cases/3/warranty-items')?.([]))
-    expect(screen.getByLabelText('地址')).toHaveValue('台北市信義路 1 號')
+    expect(await screen.findByLabelText('地址')).toHaveValue('台北市信義路 1 號')
     expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
   })
 

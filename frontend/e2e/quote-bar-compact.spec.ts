@@ -17,12 +17,12 @@ test('the draft quote bar stays slim and a split can be chosen before every quan
   await page.getByLabel('數量', { exact: true }).fill('')
   await page.getByRole('button', { name: '完成這一項' }).click()
   await expect(bar.getByRole('button', { name: /還有 1 項未填數量/ })).toBeVisible()
-  expect(await barHeight()).toBeLessThanOrEqual(844 * 0.16)
+  await expect.poll(barHeight).toBeLessThanOrEqual(844 * 0.16)
 
   await page.getByRole('button', { name: '3 期 30/40/30' }).click()
   await expect(page.getByText('第 2 期 木作進場')).toBeInViewport()
   await expect(bar.getByText(/^已排好付款分期（3 期 30\/40\/30）。還有 1 項沒填數量，報價還沒儲存/)).toBeVisible()
-  expect(await barHeight()).toBeLessThanOrEqual(844 * 0.16)
+  await expect.poll(barHeight).toBeLessThanOrEqual(844 * 0.16)
 
   await bar.getByRole('button', { name: /^尚未儲存/ }).click()
   await expect(bar.getByText(/有變更尚未儲存（已自動暫存在這支手機/)).toBeVisible()

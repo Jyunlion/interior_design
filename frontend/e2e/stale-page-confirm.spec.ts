@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 type Link = { token: string }
@@ -15,7 +15,7 @@ test('nobody agrees to content that changed after their page was opened', async 
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.setViewportSize({ width: 360, height: 640 })
   const notice = clientPage.getByRole('alert').filter({ hasText: changedNotice })
-  const fitsScreen = async () => expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  const fitsScreen = () => expectNoSidewaysScroll(clientPage)
 
   await test.step('the client signs the handover list only after seeing the new note', async () => {
     const key = { name: '大門鑰匙', quantity: 3, photoId: null }

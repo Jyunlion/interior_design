@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; status: string }[]; designFees: { name: string; status: string }[] }
 
@@ -40,7 +40,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.goto(`/cases/${caseId}`)
       await page.getByRole('region', { name: '這個案件要處理的事' }).getByRole('link', { name: /^可以請款 1 期/ }).click()
       await expect(page.getByText(/^可以請款：設計費（簽約）/)).toBeInViewport()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await expectNoSidewaysScroll(page)
     })
 
     await test.step('a period without a billing time asks first and can be left alone', async () => {
@@ -53,7 +53,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
     await test.step('the bottom button requests the design fee, then offers no later period', async () => {
       await primary.click()
       await skipStudioGateIfShown(page, page.getByRole('link', { name: '傳到 LINE：設計費（簽約） NT$ 50,000' }))
-      expect(await requested()).toEqual(['requested', 'pending', 'paid', 'pending', 'pending'])
+      await expect.poll(requested).toEqual(['requested', 'pending', 'paid', 'pending', 'pending'])
       await page.reload()
       await expect(page.getByRole('button', { name: '請款這期：工程款（油漆完工）' })).toBeVisible()
       await expect(page.getByRole('button', { name: /^(請款|下一期)：/ })).toHaveCount(0)

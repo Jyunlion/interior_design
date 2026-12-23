@@ -36,7 +36,7 @@ describe('SchedulePage', () => {
     expect(await screen.findByRole('heading', { name: '今天 12/10（四） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '明天 12/11（五） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '12/15（二） 1 組' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
     expect(screen.getByText('業主到場：選材')).toBeInTheDocument()
     expect(screen.getByText('陳宅・12/12（六） 10:00・建材行')).toBeInTheDocument()
     expect(urls[0]).toContain('from=2026-12-10&to=2026-12-23')

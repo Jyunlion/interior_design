@@ -1,4 +1,4 @@
-import { fireEvent, render as renderPlain, screen, within } from '@testing-library/react'
+import { fireEvent, render as renderPlain, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
@@ -217,7 +217,7 @@ describe('PaymentsTab milestone editor', () => {
     expect(screen.queryByText(/期別名稱可以在下面/)).toBeNull()
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/cases/4/quotes', expect.anything()))
     fireEvent.click(screen.getByRole('button', { name: '3 期 30/40/30' }))
-    expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('水電進場')
+    await waitFor(() => expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('水電進場'))
     expect(screen.getByRole('button', { name: '3 期 30/40/30' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」；期別名稱可以在下面「期別名稱」直接改，按「儲存節點」才生效。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 
@@ -28,7 +28,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await expect(sent).toContainText(/按錯了？\d+\/\d+ \d\d:\d\d 前可以收回。/)
     await sent.getByRole('button', { name: '看可以收回的項目' }).click()
     await expect(takeBackCounter).toBeInViewport()
-    expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    await expectNoSidewaysScroll(clientPage)
   })
 
   await test.step('an unsent draft does not stop the client, and the designer sees the line leave', async () => {

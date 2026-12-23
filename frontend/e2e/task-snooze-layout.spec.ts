@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHome } from './designer.ts'
-import { uniqueSuffix } from './journey.ts'
+import { expectNoSidewaysScroll, uniqueSuffix } from './journey.ts'
 
 test('snooze options sit on their own line and keep the row title wide at 360', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
@@ -28,7 +28,7 @@ test('snooze options sit on their own line and keep the row title wide at 360', 
   expect(after?.width).toBeGreaterThanOrEqual((before?.width ?? 0) - 1)
   const optionsBox = await row.getByRole('group', { name: '延後到' }).boundingBox()
   expect(optionsBox?.y).toBeGreaterThanOrEqual((after?.y ?? 0) + (after?.height ?? 0) - 1)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoSidewaysScroll(page)
   await row.screenshot({ path: '/tmp/snooze-360-open.png' })
   await row.getByRole('button', { name: /^明天 .*再提醒/ }).click()
   await page.getByRole('button', { name: /已延後 1 項/ }).click()

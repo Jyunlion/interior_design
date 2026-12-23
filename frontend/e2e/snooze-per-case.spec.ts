@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHome } from './designer.ts'
-import { apiCall, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, uniqueSuffix } from './journey.ts'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
   test(`postponing one case leaves the others on the row at ${viewport.width}`, async ({ page }) => {
@@ -36,7 +36,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
     await today.getByRole('button', { name: /^稍後再提醒：可以請款/ }).click()
     await expect(today.getByRole('group', { name: '2 案都延後' })).toBeVisible()
     await today.screenshot({ path: `/tmp/wt84/snooze-row-${viewport.width}.png` })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expectNoSidewaysScroll(page)
     await today.getByRole('group', { name: '只延後這一案' }).getByRole('button', { name: /^明天/ }).click()
     await expect(rows).toHaveCount(1)
     await expect(rows).not.toHaveText(leading)

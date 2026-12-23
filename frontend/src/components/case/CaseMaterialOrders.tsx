@@ -305,7 +305,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action()
-      setEditing(null)
+      setEditing((current) => (current === editing ? null : current))
       setError('')
       load()
       onChanged()

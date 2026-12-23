@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { apiCall, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test.use({ viewport: { width: 360, height: 640 } })
 
@@ -39,9 +39,8 @@ test('a case with many alerts keeps its tabs within about one screen, leads with
     await expect(alerts.getByRole('button', { name: /^還有 4 件/ })).toBeVisible()
     await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會', 'PVC 管（2 支）', '師傅請款 2 筆'])
     await page.waitForLoadState('networkidle')
-    const top = await page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)
-    expect(top).toBeLessThan(700)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+    await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)).toBeLessThan(700)
+    await expectNoSidewaysScroll(page)
   })
 
   await test.step('one tap shows the rest by date, and a row opens where it is handled', async () => {
