@@ -20,7 +20,7 @@ function WaitingLine({ caseId, kind, name, waiting }: WaitingProps) {
 
 function CrewDoneChangeNotice({ caseId, change }: { caseId: number; change: CrewDoneChange }) {
   return (
-    <div className="notice notice--warning stack" role="group" aria-label="完工後的修改">
+    <div className="notice notice--warning stack" role="group" aria-label="師傅還沒看到的修改">
       <strong>{doneChangeTitle(change)}</strong>
       <ListChanges changes={doneChangeLines(change)} />
       {change.outlets && <p>封牆前補做最省事，封起來就要敲牆。</p>}

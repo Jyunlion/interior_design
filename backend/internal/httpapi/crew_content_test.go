@@ -335,3 +335,17 @@ func TestAChangeTheCrewHadNotLoadedCountsAsAfterDone(t *testing.T) {
 		t.Fatalf("the crew reported done from an old page, but the designer is told %+v", change)
 	}
 }
+
+func TestChangeMadeBeforeTheReportButNotYetShownIsStillTold(t *testing.T) {
+	t.Parallel()
+	f := newCrewContentFixture(t)
+	f.open()
+	f.save(func(input *store.CrewAssignmentInput) { input.Note = "先配主臥" })
+	f.finish()
+	if change := f.row().DoneChange; change == nil || change.Note == nil || change.Note.After != "先配主臥" {
+		t.Fatalf("the crew reported before reading the note, but the designer is told %+v", change)
+	}
+	if update := f.open().ContentUpdate; update == nil || !update.AfterDone {
+		t.Fatalf("the crew is told %+v", update)
+	}
+}

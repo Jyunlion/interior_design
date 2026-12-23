@@ -129,11 +129,11 @@ export function changesBeyondNote(change: CrewContentChange, note: string): Chan
     .filter(({ lines }) => lines.length > 0)
 }
 
-const reworkIntro = '完工後有修改，麻煩回來補做：'
+const reworkIntro = '您回報完工時還沒看到這些修改，麻煩回來補做：'
 const reworkRest = '・其他修改請看連結'
 
 export function doneChangeTitle(change: CrewContentChange): string {
-  return `師傅回報完工後，又改了${changeSections(change).map(({ name }) => name).join('、')}`
+  return `師傅回報時還沒看到這次修改：${changeSections(change).map(({ name }) => name).join('、')}`
 }
 
 export function doneChangeLines(change: CrewContentChange): string[] {

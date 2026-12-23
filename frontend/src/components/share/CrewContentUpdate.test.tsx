@@ -38,7 +38,7 @@ describe('CrewContentUpdate', () => {
   it('tells a finished crew what came later, and keeps saying so after they read it', () => {
     const later = { outlets: update.outlets, seen: 'v3', afterDone: true }
     const { rerender } = render(<CrewContentUpdate token="tok" update={later} onUpdated={vi.fn()} />)
-    expect(screen.getByRole('region', { name: '您回報完工後，設計師又改了' })).toHaveTextContent('牆還沒封的話先不要封')
+    expect(screen.getByRole('region', { name: '您回報完工時還沒看到這次修改' })).toHaveTextContent('牆還沒封的話先不要封')
     expect(screen.getByRole('button', { name: '知道改了哪裡' })).toBeInTheDocument()
     rerender(<CrewContentUpdate token="tok" update={{ ...later, seen: '' }} onUpdated={vi.fn()} />)
     expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()

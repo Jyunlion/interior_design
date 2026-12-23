@@ -22,7 +22,7 @@ function ListCrewNews({ caseId, redo, crews, finished, news, busy, error, tell }
       ))}
       {finished.map((crew) => (
         <div key={crew.id} className="notice notice--warning crew-news__line">
-          <span className="crew-news__text">{crewLabel(crew)}已回報完工，做的時候還沒有這些修改。{redo}</span>
+          <span className="crew-news__text">{crewLabel(crew)}已回報完工，回報時還沒看到這些修改。{redo}</span>
           <Link className="button button--secondary button--small" to={`/cases/${caseId}?tab=schedule#${scheduleAnchor(crew.id)}`}>
             去排程請他補做
           </Link>
