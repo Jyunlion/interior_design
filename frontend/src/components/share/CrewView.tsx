@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
-import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted } from '../../lib/crewFocus.ts'
+import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewClaimable } from '../../lib/crewClaims.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
@@ -49,7 +49,7 @@ import '../../styles/crew-link.css'
 
 type CrewStage = 'pending' | 'confirmed' | 'done'
 
-type CrewBadge = CrewStage | 'rework' | 'accepted'
+type CrewBadge = CrewStage | 'late' | 'rework' | 'accepted'
 
 function crewStage(crew: ShareCrew): CrewStage {
   if (crew.doneAt) {
@@ -61,12 +61,16 @@ function crewStage(crew: ShareCrew): CrewStage {
 const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
   pending: { text: '請確認能否進場', badge: 'warning' },
   confirmed: { text: '已確認進場', badge: 'confirmed' },
+  late: { text: '日期過了，還沒回報完工', badge: 'warning' },
   done: { text: '已回報完工', badge: 'confirmed' },
   rework: { text: '請補做', badge: 'warning' },
   accepted: { text: '已確認完工', badge: 'confirmed' },
 }
 
-function crewBadge(crew: ShareCrew): CrewBadge {
+function crewBadge(crew: ShareCrew, today: string): CrewBadge {
+  if (pastLastDay(crew, today)) {
+    return 'late'
+  }
   const review = crewReviewState(crew)
   if (review === 'rework') {
     return 'rework'
@@ -75,7 +79,7 @@ function crewBadge(crew: ShareCrew): CrewBadge {
 }
 
 function CrewSummary({ crew, address, settled, navigates }: { crew: ShareCrew; address: string; settled: boolean; navigates: boolean }) {
-  const stage = stageLabels[crewBadge(crew)]
+  const stage = stageLabels[crewBadge(crew, todayInTaipei())]
   return (
     <section className={`crew-hero${settled ? ' crew-hero--settled' : ''}`} aria-label="進場資訊">
       <p className="crew-hero__trade">
@@ -86,7 +90,7 @@ function CrewSummary({ crew, address, settled, navigates }: { crew: ShareCrew; a
       <p className="crew-hero__dates">
         <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
       </p>
-      {crew.dateChange && <p className="crew-date-change">{crewDateChangeText(crew.dateChange, crew)}</p>}
+      {crew.dateChange && <p className="crew-date-change">{crewDateChangeText(crew.dateChange, crew, !pastLastDay(crew, todayInTaipei()))}</p>}
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       {navigates && <SiteMapLink address={address} tone="small" />}
     </section>
@@ -302,7 +306,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share" ref={result} tabIndex={-1}>
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone }).map((block) => (
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

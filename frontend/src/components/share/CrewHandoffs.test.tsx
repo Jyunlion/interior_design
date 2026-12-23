@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { handoffTitle } from '../../lib/crewHandoff.ts'
 import CrewHandoffs from './CrewHandoffs.tsx'
@@ -32,7 +32,13 @@ function Harness() {
 }
 
 describe('CrewHandoffs', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T02:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('titles each card with trade, crew name and finish day', () => {
     expect(handoffTitle({ trade: '水電', crewName: '阿水', doneOn: '2026-12-20' })).toBe('上一個工種留言：水電（阿水）・12/20')

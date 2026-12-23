@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type CrewRescheduleInput struct {
@@ -44,7 +42,8 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	if err != nil {
 		return input, fmt.Errorf("%w: proposed start date must be YYYY-MM-DD", ErrInvalid)
 	}
-	if input.StartsOn < s.Now().In(domain.Taipei).Format(time.DateOnly) {
+	today := s.taipeiToday()
+	if input.StartsOn < today && input.StartsOn != current.StartsOn {
 		return input, fmt.Errorf("%w: proposed start date is in the past", ErrInvalid)
 	}
 	if input.EndsOn == "" {
@@ -58,6 +57,9 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	}
 	if input.StartsOn == current.StartsOn && input.EndsOn == current.EndsOn {
 		return input, fmt.Errorf("%w: proposed dates are unchanged", ErrInvalid)
+	}
+	if input.EndsOn < today {
+		return input, fmt.Errorf("%w: proposed end date is in the past", ErrInvalid)
 	}
 	return input, nil
 }

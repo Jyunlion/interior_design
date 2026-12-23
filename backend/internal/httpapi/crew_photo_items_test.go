@@ -145,7 +145,6 @@ func TestCrewPhotographsConcealedWorkBeforeReportingDone(t *testing.T) {
 	if reported.DoneAt == nil || reported.PhotosMissingReason != "已經封起來了" || len(reported.PhotoItems) != 3 || len(reported.PhotoItems[0].PhotoIDs) != 1 || !reported.PhotoItems[2].Waived {
 		t.Fatalf("designer sees %+v", reported)
 	}
-	crew.do(http.MethodPost, fmt.Sprintf("%s/%d/remove", itemPath(token, pipes), photo), nil, http.StatusConflict, nil)
 	uploadedPhotoID(crew, itemPath(token, gauge))
 	crew.do(http.MethodPost, done, store.CrewDoneInput{Name: "阿明", PhotosMissingReason: "改天補"}, http.StatusOK, nil)
 	if again := tc.scheduled(caseID, assignment.ID); again.PhotosMissingReason != "" {

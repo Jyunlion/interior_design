@@ -958,6 +958,7 @@ export type ShareCrewPhotoItem = {
   id: number
   name: string
   photoIds: number[]
+  removableIds?: number[]
 }
 
 export type ShareCrewMaterial = {
@@ -2028,6 +2029,8 @@ export type CrewNeed = {
 
 export type CrewFinishedVisit = { id: number; trade: string; caseName: string; doneOn: string; crewToken: string; needs?: CrewNeed[] }
 
+export type CrewUnreportedVisit = { id: number; trade: string; caseName: string; startsOn: string; endsOn: string; rescheduling: boolean; crewToken: string }
+
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 
 export type CrewScheduleShare = {
@@ -2037,6 +2040,7 @@ export type CrewScheduleShare = {
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
+    unreported?: CrewUnreportedVisit[]
     finished?: CrewFinishedVisit[]
     insurance?: CrewInsuranceInput
   }

@@ -66,7 +66,14 @@ describe('CrewPhotoList', () => {
     expect(screen.getByText('還差 2 項')).toBeInTheDocument()
     takePhoto('給水管走向')
     expect(await screen.findByText('還差 1 項')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '移除給水管走向照片' }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除給水管走向照片' }))
+    expect(calls).toHaveLength(1)
+    const ask = screen.getByRole('alertdialog', { name: '刪除給水管走向照片' })
+    expect(ask).toHaveTextContent('這一項會變回「還沒拍」')
+    fireEvent.click(within(ask).getByRole('button', { name: '不刪除' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '刪除給水管走向照片' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByText('還差 2 項')).toBeInTheDocument()
     expect(calls.map((call) => call.url)).toEqual(['/api/share/abc/photo-items/5/photos', '/api/share/abc/photo-items/5/photos/80/remove'])
     takePhoto('給水管走向')
@@ -76,6 +83,17 @@ describe('CrewPhotoList', () => {
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     await screen.findByText(/已於 .* 回報完工/)
     expect(calls.at(-1)?.body).not.toHaveProperty('photosMissingReason')
+  })
+
+  it('lets the crew undo a photo from an earlier visit even after reporting done, but not one the designer relies on', async () => {
+    const calls = stubServer()
+    const photoItems = [{ id: 5, name: '給水管走向', photoIds: [71, 72], removableIds: [72] }]
+    render(<CrewView token="abc" crew={{ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', photoItems }} address="" onUpdated={() => {}} />)
+    expect(screen.queryByRole('button', { name: '刪除給水管走向第 1 張照片' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '刪除給水管走向第 2 張照片' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByText('✓ 已拍 1 張')).toBeInTheDocument()
+    expect(calls.map((call) => call.url)).toEqual(['/api/share/abc/photo-items/5/photos/72/remove'])
   })
 
   it('keeps a photo that is still uploading when the crew confirms the entry', async () => {
