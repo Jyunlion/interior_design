@@ -275,7 +275,7 @@ func (s *Store) RemoveCrewPhotoItemPhoto(ctx context.Context, id, photoID int64)
 		if err != nil {
 			return err
 		}
-		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ?`, photoID, id); err != nil {
+		if err := detachPhoto(ctx, tx, `crew_photo_item_id = NULL`, `id = ? AND crew_photo_item_id = ?`, photoID, id); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, item.caseID, s.timestamp())
@@ -286,10 +286,10 @@ func (s *Store) RemoveCrewPhotoItemPhoto(ctx context.Context, id, photoID int64)
 	return s.getCrewPhotoItem(ctx, id)
 }
 
-func detachItemPhoto(ctx context.Context, tx *Tx, where string, args ...any) error {
-	result, err := tx.ExecContext(ctx, `UPDATE photos SET crew_photo_item_id = NULL WHERE `+where, args...)
+func detachPhoto(ctx context.Context, tx *Tx, detach, where string, args ...any) error {
+	result, err := tx.ExecContext(ctx, `UPDATE photos SET `+detach+` WHERE `+where, args...)
 	if err != nil {
-		return fmt.Errorf("detach crew photo item photo: %w", err)
+		return fmt.Errorf("detach crew photo: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return ErrNotFound
@@ -354,11 +354,19 @@ func (s *Store) SaveCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssig
 
 const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL
 	AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE b.before_photo_id = photos.id OR b.after_photo_id = photos.id)
-	AND NOT EXISTS (SELECT 1 FROM crew_photo_items ci JOIN cases uc ON uc.id = ci.case_id LEFT JOIN crew_assignments ua ON ua.id = ci.crew_assignment_id
-		WHERE ci.id = photos.crew_photo_item_id AND (ua.done_confirmed_at >= photos.created_at OR uc.accepted_at >= photos.created_at))`
+	AND NOT EXISTS (SELECT 1 FROM cases uc WHERE uc.id = photos.case_id AND uc.accepted_at >= photos.created_at)
+	AND NOT EXISTS (SELECT 1 FROM crew_assignments ua WHERE ua.done_confirmed_at >= photos.created_at AND ua.id IN (photos.crew_assignment_id, photos.crew_handoff_assignment_id,
+		(SELECT ci.crew_assignment_id FROM crew_photo_items ci WHERE ci.id = photos.crew_photo_item_id)))`
+
+func (a *CrewAssignment) DonePhotoIDs() []int64 {
+	if a.Handoff == nil {
+		return slices.Clone(a.PhotoIDs)
+	}
+	return slices.Concat(a.PhotoIDs, a.Handoff.PhotoIDs)
+}
 
 func (s *Store) PhotosTheCrewCanUndo(ctx context.Context, assignment CrewAssignment) ([]int64, error) {
-	taken := []int64{}
+	taken := assignment.DonePhotoIDs()
 	for _, item := range assignment.PhotoItems {
 		taken = append(taken, item.PhotoIDs...)
 	}
@@ -378,13 +386,13 @@ func (s *Store) PhotosTheCrewCanUndo(ctx context.Context, assignment CrewAssignm
 	return undoable, err
 }
 
-func whyPhotoStays(ctx context.Context, tx *Tx, photoID, itemID int64, refusal error) error {
+func whyPhotoStays(ctx context.Context, tx *Tx, refusal error, where string, args ...any) error {
 	if !errors.Is(refusal, ErrNotFound) {
 		return refusal
 	}
 	var kept bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE id = ? AND crew_photo_item_id = ?)`, photoID, itemID).Scan(&kept); err != nil {
-		return fmt.Errorf("find crew photo item photo: %w", err)
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE `+where+`)`, args...).Scan(&kept); err != nil {
+		return fmt.Errorf("find crew photo: %w", err)
 	}
 	if !kept {
 		return refusal
@@ -396,11 +404,20 @@ func (s *Store) RemoveOwnCrewPhotoItemPhoto(ctx context.Context, assignment Crew
 	if _, err := ownCrewPhotoItem(assignment, itemID); err != nil {
 		return err
 	}
+	return s.undoCrewPhoto(ctx, assignment.CaseID, photoID, `crew_photo_item_id = NULL`, `id = ? AND crew_photo_item_id = ?`, photoID, itemID)
+}
+
+func (s *Store) RemoveOwnCrewDonePhoto(ctx context.Context, assignment CrewAssignment, photoID int64) error {
+	return s.undoCrewPhoto(ctx, assignment.CaseID, photoID, `crew_assignment_id = NULL, crew_handoff_assignment_id = NULL`,
+		`id = ? AND (crew_assignment_id = ? OR crew_handoff_assignment_id = ?)`, photoID, assignment.ID, assignment.ID)
+}
+
+func (s *Store) undoCrewPhoto(ctx context.Context, caseID, photoID int64, detach, own string, args ...any) error {
 	err := s.inTx(ctx, func(tx *Tx) error {
-		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ? AND `+photoTheCrewCanUndo, photoID, itemID); err != nil {
-			return whyPhotoStays(ctx, tx, photoID, itemID, err)
+		if err := detachPhoto(ctx, tx, detach, own+` AND `+photoTheCrewCanUndo, args...); err != nil {
+			return whyPhotoStays(ctx, tx, err, own, args...)
 		}
-		return touchCase(ctx, tx, assignment.CaseID, s.timestamp())
+		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return err

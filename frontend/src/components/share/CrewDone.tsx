@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewPhotoItem, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -13,6 +13,7 @@ import CrewMissingPhotos from './CrewMissingPhotos.tsx'
 import { crewPhotoListId, openFold } from '../../lib/openFold.ts'
 import ShareFold from './ShareFold.tsx'
 import { OwnHandoff } from './CrewHandoffs.tsx'
+import OwnPhotoGrid from './OwnPhotoGrid.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 
@@ -216,24 +217,19 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
   )
 }
 
-export function CrewDoneReport({ token, crew }: { token: string; crew: ShareCrew }) {
-  const photoCount = crew.photoIds.length + (crew.handoff?.photoIds.length ?? 0)
-  if (!crew.doneAt || (!crew.doneNote && photoCount === 0 && !crew.handoff)) {
+export function CrewDoneReport({ token, crew, onUpdated }: Pick<Props, 'token' | 'crew' | 'onUpdated'>) {
+  const photoIds = [...crew.photoIds, ...(crew.handoff?.photoIds ?? [])]
+  if (!crew.doneAt || (!crew.doneNote && photoIds.length === 0 && !crew.handoff)) {
     return null
   }
+  const removableIds = crew.removablePhotoIds ?? []
+  const locked = photoIds.some((id) => !removableIds.includes(id))
   return (
-    <ShareFold id="crew-done-report-title" title="我回報的內容" meta={photoCount > 0 ? `${photoCount} 張照片` : ''}>
+    <ShareFold id="crew-done-report-title" title="我回報的內容" meta={photoIds.length > 0 ? `${photoIds.length} 張照片` : ''}>
       {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
-      {crew.photoIds.length > 0 && (
-        <div className="photo-grid photo-grid--whole">
-          {crew.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="完工照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
-      {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} />}
+      <OwnPhotoGrid token={token} photoIds={crew.photoIds} removableIds={removableIds} name="完工照片" onUpdated={onUpdated} />
+      {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} removableIds={removableIds} onUpdated={onUpdated} />}
+      {locked && <p className="hint">{removableIds.length > 0 ? '沒有「刪除」的照片，' : ''}設計師已經確認或用到，拍錯了請 LINE 設計師。</p>}
     </ShareFold>
   )
 }

@@ -296,7 +296,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     extraPay: <ExtraPayOpen issues={crew.issues ?? []} />,
     claimNow: afterDoneClaim(crew) === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={focus === 'claim'} />,
     claims: <CrewClaims {...page} />,
-    doneReport: <CrewDoneReport token={token} crew={crew} />,
+    doneReport: <CrewDoneReport {...page} />,
     issues: <CrewIssues {...page} />,
     requests: <CrewRequests {...page} />,
     otherDrawings: <CrewDrawings token={token} crew={crew} />,

@@ -8,6 +8,7 @@ import (
 
 func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/crew-photos", a.limitShareWrite(a.uploadCrewPhoto))
+	mux.HandleFunc("POST /api/share/{token}/done-photos/{photoId}/remove", a.limitShareWrite(a.removeCrewDonePhoto))
 	mux.HandleFunc("POST /api/share/{token}/done", a.limitShareWrite(a.reportCrewDone))
 	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
 	mux.HandleFunc("POST /api/share/{token}/leftover-done", a.limitShareWrite(a.reportCrewLeftoverDone))

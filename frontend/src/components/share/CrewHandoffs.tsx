@@ -1,6 +1,7 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { CrewOwnHandoff, ShareCrewHandoff } from '../../api/types.ts'
+import type { CrewOwnHandoff, ShareCrewHandoff, ShareView } from '../../api/types.ts'
 import { handoffTitle } from '../../lib/crewHandoff.ts'
+import OwnPhotoGrid from './OwnPhotoGrid.tsx'
 
 function HandoffPhotos({ token, photoIds }: { token: string; photoIds: number[] }) {
   if (photoIds.length === 0) {
@@ -17,12 +18,14 @@ function HandoffPhotos({ token, photoIds }: { token: string; photoIds: number[] 
   )
 }
 
-export function OwnHandoff({ token, handoff }: { token: string; handoff: CrewOwnHandoff }) {
+type OwnHandoffProps = { token: string; handoff: CrewOwnHandoff; removableIds: number[]; onUpdated: (view: ShareView) => void }
+
+export function OwnHandoff({ token, handoff, removableIds, onUpdated }: OwnHandoffProps) {
   return (
     <div className="crew-handoff crew-handoff--own">
       <h3>給下一個工種的話</h3>
       {handoff.note && <p className="pre-wrap">{handoff.note}</p>}
-      <HandoffPhotos token={token} photoIds={handoff.photoIds} />
+      <OwnPhotoGrid token={token} photoIds={handoff.photoIds} removableIds={removableIds} name="交接照片" onUpdated={onUpdated} />
     </div>
   )
 }

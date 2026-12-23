@@ -995,6 +995,7 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  removablePhotoIds?: number[]
   standards?: ShareCrewStandard[]
   contentUpdate?: ShareCrewContentUpdate
   coverHolds?: CoverHold[]

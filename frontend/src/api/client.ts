@@ -801,6 +801,7 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos`, form)
   },
+  removeCrewDonePhoto: (token: string, photoId: number) => request<ShareView>('POST', `/share/${token}/done-photos/${photoId}/remove`),
   removeCrewPhotoItemPhoto: (token: string, itemId: number, photoId: number) =>
     request<void>('POST', `/share/${encodeURIComponent(token)}/photo-items/${itemId}/photos/${photoId}/remove`),
   submitCrewIssue: (token: string, input: CrewIssueInput) =>
