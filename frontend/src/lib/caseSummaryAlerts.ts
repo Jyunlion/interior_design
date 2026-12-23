@@ -369,6 +369,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   depositDates: depositDatesAlert,
   permit: permitAlert,
   changeTotal: changeTotalAlert,
+  profitDrop: countedAlert('profitDrop'),
 }
 
 function otherWaitingAlert({ summary }: Case): CaseAlert[] {

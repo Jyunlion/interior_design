@@ -88,6 +88,8 @@ type CaseMargin struct {
 	ContractTax   int64  `json:"contractTax"`
 	ExpenseTotal  int64  `json:"expenseTotal"`
 	EstimatedCost int64  `json:"estimatedCost"`
+	ExpectedCost  int64  `json:"expectedCost"`
+	UnknownTrades int    `json:"unknownTrades"`
 	Completed     bool   `json:"completed"`
 }
 
@@ -125,7 +127,8 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	overview := ReceivablesOverview{Month: thisMonth.Format("2006-01")}
 	nextMonth, lastMonth := thisMonth.AddDate(0, 1, 0), thisMonth.AddDate(0, -1, 0)
 	var active []activeCaseMoney
-	var billed, estimatedCosts map[int64]int64
+	var billed map[int64]int64
+	var profits map[int64]*CaseProfitReport
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
 			if overview.Receivables, err = s.listReceivables(ctx, everyCase, now); err != nil {
@@ -144,7 +147,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			return s.listRetentionDue(ctx, everyCase, now)
 		}),
 		readInto(&billed, s.billedByCase),
-		readInto(&estimatedCosts, s.estimatedCostByCase),
+		readInto(&profits, func(ctx context.Context) (map[int64]*CaseProfitReport, error) {
+			return s.caseProfits(ctx, `c.archived_at IS NULL`)
+		}),
 		readInto(&overview.SpentThisMonth, func(ctx context.Context) (int64, error) {
 			return s.spentBetween(ctx, thisMonth, nextMonth)
 		}),
@@ -165,7 +170,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	overview.Unbilled = unbilledTotal(active, billed)
-	overview.Margins = caseMargins(active, estimatedCosts)
+	overview.Margins = caseMargins(active, profits)
 	overview.summarize()
 	return overview, nil
 }
@@ -461,29 +466,22 @@ func (s *Store) listActiveCaseMoney(ctx context.Context) ([]activeCaseMoney, err
 	return cases, err
 }
 
-func caseMargins(cases []activeCaseMoney, estimatedCosts map[int64]int64) []CaseMargin {
+func caseMargins(cases []activeCaseMoney, profits map[int64]*CaseProfitReport) []CaseMargin {
 	margins := []CaseMargin{}
 	for _, c := range cases {
-		if c.expenseTotal > 0 {
-			margins = append(margins, CaseMargin{
-				CaseID: c.caseID, CaseName: c.caseName, ContractTotal: c.contractTotal, ContractTax: c.contractTax, ExpenseTotal: c.expenseTotal,
-				EstimatedCost: estimatedCosts[c.caseID], Completed: c.completed,
-			})
+		if c.expenseTotal <= 0 {
+			continue
 		}
+		margin := CaseMargin{
+			CaseID: c.caseID, CaseName: c.caseName, ContractTotal: c.contractTotal, ContractTax: c.contractTax, ExpenseTotal: c.expenseTotal, Completed: c.completed,
+		}
+		if profit := profits[c.caseID]; profit != nil {
+			margin.EstimatedCost, _ = profit.EstimatedCost()
+			margin.ExpectedCost, margin.UnknownTrades = profit.Cost, len(profit.UnknownTrades)
+		}
+		margins = append(margins, margin)
 	}
 	return margins
-}
-
-func (s *Store) estimatedCostByCase(ctx context.Context) (map[int64]int64, error) {
-	byTrade, err := s.estimatedCostByTrade(ctx)
-	if err != nil {
-		return nil, err
-	}
-	costs := map[int64]int64{}
-	for key, cost := range byTrade {
-		costs[key.caseID] += cost
-	}
-	return costs, nil
 }
 
 func unbilledTotal(cases []activeCaseMoney, billed map[int64]int64) int64 {

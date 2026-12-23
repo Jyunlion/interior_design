@@ -1630,3 +1630,4 @@ CREATE TABLE IF NOT EXISTS client_list_asks (
 CREATE INDEX IF NOT EXISTS client_list_asks_case ON client_list_asks (case_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS client_list_asks_open ON client_list_asks (case_id, list) WHERE settled_at IS NULL;
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS list_detail TEXT NOT NULL DEFAULT '';
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS profit_level_seen TEXT NOT NULL DEFAULT '';

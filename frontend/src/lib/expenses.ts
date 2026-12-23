@@ -1,10 +1,8 @@
-import type { ChangeOrder, Expense, Payable, Quote, ReportAcceptedCase } from '../api/types.ts'
-import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
+import type { Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
-import { siteStage } from './items.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
-import { tradeKey } from './tradeKey.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -46,78 +44,10 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
   return { amount, percent }
 }
 
-export type CaseMargins = { estimate: Margin | null; current: Margin; completed: boolean }
-
-export function caseMargins(contractTotal: number, estimatedCost: number, expenseTotal: number, completed: boolean): CaseMargins {
-  return {
-    estimate: estimatedCost > 0 ? grossMargin(contractTotal, estimatedCost) : null,
-    current: grossMargin(contractTotal, expenseTotal),
-    completed,
-  }
-}
-
-export function currentMarginLabel(completed: boolean): string {
-  return completed ? '實際毛利' : '目前・支出還沒記完'
-}
-
 export const missingEstimateLabel = '報價沒填成本'
 
 export function withPercent(label: string, margin: Margin): string {
   return margin.percent === null ? label : `${label}（${margin.percent}%）`
-}
-
-export type EstimatedCost = { cost: number; missingCost: number }
-
-export function estimatedCost(quotes: Quote[], changeOrders: ChangeOrder[]): EstimatedCost {
-  return budgetByTrade(quotes, changeOrders, []).reduce(
-    (total, trade) => ({ cost: total.cost + trade.estimatedCost, missingCost: total.missingCost + trade.missingCost }),
-    { cost: 0, missingCost: 0 },
-  )
-}
-
-export const untradedLabel = '未分工種'
-
-export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number; estimatedCost: number; missingCost: number }
-
-function addTo(totals: Map<string, number>, labels: Map<string, string>, trade: string, amount: number) {
-  const key = tradeKey(trade) || untradedLabel
-  if (!labels.has(key)) {
-    labels.set(key, trade.trim() || untradedLabel)
-  }
-  totals.set(key, (totals.get(key) ?? 0) + amount)
-}
-
-export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expenses: Expense[]): TradeBudget[] {
-  const confirmed = quotes.filter((quote) => quote.status === 'confirmed').sort((a, b) => b.version - a.version)[0]
-  if (!confirmed) {
-    return []
-  }
-  const labels = new Map<string, string>()
-  const budgets = new Map<string, number>()
-  const costs = new Map<string, number>()
-  const missing = new Map<string, number>()
-  const approved = changeOrders.filter((order) => order.status === 'approved')
-  for (const item of [...confirmed.items, ...approved.flatMap((order) => order.items)]) {
-    addTo(budgets, labels, item.trade, item.amount)
-    if (item.unitCost) {
-      addTo(costs, labels, item.trade, lineAmount(item.quantityMilli, item.unitCost))
-    } else if (item.amount > 0) {
-      addTo(missing, labels, item.trade, 1)
-    }
-  }
-  const spent = new Map<string, number>()
-  for (const expense of expenses) {
-    addTo(spent, labels, expense.trade, expense.amount)
-  }
-  const trades = new Set([...budgets.keys(), ...spent.keys()])
-  return [...trades]
-    .map((key) => {
-      const budget = budgets.get(key) ?? 0
-      const used = spent.get(key) ?? 0
-      const trade = labels.get(key) ?? key
-      return { trade, budget, spent: used, remaining: budget - used, estimatedCost: costs.get(key) ?? 0, missingCost: missing.get(key) ?? 0 }
-    })
-    .sort((a, b) => siteStage(a.trade) - siteStage(b.trade) || b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
 }
 
 export type PayeeDues = { payee: string; total: number; items: Payable[] }
@@ -238,11 +168,13 @@ function varianceRow(trade: string, estimatedCost: number, spent: number, missin
 
 export const costVarianceAnchor = 'cost-variance'
 
+export const caseProfitAnchor = 'profit'
+
 export function caseMarginPath(caseId: number, completed: boolean): string {
-  return `/cases/${caseId}?tab=expenses${completed ? `#${costVarianceAnchor}` : ''}`
+  return `/cases/${caseId}?tab=expenses#${completed ? costVarianceAnchor : caseProfitAnchor}`
 }
 
-export function costVariance(trades: TradeBudget[]): CostVariance {
+export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost' | 'spent' | 'missingCost'>[]): CostVariance {
   const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))
   const sum = (pick: (row: CostVarianceRow) => number) => rows.reduce((total, row) => total + pick(row), 0)
   return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost)) }
