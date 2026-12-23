@@ -14,6 +14,7 @@ import { UnreportedVisits, VisitNews, VisitsWithNothingUrgent, VisitsToFinish } 
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
+import '../../styles/crew-link.css'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
 

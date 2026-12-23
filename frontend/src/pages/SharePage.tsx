@@ -1,38 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { api, ApiError, errorMessage } from '../api/client.ts'
-import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView, Studio } from '../api/types.ts'
+import type { ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import BackToProgress from '../components/share/BackToProgress.tsx'
-import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import ContentChangedNotice from '../components/share/ContentChangedNotice.tsx'
-import HandoverView from '../components/share/HandoverView.tsx'
-import DocumentView from '../components/share/DocumentView.tsx'
-import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
-import ProposalView from '../components/share/ProposalView.tsx'
-import DesignAgreementView from '../components/share/DesignAgreementView.tsx'
-import EstimateView from '../components/share/EstimateView.tsx'
-import NeedsView from '../components/share/NeedsView.tsx'
-import CabinetsView from '../components/share/CabinetsView.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
-import OutletsView from '../components/share/OutletsView.tsx'
-import MeetingView from '../components/share/MeetingView.tsx'
-import CrewView from '../components/share/CrewView.tsx'
-import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
-import ClientIntakeView from '../components/share/ClientIntakeView.tsx'
-import CrewStatementView from '../components/share/CrewStatementView.tsx'
-import CrewStatementReply from '../components/share/CrewStatementReply.tsx'
-import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
-import PaymentView from '../components/share/PaymentView.tsx'
-import ProgressView from '../components/share/ProgressView.tsx'
 import StopNoticeBanners from '../components/share/StopNoticeBanners.tsx'
-import QuoteView from '../components/share/QuoteView.tsx'
 import ClosedLink from '../components/share/ClosedLink.tsx'
-import SelectionsView from '../components/share/SelectionsView.tsx'
-import SettlementView from '../components/share/SettlementView.tsx'
-import PunchView from '../components/share/PunchView.tsx'
-import PeerView from '../components/share/PeerView.tsx'
 import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
+import {
+  AcceptanceView,
+  CabinetsView,
+  ChangeOrderView,
+  ClientIntakeView,
+  CrewScheduleView,
+  CrewStatementPage,
+  CrewView,
+  DesignAgreementView,
+  DocumentView,
+  DrawingApprovalView,
+  EstimateView,
+  HandoverView,
+  MeetingView,
+  NeedsView,
+  OutletsView,
+  PaymentView,
+  PeerView,
+  ProgressView,
+  ProposalView,
+  PunchView,
+  QuoteView,
+  SelectionsView,
+  SettlementView,
+  withViewLoaded,
+  type AnyShare,
+} from '../components/share/shareViews.ts'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { openAllFolds } from '../lib/openFold.ts'
 import StudioFooter from '../components/StudioFooter.tsx'
@@ -41,6 +44,7 @@ import { usePageTitle } from '../lib/pageTitle.ts'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
+import '../styles/next-step.css'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -81,8 +85,6 @@ function printWithFoldsOpen() {
   window.print()
 }
 
-type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare
-
 function SharedDocument({ token }: { token: string }) {
   const [view, setView] = useState<AnyShare | null>(null)
   const [changed, setChanged] = useState(0)
@@ -92,6 +94,7 @@ function SharedDocument({ token }: { token: string }) {
   useEffect(() => {
     api
       .getShare(token)
+      .then(withViewLoaded)
       .then(setView)
       .catch((failure) => {
         setError(errorMessage(failure))
@@ -193,9 +196,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           <h1>{view.statement.crewName}</h1>
         </header>
         <ContentChangedNotice />
-        <CrewStatementView statement={view.statement}>
-          <CrewStatementReply token={token} view={view} onUpdated={setView} />
-        </CrewStatementView>
+        <CrewStatementPage token={token} view={view} onUpdated={setView} />
         {view.studio && <StudioFooter studio={view.studio} />}
         <PrintButton onPrint={printWithFoldsOpen}>列印／存成 PDF</PrintButton>
       </main>

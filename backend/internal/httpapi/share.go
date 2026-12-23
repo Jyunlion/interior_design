@@ -494,15 +494,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""
-		view.Crew, err = a.buildCrew(ctx, link)
-		if view.Crew != nil {
-			view.Crew.WorkHours = c.WorkHours
-			view.Crew.WorkCalendar = c.WorkCalendar
-		}
-		if err != nil {
-			return view, err
-		}
-		view.StopNotices, err = a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), view.Crew != nil && view.Crew.SundayWork)
+		view.Crew, view.StopNotices, err = a.buildCrew(ctx, link, c)
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
@@ -531,10 +523,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	}
 }
 
-func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, error) {
+func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case) (*shareCrew, []store.ShareStopNotice, error) {
 	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var (
 		drawings        []store.CaseDocument
@@ -551,6 +543,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		outlets         *store.CrewOutlets
 		cabinets        *store.CrewCabinets
 		undoablePhotos  []int64
+		stopNotices     []store.ShareStopNotice
 	)
 	err = a.store.Together(ctx,
 		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
@@ -571,9 +564,12 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		readForCrew(&claims, assignment, a.shareCrewClaims),
 		readByID(&statement, assignment.ID, a.store.CrewStatementTokenForAssignment),
 		readForCrew(&materials, assignment, a.shareCrewMaterials),
+		readInto(&stopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
+			return a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), assignment.SundayWork)
+		}),
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
@@ -583,7 +579,8 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
-	}, nil
+		WorkHours: c.WorkHours, WorkCalendar: c.WorkCalendar,
+	}, stopNotices, nil
 }
 
 func contractBeside(summary store.CaseSummary, order store.ChangeOrder) *shareContract {

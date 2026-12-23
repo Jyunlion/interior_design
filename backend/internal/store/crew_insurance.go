@@ -95,16 +95,23 @@ func (s *Store) SetCrewInsuranceByScheduleToken(ctx context.Context, token strin
 }
 
 func (s *Store) CrewInsuranceByAssignment(ctx context.Context, assignmentIDs []int64) (map[int64]CrewAssignmentInsurance, error) {
-	found := map[int64]CrewAssignmentInsurance{}
 	if len(assignmentIDs) == 0 {
-		return found, nil
+		return map[int64]CrewAssignmentInsurance{}, nil
 	}
+	return s.crewInsuranceWhere(ctx, `a.id = ANY(?)`, assignmentIDs)
+}
+
+func (s *Store) CrewInsuranceOfCase(ctx context.Context, caseID int64) (map[int64]CrewAssignmentInsurance, error) {
+	return s.crewInsuranceWhere(ctx, `a.case_id = ?`, caseID)
+}
+
+func (s *Store) crewInsuranceWhere(ctx context.Context, where string, args ...any) (map[int64]CrewAssignmentInsurance, error) {
+	found := map[int64]CrewAssignmentInsurance{}
 	err := eachRow(ctx, s.db, "crew insurance by assignment",
 		`SELECT DISTINCT ON (a.id) a.id, k.id, k.insurance_expires_on, k.insurance_note, k.phone
 		 FROM crew_assignments a JOIN crew_contacts k ON `+crewContactMatch+`
-		 WHERE a.id = ANY(?)
-		 ORDER BY a.id, k.insurance_expires_on DESC, k.id`,
-		[]any{assignmentIDs},
+		 WHERE `+where+`
+		 ORDER BY a.id, k.insurance_expires_on DESC, k.id`, args,
 		func(row rowScanner) error {
 			var assignmentID int64
 			var insurance CrewAssignmentInsurance

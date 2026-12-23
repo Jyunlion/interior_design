@@ -280,6 +280,10 @@ func benchPaths(t benchTargets) []string {
 		"/api/uninvoiced-payments",
 		"/api/uninvoiced-payments?month=" + month,
 		"/api/reports/monthly?month=" + month,
+		"/api/reports/tax-period?period=" + taxPeriod(now),
+		"/api/reports/annual?year=" + now.Format("2006"),
+		"/api/reports/payees?year=" + now.Format("2006"),
+		"/api/reports/year-end?year=" + now.Format("2006"),
 		"/api/cash-flow?days=60",
 		"/api/search?q=" + "水電",
 		"/api/search?q=" + url.QueryEscape("王12先生 水電"),
@@ -313,6 +317,10 @@ func benchPaths(t benchTargets) []string {
 		paths = append(paths, "/api/share/"+token)
 	}
 	return paths
+}
+
+func taxPeriod(now time.Time) string {
+	return fmt.Sprintf("%d-%02d", now.Year(), (int(now.Month())-1)/2*2+1)
 }
 
 func (b benchClient) login() error {

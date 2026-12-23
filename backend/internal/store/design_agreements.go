@@ -361,11 +361,7 @@ func (s *Store) GetDesignAgreement(ctx context.Context, id int64) (DesignAgreeme
 }
 
 func (s *Store) ListDesignAgreements(ctx context.Context, caseID int64) ([]DesignAgreement, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	agreements, err := s.listDesignAgreements(ctx, oneCase(caseID))
-	return agreements.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listDesignAgreements)
 }
 
 func (s *Store) listDesignAgreements(ctx context.Context, scope caseScope) (byCase[DesignAgreement], error) {

@@ -163,6 +163,8 @@ type queryCounter struct {
 	mu         sync.Mutex
 	statements []string
 	roundTrips int
+	running    int
+	peak       int
 }
 
 type queryDepthKey struct{}
@@ -171,6 +173,8 @@ func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pg
 	c.count.Add(1)
 	c.mu.Lock()
 	depth := c.roundTrips + 1
+	c.running++
+	c.peak = max(c.peak, c.running)
 	c.statements = append(c.statements, data.SQL)
 	c.mu.Unlock()
 	time.Sleep(time.Duration(c.latency.Load()))
@@ -181,6 +185,7 @@ func (c *queryCounter) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.Tra
 	depth, _ := ctx.Value(queryDepthKey{}).(int)
 	c.mu.Lock()
 	c.roundTrips = max(c.roundTrips, depth)
+	c.running--
 	c.mu.Unlock()
 }
 
@@ -189,6 +194,14 @@ func (c *queryCounter) takeRoundTrips() int {
 	defer c.mu.Unlock()
 	taken := c.roundTrips
 	c.roundTrips = 0
+	return taken
+}
+
+func (c *queryCounter) takePeak() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	taken := c.peak
+	c.peak = 0
 	return taken
 }
 

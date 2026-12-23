@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -59,17 +60,22 @@ func (a *api) listClientItems(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, err := a.store.ListClientItems(r.Context(), id)
+	var items []store.ClientItem
+	var schedule []store.CrewAssignment
+	var token string
+	err := a.store.Together(r.Context(),
+		readByID(&items, id, a.store.ListClientItems),
+		readInto(&schedule, func(ctx context.Context) ([]store.CrewAssignment, error) {
+			return a.store.AssignmentsOfCases(ctx, []int64{id})
+		}),
+		func(ctx context.Context) error {
+			token = a.store.ActiveShareToken(ctx, store.ShareProgress, id)
+			return nil
+		})
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	schedule, err := a.store.AssignmentsOfCases(r.Context(), []int64{id})
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	token := a.store.ActiveShareToken(r.Context(), store.ShareProgress, id)
 	writeJSON(w, http.StatusOK, caseClientItems{Items: items, ProgressToken: token, Trades: firstTradeStarts(schedule)})
 }
 

@@ -46,11 +46,7 @@ func (input PunchItemInput) normalized() (PunchItemInput, error) {
 }
 
 func (s *Store) ListPunchItems(ctx context.Context, caseID int64) ([]PunchItem, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	items, err := s.listPunchItems(ctx, oneCase(caseID))
-	return items.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listPunchItems)
 }
 
 func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[PunchItem], error) {

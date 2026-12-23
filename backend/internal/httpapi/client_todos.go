@@ -64,11 +64,9 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 		return nil, err
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), caseID)
-	todos, err := a.caseClientTodos(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	opens, err := a.store.ListLinkOpens(ctx, caseID)
+	var todos []clientTodo
+	var opens []store.LinkOpen
+	err = a.store.Together(ctx, readByID(&todos, caseID, a.caseClientTodos), readByID(&opens, caseID, a.store.ListLinkOpens))
 	if err != nil {
 		return nil, err
 	}
@@ -196,17 +194,23 @@ type caseDetail struct {
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
-	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos)
+	var assignments []store.CrewAssignment
+	var budgetQuote *store.BudgetQuote
+	readAssignments := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
+		assignments, err = a.store.AssignmentsOfCases(ctx, []int64{id})
+		return err
+	}
+	readBudgetQuote := func(ctx context.Context, cases []store.CaseWithSummary) (err error) {
+		if len(cases) == 1 && cases[0].Budget > 0 {
+			budgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		}
+		return err
+	}
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, readAssignments, readBudgetQuote)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	stage, err := a.designerCaseStage(ctx, c.Case, c.Summary.ConfirmedQuoteTotal > 0)
-	if err != nil {
-		return caseDetail{}, err
-	}
-	detail := caseDetail{CaseWithSummary: c, Stage: stage}
-	if c.Budget > 0 {
-		detail.BudgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
-	}
-	return detail, err
+	today := a.store.Now().In(taipei).Format(time.DateOnly)
+	stage := progressStage(c.Case, assignments, c.Summary.ConfirmedQuoteTotal > 0, today)
+	return caseDetail{CaseWithSummary: c, Stage: stage, BudgetQuote: budgetQuote}, nil
 }
