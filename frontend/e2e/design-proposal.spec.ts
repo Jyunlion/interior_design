@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHomeFold } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -63,7 +63,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
   })
 
   await test.step('designer sees the reply at home and the version is locked', async () => {
-    await page.goto('/')
+    await openHomeFold(page, '業主與師傅最近的回覆')
     await expect(page.getByRole('link').filter({ hasText: caseName }).filter({ hasText: '設計提案' }).first()).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=proposals`)
     await page.getByRole('link', { name: /設計提案（第 1 版）/ }).click()

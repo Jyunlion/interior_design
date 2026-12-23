@@ -8,7 +8,7 @@ import type { HomeTaskList } from '../lib/useHomeTasks.ts'
 import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
 import '../styles/today-tasks.css'
 
-const urgentShown = 5
+const urgentShown = 3
 
 type Settled = { message: string; taskKey?: SnoozeTarget['taskKey'] }
 
@@ -27,7 +27,7 @@ function UrgentTasks({ tasks, actions }: { tasks: HomeTask[]; actions: RowAction
       {folded > 0 && (
         <li>
           <button type="button" className="today-tasks__toggle today-tasks__toggle--center" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? '收起' : `還有 ${folded} 件要先處理`}
+            {all ? '收起' : `還有 ${folded} 件`}
             <span aria-hidden="true">{all ? ' ▴' : ' ▾'}</span>
           </button>
         </li>
@@ -45,14 +45,12 @@ function LaterGroup({ group, notices = [], open, onToggle, actions }: LaterGroup
   }
   return (
     <li>
-      <button type="button" className="today-tasks__toggle" aria-expanded={open} onClick={onToggle}>
-        <span className="group__main">
-          <span className="group__title">
-            {title} {count + notices.length} 件
-          </span>
-          {!open && <span className="muted today-tasks__kinds">{[...tasks.map(({ task }) => task.label), ...notices].join('、')}</span>}
-        </span>
-        <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      <button type="button" className="today-tasks__toggle today-tasks__toggle--group" aria-expanded={open} onClick={onToggle}>
+        <span className="group__title">{title}</span>{' '}
+        <span className="muted">
+          {count + notices.length} 件<span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
+        </span>{' '}
+        {!open && <span className="muted today-tasks__kinds">{[...tasks.map(({ task }) => task.label), ...notices].join('、')}</span>}
       </button>
       {open && tasks.length > 0 && (
         <ul className="today-tasks__group" aria-label={title}>

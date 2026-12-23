@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
@@ -66,7 +66,7 @@ test('a drafted price difference follows the client taking it back and the desig
     await expect(page.getByText(/來自業主確認的選材/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: '送給業主簽認' })).toBeDisabled()
     await expect(page.getByText('還沒有項目，加了才能送給業主')).toBeInViewport()
-    await page.goto('/')
+    await openHome(page)
     await expect(page.getByText('業主選的有價差，還沒開變更單').first()).toBeVisible()
   })
 

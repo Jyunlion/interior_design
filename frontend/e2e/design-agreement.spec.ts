@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openHomeFold, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, designAgreementInput, failedApiCalls, openClient, openFold, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const installments = [
@@ -71,7 +71,7 @@ test('client signs the design agreement, installments become design fees once, a
 
   await test.step('installments join the manual fee and can be billed', async () => {
     expect((await fees()).map((fee) => [fee.name, fee.amount])).toEqual([['丈量費', 3000], ['設計簽約', 29925], ['平面圖定案', 39900], ['施工圖交付', 29925]])
-    await page.goto('/')
+    await openHomeFold(page, '業主與師傅最近的回覆')
     await expect(page.getByRole('link').filter({ hasText: caseName }).filter({ hasText: '設計委託單第 1 版' })).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=design-agreement`)
     await page.getByRole('link', { name: /第 1 版/ }).click()

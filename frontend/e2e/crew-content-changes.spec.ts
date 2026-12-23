@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('changed standards, note and outlets are announced once, and stay marked until the crew has read them on the case link', async ({ page, browser }) => {
@@ -56,7 +56,7 @@ test('changed standards, note and outlets are announced once, and stay marked un
   })
 
   await test.step('the home page reminds the designer once', async () => {
-    await page.goto('/')
+    await openHome(page)
     await expect(page.getByText(/施工內容改了，師傅還沒看過/).first()).toBeVisible()
   })
 

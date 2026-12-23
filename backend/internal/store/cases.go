@@ -145,6 +145,8 @@ type CaseSummary struct {
 
 	NextCrewRequest *NextCrewRequest `json:"nextCrewRequest,omitempty"`
 
+	DeliveriesToday []MaterialDelivery `json:"deliveriesToday,omitempty"`
+
 	SelectionsToOrder  []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
 	SelectionDecisions []OpenDecision      `json:"selectionDecisions,omitempty"`
 

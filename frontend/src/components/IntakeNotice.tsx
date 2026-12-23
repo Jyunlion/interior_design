@@ -5,6 +5,8 @@ import type { Appointment, ClientIntake } from '../api/types.ts'
 import { awaitingCase, intakeTitle, longestWaiting, meetingStage, recentlyOpenedUnfilled } from '../lib/clientIntakes.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { addDays } from '../lib/schedule.ts'
+import { nextMeetings } from '../lib/nextMeetings.ts'
+import HomeFold from './HomeFold.tsx'
 import FirstMeetingLink from './leads/FirstMeetingLink.tsx'
 import MeetingForm from './leads/MeetingForm.tsx'
 import MeetingNotices from './leads/MeetingNotices.tsx'
@@ -50,9 +52,20 @@ function IntakeNotice({ onWaiting }: Props) {
   const waiting = answered.filter((intake) => meetingStage(intake, today) === 'none')
   const waitedDays = longestWaiting(waiting, today)
   const opened = recentlyOpenedUnfilled(intakes, now)
+  const passed = answered.filter((intake) => meetingStage(intake, today) === 'passed')
+  const later = nextMeetings(answered, visits, today)
+  const parts = [
+    passed.length > 0 && `${passed.length} 位見過面，要選下一步`,
+    waiting.length > 0 && `${waiting.length} 位填好問卷等你約`,
+    later.length > 0 && `${later.length} 位約了見面`,
+    opened.length > 0 && `${opened.length} 位看過問卷`,
+  ].filter((part) => part !== false)
+  if (parts.length === 0) {
+    return null
+  }
   return (
-    <>
-      <MeetingNotices intakes={answered} visits={visits} today={today} onDecided={load} />
+    <HomeFold label="新客" title="新客" line={parts.join('、')}>
+      <MeetingNotices passed={passed} later={later} onDecided={load} />
       {waiting.length === 1 && (
         <div className="notice stack">
           <p>
@@ -94,7 +107,7 @@ function IntakeNotice({ onWaiting }: Props) {
           </Link>
         </p>
       )}
-    </>
+    </HomeFold>
   )
 }
 

@@ -3,7 +3,7 @@ import { clientTodosWaiting } from './attention.ts'
 import { homeReadiness } from './crewReadiness.ts'
 import { delayRiskDay } from './delayRisk.ts'
 import { unseenByCrews } from './drawingUpdates.ts'
-import { compareRank, urgencyOf } from './taskRank.ts'
+import { compareRank, ranksByKind, urgencyOf } from './taskRank.ts'
 import { dueTodosTask, focusCounts, focusReason, overpaymentsTask, payablesTask, taskGroup, todayTasks, type TaskGroup, type TodayTask } from './todayTasks.ts'
 
 export type HomePlace = 'now' | 'client' | 'reply' | 'send' | 'prepare' | 'other'
@@ -14,6 +14,10 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewIssuesWaiting: 'now',
   crewChangeDrafts: 'now',
   crewResults: 'now',
+  clientReplies: 'now',
+  workOrders: 'now',
+  crewIssues: 'now',
+  selectionsToRedo: 'now',
   payables: 'now',
   overduePayments: 'now',
   transferReports: 'now',
@@ -24,12 +28,9 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   remind: 'client',
   drawings: 'client',
   clientItems: 'client',
-  clientReplies: 'reply',
-  crewIssues: 'reply',
   crewRequests: 'reply',
   crewClaims: 'reply',
   crewPrices: 'reply',
-  workOrders: 'reply',
   crewDone: 'reply',
   repairs: 'reply',
   delayRisk: 'prepare',
@@ -38,7 +39,6 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   selectionsToOrder: 'prepare',
   materialOrders: 'prepare',
   crewReports: 'prepare',
-  selectionsToRedo: 'send',
   selectionsToPrice: 'send',
   changeDrafts: 'send',
   changeTotal: 'send',
@@ -136,7 +136,7 @@ function itemOf(task: TodayTask, extra: Pick<HomeItem, 'key'> & Partial<HomeItem
 function placed(task: TodayTask, group: TaskGroup, unit: HomeTask['unit'], items: HomeItem[], today: string): HomeTask {
   const sorted = [...items].sort((a, b) => compareRank({ ...a, group }, { ...b, group }, today))
   const urgency = urgencyOf({ ...sorted[0], group }, today)
-  return { task, group, place: urgency === 'site' || urgency === 'soon' ? 'now' : taskPlaces[group], unit, items: sorted }
+  return { task, group, place: ranksByKind(urgency) || urgency === 'soon' ? 'now' : taskPlaces[group], unit, items: sorted }
 }
 
 function byRank(tasks: HomeTask[], today: string): HomeTask[] {

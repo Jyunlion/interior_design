@@ -18,6 +18,7 @@ import AgendaLink from './AgendaLink.tsx'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 import ErrorText from './ErrorText.tsx'
+import HomeFold from './HomeFold.tsx'
 
 type RowProps = {
   to: string
@@ -176,19 +177,17 @@ function TomorrowReminders() {
   }
 
   const keys = [...data.appointments.map(appointmentReminderKey), ...data.crews.map(crewReminderKey)]
+  const who = [...data.appointments.map(({ caseName, startsAt }) => [startsAt, `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
   const left = keys.filter((key) => !reminded.includes(key)).length
 
   return (
-    <section className="stack" aria-label="明天要提醒的人">
-      <h2 className="section-title">
-        明天 <span className="muted">{left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`}</span>
-      </h2>
+    <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`} line={who.join('、')}>
       <ErrorText message={error} />
       <ul className="group">
         {data.appointments.map(appointmentRow)}
         {data.crews.map(crewRow)}
       </ul>
-    </section>
+    </HomeFold>
   )
 }
 

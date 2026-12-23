@@ -101,6 +101,7 @@ export type CaseSummary = {
   depositsMissingRefundDate?: number
   openCrewRequests?: number
   nextCrewRequest?: NextCrewRequest
+  deliveriesToday?: MaterialDelivery[]
   openCrewIssues?: number
   waitingCrewIssues?: number
   appointmentRequests?: number
@@ -150,6 +151,8 @@ export type CaseSummary = {
   payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
 }
+
+export type MaterialDelivery = { id: number; item: string; vendor?: string }
 
 export type NextCrewRequest = { item: string; quantity?: string; neededOn?: string }
 

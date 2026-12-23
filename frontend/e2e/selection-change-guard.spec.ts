@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHomeFold } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
@@ -43,8 +43,8 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
     await clientPage.getByRole('button', { name: '確定收回' }).click()
     await expect(clientPage.getByText('已收回「客浴・淋浴間壁磚」的回覆，設計師會看到。請在下面重新選。')).toBeInViewport()
     await expect(item('客浴・淋浴間壁磚').getByRole('radio', { checked: true })).toHaveCount(0)
-    await page.goto('/')
-    await page.getByRole('region', { name: '業主與師傅最近的回覆' }).getByRole('button', { name: new RegExp(caseName) }).click()
+    const replies = await openHomeFold(page, '業主與師傅最近的回覆')
+    await replies.getByRole('button', { name: new RegExp(caseName) }).click()
     await expect(page.getByRole('link', { name: /收回了 客浴 淋浴間壁磚的確認（霧面灰 30x60）/ })).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=selections`)
     await expect(page.getByText('目前有 1 項待業主確認。')).toBeVisible()

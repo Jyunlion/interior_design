@@ -90,7 +90,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
   const card = page.locator(`#schedule-${crewId}`)
   await test.step('home lands on the card', async () => {
     await page.goto('/')
-    await page.getByRole('region', { name: '今天進場的工班' }).getByRole('link').filter({ hasText: crewName }).click()
+    await page.getByRole('region', { name: '今天的行程' }).getByRole('link').filter({ hasText: crewName }).click()
     await expect(card).toBeVisible()
     await atRest(page)
     expect(await topInView(card)).toBeGreaterThanOrEqual(0)
@@ -159,8 +159,8 @@ test('the two-week schedule always starts at today, from home and on the way bac
   const today = page.getByRole('region', { name: /^今天 / })
 
   await page.goto('/')
-  const link = page.getByRole('link', { name: '看兩週工班行程 ›' })
-  await expect(page.getByRole('region', { name: '今天進場的工班' })).toBeVisible()
+  const link = page.getByRole('link', { name: '看兩週行程 ›' })
+  await expect(page.getByRole('region', { name: '今天的行程' })).toBeVisible()
   await link.scrollIntoViewIfNeeded()
   await atRest(page)
   await link.click()

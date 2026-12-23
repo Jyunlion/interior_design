@@ -122,7 +122,7 @@ const libraryLeadTimes = `(SELECT json_agg(json_build_object('name', m.name, 'sp
 			'vendor', m.vendor, 'leadDays', m.lead_days) ORDER BY m.updated_at DESC, m.id DESC) FROM materials m)`
 
 var orderingWorkQuery = `WITH open_orders AS (
-	SELECT mo.id, mo.case_id, mo.item, mo.trade, mo.expected_on FROM material_orders mo
+	SELECT mo.id, mo.case_id, mo.item, mo.vendor, mo.trade, mo.expected_on FROM material_orders mo
 	WHERE mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '') AND %s
 ), unordered AS (
 	SELECT s.id, s.case_id, s.location, s.item, s.spec, s.trade, s.lead_days,
@@ -135,7 +135,7 @@ var orderingWorkQuery = `WITH open_orders AS (
 	WHERE s.status = '` + string(SelectionConfirmed) + `' AND c.archived_at IS NULL AND NOT ` + selectionReplacedAfter + `
 		AND NOT EXISTS (SELECT 1 FROM material_orders mo WHERE mo.selection_id = s.id) AND %s)
 	SELECT CAST(json_build_object(
-		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'trade', oo.trade, 'expectedOn', oo.expected_on)
+		'openOrders', (SELECT json_agg(json_build_object('id', oo.id, 'caseId', oo.case_id, 'item', oo.item, 'vendor', oo.vendor, 'trade', oo.trade, 'expectedOn', oo.expected_on)
 			ORDER BY oo.expected_on = '', oo.expected_on, oo.id) FROM open_orders oo),
 		'selections', (SELECT json_agg(json_build_object('id', u.id, 'caseId', u.case_id, 'location', u.location, 'item', u.item, 'spec', u.spec, 'trade', u.trade, 'leadDays', u.lead_days,
 			'priceUnsigned', u.price_unsigned, 'crewSupplied', u.crew_supplied, 'previouslyItem', u.previously_item) ORDER BY u.id) FROM unordered u),
@@ -246,7 +246,7 @@ func (s *Store) withOrderingWork(ctx context.Context, scope caseScope, cases []C
 	if err != nil {
 		return nil, err
 	}
-	addMaterialOrderWarnings(cases, work.OpenOrders)
+	addMaterialOrderWarnings(cases, work.OpenOrders, s.today())
 	work.addSelectionsToOrder(cases, s.today())
 	return groupByCase(work.OpenOrders, func(order MaterialOrder) int64 { return order.CaseID }), nil
 }

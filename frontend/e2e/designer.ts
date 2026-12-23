@@ -22,6 +22,13 @@ export async function openHome(page: Page): Promise<Locator> {
   return today
 }
 
+export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人' | '新客'): Promise<Locator> {
+  await page.goto('/')
+  const fold = page.getByRole('region', { name, exact: true })
+  await fold.getByRole('heading').first().click()
+  return fold
+}
+
 export function homeTask(page: Page, about: string, text: RegExp | string): Locator {
   return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasText: about }).filter({ hasText: text })
 }

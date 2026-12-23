@@ -385,8 +385,25 @@ func countMaterialOrderWarnings(orders []MaterialOrder) map[int64]materialOrderC
 	return counts
 }
 
-func addMaterialOrderWarnings(cases []CaseWithSummary, orders []MaterialOrder) {
+type MaterialDelivery struct {
+	ID     int64  `json:"id"`
+	Item   string `json:"item"`
+	Vendor string `json:"vendor,omitempty"`
+}
+
+func deliveriesOn(orders []MaterialOrder, day string) byCase[MaterialDelivery] {
+	due := byCase[MaterialDelivery]{}
+	for _, order := range orders {
+		if order.ExpectedOn == day {
+			due.add(order.CaseID, MaterialDelivery{ID: order.ID, Item: order.Item, Vendor: order.Vendor})
+		}
+	}
+	return due
+}
+
+func addMaterialOrderWarnings(cases []CaseWithSummary, orders []MaterialOrder, today string) {
 	counts := countMaterialOrderWarnings(orders)
+	deliveries := deliveriesOn(orders, today)
 	for i := range cases {
 		if cases[i].ArchivedAt != nil {
 			continue
@@ -394,6 +411,7 @@ func addMaterialOrderWarnings(cases []CaseWithSummary, orders []MaterialOrder) {
 		entry := counts[cases[i].ID]
 		cases[i].Summary.MaterialOrdersOverdue = entry.overdue
 		cases[i].Summary.MaterialOrdersLate = entry.late
+		cases[i].Summary.DeliveriesToday = deliveries[cases[i].ID]
 	}
 }
 

@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api/client.ts'
+import type { Case } from '../api/types.ts'
+import { foldRows } from '../lib/foldRows.ts'
+import { todayInTaipei } from '../lib/format.ts'
+import { formatDay, offCasesOnDay } from '../lib/schedule.ts'
+import { agendaRows, type AgendaRow } from '../lib/todayAgenda.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+import AgendaLink from './AgendaLink.tsx'
+import MoreRows from './MoreRows.tsx'
+import '../styles/today-agenda.css'
+
+const rowsShown = 4
+
+function Row({ row: { when, title, detail, to, done, warning, phone, prepare } }: { row: AgendaRow }) {
+  return (
+    <li className="crew-row">
+      <Link className="group__link today-agenda__link" to={to}>
+        <span className="today-agenda__when">{when}</span>
+        <span className="group__main today-agenda__main">
+          <span className="group__title">{title}</span>
+          <span className="muted">{detail}</span>
+          {done && <span className="badge badge--confirmed crew-row__done">已完工</span>}
+          {warning && <span className="text-danger">{warning}</span>}
+        </span>
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
+      {phone && (
+        <span className="crew-row__actions">
+          <a className="button button--secondary button--small" href={`tel:${phone.number}`} aria-label={`撥打給${phone.who}`}>
+            撥打
+          </a>
+        </span>
+      )}
+      {prepare && <AgendaLink caseId={prepare.caseId} name={prepare.name} />}
+    </li>
+  )
+}
+
+function TodayAgenda({ cases }: { cases: Case[] }) {
+  const today = todayInTaipei()
+  const visits = useLoaded(today, () => api.listAppointments(today, today))
+  const crews = useLoaded(today, () => api.listSchedule(today, today))
+  const [all, setAll] = useState(false)
+  const failed = [visits, crews].filter(({ phase }) => phase === 'failed')
+  const loading = visits.phase === 'loading' || crews.phase === 'loading'
+  const rows = agendaRows(visits.value ?? [], crews.value ?? [], cases, today)
+  const offCases = offCasesOnDay(crews.value ?? [], today)
+  const { first, hidden } = foldRows(rows, Math.max(rowsShown, visits.value?.length ?? 0))
+
+  if (cases.length === 0 && rows.length === 0 && failed.length === 0) {
+    return null
+  }
+  return (
+    <section className="stack" aria-label="今天的行程">
+      <div className="today-agenda__head">
+        <h2 className="section-title">今天 {formatDay(today)}</h2>
+        <Link className="today-agenda__more" to="/schedule">
+          看兩週行程 ›
+        </Link>
+      </div>
+      {rows.length > 0 && (
+        <ul className="group">
+          {(all ? rows : first).map((row) => (
+            <Row key={row.key} row={row} />
+          ))}
+          <MoreRows hidden={hidden} open={all} onToggle={() => setAll(!all)} />
+        </ul>
+      )}
+      {failed.length > 0 && (
+        <p className="notice notice--action" role="alert">
+          <span>今天的行程沒有讀完整。</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => failed.forEach(({ reload }) => reload())}>
+            再試一次
+          </button>
+        </p>
+      )}
+      {failed.length === 0 && loading && rows.length === 0 && <p className="muted">讀取今天的行程…</p>}
+      {failed.length === 0 && !loading && rows.length === 0 && !offCases && <p className="muted">今天沒有排行程。</p>}
+      {offCases && <p className="muted">今天不能施工：{offCases}</p>}
+    </section>
+  )
+}
+
+export default TodayAgenda
