@@ -15,7 +15,7 @@ import { useListCrews } from '../components/useListCrews.ts'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
-import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, requestedKind } from '../lib/outlets.ts'
+import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
 import '../styles/outlets.css'
 
 async function outletsOf(caseId: number): Promise<OutletInput[]> {
@@ -41,6 +41,7 @@ function OutletsPage() {
       empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
       itemsOf={(list) => list.outlets}
       summary={outletsSummary}
+      wording={{ title: outletTitle, noteOf: (line) => line.clientNote }}
       changesSince={outletChanges}
       message={outletsMessage}
       reminder={outletsReminderMessage}

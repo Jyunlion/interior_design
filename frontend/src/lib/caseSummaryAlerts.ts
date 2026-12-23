@@ -9,7 +9,7 @@ import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
 import { unseenByCrews, unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
-import { listPath } from './clientList.ts'
+import { listNames, listPath } from './clientList.ts'
 import { itemSizesPath } from './itemSizes.ts'
 import { needsPath } from './needs.ts'
 import { permitNotice } from './permit.ts'
@@ -127,6 +127,13 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       like: 'clientReplies',
       timing: '等你回覆',
     })),
+    ...(summary.listsAsked ?? []).map((list): CaseAlert => ({
+      key: `listAsked-${list}`,
+      title: `業主請你修改${listNames[list]}`,
+      opens: { to: listPath(list, id) },
+      like: 'clientReplies',
+      timing: '等你修改',
+    })),
     ...onlyWhen(summary.needsToReview, () => ({
       key: 'needsToReview',
       title: `業主補充了需求清單 ${summary.needsToReview} 項`,
@@ -145,6 +152,8 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       key: 'cabinetsToReview',
       title: `業主補充了櫃體表 ${summary.cabinetsToReview} 項`,
       opens: { to: listPath('cabinets', id) },
+      like: 'clientReplies',
+      timing: '等你看過',
     })),
     ...onlyWhen(summary.sizesToReview, () => ({
       key: 'sizesToReview',

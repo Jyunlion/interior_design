@@ -67,11 +67,11 @@ func (state *clientListState[I, L]) send() {
 }
 
 func (list clientList[I, L]) markSent(ctx context.Context, tx *Tx, caseID int64, now string) error {
-	return list.changeIn(ctx, tx, caseID, now, func(_ *Tx, state *clientListState[I, L], _ string) error {
+	return list.changeIn(ctx, tx, caseID, now, func(tx *Tx, state *clientListState[I, L], now string) error {
 		if len(state.items) > 0 || state.everSent {
 			state.send()
 		}
-		return nil
+		return list.answerAsk(ctx, tx, caseID, now)
 	})
 }
 
@@ -176,7 +176,9 @@ type listReply struct {
 
 type listAdditions[I clientListItem[L], L clientListLine[L]] func(tx *Tx, state *clientListState[I, L], now string) (int, error)
 
-func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64, by Requester, reply listReply, add listAdditions[I, L]) error {
+type listFinish[I clientListItem[L], L clientListLine[L]] func(tx *Tx, state *clientListState[I, L], written []int64, name, now string) error
+
+func (list clientList[I, L]) answer(ctx context.Context, s *Store, caseID int64, by Requester, reply listReply, add listAdditions[I, L], finish listFinish[I, L]) error {
 	name, err := signerName(by.Name)
 	if err != nil {
 		return err
@@ -194,8 +196,7 @@ func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64
 		if !state.everSent {
 			state.send()
 		}
-		awaited := state.awaiting()
-		changed, err := list.saveNotes(ctx, tx, caseID, state, reply.notes, now)
+		written, err := list.saveNotes(ctx, tx, caseID, state, reply.notes, now)
 		if err != nil {
 			return err
 		}
@@ -203,8 +204,20 @@ func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64
 		if err != nil {
 			return err
 		}
-		if !awaited && changed+added == 0 {
+		for _, line := range state.sent[len(state.sent)-added:] {
+			written = append(written, line.lineID())
+		}
+		return finish(tx, state, written, name, now)
+	})
+}
+
+func (list clientList[I, L]) confirm(ctx context.Context, s *Store, caseID int64, by Requester, reply listReply, add listAdditions[I, L]) error {
+	return list.answer(ctx, s, caseID, by, reply, add, func(tx *Tx, state *clientListState[I, L], written []int64, name, now string) error {
+		if len(written) == 0 && !state.awaiting() {
 			return fmt.Errorf("%w: this list is already confirmed", ErrWrongState)
+		}
+		if err := list.settleAsk(ctx, tx, caseID, now); err != nil {
+			return err
 		}
 		return list.saveConfirmation(ctx, tx, caseID, *state, by, name, now)
 	})
@@ -222,13 +235,21 @@ func requestedLines[A, L any](additions []A, line func(A) (L, error)) ([]L, erro
 }
 
 func confirmWithRequests[I clientListItem[L], L requestableLine[L]](ctx context.Context, s *Store, list clientList[I, L], caseID int64, by Requester, reply listReply, requested func() ([]L, error)) error {
-	return list.confirm(ctx, s, caseID, by, reply, func(tx *Tx, state *clientListState[I, L], now string) (int, error) {
+	return list.confirm(ctx, s, caseID, by, reply, addRequests(ctx, list, caseID, requested))
+}
+
+func askWithRequests[I clientListItem[L], L requestableLine[L]](ctx context.Context, s *Store, list clientList[I, L], caseID int64, by Requester, message string, reply listReply, requested func() ([]L, error)) error {
+	return list.askChange(ctx, s, caseID, by, message, reply, addRequests(ctx, list, caseID, requested))
+}
+
+func addRequests[I clientListItem[L], L requestableLine[L]](ctx context.Context, list clientList[I, L], caseID int64, requested func() ([]L, error)) listAdditions[I, L] {
+	return func(tx *Tx, state *clientListState[I, L], now string) (int, error) {
 		lines, err := requested()
 		if err != nil {
 			return 0, err
 		}
 		return addRequestedLines(ctx, tx, list, caseID, state, lines, now)
-	})
+	}
 }
 
 func addRequestedLines[I clientListItem[L], L requestableLine[L]](ctx context.Context, tx *Tx, list clientList[I, L], caseID int64, state *clientListState[I, L], lines []L, now string) (int, error) {
@@ -299,25 +320,25 @@ func (list clientList[I, L]) saveConfirmation(ctx context.Context, tx *Tx, caseI
 	return nil
 }
 
-func (list clientList[I, L]) saveNotes(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], notes []ListNoteInput, now string) (int, error) {
-	changed := 0
+func (list clientList[I, L]) saveNotes(ctx context.Context, tx *Tx, caseID int64, state *clientListState[I, L], notes []ListNoteInput, now string) ([]int64, error) {
+	changed := []int64{}
 	for _, input := range notes {
 		note := strings.TrimSpace(input.Note)
 		if tooLong(note, maxListNoteRunes) {
-			return 0, fmt.Errorf("%w: list note is too long", ErrInvalid)
+			return nil, fmt.Errorf("%w: list note is too long", ErrInvalid)
 		}
 		index := slices.IndexFunc(state.sent, func(line L) bool { return line.lineID() == input.ID })
 		if index < 0 {
-			return 0, fmt.Errorf("%w: the list changed since the client opened it", ErrWrongState)
+			return nil, fmt.Errorf("%w: the list changed since the client opened it", ErrWrongState)
 		}
 		if state.sent[index].noteFromClient() == note {
 			continue
 		}
 		state.sent[index] = state.sent[index].withNote(note)
 		if err := list.saveNote(ctx, tx, caseID, *state, state.sent[index], now); err != nil {
-			return 0, err
+			return nil, err
 		}
-		changed++
+		changed = append(changed, input.ID)
 	}
 	return changed, nil
 }

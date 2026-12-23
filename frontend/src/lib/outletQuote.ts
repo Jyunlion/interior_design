@@ -55,7 +55,14 @@ export function spacesText({ spaces }: ListCount): string {
   return spaces.map(({ space, count }) => `${space} ${count}`).join('、')
 }
 
-export function changeText({ kind, unit, before, now, quoted }: QuoteChange): string {
+function detailText({ spaces, unit }: ListCount): string {
+  return spaces.map(({ space, count }) => `${space} ${count} ${unit}`).join('、')
+}
+
+export function changeText({ kind, unit, before, now, quoted, detail, detailOnly }: QuoteChange): string {
+  if (detailOnly) {
+    return `${kind}：數量不變，現在是 ${detail}`
+  }
   const edited = parseQuantity(quoted) === before * 1000 ? '' : `（報價寫 ${quoted || '0'} ${unit}）`
   return `${kind}：原本 ${before} ${unit}${edited}，${now === 0 ? '現在表上沒有了' : `現在 ${now} ${unit}`}`
 }
@@ -92,6 +99,7 @@ export const outletQuote: QuoteList = {
   options: catalogOptions,
   countText,
   spacesText,
+  detailText,
   changeText,
   changeOrderLine: ({ kind, unit, before, now }) => `${kind} ${before} ${unit}改成 ${now} ${unit}`,
   load: async (caseId) => ({ counts: countOutlets((await outletsApi.list(caseId)).outlets), note: '' }),

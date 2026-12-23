@@ -69,6 +69,7 @@ type OutletList struct {
 	Confirmations []OutletConfirmation `json:"confirmations"`
 	Rooms         []string             `json:"rooms"`
 	SentLines     []OutletLine         `json:"sentLines,omitempty"`
+	Ask           *ListAsk[OutletLine] `json:"ask,omitempty"`
 	ListLink
 }
 
@@ -167,7 +168,7 @@ func (s *Store) listOutletConfirmations(ctx context.Context, scope caseScope) (b
 
 func (s *Store) CaseOutlets(ctx context.Context, caseID int64) (OutletList, error) {
 	list, err := outletList.detail(ctx, s, caseID)
-	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, ListLink: list.link}, err
+	return OutletList{Outlets: list.items, Awaiting: list.awaiting, Confirmations: list.confirmations, Rooms: list.rooms, SentLines: list.sentLines, Ask: list.ask, ListLink: list.link}, err
 }
 
 func (s *Store) OutletSources(ctx context.Context, caseID int64) ([]ListSource, error) {
@@ -277,9 +278,19 @@ func (addition OutletAddition) line() (OutletLine, error) {
 }
 
 func (s *Store) ConfirmOutlets(ctx context.Context, caseID int64, by Requester, reply OutletsReply) error {
-	return confirmWithRequests(ctx, s, outletList, caseID, by, listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}, func() ([]OutletLine, error) {
-		return requestedLines(reply.Added, OutletAddition.line)
-	})
+	return confirmWithRequests(ctx, s, outletList, caseID, by, reply.listReply(), reply.requested)
+}
+
+func (s *Store) AskOutletsChange(ctx context.Context, caseID int64, by Requester, message string, reply OutletsReply) error {
+	return askWithRequests(ctx, s, outletList, caseID, by, message, reply.listReply(), reply.requested)
+}
+
+func (reply OutletsReply) listReply() listReply {
+	return listReply{seen: reply.Seen, notes: reply.Notes, added: len(reply.Added)}
+}
+
+func (reply OutletsReply) requested() ([]OutletLine, error) {
+	return requestedLines(reply.Added, OutletAddition.line)
 }
 
 type CrewOutletLine struct {
@@ -307,7 +318,7 @@ func (s *Store) CrewOutlets(ctx context.Context, assignment CrewAssignment) (*Cr
 		return nil, err
 	}
 	lines := state.shown()
-	revising := state.everSent && state.unsent()
+	revising := (state.everSent && state.unsent()) || state.asked()
 	emptied := assignment.crewUpdate != nil && assignment.crewUpdate.Outlets != nil
 	if len(lines) == 0 && !emptied && !revising {
 		return nil, nil

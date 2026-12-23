@@ -32,3 +32,14 @@ func (a *api) confirmShareNeeds(w http.ResponseWriter, r *http.Request) {
 		return a.store.ConfirmNeeds(r.Context(), caseID, requester(r, request.Name), request.NeedsReply)
 	})
 }
+
+type askNeedsChangeRequest struct {
+	Message string `json:"message"`
+	confirmNeedsRequest
+}
+
+func (a *api) askShareNeedsChange(w http.ResponseWriter, r *http.Request) {
+	confirmSharedList(a, w, r, store.ShareNeeds, func(caseID int64, request askNeedsChangeRequest) error {
+		return a.store.AskNeedsChange(r.Context(), caseID, requester(r, request.Name), request.Message, request.NeedsReply)
+	})
+}

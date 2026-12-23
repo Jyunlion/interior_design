@@ -2,7 +2,7 @@ import type { CatalogItem, LineItem } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { sameTrade, tradeKey as canonicalTrade } from './tradeKey.ts'
 
-export type ListQuoteSource = { kind: string; count: number }
+export type ListQuoteSource = { kind: string; count: number; detail?: string }
 
 export type DraftItem = {
   key: string
@@ -28,6 +28,18 @@ function newKey(): string {
   return `item-${nextKey}`
 }
 
+function listSource({ listDetail }: LineItem, kind: string, count = 0): ListQuoteSource {
+  return { kind, count, ...(listDetail ? { detail: listDetail } : {}) }
+}
+
+export function listDetailOf({ outlet, cabinet }: Pick<DraftItem, 'outlet' | 'cabinet'>): string {
+  return outlet?.detail ?? cabinet?.detail ?? ''
+}
+
+export function listDetailText(detail: string): string {
+  return `含：${detail.replace(/ (\d+) (cm|處|迴)(?=、|$)/g, '\u00a0$1\u00a0$2')}`
+}
+
 export function toDraftItems(items: LineItem[]): DraftItem[] {
   return items.map((item) => ({
     key: newKey(),
@@ -42,8 +54,8 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
     ...(item.space ? { space: item.space } : {}),
-    ...(item.outletKind ? { outlet: { kind: item.outletKind, count: item.outletCount ?? 0 } } : {}),
-    ...(item.cabinetKind ? { cabinet: { kind: item.cabinetKind, count: item.cabinetWidthCm ?? 0 } } : {}),
+    ...(item.outletKind ? { outlet: listSource(item, item.outletKind, item.outletCount) } : {}),
+    ...(item.cabinetKind ? { cabinet: listSource(item, item.cabinetKind, item.cabinetWidthCm) } : {}),
   }))
 }
 
@@ -134,6 +146,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       ...(draft.space?.trim() ? { space: draft.space.trim() } : {}),
       ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
       ...(draft.cabinet ? { cabinetKind: draft.cabinet.kind, cabinetWidthCm: draft.cabinet.count } : {}),
+      ...(listDetailOf(draft) ? { listDetail: listDetailOf(draft) } : {}),
     })
   }
   return { items, error: '' }

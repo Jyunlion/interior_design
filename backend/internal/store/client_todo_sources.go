@@ -190,7 +190,7 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
 		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
-		   `+listShareColumns("need")+`, `+listShareColumns("outlet")+`, `+listShareColumns("cabinet")+`,
+		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`,
 		   c.sizes_sent_at, c.sizes_reminded_at, c.sizes_remind_count
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true

@@ -13,6 +13,7 @@ export type LineItem = {
   outletCount?: number
   cabinetKind?: string
   cabinetWidthCm?: number
+  listDetail?: string
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -86,6 +87,7 @@ export type CaseSummary = {
   outletsToReview?: number
   outletRemindsDue?: number
   cabinetsToReview?: number
+  listsAsked?: ('needs' | 'outlets' | 'cabinets')[]
   cabinetRemindsDue?: number
   sizesToReview?: number
   crewPricesBack?: number
@@ -169,6 +171,7 @@ export type ReadinessGap = {
   dueOn?: string
   sent?: boolean
   edited?: boolean
+  asked?: boolean
   count?: number
 }
 
@@ -193,7 +196,7 @@ export type AgreedSelection = { item: string; spec: string; note?: string; photo
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
-export type AgreedDocument = { kind: FinalKind; title: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean }
+export type AgreedDocument = { kind: FinalKind; title: string; version?: number; at: string | null; by: string; documentId?: number; reopened?: boolean; asked?: boolean }
 
 export type AgreedDesign = {
   spaces: AgreedSpace[]
@@ -749,7 +752,9 @@ export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: Befo
 
 export type ShareCrewContentUpdate = CrewContentChange & { seen: string; afterDone?: boolean }
 
-export type CrewDoneChange = CrewContentChange & { outletsWaiting?: 'send' | 'confirm'; cabinetsWaiting?: 'send' | 'confirm' }
+export type ListWaiting = 'send' | 'revise' | 'confirm'
+
+export type CrewDoneChange = CrewContentChange & { outletsWaiting?: ListWaiting; cabinetsWaiting?: ListWaiting }
 
 export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
 
@@ -849,6 +854,7 @@ export type ClientTodo = {
   reportedAmount?: number
   dismissedReport?: DismissedTransferReport
   decisions?: OpenDecision[]
+  asked?: boolean
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -1369,7 +1375,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'item_sizes_filled'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'item_sizes_filled'
 
 export type Activity = {
   kind: ActivityKind
@@ -3423,6 +3429,8 @@ export type ConfirmNeedsInput = {
   added: NeedAdditionInput[]
 }
 
+export type AskNeedsChangeInput = ConfirmNeedsInput & { message: string }
+
 export type Need = NeedInput & {
   id: number
   clientNote: string
@@ -3450,12 +3458,15 @@ export type ListConfirmation<L> = {
   confirmedBy: string
 }
 
+export type ListAsk<L> = { message: string; lines: L[]; lineIds: number[]; askedAt: string; askedBy: string; answered: boolean }
+
 export type ClientList<L> = {
   lines: L[]
   awaiting: boolean
   unsent?: boolean
   seen: string
   confirmed: ListConfirmation<L> | null
+  ask?: ListAsk<L>
 }
 
 export type NeedConfirmation = ListConfirmation<NeedLine>
@@ -3465,6 +3476,7 @@ export type NeedList = {
   awaiting: boolean
   unsent?: boolean
   sentLines?: NeedLine[]
+  ask?: ListAsk<NeedLine>
   confirmations: NeedConfirmation[]
   shareToken: string
   sentAt: string | null
@@ -3496,6 +3508,8 @@ export type ConfirmOutletsInput = {
   added: OutletAdditionInput[]
 }
 
+export type AskOutletsChangeInput = ConfirmOutletsInput & { message: string }
+
 export type CrewChangesSeenInput = { seen: string }
 
 export type OutletLine = OutletInput & { id: number; clientNote: string; addedByClient: boolean }
@@ -3507,6 +3521,7 @@ export type OutletList = {
   awaiting: boolean
   unsent?: boolean
   sentLines?: OutletLine[]
+  ask?: ListAsk<OutletLine>
   confirmations: ListConfirmation<OutletLine>[]
   shareToken: string
   sentAt: string | null
@@ -3556,6 +3571,8 @@ export type ConfirmCabinetsInput = {
   added: CabinetAdditionInput[]
 }
 
+export type AskCabinetsChangeInput = ConfirmCabinetsInput & { message: string }
+
 export type CabinetLine = CabinetInput & { id: number; clientNote: string; addedByClient: boolean }
 
 export type Cabinet = CabinetLine & { needsReview: boolean; createdAt: string }
@@ -3565,6 +3582,7 @@ export type CabinetList = {
   awaiting: boolean
   unsent?: boolean
   sentLines?: CabinetLine[]
+  ask?: ListAsk<CabinetLine>
   confirmations: ListConfirmation<CabinetLine>[]
   shareToken: string
   sentAt: string | null

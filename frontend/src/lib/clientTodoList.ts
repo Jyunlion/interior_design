@@ -32,7 +32,7 @@ export function stillDue(todo: ClientTodo): number {
 }
 
 function waitsForDesigner(todo: ClientTodo): boolean {
-  return isExpired(todo) || (Boolean(todo.transferReported) && stillDue(todo) <= 0)
+  return Boolean(todo.asked) || isExpired(todo) || (Boolean(todo.transferReported) && stillDue(todo) <= 0)
 }
 
 export function waitingForDesigner(todos: ClientTodo[]): ClientTodo[] {
@@ -120,27 +120,26 @@ export function clientTodoDeadline(todo: ClientTodo): string {
   return due ? `尚差 ${unbrokenMoney(remaining)}・${due}` : `尚差 ${unbrokenMoney(remaining)}`
 }
 
-export type NextStep = { title: string; detail: string; token?: string }
+export type NextStep = { key: string; title: string; detail: string; token?: string }
 
 const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'item_sizes', 'feedback'])
 
 function stepFor(entry: ClientTodoEntry): NextStep {
   if (entry.type === 'design_dates') {
-    return { title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
+    return { key: entry.key, title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
   }
   if (entry.type === 'appointment') {
-    return { title: '請您到場', detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
+    return { key: entry.key, title: '請您到場', detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
   }
   const { todo } = entry
   const due = clientTodoDeadline(todo) || (entry.date && `最好在 ${formatDay(entry.date)}前決定`)
-  const step = { title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
+  const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoActions[todo.kind], detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
   return todo.token ? { ...step, token: todo.token } : step
 }
 
-export function nextStep({ todos, appointments, designDateChanges }: ShareTodosLeft, currentToken: string, today: string): NextStep | null {
+export function stepsLeft({ todos, appointments, designDateChanges }: ShareTodosLeft, currentToken: string, today: string): NextStep[] {
   const canDoNow = (entry: ClientTodoEntry) => entry.type !== 'todo' || (entry.todo.token ? entry.todo.token !== currentToken : answeredOnProgressPage.has(entry.todo.kind))
-  const next = clientTodoEntries(todos, appointments ?? [], designDateChanges ?? [], today).find(canDoNow)
-  return next ? stepFor(next) : null
+  return clientTodoEntries(todos, appointments ?? [], designDateChanges ?? [], today).filter(canDoNow).map(stepFor)
 }
 
 export function clientTodoDueText(todo: ClientTodo): string {

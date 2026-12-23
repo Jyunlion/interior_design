@@ -32,3 +32,14 @@ func (a *api) confirmShareCabinets(w http.ResponseWriter, r *http.Request) {
 		return a.store.ConfirmCabinets(r.Context(), caseID, requester(r, request.Name), request.CabinetsReply)
 	})
 }
+
+type askCabinetsChangeRequest struct {
+	Message string `json:"message"`
+	confirmCabinetsRequest
+}
+
+func (a *api) askShareCabinetsChange(w http.ResponseWriter, r *http.Request) {
+	confirmSharedList(a, w, r, store.ShareCabinets, func(caseID int64, request askCabinetsChangeRequest) error {
+		return a.store.AskCabinetsChange(r.Context(), caseID, requester(r, request.Name), request.Message, request.CabinetsReply)
+	})
+}

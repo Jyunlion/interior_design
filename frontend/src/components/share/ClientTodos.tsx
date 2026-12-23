@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { type AnsweredEntry, shownEntries } from '../../lib/answeredEntries.ts'
 import type { ClientDoneTask, ClientTodo, DesignDateChange, ShareAppointment } from '../../api/types.ts'
 import { clientTodoEntries, clientTodosTitleId, foldedEntryKeys, todosHeading, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -24,9 +25,18 @@ type Props = UpdateProps & {
   returnedFrom?: string
 }
 
-type EntryProps = UpdateProps & { entry: ClientTodoEntry; today: string; onSent: (text: string) => void }
+type EntryProps = UpdateProps & { entry: ClientTodoEntry; answered?: string; today: string; onSent: (text: string) => void }
 
-function EntryBody({ token, entry, today, onUpdated, onSent }: EntryProps) {
+function EntryBody({ token, entry, answered, today, onUpdated, onSent }: EntryProps) {
+  if (answered && entry.type !== 'appointment') {
+    return (
+      <div className="group__item">
+        <p className="onsite__status onsite__status--ok" role="status">
+          {answered}
+        </p>
+      </div>
+    )
+  }
   if (entry.type === 'design_dates') {
     return <DesignDateChanges token={token} changes={entry.changes} onUpdated={onUpdated} onSent={onSent} />
   }
@@ -35,7 +45,7 @@ function EntryBody({ token, entry, today, onUpdated, onSent }: EntryProps) {
       <div className="group__item">
         <span className="client-todos__kind">請您到場</span>
         <AppointmentSummary appointment={entry.appointment} today={today} />
-        <AppointmentReplyControl token={token} appointment={entry.appointment} today={today} onUpdated={onUpdated} onSent={onSent} />
+        <AppointmentReplyControl token={token} appointment={entry.appointment} today={today} onUpdated={onUpdated} onSent={onSent} sent={answered} />
       </div>
     )
   }
@@ -52,13 +62,31 @@ function isReturnedFrom(entry: ClientTodoEntry, returnedFrom: string): boolean {
 
 function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], accepted = false, returnedFrom = '', onUpdated }: Props) {
   const signer = useSignerField()
-  const [sent, setSent] = useState('')
+  const [answered, setAnswered] = useState<AnsweredEntry[]>([])
   const today = todayInTaipei()
   const entries = clientTodoEntries(todos, appointments, designChanges, today)
   const folded = foldedEntryKeys(entries)
   const waiting = waitingForDesigner(todos)
+  const shown = shownEntries(entries, answered)
+  const lastAnswered = answered.at(-1)
   const [expanded, setExpanded] = useState(() => entries.some((entry) => folded.has(entry.key) && isReturnedFrom(entry, returnedFrom)))
-  if (entries.length === 0 && waiting.length === 0 && doneTasks.length === 0 && accepted && !sent) {
+
+  useEffect(() => {
+    if (lastAnswered) {
+      document.getElementById(`client-todo-${lastAnswered.entry.key}`)?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [lastAnswered])
+
+  function keepAnswered(added: AnsweredEntry) {
+    setAnswered((before) => [...before.filter(({ entry }) => entry.key !== added.entry.key), added])
+  }
+
+  function latest(entry: ClientTodoEntry): ClientTodoEntry {
+    const appointment = entry.type === 'appointment' && appointments.find(({ id }) => id === entry.appointment.id)
+    return appointment ? { ...entry, appointment } : entry
+  }
+
+  if (entries.length === 0 && waiting.length === 0 && doneTasks.length === 0 && accepted && answered.length === 0) {
     return null
   }
   return (
@@ -68,28 +96,23 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
         {folded.size > 0 && <span className="client-todos__total">共 {entries.length} 件</span>}
         {folded.size === 0 && entries.length > 0 && <span className="badge badge--attention">{entries.length}</span>}
       </h2>
-      {sent && (
-        <p className="notice" role="status">
-          {sent}
-        </p>
-      )}
-      {entries.some(answersHere) && (
+      {shown.some(({ entry }) => answersHere(entry)) && (
         <div className="client-todos__signer no-print">
           <SignerNameField field={signer} id={sharedSignerInputId} />
         </div>
       )}
-      {entries.length === 0 && <p className="muted">目前沒有需要您處理的事。</p>}
-      {entries.length > 0 && (
+      {shown.length > 0 && (
         <SharedSignerFieldContext.Provider value={{ ...signer, shared: true }}>
           <ul className="group client-todos__list">
-            {entries.map((entry) => (
-              <li key={entry.key} hidden={!expanded && folded.has(entry.key)}>
-                <EntryBody token={token} entry={entry} today={today} onUpdated={onUpdated} onSent={setSent} />
+            {shown.map(({ entry, answered: text }, position) => (
+              <li key={entry.key} id={`client-todo-${entry.key}`} hidden={!expanded && folded.has(entry.key)}>
+                <EntryBody token={token} entry={latest(entry)} answered={text} today={today} onUpdated={onUpdated} onSent={(sent) => keepAnswered({ entry, position, text: sent })} />
               </li>
             ))}
           </ul>
         </SharedSignerFieldContext.Provider>
       )}
+      {entries.length === 0 && <p className="muted">目前沒有需要您處理的事。</p>}
       {folded.size > 0 && (
         <button type="button" className="button button--secondary no-print" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? '只看最急的' : `還有 ${folded.size} 件`}

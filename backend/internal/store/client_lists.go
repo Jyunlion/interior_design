@@ -63,6 +63,7 @@ type clientListDetail[I clientListItem[L], L clientListLine[L]] struct {
 	confirmations []ListConfirmation[L]
 	rooms         []string
 	sentLines     []L
+	ask           *ListAsk[L]
 	link          ListLink
 }
 
@@ -79,6 +80,7 @@ type ListShare struct {
 	SharedAt         *time.Time
 	Awaiting         bool
 	Unsent           bool
+	Asked            bool
 	ChangedAt        *time.Time
 	ConfirmedVersion int
 	ConfirmedAt      *time.Time
@@ -104,6 +106,7 @@ type clientListView[L any] struct {
 	Drafting  bool                 `json:"-"`
 	Seen      string               `json:"seen"`
 	Confirmed *ListConfirmation[L] `json:"confirmed"`
+	Ask       *ListAsk[L]          `json:"ask,omitempty"`
 }
 
 type clientListState[I clientListItem[L], L clientListLine[L]] struct {
@@ -111,6 +114,7 @@ type clientListState[I clientListItem[L], L clientListLine[L]] struct {
 	confirmed *ListConfirmation[L]
 	sent      []L
 	everSent  bool
+	ask       *ListAsk[L]
 }
 
 func foldedText(text string) string {
@@ -162,15 +166,19 @@ func (state clientListState[I, L]) awaiting() bool {
 }
 
 func (state clientListState[I, L]) clientAwaited() bool {
-	return state.everSent && state.awaiting()
+	return state.everSent && state.awaiting() && !state.asked()
 }
 
 func (state clientListState[I, L]) needsConfirming(lines []L) bool {
-	return len(lines) > 0 && (state.confirmed == nil || !sameAgreement(state.confirmed.Lines, lines))
+	return len(lines) > 0 && (state.confirmed == nil || state.ask != nil || !sameAgreement(state.confirmed.Lines, lines))
 }
 
 func (state clientListState[I, L]) fingerprint() string {
-	return state.fingerprintOf(state.shown())
+	shown := state.fingerprintOf(state.shown())
+	if state.asked() {
+		return contentHash(fmt.Sprintf("%s asked at %s", shown, state.ask.AskedAt))
+	}
+	return shown
 }
 
 func (state clientListState[I, L]) fingerprintOf(lines []L) string {
@@ -190,7 +198,7 @@ func contentHash(content string) string {
 }
 
 func (state clientListState[I, L]) clientView() clientListView[L] {
-	return clientListView[L]{Lines: state.shown(), Awaiting: state.awaiting(), Drafting: state.unsent(), Seen: state.fingerprint(), Confirmed: state.confirmed}
+	return clientListView[L]{Lines: state.shown(), Awaiting: state.awaiting(), Drafting: state.unsent(), Seen: state.fingerprint(), Confirmed: state.confirmed, Ask: state.ask}
 }
 
 func (state clientListState[I, L]) preview() clientListView[L] {
@@ -198,7 +206,7 @@ func (state clientListState[I, L]) preview() clientListView[L] {
 		return state.clientView()
 	}
 	draft := state.draft()
-	return clientListView[L]{Lines: draft, Awaiting: state.needsConfirming(draft), Unsent: true, Drafting: true, Seen: state.fingerprintOf(draft), Confirmed: state.confirmed}
+	return clientListView[L]{Lines: draft, Awaiting: state.needsConfirming(draft), Unsent: true, Drafting: true, Seen: state.fingerprintOf(draft), Confirmed: state.confirmed, Ask: state.ask.onceAnswered()}
 }
 
 func (state clientListState[I, L]) designerView() (awaiting bool, sentLines []L) {
@@ -256,9 +264,12 @@ func (list clientList[I, L]) load(ctx context.Context, q queryer, caseID int64) 
 }
 
 func (list clientList[I, L]) loadSent(ctx context.Context, q queryer, caseID int64, state *clientListState[I, L]) error {
-	return eachRow(ctx, q, list.states, `SELECT COALESCE(sent_lines, '') FROM `+list.states+` WHERE case_id = ?`, []any{caseID}, func(row rowScanner) error {
-		var lines string
-		if err := row.Scan(&lines); err != nil {
+	return eachRow(ctx, q, list.states, `SELECT COALESCE(sent_lines, ''), `+unsettledAsk(list.share, "st.case_id")+` FROM `+list.states+` st WHERE case_id = ?`, []any{caseID}, func(row rowScanner) error {
+		var lines, ask string
+		if err := row.Scan(&lines, &ask); err != nil {
+			return err
+		}
+		if err := state.readAsk(ask); err != nil {
 			return err
 		}
 		return state.readSent(lines)
@@ -290,15 +301,18 @@ func (list clientList[I, L]) confirmationsByCase(ctx context.Context, s *Store, 
 
 func (list clientList[I, L]) link(ctx context.Context, s *Store, caseID int64, link *ListLink, state *clientListState[I, L]) error {
 	var sentAt sql.NullString
-	var sentLines string
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(l.token, ''), CASE WHEN COALESCE(st.unsent, FALSE) THEN NULL ELSE l.sent_at END, COALESCE(st.unsent, FALSE), COALESCE(st.sent_lines, '') FROM cases c
+	var sentLines, ask string
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(l.token, ''), CASE WHEN COALESCE(st.unsent, FALSE) THEN NULL ELSE l.sent_at END, COALESCE(st.unsent, FALSE), COALESCE(st.sent_lines, ''), `+unsettledAsk(list.share, "c.id")+` FROM cases c
 		LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
 		LEFT JOIN `+list.states+` st ON st.case_id = c.id
-		WHERE c.id = ?`, list.share, caseID).Scan(&link.ShareToken, &sentAt, &link.Unsent, &sentLines)
+		WHERE c.id = ?`, list.share, caseID).Scan(&link.ShareToken, &sentAt, &link.Unsent, &sentLines, &ask)
 	if err != nil {
 		return notFoundIfNoRows(err)
 	}
 	link.SentAt = parseTime(sentAt)
+	if err := state.readAsk(ask); err != nil {
+		return err
+	}
 	return state.readSent(sentLines)
 }
 
@@ -334,6 +348,7 @@ func (list clientList[I, L]) detail(ctx context.Context, s *Store, caseID int64)
 	}
 	state.items, state.confirmed = found.items, latestConfirmation(found.confirmations)
 	found.awaiting, found.sentLines = state.designerView()
+	found.ask = state.ask
 	for _, space := range fromNeeds {
 		if !slices.Contains(found.rooms, space) {
 			found.rooms = append(found.rooms, space)
@@ -386,8 +401,8 @@ func (s *Store) distinctNames(ctx context.Context, query string, args ...any) ([
 	return names, err
 }
 
-func listShareColumns(alias string) string {
-	return strings.ReplaceAll(`@.token, @.sent_at, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
+func (list clientList[I, L]) shareColumns(alias string) string {
+	return strings.ReplaceAll(`@.token, @.sent_at, COALESCE(@_state.awaiting, FALSE), COALESCE(@_state.unsent, FALSE), `+unansweredAsk(list.share, "c.id")+`, @_state.changed_at, @_state.reminded_at, COALESCE(@_state.remind_count, 0),
 		COALESCE(@_done.version, 0), @_done.confirmed_at, COALESCE(@_done.confirmed_by, '')`, "@", alias)
 }
 
@@ -404,7 +419,7 @@ type listShareScan struct {
 }
 
 func (scan *listShareScan) targets() []any {
-	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt, &scan.found.ConfirmedBy}
+	return []any{&scan.token, &scan.sharedAt, &scan.found.Awaiting, &scan.found.Unsent, &scan.found.Asked, &scan.changedAt, &scan.remindedAt, &scan.found.RemindCount, &scan.found.ConfirmedVersion, &scan.doneAt, &scan.found.ConfirmedBy}
 }
 
 func (scan *listShareScan) share() ListShare {

@@ -6,7 +6,7 @@ import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, lacksQuantity, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, lacksQuantity, listDetailOf, listDetailText, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
@@ -356,7 +356,10 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     {lacksQuantity(item) && !open && <span className="badge badge--warning">未填數量</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
-                  <span className="item-row__detail">{itemDetail(item)}</span>
+                  <span className="item-row__detail">
+                    {itemDetail(item)}
+                    {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
+                  </span>
                   {open ? (
                     <span className="item-row__toggle item-row__toggle--open">
                       收起 <span aria-hidden="true">︿</span>

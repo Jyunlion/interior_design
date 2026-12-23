@@ -3734,6 +3734,11 @@ html {
   grid-column: 1;
 }
 
+.item-row__listed {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .item-row__toggle {
   grid-column: 2;
   justify-self: end;

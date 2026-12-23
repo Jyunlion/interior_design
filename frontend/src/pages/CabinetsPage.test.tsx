@@ -55,6 +55,20 @@ describe('CabinetsPage', () => {
     expect(field('門板或面材')).toHaveValue('木紋')
   })
 
+  it('says what the client asked to change, and that the new version needs a new confirmation', async () => {
+    const confirmed = { version: 1, lines: [shoes], confirmedAt: '2026-12-21T03:00:00Z', confirmedBy: '王太太' }
+    const wish = { ...shoes, id: 2, space: '全室', name: '行李櫃', addedByClient: true }
+    const ask = { message: '整體再淺一點', lines: [{ ...shoes, clientNote: '太寬，門會打到' }, wish], lineIds: [1, 2], askedAt: '2026-12-22T03:00:00Z', askedBy: '王太太', answered: false }
+    showPage({ ...list, shareToken: 'tok', sentAt: '2026-12-21T01:00:00Z', confirmations: [confirmed], ask })
+    const status = await screen.findByRole('region', { name: '確認狀態' })
+    expect(within(status).getByText('業主請你修改')).toBeInTheDocument()
+    const notice = within(status).getByRole('region', { name: '業主請你修改' })
+    expect(notice).toHaveTextContent('整體再淺一點')
+    expect(within(notice).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['玄關：鞋櫃：太寬，門會打到', '想加「全室：行李櫃」'])
+    expect(screen.queryByText('業主已確認')).toBeNull()
+    expect(screen.getByRole('button', { name: '再傳給業主確認' })).toBeInTheDocument()
+  })
+
   it('asks about millimetres before adding, fixes them in one tap and lets an odd size through', async () => {
     const sent = showPage()
     fireEvent.click(await screen.findByRole('button', { name: '＋ 加櫃子' }))

@@ -123,7 +123,7 @@ func xlsxLines(items []store.LineItemView) []quotexlsx.Line {
 			QuantityMilli: item.QuantityMilli,
 			UnitPrice:     item.UnitPrice,
 			Amount:        item.Amount,
-			Note:          item.Note,
+			Note:          strings.TrimSpace(item.Note + "\n" + item.ListDetail),
 		}
 	}
 	return lines

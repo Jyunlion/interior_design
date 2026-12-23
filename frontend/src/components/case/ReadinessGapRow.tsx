@@ -6,6 +6,7 @@ import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../..
 import { drawingApprovalMessage } from '../../lib/documents.ts'
 import { drawingUpdateMessage } from '../../lib/drawingUpdates.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
+import { listPath } from '../../lib/clientList.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText } from '../../lib/crewReadiness.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
@@ -96,6 +97,9 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
     case 'outlets':
     case 'cabinets': {
       const { kind } = gap
+      if (gap.asked && !gap.edited) {
+        return { label: '去看', to: listPath(kind, caseData.id) }
+      }
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => listShare(caseData, kind, Boolean(gap.sent)) }
     }
     case 'material':
