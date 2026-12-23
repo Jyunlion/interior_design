@@ -67,6 +67,7 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('uninvoiced list shows the client-filled buyer and copies the invoicing data', async () => {
       await page.goto('/money')
+      await page.getByRole('button', { name: '去填號碼' }).click()
       const row = page.getByRole('listitem').filter({ hasText: caseName })
       await expect(row.getByText(`公司・${company}・統編 ${validTaxId}（業主填寫）`)).toBeVisible()
       await row.getByRole('button', { name: `複製開票資料：${caseName}・工程款（簽約）` }).click()
