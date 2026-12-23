@@ -53,6 +53,10 @@
   transform: rotate(180deg);
 }
 
+.final-settled > summary .muted {
+  font-weight: 400;
+}
+
 .final-settled > .group__link {
   border-top: 1px solid var(--rule);
 }

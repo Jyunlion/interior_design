@@ -180,7 +180,7 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'quote':
       return gap.sent ? `業主還沒確認${names[0]}` : `${names[0]}還沒傳給業主確認`
     case 'change_order':
-      return gap.sent ? `業主還沒簽變更單 ${names[0]}` : `變更單 ${names[0]} 還沒傳給業主簽`
+      return gap.sent ? `業主還沒簽變更單：${names[0]}` : `變更單還沒傳給業主簽：${names[0]}`
     case 'needs':
       return listGapText(listNames.needs, gap)
     case 'needs_review':
