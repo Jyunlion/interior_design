@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
 import { askMessage, lineTitle, quantityChangeMessage, quantityText, type RankedQuote } from '../lib/crewPrices.ts'
 import { formatMoney, formatShortDate, formatShortDateTime } from '../lib/format.ts'
+import { newWorkOrderPath } from '../lib/workOrders.ts'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
 
 type Props = {
+  caseId: number
   request: CrewPriceRequest
   ranked: RankedQuote
   quantityChanged: boolean
@@ -65,7 +68,7 @@ function QuotedLines({ request, quote }: { request: CrewPriceRequest; quote: Cre
   )
 }
 
-function CrewPriceQuoteCard({ request, ranked, quantityChanged, busy, onUse, onStopLink, onRenewLink, onShared }: Props) {
+function CrewPriceQuoteCard({ caseId, request, ranked, quantityChanged, busy, onUse, onStopLink, onRenewLink, onShared }: Props) {
   const { quote, expired } = ranked
   const { answer, result } = quote
   const [sharing, setSharing] = useState(false)
@@ -121,6 +124,11 @@ function CrewPriceQuoteCard({ request, ranked, quantityChanged, busy, onUse, onS
           <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`${useLabel}：${quote.crewName}`} onClick={onUse}>
             {useLabel}
           </button>
+        )}
+        {quote.used && (
+          <Link className="button button--secondary button--small" aria-label={`做發包單：${quote.crewName}`} to={newWorkOrderPath(caseId, request.trade, quote.crewName)}>
+            做發包單<span aria-hidden="true"> ›</span>
+          </Link>
         )}
       </div>
       {sharing && quote.shareToken && (

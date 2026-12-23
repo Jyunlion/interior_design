@@ -49,6 +49,23 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"a work order needs 1 to 100 lines":                       "發包單請列 1 到 100 個項目",
+	"unknown work order mode":                                 "請選「每項單價」或「一個總價」",
+	"a work order line needs a name of reasonable length":     "每個項目都要有名稱，最多 200 字；空間最多 20 字",
+	"a work order line needs a unit and a quantity":           "每個項目都要有單位和數量",
+	"a work order price is out of range":                      "單價請填 99,999,999 以內的整數",
+	"every work order line needs a unit price":                "還有項目沒填單價，或改成「一個總價」",
+	"a work order total is out of range":                      "發包單合計要大於 0，最多 99,999,999",
+	"write how the installments are split":                    "請寫怎麼分次，例如「進場 3 成、完工 7 成」",
+	"unknown work order payment":                              "請重新選付款方式",
+	"work order text is too long":                             "分次說明最多 100 字，備註最多 500 字",
+	"too many work order extras":                              "追加太多次了，請改原本的發包單",
+	"the work order has no changes":                           "內容沒有改，不用再請師傅確認一次",
+	"the work order changed":                                  "發包單剛更新過，這次沒有送出。請看過新的內容再按一次",
+	"the crew already confirmed this work order":              "這份發包單師傅已經確認了，請重新整理",
+	"the crew has not confirmed the work order":               "師傅還沒確認原本的發包單，請直接改那一份",
+	"the work order decides the agreed pay":                   "工錢寫在發包單裡，請改發包單，師傅會再確認一次",
+	"say what is wrong with the work order":                   "請寫哪裡不對，最多 300 字",
 	"ask a price for 1 to 60 lines":                           "請勾 1 到 60 個項目",
 	"a price line needs a name of reasonable length":          "項目名稱最多 200 字、規格最多 500 字",
 	"a price line needs a unit and a quantity":                "每個項目都要有單位和數量",

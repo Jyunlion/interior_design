@@ -33,6 +33,7 @@ import CrewCabinets from './CrewCabinets.tsx'
 import CrewOutlets from './CrewOutlets.tsx'
 import CrewStandards from './CrewStandards.tsx'
 import CrewWork from './CrewWork.tsx'
+import CrewWorkOrders from './CrewWorkOrders.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
@@ -259,7 +260,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
     contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
-    pay: <CrewPayAck {...page} main={focus === 'pay'} />,
+    pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={focus === 'pay'} /> : <CrewPayAck {...page} main={focus === 'pay'} />,
     go: focus === 'go' && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={focus === 'labor'} />,
     laborToday: !done && <LaborToday labor={crew.labor} today={today} />,

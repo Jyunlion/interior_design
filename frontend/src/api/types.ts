@@ -92,6 +92,7 @@ export type CaseSummary = {
   sizesToReview?: number
   crewPricesBack?: number
   crewPricesOpenIn?: number
+  workOrdersQuestioned?: number[]
   profitDrop?: ProfitDrop
   openQuoteQuestions?: number
   openAgreementQuestions?: number
@@ -1037,6 +1038,7 @@ export type ShareCrew = {
   standards?: ShareCrewStandard[]
   contentUpdate?: ShareCrewContentUpdate
   coverHolds?: CoverHold[]
+  workOrders?: ShareWorkOrder[]
 }
 
 export type CrewDates = { startsOn: string; endsOn: string }
@@ -1396,6 +1398,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   photoItems?: CrewPhotoItem[]
   coverHolds?: CoverHold[]
   photosMissingReason?: string
+  workOrders?: CrewWorkOrder[]
+  workOrderExtras?: WorkOrderLine[]
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -3782,4 +3786,57 @@ export type CrewPriceReplyInput = {
   remark: string
   submit: boolean
   seen: string[]
+}
+
+export type WorkOrderLine = { name: string; space: string; unit: string; quantityMilli: number; unitPrice: number; sourceKey: string; changeOrderNumber: number }
+
+export type WorkOrderPayment = '' | 'on_finish' | 'installments'
+
+type WorkOrderContent = {
+  mode: CrewPriceMode
+  withMaterials: boolean
+  startsOn: string
+  endsOn: string
+  payment: WorkOrderPayment
+  paymentNote: string
+  note: string
+}
+
+export type WorkOrderTerms = WorkOrderContent & { lines: WorkOrderLine[]; lumpSum: number }
+
+export type CrewWorkOrder = WorkOrderTerms & {
+  id: number
+  series: number
+  version: number
+  total: number
+  createdAt: string
+  confirmedAt: string | null
+  confirmedBy: string
+  objection: string
+  objectedBy: string
+  objectedAt: string | null
+}
+
+export type CrewWorkOrderInput = WorkOrderTerms & { extra: boolean; basedOn: number }
+
+export type CrewWorkOrderDraft = WorkOrderTerms & { materialsKnown: boolean; quotedAt: string; quoteRemark: string }
+
+export type CrewWorkOrderSkipInput = { sourceKeys: string[] }
+
+export type CrewWorkOrderObjectionInput = { name: string; reason: string }
+
+export type WorkOrderConfirmInput = { name: string }
+
+export type ShareWorkOrderLine = Pick<WorkOrderLine, 'name' | 'space' | 'unit' | 'quantityMilli' | 'unitPrice'>
+
+export type ShareWorkOrderTerms = WorkOrderContent & { total: number; lines: ShareWorkOrderLine[]; confirmedAt: string | null; confirmedBy: string }
+
+export type ShareWorkOrder = ShareWorkOrderTerms & {
+  id: number
+  extra: boolean
+  version: number
+  objection: string
+  objectedBy: string
+  objectedAt: string | null
+  before?: ShareWorkOrderTerms
 }

@@ -14,8 +14,22 @@ func (issue CrewIssue) ExtraPay(assignment CrewAssignment) CrewIssuePay {
 		return ""
 	case assignment.DayRate != nil:
 		return CrewIssuePayByDay
+	case len(assignment.WorkOrders) > 0 && issue.ChangeOrderID != nil:
+		return assignment.workOrderExtraPay(*issue.ChangeOrderID)
 	case issue.payAgreedAfterApproval(assignment):
 		return CrewIssuePayAgreed
+	default:
+		return CrewIssuePayOpen
+	}
+}
+
+func (a CrewAssignment) workOrderExtraPay(changeOrderID int64) CrewIssuePay {
+	covered, skipped := a.workOrderCovers(changeOrderID)
+	switch {
+	case covered:
+		return CrewIssuePayAgreed
+	case skipped:
+		return ""
 	default:
 		return CrewIssuePayOpen
 	}

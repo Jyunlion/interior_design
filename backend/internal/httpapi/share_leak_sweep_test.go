@@ -121,6 +121,9 @@ const (
 	canaryCrewAQuoted   leakCanary = "crew A price remark"
 	canaryCrewBQuoted   leakCanary = "crew B price remark"
 	canaryCrewBPrice    leakCanary = "crew B unit price"
+	canaryWorkOrderA    leakCanary = "note of crew A's work order"
+	canaryWorkOrderB    leakCanary = "note of crew B's work order"
+	canaryQuestionedB   leakCanary = "crew B's question about the work order"
 )
 
 var commonDeniedKeys = []string{
@@ -132,6 +135,7 @@ var commonDeniedKeys = []string{
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "unseenCrewChanges", "contentChange", "contentSeenAt", "doneChange", "sentLines", "revisionTrades", "needsCrewCheck",
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 	"profitDrop", "profitLevelSeen", "unknownTrades", "crewPrices", "crewPricesBack", "crewPricesOpenIn", "usedTotal", "changedAfterUse",
+	"workOrderExtras", "workOrdersQuestioned", "sourceKey",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -149,7 +153,7 @@ type shareLeakRule struct {
 	deniedKeys  []string
 }
 
-var clientCrewKeys = []string{"crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay"}
+var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions"}},
@@ -169,7 +173,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
 	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryManualFee}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewAOldNote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos, canaryRevisionA, canaryDrawingSeenA, canaryStandardA, canaryOutlet, canaryRoom}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems", "standards", "drawingUpdates", "drawingViews", "outlets", "contentUpdate"}, deniedKeys: []string{"cabinets", "clientNote", "addedByClient", "confirmedVersion", "approval", "previousApproval", "waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
+	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewAOldNote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos, canaryRevisionA, canaryDrawingSeenA, canaryStandardA, canaryOutlet, canaryRoom, canaryWorkOrderA}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"workOrders", "statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems", "standards", "drawingUpdates", "drawingViews", "outlets", "contentUpdate"}, deniedKeys: []string{"cabinets", "clientNote", "addedByClient", "confirmedVersion", "approval", "previousApproval", "waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewPrice:       {visible: []leakCanary{canaryPriceNote, canaryCrewAQuoted}, shownKeys: []string{"crewPrice"}, deniedKeys: []string{"quotes", "result", "crewContactId"}},
@@ -299,6 +303,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDrawingSeenA: "DRAWINGSEENACANARY", canaryDrawingSeenB: "DRAWINGSEENBCANARY",
 			canaryStandardA: "STANDARDACANARY", canaryStandardB: "STANDARDBCANARY", canaryStandardList: "STANDARDLISTCANARY",
 			canaryPriceNote: "PRICENOTECANARY", canaryCrewAQuoted: "CREWAQUOTEDCANARY", canaryCrewBQuoted: "CREWBQUOTEDCANARY", canaryCrewBPrice: "8675309",
+			canaryWorkOrderA: "WORKORDERACANARY", canaryWorkOrderB: "WORKORDERBCANARY", canaryQuestionedB: "QUESTIONEDBCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -412,6 +417,11 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-claims", map[string]any{"name": "乙師傅", "amount": 9000, "description": value(canaryCrewBClaim)}, http.StatusCreated, nil)
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/pay-ack", map[string]any{"name": value(canaryCrewAPayAck), "amount": *canaryAmount(value(canaryCrewAPay))}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/pay-ack", map[string]any{"name": value(canaryCrewBPayAck), "amount": *canaryAmount(value(canaryCrewBPay))}, http.StatusOK, nil)
+	orderA, orderB := workOrder(*canaryAmount(value(canaryCrewAPay))), workOrder(*canaryAmount(value(canaryCrewBPay)))
+	orderA.Note, orderB.Note = value(canaryWorkOrderA), value(canaryWorkOrderB)
+	sentA, sentB := tc.saveWorkOrder(crewA.ID, orderA, http.StatusOK).WorkOrders[0].ID, tc.saveWorkOrder(crewB.ID, orderB, http.StatusOK).WorkOrders[0].ID
+	client.answerWorkOrder(linkA.Token, sentA, "confirm", map[string]string{"name": value(canaryCrewAPayAck)}, http.StatusOK)
+	client.answerWorkOrder(linkB.Token, sentB, "object", map[string]string{"name": "乙師傅", "reason": value(canaryQuestionedB)}, http.StatusOK)
 
 	tc.seedDrawingRevisions(caseID, linkA.Token, linkB.Token, seed, func() {
 		changed := crewA.CrewAssignmentInput

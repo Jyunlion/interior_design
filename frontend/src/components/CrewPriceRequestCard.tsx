@@ -10,6 +10,7 @@ import DeleteConfirm from './DeleteConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
 
 type Props = {
+  caseId: number
   request: CrewPriceRequest
   drafts: DraftItem[]
   editable: boolean
@@ -21,7 +22,7 @@ type Props = {
 
 type Used = { before: DraftItem[]; after: DraftItem[]; quote: CrewPriceQuote; replaced?: CrewPriceQuote; text: string }
 
-function CrewPriceRequestCard({ request, drafts, editable, contacts, onLoaded, onReload, onChange }: Props) {
+function CrewPriceRequestCard({ caseId, request, drafts, editable, contacts, onLoaded, onReload, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [used, setUsed] = useState<Used | null>(null)
@@ -117,6 +118,7 @@ function CrewPriceRequestCard({ request, drafts, editable, contacts, onLoaded, o
         {quotes.map((ranked) => (
           <CrewPriceQuoteCard
             key={ranked.quote.id}
+            caseId={caseId}
             request={request}
             ranked={ranked}
             quantityChanged={crewsToTell.includes(ranked.quote)}

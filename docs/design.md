@@ -140,7 +140,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 師傅報價（`CrewPricePanel`，[crew-price-request](plans/2026-12-23-crew-price-request.md)）：放在毛利正上方，帶入成本後馬上看得到毛利。缺項、過期或含料基準不同的總價不標「最低」。
 
 **傳 LINE 與狀態**
-- 師傅排程卡只有一顆「傳給師傅」（[simpler-case-page](plans/2026-12-22-simpler-case-page.md)），一次帶上師傅還沒看過、還沒同意的全部內容。新增要告訴師傅的內容，加進 `crewMessage`／`crewNewsMessage`，不另開按鈕。
+- 師傅排程卡只有一顆「傳給師傅」（[simpler-case-page](plans/2026-12-22-simpler-case-page.md)），一次帶上師傅還沒看過、還沒同意的全部內容。新增要告訴師傅的內容，加進 `crewMessage`／`crewNewsMessage`，不另開按鈕；存好發包單也是打開同一個傳送面板。
 - 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。
 - 面板的關閉鈕一律寫「關閉」（`ShareActions onClose`）；「完成」只用在真的把一件事標成做完。
 - 帳務頁同一時間只有一顆綠色的傳送按鈕（`lib/activeSend`、`ShareActions lineTone`）：剛請款的那期、剛開的收據，或剛做的多期合併訊息；重新整理後是今天最後請款、業主還沒開的那期。其他期是白底的「再傳一次」「提醒」。每顆都寫期別與金額，或緊鄰著寫（`e2e/one-send-after-request.spec.ts`）。

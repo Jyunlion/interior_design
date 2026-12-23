@@ -93,6 +93,9 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records.CabinetConfirmations = []store.CabinetConfirmation{}
 	records.ListAsks = []store.CaseListAsk{}
 	records.CrewPrices = []store.CrewPriceRequest{}
+	for i := range records.Schedule {
+		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
+	}
 	records.SelectionTakeBacks = []store.SelectionTakeBack{}
 	records.MeetingAgenda = []store.AgendaEdit{}
 	for i := range records.DesignFees {
@@ -113,6 +116,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.CrewPricesBack = 0
 	export.Case.Summary.CrewPricesOpenIn = 0
+	export.Case.Summary.WorkOrdersQuestioned = nil
 	export.Case.Summary.DesignStepsDue = nil
 	export.Case.Summary.DepositsMissingRefundDate = 0
 	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})
