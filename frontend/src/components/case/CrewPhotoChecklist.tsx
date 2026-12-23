@@ -36,7 +36,7 @@ function ChecklistRow({ caseId, item, run }: RowProps) {
         <span className={`crew-photo-item__state${taken > 0 ? ' crew-photo-item__state--taken' : ''}`}>{stateText(item)}</span>
       </span>
       {!item.waived && (
-        <PhotoUploader upload={upload} onUploaded={() => void run(() => Promise.resolve())} disabled={taken >= maxPhotosPerItem} addLabel="加照片" inputLabel={`加照片：${item.name}`} waitingAction="離開" />
+        <PhotoUploader upload={upload} onUploaded={() => void run(() => Promise.resolve())} full={taken >= maxPhotosPerItem} addLabel="加照片" inputLabel={`加照片：${item.name}`} waitingAction="離開" />
       )}
       {taken > 0 && (
         <div className="photo-grid">

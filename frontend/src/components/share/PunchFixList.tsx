@@ -152,7 +152,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        disabled={photoIds.length >= maxPhotos}
+        full={photoIds.length >= maxPhotos}
         addLabel={`拍改善後的照片（選填，最多 ${maxPhotos} 張）`}
         alt="改善後照片"
       />

@@ -100,7 +100,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
           onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}
-          disabled={photoIds.length >= photoRoom}
+          full={photoIds.length >= photoRoom}
           addLabel={`拍照或選照片（還能加 ${photoRoom} 張）`}
           alt="補完照片"
         />

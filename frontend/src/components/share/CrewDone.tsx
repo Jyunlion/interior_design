@@ -137,7 +137,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        disabled={photoIds.length >= maxPhotos}
+        full={photoIds.length >= maxPhotos}
         addLabel={`拍照或選照片（最多 ${maxPhotos} 張）`}
         alt="完工照片"
       />
@@ -182,7 +182,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={handoffPhotoIds}
           onChange={(change) => setHandoffPhotoIds((ids) => change(ids).slice(0, maxHandoffPhotos))}
-          disabled={handoffPhotoIds.length >= maxHandoffPhotos}
+          full={handoffPhotoIds.length >= maxHandoffPhotos}
           addLabel={`拍管線位置（最多 ${maxHandoffPhotos} 張）`}
           alt="交接照片"
         />

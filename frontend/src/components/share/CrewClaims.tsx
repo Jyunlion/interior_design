@@ -133,7 +133,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(-maxClaimPhotos))}
-        disabled={photoIds.length >= maxClaimPhotos}
+        full={photoIds.length >= maxClaimPhotos}
         addLabel="拍請款單或收據（選填）"
         alt="請款單據"
       />

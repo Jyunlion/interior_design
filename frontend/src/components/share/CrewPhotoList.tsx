@@ -37,7 +37,7 @@ function PhotoItemRow({ token, item, photos }: RowProps) {
         upload={(file) => api.uploadCrewPhotoItemPhoto(token, item.id, file)}
         onUploaded={(photoId) => photos.add(item.id, photoId)}
         onPendingChange={trackPending}
-        disabled={taken >= maxPhotosPerItem}
+        full={taken >= maxPhotosPerItem}
         addLabel={taken > 0 ? '再拍' : '拍照'}
         inputLabel={`拍照：${item.name}`}
         waitingAction="回報完工"
