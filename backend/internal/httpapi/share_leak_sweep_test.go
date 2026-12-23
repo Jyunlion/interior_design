@@ -68,6 +68,7 @@ const (
 	canaryCrewCLabor    leakCanary = "crew C labor day note"
 	canaryCrewADayRate  leakCanary = "crew A day rate on my schedule"
 	canaryClientItem    leakCanary = "client supplied item spec note"
+	canaryItemBrand     leakCanary = "brand and model of an appliance the client keeps"
 	canaryFeedback      leakCanary = "client feedback comment"
 	canaryHandover      leakCanary = "handover item note"
 	canaryInvoiceBuyer  leakCanary = "case invoice buyer"
@@ -147,7 +148,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets"}, deniedKeys: append([]string{"needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "needsReview", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryRoom, canaryRevisionA, canaryRevisionB, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement", "needs", "outlets", "cabinets"}, deniedKeys: append([]string{"sizesToReview", "sizeAskedAt", "needsToReview", "outletsToReview", "outletRemindsDue", "cabinetsToReview", "cabinetRemindsDue", "needsReview", "changeOrderNumber", "drawingViews", "drawingUpdates", "contentUpdate"}, clientCrewKeys...)},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareProposal:        {visible: []leakCanary{canaryClientName, canaryProposal}, tokenKinds: clientLinkKinds, shownKeys: []string{"proposal"}},
@@ -174,7 +175,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
 			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryCrewARework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
-			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB, canaryStandardA, canaryStandardB, canaryRoom,
+			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB, canaryStandardA, canaryStandardB, canaryRoom, canaryClientItem, canaryItemBrand,
 		},
 		allowedKeys: []string{"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
@@ -264,6 +265,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryIntakeNote:  "INTAKENOTECANARY",
 			canaryCrewAPay:    "314159", canaryCrewBPay: "161803",
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
+			canaryClientItem: "CLIENTITEMSPECCANARY", canaryCrewAOldNote: "CREWAOLDNOTECANARY",
+			canaryItemBrand:   "ITEMBRANDCANARY",
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
 			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY", canaryCrewADayRate: "86743",
@@ -507,6 +510,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		store.ClientTodoDoneInput{Name: "陳小姐", Reply: value(canaryClientReply), PhotoIDs: []int64{seed.todoPhoto}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", answered.ID), store.TodoAckInput{Note: value(canaryTodoAck)}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 6, SpecNote: value(canaryClientItem), NeededBy: "2026-12-05"}, http.StatusCreated, nil)
+	fridge := tc.askedSizes(caseID, "冰箱")[0]
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/size", link.Token, fridge.ID), store.ClientItemSizeReplyInput{ClientItemSpec: store.ClientItemSpec{
+		Plan: store.ClientItemKeep, BrandModel: value(canaryItemBrand), WidthMm: 685, DepthMm: 700, HeightMm: 1800, Voltage: store.ClientItemVoltage110}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	picked := tc.waitingSelections(caseID)
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Choices: picked, Seen: tc.seenSelections(link.Token), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
@@ -812,6 +818,9 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 			}
 			bodies := shareLeakBodies(t, client, seed, kind, token)
 			for _, canary := range rule.visible {
+				if seed.canaries[canary] == "" {
+					t.Errorf("sweep has no value for %s", canary)
+				}
 				if !anyBodyContains(bodies, seed.canaries[canary]) {
 					t.Errorf("%s link no longer shows %s: drop it from the visible list", kind, canary)
 				}

@@ -1,19 +1,21 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, ClientItem } from '../../api/types.ts'
+import type { Case, ClientItem, ClientItemSize } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import CaseClientItems from './CaseClientItems.tsx'
 
 const caseData = { id: 3, name: '信義區 陳宅', clientName: '王太太' } as Case
 
+const noSize: ClientItemSize = { plan: '', brandModel: '', widthMm: 0, depthMm: 0, heightMm: 0, voltage: '', photoIds: [], gaps: [], revision: 0, by: '', at: null, used: null, changed: false }
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
 function item(overrides: Partial<ClientItem>): ClientItem {
-  return { id: 1, caseId: 3, name: '嵌燈', quantity: 12, specNote: '', neededBy: '', trade: '', status: 'pending', statusBy: '', statusAt: null, createdAt: '', ...overrides }
+  return { id: 1, caseId: 3, name: '嵌燈', quantity: 12, specNote: '', neededBy: '', trade: '', status: 'pending', statusBy: '', statusAt: null, createdAt: '', needsSize: false, size: noSize, ...overrides }
 }
 
 function stubApi(items: ClientItem[], progressToken: string, trades: { trade: string; startsOn: string }[] = []) {
@@ -66,7 +68,7 @@ describe('CaseClientItems', () => {
 
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
     const created = requests.find((r) => r.method === 'POST' && r.url.endsWith('/cases/3/client-items'))
-    expect(created?.body).toEqual({ name: '嵌燈', quantity: 12, specNote: '開孔 9.5 cm', neededBy: '2026-12-20', trade: '水電', status: 'bought' })
+    expect(created?.body).toEqual({ name: '嵌燈', quantity: 12, specNote: '開孔 9.5 cm', neededBy: '2026-12-20', trade: '水電', status: 'bought', needsSize: false })
   })
 
   it('suggests the needed-by date when the trade is written differently from the schedule', async () => {
@@ -128,5 +130,30 @@ describe('CaseClientItems', () => {
     const section = await renderSection()
     fireEvent.click(within(section).getByRole('button', { name: '產生進度連結以提醒業主' }))
     expect(await within(section).findByRole('link', { name: 'LINE 提醒業主' })).toBeInTheDocument()
+  })
+
+  it('lists asked sizes apart from what must be delivered, and asks only for the missing ones', async () => {
+    const fridge = item({ id: 1, name: '冰箱', quantity: 1, needsSize: true, size: { ...noSize, plan: 'keep', widthMm: 685, depthMm: 700, heightMm: 1800, voltage: '110', revision: 2 } })
+    const bed = item({ id: 2, name: '床', quantity: 1, needsSize: true, size: { ...noSize, gaps: ['plan', 'width', 'depth', 'height'] } })
+    const requests = stubApi([fridge, bed], 'tok123')
+    const delivered = await renderSection()
+    expect(within(delivered).queryByText('冰箱')).toBeNull()
+    const sizes = screen.getByRole('region', { name: '家電家具尺寸2 項，還缺 1 項' })
+    expect(within(sizes).getByText('68.5×70×180 cm・110V・沿用舊的')).toBeInTheDocument()
+    fireEvent.click(within(sizes).getByRole('button', { name: '請業主填還缺的 1 項' }))
+    const line = await within(sizes).findByRole('link', { name: '傳到 LINE' })
+    const text = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(text).toContain('・床：還缺尺寸、沿用或新買')
+    expect(text).not.toContain('冰箱')
+    fireEvent.click(within(sizes).getByRole('button', { name: '標記 1 項已用在圖上' }))
+    await vi.waitFor(() => expect(requests).toContainEqual({ method: 'POST', url: '/api/cases/3/client-items/sizes-used', body: { items: [{ id: 1, seen: 2 }], used: true } }))
+  })
+
+  it('shows what the drawing used when the client changed it afterwards', async () => {
+    const used = { plan: 'keep', brandModel: '', widthMm: 685, depthMm: 700, heightMm: 1800, voltage: '' } as const
+    stubApi([item({ id: 1, name: '冰箱', needsSize: true, size: { ...noSize, ...used, widthMm: 910, used, changed: true } })], 'tok123')
+    await renderSection()
+    expect(screen.getByText('圖上用的是 68.5×70×180 cm・沿用舊的，業主改了。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '圖已照新的改：冰箱' })).toBeEnabled()
   })
 })

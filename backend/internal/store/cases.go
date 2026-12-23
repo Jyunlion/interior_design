@@ -128,6 +128,7 @@ type CaseSummary struct {
 	CabinetsToReview  int     `json:"cabinetsToReview,omitempty"`
 
 	CabinetRemindsDue int `json:"cabinetRemindsDue,omitempty"`
+	SizesToReview     int `json:"sizesToReview,omitempty"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes,omitempty"`
 	UnsentSharesBlocking int     `json:"unsentSharesBlocking,omitempty"`

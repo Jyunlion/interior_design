@@ -727,6 +727,7 @@ describe('SharePage', () => {
   })
 
   it('shows the crew their arrival, drawings and a confirm button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T02:00:00Z') })
     const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
     const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', key: 'quote:1:0', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' }] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }

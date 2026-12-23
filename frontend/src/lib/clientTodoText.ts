@@ -23,6 +23,7 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   needs: '確認需求清單',
   outlets: '確認開關插座表',
   cabinets: '確認櫃體表',
+  item_sizes: '填家電家具尺寸',
 }
 
 export const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']
@@ -37,6 +38,8 @@ export function clientTodoDetail(todo: CaseClientTodo): string {
       return todo.count ? `業主還有 ${todo.count} 項沒勾收到` : '業主都勾了，等簽名'
     case 'client_item':
       return `${todo.title}${quantityText(todo.count ?? 1)}`
+    case 'item_sizes':
+      return `還有 ${todo.count ?? 0} 項沒填好`
     default:
       return todo.label ?? todo.title
   }
@@ -54,6 +57,8 @@ export function waitingText(todo: CaseClientTodo): string {
     parts.push('業主在進度連結按「我完成了」後會通知您')
   } else if (todo.kind === 'client_item') {
     parts.push('業主可在進度連結回報已買或已送到')
+  } else if (todo.kind === 'item_sizes') {
+    parts.push('業主在進度連結一項一項填')
   } else {
     parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
   }

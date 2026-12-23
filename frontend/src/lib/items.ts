@@ -50,6 +50,10 @@ export function blankItem(trade = ''): DraftItem {
   return { key: newKey(), trade, name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
 }
 
+export function itemWithoutQuantity(item: Pick<DraftItem, 'trade' | 'name' | 'unit'>, unitPrice: number): DraftItem {
+  return { ...blankItem(item.trade), name: item.name, unit: item.unit, quantity: '', unitPrice: unitPrice > 0 ? String(unitPrice) : '' }
+}
+
 export const areaUnits = ['坪']
 
 const notWholeAreaPattern = /拆|打除|牆|壁/
@@ -249,10 +253,22 @@ export function isUnpriced(item: DraftItem): boolean {
   return !item.unitPrice.trim() && !isUntouchedBlank(item)
 }
 
+export function lacksQuantity(item: DraftItem): boolean {
+  return !item.quantity.trim() && !isUntouchedBlank(item)
+}
+
 export type UnpricedEntry = { key: string; label: string }
 
+function entriesOf(drafts: DraftItem[], unfilled: (item: DraftItem) => boolean): UnpricedEntry[] {
+  return drafts.flatMap((item, index) => (unfilled(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
+}
+
 export function unpricedItems(drafts: DraftItem[]): UnpricedEntry[] {
-  return drafts.flatMap((item, index) => (isUnpriced(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
+  return entriesOf(drafts, isUnpriced)
+}
+
+export function itemsWithoutQuantity(drafts: DraftItem[]): UnpricedEntry[] {
+  return entriesOf(drafts, lacksQuantity)
 }
 
 export function unpricedMessage(entries: UnpricedEntry[]): string {

@@ -95,6 +95,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
 
   await apiCall(page, 'POST', `/cases/${caseId}/cabinets`, { cabinets: [{ space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '平光白', board: 'E1 塑合板', hardware: '緩衝鉸鏈、抽屜', interior: '', note: '避開總開關' }] })
   const { shareToken: cabinetsToken } = await apiCall<Shared>(page, 'POST', `/cases/${caseId}/cabinets/share`)
+  await apiCall(page, 'POST', `/cases/${caseId}/client-items/ask-sizes`, { names: ['冰箱', '床'] })
 
   await test.step('outlet list', async () => {
     await designer.open('開關插座表', `/cases/${caseId}/outlets`)
@@ -153,6 +154,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await openShared('進度分享頁', progressToken)
     await clientPage.locator('details').evaluateAll((folds) => folds.forEach((fold) => fold.setAttribute('open', '')))
     await shared.check('進度分享頁全部展開')
+    await clientPage.getByRole('button', { name: '填寫：冰箱' }).click()
+    await shared.check('進度分享頁填家電尺寸')
     await openShared('師傅進場', crewToken)
     await clientPage.getByRole('button', { name: /回報完工/ }).click()
     await shared.check('師傅進場的完工回報')

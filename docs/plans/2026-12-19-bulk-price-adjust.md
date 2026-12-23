@@ -12,7 +12,7 @@
 - 不包含：排程調價、供應商價目表；已確認報價、已簽變更單（永遠不動）。
 
 ## 設計方向
-- 項目庫：搜尋框上方一顆次要按鈕「批次調價」，展開面板：工種 chip 多選（第一顆「全部」）、`.segmented` 切「百分比／固定金額」、數值輸入、「成本單價也一起調」勾選；下方即時預覽「N 項會調整」與前 30 筆「舊價 → 新價」，其餘顯示「另 N 項」；被壓到 0 的列標示並出現警告。按「確定調整 N 項」才寫入，完成後顯示「已調整 N 項」。
+- 項目庫：搜尋框上方一顆次要按鈕「批次調價」，展開面板：工種 chip 多選（第一顆「全部」）、`.segmented` 切「百分比／固定金額」與「調高／調低」、數值輸入（不用打負號，iPhone 數字鍵盤沒有）、「成本單價也一起調」勾選；下方即時預覽「N 項會調整」與前 30 筆「舊價 → 新價」，其餘顯示「另 N 項」；被壓到 0 的列標示並出現警告。按「確定調整 N 項」才寫入，完成後顯示「已調整 N 項」。
 - 報價草稿：項目編輯區上方同一個面板，按「套用到草稿」後只改草稿，畫面顯示「已調整 N 項」與「復原」按鈕；設計師照常檢查、按「儲存」。
 - 觸控目標 ≥ 44px，沿用 `.chip-link`、`.segmented`、`.notice`，見 `docs/design.md` 使用體驗。
 
@@ -50,4 +50,5 @@
 | 3 | 低於 0 壓成 0 並計數警告 | 同上、`PriceAdjustForm.tsx` | 同上、`QuotePriceAdjust.test.tsx` |
 | 4 | 只調選到的工種（空 = 全部，含未分工種），0 元不調 | `backend/internal/store/catalog_price_adjust.go` | `TestCatalogPriceAdjustPreviewsThenAppliesByTrade` |
 | 5 | 已確認報價與已簽變更單不受影響 | 只更新 `catalog_items` | `TestCatalogPriceAdjustLeavesQuotesAndChangeOrdersAlone` |
-| 6 | 草稿調整不送出、可復原 | `frontend/src/components/QuotePriceAdjust.tsx` | `QuotePriceAdjust.test.tsx` |
+| 6 | 選「調低」就是負數；直接打 `-10` 會切到「調低」 | `lib/priceAdjust.ts` `typedAdjustment`、`parseRule` | `priceAdjust.test.ts`、`QuotePriceAdjust.test.tsx` |
+| 7 | 草稿調整不送出、可復原 | `frontend/src/components/QuotePriceAdjust.tsx` | `QuotePriceAdjust.test.tsx` |

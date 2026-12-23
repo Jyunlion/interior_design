@@ -144,6 +144,14 @@ func selectionLineName(location, item string) string {
 	return strings.TrimSpace(location+" "+item) + " 選材價差"
 }
 
+func selectionSpace(location string) (space, place string) {
+	space = domain.ItemSpace(location)
+	if space == "" || tooLong(space, maxListSpaceRunes) {
+		return "", location
+	}
+	return space, ""
+}
+
 func lockSelections(ctx context.Context, tx *Tx, caseID int64) ([]Selection, error) {
 	selections := []Selection{}
 	err := eachRow(ctx, tx, "selections to price", `SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ? ORDER BY id FOR UPDATE`, []any{caseID},
@@ -204,7 +212,8 @@ func selectionChangeOrderInput(selections []Selection) ChangeOrderInput {
 		if price < 0 {
 			quantity, price = -quantity, -price
 		}
-		items[i] = domain.LineItem{Trade: selection.Trade, Name: selectionLineName(selection.Location, selection.Item), Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
+		space, place := selectionSpace(selection.Location)
+		items[i] = domain.LineItem{Trade: selection.Trade, Space: space, Name: selectionLineName(place, selection.Item), Unit: "式", QuantityMilli: quantity, UnitPrice: price, BrandModel: selection.Spec, SelectionID: selection.ID}
 		lines[i] = selectionReasonLine(selection)
 	}
 	title := fmt.Sprintf("選材價差 %d 項", len(selections))

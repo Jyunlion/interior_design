@@ -231,6 +231,10 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-content-changes](2026-12-22-crew-content-changes.md) | 師傅看過後改了施工要求、交代或開關插座，兩邊都看得到改了哪裡 | #474 |
 | [quote-by-space](2026-12-22-quote-by-space.md) | 報價項目可標空間，業主切換依工種或依空間看小計 | #475 |
 | [designer-pages-after-new-lists](2026-12-22-designer-pages-after-new-lists.md) | 新增多張清單後首頁與案件分頁仍然快，清單備註有筆數上限 | #476 |
+| [webkit-phone-e2e](2026-12-23-webkit-phone-e2e.md) | 關鍵連結流程用 WebKit（iPhone）測試 | #492 |
+| [appliance-sizes](2026-12-23-appliance-sizes.md) | 家電家具尺寸：業主在連結填寬深高與電壓，插座表看得到，用在圖上後又改會提醒 | #490 |
+| [quote-missing-items](2026-12-23-quote-missing-items.md) | 草稿報價提醒可能漏掉的項目、這案不需要、數量留空 | #488 |
+| [cabinet-list](2026-12-23-cabinet-list.md) | 櫃體表：業主確認、師傅照做、尺數帶進報價 | #489 |
 | [case-page-landing](2026-12-22-case-page-landing.md) | 案件頁落在該看的地方，長清單先收合，首頁與案件頁同一套排序 | #487 |
 | [client-next-step](2026-12-22-client-next-step.md) | 業主回覆一件後接著看下一件，選完就能送出，過期報價改列「等設計師」 | #486 |
 | [simpler-home](2026-12-22-simpler-home.md) | 首頁精簡：先看今天最急的幾件，同一件事只出現一次 | #477 |

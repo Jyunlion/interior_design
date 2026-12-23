@@ -50,6 +50,10 @@ export function hasStarted(crew: Pick<ShareCrew, 'confirmedAt' | 'doneAt' | 'sta
   return !crew.doneAt && crew.confirmedAt !== null && crew.startsOn <= today
 }
 
+export function pastLastDay(crew: Pick<ShareCrew, 'doneAt' | 'endsOn'>, today: string): boolean {
+  return !crew.doneAt && crew.endsOn < today
+}
+
 export function punchWaiting(crew: Pick<ShareCrew, 'punchItems'>): boolean {
   return (crew.punchItems ?? []).some((item) => !item.fixReport)
 }
@@ -88,15 +92,19 @@ export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
   if (crew.doneAt) {
     return doneFocus(crew)
   }
-  if (!crew.confirmedAt) {
+  const late = pastLastDay(crew, today)
+  if (!crew.confirmedAt && !late) {
     return 'confirm'
   }
   if ((crew.drawingUpdates ?? []).length > 0) {
     return 'drawing'
   }
+  if (late) {
+    return 'finish'
+  }
   if (hasStarted(crew, today)) {
     const unreportedToday = crew.labor && !crew.labor.days.some((day) => day.workOn === today)
-    return unreportedToday && today <= crew.endsOn ? 'labor' : 'finish'
+    return unreportedToday ? 'labor' : 'finish'
   }
   return crewPayAckPending(crew) ? 'pay' : 'go'
 }
@@ -167,18 +175,19 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean; changedAfterDone?: boolean }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean; changedAfterDone?: boolean; late?: boolean }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged, changedAfterDone }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged, changedAfterDone, late }: LayoutOptions): CrewBlock[] {
   const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
+  const moreDays: CrewBlock[] = late ? ['reschedule'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
   const changes: CrewBlock[] = contentChanged ? ['contentUpdate'] : []
   if (changedAfterDone) {
     return ['contentUpdate', ...focusBlocks[focus], ...claims, ...money]
   }
-  return [...focusBlocks[focus], ...changes, ...claims, ...working, ...planning, ...money]
+  return [...focusBlocks[focus], ...changes, ...claims, ...working, ...moreDays, ...planning, ...money]
 }
 
 export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {

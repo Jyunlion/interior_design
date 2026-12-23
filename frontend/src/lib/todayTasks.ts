@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseStage, designStepsText, expiryLabel, waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
+import { itemSizesPath } from './itemSizes.ts'
 import { openRequestTab } from './clientRequests.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { addDays, formatDay, formatDayRange, scheduleAnchor } from './schedule.ts'
@@ -112,7 +113,7 @@ export function caseNames(cases: Pick<Case, 'name'>[], unit = '案'): string {
 }
 
 export function clientReplyCount(summary: CaseSummary): number {
-  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0)
+  return (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.sizesToReview ?? 0)
 }
 
 export function crewClaimCount(summary: CaseSummary): number {
@@ -219,13 +220,19 @@ function clientReplyPath({ id, summary }: Case): string {
   if (summary.appointmentRequests) {
     return `/cases/${id}?tab=schedule`
   }
+  if (summary.openClientRequests) {
+    return `/cases/${id}?tab=${openRequestTab(summary)}`
+  }
   const listReplies: [ListKind, number | undefined][] = [
     ['needs', summary.needsToReview],
     ['outlets', summary.outletsToReview],
     ['cabinets', summary.cabinetsToReview],
   ]
   const replied = listReplies.find(([, count]) => count)
-  return replied && !summary.openClientRequests ? listPath(replied[0], id) : `/cases/${id}?tab=${openRequestTab(summary)}`
+  if (replied) {
+    return listPath(replied[0], id)
+  }
+  return summary.sizesToReview ? itemSizesPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
 }
 
 function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
@@ -440,6 +447,7 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
         [summary.needsToReview, '需求清單的補充', '項'],
         [summary.outletsToReview, '開關插座表的補充', '項'],
         [summary.cabinetsToReview, '櫃體表的補充', '項'],
+        [summary.sizesToReview, '已用的家電尺寸有改', '項'],
       ])
     case 'materialOrders':
       return joinCounts([

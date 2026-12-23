@@ -1,12 +1,17 @@
 import { formatMoney } from '../lib/format.ts'
 import MoneyReading from './MoneyReading.tsx'
-import { MAX_PERCENT, MIN_PERCENT, tradeLabel, type PriceAdjustMode, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
+import { MAX_PERCENT, MIN_PERCENT, tradeLabel, typedAdjustment, type PriceAdjustDirection, type PriceAdjustMode, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
 
 const PREVIEW_LIMIT = 30
 
 const modes: { value: PriceAdjustMode; label: string }[] = [
   { value: 'percent', label: '百分比' },
   { value: 'amount', label: '固定金額' },
+]
+
+const directions: { value: PriceAdjustDirection; label: string }[] = [
+  { value: 'up', label: '調高' },
+  { value: 'down', label: '調低' },
 ]
 
 type FormProps = {
@@ -52,24 +57,37 @@ export function PriceAdjustForm({ trades, settings, problem, onChange }: FormPro
           </button>
         ))}
       </div>
+      <div className="segmented" role="group" aria-label="調高或調低">
+        {directions.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={option.value === settings.direction ? 'segmented__option segmented__option--active' : 'segmented__option'}
+            aria-pressed={option.value === settings.direction}
+            onClick={() => onChange({ ...settings, direction: option.value })}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
       <label className="field">
         <span>{settings.mode === 'percent' ? '調整幅度（%）' : '每項加減（元）'}</span>
         <input
           className="input"
           inputMode="numeric"
-          placeholder={settings.mode === 'percent' ? '例：5 漲 5%，-10 降 10%' : '例：200 每項加 200 元，-100 每項減 100 元'}
+          placeholder={settings.mode === 'percent' ? '例：5' : '例：200'}
           value={settings.value}
           aria-invalid={problem !== ''}
-          onChange={(event) => onChange({ ...settings, value: event.target.value })}
+          onChange={(event) => onChange({ ...settings, ...typedAdjustment(event.target.value) })}
         />
         <span className={problem ? 'error-text' : 'hint'}>
           {problem ||
             (settings.mode === 'percent'
-              ? `${MIN_PERCENT}% 到 +${MAX_PERCENT}%；調整後滿 1,000 元四捨五入到十元，未滿到元。`
+              ? `最多調高 ${MAX_PERCENT}%、調低 ${-MIN_PERCENT}%；調整後滿 1,000 元四捨五入到十元，未滿到元。`
               : '整數金額，直接加減，不再進位；低於 0 的會變成 0。')}
         </span>
       </label>
-      {settings.mode === 'amount' && <MoneyReading text={settings.value.trim().replace(/^[+＋]/, '')} explained />}
+      {settings.mode === 'amount' && <MoneyReading text={settings.value.trim()} explained />}
       <label className="checkbox">
         <input type="checkbox" checked={settings.includeCost} onChange={(event) => onChange({ ...settings, includeCost: event.target.checked })} />
         <span>成本單價也一起調</span>

@@ -26,6 +26,7 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoNeeds:           true,
 	todoOutlets:         true,
 	todoCabinets:        true,
+	todoItemSizes:       true,
 }
 
 var expiringKinds = map[clientTodoKind]bool{todoQuote: true, todoDesignAgreement: true}

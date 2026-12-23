@@ -10,6 +10,7 @@ import { delayRiskDay, delayRiskSummary } from './delayRisk.ts'
 import { unseenByCrews, unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
 import { listPath } from './clientList.ts'
+import { itemSizesPath } from './itemSizes.ts'
 import { needsPath } from './needs.ts'
 import { permitNotice } from './permit.ts'
 import { finishOverdueDays } from './plannedDates.ts'
@@ -144,6 +145,11 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
       key: 'cabinetsToReview',
       title: `業主補充了櫃體表 ${summary.cabinetsToReview} 項`,
       opens: { to: listPath('cabinets', id) },
+    })),
+    ...onlyWhen(summary.sizesToReview, () => ({
+      key: 'sizesToReview',
+      title: `業主改了已用在圖上的家電尺寸 ${summary.sizesToReview} 項`,
+      opens: { to: itemSizesPath(id) },
       like: 'clientReplies',
       timing: '等你看過',
     })),

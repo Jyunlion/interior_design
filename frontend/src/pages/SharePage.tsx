@@ -14,6 +14,7 @@ import DesignAgreementView from '../components/share/DesignAgreementView.tsx'
 import EstimateView from '../components/share/EstimateView.tsx'
 import NeedsView from '../components/share/NeedsView.tsx'
 import CabinetsView from '../components/share/CabinetsView.tsx'
+import PrintButton from '../components/share/PrintButton.tsx'
 import OutletsView from '../components/share/OutletsView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
@@ -196,9 +197,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           <CrewStatementReply token={token} view={view} onUpdated={setView} />
         </CrewStatementView>
         {view.studio && <StudioFooter studio={view.studio} />}
-        <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
-          列印／存成 PDF
-        </button>
+        <PrintButton onPrint={printWithFoldsOpen}>列印／存成 PDF</PrintButton>
       </main>
     )
   }
@@ -250,9 +249,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
           )}
           {view.studio && <StudioFooter studio={view.studio} />}
-          <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
-            列印／存成 PDF
-          </button>
+          <PrintButton onPrint={printWithFoldsOpen}>列印／存成 PDF</PrintButton>
         </main>
       </SignerNameContext.Provider>
     </ProgressVisitContext.Provider>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -328,16 +329,53 @@ func (s *Store) SaveCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssig
 	return photo, err
 }
 
+const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL
+	AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE b.before_photo_id = photos.id OR b.after_photo_id = photos.id)
+	AND NOT EXISTS (SELECT 1 FROM crew_photo_items ci JOIN cases uc ON uc.id = ci.case_id LEFT JOIN crew_assignments ua ON ua.id = ci.crew_assignment_id
+		WHERE ci.id = photos.crew_photo_item_id AND (ua.done_confirmed_at >= photos.created_at OR uc.accepted_at >= photos.created_at))`
+
+func (s *Store) PhotosTheCrewCanUndo(ctx context.Context, assignment CrewAssignment) ([]int64, error) {
+	taken := []int64{}
+	for _, item := range assignment.PhotoItems {
+		taken = append(taken, item.PhotoIDs...)
+	}
+	undoable := []int64{}
+	if len(taken) == 0 {
+		return undoable, nil
+	}
+	err := eachRow(ctx, s.db, "photos the crew can undo", `SELECT id FROM photos WHERE id = ANY(?) AND `+photoTheCrewCanUndo+` ORDER BY id`, []any{taken},
+		func(row rowScanner) error {
+			var id int64
+			if err := row.Scan(&id); err != nil {
+				return err
+			}
+			undoable = append(undoable, id)
+			return nil
+		})
+	return undoable, err
+}
+
+func whyPhotoStays(ctx context.Context, tx *Tx, photoID, itemID int64, refusal error) error {
+	if !errors.Is(refusal, ErrNotFound) {
+		return refusal
+	}
+	var kept bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE id = ? AND crew_photo_item_id = ?)`, photoID, itemID).Scan(&kept); err != nil {
+		return fmt.Errorf("find crew photo item photo: %w", err)
+	}
+	if !kept {
+		return refusal
+	}
+	return fmt.Errorf("%w: the designer already relies on this photo", ErrWrongState)
+}
+
 func (s *Store) RemoveOwnCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssignment, itemID, photoID int64) error {
 	if _, err := ownCrewPhotoItem(assignment, itemID); err != nil {
 		return err
 	}
-	if assignment.DoneAt != nil {
-		return fmt.Errorf("%w: photos cannot be removed after reporting done", ErrWrongState)
-	}
 	err := s.inTx(ctx, func(tx *Tx) error {
-		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ? AND link_upload`, photoID, itemID); err != nil {
-			return err
+		if err := detachItemPhoto(ctx, tx, `id = ? AND crew_photo_item_id = ? AND `+photoTheCrewCanUndo, photoID, itemID); err != nil {
+			return whyPhotoStays(ctx, tx, photoID, itemID, err)
 		}
 		return touchCase(ctx, tx, assignment.CaseID, s.timestamp())
 	})

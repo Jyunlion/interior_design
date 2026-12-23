@@ -1,0 +1,147 @@
+.size-choice__label,
+.size-sides legend {
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.size-choice .segmented {
+  margin-top: 4px;
+}
+
+.size-choice .segmented__option {
+  padding-inline: 4px;
+}
+
+.size-sides {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.size-sides .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.size-question p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.size-question__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.size-question .button {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.size-row__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.size-row__head .button {
+  flex: none;
+}
+
+.size-row__spec {
+  overflow-wrap: anywhere;
+}
+
+.size-saved:empty {
+  display: none;
+}
+
+.size-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.size-line {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, auto) 1fr;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.size-line strong {
+  max-width: 9rem;
+  overflow-wrap: anywhere;
+}
+
+.size-line__facts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.size-line + .size-question {
+  margin: 0 16px 12px;
+}
+
+.size-panel {
+  padding: 4px 16px 16px;
+}
+
+.size-panel__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.size-reference {
+  padding: 4px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.size-reference__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.size-reference ul {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.size-reference li {
+  padding-block: 2px;
+  overflow-wrap: anywhere;
+}
+
+.size-count {
+  margin-left: 6px;
+}

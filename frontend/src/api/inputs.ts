@@ -108,8 +108,17 @@ import type { CrewLaborReportInput, CrewLaborDayInput } from './types.ts'
 export const crewLaborReportInput = only<CrewLaborReportInput>({ name: true, workOn: true, workers: true, note: true })
 export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: true })
 import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
-export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
+export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true, needsSize: true })
 export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })
+import type { ClientItemsAskInput, ClientItemSizeInput, ClientItemSizeReplyInput, ClientItemSizesUsedInput, SeenClientItemSizeInput } from './types.ts'
+export const clientItemsAskInput = only<ClientItemsAskInput>({ names: true })
+export const clientItemSizeInput = only<ClientItemSizeInput>({ plan: true, brandModel: true, widthMm: true, depthMm: true, heightMm: true, voltage: true, seen: true })
+export const clientItemSizeReplyInput = only<ClientItemSizeReplyInput>({ plan: true, brandModel: true, widthMm: true, depthMm: true, heightMm: true, voltage: true, photoIds: true, seen: true })
+export const seenClientItemSizeInput = only<SeenClientItemSizeInput>({ id: true, seen: true })
+const clientItemSizesUsedFields = only<ClientItemSizesUsedInput>({ items: true, used: true })
+export function clientItemSizesUsedInput(input: ClientItemSizesUsedInput): ClientItemSizesUsedInput {
+  return { ...clientItemSizesUsedFields(input), items: input.items.map(seenClientItemSizeInput) }
+}
 import type { BeforeAfterOrderInput, BeforeAfterPairInput } from './types.ts'
 export const beforeAfterPairInput = only<BeforeAfterPairInput>({ space: true, beforePhotoId: true, afterPhotoId: true })
 export const beforeAfterOrderInput = only<BeforeAfterOrderInput>({ pairIds: true })
@@ -245,3 +254,5 @@ const cabinetAdditionInput = only<CabinetAdditionInput>({ space: true, name: tru
 const confirmCabinetsFields = only<ConfirmCabinetsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmCabinetsInput = (input: ConfirmCabinetsInput) =>
   confirmCabinetsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(cabinetAdditionInput) })
+import type { UnneededItemsInput } from './types.ts'
+export const unneededItemsInput = only<UnneededItemsInput>({ keys: true, unneeded: true })

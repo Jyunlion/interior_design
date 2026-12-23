@@ -550,12 +550,14 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		selections      []shareCrewSelection
 		outlets         *store.CrewOutlets
 		cabinets        *store.CrewCabinets
+		undoablePhotos  []int64
 	)
 	err = a.store.Together(ctx,
 		readByID(&schedule, assignment.CaseID, a.store.ListCaseSchedule),
 		readForCrew(&selections, assignment, a.shareCrewSelections),
 		readForCrew(&outlets, assignment, a.store.CrewOutlets),
 		readForCrew(&cabinets, assignment, a.store.CrewCabinets),
+		readForCrew(&undoablePhotos, assignment, a.store.PhotosTheCrewCanUndo),
 		readInto(&work, func(ctx context.Context) (store.CrewWork, error) {
 			return a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
 		}),
@@ -580,7 +582,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
-		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
+		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
 
@@ -670,7 +672,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
 	if c.AcceptedAt != nil {
-		sharedItems = withoutDeadlines(sharedItems)
+		sharedItems = withoutOpenQuestions(sharedItems)
 	}
 	var unseenDecideDays []store.ShownDecideDay
 	if sources.SelectionsShare.Token != "" {
@@ -718,6 +720,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OutletRemindsDue = 0
 	summary.CabinetsToReview = 0
 	summary.CabinetRemindsDue = 0
+	summary.SizesToReview = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0

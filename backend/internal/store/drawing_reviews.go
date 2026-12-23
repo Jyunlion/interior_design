@@ -127,7 +127,7 @@ func (s *Store) reviewCaseContext(ctx context.Context, document CaseDocument, fo
 		request.QuoteItems = append(request.QuoteItems, item)
 	}
 	for _, item := range clientItems {
-		request.ClientItems = append(request.ClientItems, hide(strings.TrimSpace(item.Name+" "+item.SpecNote)))
+		request.ClientItems = append(request.ClientItems, hide(strings.Join(strings.Fields(item.Name+" "+item.SpecNote+" "+item.SizeText()), " ")))
 	}
 	for _, m := range measurements {
 		request.Measurements = append(request.Measurements, drawingreview.Measurement{Name: hide(m.Name), LengthCm: m.LengthCm, WidthCm: m.WidthCm, HeightCm: m.HeightCm, Note: hide(m.Note)})

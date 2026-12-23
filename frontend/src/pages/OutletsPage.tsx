@@ -7,6 +7,7 @@ import OutletComposer from '../components/OutletComposer.tsx'
 import ListCopy from '../components/ListCopy.tsx'
 import ListCrewNews from '../components/ListCrewNews.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
+import OutletItemSizes from '../components/OutletItemSizes.tsx'
 import OutletRow from '../components/OutletRow.tsx'
 import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
@@ -45,6 +46,7 @@ function OutletsPage() {
       reminder={outletsReminderMessage}
       imports={(list, run) => (
         <>
+          <OutletItemSizes caseId={caseId} />
           <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />
           <ListCopy
             name="開關插座"

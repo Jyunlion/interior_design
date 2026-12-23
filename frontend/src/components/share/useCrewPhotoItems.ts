@@ -5,7 +5,7 @@ import { mergePhotoItems, noPhotoItemChanges, withPhotoAdded, withPhotoRemoved }
 
 export type CrewPhotoItems = {
   items: ShareCrewPhotoItem[]
-  justTaken: (item: ShareCrewPhotoItem, photoId: number) => boolean
+  removable: (item: ShareCrewPhotoItem, photoId: number) => boolean
   uploading: boolean
   add: (itemId: number, photoId: number) => void
   remove: (itemId: number, photoId: number) => Promise<void>
@@ -18,7 +18,7 @@ export function useCrewPhotoItems(token: string, saved: ShareCrewPhotoItem[]): C
   const setPending = useCallback((itemId: number, count: number) => setPendingCounts((current) => ((current[itemId] ?? 0) === count ? current : { ...current, [itemId]: count })), [])
   return {
     items: mergePhotoItems(saved, changes),
-    justTaken: (item, photoId) => (changes.added[item.id] ?? []).includes(photoId),
+    removable: (item, photoId) => [...(item.removableIds ?? []), ...(changes.added[item.id] ?? [])].includes(photoId),
     uploading: Object.values(pending).some((count) => count > 0),
     add: (itemId, photoId) => setChanges((current) => withPhotoAdded(current, itemId, photoId)),
     remove: async (itemId, photoId) => {

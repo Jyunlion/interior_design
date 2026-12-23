@@ -83,6 +83,9 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 		if opened, ok := lastOpened[linkOpenKey{todoShareKinds[todo.Kind], todo.targetID}]; ok {
 			entry.OpenedAt = &opened
 		}
+		if todo.Kind == todoItemSizes {
+			entry.Token = a.store.ActiveShareToken(ctx, store.ShareProgress, caseID)
+		}
 		entries[i] = entry
 	}
 	return entries, nil

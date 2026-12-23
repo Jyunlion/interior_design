@@ -42,6 +42,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
   { tab: 'proposals', when: (s) => Boolean(s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
+  { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },

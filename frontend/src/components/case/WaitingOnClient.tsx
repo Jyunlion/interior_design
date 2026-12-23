@@ -9,6 +9,7 @@ import { clientTodoAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { listPath } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
+import { itemSizesPath } from '../../lib/itemSizes.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
 import { awaitsReply } from '../../lib/clientTodoList.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
@@ -62,6 +63,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
       return `/cases/${caseId}?tab=documents`
     case 'client_item':
       return `/cases/${caseId}?tab=selections#${clientItemsAnchor}`
+    case 'item_sizes':
+      return itemSizesPath(caseId)
     case 'task':
       return null
   }
@@ -242,7 +245,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
                 )}
                 {cannotSign(todo) && <span className="text-warning">設計費折抵變了，要先更新報價，業主才能簽</span>}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
-                <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' || (todo.kind === 'item_sizes' && !todo.unsent) ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
                 {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>
               <span className="group__aside">

@@ -20,4 +20,5 @@ export const clientTodoActions: Record<ClientTodoKind, string> = {
   needs: '確認需求清單',
   outlets: '確認開關插座表',
   cabinets: '確認櫃體表',
+  item_sizes: '填家電家具尺寸',
 }

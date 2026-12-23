@@ -44,6 +44,7 @@ const (
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
 	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
 	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
+	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 )
 
 type Activity struct {
@@ -68,7 +69,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
-	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
 	ActivityCabinetsConfirmed: true,
 }
 
@@ -243,6 +244,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, '櫃體表第 ' || kc.version || ' 版', kc.confirmed_by, kc.confirmed_at, '', kc.id
 		   FROM case_cabinet_confirmations kc JOIN cases c ON c.id = kc.case_id
 		   WHERE kc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(si.name, '、' ORDER BY si.id) || '的尺寸', '業主', MAX(si.size_at),
+		          COALESCE('已用在圖上的有改：' || string_agg(si.name, '、' ORDER BY si.id) FILTER (WHERE si.size_changed), ''), 0
+		   FROM client_supplied_items si JOIN cases c ON c.id = si.case_id
+		   WHERE si.size_at > ? AND si.size_by = ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -277,6 +284,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityNeedsConfirmed, since,
 		ActivityOutletsConfirmed, since,
 		ActivityCabinetsConfirmed, since,
+		ActivityItemSizesFilled, since, ClientItemByClient,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
