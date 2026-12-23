@@ -1,7 +1,7 @@
 # 後端測試加速
 
 - 日期：2026-12-19
-- 狀態：完成；測試資料庫後來改成從範本資料庫複製、CI 也分份平行跑（[faster-pr-checks](2026-12-23-faster-pr-checks.md)），下面不採用範本與 `ci.yml` 不動的決定已被取代
+- 狀態：完成；後來改成從範本資料庫複製（[architecture.md](../architecture.md)「測試」，#418），CI 也分份平行跑（[faster-pr-checks](2026-12-23-faster-pr-checks.md)），下面「不採用範本」與「`ci.yml` 不動」已被取代
 - PR：https://github.com/Jyunlion/interior_design/pull/375
 
 ## 目標
