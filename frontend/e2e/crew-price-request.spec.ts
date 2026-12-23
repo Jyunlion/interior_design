@@ -12,7 +12,7 @@ test('crews price draft quote lines from their own links and the chosen price be
   const { id: caseId } = await apiCall<Id>(page, 'POST', '/cases', { name: `詢價 ${suffix}`, clientName: '林美麗', clientPhone: '0912-345-678', address: '台北市信義區松仁路100號5樓' })
   const quote = await apiCall<Id>(page, 'POST', `/cases/${caseId}/quotes`)
   const line = (trade: string, name: string, quantity: number, unitPrice: number) => ({ trade, name, unit: '個', quantityMilli: quantity * 1000, unitPrice, brandModel: '', note: '這是只給自己看的', space: '客廳' })
-  await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [line('水電', '雙插座', 12, 900), line('水電', '燈具出線', 8, 1200), line('木作', '窗簾盒', 2, 5000)], terms: '', discount: 0, taxRate: 0 })
+  await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [line('水電', '電鈴配線', 12, 900), line('水電', '燈具出線', 8, 1200), line('木作', '窗簾盒', 2, 5000)], terms: '', discount: 0, taxRate: 0 })
   for (const name of [ming, tu]) {
     await apiCall(page, 'POST', '/crew-contacts', { name, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   }
@@ -46,11 +46,11 @@ test('crews price draft quote lines from their own links and the chosen price be
     for (const hidden of ['林美麗', '松仁路', '900', '這是只給自己看的', '窗簾盒', tu]) {
       await expect(clientPage.locator('body')).not.toContainText(hidden)
     }
-    await clientPage.getByLabel('客廳・雙插座單價').fill('450')
+    await clientPage.getByLabel('客廳・電鈴配線單價').fill('450')
     await clientPage.getByRole('button', { name: '先存著，晚點再填' }).click()
     await expect(clientPage.getByText('已經存好，還沒送給設計師')).toBeVisible()
     await clientPage.reload()
-    await expect(clientPage.getByLabel('客廳・雙插座單價')).toHaveValue('450')
+    await expect(clientPage.getByLabel('客廳・電鈴配線單價')).toHaveValue('450')
     await clientPage.getByRole('button', { name: '含料', exact: true }).click()
     await clientPage.getByRole('button', { name: '送出報價' }).click()
     await clientPage.getByRole('button', { name: '先送這樣' }).click()
@@ -59,7 +59,7 @@ test('crews price draft quote lines from their own links and the chosen price be
 
   await test.step('another crew prices everything', async () => {
     await clientPage.goto(links[tu])
-    await clientPage.getByLabel('客廳・雙插座單價').fill('500')
+    await clientPage.getByLabel('客廳・電鈴配線單價').fill('500')
     await clientPage.getByLabel('客廳・燈具出線單價').fill('700')
     await clientPage.getByRole('button', { name: '含料', exact: true }).click()
     await clientPage.getByRole('button', { name: '送出報價' }).click()
@@ -86,15 +86,15 @@ test('crews price draft quote lines from their own links and the chosen price be
   })
 
   await test.step('a later quantity change and a later price change are both pointed out', async () => {
-    await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [{ ...line('水電', '雙插座', 15, 900), unitCost: 500 }, { ...line('水電', '燈具出線', 8, 1200), unitCost: 700 }, line('木作', '窗簾盒', 2, 5000)], terms: '', discount: 0, taxRate: 0 })
+    await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [{ ...line('水電', '電鈴配線', 15, 900), unitCost: 500 }, { ...line('水電', '燈具出線', 8, 1200), unitCost: 700 }, line('木作', '窗簾盒', 2, 5000)], terms: '', discount: 0, taxRate: 0 })
     await page.goto(`/quotes/${quote.id}#crew-prices`)
-    await expect(panel.getByText('客廳・雙插座 12 個 → 15 個')).toBeVisible()
+    await expect(panel.getByText('客廳・電鈴配線 12 個 → 15 個')).toBeVisible()
     await panel.getByRole('button', { name: '更新師傅看到的數量' }).click()
     await expect(panel.getByText(/師傅的連結已經是新的/)).toBeVisible()
     await clientPage.goto(links[tu])
     await expect(clientPage.getByText('數量改了：原本 12 個，現在 15 個')).toBeVisible()
     await expect(clientPage.getByText(/設計師已經在用了/)).toBeVisible()
-    await clientPage.getByLabel('客廳・雙插座單價').fill('480')
+    await clientPage.getByLabel('客廳・電鈴配線單價').fill('480')
     await clientPage.getByRole('button', { name: '重新送出報價' }).click()
     await expect(clientPage.getByText('已送給設計師，謝謝。')).toBeVisible()
     await page.reload()

@@ -3,10 +3,12 @@ import type { CrewWorkOrderInput, WorkOrderPayment } from '../../api/types.ts'
 import { lineTitle } from '../../lib/crewPrices.ts'
 import { blankLine, formProblem, formTotal, lineFormAmount, orderInput, workOrderTitle, type LineForm, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
 import { revealField } from '../../lib/reveal.ts'
+import { useUndoableRemoval, type UndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import MoneyField from '../MoneyField.tsx'
 import MoneyReading from '../MoneyReading.tsx'
+import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/work-order.css'
 
 type Choice<T> = { value: T; label: string }
@@ -39,9 +41,9 @@ const payments: Choice<WorkOrderPayment>[] = [
   { value: 'installments', label: '分次付' },
 ]
 
-type LineProps = { line: LineForm; priced: boolean; extra: boolean; startsOpen: boolean; onChange: (fields: Partial<LineForm>) => void; onRemove: () => void }
+type LineProps = { line: LineForm; priced: boolean; extra: boolean; startsOpen: boolean; onChange: (fields: Partial<LineForm>) => void; removal: UndoableRemoval<LineForm> }
 
-function LineFields({ line, priced, extra, startsOpen, onChange, onRemove }: LineProps) {
+function LineFields({ line, priced, extra, startsOpen, onChange, removal }: LineProps) {
   const [open, setOpen] = useState(startsOpen)
   const title = lineTitle(line) || '新項目'
   const amount = lineFormAmount(line)
@@ -98,7 +100,7 @@ function LineFields({ line, priced, extra, startsOpen, onChange, onRemove }: Lin
         </MoneyField>
       )}
       {open && (
-        <button type="button" className="button button--danger-text button--small work-order-line__remove" aria-label={`移除${title}`} onClick={onRemove}>
+        <button type="button" className="button button--danger-text button--small work-order-line__remove" aria-label={`移除${title}`} onClick={() => removal.remove(line, title)}>
           移除這項
         </button>
       )}
@@ -127,6 +129,7 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
     setError('')
   }
   const changeLine = (key: string, fields: Partial<LineForm>) => change({ lines: form.lines.map((line) => (line.key === key ? { ...line, ...fields } : line)) })
+  const removal = useUndoableRemoval(form.lines, (lines) => change({ lines }))
   const total = formTotal(form)
   const title = workOrderTitle({ extra: form.extra, total })
 
@@ -164,10 +167,11 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
             extra={form.extra}
             startsOpen={!line.name}
             onChange={(fields) => changeLine(line.key, fields)}
-            onRemove={() => change({ lines: form.lines.filter(({ key }) => key !== line.key) })}
+            removal={removal}
           />
         ))}
       </ul>
+      <UndoNotice removal={removal} />
       <button type="button" className="button button--secondary button--small" onClick={() => change({ lines: [...form.lines, blankLine()] })}>
         ＋ 加一項
       </button>

@@ -5,7 +5,7 @@ import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taip
 type Id = { id: number }
 
 const items = [
-  { trade: '水電', name: '雙插座', unit: '個', quantity: 12, unitPrice: 987 },
+  { trade: '水電', name: '電鈴配線', unit: '個', quantity: 12, unitPrice: 987 },
   { trade: '水電', name: '燈具出線', unit: '個', quantity: 8, unitPrice: 1234 },
 ]
 
@@ -41,7 +41,7 @@ test('the agreed price becomes a work order the crew confirms, questions and ext
     await page.getByRole('button', { name: '加入排程' }).click()
     const form = card.getByRole('form', { name: '發包單' })
     await expect(form.getByText(/已帶入.*的報價，可以改/)).toBeVisible()
-    await expect(form.getByLabel('雙插座單價')).toHaveValue('450')
+    await expect(form.getByLabel('電鈴配線單價')).toHaveValue('450')
     await expect(form.getByText('NT$ 11,000')).toBeVisible()
     await form.getByRole('button', { name: '完工一次付' }).click()
     await form.getByRole('button', { name: '存發包單' }).click()
