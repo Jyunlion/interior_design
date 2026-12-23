@@ -57,7 +57,7 @@ test('a drafted price difference follows the client taking it back and the desig
   })
 
   await test.step('removing the line asks for the difference again', async () => {
-    await page.getByRole('button', { name: /客廳 地板 選材價差/ }).click()
+    await page.getByRole('button', { name: /地板 選材價差.*客廳/ }).click()
     await page.getByRole('button', { name: '第 1 項其他動作' }).click()
     await page.getByRole('menuitem', { name: '刪除' }).click()
     await page.getByRole('button', { name: '儲存' }).click()

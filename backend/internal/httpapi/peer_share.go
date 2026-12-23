@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -92,6 +93,8 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	for i := range records.DesignFees {
 		records.DesignFees[i].AgreementID = 0
 	}
+	withoutLateness(records.Payments, &export.Case.Summary)
+	withoutLateness(records.DesignFees, &export.Case.Summary)
 	export.Case.Summary.DepositsOutstanding = 0
 	export.Case.InvoiceInfo = nil
 	export.Case.Budget = 0
@@ -111,6 +114,22 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSummary) {
+	for i, milestone := range milestones {
+		if milestone.Status != domain.PaymentOverdue {
+			continue
+		}
+		milestones[i].Status = domain.PaymentRequested
+		if milestone.PaidAmount > 0 {
+			milestones[i].Status = domain.PaymentPartial
+		}
+	}
+	summary.OverduePaymentsCount = 0
+	summary.PaymentOverdueCount = 0
+	summary.PaymentOverdueDays = 0
+	summary.OverdueTransferReported = 0
 }
 
 func withoutLinkTokens(value any) any {

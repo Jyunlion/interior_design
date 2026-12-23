@@ -10,7 +10,7 @@ import { copyText } from '../../lib/share.ts'
 import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
-import { VisitNews, VisitsWithNothingUrgent, VisitsToFinish } from './CrewFinishedVisits.tsx'
+import { UnreportedVisits, VisitNews, VisitsWithNothingUrgent, VisitsToFinish } from './CrewFinishedVisits.tsx'
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
@@ -178,6 +178,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，排程有變會自動更新。要改期或回報完工，請打開進場連結。</p>
+      <UnreportedVisits visits={schedule.unreported ?? []} />
       <VisitsToFinish visits={finished} />
       <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (

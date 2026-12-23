@@ -69,6 +69,18 @@ describe('CrewScheduleView', () => {
     expect(screen.getByText('設計師改了交代事項，請打開進場連結看')).toBeInTheDocument()
   })
 
+  it('asks first about visits whose last day has passed', () => {
+    const past = { id: 5, trade: '泥作', caseName: '王宅', startsOn: '2026-12-01', endsOn: '2026-12-03', rescheduling: false, crewToken: 'late' }
+    const unreported = [past, { ...past, id: 6, caseName: '張宅', rescheduling: true, crewToken: 'asked' }]
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [], unreported, finished: [{ id: 1, trade: '木作', caseName: '林宅', doneOn: '2026-12-10', crewToken: 'redo', needs: [{ kind: 'rework' }] }] }} onUpdated={() => {}} />)
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('日期過了，做完了嗎？')
+    const section = within(screen.getByRole('region', { name: '日期過了，做完了嗎？' }))
+    expect(section.getByRole('link', { name: '回報完工，或說還要幾天' })).toHaveAttribute('href', '/s/late')
+    const asked = within(section.getByRole('listitem', { name: '張宅 泥作' }))
+    expect(asked.getByText('改期申請中')).toBeInTheDocument()
+    expect(asked.getByRole('link', { name: '打開進場連結' })).toHaveAttribute('href', '/s/asked')
+  })
+
   it('shows what was already reported today and what the designer set', () => {
     const { unmount } = render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, labor: { todayWorkers: 2, designerSet: false } }] }} onUpdated={() => {}} />)
     expect(screen.getByText(/今天已回報/)).toHaveTextContent('今天已回報 2 人')

@@ -198,10 +198,10 @@ func TestConfirmedPriceDifferencesBecomeOneChangeOrderDraft(t *testing.T) {
 		t.Fatalf("draft = %+v", order)
 	}
 	first, second := order.Items[0], order.Items[1]
-	if first.Name != "客廳 地板 選材價差" || first.Trade != "木作" || first.BrandModel != "海島型" || first.QuantityMilli != 1000 || first.UnitPrice != 12000 {
+	if first.Name != "地板 選材價差" || first.Space != "客廳" || first.Trade != "木作" || first.BrandModel != "海島型" || first.QuantityMilli != 1000 || first.UnitPrice != 12000 {
 		t.Fatalf("addition = %+v", first)
 	}
-	if second.Name != "客浴 地磚 選材價差" || second.Trade != "泥作" || second.QuantityMilli != -1000 || second.UnitPrice != 3000 {
+	if second.Name != "地磚 選材價差" || second.Space != "客浴" || second.Trade != "泥作" || second.QuantityMilli != -1000 || second.UnitPrice != 3000 {
 		t.Fatalf("deduction = %+v", second)
 	}
 	if again := sc.toChangeOrder(http.StatusOK, tile.ID, floor.ID); again.ID != order.ID {
@@ -222,6 +222,36 @@ func TestConfirmedPriceDifferencesBecomeOneChangeOrderDraft(t *testing.T) {
 		if selection.ChangeOrderID != nil || selection.ChangeOrderNumber != 0 {
 			t.Fatalf("the client must not learn about a draft change order: %+v", selection)
 		}
+	}
+}
+
+func TestAPriceDifferenceKeepsAPlaceThatIsNotARoomInItsName(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	long := strings.Repeat("長", 21)
+	whole := sc.addSelection(sc.caseID, store.SelectionInput{Location: "全室", Item: "地板", Spec: "海島型", PriceDelta: delta(12000)})
+	described := sc.addSelection(sc.caseID, store.SelectionInput{Location: long, Item: "壁紙", Spec: "米色", PriceDelta: delta(500)})
+	sc.confirmSelections(sc.caseID)
+	order := sc.toChangeOrder(http.StatusOK, whole.ID, described.ID)
+	for i, name := range []string{"全室 地板 選材價差", long + " 壁紙 選材價差"} {
+		if item := order.Items[i]; item.Name != name || item.Space != "" {
+			t.Fatalf("line %d = %+v", i, item)
+		}
+	}
+}
+
+func TestCrewWorkSaysWhichRoomASignedPriceDifferenceIsIn(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	floor := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", Trade: "木作", PriceDelta: delta(12345)})
+	sc.confirmSelections(sc.caseID)
+	link := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-23", EndsOn: "2026-12-26"}))
+	order := sc.toChangeOrder(http.StatusOK, floor.ID)
+	sc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	signature, _ := signaturePNG(t)
+	sc.anonymous().do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "陳小姐", "signature": signature}, http.StatusOK, nil)
+	if items := sc.anonymous().shareView(link).Crew.Work.Items; len(items) != 1 || items[0].Space != "客廳" || items[0].Name != "地板 選材價差" {
+		t.Fatalf("crew work = %+v", items)
 	}
 }
 

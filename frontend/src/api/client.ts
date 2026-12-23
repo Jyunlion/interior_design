@@ -157,6 +157,8 @@ import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIn
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
 import { intakeMeetingInput, leadPauseInput } from './inputs.ts'
 import { estimateInput } from './inputs.ts'
+import { unneededItemsInput } from './inputs.ts'
+import type { QuoteUsualItems, UnneededItemsInput } from './types.ts'
 import type { CaseEstimates, Estimate, EstimateInput, EstimateSuggestion } from './types.ts'
 import type { IntakeMeetingInput, LeadBoard, LeadKind, StaleLead } from './types.ts'
 import type { TransferBatchResult, TransferReportInput } from './types.ts'
@@ -393,6 +395,9 @@ export const api = {
     request<Quote>('PUT', `/quotes/${id}/valid-until`, validUntilInput({ validUntil })),
   recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),
   dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
+  quoteUsualItems: (id: number) => request<QuoteUsualItems>('GET', `/quotes/${id}/usual-items`),
+  markQuoteItemsUnneeded: (id: number, input: UnneededItemsInput) =>
+    request<Pick<QuoteUsualItems, 'unneeded'>>('POST', `/quotes/${id}/unneeded-items`, unneededItemsInput(input)),
 
   listChangeOrders: (caseId: number) => request<ChangeOrder[]>('GET', `/cases/${caseId}/change-orders`),
   createChangeOrder: (caseId: number, input: ChangeOrderInput) =>

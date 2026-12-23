@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blankItem, type DraftItem } from './items.ts'
-import { adjustDrafts, adjustPrice, defaultPriceAdjustSettings, draftTrades, parseRule } from './priceAdjust.ts'
+import { adjustDrafts, adjustPrice, defaultPriceAdjustSettings, draftTrades, parseRule, typedAdjustment } from './priceAdjust.ts'
 
 function draft(trade: string, name: string, unitPrice: string, unitCost = ''): DraftItem {
   return { ...blankItem(trade), name, unitPrice, unitCost }
@@ -30,8 +30,21 @@ describe('parseRule', () => {
     expect(parseRule({ ...defaultPriceAdjustSettings, mode: 'amount', value: '-200' }).rule).toEqual({ mode: 'amount', value: -200 })
   })
 
+  it('takes the direction from the button because the iPhone number pad has no minus sign', () => {
+    expect(parseRule({ ...defaultPriceAdjustSettings, direction: 'down', value: '10' }).rule).toEqual({ mode: 'percent', value: -10 })
+    expect(parseRule({ ...defaultPriceAdjustSettings, direction: 'down', mode: 'amount', value: '200' }).rule).toEqual({ mode: 'amount', value: -200 })
+    expect(parseRule({ ...defaultPriceAdjustSettings, direction: 'down', value: '51' }).rule).toBeNull()
+  })
+
+  it('moves a typed sign to the direction', () => {
+    expect(typedAdjustment('-10')).toEqual({ direction: 'down', value: '10' })
+    expect(typedAdjustment('－10')).toEqual({ direction: 'down', value: '10' })
+    expect(typedAdjustment('+5')).toEqual({ direction: 'up', value: '5' })
+    expect(typedAdjustment('10')).toEqual({ value: '10' })
+  })
+
   it('rejects out-of-range or fractional values', () => {
-    expect(parseRule({ ...defaultPriceAdjustSettings, value: '101' }).problem).toContain('-50')
+    expect(parseRule({ ...defaultPriceAdjustSettings, value: '101' }).problem).toContain('調低最多 50%')
     expect(parseRule({ ...defaultPriceAdjustSettings, value: '-51' }).rule).toBeNull()
     expect(parseRule({ ...defaultPriceAdjustSettings, value: '2.5' }).problem).not.toBe('')
     expect(parseRule({ ...defaultPriceAdjustSettings, mode: 'amount', value: '1000001' }).rule).toBeNull()

@@ -246,3 +246,5 @@ const outletAdditionInput = only<OutletAdditionInput>({ space: true, purpose: tr
 const confirmOutletsFields = only<ConfirmOutletsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmOutletsInput = (input: ConfirmOutletsInput) =>
   confirmOutletsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(outletAdditionInput) })
+import type { UnneededItemsInput } from './types.ts'
+export const unneededItemsInput = only<UnneededItemsInput>({ keys: true, unneeded: true })

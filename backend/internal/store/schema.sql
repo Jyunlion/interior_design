@@ -1533,3 +1533,4 @@ CREATE INDEX IF NOT EXISTS photos_client_item ON photos (client_item_id) WHERE c
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_sent_at TEXT;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_reminded_at TEXT;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS sizes_remind_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS unneeded_quote_items TEXT NOT NULL DEFAULT '[]';

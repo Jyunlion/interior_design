@@ -281,6 +281,14 @@ export type QuoteAreaCheck = {
   items: { trade: string; name: string; unit: string; quantityMilli: number }[]
 }
 
+export type UsualItem = { key: string; trade: string; name: string; unit: string; quotes: number; lastUnitPrice: number }
+
+export type UsualTrade = { key: string; trade: string; quotes: number; top: UsualItem }
+
+export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[] }
+
+export type UnneededItemsInput = { keys: string[]; unneeded: boolean }
+
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
 
 export type ChangeOrder = {
@@ -959,6 +967,7 @@ export type ShareCrewPhotoItem = {
   id: number
   name: string
   photoIds: number[]
+  removableIds?: number[]
 }
 
 export type ShareCrewMaterial = {
@@ -2029,6 +2038,8 @@ export type CrewNeed = {
 
 export type CrewFinishedVisit = { id: number; trade: string; caseName: string; doneOn: string; crewToken: string; needs?: CrewNeed[] }
 
+export type CrewUnreportedVisit = { id: number; trade: string; caseName: string; startsOn: string; endsOn: string; rescheduling: boolean; crewToken: string }
+
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 
 export type CrewScheduleShare = {
@@ -2038,6 +2049,7 @@ export type CrewScheduleShare = {
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
+    unreported?: CrewUnreportedVisit[]
     finished?: CrewFinishedVisit[]
     insurance?: CrewInsuranceInput
   }
