@@ -46,7 +46,7 @@ func countRemindsDue(todos []clientTodo, today string) remindsDue {
 		return due
 	}
 	for _, todo := range todos {
-		if !canRemindClient(todo, day) || remindedRecently(todo, day) {
+		if todo.edited || !canRemindClient(todo, day) || remindedRecently(todo, day) {
 			continue
 		}
 		due.total++

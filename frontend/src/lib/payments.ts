@@ -371,3 +371,7 @@ export function changeOrderDeltas(adjustments: PaymentAdjustment[] | undefined):
   }
   return [...totals].filter(([, amount]) => amount !== 0).map(([number, amount]) => ({ number, amount }))
 }
+
+export function combinedRequestLabel(items: { amount: number }[]): string {
+  return `一起請款（${items.length} 期）${formatMoney(combinedPaymentTotal(items))}`
+}

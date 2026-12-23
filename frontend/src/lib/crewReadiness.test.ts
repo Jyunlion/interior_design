@@ -78,6 +78,7 @@ describe('readiness texts', () => {
 
   it('says whether the outlet list was sent before asking the client about it', () => {
     expect(readinessGapText({ kind: 'outlets' }, '2026-12-24', today)).toBe('開關插座表還沒傳給業主確認')
+    expect(readinessGapText({ kind: 'outlets', edited: true }, '2026-12-24', today)).toBe('開關插座表有修改還沒傳給業主確認')
     expect(readinessGapText({ kind: 'outlets', sent: true }, '2026-12-24', today)).toBe('業主還沒確認開關插座表')
     expect(readinessDetail([crew('2026-12-24', [{ kind: 'outlets' }])])).toContain('還缺 開關插座表確認')
   })

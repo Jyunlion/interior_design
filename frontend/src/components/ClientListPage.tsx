@@ -225,7 +225,7 @@ function ListBody<L extends { id: number }, I extends Item, S extends SharedList
           </button>
         </div>
       )}
-      {waiting?.token && waitedTooLong(waiting.waitingDays) && (
+      {waiting?.token && !waiting.edited && waitedTooLong(waiting.waitingDays) && (
         <ClientWaitReminder
           label={`${name}提醒`}
           waiting={`已等業主 ${waiting.waitingDays} 天，還沒確認${name}`}

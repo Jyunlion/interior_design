@@ -5,24 +5,24 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type For
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
+import { billingDueAnchor, billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { unpaidRequested, dismissedReportMessage, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
-import { revealField } from '../../lib/reveal.ts'
+import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
 import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
-import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
+import { CombinedPaymentForm } from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -41,6 +41,7 @@ import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
 import TransferBatches from './TransferBatches.tsx'
+import '../../styles/billing-due.css'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -94,6 +95,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [requestDues, setRequestDues] = useState<Record<number, string>>({})
   const [confirmingEarlyId, setConfirmingEarlyId] = useState<number | null>(null)
   const [combinedOpen, setCombinedOpen] = useState(false)
+  const dueSection = useRef<HTMLDivElement>(null)
+  const { hash, key: visit } = useLocation()
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
   const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
@@ -130,17 +133,26 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const beforeConfirm = payments?.splitBase?.basis === 'quote'
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
-  const nextPending = beforeConfirm ? undefined : milestones.find((m) => m.status === 'pending')
   const owedIndex = milestones.findIndex(partlyPaid)
   const owed = owedIndex >= 0 ? milestones[owedIndex] : undefined
-  const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.id !== owed?.id && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
+  const allPayments = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])]
+  const justBilled = allPayments.find((m) => m.id === justBilledId && m.id !== owed?.id && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
   const billingReady = [...billingReadyMilestones(payments?.designFees ?? []), ...(beforeConfirm ? [] : billingReadyMilestones(milestones))]
+  const confirmingEarly = allPayments.find((m) => m.id === confirmingEarlyId && m.status === 'pending')
+  const hasDue = billingReady.length > 0
   const awaitingPayment = unpaidRequested(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
   const baseLabel = beforeConfirm ? '報價' : '合約'
   const unbilled = contractTotal - milestoneTotal
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
+  useEffect(() => {
+    if (hasDue && hash === `#${billingDueAnchor}` && dueSection.current) {
+      return revealWhenSettled(dueSection.current)
+    }
+    return undefined
+  }, [hasDue, hash, visit])
+
   const refresh = () => {
     void load()
     onChanged()
@@ -199,7 +211,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
-  function requestNext(milestone: PaymentMilestone) {
+  function requestOrAsk(milestone: PaymentMilestone) {
     if (earlyRequestText(milestone, today) === '') {
       guardedRequest(milestone.id)
     } else if (lockRequests()) {
@@ -215,6 +227,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
 
   function planDue(id: number) {
     return { dueOn: requestDues[id] ?? '', onPlan: (dueOn: string) => setRequestDues((current) => ({ ...current, [id]: dueOn })) }
+  }
+
+  const combinedItems = billingReady.map((m) => ({ milestoneId: m.id, name: installmentLabel(m), amount: m.amount }))
+
+  function openCombined() {
+    flushSync(() => setCombinedOpen(true))
+    dueSection.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
   }
 
   function moveOnToNext() {
@@ -263,30 +282,29 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     <section className="stack">
       <ErrorText message={error} />
       {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
-      {(combinedOpen || billingReady.length >= 2) && (
-        <CombinedPaymentRequest
-          caseName={caseData.name}
-          clientName={caseData.clientName}
-          items={billingReady.map((m) => ({ milestoneId: m.id, name: installmentLabel(m), amount: m.amount }))}
-          gate={studioGate}
-          onRequested={() => {
-            setCombinedOpen(true)
-            refresh()
-          }}
-          onDone={() => setCombinedOpen(false)}
-        />
-      )}
-      {billingReady.map((milestone) => (
-        <div key={milestone.id} className="notice notice--action" role="status">
-          <span>
-            {billingReadyLabel(milestone)}
-            {earlierUnpaidText(milestones, milestone.id) && <small className="billing-ready__unpaid">{earlierUnpaidText(milestones, milestone.id)}</small>}
-          </span>
-          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => guardedRequest(milestone.id)}>
-            請款 {formatMoney(milestone.amount)}
-          </button>
+      {(hasDue || combinedOpen) && (
+        <div ref={dueSection} id={billingDueAnchor} className="billing-due">
+          {billingReady.map((milestone) => (
+            <p key={milestone.id} className="notice billing-due__item" role="status">
+              <span>
+                {billingReadyLabel(milestone)}
+                {earlierUnpaidText(milestones, milestone.id) && <small className="billing-ready__unpaid">{earlierUnpaidText(milestones, milestone.id)}</small>}
+              </span>
+              <Money amount={milestone.amount} />
+            </p>
+          ))}
+          {combinedOpen && (
+            <CombinedPaymentForm
+              caseName={caseData.name}
+              clientName={caseData.clientName}
+              items={combinedItems}
+              onRequested={refresh}
+              onCancel={() => setCombinedOpen(false)}
+              onDone={() => setCombinedOpen(false)}
+            />
+          )}
         </div>
-      ))}
+      )}
       {payments && (
         <DesignFees
           caseData={caseData}
@@ -295,7 +313,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           findOpen={findOpen}
           requesting={requesting}
           planDue={planDue}
-          onRequest={guardedRequest}
+          onRequest={requestOrAsk}
+          due={billingReady}
           onChanged={refresh}
           onError={setError}
         />
@@ -429,7 +448,10 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               onRetention={(months) => api.setRetention(milestone.id, months)}
               onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
               triggerTrades={payments?.triggerTrades ?? []}
-              plannedDue={milestone.id === nextPending?.id || billingReady.includes(milestone) ? planDue(milestone.id) : undefined}
+              requesting={requesting}
+              onRequest={beforeConfirm ? undefined : () => requestOrAsk(milestone)}
+              due={billingReady.includes(milestone)}
+              plannedDue={billingReady.includes(milestone) || milestone.id === confirmingEarlyId ? planDue(milestone.id) : undefined}
               rowRef={milestone.id === owed?.id ? owedRow : undefined}
               owedBefore={owedIndex >= 0 && owedIndex < index ? owed : undefined}
               offsetHint={overpaymentOffsetHint(milestone, milestones.slice(index + 1))}
@@ -446,7 +468,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           findOpen={findOpen}
           requesting={requesting}
           planDue={planDue}
-          onRequest={guardedRequest}
+          onRequest={requestOrAsk}
           onChanged={refresh}
           onError={setError}
         />
@@ -458,9 +480,18 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </p>
       )}
       <StudioGateNotice gate={studioGate} />
-      {justBilled ? (
+      {combinedOpen ? null : confirmingEarly ? (
+        <EarlyRequestBar
+          milestone={confirmingEarly}
+          reason={earlyRequestText(confirmingEarly, today)}
+          unpaid={earlierUnpaidText(milestones, confirmingEarly.id)}
+          disabled={requesting}
+          onAnyway={() => requestAnyway(confirmingEarly)}
+          onCancel={() => setConfirmingEarlyId(null)}
+        />
+      ) : justBilled ? (
         <ActionBar status={`已請款：${installmentLabel(justBilled)} ${formatMoney(justBilled.amount)}`}>
-          {nextPending && <NextInstallmentButton name={installmentLabel(nextPending)} disabled={requesting} onClick={moveOnToNext} />}
+          <NextDueButton due={billingReady} disabled={requesting} onClick={moveOnToNext} />
           <a
             className="button button--line"
             aria-label={`傳到 LINE：${installmentLabel(justBilled)}請款`}
@@ -473,25 +504,26 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </ActionBar>
       ) : owed && owed.id !== passedOwedId ? (
         <ActionBar status={`${installmentLabel(owed)} 尚差 ${formatMoney(paymentShortfall(owed))}`} statusTone="due">
-          {nextPending && <NextInstallmentButton name={installmentLabel(nextPending)} disabled={requesting} onClick={moveOnToNext} />}
+          <NextDueButton due={billingReady} disabled={requesting} onClick={moveOnToNext} />
           <button type="button" className="button button--primary" aria-label={`${owedActionLabel(owed)}：${installmentLabel(owed)}`} onClick={() => owedRow.current?.openPayment()}>
             {owedActionLabel(owed)}
           </button>
         </ActionBar>
-      ) : (
-        nextPending && (
-          <NextRequestBar
-            milestone={nextPending}
-            unmet={confirmingEarlyId === nextPending.id ? earlyRequestText(nextPending, today) : ''}
-            unpaid={earlierUnpaidText(milestones, nextPending.id)}
-            plannedDue={requestDues[nextPending.id]}
-            disabled={requesting}
-            onRequest={() => requestNext(nextPending)}
-            onAnyway={() => requestAnyway(nextPending)}
-            onCancel={() => setConfirmingEarlyId(null)}
-          />
-        )
-      )}
+      ) : billingReady.length === 1 ? (
+        <DueRequestBar
+          milestone={billingReady[0]}
+          unpaid={earlierUnpaidText(milestones, billingReady[0].id)}
+          plannedDue={requestDues[billingReady[0].id]}
+          disabled={requesting}
+          onRequest={() => requestOrAsk(billingReady[0])}
+        />
+      ) : billingReady.length > 1 ? (
+        <ActionBar status={billingReady.map(installmentLabel).join('、')}>
+          <button type="button" className="button button--primary" aria-label={`${caseData.name}${combinedRequestLabel(combinedItems)}`} disabled={requesting} onClick={() => studioGate.guard(openCombined)}>
+            {combinedRequestLabel(combinedItems)}
+          </button>
+        </ActionBar>
+      ) : null}
     </section>
   )
 }
@@ -500,37 +532,44 @@ function owedActionLabel(owed: PaymentMilestone): string {
   return owed.transferReports?.length ? '確認匯款回報' : '記錄後續收款'
 }
 
-type NextRequestBarProps = {
+type EarlyRequestBarProps = {
   milestone: PaymentMilestone
-  unmet: string
+  reason: string
   unpaid: string
-  plannedDue?: string
   disabled: boolean
-  onRequest: () => void
   onAnyway: () => void
   onCancel: () => void
 }
 
-function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequest, onAnyway, onCancel }: NextRequestBarProps) {
-  if (unmet) {
-    return (
-      <ActionBar
-        notice={
-          <p className="notice notice--warning action-bar__confirm" role="alert">
-            <strong>{installmentLabel(milestone)}</strong> {unmet}
-            {unpaid && `${unpaid}。`}
-          </p>
-        }
-      >
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          先不請款
-        </button>
-        <button type="button" className="button button--primary" disabled={disabled} onClick={onAnyway}>
-          仍要請款 {unbrokenMoney(milestone.amount)}
-        </button>
-      </ActionBar>
-    )
-  }
+function EarlyRequestBar({ milestone, reason, unpaid, disabled, onAnyway, onCancel }: EarlyRequestBarProps) {
+  return (
+    <ActionBar
+      notice={
+        <p className="notice notice--warning action-bar__confirm" role="alert">
+          <strong>{installmentLabel(milestone)}</strong> {reason}
+          {unpaid && `${unpaid}。`}
+        </p>
+      }
+    >
+      <button type="button" className="button button--secondary" onClick={onCancel}>
+        先不請款
+      </button>
+      <button type="button" className="button button--primary" disabled={disabled} onClick={onAnyway}>
+        仍要請款 {unbrokenMoney(milestone.amount)}
+      </button>
+    </ActionBar>
+  )
+}
+
+type DueRequestBarProps = {
+  milestone: PaymentMilestone
+  unpaid: string
+  plannedDue?: string
+  disabled: boolean
+  onRequest: () => void
+}
+
+function DueRequestBar({ milestone, unpaid, plannedDue, disabled, onRequest }: DueRequestBarProps) {
   const status = [unpaid, plannedDue ? `付款期限 ${formatDay(plannedDue)}` : ''].filter(Boolean).join('；')
   return (
     <ActionBar status={status || undefined} statusTone={unpaid ? 'due' : 'done'}>
@@ -541,10 +580,13 @@ function NextRequestBar({ milestone, unmet, unpaid, plannedDue, disabled, onRequ
   )
 }
 
-function NextInstallmentButton({ name, disabled, onClick }: { name: string; disabled: boolean; onClick: () => void }) {
+function NextDueButton({ due, disabled, onClick }: { due: PaymentMilestone[]; disabled: boolean; onClick: () => void }) {
+  if (due.length === 0) {
+    return null
+  }
   return (
     <button type="button" className="button button--secondary action-bar__next" disabled={disabled} onClick={onClick}>
-      <span>下一期：{name}</span>
+      <span>{due.length === 1 ? `下一期：${installmentLabel(due[0])}` : `還有 ${due.length} 期可以請款`}</span>
     </button>
   )
 }
@@ -555,15 +597,16 @@ type DesignFeesProps = {
   extraRevision?: ExtraRevision
   findOpen: FindOpen
   requesting: boolean
+  due: PaymentMilestone[]
   planDue: (id: number) => PlannedDue
-  onRequest: (id: number) => void
+  onRequest: (milestone: PaymentMilestone) => void
   onChanged: () => void
   onError: (message: string) => void
 }
 
 const designFeeNames = ['丈量費', '設計費訂金', '設計費第二期', '設計費尾款']
 
-function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, planDue, onRequest, onChanged, onError }: DesignFeesProps) {
+function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, planDue, onRequest, onChanged, onError }: DesignFeesProps) {
   const [adding, setAdding] = useState(false)
   const [addingRevision, setAddingRevision] = useState(false)
   const [addedRevision, setAddedRevision] = useState('')
@@ -664,8 +707,9 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, planD
               onChanged={onChanged}
               onError={onError}
               requesting={requesting}
-              onRequest={() => onRequest(fee.id)}
-              plannedDue={fee.id === nextFee?.id ? planDue(fee.id) : undefined}
+              onRequest={() => onRequest(fee)}
+              due={due.includes(fee)}
+              plannedDue={fee.id === nextFee?.id || due.includes(fee) ? planDue(fee.id) : undefined}
               onDelete={fee.designAgreementId ? undefined : deleteThenReload(run, () => api.deleteDesignFee(fee.id))}
             />
           ))}
@@ -702,7 +746,7 @@ type AdvancesProps = {
   findOpen: FindOpen
   requesting: boolean
   planDue: (id: number) => PlannedDue
-  onRequest: (id: number) => void
+  onRequest: (milestone: PaymentMilestone) => void
   onChanged: () => void
   onError: (message: string) => void
 }
@@ -783,7 +827,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
               onChanged={onChanged}
               onError={onError}
               requesting={requesting}
-              onRequest={() => onRequest(advance.id)}
+              onRequest={() => onRequest(advance)}
               plannedDue={planDue(advance.id)}
               onDelete={deleteThenReload(run, () => api.deleteAdvance(advance.id))}
               details={<AdvanceItemList items={advance.advanceItems ?? []} />}
@@ -808,6 +852,7 @@ type RowProps = {
   opened: LinkOpen | undefined
   requesting?: boolean
   onRequest?: () => void
+  due?: boolean
   onDelete?: () => Promise<void>
   onRetention?: (months: number) => Promise<unknown>
   onTrigger?: (input: MilestoneTriggerInput) => Promise<unknown>
@@ -1006,7 +1051,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
   )
 }
 
-function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
+function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, due = false, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -1177,7 +1222,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   }))
 
   return (
-    <li className={`timeline__step timeline__step--${milestone.status}`}>
+    <li className={`timeline__step timeline__step--${milestone.status}${due ? ' timeline__step--due' : ''}`}>
       <div className="group__item">
         <div className="row">
           <span className="group__title">{installmentLabel(milestone)}</span>
@@ -1185,7 +1230,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         </div>
         {share && <span className="muted">{share}</span>}
         <div className="row">
-          <StatusBadge status={milestone.status} />
+          {due ? <span className="badge badge--attention">可以請款</span> : <StatusBadge status={milestone.status} />}
           <span className="muted">
             {milestone.paidAt
               ? `${formatDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
@@ -1372,8 +1417,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
-              <button type="button" className="button button--primary button--small" disabled={requesting} onClick={onRequest}>
-                請款
+              <button type="button" className="button button--secondary button--small" aria-label={`請款這期：${installmentLabel(milestone)}`} disabled={requesting} onClick={onRequest}>
+                請款這期
               </button>
             )}
             {reports.length === 0 ? (

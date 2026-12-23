@@ -28,14 +28,23 @@ export function triggerSettingLabel(trigger: MilestoneTrigger): string {
 
 export function billingReadyLabel(milestone: PaymentMilestone): string {
   const trigger = milestone.trigger
+  if (milestone.retentionDue && milestone.retentionDueOn) {
+    return `可以請款：${installmentLabel(milestone)}（保留款到期 ${monthDay(milestone.retentionDueOn)}）`
+  }
   if (!trigger?.metOn) {
     return `可以請款：${installmentLabel(milestone)}`
   }
   return `可以請款：${installmentLabel(milestone)}（${triggerName(trigger)} ${monthDay(trigger.metOn)}）`
 }
 
+export const billingDueAnchor = 'billing-due'
+
+export function billingDuePath(caseId: number): string {
+  return `/cases/${caseId}?tab=payments#${billingDueAnchor}`
+}
+
 export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {
-  return milestones.filter((milestone) => milestone.trigger?.ready && milestone.status === 'pending')
+  return milestones.filter((milestone) => milestone.status === 'pending' && (milestone.trigger?.ready || milestone.retentionDue))
 }
 
 export function combinedBillingWaitText(milestones: PaymentMilestone[]): string {
@@ -74,8 +83,20 @@ function retentionNotDueText({ status, retentionMonths, retentionDueOn, retentio
   return retentionDueOn ? `${rule}，${formatDate(retentionDueOn)} 起才可以請款。` : `${rule}才可以請款，這個案子還沒驗收。`
 }
 
+function followsWork({ kind, designAgreementId }: PaymentMilestone): boolean {
+  return kind !== 'advance' && (kind !== 'design' || Boolean(designAgreementId))
+}
+
+function noTriggerText(milestone: PaymentMilestone): string {
+  const { status, trigger, retentionMonths, name } = milestone
+  if (status !== 'pending' || trigger?.kind || retentionMonths || !followsWork(milestone)) {
+    return ''
+  }
+  return `沒有設定請款時機，請先確認「${name}」到了再請款。`
+}
+
 export function earlyRequestText(milestone: PaymentMilestone, today: string): string {
-  return retentionNotDueText(milestone) || unmetTriggerText(milestone, today)
+  return retentionNotDueText(milestone) || unmetTriggerText(milestone, today) || noTriggerText(milestone)
 }
 
 export function earlierUnpaidText(milestones: PaymentMilestone[], id: number): string {

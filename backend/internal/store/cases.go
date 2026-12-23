@@ -99,6 +99,7 @@ type CaseSummary struct {
 	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
 	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
 	ClientItemsDue            int `json:"clientItemsDue,omitempty"`
+	DrawingsWaiting           int `json:"drawingsWaiting,omitempty"`
 	DrawingRemindsDue         int `json:"drawingRemindsDue,omitempty"`
 	DrawingRemindsBlocking    int `json:"drawingRemindsBlocking,omitempty"`
 	SelectionRemindsDue       int `json:"selectionRemindsDue,omitempty"`
@@ -120,11 +121,13 @@ type CaseSummary struct {
 	SelectionsToRedo  int     `json:"selectionsToRedo,omitempty"`
 	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int     `json:"unsentShares,omitempty"`
+	UnsentEdits       int     `json:"unsentEdits,omitempty"`
 	NeedsToReview     int     `json:"needsToReview,omitempty"`
 	OutletsToReview   int     `json:"outletsToReview,omitempty"`
 	OutletRemindsDue  int     `json:"outletRemindsDue,omitempty"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes,omitempty"`
+	UnsentSharesBlocking int     `json:"unsentSharesBlocking,omitempty"`
 
 	PayablesDue       int    `json:"payablesDue,omitempty"`
 	PayablesDueAmount int64  `json:"payablesDueAmount,omitempty"`
@@ -148,6 +151,7 @@ type CaseSummary struct {
 	OtherUnsentShares       int     `json:"-"`
 	SelectionsUnsent        bool    `json:"-"`
 	OutletsUnsent           bool    `json:"-"`
+	OutletsEdited           bool    `json:"-"`
 	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
 
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`

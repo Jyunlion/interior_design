@@ -9,6 +9,7 @@ import { addDays } from './schedule.ts'
 import { datedDecisions, firstDecideDay } from './selectionDecisions.ts'
 import { selectionTitle } from './selections.ts'
 import { caseTodosAnchor } from './todos.ts'
+import { unsentTodoText } from './unsentShares.ts'
 
 const todoWindowDays = 7
 
@@ -52,12 +53,12 @@ function clientTodoTitle(todo: CaseClientTodo): string {
   if (todo.kind === 'task') {
     return `等業主：${todo.title}`
   }
-  return todo.unsent ? '連結還沒傳給業主' : `等業主${clientTodoActions[todo.kind]}`
+  return todo.unsent ? unsentTodoText(todo) : `等業主${clientTodoActions[todo.kind]}`
 }
 
 function clientTodoShort(todo: CaseClientTodo): string {
   if (todo.unsent) {
-    return '還沒傳的連結'
+    return todo.edited ? '還沒傳的修改' : '還沒傳的連結'
   }
   return todo.kind === 'task' ? todo.title : clientTodoActions[todo.kind]
 }
@@ -73,6 +74,10 @@ function clientTodoTiming(todo: CaseClientTodo): string | undefined {
 }
 
 function alertDetail(todo: CaseClientTodo): string {
+  return [todoDetail(todo), todo.unsent ? '' : unsentTodoText(todo)].filter(Boolean).join('・')
+}
+
+function todoDetail(todo: CaseClientTodo): string {
   const dated = datedDecisions(todo.decisions)
   if (dated.length === 0) {
     return clientTodoDetail(todo)

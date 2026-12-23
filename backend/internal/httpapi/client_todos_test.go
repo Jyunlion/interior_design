@@ -27,6 +27,7 @@ type designerTodoResponse struct {
 	FixedCount     int        `json:"fixedCount"`
 	ExtraDays      int        `json:"extraDays"`
 	Unsent         bool       `json:"unsent"`
+	Edited         bool       `json:"edited"`
 }
 
 func (tc *testClient) designerTodos(caseID int64) []designerTodoResponse {

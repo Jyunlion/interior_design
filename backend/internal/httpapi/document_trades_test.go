@@ -115,7 +115,7 @@ func TestCrewLinkAndMessagesUseDrawingTrades(t *testing.T) {
 	*tc.clock = tc.clock.AddDate(0, 0, 3)
 	tc.login()
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", StartsOn: "2026-12-26", EndsOn: "2026-12-27"})
-	if summary := tc.listedCases()[caseID]; summary.DrawingRemindsDue != 3 || summary.DrawingRemindsBlocking != 2 {
-		t.Fatalf("the carpentry drawing still needs its own reminder: due %d, blocking %d", summary.DrawingRemindsDue, summary.DrawingRemindsBlocking)
+	if summary := tc.listedCases()[caseID]; summary.DrawingRemindsDue != 3 || summary.DrawingRemindsBlocking != 2 || summary.DrawingsWaiting != 3 {
+		t.Fatalf("the carpentry drawing still needs its own reminder: waiting %d, due %d, blocking %d", summary.DrawingsWaiting, summary.DrawingRemindsDue, summary.DrawingRemindsBlocking)
 	}
 }
