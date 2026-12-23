@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorMessage, workOrdersApi } from '../../api/client.ts'
+import type { CrewAssignment, CrewWorkOrder, CrewWorkOrderInput, WorkOrderLine } from '../../api/types.ts'
+import { formatShortDateTime, unbrokenMoney } from '../../lib/format.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
+import { baseOrderConfirmed, currentWorkOrders, designerOrderTitle, draftForm, editForm, extraForm, extrasHint, materialsText, orderStatus, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
+import ErrorText from '../ErrorText.tsx'
+import WorkOrderContent from '../WorkOrderContent.tsx'
+import WorkOrderForm from './WorkOrderForm.tsx'
+
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+type Props = { assignment: CrewAssignment; who: string; run: Run; startsOpen: boolean; offered: boolean; onSaved: () => void }
+
+type Editing = { form: Form; source: string; remark: string; confirmed: boolean }
+
+type OrderProps = { order: CrewWorkOrder; earlier: CrewWorkOrder[]; assignment: CrewAssignment; who: string; busy: boolean; onEdit: () => void; onWithdraw: () => void }
+
+function EarlierVersion({ order }: { order: CrewWorkOrder }) {
+  return (
+    <details className="work-order-earlier">
+      <summary>
+        之前確認的 {unbrokenMoney(order.total)}（{order.confirmedAt && formatShortDateTime(order.confirmedAt).split(' ')[0]}）
+      </summary>
+      <WorkOrderContent order={order} />
+    </details>
+  )
+}
+
+function OrderFold({ order, earlier, assignment, who, busy, onEdit, onWithdraw }: OrderProps) {
+  const [withdrawing, setWithdrawing] = useState(false)
+  const status = orderStatus(order)
+  const title = designerOrderTitle(order)
+  return (
+    <li className="work-order-card">
+      <details className="work-order-card__details">
+        <summary>
+          <span className="work-order-card__head">
+            <strong>
+              {title} {unbrokenMoney(order.total)}
+            </strong>
+            <span className="muted">{materialsText(order.withMaterials)}</span>
+          </span>
+          <span className={status.tone === 'muted' ? 'muted' : `crew-status crew-status--${status.tone}`}>{status.text}</span>
+        </summary>
+        <WorkOrderContent order={order} visit={assignment} />
+        {earlier.map((version) => (
+          <EarlierVersion key={version.id} order={version} />
+        ))}
+        {withdrawing ? (
+          <div className="notice notice--warning stack" role="alertdialog" aria-label={`收回${title}`}>
+            <p>
+              收回這份{title}？{who}的連結上會看不到這份。{earlier.length > 0 ? '之前確認的那份照舊。' : assignment.agreedPay && order.series === 0 ? `議定工錢維持 ${unbrokenMoney(assignment.agreedPay)}。` : ''}
+            </p>
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary button--small" onClick={() => setWithdrawing(false)}>
+                不收回
+              </button>
+              <button type="button" className="button button--danger button--small" disabled={busy} onClick={onWithdraw}>
+                確定收回
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="button-row">
+            <button type="button" className="button button--secondary button--small" aria-label={`修改${title}`} disabled={busy} onClick={onEdit}>
+              修改
+            </button>
+            {!order.confirmedAt && (
+              <button type="button" className="button button--quiet button--small" aria-label={`收回${title}`} disabled={busy} onClick={() => setWithdrawing(true)}>
+                收回
+              </button>
+            )}
+          </div>
+        )}
+      </details>
+      {order.objectedAt && !order.confirmedAt && (
+        <div className="notice notice--warning stack">
+          <p className="pre-wrap">
+            {order.objectedBy} {formatShortDateTime(order.objectedAt)} 說：「{order.objection}」
+          </p>
+          <button type="button" className="button button--primary button--small" disabled={busy} onClick={onEdit}>
+            改{title}
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: Props) {
+  const orders = currentWorkOrders(assignment.workOrders)
+  const extras = assignment.workOrderExtras ?? []
+  const base = orders.find((order) => order.series === 0)
+  const agreed = baseOrderConfirmed(assignment.workOrders)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const box = useRef<HTMLElement>(null)
+  const { id, dayRate } = assignment
+  const mayStart = orders.length === 0 && !dayRate
+  const autoStart = useRef(startsOpen && mayStart)
+
+  const open = useCallback((next: Editing) => {
+    setError('')
+    setEditing(next)
+    requestAnimationFrame(() => box.current && revealWhenSettled(box.current))
+  }, [])
+
+  const start = useCallback(async () => {
+    setBusy(true)
+    try {
+      const draft = await workOrdersApi.draft(id)
+      const [, month, day] = draft.quotedAt.split('-').map(Number)
+      open({ form: draftForm(draft), source: draft.quotedAt ? `已帶入${who} ${month}/${day} 的報價，可以改。` : '', remark: draft.quoteRemark, confirmed: false })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+    setBusy(false)
+  }, [id, who, open])
+
+  useEffect(() => {
+    if (autoStart.current) {
+      autoStart.current = false
+      void start()
+    }
+  }, [start])
+
+  function edit(order: CrewWorkOrder, added: WorkOrderLine[] = []) {
+    open({ form: editForm(order, added), source: added.length > 0 ? '變更單的項目已經加在最下面，請填單價或改總價。' : '', remark: '', confirmed: order.confirmedAt !== null })
+  }
+
+  function addExtras(lines: WorkOrderLine[]) {
+    if (!base) {
+      return
+    }
+    if (agreed) {
+      open({ form: extraForm(base, lines), source: '', remark: '', confirmed: false })
+    } else {
+      edit(base, lines)
+    }
+  }
+
+  async function save(input: CrewWorkOrderInput): Promise<string> {
+    try {
+      await workOrdersApi.save(id, input)
+    } catch (failure) {
+      return errorMessage(failure)
+    }
+    await run(() => Promise.resolve())
+    setEditing(null)
+    onSaved()
+    return ''
+  }
+
+  async function act(action: () => Promise<unknown>) {
+    setBusy(true)
+    await run(action)
+    setBusy(false)
+  }
+
+  if (editing) {
+    return (
+      <section ref={box} className="work-orders">
+        <WorkOrderForm initial={editing.form} who={who} source={editing.source} sourceRemark={editing.remark} confirmed={editing.confirmed} onSave={save} onCancel={() => setEditing(null)} />
+      </section>
+    )
+  }
+
+  if (mayStart) {
+    return (
+      offered && (
+        <section className="work-orders">
+          <button type="button" className="button button--quiet button--small work-orders__start" disabled={busy} aria-label={`做發包單：${who}`} onClick={() => void start()}>
+            做發包單<span aria-hidden="true"> ›</span>
+          </button>
+          <ErrorText message={error} />
+        </section>
+      )
+    )
+  }
+
+  const hint = extrasHint(extras)
+  return (
+    orders.length > 0 && (
+      <section ref={box} className="work-orders stack" aria-label={`${who}的發包單`}>
+        <ul className="work-orders__list">
+          {orders.map((order) => (
+            <OrderFold
+              key={order.id}
+              order={order}
+              earlier={(assignment.workOrders ?? []).filter((version) => version.series === order.series && version.id !== order.id && version.confirmedAt)}
+              assignment={assignment}
+              who={who}
+              busy={busy}
+              onEdit={() => edit(order)}
+              onWithdraw={() => void act(() => workOrdersApi.withdraw(id, order.id))}
+            />
+          ))}
+        </ul>
+        {extras.length > 0 && (
+          <div className="notice notice--warning stack work-orders__extras">
+            <p>
+              <strong>{hint.title}</strong>
+            </p>
+            <ul>
+              {hint.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <div className="button-row">
+              <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => addExtras(extras)}>
+                加進發包單
+              </button>
+              <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void act(() => workOrdersApi.skip(id, extras.map((line) => line.sourceKey)))}>
+                不用加
+              </button>
+            </div>
+          </div>
+        )}
+        {agreed && extras.length === 0 && (
+          <button type="button" className="button button--quiet button--small work-orders__start" disabled={busy} onClick={() => addExtras([])}>
+            ＋ 另外加一筆追加
+          </button>
+        )}
+      </section>
+    )
+  )
+}
+
+export default CrewWorkOrders

@@ -24,6 +24,8 @@ type pendingFollowUps struct {
 	CrewPricesBack   int   `json:"crewPricesBack"`
 	CrewPricesOpenIn int64 `json:"crewPricesOpenIn"`
 
+	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned"`
+
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
 
@@ -61,6 +63,7 @@ const pendingFollowUpsColumn = `
 			WHERE r.case_id = cases.id AND r.settled_at IS NULL AND r.answered_at IS NULL),
 		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
+		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
 		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed))
 	END`
 
@@ -82,6 +85,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.CrewChangeDrafts = pending.CrewDrafts
 	summary.ChangeDrafts = pending.OtherDrafts
 	summary.CrewResultsToTell = pending.CrewResults
+	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice

@@ -283,3 +283,10 @@ export const crewPriceUseInput = only<CrewPriceUseInput>({ revision: true, used:
 const crewLinePriceInput = only<CrewLinePriceInput>({ lineId: true, unitPrice: true, declined: true })
 const crewPriceReplyFields = only<CrewPriceReplyInput>({ mode: true, lines: true, lumpSum: true, withMaterials: true, validUntil: true, remark: true, submit: true, seen: true })
 export const crewPriceReplyInput = (input: CrewPriceReplyInput) => crewPriceReplyFields({ ...input, lines: input.lines.map(crewLinePriceInput) })
+import type { CrewWorkOrderInput, CrewWorkOrderObjectionInput, CrewWorkOrderSkipInput, WorkOrderConfirmInput, WorkOrderLine } from './types.ts'
+const workOrderLineInput = only<WorkOrderLine>({ name: true, space: true, unit: true, quantityMilli: true, unitPrice: true, sourceKey: true, changeOrderNumber: true })
+const crewWorkOrderFields = only<CrewWorkOrderInput>({ extra: true, basedOn: true, mode: true, lines: true, lumpSum: true, withMaterials: true, startsOn: true, endsOn: true, payment: true, paymentNote: true, note: true })
+export const crewWorkOrderInput = (input: CrewWorkOrderInput) => crewWorkOrderFields({ ...input, lines: input.lines.map(workOrderLineInput) })
+export const crewWorkOrderSkipInput = only<CrewWorkOrderSkipInput>({ sourceKeys: true })
+export const crewWorkOrderObjectionInput = only<CrewWorkOrderObjectionInput>({ name: true, reason: true })
+export const workOrderConfirmInput = only<WorkOrderConfirmInput>({ name: true })

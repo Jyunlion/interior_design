@@ -15,6 +15,8 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/rework-done", a.limitShareWrite(a.reportCrewReworkDone))
 	mux.HandleFunc("POST /api/share/{token}/changes-seen", a.limitShareWrite(a.markCrewChangesSeen))
 	mux.HandleFunc("POST /api/share/{token}/pay-ack", a.limitShareWrite(a.acknowledgeCrewPay))
+	mux.HandleFunc("POST /api/share/{token}/work-orders/{id}/confirm", a.limitShareWrite(a.confirmCrewWorkOrder))
+	mux.HandleFunc("POST /api/share/{token}/work-orders/{id}/object", a.limitShareWrite(a.objectToCrewWorkOrder))
 	mux.HandleFunc("POST /api/share/{token}/labor-days", a.limitShareWrite(a.reportCrewLaborDay))
 	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/photos", a.limitShareWrite(a.uploadPunchFixPhoto))
 	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/fix", a.limitShareWrite(a.reportPunchFix))

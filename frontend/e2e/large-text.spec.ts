@@ -45,6 +45,10 @@ test('share pages stay inside the screen and keep numbers whole at 360 and 390',
     dayRate: null,
   })
   const crew = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
+  await apiCall(page, 'POST', `/schedule/${assignment.id}/work-orders`, {
+    extra: false, basedOn: 0, mode: 'unit', lumpSum: 0, withMaterials: true, startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(3), payment: 'installments', paymentNote: '進場付三成、開槽配管完成付四成、完工驗收付三成', note: '清運另計，面板業主自備',
+    lines: [{ name: '廚房專用迴路與插座整體更新含壁面開槽', space: '廚房與後陽台', unit: '處', quantityMilli: 144678, unitPrice: 85333, sourceKey: '', changeOrderNumber: 0 }],
+  })
   const contact = await apiCall<{ id: number }>(page, 'POST', '/crew-contacts', { name: `阿川${suffix}`, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   const schedule = await apiCall<{ token: string }>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
   const asked = await apiCall<{ requests: { quotes: { shareToken: string }[] }[] }>(page, 'POST', `/cases/${caseId}/crew-prices`, {

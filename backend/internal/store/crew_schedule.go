@@ -59,8 +59,10 @@ type CrewAssignment struct {
 	OpenPunchItems int                    `json:"openPunchItems"`
 	PhotoItems     []CrewPhotoItem        `json:"photoItems"`
 
-	PhotosMissingReason string      `json:"photosMissingReason"`
-	CoverHolds          []CoverHold `json:"coverHolds,omitempty"`
+	PhotosMissingReason string                 `json:"photosMissingReason"`
+	CoverHolds          []CoverHold            `json:"coverHolds,omitempty"`
+	WorkOrders          []CrewWorkOrder        `json:"workOrders,omitempty"`
+	WorkOrderExtras     []domain.WorkOrderLine `json:"workOrderExtras,omitempty"`
 	CrewDoneReview
 	CrewAssignmentInput
 
@@ -69,6 +71,8 @@ type CrewAssignment struct {
 	handoffHiddenAt *time.Time
 	rework          crewReworkScan
 	photosWaiting   []photosWaiting
+
+	workOrderSkipped []string
 
 	crewUpdate *CrewContentUpdate
 }
@@ -90,7 +94,7 @@ var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn + `, ` + crewWorkOrderColumns
 
 const maxScheduleRangeDays = 62
 
@@ -157,13 +161,15 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var openPunchTrades, photoItems, photosWaiting, standards string
 	var content sql.NullString
 	var dates crewDateChangeScan
+	var workOrders crewWorkOrderScan
 	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
 		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
-	err := row.Scan(append(targets, &openPunchTrades, &photoItems, &photosWaiting)...)
+	targets = append(targets, &openPunchTrades, &photoItems, &photosWaiting)
+	err := row.Scan(append(targets, workOrders.targets()...)...)
 	workCalendar := calendar.workCalendar()
 	a.plannedStartsOn, a.StartsOn = a.StartsOn, workCalendar.CrewEntersOn(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.OffDays = workCalendar.CrewOffDaysBetween(a.StartsOn, a.EndsOn, a.SundayWork)
@@ -187,6 +193,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	}
 	if err == nil {
 		err = a.setContentChanges(content)
+	}
+	if err == nil {
+		err = a.setWorkOrders(workOrders)
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
@@ -360,6 +369,9 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		if input, err = s.startOverForReplacedCrew(ctx, tx, id, input); err != nil {
 			return err
 		}
+		if err := ensurePayLeftToWorkOrder(ctx, tx, id, input.AgreedPay, input.DayRate); err != nil {
+			return err
+		}
 		if err := moveCrewDates(ctx, tx, id, dates, s.timestamp()); err != nil {
 			return err
 		}
@@ -403,6 +415,9 @@ func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreed
 	if err != nil {
 		return CrewAssignment{}, err
 	}
+	if current.workOrderDecides(pay) {
+		return CrewAssignment{}, fmt.Errorf("%w: the work order decides the agreed pay", ErrWrongState)
+	}
 	if pay != nil && current.DayRate != nil {
 		return CrewAssignment{}, fmt.Errorf("%w: day-rate schedule has no agreed pay", ErrWrongState)
 	}
@@ -420,12 +435,15 @@ func (s *Store) setCrewDayRate(ctx context.Context, id int64, input CrewAgreedPa
 	if rate < 1 || rate > MaxCrewDayRate {
 		return CrewAssignment{}, fmt.Errorf("%w: day rate must be between 1 and %d", ErrInvalid, MaxCrewDayRate)
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = NULL, day_rate = ? WHERE id = ?`, rate, id)
+	current, err := s.GetCrewAssignment(ctx, id)
 	if err != nil {
-		return CrewAssignment{}, fmt.Errorf("set crew day rate: %w", err)
+		return CrewAssignment{}, err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return CrewAssignment{}, ErrNotFound
+	if current.workOrderDecides(nil) {
+		return CrewAssignment{}, fmt.Errorf("%w: the work order decides the agreed pay", ErrWrongState)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = NULL, day_rate = ? WHERE id = ?`, rate, id); err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew day rate: %w", err)
 	}
 	return s.GetCrewAssignment(ctx, id)
 }

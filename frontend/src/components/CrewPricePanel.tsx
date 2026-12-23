@@ -106,7 +106,7 @@ function CrewPricePanel({ caseId, drafts, editable, onChange }: Props) {
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard key={request.id} request={request} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
       ))}
       {form || askButton}
     </details>

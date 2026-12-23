@@ -2,6 +2,7 @@ import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, Share
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeKey } from './tradeKey.ts'
+import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
   return Math.max(0, pay.agreed - pay.claimed)
@@ -94,12 +95,21 @@ export function applyLastPay(field: PayField, hint: LastPayHint | null): PayFiel
   return prefill === null ? { text: '', auto: false } : { text: String(prefill), auto: true }
 }
 
-export function payUnconfirmed(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck'>): boolean {
+type PaidCrew = Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck' | 'workOrders'>
+
+export function payUnconfirmed(crew: PaidCrew): boolean {
+  if (pendingWorkOrders(crew.workOrders).length > 0) {
+    return true
+  }
   const terms = payTermsOf(crew)
   return terms !== null && payAckState(terms, crew.payAck).kind !== 'agreed'
 }
 
-export function payMessageLine(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck'>, linked = true): string {
+export function payMessageLine(crew: PaidCrew, linked = true): string {
+  const pending = pendingWorkOrders(crew.workOrders)
+  if (pending.length > 0) {
+    return workOrderMessageLine(pending, linked)
+  }
   const terms = payTermsOf(crew)
   return terms ? `工錢：${payTermsText(terms)}${linked && payUnconfirmed(crew) ? '，沒問題請在連結按「工錢我同意」' : '（已講好）'}` : ''
 }
@@ -157,7 +167,10 @@ export function crewPayTerms(crew: Pick<ShareCrew, 'pay' | 'labor'>): { terms: P
   return crew.pay ? { terms: { amount: crew.pay.agreed, perDay: false }, ack: crew.pay.ack } : null
 }
 
-export function crewPayAckPending(crew: Pick<ShareCrew, 'pay' | 'labor'>): boolean {
+export function crewPayAckPending(crew: Pick<ShareCrew, 'pay' | 'labor' | 'workOrders'>): boolean {
+  if (crew.workOrders?.length) {
+    return crewOrderWaiting(crew.workOrders)
+  }
   const current = crewPayTerms(crew)
   return current !== null && payAckState(current.terms, current.ack).kind !== 'agreed'
 }

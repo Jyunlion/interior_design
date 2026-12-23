@@ -243,7 +243,15 @@ func (tc *testClient) crewForms() []shareTextForm {
 	priced := tc.askPrices(caseID, "水電", []int64{contact.ID}, priceLine("插座", "個", 1000)).Quotes[0].ShareToken
 	price := unitPrices(true, 500)
 	price.Seen, price.ValidUntil, price.Remark = []string{client.shareView(priced).Fingerprint}, "2027-06-30", "不含開關面板"
+	ordered := func(trade string) (string, int64) {
+		id := tc.assign(caseID, store.CrewAssignmentInput{Trade: trade, CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06"})
+		return tc.assignmentLink(id), tc.saveWorkOrder(id, workOrder(30000), http.StatusOK).WorkOrders[0].ID
+	}
+	toConfirm, confirmedID := ordered("防水")
+	toQuestion, questionedID := ordered("泥作打底")
 	return []shareTextForm{
+		{route: "POST /api/share/{token}/work-orders/{id}/confirm", token: toConfirm, id: confirmedID, input: workOrderConfirmRequest{Name: "阿明"}},
+		{route: "POST /api/share/{token}/work-orders/{id}/object", token: toQuestion, id: questionedID, input: store.CrewWorkOrderObjectionInput{Name: "阿明", Reason: "少算一間"}},
 		{route: "POST /api/share/{token}/drawing-views", token: revisedToken, input: store.DrawingViewInput{Name: "阿明", DocumentID: revised.ID}},
 		{route: "POST /api/share/{token}/crew-price", token: priced, input: price},
 		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},

@@ -347,6 +347,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   materialOrders: materialOrdersAlert,
   crewClaims: crewClaimsAlert,
   crewPrices: countedAlert('crewPrices'),
+  workOrders: countedAlert('workOrders'),
   crewDone: countedAlert('crewDone'),
   unpaidLabor: unpaidLaborAlert,
   clientReplies: clientReplyAlerts,

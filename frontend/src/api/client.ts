@@ -106,6 +106,8 @@ import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
 import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
 import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
+import { crewWorkOrderInput, crewWorkOrderObjectionInput, crewWorkOrderSkipInput, workOrderConfirmInput } from './inputs.ts'
+import type { CrewWorkOrderDraft, CrewWorkOrderInput, CrewWorkOrderObjectionInput } from './types.ts'
 import type { AskCabinetsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
@@ -1087,6 +1089,15 @@ export const crewPricesApi = {
   use: (quoteId: number, revision: number, used: boolean) => request<CaseCrewPrices>('POST', `/crew-price-quotes/${quoteId}/use`, crewPriceUseInput({ revision, used })),
   renewLink: (quoteId: number) => request<CaseCrewPrices>('POST', `/crew-price-quotes/${quoteId}/link`),
   reply: (token: string, input: CrewPriceReplyInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-price`, crewPriceReplyInput(input)),
+}
+
+export const workOrdersApi = {
+  draft: (visitId: number) => request<CrewWorkOrderDraft>('GET', `/schedule/${visitId}/work-order-draft`),
+  save: (visitId: number, input: CrewWorkOrderInput) => request<CrewAssignment>('POST', `/schedule/${visitId}/work-orders`, crewWorkOrderInput(input)),
+  withdraw: (visitId: number, id: number) => request<CrewAssignment>('DELETE', `/schedule/${visitId}/work-orders/${id}`),
+  skip: (visitId: number, sourceKeys: string[]) => request<CrewAssignment>('POST', `/schedule/${visitId}/work-orders/skip`, crewWorkOrderSkipInput({ sourceKeys })),
+  confirm: (token: string, id: number, name: string) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/work-orders/${id}/confirm`, workOrderConfirmInput({ name })),
+  object: (token: string, id: number, input: CrewWorkOrderObjectionInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/work-orders/${id}/object`, crewWorkOrderObjectionInput(input)),
 }
 
 export function materialPhotoUrl(id: number): string {

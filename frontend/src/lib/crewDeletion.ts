@@ -1,13 +1,15 @@
 import type { CrewAssignment } from '../api/types.ts'
 import { unbrokenMoney } from './format.ts'
 
-type Reported = Pick<CrewAssignment, 'doneAt' | 'claimedPay' | 'laborDays' | 'photoIds' | 'photoItems'>
+type Reported = Pick<CrewAssignment, 'doneAt' | 'claimedPay' | 'laborDays' | 'photoIds' | 'photoItems' | 'workOrders'>
 
-export function crewDeleteConsequence({ doneAt, claimedPay, laborDays, photoIds, photoItems }: Reported): string {
+export function crewDeleteConsequence({ doneAt, claimedPay, laborDays, photoIds, photoItems, workOrders }: Reported): string {
+  const agreedOrders = (workOrders ?? []).some((order) => order.confirmedAt)
   const lost = [
     doneAt && '完工回報',
     laborDays?.length && `出工紀錄 ${laborDays.length} 天`,
     claimedPay && `請款 ${unbrokenMoney(claimedPay)}`,
+    agreedOrders && '確認過的發包單',
   ].filter(Boolean)
   const itemPhotos = (photoItems ?? []).some((item) => item.photoIds.length > 0)
   return [

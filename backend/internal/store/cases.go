@@ -134,6 +134,7 @@ type CaseSummary struct {
 	CrewPricesBack   int   `json:"crewPricesBack,omitempty"`
 	CrewPricesOpenIn int64 `json:"crewPricesOpenIn,omitempty"`
 
+	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned,omitempty"`
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes,omitempty"`
 	UnsentSharesBlocking int     `json:"unsentSharesBlocking,omitempty"`
 

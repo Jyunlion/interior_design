@@ -4,6 +4,7 @@ import { assignmentInsuranceWarning } from './crewInsurance.ts'
 import { startsSoon } from './crewReadiness.ts'
 import { crewPayExpense } from './expensePrefill.ts'
 import { owedPhotoItems } from './photoLists.ts'
+import { pendingWorkOrders } from './workOrders.ts'
 
 const alwaysOpenCrews = 3
 
@@ -19,7 +20,7 @@ function tellsNextTrade(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], t
 }
 
 function waitsForDesigner(crew: CaseCrewAssignment): boolean {
-  return Boolean(crew.reschedule || crew.doneChange) || crew.unfinished.length > 0
+  return Boolean(crew.reschedule || crew.doneChange) || pendingWorkOrders(crew.workOrders).some((order) => order.objectedAt) || crew.unfinished.length > 0
 }
 
 function settled(crew: CaseCrewAssignment): boolean {
