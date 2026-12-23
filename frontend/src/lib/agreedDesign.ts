@@ -1,0 +1,147 @@
+import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, FinalKind, OutletLine, ShareView } from '../api/types.ts'
+import { isRequested, sizeMissing } from './cabinets.ts'
+import { clientTodoActions } from './clientTodoActions.ts'
+import { clientTodoSubject, isExpired } from './clientTodoList.ts'
+import { formatDate } from './format.ts'
+import { heightUndecided, requestedKind } from './outlets.ts'
+
+type Progress = Pick<NonNullable<ShareView['progress']>, 'todos' | 'outlets' | 'cabinets'>
+
+export type OpenPart = { key: string; title: string; names: string; note: string; token?: string; onProgress?: boolean }
+
+export type SettledDesign = { agreed: AgreedDesign; open: OpenPart[] }
+
+type Placed<T> = { space: string; line: T }
+
+const undecidedKinds: ReadonlySet<ClientTodoKind> = new Set(['selections', 'proposal', 'quote', 'change_order', 'needs', 'outlets', 'cabinets', 'drawing', 'item_sizes'])
+
+const todoKindOf: Partial<Record<FinalKind, ClientTodoKind>> = { quote: 'quote', needs: 'needs', outlets: 'outlets', cabinets: 'cabinets', drawings: 'drawing' }
+
+function placed<T>(spaces: AgreedSpace[], lines: (space: AgreedSpace) => T[]): Placed<T>[] {
+  return spaces.flatMap((space) => lines(space).map((line) => ({ space: space.space, line })))
+}
+
+function beingRevised({ reopened, asked }: AgreedDocument): boolean {
+  return Boolean(reopened || asked)
+}
+
+function outletUnfinished(line: OutletLine): boolean {
+  return line.kind === requestedKind || heightUndecided(line)
+}
+
+function cabinetUnfinished(line: CabinetLine): boolean {
+  return isRequested(line) || sizeMissing(line)
+}
+
+function selectionSettled({ priceOpen, reopened }: AgreedSelection): boolean {
+  return !priceOpen && !reopened
+}
+
+function todoOf(document: AgreedDocument, todos: ClientTodo[]): ClientTodo | undefined {
+  const kind = todoKindOf[document.kind]
+  return todos.find((todo) => todo.kind === kind && (kind !== 'drawing' || todo.title.replace(/ 第 \d+ 版$/, '') === document.title))
+}
+
+function revisedPart(document: AgreedDocument, todo: ClientTodo | undefined): OpenPart {
+  const before = `上次確認的是${document.version ? `第 ${document.version} 版` : '舊的內容'}${document.at ? `（${formatDate(document.at)}）` : ''}`
+  return {
+    key: `${document.kind}-${document.title}`,
+    title: document.title,
+    names: document.asked ? '您已請設計師修改' : '有新的一版等您確認',
+    note: document.asked ? `改好會再請您確認。${before}。` : `${before}。`,
+    token: todo?.token,
+  }
+}
+
+function placeNames<T>(lines: Placed<T>[], name: (line: T) => string): string {
+  return lines.map(({ space, line }) => `${space} ${name(line)}`).join('、')
+}
+
+function pricePart(waiting: Placed<AgreedSelection>[], sent: boolean): OpenPart[] {
+  if (waiting.length === 0) {
+    return []
+  }
+  const note = sent ? '樣式選好了，價差寫在變更單裡，您簽了才算定案。' : '樣式選好了，價差還沒談定。設計師會傳變更單給您簽，現在不用做什麼。'
+  return [{ key: `price-${sent}`, title: `選材的價差 ${waiting.length} 件`, names: placeNames(waiting, ({ item, spec }) => `${item}（${spec}）`), note }]
+}
+
+function selectionsPart(reopened: Placed<AgreedSelection>[], todo: ClientTodo | undefined): OpenPart[] {
+  if (reopened.length === 0 && !todo) {
+    return []
+  }
+  const before = placeNames(reopened, ({ item, spec }) => `${item}（上次選${spec}）`)
+  const asked = (todo?.decisions ?? []).map(({ location, item }) => [location, item].filter(Boolean).join(' '))
+  const others = asked.filter((name) => !reopened.some(({ space, line }) => name === `${space} ${line.item}`))
+  return [
+    {
+      key: 'selections',
+      title: `選材 ${todo?.count ?? reopened.length} 項等您挑`,
+      names: [before, others.join('、')].filter(Boolean).join('、'),
+      note: '',
+      token: todo?.token,
+    },
+  ]
+}
+
+function unfinishedPart(key: 'outlets' | 'cabinets', title: string, names: string, count: number, progress: Progress): OpenPart[] {
+  return count === 0 ? [] : [{ key: `${key}-unfinished`, title, names, note: '等設計師補上，補好會再請您確認。', token: progress[key]?.token }]
+}
+
+function todoPart(todo: ClientTodo): OpenPart {
+  return {
+    key: `${todo.kind}-${todo.token ?? todo.id ?? todo.title}`,
+    title: clientTodoActions[todo.kind],
+    names: clientTodoSubject(todo),
+    note: isExpired(todo) ? '已經過了有效期限，請設計師更新後再簽。' : '',
+    token: todo.token,
+    onProgress: !todo.token,
+  }
+}
+
+function settledSpace(space: AgreedSpace, revised: ReadonlySet<FinalKind>): AgreedSpace {
+  return {
+    ...space,
+    selections: space.selections.filter(selectionSettled),
+    cabinets: revised.has('cabinets') ? [] : space.cabinets.filter((line) => !cabinetUnfinished(line)),
+    outlets: revised.has('outlets') ? [] : space.outlets.filter((line) => !outletUnfinished(line)),
+  }
+}
+
+export function settledDesign(found: AgreedDesign, progress: Progress): SettledDesign {
+  const revisedDocuments = found.documents.filter(beingRevised)
+  const revised = new Set(revisedDocuments.map(({ kind }) => kind))
+  const todos = progress.todos.filter(({ kind }) => undecidedKinds.has(kind))
+  const selections = todos.find(({ kind }) => kind === 'selections')
+  const revisions = revisedDocuments.map((document) => ({ document, todo: todoOf(document, todos) }))
+  const listed = new Set([selections, ...revisions.map(({ todo }) => todo)])
+  const priced = placed(found.spaces, (space) => space.selections.filter(({ priceOpen, reopened }) => priceOpen && !reopened))
+  const outlets = revised.has('outlets') ? [] : placed(found.spaces, (space) => space.outlets.filter(outletUnfinished))
+  const cabinets = revised.has('cabinets') ? [] : placed(found.spaces, (space) => space.cabinets.filter(cabinetUnfinished))
+  return {
+    agreed: {
+      spaces: found.spaces.map((space) => settledSpace(space, revised)).filter((space) => space.selections.length + space.cabinets.length + space.outlets.length > 0),
+      sizes: found.sizes,
+      documents: found.documents.filter((document) => !beingRevised(document)),
+    },
+    open: [
+      ...selectionsPart(placed(found.spaces, (space) => space.selections.filter(({ reopened }) => reopened)), selections),
+      ...revisions.map(({ document, todo }) => revisedPart(document, todo)),
+      ...pricePart(priced.filter(({ line }) => line.priceSent), true),
+      ...todos.filter((todo) => !listed.has(todo)).map(todoPart),
+      ...pricePart(priced.filter(({ line }) => !line.priceSent), false),
+      ...unfinishedPart('outlets', `開關插座 ${outlets.length} 處`, placeNames(outlets, (line) => (line.kind === requestedKind ? `${line.purpose}（設計師整理中）` : `${line.kind}${line.purpose && `・${line.purpose}`}（高度還沒定）`)), outlets.length, progress),
+      ...unfinishedPart('cabinets', `櫃體 ${cabinets.length} 座`, placeNames(cabinets, (line) => `${line.name}（${isRequested(line) ? '設計師整理中' : '尺寸還沒定'}）`), cabinets.length, progress),
+    ],
+  }
+}
+
+export function spaceSummary({ selections, cabinets, outlets }: AgreedSpace): string {
+  return [
+    { name: '選材', count: selections.length },
+    { name: '櫃體', count: cabinets.length },
+    { name: '開關插座', count: outlets.length },
+  ]
+    .filter(({ count }) => count > 0)
+    .map(({ name, count }) => `${name} ${count}`)
+    .join('・')
+}

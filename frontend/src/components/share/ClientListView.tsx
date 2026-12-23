@@ -26,6 +26,7 @@ export type ClientListDesk<L, A> = ListWording<L> & {
   noteExample: string
   total?: (lines: L[]) => string
   line: (line: L) => ReactNode
+  explained?: (lines: L[]) => ReactNode
   version: (lines: L[]) => ReactNode
   addLabel: string
   addMissing: string
@@ -231,6 +232,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       )}
       {lines.length === 0 && <p className="muted">目前沒有列出項目。</p>}
       {desk.total && lines.length > 0 && <p className="muted">{desk.total(lines)}</p>}
+      {desk.explained?.(lines)}
       {groupBySpace(lines).map((group) => (
         <section key={group.space} className="need-group" aria-label={group.space}>
           <h3>{group.space}</h3>

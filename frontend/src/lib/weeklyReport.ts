@@ -1,6 +1,7 @@
 import type { ClientTodo, CrewAssignment, ProgressStage, SiteLog } from '../api/types.ts'
 import { quantityText } from './clientItems.ts'
 import { clientGreeting } from './clientMessages.ts'
+import { inClientOrder } from './clientTodoList.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText } from './payments.ts'
 import { formatPlanDay } from './plannedDates.ts'
@@ -120,8 +121,8 @@ export function todoSection(todos: ClientTodo[]): string[] {
   return lines
 }
 
-function linkSection({ todos = [], progressUrl }: ReportExtras): string[] {
-  const section = todoSection(todos)
+function linkSection({ todos = [], progressUrl }: ReportExtras, today: string): string[] {
+  const section = todoSection(inClientOrder(todos, today))
   if (progressUrl) {
     section.push(`${todos.length > 0 ? '請點連結查看與確認' : '完整進度與照片'}：${progressUrl}`)
   }
@@ -148,6 +149,6 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   if (caseData.finishOn && !caseData.acceptedAt && today <= caseData.finishOn) {
     lines.push('', `預計 ${formatPlanDay(caseData.finishOn)} 完工。`)
   }
-  lines.push(...linkSection(extras), '', '有問題隨時跟我說，謝謝！')
+  lines.push(...linkSection(extras, today), '', '有問題隨時跟我說，謝謝！')
   return lines.join('\n')
 }

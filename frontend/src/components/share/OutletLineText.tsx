@@ -1,8 +1,8 @@
 import type { OutletInput } from '../../api/types.ts'
-import { heightText, requestedKind } from '../../lib/outlets.ts'
+import { heightText, heightUndecided, requestedKind } from '../../lib/outlets.ts'
 import '../../styles/outlets.css'
 
-function OutletLineText({ line }: { line: OutletInput }) {
+function OutletLineText({ line, settled = false }: { line: OutletInput; settled?: boolean }) {
   const requested = line.kind === requestedKind
   return (
     <>
@@ -11,7 +11,7 @@ function OutletLineText({ line }: { line: OutletInput }) {
           {requested ? line.purpose : line.kind}
           {!requested && ` ×${line.quantity}`}
         </span>
-        <span className="outlet-line__height">{requested ? '設計師整理中' : heightText(line.heightCm)}</span>
+        <span className="outlet-line__height">{requested ? '設計師整理中' : settled && line.heightCm === null && !heightUndecided(line) ? '' : heightText(line.heightCm)}</span>
       </p>
       {!requested && line.purpose && <p className="outlet-line__purpose">{line.purpose}</p>}
       {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}

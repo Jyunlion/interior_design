@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ShareInstallments, ShareMoneyLine } from '../api/types.ts'
-import { agreedBreakdowns, agreedShares, expectedLabel, nextToBill, roughTime, signedChangesText } from './moneyLineState.ts'
+import type { ShareMoneyLine } from '../api/types.ts'
+import { agreedBreakdowns, agreedShares, expectedLabel, nextToBill, quoteGapText, roughTime } from './moneyLineState.ts'
 
 describe('agreed installment shares', () => {
   it('keeps the agreed percentages when a change order is merged into a period', () => {
@@ -23,19 +23,18 @@ describe('agreed installment shares', () => {
   })
 })
 
-describe('installments that no longer add up to the quote', () => {
-  const plan = (amounts: number[], signedChanges?: number, planned = false) =>
-    ({ planned, paid: 0, thisTime: 0, after: 0, signedChanges, lines: amounts.map((amount) => ({ name: '期', amount, status: 'pending' })) }) as ShareInstallments
+describe('quoteGapText', () => {
+  const found = { version: 3, total: 2855000, text: '報價＋變更單＝合計', otherVersionText: '各期目前照第 3 版報價排' }
 
-  it('explains the difference by the signed change orders', () => {
-    expect(signedChangesText(plan([829500, 1229500, 796000], 90000), 2765000)).toBe('各期合計 NT$ 2,855,000＝這份報價 NT$ 2,765,000＋已簽的變更單 NT$ 90,000')
-    expect(signedChangesText(plan([829500, 1105500, 800000], -30000), 2765000)).toBe('各期合計 NT$ 2,735,000＝這份報價 NT$ 2,765,000－已簽的變更單減少 NT$ 30,000')
+  it('explains the difference beside its own version, and names the version beside another one', () => {
+    expect(quoteGapText(found, { version: 3, total: 2765000 })).toBe('報價＋變更單＝合計')
+    expect(quoteGapText(found, { version: 4, total: 2700000 })).toBe('各期目前照第 3 版報價排')
   })
 
-  it('says nothing when the sums match, before confirming, or when changes do not explain the difference', () => {
-    expect(signedChangesText(plan([2765000]), 2765000)).toBe('')
-    expect(signedChangesText(plan([2765000], 90000), 2765000)).toBe('')
-    expect(signedChangesText(plan([2855000], 90000, true), 2765000)).toBe('')
+  it('says nothing when the amounts agree or nothing is planned', () => {
+    expect(quoteGapText({ ...found, text: undefined }, { version: 3, total: 2855000 })).toBe('')
+    expect(quoteGapText(found, { version: 4, total: 2855000 })).toBe('')
+    expect(quoteGapText(undefined, { version: 3, total: 1 })).toBe('')
   })
 })
 

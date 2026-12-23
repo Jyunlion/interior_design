@@ -226,7 +226,7 @@ export type AgendaOwnLineInput = { title: string }
 
 export type AgendaLineInput = { key: string; title: string; outcome: AgendaOutcome; decision: string; dropped: boolean; move: '' | 'first' | 'last' }
 
-export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; reopened?: boolean }
+export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; priceSent?: boolean; reopened?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }
 
@@ -580,7 +580,10 @@ export type Payments = {
   splitBase?: MilestoneSplitBase
   extraRevision?: ExtraRevision
   outlook?: PaymentOutlook
+  reconciliation?: InstallmentReconciliation
 }
+
+export type InstallmentReconciliation = { version: number; total: number; text?: string; otherVersionText: string }
 
 export type PaymentOutlook = { hidden: boolean; estimates: Record<string, string> }
 
@@ -2673,7 +2676,7 @@ export type ShareInstallments = {
   thisTime: number
   after: number
   designCredit?: number
-  signedChanges?: number
+  quoteGap?: string
 }
 
 export type StarterCatalogResult = {

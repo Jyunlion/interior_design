@@ -122,8 +122,8 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         {hasAgreedDesign(progress) && (
           <Link className="group__link measure-link" to={agreedDesignPath(token)}>
             <span className="group__main">
-              <span className="group__title">您確認過的內容</span>
-              <span className="muted">依空間列出選材、櫃體和插座，可以列印</span>
+              <span className="group__title">定案內容</span>
+              <span className="muted">您確認過的選材、櫃體和插座，依空間排好，可以列印</span>
             </span>
             <span className="chevron" aria-hidden="true">
               ›

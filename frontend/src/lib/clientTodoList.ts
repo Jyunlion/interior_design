@@ -4,7 +4,7 @@ import { quantityText } from './clientItems.ts'
 import { clientTodoActions } from './clientTodoActions.ts'
 import { unbrokenMoney } from './format.ts'
 import { remainingAfterReports } from './payments.ts'
-import { addDays, formatDay } from './schedule.ts'
+import { addDays, compareDue, formatDay } from './schedule.ts'
 
 export type ClientTodoEntry = { key: string; date: string; alwaysShown?: boolean } & (
   | { type: 'todo'; todo: ClientTodo }
@@ -57,20 +57,39 @@ function appointmentEntry(appointment: ShareAppointment): ClientTodoEntry {
   return { type: 'appointment', key: `appointment-${appointment.id}`, date: appointment.startsOn, appointment }
 }
 
-function urgency(entry: ClientTodoEntry, today: string): number {
+const urgencies = ['on-site', 'soon', 'undated', 'later', 'optional'] as const
+
+function urgencyOf(entry: ClientTodoEntry, today: string): (typeof urgencies)[number] {
   if (entry.type === 'todo' && entry.todo.kind === 'feedback') {
-    return 3
+    return 'optional'
+  }
+  if (entry.type === 'appointment' && entry.date === today) {
+    return 'on-site'
   }
   if (!entry.date) {
-    return 1
+    return 'undated'
   }
-  return entry.date <= addDays(today, urgentDays) ? 0 : 2
+  return entry.date <= addDays(today, urgentDays) ? 'soon' : 'later'
+}
+
+function dueDay(entry: ClientTodoEntry, today: string): string {
+  const decidesToday = entry.type === 'todo' && entry.todo.decisions?.some(({ by }) => by === today)
+  return decidesToday ? today : entry.date
+}
+
+function compareEntries(a: ClientTodoEntry, b: ClientTodoEntry, today: string): number {
+  return urgencies.indexOf(urgencyOf(a, today)) - urgencies.indexOf(urgencyOf(b, today)) || compareDue(dueDay(a, today), dueDay(b, today), today)
+}
+
+export function inClientOrder<T extends ClientTodo>(todos: T[], today: string): T[] {
+  const ordered = todos.map((todo, index) => ({ todo, entry: todoEntry(todo, index) }))
+  return ordered.sort((a, b) => Number(waitsForDesigner(a.todo)) - Number(waitsForDesigner(b.todo)) || compareEntries(a.entry, b.entry, today)).map(({ todo }) => todo)
 }
 
 export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppointment[], changes: DesignDateChange[], today: string): ClientTodoEntry[] {
   const dates: ClientTodoEntry[] = changes.length > 0 ? [{ type: 'design_dates', key: 'design-dates', date: '', changes }] : []
   return [...dates, ...todos.filter((todo) => !waitsForDesigner(todo)).map(todoEntry), ...upcomingAppointments(appointments, today).filter(awaitsReply).map(appointmentEntry)].sort(
-    (a, b) => urgency(a, today) - urgency(b, today) || a.date.localeCompare(b.date),
+    (a, b) => compareEntries(a, b, today),
   )
 }
 
@@ -85,7 +104,7 @@ export function todosHeading(entries: ClientTodoEntry[], folded: Set<string>, to
   if (folded.size === 0) {
     return '待您處理'
   }
-  const restCanWait = entries.every((entry) => !folded.has(entry.key) || urgency(entry, today) > 0)
+  const restCanWait = entries.every((entry) => !folded.has(entry.key) || !['on-site', 'soon'].includes(urgencyOf(entry, today)))
   return `先處理這 ${entries.length - folded.size} 件${restCanWait ? '，其他不急' : ''}`
 }
 

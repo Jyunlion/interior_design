@@ -11,17 +11,16 @@ import { listPath } from '../../lib/clientList.ts'
 import { clientItemsAnchor } from '../../lib/clientItems.ts'
 import { itemSizesPath } from '../../lib/itemSizes.ts'
 import { handoverAnchor } from '../../lib/handover.ts'
-import { awaitsReply } from '../../lib/clientTodoList.ts'
+import { awaitsReply, inClientOrder, isExpired } from '../../lib/clientTodoList.ts'
 import { canExtendTodo, canRemindTodo, extendTodo, recordTodoReminder, todoExpiresIn, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
-import { billedKinds, clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
+import { clientTodoActions, clientTodoDetail, waitingText } from '../../lib/clientTodoText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import { foldRows } from '../../lib/foldRows.ts'
-import { compareRank, type Ranked } from '../../lib/taskRank.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { needsPath } from '../../lib/needs.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
-import { datedDecisions, decisionLine, dueDecisions, firstDecideDay, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
+import { datedDecisions, decisionLine, dueDecisions, undatedDecisionsText } from '../../lib/selectionDecisions.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { waitingHeadingNote } from '../../lib/unsentShares.ts'
@@ -94,8 +93,9 @@ function isBlockedQuote({ summary }: Case, todo: CaseClientTodo): boolean {
 
 const shownTodos = 3
 
-function rankOf(todo: CaseClientTodo): Ranked {
-  return { group: billedKinds.includes(todo.kind) ? undefined : 'remind', dueOn: todo.dueOn || firstDecideDay(todo.decisions), overdue: todo.overdue, waitingDays: todo.waitingDays }
+function waitingOrder(todos: CaseClientTodo[], today: string): CaseClientTodo[] {
+  const longestFirst = [...todos].sort((a, b) => b.waitingDays - a.waitingDays)
+  return inClientOrder(longestFirst, today).sort((a, b) => Number(isExpired(b)) - Number(isExpired(a)))
 }
 
 function todoKey(todo: CaseClientTodo): string {
@@ -219,7 +219,7 @@ function WaitingOnClient({ caseData, open = true, onAlerts }: Props) {
   }
   const waiting = sentTodos(todos).filter((todo) => !cannotSign(todo)).length
   const headingNote = waitingHeadingNote(todos)
-  const sorted = [...todos].sort((a, b) => compareRank(rankOf(a), rankOf(b), today))
+  const sorted = waitingOrder(todos, today)
   const { first, hidden } = foldRows(sorted, shownTodos)
   return (
     <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">

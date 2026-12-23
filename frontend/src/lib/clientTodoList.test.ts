@@ -36,6 +36,15 @@ describe('clientTodoEntries', () => {
     ])
   })
 
+  it('starts with the visit someone has to be there for today, then what is due today, before choices with older dates', () => {
+    const tiles = todo({ kind: 'selections', token: 's', decisions: [{ location: '主浴', item: '壁磚', by: '2026-12-10' }] })
+    const paidLate = todo({ kind: 'payment', token: 'late', dueOn: '2026-12-15', overdue: true })
+    const dueToday = todo({ kind: 'task', id: 9, dueOn: today })
+    const decideToday = todo({ kind: 'selections', token: 't', decisions: [{ location: '', item: '門把', by: '2026-12-01' }, { location: '', item: '地板', by: today }] })
+    const entries = clientTodoEntries([tiles, paidLate, dueToday, decideToday], [visit({ id: 1, startsOn: '2026-12-23' }), visit({ id: 2, startsOn: today })], [], today)
+    expect(entries.map((entry) => entry.key)).toEqual(['appointment-2', 'task-9', 'selections-t', 'selections-s', 'payment-late', 'appointment-1'])
+  })
+
   it('asks only about visits that are coming and still unanswered', () => {
     const reply = { status: 'ok' as const, by: '王太太', at: '', startsOn: '', startsAt: '', message: '' }
     const visits = [visit({ id: 1, startsOn: '2026-12-21' }), visit({ id: 2, reply }), visit({ id: 3, agreed: true }), visit({ id: 4 })]

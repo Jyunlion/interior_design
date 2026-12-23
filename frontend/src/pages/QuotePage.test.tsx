@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Quote } from '../api/types.ts'
+import type { InstallmentReconciliation, Quote } from '../api/types.ts'
 import { quoteBasis } from '../lib/localDrafts.ts'
 import QuotePage from './QuotePage.tsx'
 
@@ -589,7 +589,7 @@ describe('QuotePage payment milestones', () => {
     return { id, caseId: 7, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
   }
 
-  function stubPayments(initial: unknown[], splitTotal = 30000, current: Quote = quote, basis = 'quote') {
+  function stubPayments(initial: unknown[], splitTotal = 30000, current: Quote = quote, basis = 'quote', reconciliation?: InstallmentReconciliation) {
     const calls: { method: string; url: string; body?: unknown }[] = []
     let milestones = initial
     vi.stubGlobal(
@@ -602,9 +602,9 @@ describe('QuotePage payment milestones', () => {
         let result: unknown
         if (url.endsWith('/payments') && method === 'PUT') {
           milestones = (body as { milestones: { name: string; amount: number }[] }).milestones.map((m, i) => milestone(i + 1, m.name, m.amount))
-          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis } }
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis }, reconciliation }
         } else if (url.endsWith('/payments')) {
-          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis } }
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis }, reconciliation }
         } else if (url === '/api/quotes/4' && method === 'PUT') {
           result = { ...current, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
         } else if (url.endsWith('/send')) {
@@ -655,6 +655,13 @@ describe('QuotePage payment milestones', () => {
     const section = await screen.findByRole('region', { name: '付款分期' })
     fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '1000' } })
     expect(within(section).queryByText('儲存後更新')).toBeNull()
+  })
+
+  it('tells which version and which change orders the installments add up to', async () => {
+    const found = { version: quote.version - 1, total: 33000, text: '報價 NT$ 30,000 ＋ 已簽變更單 NT$ 3,000 ＝ 各期合計 NT$ 33,000', otherVersionText: '各期目前照上一版報價排' }
+    stubPayments([milestone(1, '簽約', 33000)], 33000, { ...quote, total: 30000 }, 'contract', found)
+    renderPage()
+    expect(await screen.findByText('各期目前照上一版報價排')).toBeInTheDocument()
   })
 
   it('refreshes the split after a new price is sent', async () => {

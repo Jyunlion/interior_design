@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { shareProgressDocumentUrl, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace } from '../../api/types.ts'
+import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
 import { formatDate } from '../../lib/format.ts'
+import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import OutletLineText from './OutletLineText.tsx'
+import { cabinetTexts } from '../../lib/plainTerms.ts'
+import PlainTerms from './PlainTerms.tsx'
+import ShareFold from './ShareFold.tsx'
 import '../../styles/final-design.css'
 
 function Lines<T>({ title, lines, children }: { title?: string; lines: T[]; children: (line: T) => ReactNode }) {
@@ -34,8 +41,6 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
       <span className="group__title">{selection.item}</span>
       <span>{selection.spec}</span>
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
-      {selection.priceOpen && <span className="text-warning">價差還沒簽認</span>}
-      {selection.reopened && <span className="text-warning">有新的選項等您挑，這是上次選的</span>}
       {selection.photoIds.length > 0 && (
         <div className="photo-grid">
           {selection.photoIds.map((id) => (
@@ -49,10 +54,9 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
   )
 }
 
-function SpaceSection({ token, space }: { token: string; space: AgreedSpace }) {
+function SpaceSection({ id, token, space, open }: { id: string; token: string; space: AgreedSpace; open: boolean }) {
   return (
-    <section className="agreed-space" aria-label={space.space}>
-      <h2>{space.space}</h2>
+    <ShareFold id={id} title={space.space} meta={spaceSummary(space)} className="agreed-space" defaultOpen={open}>
       <Lines title="選材" lines={space.selections}>
         {(selection) => <SelectionLine token={token} selection={selection} />}
       </Lines>
@@ -68,12 +72,12 @@ function SpaceSection({ token, space }: { token: string; space: AgreedSpace }) {
       <Lines title="開關插座" lines={space.outlets}>
         {(outlet) => (
           <>
-            <OutletLineText line={outlet} />
+            <OutletLineText line={outlet} settled />
             <ClientNote text={outlet.clientNote} />
           </>
         )}
       </Lines>
-    </section>
+    </ShareFold>
   )
 }
 
@@ -95,44 +99,108 @@ function DocumentLine({ token, document }: { token: string; document: AgreedDocu
       <span className="muted">
         {document.by} {formatDate(document.at)} {document.kind === 'drawings' || document.kind === 'change_orders' ? '簽名' : '確認'}
       </span>
-      {document.asked && <span className="text-warning">您已請設計師修改，這裡是上次確認的內容</span>}
-      {document.reopened && !document.asked && <span className="text-warning">有新的一版等您確認，這裡是上次確認的內容</span>}
     </>
   )
 }
 
-function AgreedDesign({ token, agreed }: { token: string; agreed: Agreed }) {
-  if (agreed.spaces.length + agreed.sizes.length + agreed.documents.length === 0) {
-    return <p className="empty">還沒有您確認過的內容。</p>
-  }
+function OpenPartBody({ part, linked }: { part: OpenPart; linked: boolean }) {
   return (
     <>
-      <p className="hint">這裡只列您確認過的內容，金額以報價單和變更單為準。</p>
-      {agreed.spaces.map((space) => (
-        <SpaceSection key={space.space} token={token} space={space} />
-      ))}
-      {agreed.sizes.length > 0 && (
-        <section className="agreed-space">
-          <h2>家電與家具尺寸</h2>
-          <Lines lines={agreed.sizes}>
-            {(item) => (
-              <>
-                <span className="group__title">
-                  {item.name}
-                  {item.quantity > 1 && ` ×${item.quantity}`}
-                </span>
-                <span>{item.size}</span>
-              </>
-            )}
-          </Lines>
-        </section>
+      <span className="group__main">
+        <span className="group__title">{part.title}</span>
+        {part.names && <span>{part.names}</span>}
+        {part.note && <span className="muted">{part.note}</span>}
+      </span>
+      {linked && (
+        <span className="chevron no-print" aria-hidden="true">
+          ›
+        </span>
       )}
-      {agreed.documents.length > 0 && (
-        <section className="agreed-space">
-          <h2>確認過的文件</h2>
-          <Lines lines={agreed.documents}>
-            {(document) => <DocumentLine token={token} document={document} />}
-          </Lines>
+    </>
+  )
+}
+
+function OpenPartRow({ token, part }: { token: string; part: OpenPart }) {
+  if (part.token) {
+    return (
+      <DocumentLink className="group__link" token={part.token}>
+        <OpenPartBody part={part} linked />
+      </DocumentLink>
+    )
+  }
+  if (part.onProgress) {
+    return (
+      <Link className="group__link" to={`/s/${token}`}>
+        <OpenPartBody part={part} linked />
+      </Link>
+    )
+  }
+  return (
+    <div className="group__link">
+      <OpenPartBody part={part} linked={false} />
+    </div>
+  )
+}
+
+const shownOpenParts = 3
+
+function OpenParts({ token, open }: { token: string; open: OpenPart[] }) {
+  if (open.length === 0) {
+    return null
+  }
+  return (
+    <ShareFold id="agreed-open-title" title="還沒定案的" meta={`${open.length} 件`} className="agreed-open" defaultOpen={open.length <= shownOpenParts}>
+      <p className="hint">這幾件還會變，定了才會移到「已經定案的」。</p>
+      <ul className="group">
+        {open.map((part) => (
+          <li key={part.key}>
+            <OpenPartRow token={token} part={part} />
+          </li>
+        ))}
+      </ul>
+    </ShareFold>
+  )
+}
+
+function AgreedDesign({ token, agreed: found, progress }: { token: string; agreed: Agreed; progress: Parameters<typeof settledDesign>[1] }) {
+  const { agreed, open } = settledDesign(found, progress)
+  const { spaces, sizes, documents } = agreed
+  useSectionHash(true)
+  const cabinets = spaces.flatMap((space) => space.cabinets)
+  const materials = spaces.flatMap((space) => space.selections.flatMap(({ item, spec, note = '' }) => [item, spec, note]))
+  return (
+    <>
+      <OpenParts token={token} open={open} />
+      {spaces.length + sizes.length + documents.length === 0 ? (
+        <p className="empty">還沒有定案的內容。</p>
+      ) : (
+        <section className="agreed-settled" aria-labelledby="agreed-settled-title">
+          <h2 id="agreed-settled-title">已經定案的</h2>
+          <p className="hint">這裡都是您確認過的，點一個空間看內容；金額以報價單和變更單為準。</p>
+          <PlainTerms texts={[...cabinets.flatMap(cabinetTexts), ...materials]} />
+          {spaces.map((space, index) => (
+            <SpaceSection key={space.space} id={`agreed-space-${index}`} token={token} space={space} open={spaces.length === 1} />
+          ))}
+          {sizes.length > 0 && (
+            <ShareFold id="agreed-sizes" title="家電與家具尺寸" meta={`${sizes.length} 件`} className="agreed-space">
+              <Lines lines={sizes}>
+                {(item) => (
+                  <>
+                    <span className="group__title">
+                      {item.name}
+                      {item.quantity > 1 && ` ×${item.quantity}`}
+                    </span>
+                    <span>{item.size}</span>
+                  </>
+                )}
+              </Lines>
+            </ShareFold>
+          )}
+          {documents.length > 0 && (
+            <ShareFold id="agreed-documents" title="確認過的文件" meta={`${documents.length} 份`} className="agreed-space">
+              <Lines lines={documents}>{(document) => <DocumentLine token={token} document={document} />}</Lines>
+            </ShareFold>
+          )}
         </section>
       )}
     </>

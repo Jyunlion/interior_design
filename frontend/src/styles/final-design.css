@@ -67,20 +67,23 @@
   gap: 8px;
 }
 
-.agreed-space {
+.agreed-settled {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 8px;
 }
 
-.agreed-space h2,
+.agreed-settled > h2,
 .agreed-space h3 {
   margin: 0;
 }
 
-.agreed-space h2 {
-  font-size: 1.125rem;
+.agreed-settled > h2 {
+  font-size: 1.25rem;
+}
+
+.agreed-open {
+  border-left: 4px solid var(--tape);
 }
 
 .agreed-space h3 {
