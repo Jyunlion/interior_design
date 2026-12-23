@@ -19,29 +19,45 @@ for (const viewport of [
     await apiCall(page, 'POST', `/cases/${caseId}/needs`, { needs: [{ space: '主臥', text: '更衣室', priority: 'must', sourceKey: '' }] })
     await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '主浴', item: '壁磚', spec: '灰色 60×60', note: '', trade: '泥作', photoIds: [], priceDelta: 0 })
     const lines = page.getByRole('list', { name: '這次要談的' })
+    const pickRow = (title: string) => page.getByRole('button', { name: new RegExp(`^${title}`) })
+    const picked = () => page.waitForResponse((response) => response.url().endsWith('/meeting-agenda/picks') && response.ok())
+    const views = page.getByRole('group', { name: '會前與開會時' })
     const saved = () => page.waitForResponse((response) => response.request().method() === 'PUT' && response.url().endsWith('/meeting-agenda/lines') && response.ok())
 
-    await test.step('tomorrow’s appointment on the home page opens the list, sorted by the first trade', async () => {
+    await test.step('tomorrow’s appointment on the home page opens the topics with nothing picked for her', async () => {
       await openHome(page)
       await page.getByRole('link', { name: `準備這次要談的：${caseName}` }).click()
       await expect(page.getByRole('heading', { name: '這次要談的', level: 1 })).toBeVisible()
-      await expect(lines.getByRole('listitem')).toHaveCount(4)
-      await expect(lines.getByRole('listitem').nth(1)).toContainText('開關插座表')
+      await expect(pickRow('開關插座表')).toHaveAttribute('aria-pressed', 'false')
+      await expect(views.getByRole('button', { name: '開會時記（0）' })).toBeVisible()
+      await expect(page.getByRole('button', { name: '先傳給業主' })).toBeDisabled()
+      await expect(page.getByRole('button', { name: '整理成會議紀錄' })).toBeInViewport({ ratio: 1 })
       await expect(page.getByText('明天')).toContainText('14:00・選材')
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     })
 
-    await test.step('she adds her own line, moves it first and leaves one out', async () => {
+    await test.step('she picks a group and two topics, adds her own line and moves it first', async () => {
       await page.getByRole('textbox', { name: '自己加一件' }).fill('追加預算怎麼談')
       await page.getByRole('button', { name: '加入', exact: true }).click()
-      await expect(lines.getByRole('listitem')).toHaveCount(5)
-      await lines.getByRole('button', { name: /追加預算怎麼談/ }).click()
+      await expect(pickRow('追加預算怎麼談')).toHaveAttribute('aria-pressed', 'true')
+      const group = picked()
+      await page.getByRole('button', { name: '整組加入：清單與尺寸' }).click()
+      await group
+      const left = picked()
+      await pickRow('需求清單').click()
+      await left
+      const tile = picked()
+      await pickRow('主浴 壁磚').click()
+      await tile
+      const need = picked()
+      await pickRow('主臥 更衣室').click()
+      await need
+      await accessibilityChecker(page).check('這次要談的（挑）')
+      await views.getByRole('button', { name: '開會時記（4）' }).click()
+      await expect(lines.getByRole('listitem')).toHaveCount(4)
+      await page.getByRole('button', { name: '調整：追加預算怎麼談' }).click()
       await page.getByRole('button', { name: '先談', exact: true }).click()
       await expect(lines.getByRole('listitem').first()).toContainText('追加預算怎麼談')
-      await lines.getByRole('button', { name: /^需求清單/ }).click()
-      await page.getByRole('button', { name: '這次不談' }).click()
-      await expect(page.getByText('這次不談 1 件')).toBeVisible()
-      await accessibilityChecker(page).check('這次要談的')
     })
 
     await test.step('the LINE text leaves out what only she wrote', async () => {
@@ -50,18 +66,19 @@ for (const viewport of [
       const text = async () => decodeURIComponent((await line.getAttribute('href')) ?? '')
       expect(await text()).toContain('1. 開關插座表')
       expect(await text()).not.toContain('追加預算')
+      expect(await text()).not.toContain('需求清單')
       await page.getByRole('button', { name: '主臥 更衣室', exact: true }).click()
       await expect.poll(text).toContain('主臥 更衣室')
       await page.getByRole('button', { name: '關閉' }).click()
     })
 
-    await test.step('at the meeting she types a decision, ticks one and puts one off', async () => {
-      await lines.getByRole('checkbox', { name: '談過了：開關插座表' }).check()
+    await test.step('at the meeting she types a decision and puts one off', async () => {
       const typed = saved()
-      await page.getByRole('textbox', { name: '決定了什麼' }).fill('主浴多一個單插')
+      const outlets = lines.getByRole('listitem').filter({ hasText: '開關插座表' })
+      await outlets.getByRole('textbox', { name: '決定了什麼' }).fill('主浴多一個單插')
       await typed
-      await lines.getByRole('button', { name: /^主浴 壁磚/ }).click()
-      await page.getByRole('button', { name: '下次再談' }).click()
+      await expect(outlets.getByRole('button', { name: '談過了' })).toHaveAttribute('aria-pressed', 'true')
+      await lines.getByRole('group', { name: '主浴 壁磚' }).getByRole('button', { name: '下次再談' }).click()
       await page.getByRole('textbox', { name: '下次談之前要做什麼' }).fill('林太太帶樣品回去看')
       await accessibilityChecker(page).check('這次要談的（記決定）')
       await expect(page.getByRole('button', { name: '整理成會議紀錄' })).toBeInViewport({ ratio: 1 })
@@ -69,19 +86,38 @@ for (const viewport of [
     })
 
     await test.step('the minutes are a draft to edit and send, and what is left comes back', async () => {
-      const note = page.getByRole('listitem').filter({ hasText: '下次再談' })
+      const note = page.getByRole('listitem').filter({ hasText: '- 主浴 壁磚：' })
       await expect(note).toContainText('1. 開關插座表：主浴多一個單插')
       await expect(note).toContainText('- 主浴 壁磚：林太太帶樣品回去看')
-      await expect(note).toBeInViewport()
+      await expect(note).not.toContainText('主臥 更衣室')
+      await expect(note.getByText('會議討論', { exact: true })).toBeInViewport({ ratio: 1 })
+      await expect
+        .poll(async () => {
+          const [title, tabs] = await Promise.all([note.getByText('會議討論', { exact: true }).boundingBox(), page.getByRole('tablist').boundingBox()])
+          return title && tabs ? title.y - (tabs.y + tabs.height) : -1
+        })
+        .toBeGreaterThanOrEqual(0)
       await note.getByRole('button', { name: '傳給業主確認' }).click()
       await expect(note.getByRole('link', { name: '傳到 LINE' })).toBeVisible()
       await page.getByRole('link', { name: '準備這次要談的' }).click()
-      await expect(lines.getByRole('button', { name: /^主浴 壁磚/ })).toContainText('上次說下次再談：林太太帶樣品回去看')
-      await expect(page.getByRole('region', { name: '上次談過，還沒定案' })).toContainText('開關插座表')
+      await expect(pickRow('主浴 壁磚')).toContainText('上次說下次再談：林太太帶樣品回去看')
+      await expect(pickRow('主浴 壁磚')).toHaveAttribute('aria-pressed', 'true')
+      const talked = page.getByRole('region', { name: '上次談過，還沒定案' }).getByRole('button', { name: /^開關插座表/ })
+      await expect(talked).toHaveAttribute('aria-pressed', 'false')
+      const again = picked()
+      await talked.click()
+      await again
+      await views.getByRole('button', { name: /^開會時記/ }).click()
       await page.getByRole('link', { name: '去開關插座表' }).click()
       await expect(page.getByRole('heading', { name: '開關插座表', level: 1 })).toBeVisible()
       await page.getByRole('link', { name: '返回' }).click()
       await expect(page.getByRole('heading', { name: '這次要談的', level: 1 })).toBeVisible()
+    })
+    await test.step('searching for 會議 finds the minutes', async () => {
+      await page.goto(`/search?q=${encodeURIComponent(`${caseName} 會議`)}`)
+      await page.getByRole('region', { name: '會議紀錄' }).getByRole('link').click()
+      await expect(page.getByRole('tab', { name: '變更會議' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByText('1. 開關插座表：主浴多一個單插')).toBeVisible()
     })
     expect(failures).toEqual([])
   })

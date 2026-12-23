@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { AgendaLine } from '../api/types.ts'
 import { listBackPath } from './listEntry.ts'
-import { agendaBackPath, agendaMessage, lineDetail, lineScreen, meetsSoon, withTyped } from './meetingAgenda.ts'
+import { agendaBackPath, agendaGroups, agendaMessage, firstAgendaView, lineDetail, lineScreen, meetsSoon, withTyped } from './meetingAgenda.ts'
 
 const today = '2026-12-23'
-const line = (change: Partial<AgendaLine>): AgendaLine => ({ key: 'k', kind: 'own', title: '沙發', crew: null, forClient: false, outcome: '', decision: '', ...change })
+const line = (change: Partial<AgendaLine>): AgendaLine => ({ key: 'k', kind: 'own', title: '沙發', crew: null, forClient: false, outcome: '', decision: '', picked: false, ...change })
 
 describe('meeting agenda', () => {
   it('says why a line is open and which crew needs it', () => {
@@ -35,6 +35,34 @@ describe('meeting agenda', () => {
     expect(withTyped(line({}), '換').outcome).toBe('talked')
     expect(withTyped(line({}), ' ').outcome).toBe('')
     expect(withTyped(line({ outcome: 'later' }), '再量').outcome).toBe('later')
+  })
+
+  it('puts like with like, the client’s own questions first and her own lines last', () => {
+    const lines = [
+      line({ key: 'own' }),
+      line({ key: 'tile', kind: 'selections', gap: { kind: 'selections' } }),
+      line({ key: 'price', kind: 'selections', gap: { kind: 'selection_price' } }),
+      line({ key: 'quote', kind: 'quote' }),
+      line({ key: 'price2', kind: 'selections', gap: { kind: 'selection_price' } }),
+      line({ key: 'later', kind: 'selections', gap: { kind: 'selections' }, deferred: true }),
+      line({ key: 'talked', kind: 'outlets', talked: true }),
+      line({ key: 'asked', kind: 'request' }),
+    ]
+    expect(agendaGroups(lines).map(({ key, lines: grouped }) => [key, grouped.map((each) => each.key).join(' ')])).toEqual([
+      ['asked', 'asked'],
+      ['unfinished', 'later'],
+      ['selections', 'tile'],
+      ['prices', 'price price2'],
+      ['documents', 'quote'],
+      ['talked', 'talked'],
+      ['own', 'own'],
+    ])
+  })
+
+  it('opens on the notes once something was discussed', () => {
+    expect(firstAgendaView([line({ picked: true })])).toBe('pick')
+    expect(firstAgendaView([line({ picked: false, outcome: 'talked' })])).toBe('pick')
+    expect(firstAgendaView([line({ picked: true, outcome: 'later' })])).toBe('record')
   })
 
   it('offers to prepare only for today and tomorrow', () => {

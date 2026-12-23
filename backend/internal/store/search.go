@@ -20,6 +20,7 @@ const (
 	SearchTodo          SearchKind = "todo"
 	SearchProposal      SearchKind = "proposal"
 	SearchMeeting       SearchKind = "meeting"
+	SearchAgenda        SearchKind = "agenda"
 	SearchClientRequest SearchKind = "client_request"
 	SearchPunch         SearchKind = "punch"
 	SearchRepair        SearchKind = "repair"
@@ -94,6 +95,8 @@ type searchSource struct {
 
 const digitsOf = `regexp_replace(%s, '[^0-9]', '', 'g')`
 
+const meetingSearchWords = `'開會 會議 會前'`
+
 const caseSearchText = `concat_ws(E'\n', c.name, c.client_name, c.address, c.client_phone, regexp_replace(c.client_phone, '[^0-9]', '', 'g'))`
 
 const crewNamesByPayee = `(SELECT n.payee, string_agg(concat_ws(E'\n', k.name, k.aliases), E'\n') AS names
@@ -146,7 +149,11 @@ var searchSources = []searchSource{
 	},
 	{
 		kind: SearchMeeting, from: `meeting_notes m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.title`, cased: true,
-		body: `concat_ws(E'\n', m.body, m.attendees)`, sortAt: `m.held_on || m.created_at`,
+		body: `concat_ws(E'\n', m.body, m.attendees)`, extra: meetingSearchWords, sortAt: `m.held_on || m.created_at`,
+	},
+	{
+		kind: SearchAgenda, from: `(SELECT * FROM cases WHERE archived_at IS NULL) c`, id: `c.id`, title: `'開會前準備：這次要談的'`, cased: true,
+		body: `''`, extra: meetingSearchWords, sortAt: `c.updated_at`,
 	},
 	{
 		kind: SearchDesignAgreement, id: `a.id`, title: `'設計委託單 第 ' || a.version || ' 版'`, cased: true,
@@ -211,6 +218,7 @@ var searchSources = []searchSource{
 	{
 		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,
 		body:   `concat_ws(E'\n', a.place, a.note, a.reply_message)`,
+		extra:  meetingSearchWords,
 		sortAt: `a.starts_on || 'T' || a.starts_at`, status: `a.reply_status`,
 	},
 	{
