@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import PaymentView from './PaymentView.tsx'
@@ -196,6 +196,7 @@ describe('PaymentView', () => {
       fireEvent.change(screen.getByLabelText('拍照或選截圖'), { target: { files: [screenshot] } })
       expect(await screen.findByAltText('轉帳截圖')).toHaveAttribute('src', expect.stringContaining('/api/share/pay/photos/7'))
       expect(screen.queryByLabelText('拍照或選截圖')).toBeNull()
+      await waitFor(() => expect(screen.getByRole('button', { name: '送出匯款回報' })).toBeEnabled())
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
     })

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Listed = { cabinets: { id: number; name: string }[]; shareToken: string }
 
@@ -119,7 +119,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
   await test.step('the maker sees what changed once, and the draft quote is updated on request', async () => {
     await page.reload()
     await page.getByRole('button', { name: '告訴師傅改了' }).click()
-    expect(decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')).toContain('櫃體：「玄關：鞋櫃」尺寸')
+    await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '櫃體：「玄關：鞋櫃」尺寸')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
     await expect(update).toContainText('改成「寬 150 × 深 40 cm × 高到頂」')

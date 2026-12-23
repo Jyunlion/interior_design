@@ -93,7 +93,9 @@ describe('NextTradeNotify', () => {
     fireEvent.click(screen.getByRole('button', { name: '仍要通知' }))
     expect(await lineText()).toContain('先別蓋上去')
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ token: 'tiler' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
-    fireEvent(document, new Event('visibilitychange'))
-    await waitFor(async () => expect(await lineText()).toContain('可以照 12/23 進場'))
+    await waitFor(async () => {
+      fireEvent(document, new Event('visibilitychange'))
+      expect(await lineText()).toContain('可以照 12/23 進場')
+    })
   })
 })

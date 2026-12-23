@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, openInLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, openInLine, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number }[] }
 
@@ -35,7 +35,7 @@ async function expectOnlySend(page: Page, name: string) {
   await expect(page.getByRole('link', { name })).toBeInViewport()
   await expect(page.locator('a.button--line:visible')).toHaveCount(1)
   await expect(page.locator('a.button--line')).toHaveAccessibleName(name)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoSidewaysScroll(page)
 }
 
 async function expectStoppedAt(page: Page, title: string) {

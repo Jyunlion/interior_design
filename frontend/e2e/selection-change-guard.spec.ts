@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, openFold, uniqueSuffix } from './journey.ts'
 
 type Created = { id: number }
 
@@ -17,7 +17,7 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.setViewportSize({ width: 360, height: 640 })
   const item = (name: string) => clientPage.getByRole('group', { name })
-  const fitsScreen = async () => expect(await clientPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  const fitsScreen = () => expectNoSidewaysScroll(clientPage)
 
   await test.step('the item the designer just edited stays, the other one goes through', async () => {
     await clientPage.goto(`/s/${token}`)

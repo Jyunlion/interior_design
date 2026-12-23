@@ -238,7 +238,7 @@ describe('ChangeOrderPage new order draft', () => {
       </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '刪除這張草稿' }))
-    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定刪除' }))
     await new Promise((resolve) => setTimeout(resolve, 600))
     expect(asked).toEqual([])
     finishDelete()
@@ -578,7 +578,7 @@ describe('ChangeOrderPage new order draft', () => {
     const card = await screen.findByRole('region', { name: '業主連結' })
     await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
     expect(screen.getByText('同意後這筆追加會併入工程款第 2 期（木作進場）請款')).toBeInTheDocument()
-    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
+    const lineLinks = await screen.findAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
     const withdraw = screen.getByRole('button', { name: '收回來改' })
     expect(withdraw.closest('.action-bar')).toBeNull()
@@ -720,8 +720,8 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
 
     await act(async () => answerOrder?.())
+    expect(await screen.findByLabelText('標題')).toHaveValue('更換給水管')
     expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('標題')).toHaveValue('更換給水管')
     expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
   })
 })

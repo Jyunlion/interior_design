@@ -90,6 +90,7 @@ function PhotoUploader({
   const lifetime = useRef(new AbortController())
   const wakers = useRef(new Map<number, () => void>())
   const keptIds = useRef(new Map<number, Promise<number | null>>())
+  const savedHere = useRef<Promise<number | null>[]>([])
   const previews = useRef(new Map<number, string>())
 
   useEffect(() => {
@@ -116,9 +117,11 @@ function PhotoUploader({
       return
     }
     let active = true
-    void loadPendingPhotos(persistKey).then((photos) => {
-      if (active && photos.length > 0) {
-        restore(photos)
+    void loadPendingPhotos(persistKey).then(async (photos) => {
+      const own = new Set(await Promise.all(savedHere.current))
+      const earlier = photos.filter(({ id }) => !own.has(id))
+      if (active && earlier.length > 0) {
+        restore(earlier)
       }
     })
     return () => {
@@ -229,6 +232,9 @@ function PhotoUploader({
       chosen.map(async (original) => {
         const file = await shrinkPhoto(original)
         const kept = persistKey ? savePendingPhoto(persistKey, original.name, file) : null
+        if (kept) {
+          savedHere.current.push(kept)
+        }
         return { item: track(original.name, file, kept), kept }
       }),
     )

@@ -213,7 +213,7 @@ describe('ReceivablesPage', () => {
     const section = await screen.findByRole('region', { name: '可以請款' })
     expect(within(section).queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
     fireEvent.click(within(section).getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
-    fireEvent.click(within(section).getByRole('button', { name: '確定請款 2 期' }))
+    fireEvent.click(await within(section).findByRole('button', { name: '確定請款 2 期' }))
     expect(await within(section).findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
     expect(requests).toEqual(['/api/payments/11/request', '/api/payments/13/request'])
     expect(within(section).getAllByText('已請款')).toHaveLength(2)

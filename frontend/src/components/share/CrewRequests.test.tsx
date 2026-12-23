@@ -96,6 +96,6 @@ describe('CrewRequests', () => {
 
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
     expect(bodies[0]).toEqual({ name: '阿明', item: '材料不夠：4 分 PVC 管', quantity: '20 支', neededOn: addDays(todayInTaipei(), 1), photoIds: [] })
-    expect(screen.getByRole('button', { name: '回報缺料或要準備的東西' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '回報缺料或要準備的東西' })).toBeInTheDocument()
   })
 })

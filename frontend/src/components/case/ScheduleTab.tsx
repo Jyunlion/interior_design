@@ -126,8 +126,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       .catch(() => setPastCrews([]))
     api
       .listCrewNameDismissals()
-      .then(setDismissed)
-      .catch(() => setDismissed([]))
+      .then((names) => setDismissed((current) => [...new Set([...names, ...current])]))
+      .catch(() => undefined)
   }, [caseData.id])
 
   useEffect(load, [load])

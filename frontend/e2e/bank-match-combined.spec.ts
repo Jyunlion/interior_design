@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, linkText, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; shareToken: string }[] }
 type Requested = { shareToken: string }
@@ -106,8 +106,9 @@ test('two billable installments are requested together with one confirm and one 
   await confirmCard.getByRole('button', { name: '確定請款 2 期' }).click()
 
   await expect(page.getByText('已請款 2 期，共 NT$ 40,000，傳一則給業主')).toBeVisible()
-  const text = new URL((await page.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href')) ?? '', page.url()).searchParams.get('text') ?? ''
-  expect(text).toContain(`「${caseName}」以下 2 期一起請款，共 NT$ 40,000：`)
+  const message = page.getByRole('link', { name: '傳到 LINE：2 期請款' })
+  await expectLinkText(message, `「${caseName}」以下 2 期一起請款，共 NT$ 40,000：`)
+  const text = await linkText(message)
   expect(text).toContain('簽約')
   expect(text).toContain('開工')
   expect(text.match(/\/s\/[\w-]+/g)).toHaveLength(2)

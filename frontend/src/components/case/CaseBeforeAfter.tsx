@@ -249,7 +249,7 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
   async function run(action: () => Promise<unknown>) {
     try {
       await action()
-      setEditing(null)
+      setEditing((current) => (current === editing ? null : current))
       setError('')
       load()
     } catch (failure) {

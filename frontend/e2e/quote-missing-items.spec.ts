@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, uniqueSuffix } from './journey.ts'
 
 test('a draft quote points out work it implies but leaves out, and never guesses the quantity', async ({ page }) => {
   const failures = failedApiCalls(page)
@@ -19,7 +19,7 @@ test('a draft quote points out work it implies but leaves out, and never guesses
     await expect(row('有拆除，沒有清運')).toBeInViewport()
     await expect(row('浴室有貼磚，沒有防水')).toBeVisible()
     await expect(mention).toHaveCount(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await expectNoSidewaysScroll(page)
   })
 
   await test.step('what this case does not need is remembered and can come back', async () => {

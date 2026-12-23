@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
   name: 'pipe.png',
@@ -71,8 +71,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await ask.getByRole('button', { name: '先不確認' }).click()
     await page.getByRole('button', { name: '通知下一個工種：泥作' }).click()
     await ask.getByRole('button', { name: '仍要通知' }).click()
-    const line = await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')
-    expect(decodeURIComponent(line ?? '')).toContain('先別蓋上去，等我通知。防水還沒拍照：管線根部與地排、門檻收邊')
+    await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '先別蓋上去，等我通知。防水還沒拍照：管線根部與地排、門檻收邊')
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${tiler.id}/link`)
     await tilerPage.goto(`/s/${token}`)
     await expect(holdForTiler.getByText('防水還沒拍照：管線根部與地排、門檻收邊')).toBeVisible()
@@ -80,13 +79,12 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
 
   await test.step('the notice left open follows the photo list without a reload', async () => {
     const notice = page.getByRole('link', { name: '傳到 LINE' })
-    const text = async () => decodeURIComponent((await notice.getAttribute('href')) ?? '')
     const mark = async (action: string) => page.getByRole('button', { name: `${action}：門檻收邊` }).click()
     await page.getByText(/封起來前要拍 1\/3/).click()
     await mark('不用拍')
-    await expect.poll(text).toContain('防水還沒拍照：管線根部與地排\n')
+    await expectLinkText(notice, '防水還沒拍照：管線根部與地排\n')
     await mark('改回要拍')
-    await expect.poll(text).toContain('防水還沒拍照：管線根部與地排、門檻收邊')
+    await expectLinkText(notice, '防水還沒拍照：管線根部與地排、門檻收邊')
   })
 
   await test.step('the tiler entry check warns until the designer adds a photo and waives the rest', async () => {
