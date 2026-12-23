@@ -90,10 +90,10 @@ for (const viewport of [
       await expect(note).toContainText('1. 開關插座表：主浴多一個單插')
       await expect(note).toContainText('- 主浴 壁磚：林太太帶樣品回去看')
       await expect(note).not.toContainText('主臥 更衣室')
-      await expect(note.getByText('選材', { exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(note.getByText('會議討論', { exact: true })).toBeInViewport({ ratio: 1 })
       await expect
         .poll(async () => {
-          const [title, tabs] = await Promise.all([note.getByText('選材', { exact: true }).boundingBox(), page.getByRole('tablist').boundingBox()])
+          const [title, tabs] = await Promise.all([note.getByText('會議討論', { exact: true }).boundingBox(), page.getByRole('tablist').boundingBox()])
           return title && tabs ? title.y - (tabs.y + tabs.height) : -1
         })
         .toBeGreaterThanOrEqual(0)
