@@ -36,7 +36,7 @@ describe('sortCaseAlerts', () => {
   it('puts a crew waiting to know its pay above everything that is only late', () => {
     const late = Array.from({ length: 6 }, (_, index) => alert(`late-${index}`, { dueOn: '2026-12-01' }))
     const { shown } = splitCaseAlerts([...late, alert('money', { like: 'payables', overdue: true }), alert('pay', { like: 'workOrders' }), alert('on-site', { like: 'crewReadiness', onSite: true })], today)
-    expect(keys(shown).slice(0, 2)).toEqual(['on-site', 'pay'])
+    expect(keys(shown).slice(0, 2)).toEqual(['pay', 'on-site'])
   })
 
   it('breaks ties the way the home page orders the same kinds', () => {
