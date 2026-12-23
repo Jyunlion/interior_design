@@ -35,7 +35,15 @@ func (a *api) exportQuoteXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	totals, _, _, err := a.store.PaymentTotals(ctx, quote.CaseID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	document := quoteDocument(quote.ForClient(), c, studio, payments)
+	if len(payments) > 0 {
+		document.InstallmentsNote = installmentsBesideQuote(quote, payments, totals)
+	}
 	writeXLSX(w, document, fmt.Sprintf("報價單-%s-v%d.xlsx", fileNamePart(c.Name), quote.Version), fmt.Sprintf("quote-%d-v%d.xlsx", quote.ID, quote.Version))
 }
 
@@ -151,11 +159,9 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 		quotexlsx.Field{Label: "報價日期", Value: taipeiDay(issued)},
 		quotexlsx.Field{Label: "有效期限", Value: quote.ValidUntil},
 	)
-	var installments []quotexlsx.Installment
-	for _, payment := range payments {
-		if payment.WithdrawnAt == nil {
-			installments = append(installments, quotexlsx.Installment{Name: payment.Name, Amount: payment.Amount})
-		}
+	installments := make([]quotexlsx.Installment, len(payments))
+	for i, payment := range payments {
+		installments[i] = quotexlsx.Installment{Name: payment.Name, Amount: payment.Amount}
 	}
 	return quotexlsx.Document{
 		Title:        "報價單",

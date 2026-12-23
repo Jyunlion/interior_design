@@ -156,6 +156,18 @@ describe('weeklyReport with client items', () => {
     )
   })
 
+  it('keeps the order of the progress link: today first, then what is late, then the rest', () => {
+    const report = weeklyReport({ name: '王宅', clientName: '' }, [], [], today, {
+      todos: [
+        todo('meeting', '廚房討論'),
+        todo('payment', '第 1 期', { amount: 100, dueOn: '2026-12-01', overdue: true, transferReported: true, reportedAmount: 100 }),
+        todo('payment', '第 2 期', { amount: 300, dueOn: '2026-12-05', overdue: true }),
+        todo('task', '開門給水電師傅', { dueOn: today }),
+      ],
+    })
+    expect(report.split('\n').filter((line) => /期|師傅|討論/.test(line)).map((line) => line.slice(1, 5))).toEqual(['開門給水', '第 2 ', '會議紀錄', '第 1 '])
+  })
+
   it('still shares the progress link when nothing is waiting on the client', () => {
     const report = weeklyReport({ name: '王宅', clientName: '' }, [], [], today, { todos: [], progressUrl: 'https://example.com/s/abc' })
     expect(report).toContain('\n\n完整進度與照片：https://example.com/s/abc\n\n有問題')

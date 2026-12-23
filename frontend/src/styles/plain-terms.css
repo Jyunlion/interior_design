@@ -1,0 +1,14 @@
+.plain-terms dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.plain-terms dt {
+  font-weight: 700;
+}
+
+.plain-terms dd {
+  margin: 0;
+}

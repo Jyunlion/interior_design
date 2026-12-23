@@ -61,6 +61,8 @@ type Document struct {
 	Terms        string
 	TermsHeading string
 	Installments []Installment
+
+	InstallmentsNote string
 }
 
 type sheetColumn struct {
@@ -526,7 +528,10 @@ func (b *builder) installments(d Document) error {
 			return err
 		}
 	}
-	return nil
+	if d.InstallmentsNote == "" {
+		return nil
+	}
+	return b.merged(firstColumn, b.last, b.next(), d.InstallmentsNote, b.style.wrap)
 }
 
 func (b *builder) signature(Document) error {

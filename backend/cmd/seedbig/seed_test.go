@@ -151,7 +151,7 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 	dataStore := seededStore(t)
 	signedSomewhere := false
 	for _, caseID := range seededCaseIDs(t, dataStore) {
-		base, err := dataStore.MilestoneSplitBase(ctx, caseID)
+		planned, err := dataStore.PlannedQuote(ctx, caseID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 		for _, payment := range payments {
 			total += payment.Amount
 		}
-		if total != base.Total {
+		if base := planned.SplitBase(); total != base.Total {
 			t.Fatalf("case %d: milestones total %d, contract %d", caseID, total, base.Total)
 		}
 		orders, err := dataStore.ListChangeOrders(ctx, caseID)

@@ -1,6 +1,6 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { agreedBreakdown, agreedLine, agreedShares, estimateNote, expectedLabel, hasEstimate, installmentSummary, lineState, signedChangesText } from '../../lib/moneyLineState.ts'
+import { agreedBreakdown, agreedLine, agreedShares, estimateNote, expectedLabel, hasEstimate, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
 import Money from '../Money.tsx'
 
 function plannedTiming(line: ShareMoneyLine, today: string): string {
@@ -25,12 +25,11 @@ function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: b
   )
 }
 
-type InstallmentScheduleProps = { plan: ShareInstallments; quoteTotal?: number; showSummary?: boolean; title?: string; today?: string }
+type InstallmentScheduleProps = { plan: ShareInstallments; showSummary?: boolean; title?: string; today?: string }
 
-function InstallmentSchedule({ plan, quoteTotal, showSummary = true, title = '付款分期', today = todayInTaipei() }: InstallmentScheduleProps) {
+function InstallmentSchedule({ plan, showSummary = true, title = '付款分期', today = todayInTaipei() }: InstallmentScheduleProps) {
   const agreed = plan.lines.map(agreedLine)
   const shares = agreedShares(agreed)
-  const changes = quoteTotal === undefined ? '' : signedChangesText(plan, quoteTotal)
   return (
     <section className="card stack installments" aria-labelledby="installments-title">
       <h2 id="installments-title">{title}</h2>
@@ -41,7 +40,7 @@ function InstallmentSchedule({ plan, quoteTotal, showSummary = true, title = '�
         </>
       )}
       {showSummary && <p className="installments__summary">{wholeAmounts(installmentSummary(plan))}</p>}
-      {changes && <p className="hint">{wholeAmounts(changes)}</p>}
+      {plan.quoteGap && <p className="hint">{wholeAmounts(plan.quoteGap)}</p>}
       {hasEstimate(plan.lines) && <p className="hint">{estimateNote}</p>}
       <ol className="group">
         {plan.lines.map((line, index) => {

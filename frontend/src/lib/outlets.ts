@@ -33,6 +33,10 @@ export function usualHeight(kind: string): number | null {
   return outletKinds.find((known) => known.kind === kind)?.heightCm ?? null
 }
 
+export function heightUndecided({ kind, heightCm }: Pick<OutletInput, 'kind' | 'heightCm'>): boolean {
+  return heightCm === null && outletKinds.find((known) => known.kind === kind)?.heightCm !== null
+}
+
 export function heightText(heightCm: number | null): string {
   return heightCm === null ? '高度未定' : `離地 ${heightCm} cm`
 }

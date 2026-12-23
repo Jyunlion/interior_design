@@ -202,7 +202,7 @@ func TestConfirmedQuoteTellsHowMuchSignedChangesAddToItsInstalments(t *testing.T
 	draft := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 2765000))
 	tc.setMilestones(caseID, 1000000, 1000000, 765000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", draft.ID), nil, http.StatusOK, &draft)
-	if plan, _ := tc.shareInstallmentsOf(draft.ShareToken); plan.SignedChanges != 0 {
+	if plan, _ := tc.shareInstallmentsOf(draft.ShareToken); plan.QuoteGap != "" {
 		t.Fatalf("before signing = %+v", plan)
 	}
 	tc.anonymous().do(http.MethodPost, "/api/share/"+draft.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
@@ -214,7 +214,42 @@ func TestConfirmedQuoteTellsHowMuchSignedChangesAddToItsInstalments(t *testing.T
 	for _, line := range plan.Lines {
 		total += line.Amount
 	}
-	if total != 2855000 || plan.SignedChanges != 90000 {
-		t.Fatalf("instalments %d, signed changes %d, want 2855000 and 90000", total, plan.SignedChanges)
+	gap := "報價 NT$ 2,765,000 ＋ 已簽變更單 NT$ 90,000 ＝ 各期合計 NT$ 2,855,000"
+	if total != 2855000 || plan.QuoteGap != gap {
+		t.Fatalf("instalments %d, gap %q", total, plan.QuoteGap)
+	}
+	firstToken := draft.ShareToken
+
+	revision := tc.sentRevision(caseID, 2700000)
+	revised := "報價 NT$ 2,700,000 ＋ 已簽變更單 NT$ 90,000 ＝ 各期合計 NT$ 2,790,000"
+	if plan, _ := tc.shareInstallmentsOf(revision.ShareToken); !plan.Planned || plan.QuoteGap != revised {
+		t.Fatalf("a new version waiting for the client = %+v", plan)
+	}
+	if found := tc.paymentsOf(caseID).Reconciliation; found == nil || found.Version != 1 || found.Total != 2855000 || found.Text != gap {
+		t.Fatalf("the designer sees %+v", found)
+	}
+	file, _, _ := tc.downloadXLSX(fmt.Sprintf("/api/quotes/%d/quote.xlsx", revision.ID))
+	if rowLabelled(sheetRows(t, file), revised) == nil {
+		t.Fatalf("the Excel file does not explain the gap: %q", sheetRows(t, file))
+	}
+	tc.anonymous().do(http.MethodPost, "/api/share/"+revision.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	if plan, _ := tc.shareInstallmentsOf(firstToken); plan.QuoteGap != "各期目前照第 2 版報價排："+revised {
+		t.Fatalf("the replaced version says %q", plan.QuoteGap)
+	}
+}
+
+func TestQuoteExcelListsAnInstalmentWhoseRequestWasTakenBack(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(210000)
+	milestones := tc.setMilestones(caseID, 63000, 147000)
+	tc.requestMilestone(milestones[0])
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/withdraw", milestones[0].ID), nil, http.StatusOK, nil)
+	var quotes []store.Quote
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusOK, &quotes)
+	file, _, _ := tc.downloadXLSX(fmt.Sprintf("/api/quotes/%d/quote.xlsx", quotes[0].ID))
+	if got := rowAmount(rowLabelled(sheetRows(t, file), "第 1 期　第 1 期")); got != "63000" {
+		t.Fatalf("first instalment = %q in %q", got, sheetRows(t, file))
 	}
 }

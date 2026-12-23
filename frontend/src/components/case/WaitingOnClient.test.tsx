@@ -141,6 +141,15 @@ describe('WaitingOnClient', () => {
     expect(within(section).getByText('7')).toBeTruthy()
   })
 
+  it('keeps the order the client sees, except that an expired quote only the designer can extend comes first', async () => {
+    const today = todayInTaipei()
+    const task = (targetId: number, title: string, dueOn: string): CaseClientTodo => ({ kind: 'task', title, dueOn, overdue: dueOn < today, targetId, waitingDays: 1 })
+    stubTodos([task(1, '逾期的事', addDays(today, -5)), task(2, '今天的事', today), { kind: 'quote', title: '過期報價', dueOn: addDays(today, -2), overdue: true, token: 'q', targetId: 3, waitingDays: 1 }])
+    renderCard()
+    await screen.findByText('今天的事')
+    expect(screen.getAllByText(/^(逾期的事|今天的事|過期報價)$/).map((node) => node.textContent)).toEqual(['過期報價', '今天的事', '逾期的事'])
+  })
+
   it('says until when a quote is valid and that an expired one cannot be signed', async () => {
     stubTodos([
       { kind: 'quote', title: '報價單 第 1 版', amount: 500000, dueOn: '2026-12-31', overdue: true, token: 'q', targetId: 11, since: '2026-12-01T02:00:00Z', waitingDays: 40 },

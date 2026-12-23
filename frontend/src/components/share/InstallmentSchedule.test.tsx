@@ -85,4 +85,13 @@ describe('InstallmentSchedule', () => {
     expect(second).toHaveTextContent('40%')
     expect(screen.queryByText('39%')).not.toBeInTheDocument()
   })
+
+  it('explains in one line why the periods add up to more than the quote, also before it is signed', () => {
+    const gap = '報價 NT$ 2,765,000 ＋ 已簽變更單 NT$ 90,000 ＝ 各期合計 NT$ 2,855,000'
+    const { unmount } = render(<InstallmentSchedule plan={{ ...planned, quoteGap: gap }} />)
+    expect(screen.getByText(gap)).toBeInTheDocument()
+    unmount()
+    render(<InstallmentSchedule plan={planned} />)
+    expect(screen.queryByText(/各期合計/)).toBeNull()
+  })
 })

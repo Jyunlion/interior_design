@@ -91,7 +91,8 @@ test('the final design overview empties as the client confirms, and the client k
   await test.step('the client reads the room, keeps large text and prints it', async () => {
     await clientPage.setViewportSize({ width: 360, height: 640 })
     await clientPage.goto(`/s/${progressToken}`)
-    await clientPage.getByRole('link', { name: /您確認過的內容/ }).click()
+    await clientPage.getByRole('link', { name: /^定案內容/ }).click()
+    await expect(clientPage.getByRole('region', { name: '已經定案的' })).not.toContainText('還沒')
     const bathroom = clientPage.getByRole('region', { name: '主浴' })
     await expect(bathroom).toContainText('壁磚')
     await expect(bathroom).toContainText('免治馬桶與電動牙刷充電')
