@@ -1515,3 +1515,4 @@ UPDATE change_orders o SET from_selections = TRUE
 WHERE NOT o.from_selections AND o.status = 'draft'
   AND (EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id)
     OR EXISTS (SELECT 1 FROM selection_take_backs t WHERE t.change_order_id = o.id));
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS unneeded_quote_items TEXT NOT NULL DEFAULT '[]';

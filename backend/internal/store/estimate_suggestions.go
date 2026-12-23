@@ -69,6 +69,12 @@ func (s *Store) SuggestEstimate(ctx context.Context, caseID int64, input Estimat
 	return suggestEstimate(ctx, s.db, caseID, basis.basis())
 }
 
+const (
+	caseHouseType  = `COALESCE(NULLIF(e.house_type, ''), i.house_type, '')`
+	caseHouseJoins = `LEFT JOIN LATERAL (SELECT area_milli, house_type FROM case_estimates WHERE case_id = c.id ORDER BY version DESC LIMIT 1) e ON true
+		 LEFT JOIN LATERAL (SELECT house_type FROM client_intakes WHERE case_id = c.id LIMIT 1) i ON true`
+)
+
 type datedQuote struct {
 	domain.PastQuote
 	confirmedOn string
@@ -121,11 +127,10 @@ func pastQuotes(ctx context.Context, q queryer, exceptCaseID int64) ([]datedQuot
 	quotes := []datedQuote{}
 	positions := map[int64]int{}
 	err := eachRow(ctx, q, "past quotes",
-		`SELECT q.id, q.discount, COALESCE(q.confirmed_at, ''), c.area_ping, COALESCE(e.area_milli, 0), COALESCE(NULLIF(e.house_type, ''), i.house_type, '')
+		`SELECT q.id, q.discount, COALESCE(q.confirmed_at, ''), c.area_ping, COALESCE(e.area_milli, 0), `+caseHouseType+`
 		 FROM (`+latestConfirmed+`) q
 		 JOIN cases c ON c.id = q.case_id
-		 LEFT JOIN LATERAL (SELECT area_milli, house_type FROM case_estimates WHERE case_id = c.id ORDER BY version DESC LIMIT 1) e ON true
-		 LEFT JOIN LATERAL (SELECT house_type FROM client_intakes WHERE case_id = c.id LIMIT 1) i ON true
+		 `+caseHouseJoins+`
 		 ORDER BY q.confirmed_at DESC, q.id DESC`, []any{exceptCaseID},
 		func(row rowScanner) error {
 			var id, estimateArea int64
