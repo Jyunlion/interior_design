@@ -33,6 +33,29 @@ function CurrentPath() {
 describe('SearchPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('searches once and never pulls the reader back after a result is opened', async () => {
+    const requests: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      requests.push(String(input))
+      return Promise.resolve(jsonResponse(found))
+    }))
+    render(
+      <MemoryRouter initialEntries={['/search?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4']}>
+        <CurrentPath />
+        <Routes>
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const logs = await screen.findByRole('region', { name: '施工日誌' })
+    await new Promise((resolve) => window.setTimeout(resolve, 400))
+    expect(requests).toHaveLength(1)
+    fireEvent.click(within(logs).getByRole('link'))
+    await new Promise((resolve) => window.setTimeout(resolve, 400))
+    expect(screen.getByTestId('path')).toHaveTextContent('/cases/2/site-logs/5/edit')
+  })
+
   it('debounces typing, groups results, highlights terms and links to each record', async () => {
     const requests: string[] = []
     vi.stubGlobal(
