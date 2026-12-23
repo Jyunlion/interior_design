@@ -175,19 +175,20 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean; changedAfterDone?: boolean; late?: boolean }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean; changedAfterDone?: boolean; late?: boolean; going?: boolean }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged, changedAfterDone, late }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged, changedAfterDone, late, going }: LayoutOptions): CrewBlock[] {
   const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
   const moreDays: CrewBlock[] = late ? ['reschedule'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
+  const answered: CrewBlock[] = focus === 'pay' && going ? ['go'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
   const changes: CrewBlock[] = contentChanged ? ['contentUpdate'] : []
   if (changedAfterDone) {
     return ['contentUpdate', ...focusBlocks[focus], ...claims, ...money]
   }
-  return [...focusBlocks[focus], ...changes, ...claims, ...working, ...moreDays, ...planning, ...money]
+  return [...focusBlocks[focus], ...answered, ...changes, ...claims, ...working, ...moreDays, ...planning, ...money]
 }
 
 export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {

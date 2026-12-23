@@ -1,4 +1,4 @@
-import type { CrewMessageItem, CrewWorkItem } from '../api/types.ts'
+import type { CrewMessageItem, CrewWorkItem, CrewWorkPay } from '../api/types.ts'
 import { formatQuantity } from './format.ts'
 
 type Identity = (item: CrewWorkItem) => string
@@ -54,11 +54,22 @@ export function crewWorkProgress(items: CrewWorkItem[], unfinishedKeys: string[]
 
 export const maxMessageWorkItems = 8
 
+function messageItems(items: CrewMessageItem[]): string {
+  const names = items.slice(0, maxMessageWorkItems).map((item) => `${item.quantityMilli < 0 ? '減作 ' : ''}${item.name} ${formatQuantity(Math.abs(item.quantityMilli))}${item.unit}`)
+  return `${names.join('、')}${items.length > maxMessageWorkItems ? ` 等 ${items.length} 項` : ''}`
+}
+
 export function crewWorkLine(items: CrewMessageItem[]): string {
-  if (items.length === 0) {
-    return ''
-  }
-  const names = items.slice(0, maxMessageWorkItems).map((item) => `${item.name} ${formatQuantity(item.quantityMilli)}${item.unit}`)
-  const rest = items.length > maxMessageWorkItems ? ` 等 ${items.length} 項` : ''
-  return `施工項目：${names.join('、')}${rest}`
+  return [
+    { label: '施工項目', listed: items.filter(({ extraPay }) => !extraPay) },
+    { label: '不在發包單裡，工錢另議', listed: items.filter(({ extraPay }) => extraPay === 'open') },
+    { label: extraPayText('none'), listed: items.filter(({ extraPay }) => extraPay === 'none') },
+  ]
+    .filter(({ listed }) => listed.length > 0)
+    .map(({ label, listed }) => `${label}：${messageItems(listed)}`)
+    .join('\n')
+}
+
+export function extraPayText(extraPay: CrewWorkPay): string {
+  return extraPay === 'open' ? '工錢另議' : '不另計工錢'
 }

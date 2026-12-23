@@ -235,7 +235,11 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   const signer = useContext(SignerNameContext)
   const [nameKnown] = useState(signer.initial !== '')
   const today = todayInTaipei()
-  const focus = crewFocus(crew, today)
+  const [answeredOrders, setAnsweredOrders] = useState<number[]>([])
+  const currentFocus = crewFocus(crew, today)
+  const answeredPay = answeredOrders.length > 0
+  const focus = answeredPay && currentFocus === 'go' ? 'pay' : currentFocus
+  const going = currentFocus === 'go'
   const result = useRevealWhenReported(crew)
   const started = hasStarted(crew, today)
   const tomorrow = daysBetween(today, crew.startsOn) === 1
@@ -260,8 +264,8 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
     contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
-    pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={focus === 'pay'} /> : <CrewPayAck {...page} main={focus === 'pay'} />,
-    go: focus === 'go' && <EntryAhead crew={crew} address={address} />,
+    pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={focus === 'pay'} answered={answeredOrders} onAnswered={(id) => setAnsweredOrders((before) => [...before, id])} /> : <CrewPayAck {...page} main={focus === 'pay'} />,
+    go: going && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={focus === 'labor'} />,
     laborToday: !done && <LaborToday labor={crew.labor} today={today} />,
     finish: !done && (
@@ -308,8 +312,8 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   }
   return (
     <section className="stack crew-share" ref={result} tabIndex={-1}>
-      <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).map((block) => (
+      <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today) }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

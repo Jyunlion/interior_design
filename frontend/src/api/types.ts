@@ -1122,9 +1122,12 @@ export type CrewWorkItem = {
   changeOrderTitle: string
   changeOrderReason: string
   approvedOn: string
+  extraPay?: CrewWorkPay
 }
 
-export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli'>
+export type CrewWorkPay = 'open' | 'none'
+
+export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli' | 'extraPay'>
 
 export type CrewNeighbor = {
   trade: string
@@ -3827,7 +3830,10 @@ export type CrewWorkOrder = WorkOrderTerms & {
   objection: string
   objectedBy: string
   objectedAt: string | null
+  asked?: AnsweredObjection & { before: WorkOrderTerms }
 }
+
+export type AnsweredObjection = { objection: string; objectedBy: string; objectedAt: string }
 
 export type CrewWorkOrderInput = WorkOrderTerms & { extra: boolean; basedOn: number }
 
@@ -3851,4 +3857,5 @@ export type ShareWorkOrder = ShareWorkOrderTerms & {
   objectedBy: string
   objectedAt: string | null
   before?: ShareWorkOrderTerms
+  asked?: AnsweredObjection & { before: ShareWorkOrderTerms }
 }

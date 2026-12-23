@@ -8,9 +8,17 @@ import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
 import type { ListCrews } from './useListCrews.ts'
 
-function ListCrewNews({ caseId, redo, crews, finished, news, busy, error, tell }: ListCrews & { caseId: number; redo: string }) {
+function ListCrewNews({ caseId, redo, crews, finished, news, busy, error, tell, held = false }: ListCrews & { caseId: number; redo: string; held?: boolean }) {
   if (crews.length + finished.length === 0) {
     return null
+  }
+  if (held) {
+    const waiting = [...crews, ...finished]
+    return (
+      <p className="muted">
+        {waiting.map(crewLabel).join('、')}還沒看過修改。等業主確認這一版，再一起告訴{waiting.length > 1 ? '他們' : '他'}。
+      </p>
+    )
   }
   return (
     <div className="crew-news">

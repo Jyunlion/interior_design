@@ -62,6 +62,15 @@ describe('crewWorkLine', () => {
     expect(crewWorkLine([])).toBe('')
   })
 
+  it('keeps work that is not in the work order apart from the rest', () => {
+    const own: CrewMessageItem = { name: '插座', unit: '個', quantityMilli: 4000 }
+    const extra: CrewMessageItem = { ...own, quantityMilli: 2000, extraPay: 'open' }
+    const less: CrewMessageItem = { name: '出線口', unit: '處', quantityMilli: -1000, extraPay: 'open' }
+    const free: CrewMessageItem = { name: '面板', unit: '個', quantityMilli: 1000, extraPay: 'none' }
+    expect(crewWorkLine([own, extra, less, free]).split('\n')).toEqual(['施工項目：插座 4個', '不在發包單裡，工錢另議：插座 2個、減作 出線口 1處', '不另計工錢：面板 1個'])
+    expect(crewWorkLine([extra])).toBe('不在發包單裡，工錢另議：插座 2個')
+  })
+
   it('caps long lists at eight items', () => {
     const many = Array.from({ length: 11 }, (_, index) => workItem({ key: `quote:${index}`, name: `項目${index + 1}`, unit: '式' }))
     expect(crewWorkLine(many)).toBe('施工項目：項目1 1式、項目2 1式、項目3 1式、項目4 1式、項目5 1式、項目6 1式、項目7 1式、項目8 1式 等 11 項')

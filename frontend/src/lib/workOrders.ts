@@ -59,12 +59,15 @@ export function paymentText({ payment, paymentNote }: { payment: WorkOrderPaymen
 
 export type OrderStatus = { text: string; tone: 'confirmed' | 'overdue' | 'muted' }
 
-export function orderStatus(order: Pick<CrewWorkOrder, 'confirmedAt' | 'confirmedBy' | 'objectedAt' | 'version'>): OrderStatus {
+export function orderStatus(order: Pick<CrewWorkOrder, 'confirmedAt' | 'confirmedBy' | 'objectedAt' | 'version' | 'asked'>): OrderStatus {
   if (order.confirmedAt) {
     return { text: `✓ ${order.confirmedBy} ${shortDay(order.confirmedAt)} 確認`, tone: 'confirmed' }
   }
   if (order.objectedAt) {
     return { text: '師傅說內容不對', tone: 'overdue' }
+  }
+  if (order.asked) {
+    return { text: '照師傅說的改了，等他確認', tone: 'muted' }
   }
   return { text: order.version > 1 ? '改過，等師傅再確認' : '師傅還沒確認', tone: 'muted' }
 }
@@ -282,7 +285,7 @@ export function workOrderChanges(before: ShareWorkOrderTerms, after: ShareWorkOr
 }
 
 function orderAmountText(order: CrewWorkOrder): string {
-  return `${designerOrderTitle(order)} ${formatMoney(order.total)}（${materialsText(order.withMaterials)}）`
+  return `${order.asked ? '改過的' : ''}${designerOrderTitle(order)} ${formatMoney(order.total)}（${materialsText(order.withMaterials)}）`
 }
 
 const confirmLabel = '發包單我確認'

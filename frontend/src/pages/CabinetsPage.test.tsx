@@ -1,13 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cabinet } from '../api/types.ts'
 import CabinetsPage from './CabinetsPage.tsx'
 
 const shoes: Cabinet = { id: 1, space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 40, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '', clientNote: '', addedByClient: false, needsReview: false, createdAt: '' }
+const carpenter = { id: 3, trade: '木作', crewName: '阿木', startsOn: '2026-12-28', endsOn: '2026-12-30', contentChange: { cabinets: { before: [], after: [{ ...shoes, kind: '木作' }] } } }
 const list = { cabinets: [shoes], awaiting: true, confirmations: [], shareToken: '', sentAt: null, rooms: [] }
 
-function showPage(shown: object = list, clientItems: object[] = []) {
+function showPage(shown: object = list, clientItems: object[] = [], schedule: object[] = []) {
   const sent: { url: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -16,7 +17,7 @@ function showPage(shown: object = list, clientItems: object[] = []) {
       if (init?.method === 'POST' || init?.method === 'PUT') {
         sent.push({ url, body: JSON.parse(String(init.body)) })
       }
-      const body = url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : url.endsWith('/schedule') ? schedule : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -67,6 +68,18 @@ describe('CabinetsPage', () => {
     expect(within(notice).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['玄關：鞋櫃：太寬，門會打到', '想加「全室：行李櫃」'])
     expect(screen.queryByText('業主已確認')).toBeNull()
     expect(screen.getByRole('button', { name: '再傳給業主確認' })).toBeInTheDocument()
+  })
+
+  it('offers to tell the makers only once the client has confirmed', async () => {
+    const confirmed = { version: 1, lines: [shoes], confirmedAt: '2026-12-21T03:00:00Z', confirmedBy: '王太太' }
+    const crews = [carpenter, { ...carpenter, id: 4, trade: '廚具', crewName: '阿廚' }]
+    const told = { name: /告訴/ }
+    showPage({ ...list, shareToken: 'tok', sentAt: '2026-12-21T01:00:00Z', confirmations: [confirmed] }, [], crews)
+    expect(await screen.findByText('木作 阿木、廚具 阿廚還沒看過修改。等業主確認這一版，再一起告訴他們。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', told)).toBeNull()
+    cleanup()
+    showPage({ ...list, awaiting: false, shareToken: 'tok', sentAt: '2026-12-21T01:00:00Z', confirmations: [confirmed] }, [], crews)
+    expect(await screen.findAllByRole('button', told)).toHaveLength(2)
   })
 
   it('asks about millimetres before adding, fixes them in one tap and lets an odd size through', async () => {

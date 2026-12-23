@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage, workOrdersApi } from '../../api/client.ts'
 import type { CrewAssignment, CrewWorkOrder, CrewWorkOrderInput, WorkOrderLine } from '../../api/types.ts'
 import { formatShortDateTime, unbrokenMoney } from '../../lib/format.ts'
-import { revealWhenSettled } from '../../lib/reveal.ts'
+import { revealMessage, revealWhenSettled } from '../../lib/reveal.ts'
 import { baseOrderConfirmed, currentWorkOrders, designerOrderTitle, draftForm, editForm, extraForm, extrasHint, materialsText, orderStatus, type WorkOrderForm as Form } from '../../lib/workOrders.ts'
 import ErrorText from '../ErrorText.tsx'
 import WorkOrderContent from '../WorkOrderContent.tsx'
@@ -10,7 +10,7 @@ import WorkOrderForm from './WorkOrderForm.tsx'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
-type Props = { assignment: CrewAssignment; who: string; run: Run; startsOpen: boolean; offered: boolean; onSaved: () => void }
+type Props = { assignment: CrewAssignment; who: string; run: Run; startsOpen: boolean; offered: boolean; asking: boolean; onSaved: (saved: CrewAssignment) => void; onSend: () => void }
 
 type Editing = { form: Form; source: string; remark: string; confirmed: boolean }
 
@@ -88,7 +88,7 @@ function OrderFold({ order, earlier, assignment, who, busy, onEdit, onWithdraw }
   )
 }
 
-function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: Props) {
+function CrewWorkOrders({ assignment, who, run, startsOpen, offered, asking, onSaved, onSend }: Props) {
   const orders = currentWorkOrders(assignment.workOrders)
   const extras = assignment.workOrderExtras ?? []
   const base = orders.find((order) => order.series === 0)
@@ -97,6 +97,8 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const box = useRef<HTMLElement>(null)
+  const question = useRef<HTMLDivElement>(null)
+  const mustDecide = asking && extras.length > 0
   const { id, dayRate } = assignment
   const mayStart = orders.length === 0 && !dayRate
   const autoStart = useRef(startsOpen && mayStart)
@@ -126,6 +128,12 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: 
     }
   }, [start])
 
+  useEffect(() => {
+    if (mustDecide) {
+      revealMessage(question.current)
+    }
+  }, [mustDecide])
+
   function edit(order: CrewWorkOrder, added: WorkOrderLine[] = []) {
     open({ form: editForm(order, added), source: added.length > 0 ? '變更單的項目已經加在最下面，請填單價或改總價。' : '', remark: '', confirmed: order.confirmedAt !== null })
   }
@@ -142,21 +150,30 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: 
   }
 
   async function save(input: CrewWorkOrderInput): Promise<string> {
+    let saved: CrewAssignment
     try {
-      await workOrdersApi.save(id, input)
+      saved = await workOrdersApi.save(id, input)
     } catch (failure) {
       return errorMessage(failure)
     }
     await run(() => Promise.resolve())
     setEditing(null)
-    onSaved()
+    onSaved(saved)
     return ''
   }
 
-  async function act(action: () => Promise<unknown>) {
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true)
-    await run(action)
+    const done = await run(action)
     setBusy(false)
+    return done
+  }
+
+  async function skipExtras() {
+    const skipped = await act(() => workOrdersApi.skip(id, extras.map((line) => line.sourceKey)))
+    if (skipped && mustDecide) {
+      onSend()
+    }
   }
 
   if (editing) {
@@ -199,7 +216,7 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: 
           ))}
         </ul>
         {extras.length > 0 && (
-          <div className="notice notice--warning stack work-orders__extras">
+          <div ref={question} className="notice notice--warning stack work-orders__extras" role={mustDecide ? 'alert' : 'group'} aria-label="還沒加進發包單的項目">
             <p>
               <strong>{hint.title}</strong>
             </p>
@@ -208,11 +225,18 @@ function CrewWorkOrders({ assignment, who, run, startsOpen, offered, onSaved }: 
                 <li key={line}>{line}</li>
               ))}
             </ul>
+            {mustDecide && <p>先決定怎麼算，再傳給師傅。</p>}
+            <p className="muted">沒加的話，師傅會看到「不在這張發包單，工錢另議」；按「不用加」，師傅會看到「不另計工錢」。</p>
             <div className="button-row">
               <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => addExtras(extras)}>
                 加進發包單
               </button>
-              <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void act(() => workOrdersApi.skip(id, extras.map((line) => line.sourceKey)))}>
+              {mustDecide && (
+                <button type="button" className="button button--secondary button--small" disabled={busy} onClick={onSend}>
+                  工錢另議，先傳
+                </button>
+              )}
+              <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void skipExtras()}>
                 不用加
               </button>
             </div>
