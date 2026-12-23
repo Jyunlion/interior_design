@@ -137,14 +137,36 @@ func (p CaseProfit) DropLevel(targetPercent int) ProfitLevel {
 	return ProfitFine
 }
 
+type agreedVisit struct {
+	assignmentID int64
+	agreed       int64
+	covered      int64
+}
+
 type crewCommitment struct {
 	trade   string
 	agreed  int64
 	covered int64
+	visits  []*agreedVisit
 }
 
 func (c crewCommitment) left() int64 {
 	return max(0, c.agreed-c.covered)
+}
+
+func (c crewCommitment) leftByVisit() []int64 {
+	lefts := make([]int64, len(c.visits))
+	coveredElsewhere := -c.left()
+	for i, visit := range c.visits {
+		lefts[i] = max(0, visit.agreed-visit.covered)
+		coveredElsewhere += lefts[i]
+	}
+	for i := range lefts {
+		taken := min(coveredElsewhere, lefts[i])
+		lefts[i] -= taken
+		coveredElsewhere -= taken
+	}
+	return lefts
 }
 
 type profitLedger struct {
@@ -152,6 +174,7 @@ type profitLedger struct {
 	byKey       map[string]*TradeProfit
 	commitments map[string][]*crewCommitment
 	linked      map[int64]*crewCommitment
+	visits      map[int64]*agreedVisit
 	assignments map[int64]string
 }
 
@@ -175,24 +198,30 @@ func (l *profitLedger) commitment(crew, trade string) *crewCommitment {
 	return nil
 }
 
-func CaseProfitOf(input CaseProfitInput) CaseProfit {
-	ledger := &profitLedger{byKey: map[string]*TradeProfit{}, commitments: map[string][]*crewCommitment{}, linked: map[int64]*crewCommitment{}, assignments: map[int64]string{}}
-	uncostedDeductions := ledger.addItems(append(append([]LineItem{}, input.Quote.Items...), input.Changes.Items...))
+func settledLedgerOf(input CaseProfitInput) (ledger *profitLedger, uncostedDeductions int) {
+	ledger = &profitLedger{byKey: map[string]*TradeProfit{}, commitments: map[string][]*crewCommitment{}, linked: map[int64]*crewCommitment{}, visits: map[int64]*agreedVisit{}, assignments: map[int64]string{}}
+	uncostedDeductions = ledger.addItems(append(append([]LineItem{}, input.Quote.Items...), input.Changes.Items...))
 	ledger.addCrews(input.Crews)
 	ledger.addExpenses(input.Expenses)
 	ledger.addCommitments()
 	for _, trade := range input.OpenOrderTrades {
 		ledger.trade(trade).OpenOrders++
 	}
-
-	profit := CaseProfit{
-		Completed: input.Completed, Revenue: input.Quote.Revenue + input.Changes.Revenue, ChangeRevenue: input.Changes.Revenue,
-		UncostedDeductions: uncostedDeductions, UnknownTrades: []string{}, Trades: []TradeProfit{}, Signing: signingProfit(input.Quote),
-	}
 	materials := materialLedgerOf(input)
 	for _, trade := range ledger.trades {
 		trade.settle(input.Completed)
 		materials.mark(trade)
+	}
+	return ledger, uncostedDeductions
+}
+
+func CaseProfitOf(input CaseProfitInput) CaseProfit {
+	ledger, uncostedDeductions := settledLedgerOf(input)
+	profit := CaseProfit{
+		Completed: input.Completed, Revenue: input.Quote.Revenue + input.Changes.Revenue, ChangeRevenue: input.Changes.Revenue,
+		UncostedDeductions: uncostedDeductions, UnknownTrades: []string{}, Trades: []TradeProfit{}, Signing: signingProfit(input.Quote),
+	}
+	for _, trade := range ledger.trades {
 		profit.AtMost = profit.AtMost || trade.Unknown || trade.MaterialsMissing
 		profit.Cost += trade.Cost
 		if trade.Unknown {
@@ -290,7 +319,9 @@ func (l *profitLedger) addCrews(crews []ProfitCrew) {
 			trade.agreed = true
 			commitment.agreed += crew.Agreed
 			commitment.covered += crew.PendingClaims
-			l.linked[crew.AssignmentID] = commitment
+			visit := &agreedVisit{assignmentID: crew.AssignmentID, agreed: crew.Agreed, covered: crew.PendingClaims}
+			commitment.visits = append(commitment.visits, visit)
+			l.linked[crew.AssignmentID], l.visits[crew.AssignmentID] = commitment, visit
 		}
 	}
 }
@@ -310,6 +341,9 @@ func (l *profitLedger) addExpenses(expenses []ProfitExpense) {
 			trade.OtherPayees += expense.Amount
 		}
 		coverCommitments(placed.covers, expense.Amount)
+		if visit := l.visits[expense.AssignmentID]; visit != nil {
+			visit.covered += expense.Amount
+		}
 	}
 }
 
