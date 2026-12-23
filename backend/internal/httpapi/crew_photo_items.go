@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -14,6 +15,8 @@ type shareCrewPhotoItem struct {
 	ID       int64   `json:"id"`
 	Name     string  `json:"name"`
 	PhotoIDs []int64 `json:"photoIds"`
+
+	RemovableIDs []int64 `json:"removableIds,omitempty"`
 }
 
 func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
@@ -33,11 +36,12 @@ func (a *api) registerCrewPhotoItems(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/photo-items/{id}/photos/{photoId}/remove", a.limitShareWrite(a.removeCrewPhotoItemPhoto))
 }
 
-func shareCrewPhotoItems(assignment store.CrewAssignment) []shareCrewPhotoItem {
+func shareCrewPhotoItems(assignment store.CrewAssignment, undoable []int64) []shareCrewPhotoItem {
 	shared := []shareCrewPhotoItem{}
 	for _, item := range assignment.PhotoItems {
 		if !item.Waived {
-			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs})
+			removable := slices.DeleteFunc(slices.Clone(item.PhotoIDs), func(id int64) bool { return !slices.Contains(undoable, id) })
+			shared = append(shared, shareCrewPhotoItem{ID: item.ID, Name: item.Name, PhotoIDs: item.PhotoIDs, RemovableIDs: removable})
 		}
 	}
 	return shared

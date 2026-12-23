@@ -26,6 +26,8 @@ describe('crewFocus', () => {
     ['day labor reported today', { ...crew, pay: null, labor: { dayRate: 3200, claimed: 0, days: [{ workOn: today, workers: 1, note: '' }] } }, 'finish'],
     ['day labor past the last day', { ...crew, endsOn: '2026-12-14', pay: null, labor: { dayRate: 3200, claimed: 0, days: [] } }, 'finish'],
     ['working', crew, 'finish'],
+    ['past the last day without ever confirming', { ...crew, confirmedAt: null, endsOn: '2026-12-14' }, 'finish'],
+    ['the last day itself, not confirmed', { ...crew, confirmedAt: null, endsOn: today }, 'confirm'],
     ['rework asked', { ...done, rework, punchItems: [punch] }, 'rework'],
     ['items left', { ...done, unfinished: [{ key: 'a', name: '插座', changeOrderNumber: 0 }] }, 'leftover'],
     ['defects waiting', { ...done, punchItems: [punch] }, 'punch'],
@@ -62,6 +64,10 @@ describe('crewLayout', () => {
     expect(crewLayout('finish', { ...options, started: true, contentChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'contentUpdate'])
     const usual = crewLayout('go', options)
     expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
+  })
+
+  it('offers more days right after reporting done once the last day is past', () => {
+    expect(crewLayout('finish', { ...options, late: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'reschedule'])
   })
 
   it('puts what changed after completion before everything else a finished crew reads', () => {

@@ -3,12 +3,16 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, overlapWarning, pickedReason, rescheduleReasons } from '../../lib/crewReschedule.ts'
+import { pastLastDay } from '../../lib/crewFocus.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 
 const maxReasonLength = 300
+
+const lateStartWords = { title: '無法如期進場', endsOn: '完成日（選填）', unchanged: '請改成新的進場日期', noReason: '請寫無法如期進場的原因', example: '例：前一個工地延誤，週三才能過去' }
+const moreDaysWords = { title: '還沒做完，要多幾天', endsOn: '哪一天做得完', unchanged: '請選哪一天做得完', noReason: '請寫還沒做完的原因', example: '例：磁磚晚到，剩浴室還沒貼' }
 
 type Props = {
   token: string
@@ -20,7 +24,10 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   const [open, setOpen] = useState(false)
   const signer = useSignerField()
   const name = signer.name
-  const [startsOn, setStartsOn] = useState(() => initialRescheduleStart(crew, todayInTaipei()))
+  const today = todayInTaipei()
+  const late = pastLastDay(crew, today)
+  const words = late ? moreDaysWords : lateStartWords
+  const [startsOn, setStartsOn] = useState(() => (late ? crew.startsOn : initialRescheduleStart(crew, today)))
   const [endsOn, setEndsOn] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -37,11 +44,11 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
       return
     }
     if (isUnchanged(crew, startsOn, endsOn)) {
-      setError('請改成新的進場日期')
+      setError(words.unchanged)
       return
     }
     if (missingReason(reason)) {
-      setError('請寫無法如期進場的原因')
+      setError(words.noReason)
       return
     }
     if (!name.trim()) {
@@ -74,22 +81,24 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   if (!open) {
     return (
       <button type="button" className="button button--secondary button--block no-print" onClick={() => setOpen(true)}>
-        {crew.reschedule ? '改提其他日期' : '無法如期進場'}
+        {crew.reschedule ? '改提其他日期' : words.title}
       </button>
     )
   }
 
   return (
-    <form className="stack card no-print" onSubmit={handleSubmit} aria-label="無法如期進場">
-      <h2>無法如期進場</h2>
-      <div className="grid-2">
+    <form className="stack card no-print" onSubmit={handleSubmit} aria-label={words.title}>
+      <h2>{words.title}</h2>
+      <div className={late ? undefined : 'grid-2'}>
+        {!late && (
+          <label className="field">
+            <span>可以進場的日期</span>
+            <input className="input" type="date" min={today} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+          </label>
+        )}
         <label className="field">
-          <span>可以進場的日期</span>
-          <input className="input" type="date" min={todayInTaipei()} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>完成日（選填）</span>
-          <input className="input" type="date" min={startsOn || todayInTaipei()} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+          <span>{words.endsOn}</span>
+          <input className="input" type="date" min={late ? today : startsOn || today} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
       {warning && (
@@ -119,7 +128,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           aria-label="原因說明"
-          placeholder="例：前一個工地延誤，週三才能過去"
+          placeholder={words.example}
         />
       </fieldset>
       <SignerNameField field={signer} />
