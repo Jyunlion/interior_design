@@ -48,6 +48,18 @@ describe('TodayTasks snooze', () => {
     vi.useRealTimers()
   })
 
+  it('leads a design step due today or tomorrow to the meeting agenda', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
+    stubApi([])
+    const { unmount } = renderTasks([billingCase('林宅', { designStepsDue: [{ name: '提案與風格', dueOn: '2026-12-20' }] })])
+    expect(await screen.findByRole('link', { name: '準備這次要談的：林宅' })).toHaveAttribute('href', '/cases/1/agenda?from=home')
+    unmount()
+    renderTasks([billingCase('林宅', { designStepsDue: [{ name: '提案與風格', dueOn: '2026-12-18' }] })])
+    expect(await screen.findByRole('link', { name: /提案與風格/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /準備這次要談的/ })).toBeNull()
+  })
+
   it('snoozes a row until tomorrow or next Monday and lists it under 已延後', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))

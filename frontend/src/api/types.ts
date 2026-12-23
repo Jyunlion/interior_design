@@ -193,6 +193,37 @@ export type FinalDesign = {
   absent: FinalKind[]
 }
 
+export type AgendaOutcome = '' | 'talked' | 'later'
+
+export type AgendaLine = {
+  key: string
+  kind: FinalKind | 'need' | 'request' | 'proposal' | 'design_agreement' | 'promise' | 'own'
+  id?: number
+  title: string
+  source?: 'quote' | 'design_agreement'
+  gap?: ReadinessGap
+  crew: FinalCrew | null
+  dueOn?: string
+  forClient: boolean
+  outcome: AgendaOutcome
+  decision: string
+  deferred?: boolean
+  lastNote?: string
+  closed?: boolean
+}
+
+export type MeetingAgenda = {
+  lines: AgendaLine[]
+  dropped: AgendaLine[]
+  talked: AgendaLine[]
+  next: { title: string; startsOn: string; startsAt: string } | null
+  lastMeeting: { id: number; heldOn: string; title: string; body: string } | null
+}
+
+export type AgendaOwnLineInput = { title: string }
+
+export type AgendaLineInput = { key: string; title: string; outcome: AgendaOutcome; decision: string; dropped: boolean; move: '' | 'first' | 'last' }
+
 export type AgreedSelection = { item: string; spec: string; note?: string; photoIds: number[]; priceOpen?: boolean; reopened?: boolean }
 
 export type AgreedSpace = { space: string; selections: AgreedSelection[]; cabinets: CabinetLine[]; outlets: OutletLine[] }

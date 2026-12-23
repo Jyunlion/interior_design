@@ -1,4 +1,5 @@
 import { siteViews, type SiteView } from './caseTabs.ts'
+import { agendaPath } from './agendaPath.ts'
 import { type ListKind, listPath } from './clientList.ts'
 
 export type ListEntry = 'proposals' | SiteView
@@ -20,6 +21,9 @@ export function listFromFinal(kind: ListKind, caseId: number, from: ListEntry): 
 }
 
 export function listBackPath(params: URLSearchParams, caseId: number): string {
+  if (params.get('via') === 'agenda') {
+    return agendaPath(caseId)
+  }
   const from = finalEntry(params)
   return params.get('via') === 'final' ? finalPath(caseId, from) : `/cases/${caseId}?tab=${from}`
 }

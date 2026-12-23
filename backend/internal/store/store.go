@@ -134,7 +134,7 @@ func (s *Store) ReadSnapshot(ctx context.Context, read func(*Store) error) error
 		return fmt.Errorf("begin read snapshot: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := read(&Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}); err != nil {
+	if err := read(s.readingIn(tx)); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

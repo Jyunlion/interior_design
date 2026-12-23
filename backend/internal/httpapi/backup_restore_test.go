@@ -251,6 +251,11 @@ func seedEveryBackupTable(tc *testClient) {
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Place: "建材行"}, http.StatusCreated, &appointment)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
+	tc.addAgendaLine(caseID, "沙發要不要換")
+	tc.answerAgenda(caseID, "沙發要不要換", store.AgendaTalked, "換布沙發")
+	tc.meetingFromAgenda(caseID)
+	kept := tc.addAgendaLine(caseID, "窗簾").Lines
+	tc.saveAgendaLine(caseID, store.AgendaLineInput{Key: agendaLine(tc.t, kept, "窗簾").Key, Title: "窗簾", Dropped: true, Move: store.AgendaMoveFirst})
 	agreement := tc.sentAgreement(caseID, agreementInput())
 	tc.anonymous().do(http.MethodPost, "/api/share/"+agreement.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "王太太"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/design-agreements/%d/reminded", agreement.ID), nil, http.StatusOK, nil)
@@ -381,6 +386,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["crew_price_quotes"], "crew_name", "阿明") || !anyRowHas(t, tables["crew_price_quotes"], "submitted_at") {
 		t.Fatal("seed data must include a crew price that the designer used")
+	}
+	if !anyRowHas(t, tables["meeting_agenda_lines"], "settled_at") || !anyRowIsTrue(t, tables["meeting_agenda_lines"], "dropped") || !anyRowContains(t, tables["meeting_agenda_lines"], "decision", "換布沙發") {
+		t.Fatal("seed data must include an agenda line written into the minutes and a dropped one")
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
 		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")
