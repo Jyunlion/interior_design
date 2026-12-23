@@ -68,7 +68,7 @@ func TestTakingBackDropsTheLineFromAnUnsentChangeOrder(t *testing.T) {
 	*sc.clock = sc.clock.Add(time.Minute)
 	sc.takeBack(counter.ID)
 	left := sc.changeOrder(order.ID)
-	if len(left.Items) != 2 || left.Items[0].Name != "客廳 地板 選材價差" || left.Total != 3500 || left.Title != "客廳 地板 選材價差" || strings.Contains(left.Reason, "檯面") || !strings.Contains(left.Reason, "客廳 地板：海島型") {
+	if len(left.Items) != 2 || left.Items[0].Name != "地板 選材價差" || left.Items[0].Space != "客廳" || left.Total != 3500 || left.Title != "客廳 地板 選材價差" || strings.Contains(left.Reason, "檯面") || !strings.Contains(left.Reason, "客廳 地板：海島型") {
 		t.Fatalf("draft after the take back = %+v", left)
 	}
 	listed := sc.selections()
