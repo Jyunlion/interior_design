@@ -27,13 +27,7 @@
 6. 收回後就是「待業主確認」，師傅連結、進場前檢查、待確認數、價差、下訂清單都從選材狀態算，立刻跟著變。提醒次數歸零，等待天數從收回那天算起。
 7. 原本的回覆（選了什麼、價差、留言、姓名、時間）和收回的人、時間、裝置另存一列，不刪除；整案匯出有，給同業看的唯讀連結沒有。每案最多 100 次。
 
-## 設計提案與圖面有沒有同樣的洞
-
-沒有，不用改。提案傳出後鎖定，要改只能開新版，舊版的回覆會被拒絕；圖面每一版是獨立一列，能改的只有工種（業主看不到），有新版時舊版不能簽。`TestWhatTheClientSeesOfASentProposalOrDrawingCannotChange` 守住這件事。
-
-會議紀錄也沒有：改回草稿時舊連結就作廢，再傳是新連結。其他分享頁的查核見 [stale-page-confirm](2026-12-22-stale-page-confirm.md)。
-
-需求清單與開關插座表另外做到「沒傳出去的修改業主看不到」，選材為什麼不用，見 [unsent-list-edits](2026-12-22-unsent-list-edits.md)。
+其他分享頁有沒有同樣的洞，逐頁查核見 [stale-page-confirm](2026-12-22-stale-page-confirm.md)；設計提案與圖面傳出後不會變，由 `TestWhatTheClientSeesOfASentProposalOrDrawingCannotChange` 守住。需求清單與開關插座表另外做到「沒傳出去的修改業主看不到」，選材為什麼不用見 [unsent-list-edits](2026-12-22-unsent-list-edits.md)。
 
 ## 重大決策（已照建議處理）
 

@@ -47,10 +47,6 @@
 - **保留簽名**：簽名是對方本人剛簽的，看過新內容後仍要自己再按一次才算數。
 - **只算同意的內容**：變更單頁的「同意後合約金額」、另計設計費、停工公告是參考資訊，變了不擋。
 
-## 已知限制
-
-部署時還開著的舊頁面，如果內容在部署前就已經改過，沒有紀錄可比，仍會通過。只影響部署當下那幾頁。
-
 ## 技術設計
 
 - `store/agreed_content.go`：每種連結的指紋（在 PostgreSQL 算，一次查詢）、`ensureLinkSeen`、基準值的寫入與啟動時補值。
@@ -58,6 +54,6 @@
 - 前端：`lib/sharedPage.ts`（指紋與重新載入）、`share/ContentChangedNotice.tsx`；`ConfirmForm` 不重新掛載，輸入才留得住。
 - 既有路由多收 `seen: string[]`：`confirm`、`visits/{id}/confirm`、`handover-items/{id}/received`、`statement-reply`、`appointments/{id}/reply`。回應多 `fingerprint`。
 
-## 驗證
+## 風險
 
-`stale_page_confirm_test.go`（每種動作：舊頁面被擋、沒帶指紋被擋、重看後可送出、沒變時舊頁面照常）、`content_baseline_test.go`、`SharePage.changed.test.tsx`、`e2e/stale-page-confirm.spec.ts`。
+- 部署時還開著的舊頁面，如果內容在部署前就改過，沒有紀錄可比，仍會通過；只影響部署當下那幾頁。

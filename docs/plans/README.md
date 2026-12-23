@@ -3,9 +3,9 @@
 AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參與模式會等你確認後才開始實作；全授權與自主開發模式寫完就直接開始。
 
 - 檔名格式：`YYYY-MM-DD-<簡短描述>.md`，內容用繁體中文。
-- 每份計畫開頭有「狀態」；完成後保留目標、規則、決策與設計當作紀錄，不刪除；步驟、驗證與文件整理段落在完成後拿掉（2026-12-22 以前的原文見 commit `681cf10`）。
+- 每份計畫開頭有「狀態」；完成後保留目標、規則、決策與設計當作紀錄，不刪除；步驟、驗證與文件整理段落在完成後拿掉（第九輪以前的原文見 commit `681cf10`，之後的見各計畫的 PR）。
 - 自主開發的小型需求不另寫計畫，需求、決策與 PR 記在 [../autopilot.md](../autopilot.md)。
-- 計畫描述的是當時的做法，之後的改動以程式碼、[README](../../README.md)、[deploy.md](../deploy.md) 與 [AGENTS.md](../../AGENTS.md) 為準。
+- 後來的需求改了規則時，直接改原計畫的那一條並連到新計畫；仍有出入時以程式碼、[README](../../README.md)、[deploy.md](../deploy.md) 與 [AGENTS.md](../../AGENTS.md) 為準。
 
 ## 索引
 
@@ -113,7 +113,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [block-billing-before-confirm](2026-12-15-block-billing-before-confirm.md) | 報價確認前後端擋工程款請款 | #265 |
 | [todo-handoff-refresh](2026-12-15-todo-handoff-refresh.md) | 業主想調整轉成變更單草稿後補金額也即時顯示併入哪一期 | #271 |
 | [crew-pay-form-line](2026-12-15-crew-pay-form-line.md) | 排程表單新增或改議定工錢存好後也出現「LINE 給師傅確認工錢」 | #272 |
-| [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結最上方階段卡 | #261 |
+| [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結的工程階段卡 | #261 |
 | [trade-cost-variance](2026-12-15-trade-cost-variance.md) | 完工案件支出分頁改成各工種「預估成本／實際支出／差額」表 | #270 |
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試 | #269 |
 | [client-task-photos](2026-12-15-client-task-photos.md) | 業主「我完成了」可附 1～3 張照片 | #273 |
@@ -204,8 +204,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [design-fee-clarity](2026-12-22-design-fee-clarity.md) | 設計費與報價說清楚、簽名前可提問 | #424、#426、#436 |
 | [line-link-preview](2026-12-22-line-link-preview.md) | 貼到 LINE 的連結預覽：文件種類與工作室名稱 | #435 |
 | [drawing-trades](2026-12-22-drawing-trades.md) | 圖面標工種，師傅先看到自己的圖 | #434、#441 |
-| [selection-price-difference](2026-12-22-selection-price-difference.md) | 選材寫價差、都不喜歡可留言，價差做成變更單 | #427、#441、#444、#464、#481 |
-| [lead-pipeline](2026-12-22-lead-pipeline.md) | 洽談中的客人：走到哪、停多久、下一步 | #432 |
+| [selection-price-difference](2026-12-22-selection-price-difference.md) | 選材寫價差、都不喜歡可留言，價差做成變更單 | #427、#441、#444、#464、#481、#483 |
+| [lead-pipeline](2026-12-22-lead-pipeline.md) | 洽談中的客人：走到哪、停多久、下一步、第一次見面 | #432、#459、#467 |
 | [studio-logo](2026-12-22-studio-logo.md) | 工作室標誌顯示在業主頁、列印與 Excel | #438 |
 | [case-page-lazy-tabs](2026-12-22-case-page-lazy-tabs.md) | 案件頁少用分頁延遲載入 | #439 |
 | [payment-request-clarity](2026-12-22-payment-request-clarity.md) | 請款單列出其他已請款的款、付款期限可改、過期單據先延長 | #442、#463 |
@@ -223,7 +223,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [rough-estimate](2026-12-22-rough-estimate.md) | 畫圖前的工程概算範圍，之後對照正式報價 | #456、#465 |
 | [stale-page-confirm](2026-12-22-stale-page-confirm.md) | 按下同意的一定是螢幕上看到的內容 | #460 |
 | [client-needs-list](2026-12-22-client-needs-list.md) | 需求清單：依空間整理、業主確認、逐項核對 | #462、#473、#481 |
-| [crew-date-change](2026-12-22-crew-date-change.md) | 改日期後師傅看得到原本與新的日期，完工後隨時能請款 | #466 |
+| [crew-date-change](2026-12-22-crew-date-change.md) | 改日期後師傅看得到原本與新的日期，完工後隨時能請款 | #466、#483 |
 | [switch-outlet-list](2026-12-22-switch-outlet-list.md) | 開關插座表：依空間列出、業主確認、水電照著做 | #469 |
 | [trade-work-standards](2026-12-22-trade-work-standards.md) | 各工種施工要求存一次，排程帶入，師傅連結逐條看 | #470 |
 | [client-decision-dates](2026-12-22-client-decision-dates.md) | 業主看得到每項選材哪天前要決定，跟著排程走，設計師可改 | #472、#481 |

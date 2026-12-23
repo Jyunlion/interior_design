@@ -19,4 +19,4 @@
 - 所有簽名與回覆的姓名最多 40 字，超過就退回。
 
 ## 設計
-查詢次數上限寫在測試：首頁案件列表 24、溢收提示 6（`home_round_trips_test.go`），案件請款 15、案件待業主事項 20、進度連結 40（`share_payments_query_count_test.go`）。首頁新的摘要欄位要併進現有查詢。
+查詢次數上限寫在測試：首頁案件列表 24、溢收提示 6（`home_round_trips_test.go`），案件請款 15、案件待業主事項 20、進度連結 40（`share_payments_query_count_test.go`）。
