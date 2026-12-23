@@ -76,7 +76,7 @@ describe('one send button after a payment request', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^請款：設計費/ }))
     fireEvent.click(await screen.findByRole('button', { name: '先不填，照樣傳' }))
     await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：設計費 NT$ 50,000']))
-    expect(revealed.at(-1)).toBe('設計費')
+    await waitFor(() => expect(revealed.at(-1)).toBe('設計費'))
     expect(link(again)).toHaveClass('button--secondary')
     expect(screen.queryAllByRole('link', { name: /設計費\sNT\$\s50,000$/ })).toHaveLength(1)
   })
@@ -89,7 +89,7 @@ describe('one send button after a payment request', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: ask }))
     await waitFor(() => expect(greenSends()).toEqual([sends]))
-    expect(revealed.at(-1)).toBe(title)
+    await waitFor(() => expect(revealed.at(-1)).toBe(title))
     expect(link(again)).toBeInTheDocument()
   })
 
