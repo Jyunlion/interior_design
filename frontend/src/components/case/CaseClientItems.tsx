@@ -17,21 +17,26 @@ import {
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
-import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
+import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { messageWithLink } from '../../lib/share.ts'
+import { isSizeOnly, itemSizesAnchor } from '../../lib/itemSizes.ts'
 import ErrorText from '../ErrorText.tsx'
+import LineShareLink from '../LineShareLink.tsx'
+import CaseItemSizes from './CaseItemSizes.tsx'
 import { sameTrade } from '../../lib/tradeKey.ts'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
 
 const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
 const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attention', bought: 'badge--requested', delivered: 'badge--confirmed' }
 
 type Trades = CaseClientItemsData['trades']
-type Editing = { id: number | null; input: ClientItemInput }
 
-const emptyInput: ClientItemInput = { name: '', quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending' }
+const emptyInput: ClientItemInput = { name: '', quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending', needsSize: false }
 
 function toInput(item: ClientItem): ClientItemInput {
-  const { name, quantity, specNote, neededBy, trade, status } = item
-  return { name, quantity, specNote, neededBy, trade, status }
+  const { name, quantity, specNote, neededBy, trade, status, needsSize } = item
+  return { name, quantity, specNote, neededBy, trade, status, needsSize }
 }
 
 function statusNote(item: ClientItem): string {
@@ -41,13 +46,15 @@ function statusNote(item: ClientItem): string {
   return `業主 ${formatShortDateTime(item.statusAt)} 回報${clientItemStatusLabels[item.status]}`
 }
 
-type FormProps = { editing: Editing; trades: Trades; onSave: (input: ClientItemInput) => Promise<void>; onDelete?: () => Promise<void>; onCancel: () => void }
+type FormProps = { initial: ClientItemInput; undoable?: boolean; trades: Trades; onSave: (input: ClientItemInput) => Promise<boolean>; onDelete?: () => Promise<unknown>; onCancel: () => void }
 
-function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormProps) {
-  const [input, setInput] = useState(editing.input)
+function ClientItemForm({ initial, undoable = false, trades, onSave, onDelete, onCancel }: FormProps) {
+  const [opened] = useState(initial)
+  const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const listId = useId()
+  const form = useRef<HTMLFormElement>(null)
   const tradeStart = trades.find((t) => sameTrade(t.trade, input.trade))
   const suggestion = tradeStart ? suggestedNeededBy(tradeStart.startsOn) : ''
 
@@ -55,11 +62,18 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
     setInput((current) => ({ ...current, [key]: value }))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
-    await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
+    const saved = await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
     setBusy(false)
+    return saved
+  }
+
+  useUnsavedEdit({ dirty: differs(input, opened), what: input.name.trim() || '自備品', save: async () => input.name.trim() !== '' && !busy && store(), undo: undoable ? () => onSave(opened) : undefined, element: form })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   async function remove() {
@@ -69,7 +83,7 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
   }
 
   return (
-    <form className="client-item-form stack" onSubmit={handleSubmit}>
+    <form ref={form} className="client-item-form stack" onSubmit={handleSubmit}>
       <label className="field">
         <span>品名</span>
         <input className="input" value={input.name} maxLength={100} required placeholder="例：嵌燈、冰箱、馬桶" onChange={(e) => set('name', e.target.value)} />
@@ -113,6 +127,10 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
           </button>
         ))}
       </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={input.needsSize} onChange={(e) => set('needsSize', e.target.checked)} />
+        <span>請業主填尺寸</span>
+      </label>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
           取消
@@ -124,7 +142,7 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
       {onDelete &&
         (confirmingDelete ? (
           <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
-            確定刪除「{editing.input.name}」
+            確定刪除「{opened.name}」
           </button>
         ) : (
           <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
@@ -164,18 +182,19 @@ function ItemRow({ item, today, onEdit }: { item: ClientItem; today: string; onE
 
 function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
   const [data, setData] = useState<CaseClientItemsData | null>(null)
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const rows = useRowEditors()
   const [error, setError] = useState('')
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
-  const targeted = useLocation().hash === `#${clientItemsAnchor}`
+  const { hash } = useLocation()
   const loaded = data !== null
 
   useEffect(() => {
-    if (targeted && loaded) {
-      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    const target = hash === `#${clientItemsAnchor}` ? section.current : hash === `#${itemSizesAnchor}` ? document.getElementById(itemSizesAnchor) : null
+    if (loaded) {
+      target?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
     }
-  }, [targeted, loaded])
+  }, [hash, loaded])
 
   const load = useCallback(() => {
     api
@@ -189,15 +208,17 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
 
   useEffect(load, [load])
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(row: RowKey, action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action()
-      setEditing(null)
+      rows.close(row)
       setError('')
       load()
       onChanged()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
@@ -206,75 +227,97 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
       const { token } = await api.progressLink(caseData.id)
       setData((current) => (current ? { ...current, progressToken: token } : current))
       setError('')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
   if (!data) {
     return <ErrorText message={error} />
   }
-  const due = data.items.filter((item) => clientItemDueSoon(item, today))
-  const open = data.items.filter((item) => item.status !== 'delivered').length
-  const editingId = editing?.id ?? null
+  const due = caseData.acceptedAt ? [] : data.items.filter((item) => clientItemDueSoon(item, today))
+  const tracked = data.items.filter((item) => !isSizeOnly(item))
+  const open = tracked.filter((item) => item.status !== 'delivered').length
+  const adding = rows.isOpen('new')
+
+  const editForm = (item: ClientItem) => (
+    <RowEditor rows={rows} row={item.id}>
+      <ClientItemForm
+        initial={toInput(item)}
+        undoable
+        trades={data.trades}
+        onSave={(input) => run(item.id, () => api.updateClientItem(item.id, input))}
+        onDelete={() => run(item.id, () => api.deleteClientItem(item.id))}
+        onCancel={() => rows.close(item.id)}
+      />
+    </RowEditor>
+  )
+
   return (
-    <section ref={section} id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-heading">
-      <div className="row">
-        <h2 id="client-items-heading" className="section-title">
-          業主自備品{open > 0 && <span className="muted"> {open} 項未送到</span>}
-        </h2>
-        {!editing && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput })}>
-            ＋ 新增自備品
-          </button>
-        )}
-      </div>
-      {data.items.length === 0 && !editing && <p className="hint">燈具、家電、衛浴等業主自己買的東西；業主會在進度連結看到期限。</p>}
-      {due.length > 0 && (
-        <div className="notice notice--warning stack" role="status">
-          {clientItemsDueSummary(due, today).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          {data.progressToken ? (
-            <a
-              className="button button--line button--small"
-              href={lineShareUrl(messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken))}
-              target="_blank"
-              rel="noreferrer"
-            >
-              LINE 提醒業主
-            </a>
-          ) : (
-            <button type="button" className="button button--secondary button--small" onClick={() => void ensureProgressLink()}>
-              產生進度連結以提醒業主
+    <>
+      {!caseData.acceptedAt && (
+        <CaseItemSizes
+          caseData={caseData}
+          items={data.items}
+          progressToken={data.progressToken}
+          onProgressLink={ensureProgressLink}
+          onChanged={() => {
+            load()
+            onChanged()
+          }}
+          onDetails={(item) => rows.open(item.id)}
+          detailsOf={(item) => isSizeOnly(item) && rows.isOpen(item.id) && editForm(item)}
+        />
+      )}
+      <section ref={section} id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-heading">
+        <div className="row">
+          <h2 id="client-items-heading" className="section-title">
+            業主自備品{open > 0 && <span className="muted"> {open} 項未送到</span>}
+          </h2>
+          {!adding && (
+            <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
+              ＋ 新增自備品
             </button>
           )}
         </div>
-      )}
-      {editing && editingId === null && (
-        <ClientItemForm editing={editing} trades={data.trades} onSave={(input) => run(() => api.createClientItem(caseData.id, input))} onCancel={() => setEditing(null)} />
-      )}
-      {data.items.length > 0 && (
-        <ul className="group">
-          {data.items.map((item) =>
-            editingId === item.id && editing ? (
-              <li key={item.id} className="group__item">
-                <ClientItemForm
-                  editing={editing}
-                  trades={data.trades}
-                  onSave={(input) => run(() => api.updateClientItem(item.id, input))}
-                  onDelete={() => run(() => api.deleteClientItem(item.id))}
-                  onCancel={() => setEditing(null)}
-                />
-              </li>
+        {tracked.length === 0 && !adding && <p className="hint">燈具、家電、衛浴等業主自己買的東西；業主會在進度連結看到期限。</p>}
+        {due.length > 0 && (
+          <div className="notice notice--warning stack" role="status">
+            {clientItemsDueSummary(due, today).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            {data.progressToken ? (
+              <LineShareLink className="button button--line button--small" message={messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken)}>
+                LINE 提醒業主
+              </LineShareLink>
             ) : (
-              <ItemRow key={item.id} item={item} today={today} onEdit={() => setEditing({ id: item.id, input: toInput(item) })} />
-            ),
-          )}
-        </ul>
-      )}
-      <ErrorText message={error} />
-    </section>
+              <button type="button" className="button button--secondary button--small" onClick={() => void ensureProgressLink()}>
+                產生進度連結以提醒業主
+              </button>
+            )}
+          </div>
+        )}
+        <RowEditor rows={rows} row="new">
+          <ClientItemForm initial={emptyInput} trades={data.trades} onSave={(input) => run('new', () => api.createClientItem(caseData.id, input))} onCancel={() => rows.close('new')} />
+        </RowEditor>
+        {tracked.length > 0 && (
+          <ul className="group">
+            {tracked.map((item) =>
+              rows.isOpen(item.id) ? (
+                <li key={item.id} className="group__item">
+                  {editForm(item)}
+                </li>
+              ) : (
+                <ItemRow key={item.id} item={item} today={today} onEdit={() => rows.open(item.id)} />
+              ),
+            )}
+          </ul>
+        )}
+        <ErrorText message={error} />
+      </section>
+    </>
   )
 }
 

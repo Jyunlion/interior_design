@@ -4,6 +4,7 @@ type SettlementQuote struct {
 	Version  int64 `json:"version"`
 	Subtotal int64 `json:"subtotal"`
 	Discount int64 `json:"discount"`
+	Credit   int64 `json:"designCredit,omitempty"`
 	Tax      int64 `json:"tax,omitempty"`
 	Total    int64 `json:"total"`
 }

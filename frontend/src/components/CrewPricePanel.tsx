@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { api, crewPricesApi, errorMessage } from '../api/client.ts'
+import type { CaseCrewPrices, CrewContact } from '../api/types.ts'
+import { askableTrades, crewPricesAnchor, uncostedItems } from '../lib/crewPrices.ts'
+import type { DraftItem } from '../lib/items.ts'
+import { revealWhenSettled } from '../lib/reveal.ts'
+import CrewPriceAsk from './CrewPriceAsk.tsx'
+import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
+import ErrorText from './ErrorText.tsx'
+import '../styles/crew-price.css'
+
+type Props = {
+  caseId: number
+  drafts: DraftItem[]
+  editable: boolean
+  compact?: boolean
+  asking: boolean
+  onAskingChange: (asking: boolean) => void
+  onChange: (drafts: DraftItem[]) => void
+}
+
+function answeredText(prices: CaseCrewPrices): string {
+  const quotes = prices.requests.flatMap((request) => request.quotes)
+  return `問了 ${quotes.length} 位，${quotes.filter((quote) => quote.result).length} 位報了`
+}
+
+function AskRow({ uncosted, button }: { uncosted: number; button: ReactNode }) {
+  return (
+    <div className="crew-prices-ask">
+      <span className="muted">{uncosted > 0 ? `${uncosted} 項還不知道成本，先問師傅再報給業主` : '想再確認師傅的價錢'}</span>
+      {button}
+    </div>
+  )
+}
+
+function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onAskingChange, onChange }: Props) {
+  const arrived = useLocation().hash === `#${crewPricesAnchor}`
+  const [prices, setPrices] = useState<CaseCrewPrices | null>(null)
+  const [contacts, setContacts] = useState<CrewContact[]>([])
+  const [open, setOpen] = useState(arrived)
+  const [error, setError] = useState('')
+  const panel = useRef<HTMLDetailsElement>(null)
+
+  const reload = useCallback(() => {
+    crewPricesApi
+      .list(caseId)
+      .then((loaded) => setPrices(Array.isArray(loaded?.requests) ? loaded : null))
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId])
+
+  useEffect(reload, [reload])
+
+  const hasRequests = (prices?.requests.length ?? 0) > 0
+
+  useEffect(() => {
+    if (arrived && hasRequests && panel.current) {
+      return revealWhenSettled(panel.current)
+    }
+    return undefined
+  }, [arrived, hasRequests])
+
+  useEffect(() => {
+    if (asking || open) {
+      api
+        .listCrewContacts()
+        .then((listed) => setContacts(Array.isArray(listed) ? listed : []))
+        .catch((failure) => setError(errorMessage(failure)))
+    }
+  }, [asking, open])
+
+  const unseen = useMemo(() => prices?.requests.flatMap((request) => request.quotes).filter((quote) => quote.unseen) ?? [], [prices])
+
+  useEffect(() => {
+    if (open && unseen.length > 0) {
+      crewPricesApi.markSeen(caseId, unseen.map(({ id, revision }) => ({ id, revision }))).then(setPrices).catch(() => undefined)
+    }
+  }, [caseId, open, unseen])
+
+  if (!prices || (!hasRequests && !editable)) {
+    return <ErrorText message={error} />
+  }
+
+  const canAsk = editable && askableTrades(drafts).length > 0
+  const askButton = canAsk && (
+    <button type="button" className={`button ${hasRequests ? 'button--block button--quiet' : compact ? 'button--secondary button--small' : 'button--block button--secondary'}`} onClick={() => onAskingChange(true)}>
+      {hasRequests ? '再問別的工種' : '向師傅詢價'}
+    </button>
+  )
+  const form = asking && (
+    <section className="card stack" aria-label="向師傅詢價">
+      <h2 className="section-title">向師傅詢價</h2>
+      <CrewPriceAsk
+        drafts={drafts}
+        contacts={contacts}
+        location={prices.location}
+        onClose={() => onAskingChange(false)}
+        onAsk={async (input) => {
+          setPrices(await crewPricesApi.ask(caseId, input))
+          onAskingChange(false)
+          setOpen(true)
+        }}
+      />
+    </section>
+  )
+
+  if (!hasRequests) {
+    return (
+      <>
+        <ErrorText message={error} />
+        {form || (compact && canAsk ? <AskRow uncosted={uncostedItems(drafts)} button={askButton} /> : askButton)}
+      </>
+    )
+  }
+  return (
+    <details ref={panel} id={crewPricesAnchor} className="crew-prices" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <span className="crew-prices__title">師傅報價</span>
+        <span className="muted">{answeredText(prices)}</span>
+        {!open && unseen.length > 0 && <span className="badge badge--warning">{unseen.length} 份新的</span>}
+      </summary>
+      <ErrorText message={error} />
+      {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
+      {prices.requests.map((request) => (
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} drafts={drafts} editable={editable} contacts={contacts} onLoaded={setPrices} onReload={reload} onChange={onChange} />
+      ))}
+      {form || askButton}
+    </details>
+  )
+}
+
+export default CrewPricePanel

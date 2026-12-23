@@ -1,5 +1,7 @@
 # 本輪新功能的大量資料效能（自主開發 #248）
 
+- 狀態：完成
+
 ## 目的
 
 這輪加了需求調查、師傅代墊請款、報價有效期限與提醒次數、未開發票收款、師傅名稱忽略、分享連結分期表、各案毛利。用 `backend/cmd/seedbig` 灌大量資料，量首頁、案件頁各分頁、收支頁、師傅通訊錄、師傅對帳連結、報價／請款分享連結的查詢次數與時間，修正 N+1 或慢查詢。
@@ -24,12 +26,6 @@
 - 收支頁只算一次進行中案件摘要，給未請款與毛利共用；預估成本只讀進行中案件的報價與變更單（毛利與現金流預估本來就只看進行中案件）。
 - 請求紀錄：`GET /api/export` 與 `POST /api/jobs/daily-backup` 的「many queries」門檻改為 300 次，其他請求維持 100 次。完整備份查詢次數不隨案件數成長已有 `TestFullExportQueryCountDoesNotGrowWithCases` 守住。
 - 沒有新增索引（量測沒有需要）。
-
-## 測試
-
-- `TestMoneyAndCrewPagesQueryCountsDoNotGrowWithCases`：案件列表、需求調查、明天提醒、收支頁、未開發票收款、師傅列表與明細、代墊請款、請款分頁、請款分享連結、師傅對帳連結，1 案與 5 案查詢次數相同。
-- `TestCrewContactListsAnAssignmentOnceWhenNameAliasAndPhoneAllMatch`：名字、別名、電話同時符合的排程只算一次。
-- `TestFullExportDoesNotWarnAboutOneQueryPerTable`：完整備份不再記警告（改前失敗）。
 
 ## 結果（本機 Postgres 16，機器同時有其他工作，毫秒為多次中位數，僅供相對比較）
 

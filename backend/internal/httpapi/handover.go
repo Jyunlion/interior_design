@@ -20,7 +20,8 @@ type caseHandover struct {
 }
 
 type handoverReceivedRequest struct {
-	Received bool `json:"received"`
+	Received bool     `json:"received"`
+	Seen     []string `json:"seen"`
 }
 
 func (a *api) registerHandover(mux *http.ServeMux) {
@@ -143,7 +144,7 @@ func (a *api) markShareHandoverReceived(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	if err := a.store.SetHandoverItemReceived(r.Context(), link.CaseID, itemID, request.Received); err != nil {
+	if err := a.store.SetHandoverItemReceived(r.Context(), link.CaseID, itemID, request.Received, request.Seen); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -157,5 +158,5 @@ func handoverTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	return []clientTodo{{Kind: todoHandover, Title: "交屋點交簽收", Count: share.Pending, Token: share.Token, targetID: sources.Case.ID,
-		since: share.SharedAt, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+		since: share.SharedAt, unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
 }

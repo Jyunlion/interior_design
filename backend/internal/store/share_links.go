@@ -28,6 +28,13 @@ const (
 
 	ShareDrawingApproval ShareKind = "drawing_approval"
 	ShareHandover        ShareKind = "handover"
+	ShareProposal        ShareKind = "proposal"
+	ShareDesignAgreement ShareKind = "design_agreement"
+	ShareEstimate        ShareKind = "estimate"
+	ShareNeeds           ShareKind = "needs"
+	ShareOutlets         ShareKind = "outlets"
+	ShareCabinets        ShareKind = "cabinets"
+	ShareCrewPrice       ShareKind = "crew_price"
 )
 
 type ShareLink struct {
@@ -42,6 +49,7 @@ type Requester struct {
 	IP        string
 	UserAgent string
 	Signature string
+	Seen      []string
 }
 
 func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
@@ -65,7 +73,7 @@ func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, 
 	if err != nil {
 		return "", fmt.Errorf("insert share link: %w", err)
 	}
-	return token, nil
+	return token, setLinkBaseline(ctx, tx, token)
 }
 
 func revokeShareLinks(ctx context.Context, tx *Tx, kind ShareKind, targetID int64, now string) error {
@@ -137,12 +145,27 @@ func (s *Store) ResolveShareLink(ctx context.Context, token string) (ShareLink, 
 
 const revokedWithdrawn = "withdrawn"
 
-func (s *Store) WithdrawnShareLink(ctx context.Context, token string) bool {
-	var withdrawn bool
+type ClosedShareLink struct {
+	Kind      ShareKind
+	Withdrawn bool
+	Resent    bool
+	Changed   bool
+	Requested bool
+}
+
+func (s *Store) ClosedShareLink(ctx context.Context, token string) (ClosedShareLink, error) {
+	var link ClosedShareLink
 	err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM share_links WHERE token = ? AND kind = ? AND revoked_at IS NOT NULL AND revoked_reason = ?)`,
-		token, SharePayment, revokedWithdrawn).Scan(&withdrawn)
-	return err == nil && withdrawn
+		`SELECT l.kind, l.revoked_reason = ?, EXISTS (SELECT 1 FROM share_links newer
+		        WHERE newer.kind = l.kind AND newer.target_id = l.target_id AND newer.revoked_at IS NULL),
+		        l.kind <> ? OR EXISTS (SELECT 1 FROM quotes q WHERE q.id = l.target_id AND q.content_changed_at >= l.revoked_at),
+		        l.kind = ? AND EXISTS (SELECT 1 FROM payment_milestones m WHERE m.id = l.target_id AND m.requested_at IS NOT NULL AND m.paid_at IS NULL)
+		 FROM share_links l WHERE l.token = ? AND l.revoked_at IS NOT NULL
+		 UNION ALL
+		 SELECT ?, false, false, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
+		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token).
+		Scan(&link.Kind, &link.Withdrawn, &link.Resent, &link.Changed, &link.Requested)
+	return link, notFoundIfNoRows(err)
 }
 
 func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
@@ -155,6 +178,24 @@ func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		var kind ShareKind
+		var caseID int64
+		if err := tx.QueryRowContext(ctx, `SELECT kind, case_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).Scan(&kind, &caseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if err := markListSent(ctx, tx, kind, caseID, now); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE share_links SET sent_at = ? WHERE token = ?`, now, token); err != nil {
+			return fmt.Errorf("record share link sent: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *Store) ActiveShareToken(ctx context.Context, kind ShareKind, targetID int64) string {

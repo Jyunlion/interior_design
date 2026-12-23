@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -21,30 +22,58 @@ type MilestoneSplitBase struct {
 	Basis SplitBasis `json:"basis"`
 }
 
-func (s *Store) MilestoneSplitBase(ctx context.Context, caseID int64) (MilestoneSplitBase, error) {
-	var confirmed bool
-	var contract int64
-	var latest sql.NullInt64
+type PlannedQuote struct {
+	Basis         SplitBasis
+	Version       int64
+	Total         int64
+	Tax           int64
+	DesignCredit  int64
+	SignedChanges int64
+}
+
+func (s *Store) PlannedQuote(ctx context.Context, caseID int64) (PlannedQuote, error) {
+	var status QuoteStatus
+	var found PlannedQuote
 	err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM quotes WHERE case_id = ? AND status = ?),
-		   COALESCE((SELECT total FROM quotes q WHERE q.case_id = ? AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
-		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = ? AND o.status = ?), 0),
-		   (SELECT total FROM quotes WHERE case_id = ? ORDER BY version DESC LIMIT 1)`,
-		caseID, QuoteConfirmed, caseID, QuoteConfirmed, caseID, ChangeOrderApproved, caseID).Scan(&confirmed, &contract, &latest)
+		`SELECT q.status, q.version, q.total, q.tax, q.design_credit, COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = q.case_id AND o.status = ?), 0)
+		 FROM quotes q WHERE q.case_id = ? ORDER BY q.status = ? DESC, q.version DESC LIMIT 1`,
+		ChangeOrderApproved, caseID, QuoteConfirmed).Scan(&status, &found.Version, &found.Total, &found.Tax, &found.DesignCredit, &found.SignedChanges)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PlannedQuote{}, nil
+	}
 	if err != nil {
-		return MilestoneSplitBase{}, fmt.Errorf("milestone split base: %w", err)
+		return PlannedQuote{}, fmt.Errorf("planned quote: %w", err)
 	}
-	switch {
-	case confirmed:
-		return MilestoneSplitBase{Total: contract, Basis: SplitBasisContract}, nil
-	case latest.Valid:
-		return MilestoneSplitBase{Total: latest.Int64, Basis: SplitBasisQuote}, nil
+	if status == QuoteConfirmed {
+		found.Basis = SplitBasisContract
+	} else {
+		found.Basis, found.SignedChanges = SplitBasisQuote, 0
 	}
-	return MilestoneSplitBase{}, nil
+	return found, nil
+}
+
+func (q PlannedQuote) SplitBase() MilestoneSplitBase {
+	return MilestoneSplitBase{Total: q.Total + q.SignedChanges, Basis: q.Basis}
+}
+
+func (q PlannedQuote) Reconcile(payments []PaymentMilestone) *domain.InstallmentReconciliation {
+	if q.Basis == SplitBasisNone || len(payments) == 0 {
+		return nil
+	}
+	found := domain.QuotedInstallments{Version: q.Version, QuoteTotal: q.Total, Tax: q.Tax, DesignCredit: q.DesignCredit, SignedChanges: q.SignedChanges, Amounts: PaymentAmounts(payments)}.Reconcile()
+	return &found
+}
+
+func PaymentAmounts(payments []PaymentMilestone) []int64 {
+	amounts := make([]int64, len(payments))
+	for i, payment := range payments {
+		amounts[i] = payment.Amount
+	}
+	return amounts
 }
 
 func rescalePlannedMilestones(ctx context.Context, tx *Tx, caseID, oldTotal, newTotal int64) error {
-	if oldTotal <= 0 || oldTotal == newTotal {
+	if oldTotal == newTotal {
 		return nil
 	}
 	var confirmed, billed int
@@ -61,16 +90,28 @@ func rescalePlannedMilestones(ctx context.Context, tx *Tx, caseID, oldTotal, new
 	if err != nil || len(planned) == 0 {
 		return err
 	}
-	amounts := make([]int64, len(planned))
-	for i, milestone := range planned {
-		amounts[i] = milestone.amount
-	}
-	for i, amount := range scaleAmounts(amounts, oldTotal, newTotal) {
+	for i, amount := range replannedAmounts(planned, oldTotal, newTotal) {
 		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET amount = ? WHERE id = ?`, amount, planned[i].id); err != nil {
 			return fmt.Errorf("rescale milestone: %w", err)
 		}
 	}
 	return nil
+}
+
+func replannedAmounts(planned []openMilestone, oldTotal, newTotal int64) []int64 {
+	amounts := make([]int64, len(planned))
+	shares := make([]int64, len(planned))
+	for i, milestone := range planned {
+		amounts[i], shares[i] = milestone.amount, milestone.percentMilli
+	}
+	switch {
+	case domain.IsPercentSplit(amounts, shares):
+		return domain.SplitByShares(newTotal, shares)
+	case oldTotal > 0:
+		return scaleAmounts(amounts, oldTotal, newTotal)
+	default:
+		return amounts
+	}
 }
 
 func scaleAmounts(amounts []int64, oldTotal, newTotal int64) []int64 {
@@ -193,7 +234,7 @@ func (s *Store) PreviewChangeOrderBilling(ctx context.Context, caseID, changeOrd
 	if changeOrderID > 0 {
 		err = s.db.QueryRowContext(ctx, `SELECT number FROM change_orders WHERE id = ? AND case_id = ?`, changeOrderID, caseID).Scan(&number)
 	} else {
-		err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number)
+		number, err = nextChangeOrderNumber(ctx, s.db, caseID)
 	}
 	if err != nil {
 		return ChangeOrderBillingPreview{}, fmt.Errorf("change order number: %w", notFoundIfNoRows(err))

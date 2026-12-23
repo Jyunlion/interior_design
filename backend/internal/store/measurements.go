@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -13,17 +14,48 @@ const (
 	maxMeasurementNoteRunes = 100
 	maxMeasurementSideCm    = 10000
 	maxMeasurementHeightCm  = 1000
+	maxMeasurementOpenings  = 20
+	maxOpeningCount         = 99
 )
 
-type MeasurementInput struct {
-	Name     string `json:"name"`
-	LengthCm int    `json:"lengthCm"`
+const (
+	OpeningDoor   = "door"
+	OpeningWindow = "window"
+)
+
+type MeasurementOpeningInput struct {
+	Kind     string `json:"kind"`
 	WidthCm  int    `json:"widthCm"`
 	HeightCm int    `json:"heightCm"`
-	Note     string `json:"note"`
+	Count    int    `json:"count"`
+}
+
+type MeasurementInput struct {
+	Name     string                    `json:"name"`
+	LengthCm int                       `json:"lengthCm"`
+	WidthCm  int                       `json:"widthCm"`
+	HeightCm int                       `json:"heightCm"`
+	Note     string                    `json:"note"`
+	Openings []MeasurementOpeningInput `json:"openings"`
 }
 
 type Measurement = MeasurementInput
+
+func (opening MeasurementOpeningInput) validate() error {
+	if opening.Kind != OpeningDoor && opening.Kind != OpeningWindow {
+		return fmt.Errorf("%w: opening kind must be door or window", ErrInvalid)
+	}
+	if opening.WidthCm < 1 || opening.WidthCm > maxMeasurementSideCm {
+		return fmt.Errorf("%w: opening width must be between 1 and 10000 cm", ErrInvalid)
+	}
+	if opening.HeightCm < 1 || opening.HeightCm > maxMeasurementHeightCm {
+		return fmt.Errorf("%w: opening height must be between 1 and 1000 cm", ErrInvalid)
+	}
+	if opening.Count < 1 || opening.Count > maxOpeningCount {
+		return fmt.Errorf("%w: opening count must be between 1 and 99", ErrInvalid)
+	}
+	return nil
+}
 
 func (input MeasurementInput) normalized() (MeasurementInput, error) {
 	input.Name = strings.TrimSpace(input.Name)
@@ -42,6 +74,17 @@ func (input MeasurementInput) normalized() (MeasurementInput, error) {
 	}
 	if utf8.RuneCountInString(input.Note) > maxMeasurementNoteRunes {
 		return input, fmt.Errorf("%w: measurement note must be at most 100 characters", ErrInvalid)
+	}
+	if len(input.Openings) > maxMeasurementOpenings {
+		return input, fmt.Errorf("%w: at most 20 openings per measurement", ErrInvalid)
+	}
+	for _, opening := range input.Openings {
+		if err := opening.validate(); err != nil {
+			return input, err
+		}
+	}
+	if input.Openings == nil {
+		input.Openings = []MeasurementOpeningInput{}
 	}
 	return input, nil
 }
@@ -62,17 +105,13 @@ func normalizeMeasurements(inputs []MeasurementInput) ([]MeasurementInput, error
 }
 
 func (s *Store) ListMeasurements(ctx context.Context, caseID int64) ([]Measurement, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	items, err := s.listMeasurements(ctx, oneCase(caseID))
-	return items.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listMeasurements)
 }
 
 func (s *Store) listMeasurements(ctx context.Context, scope caseScope) (byCase[Measurement], error) {
 	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT case_id, name, length_cm, width_cm, height_cm, note FROM case_measurements WHERE `+where+` ORDER BY position, id`, args...)
+		`SELECT case_id, name, length_cm, width_cm, height_cm, note, openings FROM case_measurements WHERE `+where+` ORDER BY position, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list measurements: %w", err)
 	}
@@ -81,8 +120,12 @@ func (s *Store) listMeasurements(ctx context.Context, scope caseScope) (byCase[M
 	for rows.Next() {
 		var caseID int64
 		var item Measurement
-		if err := rows.Scan(&caseID, &item.Name, &item.LengthCm, &item.WidthCm, &item.HeightCm, &item.Note); err != nil {
+		var openings []byte
+		if err := rows.Scan(&caseID, &item.Name, &item.LengthCm, &item.WidthCm, &item.HeightCm, &item.Note, &openings); err != nil {
 			return nil, fmt.Errorf("scan measurement: %w", err)
+		}
+		if err := json.Unmarshal(openings, &item.Openings); err != nil {
+			return nil, fmt.Errorf("decode measurement openings: %w", err)
 		}
 		items.add(caseID, item)
 	}
@@ -97,17 +140,28 @@ func (s *Store) ReplaceMeasurements(ctx context.Context, caseID int64, inputs []
 	if err != nil {
 		return nil, err
 	}
+	before, err := s.ListMeasurements(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		if err := moveSurfaces(ctx, tx, caseID, renamedRooms(before, items)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM case_measurements WHERE case_id = ?`, caseID); err != nil {
 			return fmt.Errorf("clear measurements: %w", err)
 		}
 		for position, item := range items {
+			openings, err := json.Marshal(item.Openings)
+			if err != nil {
+				return fmt.Errorf("encode measurement openings: %w", err)
+			}
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note); err != nil {
+				`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm, note, openings) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				caseID, position, item.Name, item.LengthCm, item.WidthCm, item.HeightCm, item.Note, string(openings)); err != nil {
 				return fmt.Errorf("insert measurement: %w", err)
 			}
 		}

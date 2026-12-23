@@ -17,17 +17,20 @@ const (
 const unattachedLinkPhoto = `link_upload AND created_at < ?
 	AND site_log_id IS NULL AND change_order_id IS NULL AND punch_item_id IS NULL AND punch_fix_item_id IS NULL
 	AND selection_id IS NULL AND expense_id IS NULL AND repair_request_id IS NULL AND crew_assignment_id IS NULL
-	AND client_request_id IS NULL AND crew_request_id IS NULL AND crew_claim_id IS NULL AND client_todo_id IS NULL AND crew_handoff_assignment_id IS NULL
+	AND client_request_id IS NULL AND crew_request_id IS NULL AND crew_claim_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND crew_handoff_assignment_id IS NULL AND crew_issue_id IS NULL AND crew_photo_item_id IS NULL
 	AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = photos.id)`
 
 const unkeptIntakePhoto = `NOT kept AND created_at < ?`
 
+const unsavedMaterialPhoto = `material_id IS NULL AND created_at < ?`
+
 var errShareUploadFileKept = errors.New("share upload file delete failed")
 
 type ShareUploadCleanup struct {
-	Photos       int `json:"photos"`
-	IntakePhotos int `json:"intakePhotos"`
-	FailedFiles  int `json:"failedFiles"`
+	Photos         int `json:"photos"`
+	IntakePhotos   int `json:"intakePhotos"`
+	MaterialPhotos int `json:"materialPhotos"`
+	FailedFiles    int `json:"failedFiles"`
 }
 
 type shareUploadKind struct {
@@ -45,6 +48,12 @@ func (s *Store) PruneStaleShareUploads(ctx context.Context) (ShareUploadCleanup,
 	}
 	intakePhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "client_intake_photos", where: unkeptIntakePhoto}, cutoff)
 	cleanup.IntakePhotos = intakePhotos
+	cleanup.FailedFiles += failed
+	if err != nil {
+		return cleanup, err
+	}
+	materialPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "material_photos", where: unsavedMaterialPhoto}, cutoff)
+	cleanup.MaterialPhotos = materialPhotos
 	cleanup.FailedFiles += failed
 	return cleanup, err
 }
@@ -86,9 +95,11 @@ func (s *Store) pruneShareUpload(ctx context.Context, kind shareUploadKind, cuto
 		if err != nil {
 			return fmt.Errorf("lock stale %s: %w", kind.table, err)
 		}
-		if err := s.photos.Delete(ctx, fileName); err != nil {
-			slog.Warn("delete stale share upload file", "table", kind.table, "id", id, "error", err)
-			return errShareUploadFileKept
+		for _, file := range withThumbs([]string{fileName}) {
+			if err := s.photos.Delete(ctx, file); err != nil {
+				slog.Warn("delete stale share upload file", "table", kind.table, "id", id, "error", err)
+				return errShareUploadFileKept
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+kind.table+` WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete stale %s: %w", kind.table, err)

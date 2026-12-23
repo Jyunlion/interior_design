@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
 import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -65,7 +69,6 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           )}
         </dl>
       )}
-      {totals.overdueCount > 0 && <p className="notice notice--warning">有 {totals.overdueCount} 筆押金已過預計退還日還沒拿回來。</p>}
       {caseData.acceptedAt && totals.missingRefundDateCount > 0 && (
         <p className="notice notice--warning">已驗收，{totals.missingRefundDateCount} 筆押金還沒填預計退還日，補上才會提醒你去要。</p>
       )}
@@ -74,9 +77,11 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           submitLabel="儲存"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.createDeposit(caseData.id, input))) {
+            const saved = await run(() => api.createDeposit(caseData.id, input))
+            if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       ) : (
@@ -121,9 +126,11 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateDeposit(deposit.id, input))) {
+            const saved = await run(() => api.updateDeposit(deposit.id, input))
+            if (saved) {
               setEditing(false)
             }
+            return saved
           }}
         />
       </li>
@@ -181,9 +188,11 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
             submitLabel="記成支出"
             onCancel={() => setExpensing(false)}
             onSubmit={async (input) => {
-              if (await run(() => api.createDepositExpense(deposit.id, input))) {
+              const saved = await run(() => api.createDepositExpense(deposit.id, input))
+              if (saved) {
                 setExpensing(false)
               }
+              return saved
             }}
           />
         </>
@@ -193,10 +202,12 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           deposit={deposit}
           onCancel={() => setRefunding(false)}
           onSubmit={async (refundedOn, refundedAmount) => {
-            if (await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))) {
+            const saved = await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))
+            if (saved) {
               setRefunding(false)
               setOfferingExpense(refundedAmount < deposit.amount)
             }
+            return saved
           }}
         />
       )}
@@ -233,16 +244,19 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
             編輯
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteDeposit(deposit.id))}>
-            刪除
-          </button>
+          <ProposalDelete
+            label={`${deposit.payee} ${formatMoney(deposit.amount)}`}
+            action="刪除"
+            consequence={deposit.expenseId ? '已經記成支出的部分不會刪。' : ''}
+            onDelete={deleteThenReload(run, () => api.deleteDeposit(deposit.id))}
+          />
         </div>
       )}
     </li>
   )
 }
 
-type RefundProps = { deposit: Deposit; onCancel: () => void; onSubmit: (refundedOn: string, refundedAmount: number) => Promise<void> }
+type RefundProps = { deposit: Deposit; onCancel: () => void; onSubmit: (refundedOn: string, refundedAmount: number) => Promise<boolean> }
 
 function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
   const today = todayInTaipei()
@@ -253,18 +267,20 @@ function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
   const validAmount = parsed !== null && parsed >= 0 && parsed <= deposit.amount ? parsed : null
   const validDate = refundedOn !== '' && refundedOn >= deposit.paidOn && refundedOn <= today
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (validAmount === null || !validDate) {
-      return
+      return false
     }
     setBusy(true)
-    await onSubmit(refundedOn, validAmount)
+    const saved = await onSubmit(refundedOn, validAmount)
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [refundedOn, amount], what: `${deposit.payee}退還的押金`, save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label="押金退還">
+    <form ref={form} className="stack" onSubmit={submit} aria-label="押金退還">
       <div className="grid-2">
         <label className="field">
           <span>退還日</span>
@@ -275,6 +291,7 @@ function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
           <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} explained />
       {validAmount !== null && validAmount < deposit.amount && (
         <p className="hint">
           少退 <Money amount={deposit.amount - validAmount} />（例如被扣清潔費或修繕費）
@@ -298,7 +315,7 @@ type FormProps = {
   minAmount?: number
   submitLabel: string
   onCancel: () => void
-  onSubmit: (input: DepositInput) => Promise<void>
+  onSubmit: (input: DepositInput) => Promise<boolean>
 }
 
 const emptyDeposit = (): DepositInput => ({ payee: depositPayees[0], amount: 0, paidOn: todayInTaipei(), expectedRefundOn: '', note: '' })
@@ -314,18 +331,20 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
   const validAmount = parsed !== null && parsed >= minAmount ? parsed : null
   const refundBeforePaid = input.expectedRefundOn !== '' && input.expectedRefundOn < input.paidOn
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (validAmount === null) {
-      return
+      return false
     }
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount })
+    const saved = await onSubmit({ ...input, amount: validAmount })
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: [input, amount], what: input.payee ? `付給${input.payee}的押金` : '押金', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <fieldset className="field">
         <legend>付給誰</legend>
         <div className="chip-row">
@@ -372,6 +391,7 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
           <input className="input" type="date" value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
         </label>
       </div>
+      <MoneyReading text={amount} explained />
       <label className="field">
         <span>預計退還日（選填）</span>
         <input className="input" type="date" min={input.paidOn} value={input.expectedRefundOn} onChange={(e) => set({ expectedRefundOn: e.target.value })} />

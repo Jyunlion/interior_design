@@ -1,168 +1,170 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { api } from '../api/client.ts'
-import type { Case, OpenOverpayment, Payable, StopNotice, TaskSnooze } from '../api/types.ts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Case } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { formatSnoozeDate, snoozeFingerprint, snoozeOptions, splitSnoozed } from '../lib/taskSnooze.ts'
-import { todayTasks, type TodayFocus, type TodayTask } from '../lib/todayTasks.ts'
+import { focusIsLost, focusRegion } from '../lib/focus.ts'
+import { laterGroups, otherGroup, urgentTasks, type HomeGroup, type HomeItem, type HomeTask } from '../lib/homeTasks.ts'
+import { formatSnoozeDate, type SnoozedEntry, type SnoozeTarget } from '../lib/taskSnooze.ts'
+import type { HomeTaskList } from '../lib/useHomeTasks.ts'
+import HomeTaskRow, { type RowActions } from './HomeTaskRow.tsx'
+import '../styles/today-tasks.css'
 
-type Props = {
-  cases: Case[]
-  focus: TodayFocus | null
-  onFocus: (focus: TodayFocus | null) => void
+const urgentShown = 3
+
+type Settled = { message: string; taskKey?: SnoozeTarget['taskKey'] }
+
+type Props = { cases: Case[]; list: HomeTaskList; notices?: string[]; onReminded: (caseId: number) => void; children?: ReactNode }
+
+function TaskRows({ tasks, actions }: { tasks: HomeTask[]; actions: RowActions }) {
+  return tasks.map((home) => <HomeTaskRow key={home.task.key} home={home} {...actions} />)
 }
 
-function TaskBody({ task }: { task: TodayTask }) {
+function UrgentTasks({ tasks, actions }: { tasks: HomeTask[]; actions: RowActions }) {
+  const [all, setAll] = useState(false)
+  const folded = tasks.length > urgentShown + 1 ? tasks.length - urgentShown : 0
+  return (
+    <ul className="group today-tasks">
+      <TaskRows tasks={folded > 0 && !all ? tasks.slice(0, urgentShown) : tasks} actions={actions} />
+      {folded > 0 && (
+        <li>
+          <button type="button" className="today-tasks__toggle today-tasks__toggle--center" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? '收起' : `還有 ${folded} 件`}
+            <span aria-hidden="true">{all ? ' ▴' : ' ▾'}</span>
+          </button>
+        </li>
+      )}
+    </ul>
+  )
+}
+
+type LaterGroupProps = { group: HomeGroup; notices?: string[]; open: boolean; onToggle: () => void; actions: RowActions }
+
+function LaterGroup({ group, notices = [], open, onToggle, actions }: LaterGroupProps) {
+  const { title, count, tasks } = group
+  if (tasks.length + notices.length === 1) {
+    return <TaskRows tasks={tasks} actions={actions} />
+  }
+  return (
+    <li>
+      <button type="button" className="today-tasks__toggle today-tasks__toggle--group" aria-expanded={open} onClick={onToggle}>
+        <span className="group__title">{title}</span>{' '}
+        <span className="muted">
+          {count + notices.length} 件<span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
+        </span>{' '}
+        {!open && <span className="muted today-tasks__kinds">{[...tasks.map(({ task }) => task.label), ...notices].join('、')}</span>}
+      </button>
+      {open && tasks.length > 0 && (
+        <ul className="today-tasks__group" aria-label={title}>
+          <TaskRows tasks={tasks} actions={actions} />
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function SnoozedTasks({ snoozed, onUnsnooze }: { snoozed: SnoozedEntry[]; onUnsnooze: (entry: SnoozedEntry) => void }) {
+  const [open, setOpen] = useState(false)
+  if (snoozed.length === 0) {
+    return null
+  }
   return (
     <>
-      <span className="group__main">
-        <span className="group__title">{task.label}</span>
-        {task.detail && <span className="muted">{task.detail}</span>}
-      </span>
-      <span className="chevron" aria-hidden="true">
-        ›
-      </span>
+      <button type="button" className="today-tasks__snoozed-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        已延後 {snoozed.length} 項
+        <span className="today-tasks__snoozed-chevron" aria-hidden="true">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      {open && (
+        <ul className="group">
+          {snoozed.map((entry) => (
+            <li key={`${entry.taskKey}|${entry.fingerprint}`} className="today-tasks__row">
+              <span className="group__main today-tasks__snoozed-main">
+                <span className="group__title">{entry.title}</span>
+                {entry.detail && <span className="muted">{entry.detail}</span>}
+                <span className="muted">{formatSnoozeDate(entry.until)} 再提醒</span>
+              </span>
+              <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${entry.name}`} onClick={() => onUnsnooze(entry)}>
+                取消延後
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }
 
-function SnoozeControl({ task, today, onSnooze }: { task: TodayTask; today: string; onSnooze: (until: string) => void }) {
-  const [open, setOpen] = useState(false)
-  if (!open) {
-    return (
-      <button type="button" className="today-tasks__snooze" aria-label={`稍後再提醒：${task.label}`} onClick={() => setOpen(true)}>
-        稍後
-      </button>
-    )
-  }
-  return (
-    <span className="today-tasks__snooze-options" role="group" aria-label="延後到">
-      {snoozeOptions(task, today).map((option) => (
-        <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label}再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
-          {option.label} {option.date}
-        </button>
-      ))}
-      <button type="button" className="today-tasks__snooze" aria-label="取消" onClick={() => setOpen(false)}>
-        ✕
-      </button>
-    </span>
-  )
-}
-
-function TodayTasks({ cases, focus, onFocus }: Props) {
-  const [due, setDue] = useState<Payable[]>([])
-  const [notices, setNotices] = useState<StopNotice[]>([])
-  const [overpayments, setOverpayments] = useState<OpenOverpayment[]>([])
-  const [snoozes, setSnoozes] = useState<TaskSnooze[]>([])
-  const [showSnoozed, setShowSnoozed] = useState(false)
-  const [snoozeFailed, setSnoozeFailed] = useState(false)
+function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) {
+  const [open, setOpen] = useState<HomeGroup['place'][]>([])
+  const [settled, setSettled] = useState<Settled>({ message: '' })
+  const section = useRef<HTMLElement>(null)
+  const { visible, snoozed, failed, snooze, unsnooze } = list
+  const urgent = urgentTasks(visible)
+  const later = laterGroups(visible, cases)
+  const others = later.find(({ place }) => place === 'other')?.tasks.length ?? 0
+  const folded = notices.length > 0 && others + notices.length > 1
+  const groups = folded && others === 0 ? [...later, otherGroup] : later
+  const actions: RowActions = { cases, today: todayInTaipei(), onReminded, onSnooze: (home, items, until) => void postpone(home, items, until) }
 
   useEffect(() => {
-    api
-      .listDuePayables()
-      .then((list) => setDue(Array.isArray(list) ? list : []))
-      .catch(() => setDue([]))
-    api
-      .listStopNotices()
-      .then((list) => setNotices(Array.isArray(list) ? list : []))
-      .catch(() => setNotices([]))
-    api
-      .listOpenOverpayments()
-      .then((open) => setOverpayments(Array.isArray(open?.items) ? open.items : []))
-      .catch(() => setOverpayments([]))
-    api
-      .listTaskSnoozes()
-      .then((list) => setSnoozes(Array.isArray(list) ? list : []))
-      .catch(() => setSnoozes([]))
-  }, [])
-
-  const today = todayInTaipei()
-  const tasks = todayTasks(cases, due, today, notices, overpayments)
-  if (tasks.length === 0) {
-    return null
-  }
-  const { visible, snoozed } = splitSnoozed(tasks, snoozes, today)
-
-  async function snooze(task: TodayTask, until: string) {
-    const next = { taskKey: task.key, fingerprint: snoozeFingerprint(task), until }
-    try {
-      await api.snoozeTask(next)
-      setSnoozeFailed(false)
-      setSnoozes((current) => [...current.filter((s) => !(s.taskKey === next.taskKey && s.fingerprint === next.fingerprint)), next])
-      if (task.focus && task.focus === focus) {
-        onFocus(null)
+    if (settled.message && focusIsLost()) {
+      const row = settled.taskKey && section.current?.querySelector<HTMLElement>(`[data-task="${settled.taskKey}"] a`)
+      if (row) {
+        row.focus({ preventScroll: true })
+      } else {
+        focusRegion(section.current)
       }
-    } catch {
-      setSnoozeFailed(true)
+    }
+  }, [settled])
+
+  async function postpone(home: HomeTask, items: HomeItem[], until: string) {
+    if (await snooze(home, items, until)) {
+      const what = items.length > 1 ? `${items.length} ${home.unit}「${home.task.label}」` : `「${items[0].name}」`
+      setSettled({ message: `${what}已延後，${formatSnoozeDate(until)} 再提醒`, taskKey: home.task.key })
     }
   }
 
-  async function unsnooze(task: TodayTask) {
-    const target = { taskKey: task.key, fingerprint: snoozeFingerprint(task) }
-    try {
-      await api.clearTaskSnooze(target)
-      setSnoozeFailed(false)
-      setSnoozes((current) => current.filter((s) => !(s.taskKey === target.taskKey && s.fingerprint === target.fingerprint)))
-    } catch {
-      setSnoozeFailed(true)
+  async function bringBack(entry: SnoozedEntry) {
+    if (await unsnooze(entry)) {
+      setSettled({ message: `「${entry.name}」已放回清單`, taskKey: entry.taskKey })
     }
   }
 
+  function toggle(place: HomeGroup['place']) {
+    setOpen((current) => (current.includes(place) ? current.filter((entry) => entry !== place) : [...current, place]))
+  }
+
+  const listed = visible.length + snoozed.length > 0 || folded
   return (
-    <section className="stack" aria-label="今天要做的事">
-      <h2 className="section-title">今天要做的事</h2>
-      <ul className="group today-tasks">
-        {visible.map((task) => (
-          <li key={task.key} className="today-tasks__row">
-            {task.to ? (
-              <Link className="group__link" to={task.to}>
-                <TaskBody task={task} />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className={`list__button${focus === task.focus ? ' today-tasks__active' : ''}`}
-                aria-pressed={focus === task.focus}
-                onClick={() => onFocus(focus === task.focus ? null : (task.focus ?? null))}
-              >
-                <TaskBody task={task} />
-              </button>
-            )}
-            <SnoozeControl task={task} today={today} onSnooze={(until) => void snooze(task, until)} />
-          </li>
-        ))}
-      </ul>
-      {snoozeFailed && (
+    <section ref={section} className="stack" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
+      {listed && <h2 className="section-title">今天要做的事</h2>}
+      {urgent.length > 0 && <UrgentTasks tasks={urgent} actions={actions} />}
+      {groups.length > 0 && (
+        <ul className="group" aria-label="不急的事">
+          {groups.map((group) => (
+            <LaterGroup
+              key={group.place}
+              group={group}
+              notices={folded && group.place === 'other' ? notices : undefined}
+              open={open.includes(group.place)}
+              onToggle={() => toggle(group.place)}
+              actions={actions}
+            />
+          ))}
+        </ul>
+      )}
+      <div className="stack" hidden={folded ? !open.includes('other') : notices.length === 0}>
+        {children}
+      </div>
+      {failed && (
         <p className="error-text" role="alert">
           操作失敗，請再試一次。
         </p>
       )}
-      {snoozed.length > 0 && (
-        <>
-          <button type="button" className="today-tasks__snoozed-toggle" aria-expanded={showSnoozed} onClick={() => setShowSnoozed(!showSnoozed)}>
-            已延後 {snoozed.length} 項
-            <span className="today-tasks__snoozed-chevron" aria-hidden="true">
-              {showSnoozed ? '▴' : '▾'}
-            </span>
-          </button>
-          {showSnoozed && (
-            <ul className="group today-tasks today-tasks--snoozed">
-              {snoozed.map(({ task, until }) => (
-                <li key={task.key} className="today-tasks__row">
-                  <span className="group__main today-tasks__snoozed-main">
-                    <span className="group__title">{task.label}</span>
-                    {task.detail && <span className="muted">{task.detail}</span>}
-                    <span className="muted">{formatSnoozeDate(until)} 再提醒</span>
-                  </span>
-                  <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${task.label}`} onClick={() => void unsnooze(task)}>
-                    取消延後
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      <p className={settled.message && !failed ? 'hint' : 'visually-hidden'} role="status">
+        {failed ? '' : settled.message}
+      </p>
+      <SnoozedTasks snoozed={snoozed} onUnsnooze={(entry) => void bringBack(entry)} />
     </section>
   )
 }

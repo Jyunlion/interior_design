@@ -72,6 +72,20 @@ describe('ExpenseReconcile', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)).toEqual(['/api/bank-statements/match-expenses'])
   })
 
+  it('says who an alias belongs to and that a shared name is never picked', async () => {
+    const aliased = { ...payable, payee: '阿明水電', trade: '水電', crewName: '陳大明' }
+    vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match-expenses' ? { ignoredLines: 0, lines: [{ ...firstMatch.lines[1], contested: true, possible: [aliased] }] } : [])))
+    render(
+      <MemoryRouter initialEntries={['/money/reconcile?mode=expenses']}>
+        <BankReconcilePage />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('貼上信用卡或網銀支出明細'), { target: { value: 'card text' } })
+    fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
+    expect(await screen.findByText('王宅・阿明水電（陳大明） 水電')).toBeInTheDocument()
+    expect(screen.getByText(/系統不會自動選/)).toBeInTheDocument()
+  })
+
   it('lets the designer accept a nearby recorded expense without writing', async () => {
     const nearby = { ...recorded, id: 9, dayGap: 5 }
     const fetchMock = stubFetch()
@@ -114,8 +128,9 @@ describe('ExpenseReconcile', () => {
     expect(within(line).getByText('沒記錄')).toBeInTheDocument()
     fireEvent.click(within(line).getByRole('button', { name: '補記支出 NT$ 8,800' }))
     expect(within(line).queryByLabelText('付給誰')).not.toBeInTheDocument()
-    fireEvent.change(await within(line).findByLabelText('記到哪個案件'), { target: { value: '2' } })
-    expect(within(line).getByLabelText('付給誰')).toHaveValue('全國電子')
+    await within(line).findByRole('option', { name: '林宅' })
+    fireEvent.change(within(line).getByLabelText('記到哪個案件'), { target: { value: '2' } })
+    expect(await within(line).findByLabelText('付給誰')).toHaveValue('全國電子')
     expect(within(line).getByLabelText('金額（NT$）')).toHaveValue('8800')
     expect(within(line).getByLabelText('日期')).toHaveValue('2026-12-10')
     fireEvent.change(within(line).getByLabelText('工種（選填）'), { target: { value: '家電' } })

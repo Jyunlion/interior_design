@@ -113,10 +113,19 @@ describe('changeOrderMessage', () => {
   })
 })
 
+describe('quoteMessage for a resent quote', () => {
+  it('says the same version was updated and when', () => {
+    expect(quoteMessage(wang, { version: 1, total: 88000, resentAt: '2026-12-21T17:00:00Z' })).toBe(
+      '王先生您好，「王宅」第 1 版報價（12/22 更新，請以這份為準）共 NT$ 88,000，請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+})
+
 describe('link messages', () => {
   it('greet without repeating the client name', () => {
     expect(acceptanceMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」驗收缺失/)
     expect(progressMessage(wang)).toBe('王先生您好，「王宅」施工進度與付款紀錄都在這裡：')
+    expect(progressMessage(wang, true)).toBe('王先生您好，「王宅」目前進度和要您確認的項目都在這裡：')
     expect(selectionsMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」這次討論的選材/)
   })
 })

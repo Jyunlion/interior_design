@@ -5,6 +5,14 @@ export function formatMoney(amount: number): string {
   return `${sign}NT$ ${moneyFormat.format(Math.abs(amount))}`
 }
 
+export function unbrokenMoney(amount: number): string {
+  return wholeAmounts(formatMoney(amount))
+}
+
+export function wholeAmounts(text: string): string {
+  return text.replaceAll('NT$ ', 'NT$\u00a0')
+}
+
 export function formatQuantity(quantityMilli: number): string {
   const value = quantityMilli / 1000
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
@@ -18,12 +26,44 @@ export function parseQuantity(text: string): number | null {
   return Math.round(Number(trimmed) * 1000)
 }
 
+export function halfWidth(text: string): string {
+  return text.replace(/[\uFF01-\uFF5E\u3000]/g, (char) =>
+    char === '\u3000' ? ' ' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+  )
+}
+
+function withoutSeparators(text: string): string {
+  return halfWidth(text).replace(/[,\s]/g, '')
+}
+
+export function parseWholeNumber(text: string): number | null {
+  const cleaned = withoutSeparators(text)
+  return /^-?\d+$/.test(cleaned) ? Number(cleaned) : null
+}
+
+const wanAmount = /^(-?)(\d+)(?:\.(\d{1,4}))?萬元?$/
+
 export function parseMoney(text: string): number | null {
-  const cleaned = text.replace(/[,\s]/g, '')
-  if (!/^-?\d+$/.test(cleaned)) {
-    return null
+  const cleaned = withoutSeparators(text)
+  const match = wanAmount.exec(cleaned)
+  if (!match) {
+    return parseWholeNumber(cleaned.replace(/元$/, ''))
   }
-  return Number(cleaned)
+  const [, minus, wan, fraction = ''] = match
+  const amount = Number(wan + fraction.padEnd(4, '0'))
+  return minus ? 0 - amount : amount
+}
+
+export const moneyExample = '請填整數金額，例如 300,000 或 30 萬'
+
+export type MoneyReading = { understood: string; problem: string }
+
+export function readMoney(text: string): MoneyReading {
+  if (text.trim() === '' || /^-?[\d,\s]+$/.test(text)) {
+    return { understood: '', problem: '' }
+  }
+  const amount = parseMoney(text)
+  return amount === null ? { understood: '', problem: `看不懂「${text.trim()}」，${moneyExample}` } : { understood: `＝ ${unbrokenMoney(amount)}`, problem: '' }
 }
 
 export function lineAmount(quantityMilli: number, unitPrice: number): number {
@@ -50,6 +90,10 @@ export function formatShortDateTime(iso: string): string {
   }).formatToParts(new Date(iso))
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
   return `${Number(part('month'))}/${Number(part('day'))} ${part('hour')}:${part('minute')}`
+}
+
+export function formatShortDate(iso: string): string {
+  return formatShortDateTime(iso).split(' ')[0]
 }
 
 export function formatDate(iso: string | null): string {

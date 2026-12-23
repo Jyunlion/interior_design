@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../../lib/format.ts'
 import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptNo.ts'
 import type { Case, Expense } from '../../api/types.ts'
+import { makeProfit, makeTrade } from '../../test/caseProfit.ts'
 import ExpensesTab from './ExpensesTab.tsx'
 
 const caseData = { id: 7, name: '陳宅', summary: { contractTotal: 300000, paidTotal: 90000 } } as Case
@@ -66,7 +67,7 @@ describe('ExpensesTab', () => {
     expect(screen.queryByLabelText(/進項發票號碼/)).toBeNull()
   })
 
-  it('records an expense and shows the margin', async () => {
+  it('records an expense and adds it to the total', async () => {
     let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-04', photoIds: [5], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/crew-contacts')) {
@@ -85,7 +86,7 @@ describe('ExpensesTab', () => {
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
 
     const figures = await screen.findByLabelText('收支')
-    expect(await within(figures).findByText('目前・支出還沒記完（60%）')).toBeTruthy()
+    await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 120,000'))
 
     fireEvent.click(screen.getByRole('button', { name: '＋ 記一筆支出' }))
     fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
@@ -95,7 +96,7 @@ describe('ExpensesTab', () => {
     fireEvent.click(screen.getByLabelText(/還沒付/))
     fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
 
-    expect(await within(figures).findByText('目前・支出還沒記完（40%）')).toBeTruthy()
+    await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 180,000'))
     expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
     expect(within(figures).getByText('其中還沒付')).toBeTruthy()
     expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
@@ -207,7 +208,7 @@ describe('ExpensesTab', () => {
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
     expect(body).toMatchObject({ paid: true, paidOn: '2026-12-02' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
-    expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
   })
@@ -269,50 +270,20 @@ describe('ExpensesTab', () => {
     expect(posted[0]).toMatchObject({ payee: '小林 ', trade: '油漆', amount: 8000 })
   })
 
-  it('shows quoted budget against spending per trade', async () => {
-    const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 100000 }, { trade: '泥作', amount: 80000 }] }
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => {
-        const url = String(input)
-        if (url.endsWith('/quotes')) {
-          return Promise.resolve(jsonResponse([quote]))
-        }
-        if (url.endsWith('/change-orders') || url.endsWith('/crew-contacts')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        return Promise.resolve(jsonResponse(expenses))
-      }),
-    )
-    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    const budgets = await screen.findByRole('region', { name: '各工種預算' })
-    const rows = within(budgets).getAllByRole('listitem')
-    expect(rows[0].textContent).toContain('水電')
-    expect(rows[0].textContent).toContain('超支 NT$ 20,000')
-    expect(rows[1].textContent).toContain('剩 NT$ 80,000')
-  })
-
   it('compares estimated cost with actual spending per trade once the case is completed', async () => {
-    const quote = {
-      id: 1,
-      version: 1,
-      status: 'confirmed',
-      items: [
-        { trade: '水電', amount: 200000, quantityMilli: 1000, unitCost: 100000 },
-        { trade: '木作', amount: 150000, quantityMilli: 1000, unitCost: 90000 },
-        { trade: '泥作', amount: 80000, quantityMilli: 1000 },
-      ],
-    }
+    const profit = makeProfit({
+      completed: true,
+      trades: [makeTrade('水電', { quoted: 200000, estimatedCost: 100000, spent: 120000 }), makeTrade('木作', { quoted: 150000, estimatedCost: 90000, spent: 80000 }), makeTrade('泥作', { quoted: 80000, missingCost: 1, spent: 50000 }), makeTrade('拆除')],
+    })
     const expense = (id: number, trade: string, amount: number) => ({ id, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade, amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' })
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/quotes')) {
-          return Promise.resolve(jsonResponse([quote]))
+        if (url.endsWith('/profit')) {
+          return Promise.resolve(jsonResponse(profit))
         }
-        if (url.endsWith('/change-orders') || url.endsWith('/crew-contacts')) {
+        if (url.endsWith('/crew-contacts')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse([expense(1, '水電', 120000), expense(2, '木作', 80000), expense(3, '泥作', 50000)]))
@@ -328,7 +299,6 @@ describe('ExpensesTab', () => {
     const table = await screen.findByRole('region', { name: '各工種預估成本對照' })
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
     expect(scrollIntoView.mock.contexts[0]).toBe(table)
-    expect(screen.queryByRole('region', { name: '各工種預算' })).toBeNull()
     const rows = within(table).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
       '工種預估成本實際支出差額',
@@ -343,60 +313,33 @@ describe('ExpensesTab', () => {
     expect(within(table).getByText('有 1 項報價沒填成本，那幾個工種的差額只供參考，不標紅。')).toBeInTheDocument()
   })
 
-  it('shows the estimated margin from quote costs next to the current one', async () => {
-    const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 200000, quantityMilli: 1000, unitCost: 120000 }, { trade: '泥作', amount: 100000, quantityMilli: 1000 }] }
-    const order = { id: 2, status: 'approved', items: [{ trade: '水電', amount: 50000, quantityMilli: 1000, unitCost: 30000 }] }
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
-    const stub = () =>
+  it('shows the expected margin before acceptance and the actual one afterwards', async () => {
+    const profit = makeProfit({ revenue: 300000, cost: 150000, profit: 150000, trades: [makeTrade('水電', { estimatedCost: 150000, cost: 150000, agreedLeft: 20000, missingCost: 1 })] })
+    const spent = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
+    const stub = (completed: boolean) =>
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/quotes')) {
-          return Promise.resolve(jsonResponse([quote]))
-        }
-        if (url.endsWith('/change-orders')) {
-          return Promise.resolve(jsonResponse([order]))
-        }
-        if (url.endsWith('/crew-contacts')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        return Promise.resolve(jsonResponse(expenses))
+        return Promise.resolve(jsonResponse(url.endsWith('/profit') ? { ...profit, completed } : url.endsWith('/expenses') ? spent : []))
       })
-    vi.stubGlobal('fetch', stub())
-    const running = { ...caseData, acceptedAt: null, archivedAt: null } as Case
-    const { unmount } = render(<ExpensesTab caseData={running} onChanged={() => undefined} />)
-    const figures = await screen.findByLabelText('收支')
-    expect(await within(figures).findByText('預估毛利（50%）')).toBeTruthy()
-    expect(within(figures).getByText('目前・支出還沒記完（80%）').parentElement).toHaveClass('figure-list__pending')
-    expect(screen.getByText('報價還有 1 項沒填成本，實際毛利會比預估低。')).toBeTruthy()
+    const tab = (shown: Partial<Case>) =>
+      render(
+        <MemoryRouter>
+          <ExpensesTab caseData={{ ...caseData, ...shown } as Case} onChanged={() => undefined} />
+        </MemoryRouter>,
+      )
+    vi.stubGlobal('fetch', stub(false))
+    const { unmount } = tab({ acceptedAt: null, archivedAt: null })
+    expect(await screen.findByText('NT$ 150,000（50%）')).toBeInTheDocument()
+    expect(screen.queryByText(/實際毛利/)).toBeNull()
     unmount()
 
-    vi.stubGlobal('fetch', stub())
-    render(
-      <MemoryRouter>
-        <ExpensesTab caseData={{ ...running, acceptedAt: '2026-12-10T00:00:00Z' }} onChanged={() => undefined} />
-      </MemoryRouter>,
-    )
-    const accepted = await screen.findByLabelText('收支')
-    expect((await within(accepted).findByText('實際毛利（80%）')).parentElement).toHaveClass('figure-list__total')
-    expect(await within(accepted).findByText('預估毛利（50%）')).toBeTruthy()
-  })
-
-  it('says the quote has no costs instead of an estimate', async () => {
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => {
-        const url = String(input)
-        if (url.endsWith('/quotes') || url.endsWith('/change-orders') || url.endsWith('/crew-contacts')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        return Promise.resolve(jsonResponse(expenses))
-      }),
-    )
-    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    vi.stubGlobal('fetch', stub(true))
+    tab({ acceptedAt: '2026-12-10T00:00:00Z' })
     const figures = await screen.findByLabelText('收支')
-    expect(await within(figures).findByText('報價沒填成本')).toBeTruthy()
-    expect(within(figures).getByText('目前・支出還沒記完（80%）')).toBeTruthy()
+    expect((await within(figures).findByText('實際毛利（80%）')).parentElement).toHaveClass('figure-list__total')
+    expect(await within(figures).findByText('預估毛利（50%）')).toBeInTheDocument()
+    expect(screen.getByText('報價還有 1 項沒填成本，預估毛利會偏高。')).toBeInTheDocument()
+    expect(screen.getByText(/師傅請款待核對或談好還沒請款/)).toHaveTextContent('還有 NT$ 20,000')
   })
 
   it('keeps advances out of costs and reminds to bill them', async () => {
@@ -420,7 +363,7 @@ describe('ExpensesTab', () => {
       </MemoryRouter>,
     )
     const figures = await screen.findByLabelText('收支')
-    expect(await within(figures).findByText('目前・支出還沒記完（60%）')).toBeTruthy()
+    await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 120,000'))
     expect(within(figures).getByText('代墊款（不算成本）').nextSibling).toHaveTextContent('NT$ 50,000')
     expect(screen.getByRole('status')).toHaveTextContent('還有 1 筆代墊款 NT$ 32,000 沒向業主請款')
     expect(screen.getByRole('link', { name: '到「業主請款」請款' })).toHaveAttribute('href', '/cases/7?tab=payments')

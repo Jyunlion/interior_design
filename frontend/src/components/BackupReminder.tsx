@@ -3,9 +3,14 @@ import { Link } from 'react-router'
 import { api, fullExportUrl } from '../api/client.ts'
 import { autoBackupWarningText, backupReminderText, latestBackupAt } from '../lib/backup.ts'
 
-function BackupReminder() {
+type Props = { onShown?: (shown: boolean) => void }
+
+function BackupReminder({ onShown }: Props) {
   const [reminder, setReminder] = useState('')
   const [autoWarning, setAutoWarning] = useState('')
+  const shown = Boolean(reminder || autoWarning)
+
+  useEffect(() => onShown?.(shown), [shown, onShown])
 
   useEffect(() => {
     api

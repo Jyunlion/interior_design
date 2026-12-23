@@ -36,7 +36,7 @@ describe('CrewNeighbors', () => {
   it('lists the case trades around this one and highlights the previous trade', () => {
     render(<CrewNeighbors crew={crew} today="2026-12-13" />)
     const section = screen.getByRole('region', { name: '本案工程進度' })
-    expect(within(section).getByText('前一個工種：水電 12/10（四）～12/12（六） 已完工')).toBeInTheDocument()
+    expect(within(section).getByText('前一個水電已完工')).toBeInTheDocument()
     const items = within(section).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
       '拆除12/1（二）～12/3（四）已完工',
@@ -60,6 +60,22 @@ describe('CrewNeighbors', () => {
     const unfinished = { ...crew, neighbors: [{ ...crew.neighbors[1], status: 'confirmed' as const }] }
     render(<CrewNeighbors crew={unfinished} today="2026-12-11" />)
     expect(screen.getByText('前一個工種：水電 12/10（四）～12/12（六） 進行中')).toHaveClass('notice--warning')
+  })
+
+  it('does not call a trade in rework done', () => {
+    const rework = { requestedAt: '2026-12-13T02:00:00Z', note: '補矽利康', photoIds: [], doneAt: null, doneBy: '', doneNote: '' }
+    const redoing = { ...crew, neighbors: [{ ...crew.neighbors[1], status: 'rework' as const }] }
+    const { rerender } = render(<CrewNeighbors crew={redoing} today="2026-12-12" />)
+    expect(screen.getByText('前一個工種：水電 12/10（四）～12/12（六） 補做中，還沒完工')).toHaveClass('notice--warning')
+    expect(screen.queryByText(/已完工/)).toBeNull()
+    rerender(<CrewNeighbors crew={{ ...redoing, doneAt: '2026-12-18T09:00:00Z', rework }} today="2026-12-19" />)
+    expect(screen.getByRole('listitem', { current: true })).toHaveTextContent('補做中，還沒完工')
+  })
+
+  it('leaves the warning to the hold block from the day before entry', () => {
+    const redoing = { ...crew, neighbors: [{ ...crew.neighbors[1], status: 'rework' as const }] }
+    render(<CrewNeighbors crew={redoing} today="2026-12-13" />)
+    expect(screen.queryByText(/^前一個工種：/)).toBeNull()
   })
 
   it('renders nothing without other trades', () => {

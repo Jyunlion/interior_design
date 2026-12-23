@@ -15,7 +15,10 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const crewFeedPastDays = 30
+const (
+	crewFeedPastDays       = 30
+	crewUnreportedPastDays = 30
+)
 
 type crewScheduleView struct {
 	Kind     store.ShareKind    `json:"kind"`
@@ -55,7 +58,9 @@ func (a *api) registerCrewScheduleShare(mux *http.ServeMux) {
 func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
 	var request confirmRequest
 	a.scheduleVisitAction(w, r, &request, func(token string, id int64) error {
-		return a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, requester(r, request.Name))
+		by := requester(r, request.Name)
+		by.Seen = request.Seen
+		return a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, by)
 	})
 }
 
@@ -113,29 +118,20 @@ func (a *api) crewStudio(ctx context.Context) (*store.Studio, error) {
 	return &studio, nil
 }
 
-func upcomingVisits(visits []store.CrewScheduleVisit) []store.CrewScheduleVisit {
-	upcoming := []store.CrewScheduleVisit{}
-	for _, visit := range visits {
-		if !visit.Done {
-			upcoming = append(upcoming, visit)
-		}
-	}
-	return upcoming
-}
-
 func (a *api) buildCrewScheduleView(ctx context.Context, token string) (crewScheduleView, error) {
-	today := taipeiDay(a.store.Now())
-	schedule, err := a.store.CrewScheduleByToken(ctx, token, today)
+	now := a.store.Now()
+	schedule, err := a.store.CrewScheduleByToken(ctx, token, taipeiDay(now.AddDate(0, 0, -crewUnreportedPastDays)))
 	if err != nil {
 		return crewScheduleView{}, err
 	}
-	schedule.Visits = upcomingVisits(schedule.Visits)
+	schedule.SplitByToday(taipeiDay(now))
 	view := crewScheduleView{Kind: store.ShareCrewSchedule, Schedule: schedule}
-	view.StopNotices, err = a.store.CrewScheduleStopNotices(ctx, token)
-	if err != nil {
-		return crewScheduleView{}, err
-	}
-	view.Studio, err = a.crewStudio(ctx)
+	err = a.store.Together(ctx,
+		func(ctx context.Context) error { return a.store.AddCrewScheduleNeeds(ctx, token, &view.Schedule) },
+		readInto(&view.StopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
+			return a.store.CrewScheduleStopNotices(ctx, token)
+		}),
+		readInto(&view.Studio, a.crewStudio))
 	return view, err
 }
 

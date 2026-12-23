@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone, StopNotice, StopNoticeBilling } from '../api/types.ts'
+import { requestLineLabel } from '../lib/activeSend.ts'
 import { billingByCase, paymentMessage } from '../lib/payments.ts'
 import { preBreakBillingTotal, preBreakReadyText } from '../lib/stopNotices.ts'
 import { formatMoney } from '../lib/format.ts'
@@ -16,11 +17,13 @@ type Props = { notice: Pick<StopNotice, 'cases' | 'billing'> }
 
 function PreBreakBilling({ notice }: Props) {
   const [requested, setRequested] = useState<Record<number, PaymentMilestone>>({})
+  const [latestId, setLatestId] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [combinedCases, setCombinedCases] = useState<number[]>([])
   const [togetherIds, setTogetherIds] = useState<number[]>([])
   const studioGate = useStudioGate('payment')
+  const [checkingId, setCheckingId] = useState<number | null>(null)
   const caseOf = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)
 
   async function request(item: StopNoticeBilling) {
@@ -28,6 +31,7 @@ function PreBreakBilling({ notice }: Props) {
     try {
       const milestone = await api.requestPayment(item.milestoneId)
       setRequested((current) => ({ ...current, [item.milestoneId]: milestone }))
+      setLatestId(item.milestoneId)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -39,6 +43,7 @@ function PreBreakBilling({ notice }: Props) {
   function requestedTogether(caseId: number, milestones: PaymentMilestone[]) {
     setRequested((current) => ({ ...current, ...Object.fromEntries(milestones.map((m) => [m.id, m])) }))
     setCombinedCases((current) => [...current, caseId])
+    setLatestId(null)
     setTogetherIds((current) => [...current, ...milestones.map((m) => m.id)])
   }
 
@@ -72,20 +77,26 @@ function PreBreakBilling({ notice }: Props) {
               </div>
               {milestone && togetherIds.includes(item.milestoneId) ? null : milestone ? (
                 <ShareActions
+                  reveal
                   token={milestone.shareToken}
                   message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone)}
                   title="請款通知連結"
                   previewLabel="預覽請款連結"
+                  lineTone={latestId === item.milestoneId ? 'primary' : 'secondary'}
+                  lineLabel={requestLineLabel(milestone, latestId === item.milestoneId ? 'primary' : 'secondary')}
                 />
               ) : item.readyNow ? (
                 <button
                   type="button"
                   className="button button--primary button--small"
-                  aria-label={`${caseName}第 ${item.ordinal} 期請款`}
-                  disabled={busyId !== null}
-                  onClick={() => studioGate.guard(() => void request(item))}
+                  aria-label={`請款 ${formatMoney(item.amount)}：${caseName}第 ${item.ordinal} 期`}
+                  disabled={busyId !== null || studioGate.checking}
+                  onClick={() => {
+                    setCheckingId(item.milestoneId)
+                    studioGate.guard(() => void request(item))
+                  }}
                 >
-                  請款 {formatMoney(item.amount)}
+                  {studioGate.checking && checkingId === item.milestoneId ? '處理中…' : `請款 ${formatMoney(item.amount)}`}
                 </button>
               ) : (
                 <Link className="button button--secondary button--small" to={`/cases/${item.caseId}?tab=payments`}>

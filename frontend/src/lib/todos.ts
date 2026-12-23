@@ -1,5 +1,7 @@
 import { formatDay } from './schedule.ts'
 
+export const caseTodosAnchor = 'case-todos'
+
 export type DueState = 'overdue' | 'today' | 'upcoming' | 'none'
 
 export function daysBetween(from: string, to: string): number {

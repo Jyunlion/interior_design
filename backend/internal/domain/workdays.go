@@ -55,6 +55,25 @@ func (c WorkCalendar) OffReason(date string) string {
 	return ""
 }
 
+func (c WorkCalendar) ForCrew(sundayWork bool) WorkCalendar {
+	if !sundayWork {
+		return c
+	}
+	weekdays := slices.DeleteFunc(slices.Clone(c.OffWeekdays), func(weekday int) bool { return weekday == int(time.Sunday) })
+	return WorkCalendar{OffWeekdays: weekdays, OffDates: c.OffDates}
+}
+
+func (c WorkCalendar) NextWorkingDay(from string) (string, error) {
+	if c.allOff() || c.OffReason(from) == "" {
+		return from, nil
+	}
+	return c.AddWorkingDays(from, 1)
+}
+
+func (c WorkCalendar) NobodyWorksBetween(start, end string) bool {
+	return !c.allOff() && c.WorkingDaysBetween(start, end) == 0
+}
+
 func (c WorkCalendar) allOff() bool {
 	return len(c.OffWeekdays) >= 7
 }
@@ -155,18 +174,35 @@ func OffDaysInRange(start, end, reason string) []OffDay {
 }
 
 func (c WorkCalendar) CrewOffDaysBetween(start, end string, sundayWork bool) []OffDay {
-	days := c.OffDaysBetween(start, end)
-	if !sundayWork {
-		return days
-	}
-	return slices.DeleteFunc(days, func(day OffDay) bool { return day.Reason == weekdayReasons[time.Sunday] })
+	return c.ForCrew(sundayWork).OffDaysBetween(start, end)
 }
 
 func (c WorkCalendar) FirstCrewWorkingDay(from, until string, sundayWork bool) (string, bool) {
+	calendar := c.ForCrew(sundayWork)
 	for _, date := range datesBetween(from, until) {
-		if len(c.CrewOffDaysBetween(date, date, sundayWork)) == 0 {
+		if calendar.OffReason(date) == "" {
 			return date, true
 		}
 	}
 	return "", false
+}
+
+func (c WorkCalendar) CrewEntersOn(startsOn, endsOn string, sundayWork bool) string {
+	if day, ok := c.FirstCrewWorkingDay(startsOn, endsOn, sundayWork); ok {
+		return day
+	}
+	return startsOn
+}
+
+func (c WorkCalendar) CrewLeavesOn(startsOn, endsOn string, sundayWork bool) string {
+	for _, date := range slices.Backward(datesBetween(startsOn, endsOn)) {
+		if len(c.CrewOffDaysBetween(date, date, sundayWork)) == 0 {
+			return date
+		}
+	}
+	return endsOn
+}
+
+func (c WorkCalendar) CrewWorkingDaysBetween(start, end string, sundayWork bool) int {
+	return len(datesBetween(start, end)) - len(c.CrewOffDaysBetween(start, end, sundayWork))
 }

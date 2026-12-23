@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, taipeiToday, uniqueSuffix } from './journey.ts'
+import { createIntakeLink, leadRow, logIn, openHomeFold } from './designer.ts'
+import { failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
   name: 'living-room.png',
@@ -8,7 +8,7 @@ const photo = {
   buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
 }
 
-test('prospect fills the intake link with a photo and the designer turns it into a case whose first site log has the photo', async ({ page, browser }) => {
+test('prospect fills the intake link with a photo and the designer turns it into a case that keeps condition and reference photos apart', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const label = `陳小姐${suffix}`
   const contactName = `陳美玲${suffix}`
@@ -17,17 +17,13 @@ test('prospect fills the intake link with a photo and the designer turns it into
   await logIn(page)
 
   const intakeLink = await test.step('designer creates an intake link', async () => {
-    await page.goto('/intakes')
-    await expect(page.getByRole('heading', { name: '新客需求調查' })).toBeVisible()
-    const form = page.getByRole('form', { name: '產生需求調查連結' })
-    await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
-    await form.getByLabel('備註（選填，只有你看得到）').fill('朋友介紹')
-    await form.getByRole('button', { name: '產生需求調查連結' }).click()
-    const item = page.getByRole('listitem').filter({ hasText: label })
-    await expect(item.getByText('備註：朋友介紹')).toBeVisible()
-    const href = await item.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')
-    expect(href).toMatch(/\/s\/[\w-]+$/)
-    return new URL(href ?? '', page.url()).pathname
+    const link = await createIntakeLink(page, label, '朋友介紹')
+    const row = leadRow(page, label)
+    await expect(row.getByText('等對方')).toBeVisible()
+    await expect(row.getByText('問卷未填・今天有動靜')).toBeVisible()
+    await row.getByText('看連結').click()
+    await expect(row.getByText('備註：朋友介紹')).toBeVisible()
+    return link
   })
 
   const { client: prospect, clientPage: prospectPage, clientFailures: prospectFailures } = await openClient(browser)
@@ -43,45 +39,102 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await prospectPage.getByLabel('室內坪數').fill('28.5')
     await prospectPage.getByLabel('裝修預算（萬元）').fill('180')
     await prospectPage.getByLabel('空間需求').fill('三房兩廳，廚房改開放式')
-    await prospectPage.locator('input[type="file"]').setInputFiles(photo)
+    await prospectPage.getByLabel('加入現況照片（最多 10 張）').setInputFiles(photo)
     await expect(prospectPage.getByRole('img', { name: '現況照片' })).toHaveCount(1)
+    await expect(prospectPage.getByRole('button', { name: '北歐' }).first()).toBeHidden()
+    await prospectPage.getByText('生活習慣與喜歡的風格（選填）').click()
+    await prospectPage.getByRole('button', { name: '大人多一位' }).dblclick()
+    await prospectPage.getByRole('button', { name: '長輩多一位' }).click()
+    await prospectPage.getByRole('button', { name: '貓', exact: true }).click()
+    await prospectPage.getByRole('button', { name: '幾乎每天' }).click()
+    await prospectPage.getByRole('button', { name: '衣服鞋包多' }).click()
+    await prospectPage.getByRole('button', { name: '鋼琴' }).click()
+    await prospectPage.getByRole('group', { name: '喜歡的風格', exact: true }).getByRole('button', { name: '北歐' }).click()
+    await prospectPage.getByRole('group', { name: '不喜歡的風格', exact: true }).getByRole('button', { name: '工業風' }).click()
+    await prospectPage.getByLabel('風格補充').fill('不要太暗')
+    await prospectPage.getByLabel('加入風格參考照片（最多 6 張）').setInputFiles({ ...photo, name: 'style.png' })
+    await expect(prospectPage.getByRole('img', { name: '參考照片' })).toHaveCount(1)
     await prospectPage.getByRole('button', { name: '送給設計師' }).click()
     await expect(prospectPage.getByText(/已送給設計師/)).toBeVisible()
     const answers = prospectPage.getByRole('region', { name: '您填寫的需求' })
     await expect(answers.getByText(contactName)).toBeVisible()
     await expect(answers.getByRole('img', { name: '現況照片' })).toHaveCount(1)
+    await expect(answers.getByRole('img', { name: '參考照片' })).toHaveCount(1)
+    await expect(answers.getByText('同住成員：大人 2 位、長輩 1 位')).toBeVisible()
   })
 
   const caseName = `${contactName} ${address}`
 
   const caseId = await test.step('designer sees the submitted intake from home and creates the prefilled case', async () => {
-    await page.goto('/')
+    await openHomeFold(page, '新客')
     const notice = page.locator('.notice').filter({ hasText: '填好需求調查了' })
     await expect(notice).toBeVisible()
     await notice.getByRole('link', { name: '查看' }).click()
-    await expect(page).toHaveURL(/\/intakes$/)
-    const item = page.getByRole('listitem').filter({ hasText: contactName })
+    await expect(page).toHaveURL(/\/intakes/)
+    const item = leadRow(page, contactName)
+    await expect(item.getByText('換你處理')).toBeVisible()
+    await expect(item.getByText('問卷已填・今天有動靜')).toBeVisible()
+    await expect(item.getByText('預算：約 NT$ 1,800,000（180 萬）').first()).toBeVisible()
+    await item.getByRole('button', { name: `約好了：${contactName}` }).click()
+    await item.getByLabel('見面日期').fill(taipeiDaysFromToday(3))
+    await item.getByLabel('時間（選填）').fill('14:00')
+    await item.getByRole('button', { name: '記下見面時間' }).click()
+    await expect(item.getByText(/^問卷已填・.*14:00 見面$/)).toBeVisible()
+    await expect(item.getByText('約好了', { exact: true })).toBeVisible()
+    if (!(await item.locator('details').first().evaluate((details) => (details as HTMLDetailsElement).open))) {
+      await item.getByText('看填寫的需求與連結').click()
+    }
     await expect(item.getByText('0922-111-333，' + address)).toBeVisible()
     await expect(item.getByRole('img', { name: '現況照片' })).toHaveCount(1)
+    await expect(item.getByRole('img', { name: '參考照片' })).toHaveCount(1)
+    await expect(item.getByText('喜歡的風格：北歐', { exact: true })).toBeVisible()
     await item.getByRole('link', { name: '建立案件' }).click()
-    await expect(page.getByText(/1 張現況照片會放進第一篇施工日誌/)).toBeVisible()
+    await expect(page.getByText(/1 張現況照片會放進第一篇施工日誌，1 張參考照片會另放一篇/)).toBeVisible()
     await expect(page.getByLabel('案件名稱')).toHaveValue(caseName)
     await expect(page.getByLabel('業主姓名')).toHaveValue(contactName)
     await expect(page.getByLabel('業主電話')).toHaveValue('0922-111-333')
     await expect(page.getByLabel('地址')).toHaveValue(address)
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28.5')
     await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
+    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
     await page.getByRole('button', { name: '建立案件' }).click()
     await expect(page).toHaveURL(/\/cases\/\d+$/)
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     return Number(new URL(page.url()).pathname.split('/').pop())
   })
 
-  await test.step('the first site log holds the intake photo', async () => {
+  await test.step('the agreed meeting stays agreed in the case', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    const visits = page.getByRole('region', { name: '業主到場' })
+    await expect(visits.getByText('初次見面')).toBeVisible()
+    await expect(visits.getByText('已約好', { exact: true })).toBeVisible()
+    await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
+  })
+
+  await test.step('condition and reference photos land in separate site logs', async () => {
     await page.goto(`/cases/${caseId}?tab=logs`)
     const log = page.getByRole('listitem').filter({ hasText: '新客需求調查附的現況照片（1 張）' })
     await expect(log).toBeVisible()
     await expect(log.getByRole('img', { name: `${taipeiToday()} 施工照片` })).toHaveCount(1)
+    const references = page.getByRole('listitem').filter({ hasText: '新客需求調查附的喜歡風格參考照片（1 張）' })
+    await expect(references.getByRole('img', { name: `${taipeiToday()} 施工照片` })).toHaveCount(1)
+  })
+
+  await test.step('the case takes over the row, can be set aside with a reason and comes back', async () => {
+    await page.goto('/intakes')
+    const row = leadRow(page, caseName)
+    await expect(leadRow(page, contactName)).toHaveCount(1)
+    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
+    await expect(row.getByRole('link', { name: '去丈量' })).toHaveAttribute('href', `/cases/${caseId}/measurements`)
+    await row.getByRole('button', { name: `暫不進行：${caseName}` }).click()
+    await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
+    await row.getByRole('button', { name: '確定暫不進行' }).click()
+    await expect(row).toHaveCount(0)
+    await page.getByText(/^暫不進行 \d+ 位$/).click()
+    const paused = page.getByRole('list', { name: '暫不進行的客人' }).getByRole('listitem').filter({ hasText: caseName })
+    await expect(paused.getByText(/封存・預算不夠$/)).toBeVisible()
+    await paused.getByRole('button', { name: `恢復洽談：${caseName}` }).click()
+    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
   })
 
   await test.step('prospect link is locked after the case is created', async () => {

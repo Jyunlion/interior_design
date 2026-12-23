@@ -40,8 +40,7 @@ func TestAcceptanceReminderWaitsForFixesAndClearsWhenReopened(t *testing.T) {
 
 	door := tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "門關不緊"})
 	tile := tc.punchItem(caseID, store.PunchItemInput{Location: "客浴", Description: "磁磚空心"})
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	link := tc.sentShareLink("/api/cases/%d/acceptance-link", caseID)
 	tc.remindAcceptance(caseID, http.StatusConflict)
 
 	tc.laterDays(2)
@@ -87,7 +86,7 @@ func TestAcceptanceReminderWaitsForFixesAndClearsWhenReopened(t *testing.T) {
 
 	tc.remindAcceptance(caseID, http.StatusOK)
 	signature, _ := signaturePNG(t)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "王先生", "signature": signature}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王先生", Signature: signature, Seen: []string{tc.shownPage(link.Token)}}, http.StatusOK, nil)
 	tc.remindAcceptance(caseID, http.StatusConflict)
 	share, err := tc.store.AcceptanceShare(t.Context(), caseID)
 	if err != nil || share.LastRemindedAt != nil || share.RemindCount != 0 {
@@ -100,8 +99,7 @@ func TestAcceptanceWithoutPunchItemsWaitsFromTheLink(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("沒有缺失")
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", caseID)
 	sharedAt := *tc.clock
 	tc.laterDays(3)
 	todo := todoOfKind(t, tc.designerTodos(caseID), todoAcceptance)
@@ -153,7 +151,7 @@ func TestSettlementReminderIsCountedAndClearedOnRefreshAndSign(t *testing.T) {
 		t.Fatalf("refreshed settlement reminder count = %d, want 1", again.RemindCount)
 	}
 
-	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": "王先生"}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", confirmRequest{Name: "王先生", Seen: []string{tc.shownPage(record.ShareToken)}}, http.StatusOK, nil)
 	tc.remindSettlement(record.ID, http.StatusConflict)
 	var signed store.SettlementOverview
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &signed)

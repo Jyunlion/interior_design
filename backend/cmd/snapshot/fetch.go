@@ -20,7 +20,8 @@ import (
 
 var caseTabs = []string{
 	"quotes", "quote-sources", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos",
-	"client-todos", "client-requests", "crew-requests", "crew-claims", "crew-last-pay", "appointments", "selections",
+	"client-todos", "client-requests", "crew-requests", "crew-issues", "crew-claims", "crew-last-pay", "appointments", "design-steps", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "surfaces",
+	"selection-orders", "material-orders", "concealed-photos", "drawing-views", "selections", "selection-take-backs",
 	"punch-items", "settlement", "link-opens", "finish-changes", "documents", "measurements", "meetings", "repairs",
 	"warranty-items", "peer-link", "line-days", "export",
 }
@@ -115,6 +116,8 @@ func globalPaths(today time.Time) []string {
 		"/api/activity",
 		"/api/todos/due",
 		"/api/client-intakes",
+		"/api/leads",
+		"/api/leads/stale",
 		"/api/day-reminders?day=" + today.AddDate(0, 0, 1).Format(time.DateOnly),
 		"/api/appointments?from=" + from + "&to=" + to,
 		"/api/studio",
@@ -133,6 +136,7 @@ func globalPaths(today time.Time) []string {
 		"/api/crew-contacts",
 		"/api/crew-name-dismissals",
 		"/api/catalog",
+		"/api/materials",
 		"/api/quote-bundles",
 		"/api/site-log-phrases",
 		"/api/care-guides",

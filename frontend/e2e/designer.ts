@@ -11,6 +11,40 @@ export async function logIn(page: Page) {
   await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
 }
 
+export async function openHome(page: Page): Promise<Locator> {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const today = page.getByRole('region', { name: '今天要做的事' })
+  const closed = today.locator('button[aria-expanded="false"]').filter({ hasNotText: '已延後' })
+  while ((await closed.count()) > 0) {
+    await closed.first().click()
+  }
+  return today
+}
+
+export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人' | '新客'): Promise<Locator> {
+  await page.goto('/')
+  const fold = page.getByRole('region', { name, exact: true })
+  await fold.getByRole('heading').first().click()
+  return fold
+}
+
+export async function todayCrew(page: Page, crewName: string): Promise<Locator> {
+  await page.goto('/')
+  const agenda = page.getByRole('region', { name: '今天的行程' })
+  const crew = agenda.getByRole('link').filter({ hasText: crewName })
+  const more = agenda.getByRole('button', { name: /^還有 \d+ 件/ })
+  await expect(crew.or(more).first()).toBeVisible()
+  if (!(await crew.isVisible())) {
+    await more.click()
+  }
+  return crew
+}
+
+export function homeTask(page: Page, about: string, text: RegExp | string): Locator {
+  return page.getByRole('region', { name: '今天要做的事' }).getByRole('link').filter({ hasText: about }).filter({ hasText: text })
+}
+
 export async function skipStudioGateIfShown(page: Page, done: Locator) {
   const skip = page.getByRole('button', { name: '先不填，照樣傳' })
   await expect(skip.or(done).first()).toBeVisible()
@@ -18,4 +52,27 @@ export async function skipStudioGateIfShown(page: Page, done: Locator) {
     await skip.click()
   }
   await expect(done).toBeVisible()
+}
+
+export async function createIntakeLink(page: Page, label: string, note = ''): Promise<string> {
+  await page.goto('/intakes')
+  await expect(page.getByRole('heading', { name: '洽談中的客人' })).toBeVisible()
+  const form = page.getByRole('form', { name: '產生需求調查連結' })
+  const start = page.getByRole('button', { name: '傳需求調查給新客' })
+  await expect(start.or(form)).toBeVisible()
+  if (await start.isVisible()) {
+    await start.click()
+  }
+  await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
+  await form.getByLabel('備註（選填，只有你看得到）').fill(note)
+  await form.getByRole('button', { name: '產生需求調查連結' }).click()
+  const created = page.getByRole('region', { name: '需求調查連結已產生' })
+  const href = await created.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')
+  expect(href).toMatch(/\/s\/[\w-]+$/)
+  await created.getByRole('button', { name: '完成' }).click()
+  return new URL(href ?? '', page.url()).pathname
+}
+
+export function leadRow(page: Page, name: string): Locator {
+  return page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: name })
 }

@@ -1,12 +1,14 @@
 import { shareProgressSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, Quote, ShareView, WorkCalendar } from '../../api/types.ts'
+import type { ChangeOrder, Quote, ShareAgreedProposal, ShareConfirmedList, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatDate } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
+import DocumentLink from './DocumentLink.tsx'
 import QuoteView from './QuoteView.tsx'
+import ShareFold from './ShareFold.tsx'
 
 type Progress = NonNullable<ShareView['progress']>
 
@@ -19,19 +21,65 @@ function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareVie
 }
 
 type DocumentListProps = {
+  lists: ShareConfirmedList[]
+  designAgreement?: ShareSignedDesignAgreement
+  proposals?: ShareAgreedProposal[]
   quote: Quote | null
   changeOrders: ChangeOrder[]
   onOpen: (document: OpenedDocument) => void
 }
 
-export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentListProps) {
-  if (!quote && changeOrders.length === 0) {
+export function ClientDocumentList({ lists, designAgreement, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
+  const hasDesign = proposals.length > 0 || Boolean(designAgreement) || lists.length > 0
+  if (!hasDesign && !quote && changeOrders.length === 0) {
     return null
   }
+  const count = lists.length + proposals.length + changeOrders.length + (designAgreement ? 1 : 0) + (quote ? 1 : 0)
   return (
-    <>
-      <h2 id={clientDocumentListId}>報價與變更紀錄</h2>
+    <ShareFold id={clientDocumentListId} title={hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'} meta={`${count} 份`}>
       <ul className="group">
+        {lists.map((list) => (
+          <li key={list.token}>
+            <DocumentLink className="group__link" token={list.token}>
+              <span className="group__main">
+                <span className="group__title">{list.title}</span>
+                <span className="muted">{formatDate(list.confirmedAt)} 確認</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </DocumentLink>
+          </li>
+        ))}
+        {designAgreement && (
+          <li>
+            <DocumentLink className="group__link" token={designAgreement.token}>
+              <span className="group__main">
+                <span className="group__title">設計委託單（第 {designAgreement.version} 版）</span>
+                <span className="muted">{formatDate(designAgreement.confirmedAt)} 簽名</span>
+              </span>
+              <span className="client-doc__aside">
+                <Money amount={designAgreement.total} />
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </span>
+            </DocumentLink>
+          </li>
+        )}
+        {proposals.map((proposal) => (
+          <li key={`proposal-${proposal.id}`}>
+            <DocumentLink className="group__link" token={proposal.token}>
+              <span className="group__main">
+                <span className="group__title">設計提案：{proposal.title}</span>
+                <span className="muted">{formatDate(proposal.confirmedAt)} 選定</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </DocumentLink>
+          </li>
+        ))}
         {quote && (
           <li>
             <button type="button" className="group__link" onClick={() => onOpen({ kind: 'quote' })}>
@@ -56,7 +104,7 @@ export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentList
                   #{order.number} {order.title}
                 </span>
                 <span>
-                  <StatusBadge status={order.status} />
+                  <ClientStatusBadge status={order.status} />
                 </span>
               </span>
               <span className="client-doc__aside">
@@ -69,7 +117,7 @@ export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentList
           </li>
         ))}
       </ul>
-    </>
+    </ShareFold>
   )
 }
 
@@ -108,7 +156,7 @@ export function ClientDocumentDetail({ token, progress, opened, finishOn, calend
           onUpdated={() => undefined}
         />
       )}
-      {!quote && !order && <p className="empty">找不到這份文件，可能已被設計師撤回。</p>}
+      {!quote && !order && <p className="empty">找不到這份文件，可能已被設計師收回。</p>}
     </section>
   )
 }

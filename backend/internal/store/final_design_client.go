@@ -1,0 +1,183 @@
+package store
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type AgreedSelection struct {
+	Item      string   `json:"item"`
+	Spec      string   `json:"spec"`
+	Note      string   `json:"note,omitempty"`
+	PhotoIDs  []int64  `json:"photoIds"`
+	Surfaces  []string `json:"surfaces,omitempty"`
+	PriceOpen bool     `json:"priceOpen,omitempty"`
+	PriceSent bool     `json:"priceSent,omitempty"`
+	Reopened  bool     `json:"reopened,omitempty"`
+}
+
+type AgreedSpace struct {
+	Space      string            `json:"space"`
+	Selections []AgreedSelection `json:"selections"`
+	Cabinets   []CabinetLine     `json:"cabinets"`
+	Outlets    []OutletLine      `json:"outlets"`
+}
+
+type AgreedSize struct {
+	Name     string         `json:"name"`
+	Quantity int            `json:"quantity"`
+	Size     string         `json:"size"`
+	Plan     ClientItemPlan `json:"plan"`
+}
+
+type AgreedDocument struct {
+	Kind       FinalKind  `json:"kind"`
+	Title      string     `json:"title"`
+	Version    int64      `json:"version,omitempty"`
+	At         *time.Time `json:"at"`
+	By         string     `json:"by"`
+	DocumentID int64      `json:"documentId,omitempty"`
+	Reopened   bool       `json:"reopened,omitempty"`
+	Asked      bool       `json:"asked,omitempty"`
+}
+
+type AgreedDesign struct {
+	Spaces    []AgreedSpace    `json:"spaces"`
+	Sizes     []AgreedSize     `json:"sizes"`
+	Documents []AgreedDocument `json:"documents"`
+}
+
+func (s *Store) AgreedDesign(ctx context.Context, c Case) (AgreedDesign, error) {
+	found := finalSources{ClientTodoSources: &ClientTodoSources{}}
+	var rooms []string
+	var outlets []OutletConfirmation
+	var cabinets []CabinetConfirmation
+	var finishes []SurfaceFinish
+	const newest = `case_id = ? ORDER BY version DESC LIMIT 1`
+	err := s.Together(WithLoadedCase(ctx, c), append(s.finalReads(c.ID, &found),
+		func(ctx context.Context) (err error) {
+			rooms, err = s.measuredRooms(ctx, c.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			outlets, err = outletList.queryConfirmations(ctx, s.db, newest, c.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			cabinets, err = cabinetList.queryConfirmations(ctx, s.db, newest, c.ID)
+			return err
+		},
+		readOf(&finishes, c.ID, s.surfaceFinishes))...)
+	if err != nil {
+		return AgreedDesign{}, err
+	}
+	spaces, covered := newAgreedSpaces(rooms), surfacesByPlace(finishes, found.selections)
+	for _, selection := range agreedSelections(found.selections) {
+		space := spaces.at(selection.Location)
+		space.Selections = append(space.Selections, AgreedSelection{Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs, Surfaces: covered[selection.place()],
+			PriceOpen: selection.priceUnsigned(), PriceSent: selection.ChangeOrderStatus == ChangeOrderSent, Reopened: selection.progress.hasDraft && found.SelectionsShare.SharedAt != nil})
+	}
+	for _, confirmation := range cabinets {
+		for _, line := range confirmation.Lines {
+			space := spaces.at(line.Space)
+			space.Cabinets = append(space.Cabinets, line)
+		}
+	}
+	for _, confirmation := range outlets {
+		for _, line := range confirmation.Lines {
+			space := spaces.at(line.Space)
+			space.Outlets = append(space.Outlets, line)
+		}
+	}
+	return AgreedDesign{Spaces: spaces.filled(), Sizes: agreedSizes(found.items), Documents: found.agreedDocuments()}, nil
+}
+
+type agreedSpaces struct {
+	byName map[string]*AgreedSpace
+	names  []string
+}
+
+func newAgreedSpaces(rooms []string) *agreedSpaces {
+	spaces := &agreedSpaces{byName: map[string]*AgreedSpace{}}
+	for _, room := range rooms {
+		spaces.at(room)
+	}
+	return spaces
+}
+
+func (spaces *agreedSpaces) at(name string) *AgreedSpace {
+	name = listSpace(domain.ItemSpace(name))
+	key := foldedText(name)
+	if spaces.byName[key] == nil {
+		spaces.byName[key] = &AgreedSpace{Space: name, Selections: []AgreedSelection{}, Cabinets: []CabinetLine{}, Outlets: []OutletLine{}}
+		spaces.names = append(spaces.names, key)
+	}
+	return spaces.byName[key]
+}
+
+func (spaces *agreedSpaces) filled() []AgreedSpace {
+	filled, whole := []AgreedSpace{}, []AgreedSpace{}
+	for _, key := range spaces.names {
+		space := *spaces.byName[key]
+		switch {
+		case len(space.Selections)+len(space.Cabinets)+len(space.Outlets) == 0:
+		case space.Space == wholeHomeSpace:
+			whole = append(whole, space)
+		default:
+			filled = append(filled, space)
+		}
+	}
+	return append(filled, whole...)
+}
+
+func agreedSizes(items []ClientItem) []AgreedSize {
+	sizes := []AgreedSize{}
+	for _, item := range items {
+		if text := item.SizeText(); item.sizeAnswered() && text != "" {
+			sizes = append(sizes, AgreedSize{Name: item.Name, Quantity: item.Quantity, Size: text, Plan: item.Size.Plan})
+		}
+	}
+	return sizes
+}
+
+func (found finalSources) agreedDocuments() []AgreedDocument {
+	documents := []AgreedDocument{}
+	if quote := found.confirmedQuote(); quote != nil {
+		documents = append(documents, AgreedDocument{Kind: FinalQuote, Title: "報價單", Version: quote.Version, At: quote.ConfirmedAt, By: quote.ConfirmedBy, Reopened: found.Quotes[0].Status == QuoteSent})
+	}
+	for _, order := range slices.Backward(found.ChangeOrders) {
+		if order.Status == ChangeOrderApproved {
+			documents = append(documents, AgreedDocument{Kind: FinalChangeOrders, Title: "變更單 " + order.numberedTitle(), At: order.DecidedAt, By: order.DecidedBy})
+		}
+	}
+	for _, list := range []struct {
+		kind  FinalKind
+		title string
+		share ListShare
+	}{{FinalNeeds, "需求清單", found.NeedsShare}, {FinalOutlets, "開關插座表", found.OutletsShare}, {FinalCabinets, "櫃體表", found.CabinetsShare}} {
+		if list.share.ConfirmedAt != nil {
+			documents = append(documents, AgreedDocument{Kind: list.kind, Title: list.title, Version: int64(list.share.ConfirmedVersion), At: list.share.ConfirmedAt, By: list.share.ConfirmedBy,
+				Reopened: list.share.Awaiting && list.share.Token != "", Asked: list.share.Asked})
+		}
+	}
+	return append(documents, agreedDrawings(found.documents)...)
+}
+
+func agreedDrawings(documents []CaseDocument) []AgreedDocument {
+	agreed := []AgreedDocument{}
+	for _, latest := range documents {
+		signed := signedVersion(documents, latest.GroupID)
+		if !latest.Latest || signed == nil || !signed.ClientVisible {
+			continue
+		}
+		drawing := AgreedDocument{Kind: FinalDrawings, Title: signed.Title, Version: signed.Version, At: signed.Approval.ConfirmedAt, By: signed.Approval.ConfirmedBy, Reopened: latest.awaitingClient()}
+		if signed.Latest {
+			drawing.DocumentID = signed.ID
+		}
+		agreed = append(agreed, drawing)
+	}
+	return agreed
+}

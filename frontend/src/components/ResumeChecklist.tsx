@@ -33,8 +33,8 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
   }
 
   async function crewTarget(crew: StopNoticeResumeCrew): Promise<Target> {
-    const { token } = await api.crewAssignmentLink(crew.assignmentId)
-    return { key: `crew-${crew.assignmentId}`, token, message: resumeCrewMessage(notice, entry, crew), title: `傳給${crew.crewName || crew.trade}`, previewLabel: '預覽師傅連結' }
+    const { token, coverHolds } = await api.crewAssignmentLink(crew.assignmentId)
+    return { key: `crew-${crew.assignmentId}`, token, message: resumeCrewMessage(notice, entry, crew, coverHolds), title: `傳給${crew.crewName || crew.trade}`, previewLabel: '預覽師傅連結' }
   }
 
   return (
@@ -56,7 +56,7 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
               <button
                 type="button"
                 className="button button--secondary button--small"
-                aria-label={`${entry.name}${crew.trade}復工訊息`}
+                aria-label={`${entry.name}復工訊息：${crew.trade}・${crew.crewName || '未填師傅'}`}
                 disabled={busyKey !== ''}
                 onClick={() => void open(`crew-${crew.assignmentId}`, () => crewTarget(crew))}
               >
@@ -69,7 +69,7 @@ function ResumeCaseRow({ notice, entry }: { notice: Pick<StopNotice, 'title'>; e
       <button type="button" className="button button--secondary button--small" aria-label={`${entry.name}業主復工訊息`} disabled={busyKey !== ''} onClick={() => void open('client', clientTarget)}>
         業主復工訊息
       </button>
-      {target && <ShareActions key={target.key} token={target.token} message={target.message} title={target.title} previewLabel={target.previewLabel} />}
+      {target && <ShareActions reveal key={target.key} token={target.token} message={target.message} title={target.title} previewLabel={target.previewLabel} />}
       <ErrorText message={error} />
     </li>
   )

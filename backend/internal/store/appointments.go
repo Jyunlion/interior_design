@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,11 +25,13 @@ type AppointmentInput struct {
 	Title    string `json:"title"`
 	Place    string `json:"place"`
 	Note     string `json:"note"`
+	Agreed   bool   `json:"agreed"`
 }
 
 type Appointment struct {
 	ID          int64             `json:"id"`
 	CaseID      int64             `json:"caseId"`
+	IntakeID    int64             `json:"intakeId,omitempty"`
 	CaseName    string            `json:"caseName"`
 	CaseAddress string            `json:"-"`
 	StartsOn    string            `json:"startsOn"`
@@ -36,8 +39,23 @@ type Appointment struct {
 	Title       string            `json:"title"`
 	Place       string            `json:"place"`
 	Note        string            `json:"note"`
+	Agreed      bool              `json:"agreed"`
+	Prospect    bool              `json:"prospect,omitempty"`
 	Reply       *AppointmentReply `json:"reply"`
 	CreatedAt   time.Time         `json:"createdAt"`
+
+	changed bool
+}
+
+func (a Appointment) Fingerprint() string {
+	return textFingerprint(fmt.Sprintf("%q %q %q %q %q", a.StartsOn, a.StartsAt, a.Title, a.Place, a.Note))
+}
+
+func (a Appointment) shownAs(seen []string) bool {
+	if len(seen) == 0 {
+		return !a.changed
+	}
+	return slices.Contains(seen, a.Fingerprint())
 }
 
 func (input AppointmentInput) normalized() (AppointmentInput, error) {
@@ -46,13 +64,8 @@ func (input AppointmentInput) normalized() (AppointmentInput, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Place = strings.TrimSpace(input.Place)
 	input.Note = strings.TrimSpace(input.Note)
-	if _, err := time.Parse(time.DateOnly, input.StartsOn); err != nil {
-		return input, fmt.Errorf("%w: appointment date must be YYYY-MM-DD", ErrInvalid)
-	}
-	if input.StartsAt != "" {
-		if _, err := time.Parse(appointmentTimeLayout, input.StartsAt); err != nil {
-			return input, fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
-		}
+	if err := checkAppointmentTime(input.StartsOn, input.StartsAt); err != nil {
+		return input, err
 	}
 	if input.Title == "" {
 		return input, fmt.Errorf("%w: appointment title is required", ErrInvalid)
@@ -73,8 +86,21 @@ func (input AppointmentInput) normalized() (AppointmentInput, error) {
 	return input, nil
 }
 
+func checkAppointmentTime(startsOn, startsAt string) error {
+	if _, err := time.Parse(time.DateOnly, startsOn); err != nil {
+		return fmt.Errorf("%w: appointment date must be YYYY-MM-DD", ErrInvalid)
+	}
+	if startsAt == "" {
+		return nil
+	}
+	if _, err := time.Parse(appointmentTimeLayout, startsAt); err != nil {
+		return fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
+	}
+	return nil
+}
+
 const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,
-	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message`
+	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message, a.content_changed_at IS NOT NULL, a.agreed, ` + unsignedCase
 
 const appointmentOrder = ` ORDER BY a.starts_on, a.starts_at, a.id`
 
@@ -85,7 +111,7 @@ func scanAppointment(row interface{ Scan(...any) error }) (Appointment, error) {
 	var repliedAt sql.NullString
 	if err := row.Scan(&appointment.ID, &appointment.CaseID, &appointment.CaseName, &appointment.CaseAddress, &appointment.StartsOn,
 		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt,
-		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message); err != nil {
+		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message, &appointment.changed, &appointment.Agreed, &appointment.Prospect); err != nil {
 		return Appointment{}, err
 	}
 	appointment.CreatedAt = mustParseTime(createdAt)
@@ -118,11 +144,7 @@ func (s *Store) queryAppointments(ctx context.Context, where string, args ...any
 }
 
 func (s *Store) ListAppointments(ctx context.Context, caseID int64) ([]Appointment, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	appointments, err := s.listAppointments(ctx, oneCase(caseID))
-	return appointments.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listAppointments)
 }
 
 func (s *Store) listAppointments(ctx context.Context, scope caseScope) (byCase[Appointment], error) {
@@ -177,8 +199,8 @@ func (s *Store) CreateAppointment(ctx context.Context, caseID int64, input Appoi
 			return err
 		}
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp()).Scan(&id); err != nil {
+			`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, agreed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, input.Agreed, s.timestamp()).Scan(&id); err != nil {
 			return fmt.Errorf("insert appointment: %w", err)
 		}
 		return nil
@@ -196,11 +218,15 @@ func (s *Store) UpdateAppointment(ctx context.Context, id int64, input Appointme
 	}
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ?,
+		 agreed = ? AND (reply_status = '' OR starts_on <> ? OR starts_at <> ?),
 		 reply_status = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_status ELSE '' END,
-		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END
+		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END,
+		 content_changed_at = CASE WHEN (starts_on, starts_at, title, place, note) = (?, ?, ?, ?, ?) THEN content_changed_at ELSE ? END
 		 WHERE id = ?`,
 		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note,
-		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt, id)
+		input.Agreed, input.StartsOn, input.StartsAt,
+		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt,
+		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp(), id)
 	if err != nil {
 		return Appointment{}, fmt.Errorf("update appointment: %w", err)
 	}

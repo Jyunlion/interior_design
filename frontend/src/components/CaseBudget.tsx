@@ -19,6 +19,7 @@ function CaseBudget({ caseData, onShowChanges }: Props) {
     return (
       <QuoteBudget
         budget={caseData.budget}
+        budgetText={latest.budgetText}
         total={summary.contractTotal}
         quoteLabel="合約（含已簽變更單）"
         note={pendingChangesText(latest.pendingChangeCount ?? 0, summary.pendingChangeTotal)}
@@ -33,6 +34,7 @@ function CaseBudget({ caseData, onShowChanges }: Props) {
   return (
     <QuoteBudget
       budget={caseData.budget}
+      budgetText={latest.budgetText}
       total={latest.total}
       quoteLabel={`第 ${latest.version} 版報價${latest.taxRate > 0 ? '（含稅）' : ''}`}
       action={

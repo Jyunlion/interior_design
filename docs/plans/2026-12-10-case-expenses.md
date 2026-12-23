@@ -7,7 +7,7 @@
 
 ## 資料
 - `case_expenses (case_id, spent_on YYYY-MM-DD, payee, trade, amount, note, created_at)`；`amount` 為正整數 NT$。
-- `CaseSummary.expenseTotal`：支出合計。毛利＝合約金額（確認報價＋已同意追加減）－支出合計，只在設計師畫面計算顯示。
+- `CaseSummary.expenseTotal`：支出合計。完工後的實際毛利＝合約未稅金額 − 支出合計，只給設計師看。
 
 ## API（只限設計師登入）
 | 方法 | 路徑 | 說明 |
@@ -20,4 +20,4 @@
 ## 規則
 - 支出只給設計師看：不進任何分享連結（獨立資料表，分享檢視不讀它）。
 - 案件永久刪除會刪除支出；整案匯出與全部備份包含支出。
-- 介面：案件「請款」分頁改名「帳務」，內分「業主請款／支出」兩段；支出頁上方顯示合約、已收、支出、毛利與毛利率。
+- 介面：案件「請款」分頁改名「帳務」，內分「業主請款／支出」兩段；支出頁上方顯示預估毛利（[expected-case-profit](2026-12-23-expected-case-profit.md)）、合約、已收與支出。

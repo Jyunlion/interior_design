@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ShareMoney } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
+import { renderInRouter as render } from '../../test/router.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 
 const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
@@ -33,6 +34,16 @@ function definition(container: HTMLElement, term: string): string {
 }
 
 describe('PaymentOverview', () => {
+  it('says how much of the heading total is the separate design fee and advances', () => {
+    const section = (remaining: number) => ({ ...empty, total: remaining, remaining, lines: [{ name: '款', amount: remaining, status: 'pending' as const }] })
+    const { rerender } = render(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: empty }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,527,501，含設計費 NT$ 100,000')).toBeInTheDocument()
+    rerender(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: section(500) }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,528,001，含設計費 NT$ 100,000，含代墊款 NT$ 500')).toBeInTheDocument()
+    rerender(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: empty, advances: empty }} today="2026-12-10" />)
+    expect(screen.getByText('尚未付 NT$ 1,427,501')).toBeInTheDocument()
+  })
+
   it('leads with what is due now, then shows each total once', () => {
     render(<PaymentOverview money={money} today="2026-12-10" />)
     const card = screen.getByRole('region', { name: '款項' })
@@ -43,12 +54,12 @@ describe('PaymentOverview', () => {
 
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(card.querySelector('.money-due')).toBe(due)
-    expect(card.firstElementChild?.nextElementSibling).toBe(due)
+    expect(card.querySelector('.share-fold__body')?.firstElementChild).toBe(due)
     expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
     expect(within(due).getByText('共 3 筆，合計')).toBeInTheDocument()
     expect(within(due).queryByText(/請在 .* 前付款/)).not.toBeInTheDocument()
     expect(within(due).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
-    expect(within(due).getByText('付款期限 12/8', { selector: '.text-danger' })).toBeInTheDocument()
+    expect(within(due).getByText('付款期限 12/8，日期已過', { selector: '.muted' })).toBeInTheDocument()
     expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['完成 1/3', '設計費', '完工'])
   })
 
@@ -78,6 +89,25 @@ describe('PaymentOverview', () => {
     expect(rows[1]).toHaveTextContent('付款期限 12/27')
   })
 
+  it('tells two installments with the same name apart by contract', () => {
+    const two: ShareMoney = {
+      ...money,
+      construction: { ...money.construction, lines: [{ name: '簽約', label: '工程款（簽約）', amount: 195300, status: 'requested', dueOn: '2026-12-29', token: 'build' }] },
+      designFees: { ...empty, lines: [{ name: '簽約', label: '設計費（簽約）', amount: 31500, status: 'requested', dueOn: '2026-12-29', token: 'design' }] },
+    }
+    render(<PaymentOverview money={two} today="2026-12-22" />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['工程款（簽約）', '設計費（簽約）'])
+  })
+
+  it('reminds politely after the only deadline has passed', () => {
+    const late: ShareMoney = { ...money, construction: { ...money.construction, lines: [{ name: '簽約', amount: 195300, status: 'overdue', dueOn: '2026-12-08', token: 'build' }] }, designFees: empty, advances: empty }
+    const { container } = render(<PaymentOverview money={late} today="2026-12-22" />)
+    expect(screen.getByText('付款期限是 2026/12/8，方便時再麻煩您安排')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent('逾期')
+    expect(container.querySelector('.badge--overdue, .text-danger')).toBeNull()
+  })
+
   it('groups milestones with totals, statuses and payment links', () => {
     render(<PaymentOverview money={money} />)
     const construction = screen.getByRole('region', { name: '工程款' })
@@ -87,13 +117,13 @@ describe('PaymentOverview', () => {
     expect(within(construction).getByText(/保固期滿後才需支付/)).toHaveTextContent(`保留款 ${formatMoney(50000)} 保固期滿後才需支付，未計入尚未付。`)
     expect(within(construction).getByText('已付 12/1')).toBeInTheDocument()
     expect(within(construction).getByText(`實收 ${formatMoney(198000)}・收據 AB-1`)).toBeInTheDocument()
-    expect(within(construction).getByText('已逾期')).toBeInTheDocument()
-    expect(within(construction).getByText('付款期限 12/8')).toHaveClass('text-danger')
+    expect(construction).not.toHaveTextContent('逾期')
+    expect(within(construction).getByText('付款期限 12/8，日期已過')).toHaveClass('muted')
     expect(within(construction).getByText('付款期限 12/20')).toHaveClass('muted')
     expect(within(construction).getByText('未請款')).toBeInTheDocument()
-    expect(within(construction).getByText('待付款')).toBeInTheDocument()
+    expect(within(construction).getAllByText('待付款')).toHaveLength(2)
     expect(within(construction).queryByText('已請款')).not.toBeInTheDocument()
-    expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
+    expect(within(construction).getByText('保固期滿後請款')).toBeInTheDocument()
     const links = within(construction).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
     expect(links[0]).toHaveTextContent('完成 1/3')
@@ -259,11 +289,45 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={planned} today="2026-12-10" />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    for (const label of ['木作完工後請款', '油漆進場後請款', '預計 1 月中旬請款', '近期請款', '驗收後請款', '預計 2027 年 12 月下旬請款']) {
+    for (const label of ['木作完工後請款', '油漆進場後請款', '大約 1 月中旬請款', '近期請款', '驗收後請款', '大約 2027 年 12 月下旬請款', '待設計師請款']) {
       expect(within(construction).getByText(label)).toBeInTheDocument()
     }
     expect(within(construction).getAllByText('未請款')).toHaveLength(7)
     expect(within(screen.getByRole('region', { name: '這次要付' })).getByText('目前沒有待付款')).toBeInTheDocument()
+  })
+
+  it('says roughly when each unbilled period comes, marks the next one and explains the estimate once', () => {
+    const outlook: ShareMoney = {
+      ...money,
+      advances: empty,
+      designFees: { ...empty, lines: [{ name: '施工圖交付', amount: 30000, status: 'pending' }] },
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '簽約', amount: 100000, status: 'requested', dueOn: '2026-12-30' },
+          { name: '木作完成', amount: 210000, status: 'pending', expected: { after: 'trade_done', trade: '木作', on: '2027-01-21' } },
+          { name: '驗收', amount: 90000, status: 'pending', expected: { after: 'accepted', on: '2027-03-10' } },
+          { name: '保固金', amount: 50000, status: 'pending', retention: true, retentionDueOn: '2028-03-10', expected: { on: '2028-03-10' } },
+        ],
+      },
+    }
+    const { container } = render(<PaymentOverview money={outlook} today="2026-12-23" />)
+    const next = container.querySelectorAll('.installments__current')
+    expect(next).toHaveLength(1)
+    expect(next[0]).toHaveTextContent(`木作完成下一期未請款木作完工後請款，大約 1 月下旬`)
+    expect(next[0]).toHaveTextContent(formatMoney(210000))
+    expect(screen.getByText('驗收後請款，大約 3 月上旬')).toBeInTheDocument()
+    expect(screen.getByText('保固期滿後請款，大約 2028 年 3 月上旬')).toBeInTheDocument()
+    expect(screen.getAllByText('付款期限 12/30').length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('region', { name: '設計費' })).getByText('待設計師請款')).toBeInTheDocument()
+    expect(screen.getAllByText(/依目前進度估計，實際以設計師請款為準/)).toHaveLength(1)
+    expect(container).not.toHaveTextContent('逾期')
+    expect(container).not.toHaveTextContent('2027/')
+  })
+
+  it('leaves out the estimate note when no period has a time', () => {
+    render(<PaymentOverview money={money} today="2026-12-10" />)
+    expect(screen.queryByText(/依目前進度估計/)).not.toBeInTheDocument()
   })
 
   it('notes change-order deltas on the milestone that absorbed them and links paid milestones to their receipt', () => {
@@ -327,5 +391,10 @@ describe('PaymentOverview', () => {
   it('says nothing about refunds when there are none', () => {
     render(<PaymentOverview money={{ ...money, refunds: [], refundedTotal: 0 }} today="2026-12-10" />)
     expect(screen.queryByText(/已退還/)).not.toBeInTheDocument()
+  })
+
+  it('says the contract total already has the design credit taken off', () => {
+    render(<PaymentOverview money={{ ...money, designCredit: 50000 }} today="2026-12-10" />)
+    expect(screen.getByText(/合約總額已折抵設計費/)).toHaveTextContent('合約總額已折抵設計費 NT$ 50,000，各期不會再扣一次。')
   })
 })

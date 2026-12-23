@@ -1,8 +1,10 @@
+import DeleteConfirm from './DeleteConfirm.tsx'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { SiteLogPhrase } from '../api/types.ts'
 import { groupPhrases, pickTrade, tradeLabel } from '../lib/phrases.ts'
 import ErrorText from './ErrorText.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   preferredTrades: string[]
@@ -17,6 +19,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
   const [newPhrase, setNewPhrase] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [removing, setRemoving] = useState<SiteLogPhrase | null>(null)
 
   useEffect(() => {
     api
@@ -24,6 +27,8 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
       .then(setPhrases)
       .catch(() => setPhrases(null))
   }, [])
+
+  const { form } = useKeepTyping<HTMLDivElement>({ value: managing && newPhrase.trim(), saved: managing && '', what: `常用句「${newPhrase.trim()}」`, save: addPhrase })
 
   if (phrases === null) {
     return null
@@ -38,9 +43,9 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
     setError('')
   }
 
-  async function addPhrase() {
+  async function addPhrase(): Promise<boolean> {
     if (busy) {
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -50,21 +55,20 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
       setChosenTrade(added.trade)
       setNewTrade(added.trade)
       setNewPhrase('')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
   async function removePhrase(phrase: SiteLogPhrase) {
+    await api.deleteSiteLogPhrase(phrase.id)
     setError('')
-    try {
-      await api.deleteSiteLogPhrase(phrase.id)
-      setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
+    setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
+    setRemoving(null)
   }
 
   function addOnEnter(event: KeyboardEvent<HTMLInputElement>) {
@@ -110,7 +114,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
                 type="button"
                 className="chip-link phrases__remove"
                 aria-label={`刪除常用句：${phrase.phrase}`}
-                onClick={() => void removePhrase(phrase)}
+                onClick={() => setRemoving(phrase)}
               >
                 {phrase.phrase} <span aria-hidden="true">×</span>
               </button>
@@ -122,8 +126,11 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
           )}
         </div>
       )}
+      {managing && removing && (
+        <DeleteConfirm key={removing.id} label={`常用句「${removing.phrase}」`} onDelete={() => removePhrase(removing)} onCancel={() => setRemoving(null)} />
+      )}
       {managing && (
-        <div className="phrases__add">
+        <div ref={form} className="phrases__add">
           <input
             className="input phrases__trade-input"
             list="phrase-trades"

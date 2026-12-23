@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from '@playwright/test'
 
 export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -34,7 +34,7 @@ export async function openClient(browser: Browser): Promise<{ client: BrowserCon
   return { client, clientPage, clientFailures: failedApiCalls(clientPage) }
 }
 
-type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number }
+type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number; unitCost?: number }
 
 export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
   const response = await page.request.fetch(`/api${path}`, { method, data })
@@ -42,10 +42,13 @@ export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: strin
   return (await response.json()) as T
 }
 
-type SeedCase = { address?: string; startOn?: string }
+export const worksEveryDay = { offWeekdays: [] as number[], workOnHolidays: true }
+
+type SeedCalendar = Partial<typeof worksEveryDay>
+type SeedCase = { address?: string; startOn?: string; calendar?: SeedCalendar }
 
 export async function seedSentQuote(page: Page, caseName: string, items: SeedItem[], seed: SeedCase = {}): Promise<{ caseId: number; shareToken: string }> {
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address: seed.address ?? '', startOn: seed.startOn ?? '' })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...(seed.calendar ?? worksEveryDay), name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address: seed.address ?? '', startOn: seed.startOn ?? '' })
   const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/quotes`)
   const lineItems = items.map((item) => ({
     trade: item.trade,
@@ -53,6 +56,7 @@ export async function seedSentQuote(page: Page, caseName: string, items: SeedIte
     unit: item.unit,
     quantityMilli: item.quantity * 1000,
     unitPrice: item.unitPrice,
+    unitCost: item.unitCost ?? 0,
     brandModel: '',
     note: '',
   }))
@@ -61,10 +65,58 @@ export async function seedSentQuote(page: Page, caseName: string, items: SeedIte
   return { caseId: created.id, shareToken: sent.shareToken }
 }
 
-export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[], address = ''): Promise<number> {
-  const { caseId, shareToken } = await seedSentQuote(page, caseName, items, { address })
+export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[], address = '', calendar?: SeedCalendar): Promise<number> {
+  const { caseId, shareToken } = await seedSentQuote(page, caseName, items, { address, calendar })
   await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
   return caseId
+}
+
+export const designAgreementInput = {
+  feeMode: 'area',
+  areaMilli: 28500,
+  unitPrice: 3500,
+  lumpSum: 0,
+  taxRate: 5,
+  deliverables: [
+    { name: '平面配置圖', count: 1, unit: '張' },
+    { name: '3D 透視圖（客廳、餐廳、主臥）', count: 3, unit: '張' },
+  ],
+  includedRevisions: 2,
+  extraRevisionFee: 3000,
+  expectedDays: 30,
+  terms: '工程施工另外報價與簽約。',
+  installments: [
+    { name: '設計簽約', percent: 30 },
+    { name: '施工圖交付', percent: 70 },
+  ],
+}
+
+export function drawnSignature(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 300
+    canvas.height = 120
+    const pen = canvas.getContext('2d')
+    pen?.moveTo(10, 100)
+    pen?.lineTo(150, 10)
+    pen?.lineTo(290, 100)
+    pen?.stroke()
+    return canvas.toDataURL('image/png')
+  })
+}
+
+export const estimateInput = {
+  areaMilli: 28500,
+  houseType: 'resale',
+  level: 'standard',
+  taxRate: 5,
+  lines: [
+    { name: '水電', included: true, low: 310000, high: 400000, basis: 'manual', cases: 0 },
+    { name: '木作與系統櫃', included: true, low: 400000, high: 550000, basis: 'manual', cases: 0 },
+    { name: '冷氣', included: false, low: 0, high: 0, basis: '', cases: 0 },
+  ],
+  raises: '更改格局，或廚房、浴室位置\n增加訂製櫃體',
+  lowers: '保留還能用的地板、門片或廚具',
 }
 
 export function taipeiToday(): string {
@@ -74,4 +126,47 @@ export function taipeiToday(): string {
 export function taipeiDaysFromToday(days: number): string {
   const [year, month, day] = taipeiToday().split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+export async function markSent(page: Page, token: string) {
+  const response = await page.request.post(`/api/share-links/${token}/sent`)
+  expect(response.ok()).toBe(true)
+}
+
+export async function openInLine(link: Locator) {
+  const context = link.page().context()
+  await context.route('https://line.me/**', (route) => route.abort())
+  const [opened] = await Promise.all([context.waitForEvent('page'), link.click()])
+  await opened.close()
+}
+
+export async function sendToLine(link: Locator) {
+  const recorded = link.page().waitForResponse((response) => response.request().method() === 'POST' && /sent$/.test(new URL(response.url()).pathname))
+  const [response] = await Promise.all([recorded, openInLine(link)])
+  expect(response.ok(), `${response.url()} → ${response.status()}`).toBe(true)
+}
+
+export async function answerSelections(page: Page, token: string, name: string, choices: number[]) {
+  const response = await page.request.get(`/api/share/${token}`)
+  const { selections } = (await response.json()) as { selections: { fingerprint?: string }[] }
+  await apiCall(page, 'POST', `/share/${token}/confirm`, { name, choices, seen: selections.flatMap(({ fingerprint }) => fingerprint ?? []) })
+}
+
+export async function openFold(page: Page, title: string | RegExp) {
+  const fold = page.locator('details').filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(fold).not.toHaveAttribute('open')
+  await fold.locator('summary').first().click()
+  await expect(fold).toHaveAttribute('open')
+}
+
+export async function linkText(link: Locator): Promise<string> {
+  return decodeURIComponent((await link.getAttribute('href')) ?? '')
+}
+
+export async function expectLinkText(link: Locator, text: string) {
+  await expect.poll(() => linkText(link)).toContain(text)
+}
+
+export async function expectNoSidewaysScroll(page: Page, about?: string) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), about).toBeLessThanOrEqual(0)
 }

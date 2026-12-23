@@ -1,6 +1,7 @@
 import type { ShareCrewLabor, ShareCrewLaborDay } from '../api/types.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { monthDay } from './moneyLineState.ts'
+import { payBalance } from './payBalance.ts'
 import { addDays } from './schedule.ts'
 
 export const maxLaborWorkers = 20
@@ -17,12 +18,12 @@ export function laborTotals(dayRate: number, days: ShareCrewLaborDay[]): LaborTo
 
 export function laborPayDue(dayRate: number, days: ShareCrewLaborDay[], claimed: number): { workerDays: number; payable: number; due: number } {
   const { workerDays, payable } = laborTotals(dayRate, days)
-  return { workerDays, payable, due: Math.max(0, payable - claimed) }
+  return { workerDays, payable, due: payBalance(payable, claimed).left }
 }
 
 export function crewLaborLine(labor: ShareCrewLabor): string {
   const totals = laborTotals(labor.dayRate, labor.days)
-  const rest = Math.max(0, totals.payable - labor.claimed)
+  const rest = payBalance(totals.payable, labor.claimed).left
   return `已出工 ${totals.workerDays} 工、應計 ${formatMoney(totals.payable)}、已請 ${formatMoney(labor.claimed)}、還可請 ${formatMoney(rest)}`
 }
 
@@ -30,18 +31,18 @@ export function claimOverLabor(labor: ShareCrewLabor | null | undefined, amount:
   if (!labor || amount === null) {
     return ''
   }
-  const rest = Math.max(0, laborTotals(labor.dayRate, labor.days).payable - labor.claimed)
+  const rest = laborPayDue(labor.dayRate, labor.days, labor.claimed).due
   return amount > rest ? `這筆比出工應計還可請的 ${formatMoney(rest)} 多，確定的話照樣送出，設計師會再跟您核對。` : ''
 }
 
 export function designerLaborLine(dayRate: number, days: ShareCrewLaborDay[], claimed: number): { text: string; over: boolean } {
   const totals = laborTotals(dayRate, days)
-  const over = claimed > totals.payable
+  const { over } = payBalance(totals.payable, claimed)
   const parts = [`點工 每工 ${formatMoney(dayRate)}`, `出工 ${totals.days} 天・共 ${totals.workerDays} 工`, `應付 ${formatMoney(totals.payable)}`, `師傅已請 ${formatMoney(claimed)}`]
-  if (over) {
-    parts.push(`超過 ${formatMoney(claimed - totals.payable)}`)
+  if (over > 0) {
+    parts.push(`超過 ${formatMoney(over)}`)
   }
-  return { text: parts.join('・'), over }
+  return { text: parts.join('・'), over: over > 0 }
 }
 
 export function laborReportDates(today: string, startsOn: string): string[] {

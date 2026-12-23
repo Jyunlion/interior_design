@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
-import { caseDraftFromIntake, formatBudget, intakeMessage, parseAreaPing, parseBudget, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+import { caseDraftFromIntake, intakeMessage, parseAreaPing, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+import { formatBudget, intakeBudgetPreview, parseBudget, readIntakeBudget, wanFromBudget } from './intakeBudget.ts'
+import { emptyLifestyle, toggleStyle } from './intakeLifestyle.ts'
 
 const intake: ClientIntake = {
   id: 1,
@@ -16,7 +18,9 @@ const intake: ClientIntake = {
   houseType: 'resale',
   spaces: '三房兩廳',
   finishBy: '2027-06',
+  lifestyle: emptyLifestyle,
   photoIds: [],
+  referencePhotoIds: [],
   createdAt: '2026-12-01T00:00:00Z',
   submittedAt: '2026-12-02T00:00:00Z',
   updatedAt: '2026-12-02T00:00:00Z',
@@ -51,6 +55,39 @@ describe('clientIntakes', () => {
     expect(caseDraftFromIntake(intake).notes).toContain('新客需求調查\n預算')
   })
 
+  it('writes the lifestyle answers into the case note in plain Chinese', () => {
+    const lifestyle = {
+      adults: 2,
+      children: 1,
+      elders: 0,
+      pets: ['dog', 'cat'],
+      cooking: 'daily',
+      storage: ['hidden', 'clothes'],
+      keepItems: ['piano'],
+      keepNote: '阿嬤的五斗櫃',
+      stylesLiked: ['nordic', 'cream'],
+      stylesDisliked: ['industrial'],
+      styleNote: '不要太暗',
+    }
+    expect(caseDraftFromIntake({ ...intake, lifestyle }).notes?.split('\n').slice(6)).toEqual([
+      '同住成員：大人 2 位、小孩 1 位',
+      '寵物：貓、狗',
+      '下廚：幾乎每天',
+      '收納習慣：衣服鞋包多、喜歡收進櫃子',
+      '保留或沿用：鋼琴；阿嬤的五斗櫃',
+      '喜歡的風格：北歐、奶油風',
+      '不喜歡的風格：工業風',
+      '風格補充：不要太暗',
+    ])
+  })
+
+  it('moves a style between liked and disliked instead of keeping both', () => {
+    const liked = toggleStyle(emptyLifestyle, 'stylesLiked', 'nordic')
+    expect(liked.stylesLiked).toEqual(['nordic'])
+    expect(toggleStyle(liked, 'stylesDisliked', 'nordic')).toMatchObject({ stylesLiked: [], stylesDisliked: ['nordic'] })
+    expect(toggleStyle(liked, 'stylesLiked', 'nordic').stylesLiked).toEqual([])
+  })
+
   it('names and greets the prospect', () => {
     expect(intakeTitle({ label: '', contactName: '' })).toBe('未命名的新客')
     expect(intakeTitle({ label: '王小姐', contactName: '' })).toBe('王小姐')
@@ -82,6 +119,43 @@ describe('clientIntakes', () => {
     expect(parseBudget('100-150萬')).toBeNull()
     expect(parseBudget('一百萬')).toBeNull()
     expect(parseBudget('2000000萬')).toBeNull()
+  })
+
+  it.each([
+    ['120-150', 1500000, '120-150'],
+    ['120~150萬', 1500000, '120~150萬'],
+    ['120 萬～150 萬', 1500000, '120 萬～150 萬'],
+    ['1,200,000 - 1,500,000', 1500000, '1,200,000 - 1,500,000'],
+    ['一百到一百五十萬', 1500000, '一百到一百五十萬'],
+    ['一百多萬', 1000000, '一百多萬'],
+    ['100多萬', 1000000, '100多萬'],
+    ['一百五十萬左右', 1500000, '一百五十萬左右'],
+    ['一百五', 1500000, '一百五'],
+    ['一百零五萬', 1050000, '一百零五萬'],
+    ['十幾萬', 100000, '十幾萬'],
+    ['兩百萬以內', 2000000, '兩百萬以內'],
+    ['1-2百萬', 2000000, '1-2百萬'],
+    ['幾百萬', 0, '幾百萬'],
+    ['還沒想好', 0, '還沒想好'],
+    [' 120 萬 ', 1200000, ''],
+    ['', 0, ''],
+  ])('reads the loosely typed budget %s', (typed, budget, budgetText) => {
+    expect(readIntakeBudget(typed)).toEqual({ budget, budgetText })
+  })
+
+  it('refuses amounts beyond the limit and stays fast on long digits', () => {
+    expect(readIntakeBudget('200000-300000萬')).toBeNull()
+    expect(readIntakeBudget(`${'1'.repeat(39)}x`)).toEqual({ budget: 0, budgetText: `${'1'.repeat(39)}x` })
+  })
+
+  it('keeps the typed range beside the number it is compared with', () => {
+    const ranged: ClientIntake = { ...intake, budget: 1500000, budgetText: '120-150' }
+    expect(intakeSummary(ranged)[0]).toBe('預算：120-150，最高 NT$ 1,500,000（150 萬）')
+    expect(caseDraftFromIntake(ranged)).toMatchObject({ budget: 1500000, notes: expect.stringContaining('預算：120-150，') })
+    expect(intakeSummary({ ...intake, budget: 0, budgetText: '還沒想好' })[0]).toBe('預算：還沒想好')
+    expect(intakeBudgetPreview('一百多萬')).toBe('約 NT$ 1,000,000')
+    expect(intakeBudgetPreview('還沒想好')).toBe('會照您寫的內容傳給設計師')
+    expect(wanFromBudget(ranged.budget)).toBe('150')
   })
 
   it('reads areas written with 坪', () => {

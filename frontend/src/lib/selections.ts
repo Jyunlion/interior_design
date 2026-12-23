@@ -1,9 +1,14 @@
 import type { Selection } from '../api/types.ts'
+import { changeOrderOutcome } from './crewIssues.ts'
 
 export type SelectionGroup = { key: string; title: string; options: Selection[] }
 
 export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>): string {
   return [selection.location, selection.item].filter(Boolean).join('・')
+}
+
+export function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
+  return `${selection.location}\u0000${selection.item}`
 }
 
 export function draftGroups(selections: Selection[]): SelectionGroup[] {
@@ -12,7 +17,7 @@ export function draftGroups(selections: Selection[]): SelectionGroup[] {
     if (selection.status !== 'draft') {
       continue
     }
-    const key = `${selection.location}\u0000${selection.item}`
+    const key = placeKey(selection)
     const group = groups.get(key) ?? { key, title: selectionTitle(selection), options: [] }
     group.options.push(selection)
     groups.set(key, group)
@@ -32,4 +37,141 @@ export function optionLabels(selections: Selection[]): Map<number, string> {
     }
   }
   return labels
+}
+
+type PlaceProgress = { waiting: boolean; confirmed?: Selection; rejected?: Selection }
+
+function answeredAfter(a: Selection, aAt: string | null | undefined, b: Selection, bAt: string | null | undefined): boolean {
+  const difference = Date.parse(aAt ?? '') - Date.parse(bAt ?? '')
+  return difference ? difference > 0 : a.id > b.id
+}
+
+function progressByPlace(selections: Selection[]): Map<string, PlaceProgress> {
+  const places = new Map<string, PlaceProgress>()
+  for (const selection of selections) {
+    const key = placeKey(selection)
+    const place = places.get(key) ?? { waiting: false }
+    if (selection.status === 'draft') {
+      place.waiting = true
+    } else if (selection.status === 'confirmed' && (!place.confirmed || answeredAfter(selection, selection.confirmedAt, place.confirmed, place.confirmed.confirmedAt))) {
+      place.confirmed = selection
+    } else if (selection.status === 'rejected' && (!place.rejected || answeredAfter(selection, selection.rejectedAt, place.rejected, place.rejected.rejectedAt))) {
+      place.rejected = selection
+    }
+    places.set(key, place)
+  }
+  return places
+}
+
+function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boolean {
+  return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
+}
+
+export function openPriceNote({ priceDelta, priceSettled, changeOrderId, changeOrderNumber, changeOrderStatus }: Selection): string {
+  if (changeOrderId) {
+    return changeOrderStatus === 'approved' ? '' : changeOrderOutcome({ changeOrderNumber: changeOrderNumber ?? 0, changeOrderStatus: changeOrderStatus ?? '' })
+  }
+  if (priceSettled) {
+    return '價差不另開變更單'
+  }
+  return priceDelta ? '價差還沒開變更單' : ''
+}
+
+export type SelectionEntry = { key: string; confirmed?: Selection; rows: Selection[] }
+
+export function selectionEntries(selections: Selection[], needsTrade: (selection: Selection) => boolean): SelectionEntry[] {
+  const places = progressByPlace(selections)
+  const folded = new Set<string>()
+  return selections.flatMap((selection): SelectionEntry[] => {
+    const key = placeKey(selection)
+    const rows = selections.filter((other) => placeKey(other) === key)
+    const progress = places.get(key)
+    const settled = progress?.confirmed && !progress.waiting && !wantsOtherOptions(progress) && !rows.some(needsTrade)
+    if (!settled) {
+      return [{ key: String(selection.id), rows: [selection] }]
+    }
+    if (folded.has(key)) {
+      return []
+    }
+    folded.add(key)
+    return [{ key, confirmed: progress.confirmed, rows }]
+  })
+}
+
+export function selectionAnchor(selectionId: number): string {
+  return `selection-${selectionId}`
+}
+
+export function selectionPath(caseId: number, selectionId: number): string {
+  return `/cases/${caseId}?tab=selections#${selectionAnchor(selectionId)}`
+}
+
+export function rejectedPlaces(selections: Selection[]): Selection[] {
+  return [...progressByPlace(selections).values()].flatMap((place) => (place.rejected && wantsOtherOptions(place) ? [place.rejected] : []))
+}
+
+export function lastRejection(selections: Selection[], group: SelectionGroup): Selection | undefined {
+  const place = progressByPlace(selections).get(group.key)
+  return place && wantsOtherOptions({ ...place, waiting: false }) ? place.rejected : undefined
+}
+
+export function orderableSelections(selections: Selection[], linkedId: number | null): Selection[] {
+  const current = new Set([...progressByPlace(selections).values()].flatMap((place) => (place.confirmed && !place.waiting && !wantsOtherOptions(place) ? [place.confirmed.id] : [])))
+  return selections.filter((selection) => current.has(selection.id) || selection.id === linkedId)
+}
+
+export function unbilledDifferences(selections: Selection[]): Selection[] {
+  return [...progressByPlace(selections).values()].flatMap((place) =>
+    place.confirmed && !place.waiting && !wantsOtherOptions(place) && place.confirmed.priceDelta && !place.confirmed.changeOrderId && !place.confirmed.priceSettled ? [place.confirmed] : [],
+  )
+}
+
+export function earlierChangeOrder(selections: Selection[], selection: Selection): number | undefined {
+  return selections.find((other) => other.id !== selection.id && placeKey(other) === placeKey(selection) && other.changeOrderId && other.changeOrderStatus !== 'rejected')?.changeOrderNumber
+}
+
+export function openItemsAt(selections: Selection[], location: string): string[] {
+  const place = location.trim()
+  if (!place) {
+    return []
+  }
+  const open = [...selections.filter((selection) => selection.status === 'draft'), ...rejectedPlaces(selections)]
+  return [...new Set(open.filter((selection) => selection.location === place).map((selection) => selection.item))]
+}
+
+export function selectionsFromChangeOrder(selections: Selection[], orderId: number): Selection[] {
+  return selections.filter((selection) => selection.changeOrderId === orderId)
+}
+
+export function canTakeBack(selection: Selection): boolean {
+  return Boolean(selection.takeBackUntil) && Date.parse(selection.takeBackUntil ?? '') > Date.now()
+}
+
+const takeBackBlockedTexts: Record<NonNullable<Selection['takeBackBlocked']>, string> = {
+  change_order: '這一項的變更單已經傳給您，所以不能在這裡收回。要更改請直接跟設計師說。',
+  arranged: '設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。',
+  expired: '回覆超過 24 小時，已經不能在這裡收回。要更改請用 LINE 傳訊息給設計師。',
+}
+
+export function takeBackBlockedText(selection: Selection): string {
+  const reason = selection.takeBackBlocked ?? (selection.takeBackUntil && !canTakeBack(selection) ? 'expired' : undefined)
+  return reason ? takeBackBlockedTexts[reason] : ''
+}
+
+export type TakeBackSummary = { until: string; open: string[]; blocked: { reason: string; titles: string[] }[] }
+
+export function takeBackSummary(answered: Selection[]): TakeBackSummary {
+  const open = answered.filter(canTakeBack)
+  const titlesOf = (selections: Selection[]) => [...new Set(selections.map(selectionTitle))]
+  const closed = answered.filter((selection) => !canTakeBack(selection) && takeBackBlockedText(selection))
+  const reasons = [...new Set(closed.map(takeBackBlockedText))]
+  return {
+    until: open.map((selection) => selection.takeBackUntil ?? '').sort()[0] ?? '',
+    open: titlesOf(open),
+    blocked: reasons.map((reason) => ({ reason, titles: titlesOf(closed.filter((selection) => takeBackBlockedText(selection) === reason)) })),
+  }
+}
+
+export function newestConfirmedFirst(selections: Selection[]): Selection[] {
+  return selections.filter(({ status }) => status === 'confirmed').sort((a, b) => Date.parse(b.confirmedAt ?? '') - Date.parse(a.confirmedAt ?? '') || 0)
 }

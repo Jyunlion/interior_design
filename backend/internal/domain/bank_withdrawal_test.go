@@ -155,3 +155,72 @@ func TestMatchWithdrawalsUsesPaidDateOrSpentDate(t *testing.T) {
 		t.Fatalf("matches = %+v", got)
 	}
 }
+
+func TestMatchWithdrawalsPrefersThePayeeNamedInTheMemo(t *testing.T) {
+	const amount = 35000
+	line := func(memo string) BankWithdrawal {
+		return BankWithdrawal{Date: "2026-12-15", Amount: amount, Memo: memo}
+	}
+	paid := func(payee, on string) ExpenseCandidate {
+		return ExpenseCandidate{Payee: payee, Amount: amount, Paid: true, SpentOn: on, PaidOn: on}
+	}
+	unpaid := func(payee, on string) ExpenseCandidate {
+		return ExpenseCandidate{Payee: payee, Amount: amount, SpentOn: on}
+	}
+	recorded := func(candidate, gap int) WithdrawalMatch {
+		return WithdrawalMatch{Status: ExpenseRecorded, Recorded: &ExpenseOption{Candidate: candidate, DayGap: gap}, Possible: []ExpenseOption{}}
+	}
+	possible := func(options ...ExpenseOption) WithdrawalMatch {
+		return WithdrawalMatch{Status: ExpensePossible, Possible: options}
+	}
+	tests := []struct {
+		name       string
+		lines      []BankWithdrawal
+		candidates []ExpenseCandidate
+		want       []WithdrawalMatch
+	}{
+		{
+			"unpaid expenses list the named payee before a closer date",
+			[]BankWithdrawal{line("跨行轉出 阿明水電")},
+			[]ExpenseCandidate{unpaid("大華木作", "2026-12-15"), unpaid("阿明水電", "2026-12-01")},
+			[]WithdrawalMatch{possible(ExpenseOption{Candidate: 1, DayGap: 14}, ExpenseOption{Candidate: 0, DayGap: 0})},
+		},
+		{
+			"paid expenses match the named payee before a closer date",
+			[]BankWithdrawal{line("跨行轉出 阿明水電")},
+			[]ExpenseCandidate{paid("大華木作", "2026-12-15"), paid("阿明水電", "2026-12-13")},
+			[]WithdrawalMatch{recorded(1, 2)},
+		},
+		{
+			"a named unpaid expense is not hidden by someone else's paid one",
+			[]BankWithdrawal{line("跨行轉出 阿明水電")},
+			[]ExpenseCandidate{paid("大華木作", "2026-12-15"), unpaid("阿明水電", "2026-12-10")},
+			[]WithdrawalMatch{possible(ExpenseOption{Candidate: 1, DayGap: 5}, ExpenseOption{Candidate: 0, DayGap: 0})},
+		},
+		{
+			"a named line is served before an unnamed one with a closer date",
+			[]BankWithdrawal{line("跨行轉出"), {Date: "2026-12-17", Amount: amount, Memo: "王*明"}},
+			[]ExpenseCandidate{paid("王大明", "2026-12-15"), paid("大華木作", "2026-12-14")},
+			[]WithdrawalMatch{recorded(1, 1), recorded(0, 2)},
+		},
+		{
+			"without a name the closest date still wins",
+			[]BankWithdrawal{line("跨行轉出")},
+			[]ExpenseCandidate{paid("大華木作", "2026-12-13"), paid("阿明水電", "2026-12-15")},
+			[]WithdrawalMatch{recorded(1, 0)},
+		},
+		{
+			"a name with another amount changes nothing",
+			[]BankWithdrawal{line("跨行轉出 阿明水電")},
+			[]ExpenseCandidate{paid("大華木作", "2026-12-15"), {Payee: "阿明水電", Amount: 1, SpentOn: "2026-12-15"}},
+			[]WithdrawalMatch{recorded(0, 0)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := MatchWithdrawals(tt.lines, tt.candidates); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("matches = %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}

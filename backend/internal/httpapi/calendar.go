@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -156,12 +157,11 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 		addCaseEvents(window, c)
 	}
 	for _, receivable := range entries.Receivables {
-		dueOn := domain.PaymentDueOn(receivable.RequestedAt)
 		window.add(ical.Event{
 			UID:         fmt.Sprintf("payment-%d-due", receivable.MilestoneID),
 			Summary:     fmt.Sprintf("請款到期｜%s %s %s", receivable.CaseName, receivable.Name, formatNTD(receivable.Amount)),
-			Description: fmt.Sprintf("%s 已請款，%d 天內應收款；收到後記得在系統記錄收款。", receivable.RequestedAt.In(domain.Taipei).Format(time.DateOnly), domain.PaymentDueDays),
-			StartsOn:    dueOn,
+			Description: fmt.Sprintf("%s 已請款，付款期限 %s；收到後記得在系統記錄收款。", receivable.RequestedAt.In(domain.Taipei).Format(time.DateOnly), receivable.DueOn),
+			StartsOn:    parseDay(receivable.DueOn),
 		})
 	}
 	for _, retention := range entries.Retention {
@@ -186,6 +186,9 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 			Summary:  fmt.Sprintf("待辦｜%s（%s）", todo.Title, todo.CaseName),
 			StartsOn: parseDay(todo.DueOn),
 		})
+	}
+	for _, step := range entries.DesignSteps {
+		window.add(designStepEvent(step))
 	}
 	for _, appointment := range entries.Appointments {
 		window.add(appointmentEvent(appointment))
@@ -214,6 +217,9 @@ func appointmentEvent(appointment store.Appointment) ical.Event {
 		Location:    location,
 		StartsOn:    parseDay(appointment.StartsOn),
 	}
+	if appointment.IntakeID != 0 {
+		event.UID, event.Summary = fmt.Sprintf("intake-%d-meeting", appointment.IntakeID), "新客見面｜"+cmp.Or(appointment.CaseName, "未命名的新客")
+	}
 	if at, err := time.ParseInLocation("2006-01-02 15:04", appointment.StartsOn+" "+appointment.StartsAt, domain.Taipei); err == nil {
 		event.StartsAt, event.Duration = at, time.Hour
 	}
@@ -224,11 +230,13 @@ func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
 	condition := "業主驗收完成"
 	switch ready.TriggerKind {
 	case domain.BillingTriggerTradeDone:
-		condition = "「" + ready.Trade + "」師傅全部回報完工"
+		condition = "「" + ready.Trade + "」已全部確認完工"
 	case domain.BillingTriggerTradeStart:
 		condition = "「" + ready.Trade + "」師傅已進場"
 	case domain.BillingTriggerQuoteConfirmed:
 		condition = "業主已確認報價"
+	case domain.BillingTriggerAgreementSigned:
+		condition = "業主已簽設計委託單"
 	}
 	return ical.Event{
 		UID:         fmt.Sprintf("payment-%d-ready", ready.MilestoneID),

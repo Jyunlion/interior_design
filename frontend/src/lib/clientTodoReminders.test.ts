@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseClientTodo } from '../api/types.ts'
-import { remindersDue, todoReminderMessage } from './clientTodoReminders.ts'
+import { canExtendTodo, remindersDue, todoReminderMessage } from './clientTodoReminders.ts'
 
 const today = '2026-12-15'
 
@@ -35,5 +35,27 @@ describe('drawing approval reminders', () => {
     const message = todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, drawing)
     expect(message).toContain('陳小姐您好，之前傳給您的「平面配置圖 第 3 版」')
     expect(message).toContain('/s/d')
+  })
+})
+
+describe('design agreement reminders', () => {
+  const agreement: CaseClientTodo = { kind: 'design_agreement', title: '設計委託單 第 1 版', amount: 99750, overdue: false, token: 'a', targetId: 61, since: '2026-12-11T02:00:00Z', waitingDays: 4 }
+
+  it('waits 3 days, then asks for the signature with the total and link', () => {
+    expect(remindersDue([agreement, { ...agreement, targetId: 62, waitingDays: 2 }], today).map((todo) => todo.targetId)).toEqual([61])
+    const message = todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, agreement)
+    expect(message).toContain('設計費共 NT$ 99,750')
+    expect(message).toContain('/s/a')
+  })
+
+  it('reminds near and after its valid-until date even before 3 days', () => {
+    const near = { ...agreement, waitingDays: 0, dueOn: '2026-12-18' }
+    expect(remindersDue([near, { ...near, dueOn: '2026-12-19' }], today)).toEqual([near])
+    expect(todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, near)).toMatch(/有效到 12\/18（五）），不知道您看過了嗎？.*\/s\/a$/s)
+    const expired = { ...near, dueOn: '2026-12-14', overdue: true }
+    expect(canExtendTodo(expired, today)).toBe(true)
+    const message = todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, expired)
+    expect(message).toContain('有效到 12/14（一），已經過期了')
+    expect(message).not.toContain('/s/a')
   })
 })

@@ -13,8 +13,9 @@ type PaymentAdjustment struct {
 }
 
 type openMilestone struct {
-	id     int64
-	amount int64
+	id           int64
+	amount       int64
+	percentMilli int64
 }
 
 func applyChangeOrderToPayments(ctx context.Context, tx *Tx, caseID, changeOrderID int64, now string) error {
@@ -46,7 +47,7 @@ func applyChangeOrderToPayments(ctx context.Context, tx *Tx, caseID, changeOrder
 
 func openMilestones(ctx context.Context, tx *Tx, caseID int64) ([]openMilestone, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, amount FROM payment_milestones WHERE case_id = ? AND kind = ? AND requested_at IS NULL AND paid_at IS NULL ORDER BY position`, caseID, MilestoneConstruction)
+		`SELECT id, amount, percent_milli FROM payment_milestones WHERE case_id = ? AND kind = ? AND requested_at IS NULL AND paid_at IS NULL ORDER BY position`, caseID, MilestoneConstruction)
 	if err != nil {
 		return nil, fmt.Errorf("list open milestones: %w", err)
 	}
@@ -54,7 +55,7 @@ func openMilestones(ctx context.Context, tx *Tx, caseID int64) ([]openMilestone,
 	var open []openMilestone
 	for rows.Next() {
 		var milestone openMilestone
-		if err := rows.Scan(&milestone.id, &milestone.amount); err != nil {
+		if err := rows.Scan(&milestone.id, &milestone.amount, &milestone.percentMilli); err != nil {
 			return nil, fmt.Errorf("scan open milestone: %w", err)
 		}
 		open = append(open, milestone)

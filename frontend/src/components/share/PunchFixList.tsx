@@ -2,9 +2,10 @@ import { useContext, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
+import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import ShareFold from './ShareFold.tsx'
 
 const maxPhotos = 3
 
@@ -13,13 +14,29 @@ type Props = {
   items: SharePunchItem[]
   crewName: string
   onUpdated: (view: ShareView) => void
+  folded?: boolean
 }
 
-function PunchFixList({ token, items, crewName, onUpdated }: Props) {
+function PunchFixList({ token, items, crewName, onUpdated, folded = false }: Props) {
   const waiting = items.filter((item) => !item.fixReport).length
+  if (folded) {
+    return (
+      <ShareFold id="punch-fix-title" title="驗收缺失" meta={waiting > 0 ? `${waiting} 項待改善` : '都回報了，等設計師確認'} metaTone={waiting > 0 ? 'danger' : undefined}>
+        <PunchFixRows token={token} items={items} crewName={crewName} waiting={waiting} onUpdated={onUpdated} />
+      </ShareFold>
+    )
+  }
   return (
     <section className="stack" aria-label="驗收缺失">
       <h2>{waiting > 0 ? `要改善的缺失（${waiting} 項）` : '驗收缺失'}</h2>
+      <PunchFixRows token={token} items={items} crewName={crewName} waiting={waiting} onUpdated={onUpdated} />
+    </section>
+  )
+}
+
+function PunchFixRows({ token, items, crewName, waiting, onUpdated }: Omit<Props, 'folded'> & { waiting: number }) {
+  return (
+    <>
       {items.length === 0 ? (
         <p className="muted">目前沒有要改善的缺失，謝謝您！</p>
       ) : (
@@ -30,7 +47,7 @@ function PunchFixList({ token, items, crewName, onUpdated }: Props) {
           <PunchFixRow key={item.id} token={token} item={item} crewName={crewName} onUpdated={onUpdated} />
         ))}
       </ul>
-    </section>
+    </>
   )
 }
 
@@ -134,8 +151,8 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
         upload={(file) => api.uploadPunchFixPhoto(token, item.id, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
-        disabled={photoIds.length >= maxPhotos}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
+        full={photoIds.length >= maxPhotos}
         addLabel={`拍改善後的照片（選填，最多 ${maxPhotos} 張）`}
         alt="改善後照片"
       />
@@ -146,7 +163,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
       {!shared && (
         <label className="field">
           <span>回報人姓名</span>
-          <input className="input" value={ownName} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          <input className="input" value={ownName} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
         </label>
       )}
       <ErrorText message={error} />

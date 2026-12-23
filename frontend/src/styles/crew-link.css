@@ -1,0 +1,136 @@
+.share-page--crew .doc-header {
+  display: flow-root;
+  padding: 12px 0 10px;
+}
+
+.share-page--crew .doc-header > .large-text-toggle {
+  float: right;
+  margin: -8px 0 4px 12px;
+}
+
+.share-page--crew .doc-header h1,
+.share-page--crew .doc-header__address {
+  margin: 0;
+}
+
+.crew-share:focus {
+  outline: none;
+}
+
+.crew-hero--settled .crew-hero__dates {
+  font-size: 1.375rem;
+}
+
+.crew-hero .crew-date-change {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.crew-share > .crew-hero {
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.crew-share > .crew-holds {
+  padding-block: 8px;
+}
+
+.crew-holds h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.crew-holds ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-holds li {
+  overflow-wrap: anywhere;
+}
+
+.crew-holds__short li {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.crew-holds__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: -8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crew-share .share-fold__title {
+  margin-right: auto;
+}
+
+.crew-share > .share-fold + .share-fold {
+  margin-top: -4px;
+}
+
+.crew-ahead {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.crew-share .site-rules p {
+  margin: 4px 0 0;
+}
+
+.crew-share > form.card:not([aria-label]) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.crew-share > form.card:not([aria-label]) > .button--primary {
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+.crew-pay-ack__agreed {
+  color: var(--ok);
+}
+
+.crew-handoff--previous .photo-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.crew-share .drawing-update {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.crew-share .drawing-update > form.card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.crew-share .drawing-version__preview {
+  height: 80px;
+}
+
+.crew-work__space {
+  margin-right: 6px;
+}

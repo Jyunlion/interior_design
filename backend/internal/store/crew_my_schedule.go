@@ -1,9 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -20,13 +22,27 @@ type CrewScheduleVisit struct {
 	EndsOn          string             `json:"endsOn"`
 	Confirmed       bool               `json:"confirmed"`
 	Rescheduling    bool               `json:"rescheduling"`
+	DateChange      *CrewDates         `json:"dateChange,omitempty"`
 	Done            bool               `json:"-"`
 	CrewToken       string             `json:"crewToken"`
+	CaseAccepted    bool               `json:"-"`
 	PaidByDay       bool               `json:"-"`
 	WorkHours       string             `json:"workHours"`
 	OffDays         []domain.OffDay    `json:"offDays"`
 	ScheduleOffDays []domain.OffDay    `json:"-"`
 	Labor           *CrewScheduleLabor `json:"labor,omitempty"`
+	Fingerprint     string             `json:"fingerprint"`
+	Needs           []CrewNeed         `json:"needs,omitempty"`
+}
+
+type CrewUnreportedVisit struct {
+	ID           int64  `json:"id"`
+	Trade        string `json:"trade"`
+	CaseName     string `json:"caseName"`
+	StartsOn     string `json:"startsOn"`
+	EndsOn       string `json:"endsOn"`
+	Rescheduling bool   `json:"rescheduling"`
+	CrewToken    string `json:"crewToken"`
 }
 
 type CrewScheduleLabor struct {
@@ -43,6 +59,24 @@ type CrewSchedule struct {
 	CrewName  string              `json:"crewName"`
 	Visits    []CrewScheduleVisit `json:"visits"`
 	Insurance CrewInsuranceInput  `json:"insurance"`
+
+	Unreported []CrewUnreportedVisit `json:"unreported,omitempty"`
+	Finished   []CrewFinishedVisit   `json:"finished,omitempty"`
+}
+
+func (schedule *CrewSchedule) SplitByToday(today string) {
+	upcoming := []CrewScheduleVisit{}
+	for _, visit := range schedule.Visits {
+		switch {
+		case visit.Done:
+		case visit.EndsOn >= today:
+			upcoming = append(upcoming, visit)
+		case visit.CrewToken != "" && !visit.CaseAccepted:
+			schedule.Unreported = append(schedule.Unreported, CrewUnreportedVisit{ID: visit.ID, Trade: visit.Trade, CaseName: visit.CaseName,
+				StartsOn: visit.StartsOn, EndsOn: visit.EndsOn, Rescheduling: visit.Rescheduling, CrewToken: visit.CrewToken})
+		}
+	}
+	schedule.Visits = upcoming
 }
 
 func (s *Store) CrewScheduleToken(ctx context.Context, contactID int64) (string, error) {
@@ -111,11 +145,11 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	today := s.taipeiToday()
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.trade, c.name, c.address, a.starts_on, a.ends_on,
-		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL,
+		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL, c.accepted_at IS NOT NULL,
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
 		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
-		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`, `+crewVisitFingerprint+`, `+crewDateChangeColumns+`
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
@@ -131,14 +165,18 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		var labor CrewScheduleLabor
 		var calendar crewCalendarScan
 		var sundayWork bool
-		if err := rows.Scan(&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
-			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CrewToken,
+		var dates crewDateChangeScan
+		if err := rows.Scan(append([]any{&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
+			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CaseAccepted, &visit.CrewToken,
 			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
-			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff); err != nil {
+			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff, &visit.Fingerprint}, dates.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
-		visit.OffDays = calendar.offDays(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
-		visit.ScheduleOffDays = calendar.offDays(visit.StartsOn, visit.EndsOn, sundayWork)
+		workCalendar := calendar.workCalendar()
+		visit.StartsOn = workCalendar.CrewEntersOn(visit.StartsOn, visit.EndsOn, sundayWork)
+		visit.DateChange = dates.shownBy(workCalendar, sundayWork).pendingFrom(CrewDates{StartsOn: visit.StartsOn, EndsOn: visit.EndsOn}, visit.Confirmed || visit.Done)
+		visit.OffDays = workCalendar.CrewOffDaysBetween(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
+		visit.ScheduleOffDays = workCalendar.CrewOffDaysBetween(visit.StartsOn, visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
 			visit.Labor = &labor
 		}
@@ -147,6 +185,7 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate crew schedule: %w", err)
 	}
+	slices.SortStableFunc(visits, func(a, b CrewScheduleVisit) int { return cmp.Compare(a.StartsOn, b.StartsOn) })
 	return visits, nil
 }
 
@@ -161,18 +200,24 @@ func (s *Store) CrewScheduleLastOpened(ctx context.Context, contactID int64) (*t
 
 func (s *Store) recordCrewScheduleOpen(ctx context.Context, token string) (bool, error) {
 	now := s.Now()
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_contacts SET schedule_last_opened_at = ?
-		 WHERE schedule_token = ? AND (schedule_last_opened_at IS NULL OR schedule_last_opened_at <= ?)`,
-		formatTime(now), token, formatTime(now.Add(-LinkVisitWindow)))
+	stamp, today := formatTime(now), s.taipeiToday()
+	var opened int
+	err := s.db.QueryRowContext(ctx,
+		`WITH opened AS (
+		   UPDATE crew_contacts k SET schedule_last_opened_at = ?
+		   WHERE k.schedule_token = ? AND (k.schedule_last_opened_at IS NULL OR k.schedule_last_opened_at <= ?
+		     OR EXISTS (SELECT 1 FROM crew_assignments a WHERE `+unseenCrewVisit+`))
+		   RETURNING k.id
+		 ), seen AS (
+		   UPDATE crew_assignments a SET dates_seen_at = ?
+		   FROM crew_contacts k WHERE k.id IN (SELECT id FROM opened) AND `+unseenCrewVisit+`
+		 )
+		 SELECT COUNT(*) FROM opened`,
+		stamp, token, formatTime(now.Add(-LinkVisitWindow)), today, stamp, today).Scan(&opened)
 	if err != nil {
 		return false, fmt.Errorf("record crew schedule open: %w", err)
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("record crew schedule open: %w", err)
-	}
-	return affected > 0, nil
+	return opened > 0, nil
 }
 
 func (s *Store) CrewScheduleExists(ctx context.Context, token string) (bool, error) {

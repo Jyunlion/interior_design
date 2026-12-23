@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import '../test/loadedShareViews.ts'
 
 const emptySection = { lines: [], total: 0, paid: 0, remaining: 0 }
 
@@ -104,6 +105,14 @@ describe('SharePage client polish', () => {
     expect(await screen.findByText('2026/12/5')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('林宅 台中市西區民生路 10 號')
     expect(document.querySelector('.doc-header__address')).toBeNull()
+  })
+
+  it('speaks to the client and marks a resent quote as updated', async () => {
+    show({ kind: 'quote', case: { name: '林宅', address: '', clientName: '林小姐' }, quote: { ...quote, status: 'sent', confirmedAt: null, confirmedBy: '', sentAt: '2026-12-24T02:00:00Z', resentAt: '2026-12-22T02:00:00Z' } })
+    expect(await screen.findByText('等您確認')).toBeInTheDocument()
+    expect(screen.getByText('第 1 版・更新日期 2026/12/22')).toBeInTheDocument()
+    expect(screen.getByText(/設計師已在 2026\/12\/22 更新這份報價/)).toBeInTheDocument()
+    expect(screen.queryByText(/業主/)).toBeNull()
   })
 
   it('links to the closing pack only after acceptance', async () => {

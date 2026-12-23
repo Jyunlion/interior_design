@@ -1,0 +1,121 @@
+import type { ClientList, ListAsk, ListConfirmation, ListNoteInput } from '../api/types.ts'
+import { spaceNames } from './measurements.ts'
+
+export const wholeHome = '全室'
+export const maxListSpace = 20
+export const maxListNote = 200
+export const maxListAsk = 500
+export const maxClientAdditions = 20
+
+export type SharedListState = { awaiting: boolean; unsent?: boolean; sentLines?: unknown[]; sentAt: string | null; ask?: ListAsk<unknown>; shareToken: string; confirmations: Pick<ListConfirmation<unknown>, 'version' | 'confirmedBy' | 'confirmedAt'>[] }
+
+export function foldText(text: string): string {
+  return text.replace(/\s+/g, '').toLowerCase()
+}
+
+export function groupBySpace<T extends { space: string }>(lines: T[]): { space: string; lines: T[] }[] {
+  const groups = new Map<string, T[]>()
+  for (const line of lines) {
+    groups.set(line.space, [...(groups.get(line.space) ?? []), line])
+  }
+  return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
+}
+
+export function spaceChoices(used: string[], rooms: string[] = []): string[] {
+  return [...new Set([...rooms, ...spaceNames, wholeHome, ...used])]
+}
+
+export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {
+  const changed = after.flatMap((line) => {
+    const previous = before.find(({ id }) => id === line.id)
+    return previous ? lineChanges(previous, line) : [`新增「${title(line)}」`]
+  })
+  const removed = before.filter(({ id }) => !after.some((line) => line.id === id)).map((line) => `拿掉「${title(line)}」`)
+  return [...changed, ...removed]
+}
+
+export function changedNotes<L extends { id: number }>(lines: L[], notes: Record<string, string>, noteOf: (line: L) => string): ListNoteInput[] {
+  return lines.flatMap((line) => {
+    const typed = notes[line.id]?.trim()
+    return typed === undefined || typed === noteOf(line) ? [] : [{ id: line.id, note: typed }]
+  })
+}
+
+export const askChangeLabel = '先不要做，請設計師修改'
+
+export function confirmLabel(name: string, first: boolean, additions: number, notes: number): string {
+  if (notes > 0) {
+    return '照這份做，備註供參考'
+  }
+  if (first) {
+    return additions > 0 ? `確認清單，並送出補充 ${additions} 項` : `確認這份${name}`
+  }
+  return `送出補充${additions > 0 ? ` ${additions} 項` : ''}`
+}
+
+export type ListWording<L> = { title: (line: L) => string; noteOf: (line: L) => string; changes: (before: L[], after: L[]) => string[] }
+
+export function askedLines<L extends { id: number; addedByClient: boolean }>({ lines, lineIds }: ListAsk<L>, { title, noteOf }: Pick<ListWording<L>, 'title' | 'noteOf'>): string[] {
+  return lines.filter(({ id }) => lineIds.includes(id)).map((line) => {
+    if (noteOf(line)) {
+      return `${title(line)}：${noteOf(line)}`
+    }
+    return line.addedByClient ? `想加「${title(line)}」` : `拿掉「${title(line)}」的備註`
+  })
+}
+
+export type RefusedList = { changes: string[]; lostNotes: string[]; confirmedBy: string; askedBy: string }
+
+export function reviewRefusal<L extends { id: number }>(shown: ClientList<L>, latest: ClientList<L>, notes: Record<string, string>, { title, noteOf, changes }: ListWording<L>): RefusedList {
+  const gone = shown.lines.filter(({ id }) => !latest.lines.some((line) => line.id === id))
+  return {
+    changes: changes(shown.lines, latest.lines),
+    lostNotes: changedNotes(gone, notes, noteOf).map(({ id, note }) => `「${title(gone.find((line) => line.id === id)!)}」的備註「${note}」`),
+    confirmedBy: (latest.confirmed?.version ?? 0) > (shown.confirmed?.version ?? 0) ? (latest.confirmed?.confirmedBy ?? '') : '',
+    askedBy: latest.ask && !latest.ask.answered && latest.ask.askedAt !== shown.ask?.askedAt ? latest.ask.askedBy : '',
+  }
+}
+
+export function editedSinceSent({ unsent, sentLines }: Pick<SharedListState, 'unsent' | 'sentLines'>): boolean {
+  return Boolean(unsent && sentLines)
+}
+
+type StatusFields = Pick<SharedListState, 'awaiting' | 'sentAt' | 'unsent' | 'sentLines' | 'ask'>
+
+export function waitsForChange({ ask }: Pick<SharedListState, 'ask'>): boolean {
+  return Boolean(ask && !ask.answered)
+}
+
+export function sendLabel(list: StatusFields): string {
+  if (editedSinceSent(list)) {
+    return '把修改傳給業主'
+  }
+  if (!list.awaiting) {
+    return '開啟業主連結'
+  }
+  if (waitsForChange(list)) {
+    return '再傳給業主確認'
+  }
+  return list.sentAt ? '再傳一次給業主' : '傳給業主確認'
+}
+
+export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusFields): { status: string; label: string } {
+  if (editedSinceSent({ unsent, sentLines })) {
+    return { status: 'draft', label: '有修改還沒傳' }
+  }
+  if (waitsForChange({ ask })) {
+    return { status: 'rejected', label: '業主請你修改' }
+  }
+  if (!awaiting) {
+    return { status: 'confirmed', label: '業主已確認' }
+  }
+  return sentAt ? { status: 'sent', label: '等業主確認' } : { status: 'draft', label: '還沒傳給業主' }
+}
+
+export type ListKind = 'needs' | 'outlets' | 'cabinets'
+
+export const listNames: Record<ListKind, string> = { needs: '需求清單', outlets: '開關插座表', cabinets: '櫃體表' }
+
+export function listPath(kind: ListKind, caseId: number): string {
+  return `/cases/${caseId}/${kind}`
+}

@@ -36,7 +36,7 @@ describe('SchedulePage', () => {
     expect(await screen.findByRole('heading', { name: '今天 12/10（四） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '明天 12/11（五） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '12/15（二） 1 組' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
     expect(screen.getByText('業主到場：選材')).toBeInTheDocument()
     expect(screen.getByText('陳宅・12/12（六） 10:00・建材行')).toBeInTheDocument()
     expect(urls[0]).toContain('from=2026-12-10&to=2026-12-23')
@@ -80,5 +80,22 @@ describe('SchedulePage', () => {
     expect(sunday).not.toHaveTextContent('組')
     expect(screen.getByRole('region', { name: '12/28（一）' })).not.toHaveTextContent('水電')
   })
-})
 
+  it('starts at today even when no crew comes today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(new Response(JSON.stringify(String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
+      ),
+    )
+    render(
+      <MemoryRouter>
+        <SchedulePage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: /水電/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-1')
+    expect(screen.getAllByRole('region').map((day) => day.textContent)).toEqual(['今天 12/21（一） 沒有排工班', expect.stringContaining('12/23（三）')])
+  })
+})

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -30,6 +31,9 @@ type shareClientItem struct {
 	Status   store.ClientItemStatus `json:"status"`
 	DueSoon  bool                   `json:"dueSoon"`
 	Overdue  bool                   `json:"overdue"`
+
+	SizeOnly bool                 `json:"sizeOnly,omitempty"`
+	Size     *shareClientItemSize `json:"size,omitempty"`
 }
 
 func (a *api) registerClientItems(mux *http.ServeMux) {
@@ -38,11 +42,17 @@ func (a *api) registerClientItems(mux *http.ServeMux) {
 		"POST /api/cases/{id}/client-items": a.createClientItem,
 		"PUT /api/client-items/{id}":        a.updateClientItem,
 		"DELETE /api/client-items/{id}":     a.deleteClientItem,
+
+		"POST /api/cases/{id}/client-items/ask-sizes":   listInput(a.store.AskClientItemSizes),
+		"POST /api/cases/{id}/client-items/sizes-asked": listAction(a.store.RecordClientSizesAsked),
+		"POST /api/cases/{id}/client-items/sizes-used":  listInput(a.store.MarkClientItemSizesUsed),
+		"PUT /api/client-items/{id}/size":               listInput(a.store.SetClientItemSize),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	mux.HandleFunc("POST /api/share/{token}/client-items/{id}/status", a.limitShareWrite(a.markShareClientItem))
+	mux.HandleFunc("POST /api/share/{token}/client-items/{id}/size", a.limitShareWrite(a.replyShareClientItemSize))
 }
 
 func (a *api) listClientItems(w http.ResponseWriter, r *http.Request) {
@@ -50,17 +60,22 @@ func (a *api) listClientItems(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, err := a.store.ListClientItems(r.Context(), id)
+	var items []store.ClientItem
+	var schedule []store.CrewAssignment
+	var token string
+	err := a.store.Together(r.Context(),
+		readByID(&items, id, a.store.ListClientItems),
+		readInto(&schedule, func(ctx context.Context) ([]store.CrewAssignment, error) {
+			return a.store.AssignmentsOfCases(ctx, []int64{id})
+		}),
+		func(ctx context.Context) error {
+			token = a.store.ActiveShareToken(ctx, store.ShareProgress, id)
+			return nil
+		})
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	schedule, err := a.store.ListCaseSchedule(r.Context(), id)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	token := a.store.ActiveShareToken(r.Context(), store.ShareProgress, id)
 	writeJSON(w, http.StatusOK, caseClientItems{Items: items, ProgressToken: token, Trades: firstTradeStarts(schedule)})
 }
 
@@ -142,9 +157,17 @@ func shareClientItems(items []store.ClientItem, today string) []shareClientItem 
 	shared := make([]shareClientItem, len(items))
 	for i, item := range items {
 		shared[i] = shareClientItem{ID: item.ID, Name: item.Name, Quantity: item.Quantity, SpecNote: item.SpecNote, NeededBy: item.NeededBy,
-			Trade: item.Trade, Status: item.Status, DueSoon: item.DueSoon(today), Overdue: clientItemOverdue(item, today)}
+			Trade: item.Trade, Status: item.Status, DueSoon: item.DueSoon(today), Overdue: clientItemOverdue(item, today), SizeOnly: item.SizeOnly(), Size: sharedItemSize(item)}
 	}
 	return shared
+}
+
+func withoutOpenQuestions(items []shareClientItem) []shareClientItem {
+	kept := slices.DeleteFunc(items, func(item shareClientItem) bool { return item.SizeOnly })
+	for i := range kept {
+		kept[i].NeededBy, kept[i].DueSoon, kept[i].Overdue, kept[i].Size = "", false, false, nil
+	}
+	return kept
 }
 
 func clientItemOverdue(item store.ClientItem, today string) bool {

@@ -35,7 +35,15 @@ func (a *api) exportQuoteXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	totals, _, _, err := a.store.PaymentTotals(ctx, quote.CaseID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	document := quoteDocument(quote.ForClient(), c, studio, payments)
+	if len(payments) > 0 {
+		document.InstallmentsNote = installmentsBesideQuote(quote, payments, totals)
+	}
 	writeXLSX(w, document, fmt.Sprintf("報價單-%s-v%d.xlsx", fileNamePart(c.Name), quote.Version), fmt.Sprintf("quote-%d-v%d.xlsx", quote.ID, quote.Version))
 }
 
@@ -55,18 +63,22 @@ func (a *api) exportChangeOrderXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	order.Items = store.WithoutCosts(order.Items)
+	order.Items = store.ItemsForClient(order.Items)
 	document := changeOrderDocument(order, c, studio)
 	writeXLSX(w, document, fmt.Sprintf("變更單-%s-%d.xlsx", fileNamePart(c.Name), order.Number), fmt.Sprintf("change-order-%d.xlsx", order.ID))
 }
 
-func (a *api) xlsxCaseAndStudio(ctx context.Context, caseID int64) (store.Case, store.Studio, error) {
+func (a *api) xlsxCaseAndStudio(ctx context.Context, caseID int64) (store.Case, quotexlsx.Studio, error) {
 	c, err := a.store.GetCase(ctx, caseID)
 	if err != nil {
-		return store.Case{}, store.Studio{}, err
+		return store.Case{}, quotexlsx.Studio{}, err
 	}
 	studio, err := a.store.GetStudio(ctx)
-	return c, studio, err
+	if err != nil {
+		return store.Case{}, quotexlsx.Studio{}, err
+	}
+	logo, err := a.store.StudioLogoFile(ctx)
+	return c, xlsxStudio(studio, logo), err
 }
 
 func writeXLSX(w http.ResponseWriter, document quotexlsx.Document, fileName, fallback string) {
@@ -99,8 +111,12 @@ func fileNamePart(name string) string {
 	return cleaned
 }
 
-func xlsxStudio(studio store.Studio) quotexlsx.Studio {
-	return quotexlsx.Studio{Name: studio.Name, Phone: studio.Phone, TaxID: studio.TaxID, Address: studio.Address}
+func xlsxStudio(studio store.Studio, logo *store.StudioLogoFile) quotexlsx.Studio {
+	header := quotexlsx.Studio{Name: studio.Name, Phone: studio.Phone, TaxID: studio.TaxID, Address: studio.Address}
+	if logo != nil {
+		header.Logo = &quotexlsx.Logo{ContentType: logo.ContentType, Width: logo.Width, Height: logo.Height, Content: logo.Content}
+	}
+	return header
 }
 
 func xlsxLines(items []store.LineItemView) []quotexlsx.Line {
@@ -108,13 +124,14 @@ func xlsxLines(items []store.LineItemView) []quotexlsx.Line {
 	for i, item := range items {
 		lines[i] = quotexlsx.Line{
 			Trade:         item.Trade,
+			Space:         item.Space,
 			Name:          item.Name,
 			Spec:          item.BrandModel,
 			Unit:          item.Unit,
 			QuantityMilli: item.QuantityMilli,
 			UnitPrice:     item.UnitPrice,
 			Amount:        item.Amount,
-			Note:          item.Note,
+			Note:          strings.TrimSpace(item.Note + "\n" + item.ListDetail),
 		}
 	}
 	return lines
@@ -132,7 +149,7 @@ func caseFields(c store.Case, document ...quotexlsx.Field) []quotexlsx.Field {
 	return fields
 }
 
-func quoteDocument(quote store.Quote, c store.Case, studio store.Studio, payments []store.PaymentMilestone) quotexlsx.Document {
+func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, payments []store.PaymentMilestone) quotexlsx.Document {
 	issued := quote.CreatedAt
 	if quote.SentAt != nil {
 		issued = *quote.SentAt
@@ -142,19 +159,18 @@ func quoteDocument(quote store.Quote, c store.Case, studio store.Studio, payment
 		quotexlsx.Field{Label: "報價日期", Value: taipeiDay(issued)},
 		quotexlsx.Field{Label: "有效期限", Value: quote.ValidUntil},
 	)
-	var installments []quotexlsx.Installment
-	for _, payment := range payments {
-		if payment.WithdrawnAt == nil {
-			installments = append(installments, quotexlsx.Installment{Name: payment.Name, Amount: payment.Amount})
-		}
+	installments := make([]quotexlsx.Installment, len(payments))
+	for i, payment := range payments {
+		installments[i] = quotexlsx.Installment{Name: payment.Name, Amount: payment.Amount}
 	}
 	return quotexlsx.Document{
 		Title:        "報價單",
-		Studio:       xlsxStudio(studio),
+		Studio:       studio,
 		Fields:       fields,
 		Lines:        xlsxLines(quote.Items),
 		Subtotal:     quote.Subtotal,
 		Discount:     quote.Discount,
+		DesignCredit: quote.DesignCredit,
 		TaxRate:      quote.TaxRate,
 		Tax:          quote.Tax,
 		Total:        quote.Total,
@@ -163,7 +179,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio store.Studio, payment
 	}
 }
 
-func changeOrderDocument(order store.ChangeOrder, c store.Case, studio store.Studio) quotexlsx.Document {
+func changeOrderDocument(order store.ChangeOrder, c store.Case, studio quotexlsx.Studio) quotexlsx.Document {
 	issued := order.CreatedAt
 	if order.SentAt != nil {
 		issued = *order.SentAt
@@ -179,7 +195,7 @@ func changeOrderDocument(order store.ChangeOrder, c store.Case, studio store.Stu
 	)
 	return quotexlsx.Document{
 		Title:        "追加減變更單",
-		Studio:       xlsxStudio(studio),
+		Studio:       studio,
 		Fields:       fields,
 		Lines:        xlsxLines(order.Items),
 		Subtotal:     order.Subtotal,

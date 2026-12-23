@@ -1,3 +1,5 @@
+import { halfWidth } from './format.ts'
+
 const tradeSuffixes = ['工程', '工班', '師傅', '師', '工', '類']
 
 const tradeAliases: Record<string, string> = {
@@ -12,12 +14,6 @@ const tradeAliases: Record<string, string> = {
   窗: '鋁窗',
   鋁門窗: '鋁窗',
   打除: '拆除',
-}
-
-function halfWidth(text: string): string {
-  return text.replace(/[\uFF01-\uFF5E\u3000]/g, (char) =>
-    char === '\u3000' ? ' ' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
-  )
 }
 
 function stripSuffix(key: string): string {

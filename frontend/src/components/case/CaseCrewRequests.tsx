@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
-import { crewRequestReply, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
+import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
+import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
+import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReply = 200
 
@@ -25,7 +28,7 @@ function ReplyToCrew({ request, label, className, onSent }: ReplyProps) {
   }
 
   if (token) {
-    return <ShareActions token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" onShared={onSent} />
+    return <ShareActions reveal token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" onShared={onSent} />
   }
   return (
     <>
@@ -44,6 +47,7 @@ function HandledConfirm({ handled, onDone, onSent }: { handled: Handled; onDone:
     <div className="stack" role="status">
       {handled.token ? (
         <ShareActions
+          reveal
           token={handled.token}
           message={crewRequestReply(handled.request)}
           title="已標記處理，傳 LINE 告訴師傅"
@@ -79,6 +83,7 @@ function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleForm
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [handled, setHandled] = useState<Handled | null>(null)
+  const { form } = useKeepTyping<HTMLDivElement>({ value: handled ? '' : reply, what: '給師傅的回覆' })
 
   async function submit() {
     setBusy(true)
@@ -97,7 +102,7 @@ function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleForm
     return <HandledConfirm handled={handled} onDone={onDone} onSent={onSent} />
   }
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <label className="field">
         <span>回覆師傅（選填，會顯示在師傅連結，也會帶進 LINE）</span>
         <textarea
@@ -213,7 +218,9 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
   )
 }
 
-function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+type Props = { caseId: number; open?: boolean; onChanged?: () => void; onAlerts?: ReportCaseAlerts }
+
+function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: Props) {
   const [requests, setRequests] = useState<CrewRequest[]>([])
   const [error, setError] = useState('')
 
@@ -225,10 +232,13 @@ function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: (
   }, [caseId])
 
   useEffect(load, [load])
+  useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
+  const waiting = openCount(requests)
   if (requests.length === 0) {
     return <ErrorText message={error} />
   }
+  const folded = !shown && waiting > 0
   const open = requests.filter((request) => request.status === 'open')
   const handled = requests.filter((request) => request.status !== 'open')
   const changed = () => {
@@ -236,29 +246,34 @@ function CaseCrewRequests({ caseId, onChanged }: { caseId: number; onChanged?: (
     onChanged?.()
   }
   return (
-    <section className="stack" aria-label="師傅要的東西">
-      <h2 className="section-title">
-        師傅要的東西{openCount(requests) > 0 && <span className="muted">（{open.length} 項待處理）</span>}
-      </h2>
-      <ErrorText message={error} />
-      {open.length > 0 && (
-        <ul className="group">
-          {open.map((request) => (
-            <RequestItem key={request.id} request={request} onChanged={changed} />
-          ))}
-        </ul>
-      )}
-      {handled.length > 0 && (
-        <details>
-          <summary className="muted">已處理 {handled.length} 項</summary>
+    <>
+      {folded && <ErrorText message={error} />}
+      <section id={crewRequestsAnchor} className="stack" aria-label="師傅要的東西" hidden={folded}>
+        {shown && (
+          <h2 className="section-title">
+            師傅要的東西{waiting > 0 && <span className="muted">（{waiting} 項待處理）</span>}
+          </h2>
+        )}
+        <ErrorText message={error} />
+        {open.length > 0 && (
           <ul className="group">
-            {handled.map((request) => (
+            {open.map((request) => (
               <RequestItem key={request.id} request={request} onChanged={changed} />
             ))}
           </ul>
-        </details>
-      )}
-    </section>
+        )}
+        {handled.length > 0 && (
+          <details>
+            <summary className="muted">{shown ? '' : '師傅要的東西・'}已處理 {handled.length} 項</summary>
+            <ul className="group">
+              {handled.map((request) => (
+                <RequestItem key={request.id} request={request} onChanged={changed} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </>
   )
 }
 

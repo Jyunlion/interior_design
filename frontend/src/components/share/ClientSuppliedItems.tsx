@@ -4,15 +4,13 @@ import type { ClientItemStatus, ShareClientItem } from '../../api/types.ts'
 import { clientItemsAnchor, clientItemStatusLabels, quantityText } from '../../lib/clientItems.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
+import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type Props = UpdateProps & { items: ShareClientItem[] }
+type Props = UpdateProps & { items: ShareClientItem[]; accepted?: boolean }
 
 function deadlineClass(item: ShareClientItem): string {
-  if (item.overdue) {
-    return 'text-danger'
-  }
-  return item.dueSoon ? 'text-warning' : 'muted'
+  return item.overdue || item.dueSoon ? 'text-warning' : 'muted'
 }
 
 function stableOrder(items: ShareClientItem[]): ShareClientItem[] {
@@ -51,7 +49,7 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
       {!delivered && item.neededBy && (
         <span className={deadlineClass(item)}>
           請於 {formatDay(item.neededBy)}前送到工地{item.trade && `（${item.trade}進場要用）`}
-          {item.overdue && '・已過期限'}
+          {item.overdue && '・日期已過'}
         </span>
       )}
       {!delivered && !item.neededBy && item.trade && <span className="muted">{item.trade}進場要用</span>}
@@ -72,23 +70,21 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
   )
 }
 
-function ClientSuppliedItems({ token, items, onUpdated }: Props) {
+function ClientSuppliedItems({ token, items: all, accepted = false, onUpdated }: Props) {
+  const items = all.filter((item) => !item.sizeOnly)
   if (items.length === 0) {
     return null
   }
   const open = items.filter((item) => item.status !== 'delivered').length
   return (
-    <section id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-title">
-      <h2 id="client-items-title">
-        您自備的物品 {open > 0 && <span className="muted">還有 {open} 項沒送到</span>}
-      </h2>
-      <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>
+    <ShareFold id={clientItemsAnchor} title="您自備的物品" meta={open > 0 ? `還有 ${open} 項沒送到` : '都送到了'} className="client-items">
+      {!accepted && <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>}
       <ul className="group">
         {stableOrder(items).map((item) => (
           <ClientItemRow key={item.id} token={token} item={item} onUpdated={onUpdated} />
         ))}
       </ul>
-    </section>
+    </ShareFold>
   )
 }
 

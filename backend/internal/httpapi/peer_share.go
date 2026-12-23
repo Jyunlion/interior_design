@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -80,10 +81,45 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	records := export.CaseRecords
 	records.Signatures = []store.Signature{}
 	records.Deposits = []store.Deposit{}
+	records.Proposals = []store.Proposal{}
+	records.DesignAgreements = []store.DesignAgreement{}
+	records.DesignSteps = []store.DesignStep{}
+	records.Estimates = []store.Estimate{}
+	records.Needs = []store.Need{}
+	records.NeedConfirmations = []store.NeedConfirmation{}
+	records.Outlets = []store.Outlet{}
+	records.OutletConfirmations = []store.OutletConfirmation{}
+	records.Cabinets = []store.Cabinet{}
+	records.CabinetConfirmations = []store.CabinetConfirmation{}
+	records.Surfaces = []store.SurfaceFinish{}
+	records.ListAsks = []store.CaseListAsk{}
+	records.CrewPrices = []store.CrewPriceRequest{}
+	for i := range records.Schedule {
+		records.Schedule[i].WorkOrders, records.Schedule[i].WorkOrderExtras = nil, nil
+	}
+	records.SelectionTakeBacks = []store.SelectionTakeBack{}
+	records.MeetingAgenda = []store.AgendaEdit{}
+	for i := range records.DesignFees {
+		records.DesignFees[i].AgreementID = 0
+	}
+	withoutLateness(records.Payments, &export.Case.Summary)
+	withoutLateness(records.DesignFees, &export.Case.Summary)
 	export.Case.Summary.DepositsOutstanding = 0
 	export.Case.InvoiceInfo = nil
 	export.Case.Budget = 0
 	export.Case.Summary.OverdueDeposits = 0
+	export.Case.Summary.NeedsToReview = 0
+	export.Case.Summary.OutletsToReview = 0
+	export.Case.Summary.OutletRemindsDue = 0
+	export.Case.Summary.CabinetsToReview = 0
+	export.Case.Summary.ListsAsked = nil
+	export.Case.Summary.CabinetRemindsDue = 0
+	export.Case.Summary.SizesToReview = 0
+	export.Case.Summary.CrewPricesBack = 0
+	export.Case.Summary.CrewPricesOpenIn = 0
+	export.Case.Summary.WorkOrdersQuestioned = nil
+	export.Case.Summary.AddedAfterDone = nil
+	export.Case.Summary.DesignStepsDue = nil
 	export.Case.Summary.DepositsMissingRefundDate = 0
 	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})
 	if err != nil {
@@ -94,6 +130,22 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSummary) {
+	for i, milestone := range milestones {
+		if milestone.Status != domain.PaymentOverdue {
+			continue
+		}
+		milestones[i].Status = domain.PaymentRequested
+		if milestone.PaidAmount > 0 {
+			milestones[i].Status = domain.PaymentPartial
+		}
+	}
+	summary.OverduePaymentsCount = 0
+	summary.PaymentOverdueCount = 0
+	summary.PaymentOverdueDays = 0
+	summary.OverdueTransferReported = 0
 }
 
 func withoutLinkTokens(value any) any {

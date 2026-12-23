@@ -1,6 +1,6 @@
 import type { CrewWork as CrewWorkData, CrewWorkItem } from '../../api/types.ts'
 import { formatQuantity } from '../../lib/format.ts'
-import { cancelledQuoteItems, crewToDo, crewWorkProgress, type CrewWorkProgress } from '../../lib/crewWork.ts'
+import { cancelledQuoteItems, crewToDo, crewWorkProgress, type CrewWorkProgress, extraPayText } from '../../lib/crewWork.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
 
@@ -31,24 +31,31 @@ function WorkList({ items, cancelled = new Map(), progress }: WorkListProps) {
         <li key={item.key} className={`crew-work__item${cancelled.has(item.key) ? ' crew-work__item--cancelled' : ''}`}>
           <span className="crew-work__name">
             {progress?.done.has(item.key) && (
-              <span className="crew-work__done" aria-label="已完成">
+              <span className="crew-work__done" role="img" aria-label="已完成">
                 ✓
               </span>
             )}
             {progress?.unfinished.has(item.key) && <span className="badge badge--rejected crew-work__deduction">還沒完成</span>}
             {item.quantityMilli < 0 && <span className="badge badge--warning crew-work__deduction">減項</span>}
             {cancelled.has(item.key) && <span className="badge badge--warning crew-work__deduction">不用做（變更單 #{cancelled.get(item.key)}）</span>}
+            {item.space && <span className="badge crew-work__space">{item.space}</span>}
             {item.name}
           </span>
           <span className="crew-work__quantity">
             {formatQuantity(Math.abs(item.quantityMilli))} {item.unit}
           </span>
+          {item.extraPay && <span className="crew-work__extra">{item.extraPay === 'open' ? `不在這張發包單，${extraPayText('open')}` : extraPayText(item.extraPay)}</span>}
           {item.brandModel && <span className="crew-work__detail">規格：{item.brandModel}</span>}
           {item.note && <span className="crew-work__detail pre-wrap">{item.note}</span>}
         </li>
       ))}
     </ul>
   )
+}
+
+function toDoText(items: CrewWorkItem[]): string {
+  const open = items.filter(({ extraPay }) => extraPay === 'open').length
+  return `${crewToDo(items).length} 項要做${open > 0 ? `，${open} 項${extraPayText('open')}` : ''}`
 }
 
 type Props = { trade: string; work: CrewWorkData; done?: { unfinishedKeys: string[] } }
@@ -61,7 +68,7 @@ function CrewWork({ trade, work, done }: Props) {
   const quoteItems = work.items.filter((item) => item.changeOrderNumber === 0)
   const cancelled = cancelledQuoteItems(work.items)
   const progress = done ? crewWorkProgress(work.items, done.unfinishedKeys) : null
-  const meta = work.items.length === 0 ? '沒有項目' : (progress?.label ?? `${crewToDo(work.items).length} 項要做`)
+  const meta = work.items.length === 0 ? '沒有項目' : (progress?.label ?? toDoText(work.items))
   return (
     <ShareFold id="crew-work-title" className="crew-work" title="施工項目" meta={meta}>
       {work.items.length === 0 && <p className="hint">報價裡沒有「{trade}」的項目，要做哪些請 LINE 問設計師。</p>}

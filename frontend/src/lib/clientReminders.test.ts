@@ -7,9 +7,8 @@ import {
   meetingReminderMessage,
   meetingTodoMeeting,
   meetingWaitingDays,
-  intakeNeedsReminder,
   intakeReminderMessage,
-  quoteNeedsReminder,
+  expiryNeedsReminder,
   quoteReminderMessage,
   remindedOnText,
   selectionsReminderMessage,
@@ -19,11 +18,11 @@ import {
 
 describe('quote reminders', () => {
   it('only reminds about sent quotes expiring within three days or already expired', () => {
-    expect(quoteNeedsReminder({ validUntil: '2026-12-18', expired: false }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-15', expired: false }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-19', expired: false }, '2026-12-15')).toBe(false)
-    expect(quoteNeedsReminder({ validUntil: '2026-12-10', expired: true }, '2026-12-15')).toBe(true)
-    expect(quoteNeedsReminder({ validUntil: '', expired: false }, '2026-12-15')).toBe(false)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-18', expired: false }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-15', expired: false }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-19', expired: false }, '2026-12-15')).toBe(false)
+    expect(expiryNeedsReminder({ validUntil: '2026-12-10', expired: true }, '2026-12-15')).toBe(true)
+    expect(expiryNeedsReminder({ validUntil: '', expired: false }, '2026-12-15')).toBe(false)
   })
 
   it('greets by client name unless the case name already has it', () => {
@@ -32,6 +31,10 @@ describe('quote reminders', () => {
       '王先生您好，之前傳給您的報價有效到 12/31（四），如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：\nhttps://x/s/t',
     )
     expect(quoteReminderMessage({ name: '王先生 信義區', clientName: '王先生' }, quote, 'https://x/s/t')).toMatch(/^您好，/)
+  })
+
+  it('leaves the deadline out when the quote has none', () => {
+    expect(quoteReminderMessage({ name: '信義區', clientName: '王先生' }, { validUntil: '', expired: false }, 'https://x/s/t')).toMatch(/^王先生您好，之前傳給您的報價不知道您看過了嗎，/)
   })
 
   it('asks about updating an expired quote without the signing link', () => {
@@ -43,15 +46,6 @@ describe('quote reminders', () => {
 })
 
 describe('intake reminders', () => {
-  const now = new Date('2026-12-15T02:00:00Z')
-
-  it('reminds about unfilled links two days after they were made', () => {
-    expect(intakeNeedsReminder({ status: 'waiting', createdAt: '2026-12-13T02:00:00Z' }, now)).toBe(true)
-    expect(intakeNeedsReminder({ status: 'waiting', createdAt: '2026-12-13T02:00:01Z' }, now)).toBe(false)
-    expect(intakeNeedsReminder({ status: 'submitted', createdAt: '2026-12-01T02:00:00Z' }, now)).toBe(false)
-    expect(intakeNeedsReminder({ status: 'disabled', createdAt: '2026-12-01T02:00:00Z' }, now)).toBe(false)
-  })
-
   it('uses the label the designer gave as greeting', () => {
     expect(intakeReminderMessage('王小姐', 'https://x/s/i')).toMatch(/^王小姐您好，之前傳給您的裝修需求調查.*\nhttps:\/\/x\/s\/i$/s)
     expect(intakeReminderMessage('', 'https://x/s/i')).toMatch(/^您好，/)
@@ -108,6 +102,27 @@ describe('meeting and selections reminders', () => {
       '王先生您好，之前傳給您 12/10（四）「廚房 討論」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\nhttps://x/s/m',
     )
     expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'https://x/s/s')).toMatch(/^您好，之前傳給您的選材還有 3 項等您確認.*\nhttps:\/\/x\/s\/s$/s)
+  })
+
+  it('names each selection and the day to decide it, by date', () => {
+    const decisions = [
+      { location: '客浴', item: '地磚', by: '2027-01-08' },
+      { location: '', item: '木地板', by: '2027-01-15' },
+      { location: '主臥', item: '窗簾', by: '', changedFrom: '2027-01-20' },
+    ]
+    const message = selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'https://x/s/s', decisions, '2027-01-09')
+    expect(message).toBe(
+      [
+        '您好，之前傳給您的選材還有 3 項等您確認，不知道您看過了嗎？其中這幾項要先訂貨，麻煩在這天前決定：',
+        '1. 客浴 地磚：1/8（五），現在可能會影響進度',
+        '2. 木地板：1/15（五）',
+        '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
+        'https://x/s/s',
+      ].join('\n'),
+    )
+    expect(message).not.toMatch(/逾期|遲/)
+    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(0, 1), '2027-01-01')).toContain('看過了嗎？要先訂貨，麻煩')
+    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 1, 'l', decisions.slice(2), '2027-01-01')).toContain('材料需要提早訂貨')
   })
 
   it('writes acceptance and settlement reminders', () => {

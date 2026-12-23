@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { Quote } from '../api/types.ts'
+import { toDraftItems, type DraftItem } from '../lib/items.ts'
+import { loadLocalQuote } from '../lib/localDrafts.ts'
+import { changeOrderFor, changesSince, hasLinesFrom, type ListedForQuote, missingFrom, type QuoteList } from '../lib/listQuote.ts'
+import { listSheetPath, quotePath } from '../lib/quoteLinks.ts'
+import ErrorText from './ErrorText.tsx'
+import '../styles/list-quote.css'
+
+type Shown = { quote: Quote | null; items: DraftItem[] }
+
+function latestQuote(quotes: Quote[]): Shown {
+  const quote = quotes.reduce<Quote | null>((latest, candidate) => (latest && latest.version > candidate.version ? latest : candidate), null)
+  return { quote, items: quote ? (loadLocalQuote(quote)?.drafts ?? toDraftItems(quote.items)) : [] }
+}
+
+function ListQuoteCard({ list, caseId, listed: { counts, note } }: { list: QuoteList; caseId: number; listed: ListedForQuote }) {
+  const [shown, setShown] = useState<Shown | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+    api
+      .listQuotes(caseId)
+      .then((quotes) => active && setShown(latestQuote(quotes)))
+      .catch((failure) => active && setError(errorMessage(failure)))
+    return () => {
+      active = false
+    }
+  }, [caseId])
+
+  async function startQuote() {
+    setBusy(true)
+    try {
+      const quote = await api.createQuote(caseId)
+      navigate(listSheetPath(quote.id, caseId, list.sheetParam))
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  if (counts.length === 0) {
+    return null
+  }
+  if (!shown) {
+    return <ErrorText message={error} />
+  }
+  const { quote, items } = shown
+  if (!quote) {
+    return (
+      <>
+        <ErrorText message={error} />
+        <button type="button" className="button button--secondary" disabled={busy} onClick={() => void startQuote()}>
+          開報價並加入數量
+        </button>
+      </>
+    )
+  }
+  const changes = changesSince(list, items, counts).filter(({ detailOnly }) => quote.status !== 'confirmed' || !detailOnly)
+  const missing = missingFrom(list, items, counts)
+  const added = hasLinesFrom(list, items)
+  const draft = quote.status === 'draft'
+  if (!draft && (!added || changes.length + missing.length === 0)) {
+    return null
+  }
+  if (draft && changes.length === 0 && (!added || missing.length === 0)) {
+    return (
+      <Link className="button button--secondary" to={added ? quotePath(quote.id, caseId) : listSheetPath(quote.id, caseId, list.sheetParam)}>
+        {added ? `數量都在第 ${quote.version} 版報價草稿裡，看報價` : '把數量加到報價草稿'}
+      </Link>
+    )
+  }
+  return (
+    <section className="notice list-changes" aria-label="和報價的差異">
+      <p>
+        和第 {quote.version} 版報價{draft ? '草稿' : ''}不一樣：
+      </p>
+      <ul>
+        {changes.map((change) => (
+          <li key={change.key}>{list.changeText(change)}</li>
+        ))}
+        {missing.map((count) => (
+          <li key={count.kind}>{list.countText(count)}：報價沒有</li>
+        ))}
+      </ul>
+      {note && <p className="hint">{note}</p>}
+      {quote.status === 'sent' && <p className="hint">報價已經傳給業主，不會自動改。要改請到報價按「收回來改」，更新後再傳一次。</p>}
+      {quote.status === 'confirmed' && <p className="hint">業主確認過的報價不會改，數量有增減請開變更單。已經開過就不用再開。</p>}
+      {quote.status === 'confirmed' ? (
+        <Link className="button button--secondary" to={`/cases/${caseId}/change-orders/new`} state={changeOrderFor(list, changes, missing)}>
+          開變更單草稿
+        </Link>
+      ) : (
+        <Link className="button button--secondary" to={draft && changes.length === 0 ? listSheetPath(quote.id, caseId, list.sheetParam) : quotePath(quote.id, caseId)}>
+          {draft ? '到報價更新' : '看報價'}
+        </Link>
+      )}
+    </section>
+  )
+}
+
+export default ListQuoteCard

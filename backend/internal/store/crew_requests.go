@@ -64,12 +64,12 @@ const crewRequestColumns = `r.id, r.case_id, r.crew_assignment_id, a.trade, a.cr
 const crewRequestFrom = ` FROM crew_requests r JOIN crew_assignments a ON a.id = r.crew_assignment_id`
 
 func (s *Store) normalizedCrewRequest(input CrewRequestInput) (CrewRequestInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxCrewNameRunes)
 	input.Item = strings.Join(strings.Fields(input.Item), " ")
 	input.Quantity = strings.TrimSpace(input.Quantity)
 	input.NeededOn = strings.TrimSpace(input.NeededOn)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Item == "" {
 		return input, fmt.Errorf("%w: item is required", ErrInvalid)
@@ -106,11 +106,7 @@ func scanCrewRequest(row interface{ Scan(...any) error }) (CrewRequest, error) {
 }
 
 func (s *Store) ListCrewRequests(ctx context.Context, caseID int64) ([]CrewRequest, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	requests, err := s.listCrewRequests(ctx, oneCase(caseID))
-	return requests.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listCrewRequests)
 }
 
 func (s *Store) ListAssignmentCrewRequests(ctx context.Context, assignment CrewAssignment) ([]CrewRequest, error) {

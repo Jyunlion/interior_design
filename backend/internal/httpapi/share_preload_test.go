@@ -8,13 +8,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
 const shareFixtureIndex = `<!doctype html><html><head><script type="module" crossorigin src="/assets/index-a1.js"></script></head><body></body></html>`
 
 const shareFixtureManifest = `{
   "index.html": {"file": "assets/index-a1.js", "isEntry": true, "css": ["assets/index-c1.css"]},
-  "src/pages/SharePage.tsx": {"file": "assets/SharePage-b2.js", "isDynamicEntry": true, "imports": ["index.html", "_ItemsTable-d3.js", "_peer-e4.js"], "css": ["assets/SharePage-f5.css"]},
+  "src/pages/SharePage.tsx": {"file": "assets/SharePage-b2.js", "isDynamicEntry": true, "imports": ["index.html", "_ItemsTable-d3.js", "_peer-e4.js"], "css": ["assets/SharePage-f5.css"],
+    "dynamicImports": ["_QuoteView-q7.js", "src/components/share/CrewView.tsx"]},
+  "_QuoteView-q7.js": {"file": "assets/QuoteView-q7.js", "name": "QuoteView", "imports": ["index.html", "_ItemsTable-d3.js", "_SignaturePad-s8.js"]},
+  "_SignaturePad-s8.js": {"file": "assets/SignaturePad-s8.js"},
+  "src/components/share/CrewView.tsx": {"file": "assets/CrewView-w9.js", "name": "CrewView", "isDynamicEntry": true, "css": ["assets/CrewView-w9.css"]},
   "_ItemsTable-d3.js": {"file": "assets/ItemsTable-d3.js", "imports": ["index.html", "_peer-e4.js"]},
   "_peer-e4.js": {"file": "assets/peer-e4.js"},
   "src/pages/CatalogPage.tsx": {"file": "assets/CatalogPage-g6.js", "isDynamicEntry": true}
@@ -108,7 +114,7 @@ func TestSPAHandlerServesPlainShareIndexWithoutManifest(t *testing.T) {
 		}
 		handler := NewRouter(Config{StaticDir: writeStaticFixture(t, files)})
 		share := fetchStatic(t, handler, "/s/token", "gzip")
-		if share.Code != http.StatusOK || gunzipOrPlain(t, share) != shareFixtureIndex {
+		if share.Code != http.StatusOK || gunzipOrPlain(t, share) != string(withShareMeta([]byte(shareFixtureIndex), unknownShareMeta.tags("http://example.com/share-preview.png"))) {
 			t.Fatalf("%s: status %d body %q", name, share.Code, gunzipOrPlain(t, share))
 		}
 	}
@@ -126,5 +132,53 @@ func TestSharePageSourceExistsInFrontend(t *testing.T) {
 	t.Parallel()
 	if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(sharePageSource))); err != nil {
 		t.Fatalf("share page source moved, update sharePageSource: %v", err)
+	}
+}
+
+func TestShareLinksPreloadOnlyTheViewOfTheirKind(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	seed := tc.seedLeakSweepCase()
+	site := shareSite(t, tc.store)
+	for kind, chunks := range map[store.ShareKind]struct{ want, reject []string }{
+		store.ShareQuote:   {want: []string{"SharePage-b2.js", "QuoteView-q7.js", "SignaturePad-s8.js"}, reject: []string{"CrewView"}},
+		store.ShareCrew:    {want: []string{"SharePage-b2.js", "CrewView-w9.js", "CrewView-w9.css"}, reject: []string{"QuoteView", "SignaturePad"}},
+		store.ShareMeeting: {want: []string{"SharePage-b2.js"}, reject: []string{"QuoteView", "CrewView"}},
+	} {
+		body := fetchStatic(t, site, "/s/"+seed.links[kind], "").Body.String()
+		for _, chunk := range chunks.want {
+			if strings.Count(body, `href="/assets/`+chunk+`"`) != 1 {
+				t.Errorf("%s link must preload %s once: %s", kind, chunk, body)
+			}
+		}
+		for _, chunk := range chunks.reject {
+			if strings.Contains(body, chunk) {
+				t.Errorf("%s link preloads %s it never shows: %s", kind, chunk, body)
+			}
+		}
+	}
+}
+
+func TestShareViewNamesMatchTheFrontend(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "src", "components", "share", "shareViews.ts"))
+	if err != nil {
+		t.Fatalf("share views moved, update shareViewNames: %v", err)
+	}
+	for _, kind := range declaredShareKinds(t) {
+		view := shareViewNames[kind]
+		if view == "" {
+			t.Errorf("share kind %q has no view in shareViewNames", kind)
+			continue
+		}
+		for _, line := range []string{
+			"export const " + view + " = lazyPage(() => import('./" + view + ".tsx'))",
+			"\n  " + string(kind) + ": " + view + ",",
+		} {
+			if !strings.Contains(string(source), line) {
+				t.Errorf("shareViews.ts has no %q for share kind %q", line, kind)
+			}
+		}
 	}
 }

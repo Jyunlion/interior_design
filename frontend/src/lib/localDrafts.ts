@@ -1,10 +1,11 @@
-import type { Quote, StopReason } from '../api/types.ts'
+import type { MaterialInput, Measurement, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
+import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
 
 export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
 
-export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; savedAt: string }
+export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; savedAt: string }
 
 type Fields = Record<string, unknown>
 
@@ -93,6 +94,7 @@ export function loadLocalQuote(quote: Quote): LocalQuote | null {
       typeof v.terms === 'string' &&
       typeof v.discount === 'string' &&
       (v.taxRate === undefined || typeof v.taxRate === 'number') &&
+      (v.designCreditApplied === undefined || typeof v.designCreditApplied === 'boolean') &&
       typeof v.savedAt === 'string' &&
       Array.isArray(v.drafts) &&
       v.drafts.every(isDraftItem),
@@ -104,12 +106,30 @@ export function loadLocalQuote(quote: Quote): LocalQuote | null {
   return { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
 }
 
-export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 'terms' | 'discount' | 'taxRate'>, now = new Date()): void {
+export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 'terms' | 'discount' | 'taxRate' | 'designCreditApplied'>, now = new Date()): void {
   store(quoteKey(quote.id), { ...draft, basis: quoteBasis(quote), savedAt: now.toISOString() })
 }
 
 export function clearLocalQuote(quoteId: number): void {
   clear(quoteKey(quoteId))
+}
+
+export type LocalQuoteNote = { suggested: string; text: string }
+
+function quoteNoteKey(quoteId: number): string {
+  return `quoteNote:${quoteId}`
+}
+
+export function loadLocalQuoteNote(quoteId: number): LocalQuoteNote | null {
+  return load<LocalQuoteNote>(quoteNoteKey(quoteId), (v) => typeof v.suggested === 'string' && typeof v.text === 'string')
+}
+
+export function saveLocalQuoteNote(quoteId: number, note: LocalQuoteNote): void {
+  if (note.text === note.suggested) {
+    clear(quoteNoteKey(quoteId))
+    return
+  }
+  store(quoteNoteKey(quoteId), note)
 }
 
 export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; extraDays?: string; replyDays?: number; savedAt: string }
@@ -155,4 +175,107 @@ export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrde
 
 export function clearLocalChangeOrder(caseId: number): void {
   clear(changeOrderKey(caseId))
+}
+
+export type LocalProposalReply = { optionId: number; comment: string; marks: Record<string, ProposalReaction> }
+
+function proposalReplyKey(token: string): string {
+  return `proposalReply:${token}`
+}
+
+export function loadLocalProposalReply(token: string): LocalProposalReply | null {
+  return load<LocalProposalReply>(
+    proposalReplyKey(token),
+    (v) => typeof v.optionId === 'number' && typeof v.comment === 'string' && isFields(v.marks) && Object.values(v.marks).every((mark) => mark === 'like' || mark === 'dislike'),
+  )
+}
+
+export function saveLocalProposalReply(token: string, reply: LocalProposalReply): void {
+  store(proposalReplyKey(token), reply)
+}
+
+export function clearLocalProposalReply(token: string): void {
+  clear(proposalReplyKey(token))
+}
+
+export type LocalMaterial = Omit<MaterialInput, 'price' | 'leadDays'> & { price: string; leadDays?: string; savedAt: string }
+
+const materialKey = 'materialDraft'
+const materialStrings = ['trade', 'name', 'spec', 'vendor', 'vendorContact', 'price', 'unit', 'note'] as const
+
+export function loadLocalMaterial(): LocalMaterial | null {
+  return load<LocalMaterial>(
+    materialKey,
+    (v) =>
+      typeof v.savedAt === 'string' &&
+      materialStrings.every((field) => typeof v[field] === 'string') &&
+      Array.isArray(v.photoIds) &&
+      v.photoIds.every((id) => typeof id === 'number'),
+  )
+}
+
+export function saveLocalMaterial(draft: Omit<LocalMaterial, 'savedAt'>, now = new Date()): void {
+  store(materialKey, { ...draft, savedAt: now.toISOString() })
+}
+
+export function clearLocalMaterial(): void {
+  clear(materialKey)
+}
+
+export type LocalMeasurements = { basis: string; drafts: MeasurementDraft[]; savedAt: string }
+
+const measurementStrings = ['key', 'name', 'length', 'width', 'height', 'note'] as const
+const openingStrings = ['key', 'width', 'height', 'count'] as const
+
+function isMeasurementDraft(value: unknown): value is MeasurementDraft {
+  return (
+    isFields(value) &&
+    measurementStrings.every((field) => typeof value[field] === 'string') &&
+    Array.isArray(value.openings) &&
+    value.openings.every((opening) => isFields(opening) && (opening.kind === 'door' || opening.kind === 'window') && openingStrings.every((field) => typeof opening[field] === 'string'))
+  )
+}
+
+function measurementKey(caseId: number): string {
+  return `measurementDraft:${caseId}`
+}
+
+export function loadLocalMeasurements(caseId: number): LocalMeasurements | null {
+  return load<LocalMeasurements>(
+    measurementKey(caseId),
+    (v) => typeof v.basis === 'string' && typeof v.savedAt === 'string' && Array.isArray(v.drafts) && v.drafts.every(isMeasurementDraft),
+  )
+}
+
+export function saveLocalMeasurements(caseId: number, saved: Measurement[], drafts: MeasurementDraft[], now = new Date()): void {
+  store(measurementKey(caseId), { basis: measurementsBasis(saved), drafts, savedAt: now.toISOString() })
+}
+
+export function clearLocalMeasurements(caseId: number): void {
+  clear(measurementKey(caseId))
+}
+
+export type LocalListReply<A> = { notes: Record<string, string>; added: A[]; draft: A; message?: string }
+
+function listReplyKey(kind: string, token: string): string {
+  return `${kind}Reply:${token}`
+}
+
+function isAdditionLike(value: unknown, blank: object): boolean {
+  return isFields(value) && Object.entries(blank).every(([field, example]) => typeof value[field] === typeof example)
+}
+
+export function loadLocalListReply<A extends object>(kind: string, token: string, blank: A): LocalListReply<A> | null {
+  return load<LocalListReply<A>>(
+    listReplyKey(kind, token),
+    (v) => isFields(v.notes) && Object.values(v.notes).every((note) => typeof note === 'string') && Array.isArray(v.added) && v.added.every((added) => isAdditionLike(added, blank)) && isAdditionLike(v.draft, blank),
+  )
+}
+
+export function saveLocalListReply<A extends object>(kind: string, token: string, reply: LocalListReply<A>, empty: boolean): void {
+  if (empty) {
+    clear(listReplyKey(kind, token))
+    return
+  }
+  store(listReplyKey(kind, token), reply)
 }

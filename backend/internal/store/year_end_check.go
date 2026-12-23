@@ -138,31 +138,29 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		OpenOverpayments:     newYearEndList[OpenOverpayment](),
 		Refunds:              newYearEndList[YearEndRefund](),
 	}
-	studio, err := s.GetStudio(ctx)
+	var studio Studio
+	var crews map[string]*payeeCrew
+	var expenses []yearEndExpenseRow
+	var receivables []Receivable
+	var refunds []refundMove
+	var open []OpenOverpayment
+	err = s.Together(ctx,
+		readInto(&open, func(ctx context.Context) ([]OpenOverpayment, error) { return s.openOverpayments(ctx, false) }),
+		readInto(&studio, s.GetStudio),
+		readInto(&crews, s.payeeCrewsByName),
+		func(ctx context.Context) error { return s.addYearEndPayments(ctx, &check, start, end) },
+		readInto(&expenses, func(ctx context.Context) ([]yearEndExpenseRow, error) { return s.yearEndExpenses(ctx, start, end) }),
+		readInto(&receivables, func(ctx context.Context) ([]Receivable, error) { return s.listReceivables(ctx, everyCase, now) }),
+		readInto(&refunds, func(ctx context.Context) ([]refundMove, error) {
+			return s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
+		}))
 	if err != nil {
 		return YearEndCheck{}, err
 	}
 	check.IssuesInvoices, check.HasTaxID = studio.IssuesInvoices, studio.TaxID != ""
-	crews, err := s.payeeCrewsByName(ctx)
-	if err != nil {
-		return YearEndCheck{}, err
-	}
-	if err := s.addYearEndPayments(ctx, &check, start, end); err != nil {
-		return YearEndCheck{}, err
-	}
-	expenses, err := s.yearEndExpenses(ctx, start, end)
-	if err != nil {
-		return YearEndCheck{}, err
-	}
 	check.addExpenses(expenses, crews, start, end)
-	receivables, err := s.listReceivables(ctx, everyCase, now)
-	if err != nil {
-		return YearEndCheck{}, err
-	}
 	check.addReceivables(receivables, end)
-	if err := s.addYearEndRefunds(ctx, &check, start, end); err != nil {
-		return YearEndCheck{}, err
-	}
+	check.addRefunds(refunds, open)
 	for i := range check.Periods {
 		check.Periods[i].EstimatedTax = check.Periods[i].SalesTax - check.Periods[i].RefundTax - check.Periods[i].InputTax
 	}
@@ -192,7 +190,7 @@ func (c *YearEndCheck) periodOn(day string) *YearEndPeriod {
 
 func (s *Store) addYearEndPayments(ctx context.Context, check *YearEndCheck, start, end time.Time) error {
 	return eachRow(ctx, s.db, "year end payments",
-		`SELECT p.id, c.id, c.name, m.name, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
+		`SELECT p.id, c.id, c.name, `+installmentLabel+`, p.paid_at, p.receipt_no, p.amount, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, []any{formatTime(start), formatTime(end)},
@@ -322,11 +320,7 @@ func (c *YearEndCheck) addReceivables(receivables []Receivable, end time.Time) {
 	}
 }
 
-func (s *Store) addYearEndRefunds(ctx context.Context, check *YearEndCheck, start, end time.Time) error {
-	moves, err := s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
-	if err != nil {
-		return err
-	}
+func (check *YearEndCheck) addRefunds(moves []refundMove, open []OpenOverpayment) {
 	for _, m := range moves {
 		check.Refunds.add(YearEndRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Method: m.method, Amount: m.amount}, m.amount)
 		if period := check.periodOn(m.refundedOn); period != nil && m.invoiced {
@@ -336,12 +330,7 @@ func (s *Store) addYearEndRefunds(ctx context.Context, check *YearEndCheck, star
 			period.RefundTax += tax
 		}
 	}
-	open, err := s.openOverpayments(ctx, false)
-	if err != nil {
-		return err
-	}
 	for _, o := range open {
 		check.OpenOverpayments.add(o, o.Amount)
 	}
-	return nil
 }

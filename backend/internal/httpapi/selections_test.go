@@ -78,7 +78,8 @@ func TestClientConfirmsMaterialSelections(t *testing.T) {
 
 	confirmPath := "/api/share/" + link.Token + "/confirm"
 	client.do(http.MethodPost, confirmPath, map[string]string{"name": " "}, http.StatusBadRequest, nil)
-	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林小姐"}, http.StatusOK, &view)
+	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林小姐"}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林小姐", Choices: tc.waitingSelections(c.ID), Seen: tc.seenSelections(link.Token)}, http.StatusOK, &view)
 	for _, selection := range view.Selections {
 		if selection.Status != store.SelectionConfirmed || selection.ConfirmedBy != "林小姐" || selection.ConfirmedAt == nil {
 			t.Fatalf("confirmed selection = %+v", selection)
@@ -92,7 +93,7 @@ func TestClientConfirmsMaterialSelections(t *testing.T) {
 
 	*tc.clock = tc.clock.Add(time.Hour)
 	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "木皮", Spec: "白橡木"}, http.StatusCreated, nil)
-	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林先生"}, http.StatusOK, nil)
+	client.do(http.MethodPost, confirmPath, confirmRequest{Name: "林先生", Choices: tc.waitingSelections(c.ID), Seen: tc.seenSelections(link.Token)}, http.StatusOK, nil)
 
 	var progressLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progressLink)

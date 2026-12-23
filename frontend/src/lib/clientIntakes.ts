@@ -1,5 +1,9 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { daysWaitingSince } from './clientReminders.ts'
+import { formatShortDateTime } from './format.ts'
+import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
+import { lifestyleSummary } from './intakeLifestyle.ts'
+import { formatDay } from './schedule.ts'
 
 export const houseTypes: { key: Exclude<IntakeHouseType, ''>; label: string }[] = [
   { key: 'new', label: '新成屋' },
@@ -31,39 +35,7 @@ export function intakeMessage(label: string, link: string): string {
   ].join('\n')
 }
 
-export function formatBudget(budget: number): string {
-  if (budget <= 0) {
-    return ''
-  }
-  const wan = budget / 10000
-  return Number.isInteger(wan) ? `${formatMoney(budget)}（${wan} 萬）` : formatMoney(budget)
-}
-
-const maxBudget = 1_000_000_000
 const maxAreaPing = 10000
-const yuanThreshold = 10000
-
-function normalizedNumberText(text: string): string {
-  return text
-    .replace(/[\uFF10-\uFF19\uFF0E\uFF0C]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
-    .replace(/^\s*(大約|約)/, '')
-    .replace(/NT\$|\$|,|\s/gi, '')
-}
-
-export function parseBudget(text: string): number | null {
-  const normalized = normalizedNumberText(text)
-  if (normalized === '') {
-    return 0
-  }
-  const match = /^(\d+(?:\.\d+)?)(萬元|萬|元)?$/.exec(normalized)
-  if (!match) {
-    return null
-  }
-  const value = Number(match[1])
-  const inYuan = match[2] === '元' || (match[2] === undefined && value > yuanThreshold)
-  const amount = Math.round(inYuan ? value : value * 10000)
-  return amount <= maxBudget ? amount : null
-}
 
 export function parseAreaPing(text: string): number | null {
   const normalized = normalizedNumberText(text)
@@ -78,17 +50,14 @@ export function parseAreaPing(text: string): number | null {
   return area <= maxAreaPing ? area : null
 }
 
-export function wanFromBudget(budget: number): string {
-  return budget > 0 ? String(budget / 10000) : ''
-}
-
 export function intakeSummary(answers: ClientIntakeAnswers): string[] {
   return [
-    answers.budget > 0 ? `預算：約 ${formatBudget(answers.budget)}` : '',
+    intakeBudgetText(answers),
     answers.houseType ? `屋況：${houseTypeLabel(answers.houseType)}` : '',
     answers.areaPing > 0 ? `坪數：${answers.areaPing} 坪` : '',
     answers.finishBy ? `希望完工：${answers.finishBy.replace('-', ' 年 ')} 月` : '',
     answers.spaces ? `空間需求：${answers.spaces}` : '',
+    ...lifestyleSummary(answers.lifestyle),
   ].filter(Boolean)
 }
 
@@ -106,8 +75,44 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
   }
 }
 
+export function intakeTime(intake: ClientIntake): string {
+  if (intake.updatedAt) {
+    return `${formatShortDateTime(intake.updatedAt)} 填寫`
+  }
+  if (intake.lastOpenedAt) {
+    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
+  }
+  return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
+}
+
 export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
-  return intakes.filter((intake) => intake.status === 'submitted')
+  return intakes.filter((intake) => intake.status === 'submitted' && !intake.pausedAt)
+}
+
+export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, today: string): number {
+  return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
+}
+
+export function longestWaiting(intakes: ClientIntake[], today: string): number {
+  return Math.max(0, ...intakes.map((intake) => daysAwaitingDesigner(intake, today)))
+}
+
+export type MeetingStage = 'none' | 'ahead' | 'passed'
+
+export function meetingStage(intake: Pick<ClientIntake, 'meetingOn'>, today: string): MeetingStage {
+  if (!intake.meetingOn) {
+    return 'none'
+  }
+  return intake.meetingOn >= today ? 'ahead' : 'passed'
+}
+
+export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt'>): string {
+  return `${formatDay(intake.meetingOn ?? '')}${intake.meetingAt ? ` ${intake.meetingAt} ` : ''}見面`
+}
+
+export function firstMeetingMessage(intake: Pick<ClientIntake, 'label' | 'contactName'>): string {
+  const name = intake.contactName || intake.label
+  return `${name ? `${name}您好` : '您好'}，謝謝您填了需求調查，內容我都看過了！想跟您約時間見面，聊聊您的想法，也看看房子的現況。請問最近哪幾天、什麼時段您比較方便呢？`
 }
 
 export const openedNoticeDays = 7
@@ -122,5 +127,5 @@ export function intakeStatus(intake: ClientIntake): { text: string; badge: strin
 
 export function recentlyOpenedUnfilled(intakes: ClientIntake[], now: Date): ClientIntake[] {
   const since = now.getTime() - openedNoticeDays * 24 * 60 * 60 * 1000
-  return intakes.filter((intake) => openedUnfilled(intake) && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
+  return intakes.filter((intake) => openedUnfilled(intake) && !intake.pausedAt && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
 }

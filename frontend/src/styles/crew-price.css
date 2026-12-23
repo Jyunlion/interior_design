@@ -1,0 +1,200 @@
+.crew-prices {
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}
+
+.crew-prices[open] {
+  padding-bottom: 12px;
+}
+
+.crew-prices > summary {
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+
+.crew-prices > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--primary);
+}
+
+.crew-prices[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.crew-prices__title {
+  font-weight: 700;
+}
+
+.crew-prices > summary .muted {
+  font-weight: 400;
+}
+
+.crew-price-request {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.crew-price-request p,
+.crew-price-request h3 {
+  margin: 0;
+}
+
+.crew-price-request h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  font-size: 1rem;
+}
+
+.crew-price-request h3 .muted {
+  font-weight: 400;
+}
+
+.crew-price-request__quotes,
+.crew-price-quote__lines ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-price-request__quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crew-price-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 4px;
+  background: var(--paper);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+}
+
+.crew-price-quote--waiting {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.crew-price-quote--waiting > .share-actions {
+  flex-basis: 100%;
+}
+
+.crew-price-quote__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.crew-price-quote__total {
+  margin-left: auto;
+  font-size: 1.125rem;
+}
+
+.crew-price-quote__total--partial {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.crew-price-quote__total--partial .money {
+  font-weight: 400;
+}
+
+.crew-price-quote__lines > summary {
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+
+.crew-price-quote__lines > summary::after {
+  content: "▾";
+  margin-left: 6px;
+  color: var(--primary);
+}
+
+.crew-price-quote__lines[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.crew-price-quote__lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.crew-price-quote__lines li > :last-child {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.crew-price-quote__amount {
+  display: flex;
+  flex-direction: column;
+}
+
+.crew-price-quote__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crew-price-quote__actions > :only-child {
+  margin-left: auto;
+}
+
+.crew-price-choices {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-inline-size: 0;
+}
+
+.crew-price-choices > legend {
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.crew-price-choices .checkbox > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.crew-price-choices__line {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crew-price-choices__line .muted {
+  flex-shrink: 0;
+}
+
+.crew-prices-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crew-prices-ask .button {
+  flex: none;
+}

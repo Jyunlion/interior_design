@@ -1,0 +1,177 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type crewIssueProgress string
+
+const (
+	crewIssueWaiting        crewIssueProgress = "waiting"
+	crewIssueReplied        crewIssueProgress = "replied"
+	crewIssueArranging      crewIssueProgress = "arranging"
+	crewIssueDismissed      crewIssueProgress = "dismissed"
+	crewIssuePreparing      crewIssueProgress = "preparing"
+	crewIssueClientPending  crewIssueProgress = "client_pending"
+	crewIssueClientApproved crewIssueProgress = "client_approved"
+	crewIssueClientRejected crewIssueProgress = "client_rejected"
+)
+
+type shareCrewIssue struct {
+	ID          int64             `json:"id"`
+	Description string            `json:"description"`
+	Waiting     bool              `json:"waiting"`
+	Reporter    string            `json:"reporter"`
+	Progress    crewIssueProgress `json:"progress"`
+	Reply       string            `json:"reply"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	PhotoIDs    []int64           `json:"photoIds"`
+
+	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
+}
+
+func (a *api) registerCrewIssues(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/crew-issues":         a.listCrewIssues,
+		"POST /api/crew-issues/{id}/reply":        a.replyCrewIssue,
+		"POST /api/crew-issues/{id}/todo":         a.actOnCrewIssue((*store.Store).ConvertCrewIssueToTodo),
+		"POST /api/crew-issues/{id}/change-order": a.actOnCrewIssue((*store.Store).ConvertCrewIssueToChangeOrder),
+		"POST /api/crew-issues/{id}/dismiss":      a.actOnCrewIssue((*store.Store).DismissCrewIssue),
+		"POST /api/crew-issues/{id}/line-sent":    a.actOnCrewIssue((*store.Store).RecordCrewIssueLineSent),
+
+		"POST /api/crew-issues/{id}/dismiss-result": a.actOnCrewIssue((*store.Store).DismissCrewIssueResult),
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+	mux.HandleFunc("POST /api/share/{token}/crew-issue-photos", a.limitShareWrite(a.uploadCrewIssuePhoto))
+	mux.HandleFunc("POST /api/share/{token}/crew-issues", a.limitShareWrite(a.submitCrewIssue))
+	mux.HandleFunc("POST /api/share/{token}/crew-issues/{id}/withdraw", a.limitShareWrite(a.withdrawCrewIssue))
+}
+
+func crewIssueProgressOf(issue store.CrewIssue) crewIssueProgress {
+	switch {
+	case issue.Status == store.CrewIssueOpen:
+		return crewIssueWaiting
+	case issue.Status == store.CrewIssueDismissed:
+		return crewIssueDismissed
+	case issue.ChangeOrderStatus == store.ChangeOrderApproved:
+		return crewIssueClientApproved
+	case issue.ChangeOrderStatus == store.ChangeOrderRejected:
+		return crewIssueClientRejected
+	case issue.ChangeOrderStatus == store.ChangeOrderSent:
+		return crewIssueClientPending
+	case issue.ChangeOrderStatus == store.ChangeOrderDraft && !issue.ChangeOrderParked:
+		return crewIssuePreparing
+	case issue.Reply != "":
+		return crewIssueReplied
+	default:
+		return crewIssueArranging
+	}
+}
+
+func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignment) ([]shareCrewIssue, error) {
+	issues, err := a.store.ListAssignmentCrewIssues(ctx, assignment)
+	if err != nil {
+		return nil, err
+	}
+	shared := make([]shareCrewIssue, 0, len(issues))
+	for _, issue := range issues {
+		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
+			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
+	}
+	return shared, nil
+}
+
+func (a *api) listCrewIssues(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	issues, err := a.store.ListCrewIssues(r.Context(), id)
+	respond(w, http.StatusOK, issues, err)
+}
+
+func (a *api) replyCrewIssue(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewIssueReplyInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	issue, err := a.store.ReplyCrewIssue(r.Context(), id, input)
+	respond(w, http.StatusOK, issue, err)
+}
+
+func (a *api) actOnCrewIssue(act func(*store.Store, context.Context, int64) (store.CrewIssue, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+		issue, err := act(a.store, r.Context(), id)
+		respond(w, http.StatusOK, issue, err)
+	}
+}
+
+func (a *api) uploadCrewIssuePhoto(w http.ResponseWriter, r *http.Request) {
+	_, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	file, header, err := r.FormFile("photo")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+		return
+	}
+	defer func() { _ = file.Close() }()
+	a.shareUploads.Lock()
+	photo, err := a.store.SaveCrewIssuePhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
+	a.shareUploads.Unlock()
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+}
+
+func (a *api) submitCrewIssue(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	var input store.CrewIssueInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.CreateCrewIssue(r.Context(), assignment, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusCreated, view, err)
+}
+
+func (a *api) withdrawCrewIssue(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.WithdrawCrewIssue(r.Context(), assignment, id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}

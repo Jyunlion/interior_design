@@ -7,6 +7,7 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { dueOffsetLabel, dueOnFromOffset } from '../../lib/todoDueOffset.ts'
 import { missingAnchorNotice, openTitles } from '../../lib/todoTemplates.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = {
   caseId: number
@@ -30,6 +31,7 @@ function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose 
   const [dueOn, setDueOn] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { form } = useKeepTyping({ value: dueOn, what: '套用範本的到期日' })
   const present = openTitles(todos)
   const template = templates?.[chosen]
   const today = todayInTaipei()
@@ -83,7 +85,7 @@ function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose 
   return (
     <>
       <button type="button" className="sheet-backdrop" aria-label="關閉套用範本" onClick={onClose} />
-      <form className="sheet" role="dialog" aria-modal="true" aria-label="套用範本" onSubmit={submit}>
+      <form ref={form} className="sheet" role="dialog" aria-modal="true" aria-label="套用範本" onSubmit={submit}>
         <div className="sheet__header sheet__header--title">
           <h2 className="sheet__title">套用範本</h2>
           <button type="button" className="button button--secondary" onClick={onClose}>

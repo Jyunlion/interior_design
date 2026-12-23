@@ -60,7 +60,7 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", busy), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", busy), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "亮面白"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", busy), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", busy)
 	var note store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", busy), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, &note)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", note.ID), nil, http.StatusOK, nil)
@@ -75,15 +75,14 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", selectionsWithoutLink), store.SelectionInput{Item: "壁紙", Spec: "米白"}, http.StatusCreated, nil)
 
 	awaitingAcceptance := tc.newCase("等驗收")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", awaitingAcceptance), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", awaitingAcceptance)
 
 	openPunch := tc.newCase("缺失未修")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", openPunch), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", openPunch)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", openPunch), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, nil)
 
 	accepted := tc.newCase("已驗收")
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", accepted), nil, http.StatusOK, &link)
+	link := tc.sentShareLink("/api/cases/%d/acceptance-link", accepted)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 
 	settling, _ := tc.pendingSettlementCase()
@@ -163,15 +162,47 @@ type queryCounter struct {
 	latency    atomic.Int64
 	mu         sync.Mutex
 	statements []string
+	roundTrips int
+	running    int
+	peak       int
 }
+
+type queryDepthKey struct{}
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
-	time.Sleep(time.Duration(c.latency.Load()))
 	c.mu.Lock()
+	depth := c.roundTrips + 1
+	c.running++
+	c.peak = max(c.peak, c.running)
 	c.statements = append(c.statements, data.SQL)
 	c.mu.Unlock()
-	return ctx
+	time.Sleep(time.Duration(c.latency.Load()))
+	return context.WithValue(ctx, queryDepthKey{}, depth)
+}
+
+func (c *queryCounter) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	depth, _ := ctx.Value(queryDepthKey{}).(int)
+	c.mu.Lock()
+	c.roundTrips = max(c.roundTrips, depth)
+	c.running--
+	c.mu.Unlock()
+}
+
+func (c *queryCounter) takeRoundTrips() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	taken := c.roundTrips
+	c.roundTrips = 0
+	return taken
+}
+
+func (c *queryCounter) takePeak() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	taken := c.peak
+	c.peak = 0
+	return taken
 }
 
 func (c *queryCounter) since(mark int) []string {
@@ -185,8 +216,6 @@ func (c *queryCounter) mark() int {
 	defer c.mu.Unlock()
 	return len(c.statements)
 }
-
-func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func newQueryCountingTestClient(t *testing.T) (*testClient, *queryCounter) {
 	t.Helper()

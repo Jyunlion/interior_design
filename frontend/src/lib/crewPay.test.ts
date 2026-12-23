@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
+import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
 
 const lump = (amount: number) => ({ amount, perDay: false })
 const perDay = (amount: number) => ({ amount, perDay: true })
@@ -34,6 +34,12 @@ describe('crewPay', () => {
     expect(lastPayHint(last, '水電', true)).toEqual({ text: '上次包工 NT$ 65,000（王宅 11/3），算法不同沒帶入', prefill: null })
   })
 
+  it('says when the amount is the crew price used in this case', () => {
+    const used = { amount: 75060, trade: '水電', caseId: 3, caseName: '王宅', startsOn: '2026-12-20', fromPriceQuote: true }
+    expect(lastPayHint(used, '水電工程')).toEqual({ text: '這案採用的師傅報價 NT$ 75,060（12/20 報），已帶入，可以改', prefill: 75060 })
+    expect(lastPayHint(used, '水電', true)?.prefill).toBeNull()
+  })
+
   it('labels a last day rate and prefills it only in day-rate mode', () => {
     const last = { amount: 2500, trade: '泥作', caseId: 3, caseName: '王宅', startsOn: '2026-11-03', perDay: true }
     expect(lastPayHint(last, '泥作', true)).toEqual({ text: '上次 點工每工 NT$ 2,500（王宅 11/3），已帶入，可以改', prefill: 2500 })
@@ -45,14 +51,6 @@ describe('crewPay', () => {
     expect(lastPayPerDay(null, '泥作')).toBe(false)
     expect(lastPayHint(last, '水電', true)).toEqual({ text: '上次做泥作 點工每工 NT$ 2,500（王宅 11/3），工種不同沒帶入', prefill: null })
     expect(contactLastPayLine(last)).toBe('上次點工每工 NT$ 2,500（王宅 11/3）')
-  })
-
-  it('replaces only empty or prefilled pay', () => {
-    const hint = { text: '', prefill: 65000 }
-    expect(applyLastPay({ text: '', auto: false }, hint)).toEqual({ text: '65000', auto: true })
-    expect(applyLastPay({ text: '50000', auto: true }, hint)).toEqual({ text: '65000', auto: true })
-    expect(applyLastPay({ text: '50000', auto: true }, null)).toEqual({ text: '', auto: false })
-    expect(applyLastPay({ text: '40000', auto: false }, hint)).toEqual({ text: '40000', auto: false })
   })
 
   it('writes a short agreed pay confirmation with the crew greeting and optional link', () => {

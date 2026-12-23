@@ -1,5 +1,7 @@
 # 「不該捲動」測試等 effect 跑完；案件頁各區塊變更後立即更新案件摘要（自主開發 #277）
 
+- 狀態：完成
+
 ## 問題
 
 1. #269 只修了「該捲動」的斷言。「不該捲動」的斷言（`WaitingOnClient`、`CaseDetailPage`）在 `findBy*` 看到 DOM 就立刻檢查，此時資料載入後的 passive effect 可能還沒跑，晚到的捲動不會被抓到。實測：把 `WaitingOnClient` 的捲動改成無條件且延後一個 `setTimeout`／`requestAnimationFrame`，原測試照樣通過。

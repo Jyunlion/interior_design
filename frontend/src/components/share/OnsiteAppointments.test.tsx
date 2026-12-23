@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { SignerNameContext } from '../../lib/signerName.ts'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 
 const noop = () => undefined
 
 function appointment(patch: Partial<ShareAppointment>): ShareAppointment {
-  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', reply: null, ...patch }
+  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null, ...patch }
 }
 
 describe('OnsiteAppointments', () => {
@@ -29,6 +30,8 @@ describe('OnsiteAppointments', () => {
     )
     const section = screen.getByRole('region', { name: '需要您到場' })
     expect(within(section).queryByText('已過的丈量')).toBeNull()
+    expect(within(section).queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(within(section).getAllByRole('link', { name: '還沒回覆，到「待您處理」回覆' })).toHaveLength(2)
     expect(within(section).getByText('今天')).toBeTruthy()
     expect(within(section).getByText('地點：案場')).toBeTruthy()
     expect(within(section).getByText('地點：冠軍建材')).toBeTruthy()
@@ -55,6 +58,15 @@ describe('OnsiteAppointments', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('shows an agreed appointment as arranged and only offers to change it', () => {
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ agreed: true })]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('已經約好這個時間')
+    expect(screen.queryByRole('button', { name: '可以到' })).toBeNull()
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
+    expect(screen.getByLabelText('您的姓名')).toBeInTheDocument()
+  })
+
   it('sends a reschedule request with a quick date and shows the reply status', async () => {
     const today = todayInTaipei()
     const requests: { url: string; body: unknown }[] = []
@@ -66,7 +78,7 @@ describe('OnsiteAppointments', () => {
       }),
     )
     const onUpdated = vi.fn()
-    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材' })]} />)
+    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材', agreed: true })]} />)
 
     fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
     const form = screen.getByRole('form', { name: '想改時間：選材' })
@@ -81,7 +93,7 @@ describe('OnsiteAppointments', () => {
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(requests[0]).toEqual({
       url: '/api/share/tok/appointments/7/reply',
-      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班' },
+      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班', seen: [] },
     })
   })
 
@@ -96,11 +108,15 @@ describe('OnsiteAppointments', () => {
         return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
-    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />)
+    render(
+      <SignerNameContext.Provider value={{ initial: '王太太', remember: noop }}>
+        <OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />
+      </SignerNameContext.Provider>,
+    )
     expect(screen.getByRole('status').textContent).toContain('已請求改到')
     expect(screen.getByText('「週末方便」')).toBeTruthy()
     expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '可以到' }))
-    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '' }]))
+    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '', seen: [] }]))
   })
 })

@@ -1,11 +1,12 @@
 import { createContext, useContext, useMemo, useState } from 'react'
 
-export type SignerMemory = { initial: string; remember: (name: string) => void }
+export type SignerMemory = { initial: string; remember: (name: string) => void; keepTyped?: (name: string) => void }
 
 const keyPrefix = 'shareSignerName:'
 const lastClientKey = 'shareSignerLastClient'
 const crewKeyPrefix = 'crewSignerName:'
-const maxNameLength = 50
+const unfinishedZhuyin = /[\u3105-\u312F\u31A0-\u31BF]/
+export const maxSignerNameLength = 40
 
 export const noSignerMemory: SignerMemory = { initial: '', remember: () => undefined }
 
@@ -31,12 +32,20 @@ function writeItem(key: string, value: string): void {
   }
 }
 
+function removeItem(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    return
+  }
+}
+
 function cleanName(name: string): string {
-  return name.trim().slice(0, maxNameLength)
+  return name.trim().slice(0, maxSignerNameLength)
 }
 
 export function loadLastClientName(): string {
-  return readItem(lastClientKey)
+  return cleanName(readItem(lastClientKey))
 }
 
 export function saveLastClientName(name: string): void {
@@ -47,7 +56,7 @@ export function saveLastClientName(name: string): void {
 }
 
 export function loadSignerName(scope: string): string {
-  return readItem(keyPrefix + scope) || loadLastClientName()
+  return cleanName(readItem(keyPrefix + scope)) || loadLastClientName()
 }
 
 export function saveSignerName(scope: string, name: string): void {
@@ -60,21 +69,44 @@ export function saveSignerName(scope: string, name: string): void {
 }
 
 export function signerMemory(scope: string): SignerMemory {
-  return { initial: loadSignerName(scope), remember: (name) => saveSignerName(scope, name) }
+  const key = keyPrefix + scope
+  let confirmed = readItem(key)
+  return {
+    initial: loadSignerName(scope),
+    remember: (name) => {
+      saveSignerName(scope, name)
+      confirmed = readItem(key)
+    },
+    keepTyped: (name) => {
+      const typed = cleanName(name)
+      if (unfinishedZhuyin.test(typed)) {
+        return
+      }
+      if (typed || confirmed) {
+        writeItem(key, typed || confirmed)
+      } else {
+        removeItem(key)
+      }
+    },
+  }
 }
 
 export function useSignerName(prefill?: string): [string, (name: string) => void, (name: string) => void] {
   const memory = useContext(SignerNameContext)
   const [name, setName] = useState(prefill ?? memory.initial)
-  return [name, setName, memory.remember]
+  const type = (typed: string) => {
+    setName(typed)
+    memory.keepTyped?.(typed)
+  }
+  return [name, type, memory.remember]
 }
 
 function loadCrewSignerName(token: string): string {
-  return readItem(crewKeyPrefix + token)
+  return cleanName(readItem(crewKeyPrefix + token))
 }
 
 export function useCrewSignerMemory(token: string, fallback: string): SignerMemory {
-  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || fallback)
+  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || cleanName(fallback))
   return useMemo(
     () => ({
       initial,
@@ -99,20 +131,26 @@ export type SignerField = {
   remember: (name: string) => void
 }
 
-export const crewSignerInputId = 'crew-signer-name'
+export const sharedSignerInputId = 'signer-name'
 
 export const SharedSignerFieldContext = createContext<SignerField | null>(null)
 
 function useLocalSignerField(memory: SignerMemory, shared: boolean): SignerField {
   const [draft, setDraft] = useState<string | null>(memory.initial ? null : '')
+  const [remembered, setRemembered] = useState('')
+  const known = remembered || memory.initial
   return {
-    name: draft ?? memory.initial,
+    name: draft ?? known,
     editing: draft !== null,
     shared,
-    edit: () => setDraft(memory.initial),
-    setName: setDraft,
+    edit: () => setDraft(known),
+    setName: (name) => {
+      setDraft(name)
+      memory.keepTyped?.(name)
+    },
     remember: (name) => {
       memory.remember(name)
+      setRemembered(cleanName(name))
       setDraft(null)
     },
   }
@@ -120,6 +158,11 @@ function useLocalSignerField(memory: SignerMemory, shared: boolean): SignerField
 
 export function useSharedSignerFieldState(memory: SignerMemory): SignerField {
   return useLocalSignerField(memory, true)
+}
+
+export function useClientSignerFieldState(knownName: string): SignerField {
+  const memory = useContext(SignerNameContext)
+  return useLocalSignerField({ ...memory, initial: memory.initial || cleanName(knownName) }, false)
 }
 
 export function useSignerField(): SignerField {
@@ -133,6 +176,6 @@ export function missingNameError(field: SignerField): string {
   if (!field.shared) {
     return '請輸入您的姓名'
   }
-  document.getElementById(crewSignerInputId)?.focus()
+  document.getElementById(sharedSignerInputId)?.focus()
   return '請先在最上面填您的姓名'
 }

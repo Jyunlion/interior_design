@@ -143,7 +143,7 @@ function PeerView({ token, peer }: Props) {
               <strong>第 {quote.version} 版</strong>
               <StatusBadge status={quote.status} />
             </div>
-            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
+            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
             <CostLine items={quote.items} total={quote.total} />
           </div>
         ))}
@@ -264,7 +264,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      {documents.length > 0 && <DocumentList token={token} documents={documents} />}
+      {documents.length > 0 && <DocumentList token={token} documents={documents} revisions="note" />}
     </section>
   )
 }

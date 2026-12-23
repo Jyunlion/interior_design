@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -68,6 +67,7 @@ type settlementInputs struct {
 	designFees []domain.SettlementPayment
 	requests   []domain.SettlementPayment
 	advances   []domain.SettlementAdvance
+	refunds    []ClientRefund
 }
 
 func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[int64]computedSettlement, error) {
@@ -102,7 +102,7 @@ func settleInputs(inputs map[int64]*settlementInputs) map[int64]computedSettleme
 	return computed
 }
 
-var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
+var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementContracts, settlementPayments}
 
 func emptySettlementInputs(caseIDs []int64) map[int64]*settlementInputs {
 	inputs := make(map[int64]*settlementInputs, len(caseIDs))
@@ -131,51 +131,15 @@ func (in *settlementInputs) settlement() domain.Settlement {
 }
 
 func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, []ClientRefund, error) {
-	inputs := map[int64]*settlementInputs{caseID: {}}
-	in := inputs[caseID]
-	refunds, err := s.settlementQuoteWithRefunds(ctx, caseID, in)
+	inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
 	if err != nil {
 		return domain.Settlement{}, false, nil, err
 	}
-	for _, load := range []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementChanges, settlementPayments, settlementAdvances} {
-		if err := load(ctx, s.db, []int64{caseID}, inputs); err != nil {
-			return domain.Settlement{}, false, nil, err
-		}
+	in := inputs[caseID]
+	if in.quote == nil || in.refunds == nil {
+		in.refunds = []ClientRefund{}
 	}
-	return in.settlement(), in.quote != nil, refunds, nil
-}
-
-func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement quotes",
-		`SELECT DISTINCT ON (case_id) case_id, version, total, discount, tax FROM quotes WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, version DESC`,
-		[]any{caseIDs, QuoteConfirmed},
-		func(row rowScanner) error {
-			var caseID int64
-			var quote domain.SettlementQuote
-			if err := row.Scan(&caseID, &quote.Version, &quote.Total, &quote.Discount, &quote.Tax); err != nil {
-				return err
-			}
-			quote.Subtotal = quote.Total + quote.Discount - quote.Tax
-			inputs[caseID].quote = &quote
-			return nil
-		})
-}
-
-func settlementChanges(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement changes",
-		`SELECT case_id, number, title, total, decided_at FROM change_orders WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, number`,
-		[]any{caseIDs, ChangeOrderApproved},
-		func(row rowScanner) error {
-			var caseID int64
-			var change domain.SettlementChange
-			var decidedAt sql.NullString
-			if err := row.Scan(&caseID, &change.Number, &change.Title, &change.Total, &decidedAt); err != nil {
-				return err
-			}
-			change.DecidedOn = taipeiDate(parseTime(decidedAt))
-			inputs[caseID].changes = append(inputs[caseID].changes, change)
-			return nil
-		})
+	return in.settlement(), in.quote != nil, in.refunds, nil
 }
 
 func settlementPayments(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
@@ -246,37 +210,41 @@ func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {
 	return a == b, nil
 }
 
-func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOverview, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return SettlementOverview{}, err
-	}
-	current, ready, err := computeSettlement(ctx, s.db, caseID)
+func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1), 0)`, caseID).Scan(&id)
 	if err != nil {
-		return SettlementOverview{}, err
+		return 0, fmt.Errorf("find latest settlement: %w", err)
 	}
-	overview := SettlementOverview{Ready: ready, Current: current}
-	refunds, err := s.listClientRefunds(ctx, oneCase(caseID))
+	return id, nil
+}
+
+func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOverview, error) {
+	var overview SettlementOverview
+	var refunds byCase[ClientRefund]
+	var latestID int64
+	err := s.Together(ctx,
+		func(ctx context.Context) (err error) {
+			overview.Current, overview.Ready, err = computeSettlement(ctx, s.db, caseID)
+			return err
+		},
+		s.caseExists(caseID),
+		readInto(&refunds, func(ctx context.Context) (byCase[ClientRefund], error) {
+			return s.listClientRefunds(ctx, oneCase(caseID))
+		}),
+		readOf(&overview.DeletedRefunds, caseID, s.deletedClientRefunds),
+		readOf(&overview.InvoiceNumbers, caseID, s.caseInvoiceNumbers),
+		readOf(&latestID, caseID, s.latestSettlementID))
 	if err != nil {
 		return SettlementOverview{}, err
 	}
 	overview.Refunds = refunds.of(caseID)
 	overview.RefundedTotal = sumRefunds(overview.Refunds)
-	if ready {
-		overview.Refundable = domain.RefundableAmount(current.Balance, overview.RefundedTotal)
+	if overview.Ready {
+		overview.Refundable = domain.RefundableAmount(overview.Current.Balance, overview.RefundedTotal)
 	}
-	if overview.DeletedRefunds, err = s.deletedClientRefunds(ctx, caseID); err != nil {
-		return SettlementOverview{}, err
-	}
-	if overview.InvoiceNumbers, err = s.caseInvoiceNumbers(ctx, caseID); err != nil {
-		return SettlementOverview{}, err
-	}
-	var latestID int64
-	err = s.db.QueryRowContext(ctx, `SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&latestID)
-	if errors.Is(err, sql.ErrNoRows) {
+	if latestID == 0 {
 		return overview, nil
-	}
-	if err != nil {
-		return SettlementOverview{}, fmt.Errorf("find latest settlement: %w", err)
 	}
 	latest, err := s.GetSettlement(ctx, latestID)
 	if err != nil {
@@ -301,7 +269,20 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 	if record.Settlement, err = decodeSettlement(snapshot); err != nil {
 		return SettlementRecord{}, err
 	}
-	current, _, err := computeSettlement(ctx, s.db, record.CaseID)
+	var current domain.Settlement
+	var refunds byCase[ClientRefund]
+	err = s.togetherUnlessBesideOthers(ctx,
+		func(ctx context.Context) (err error) {
+			current, _, err = computeSettlement(ctx, s.db, record.CaseID)
+			return err
+		},
+		readInto(&refunds, func(ctx context.Context) (byCase[ClientRefund], error) {
+			return s.listClientRefunds(ctx, oneCase(record.CaseID))
+		}),
+		func(ctx context.Context) error {
+			record.ShareToken = activeShareToken(ctx, s.db, ShareSettlement, id)
+			return nil
+		})
 	if err != nil {
 		return SettlementRecord{}, err
 	}
@@ -310,11 +291,6 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 		return SettlementRecord{}, err
 	}
 	record.Changed = !same
-	record.ShareToken = activeShareToken(ctx, s.db, ShareSettlement, id)
-	refunds, err := s.listClientRefunds(ctx, oneCase(record.CaseID))
-	if err != nil {
-		return SettlementRecord{}, err
-	}
 	record.Refunds = refunds.of(record.CaseID)
 	record.RefundedTotal = sumRefunds(record.Refunds)
 	return record, nil
@@ -405,9 +381,9 @@ func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot 
 }
 
 func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return err
@@ -434,6 +410,9 @@ func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) e
 		}
 		if !same {
 			return fmt.Errorf("%w: settlement has changed since it was sent", ErrWrongState)
+		}
+		if err := ensureLinkSeen(ctx, tx, ShareSettlement, id, by.Seen); err != nil {
+			return err
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,

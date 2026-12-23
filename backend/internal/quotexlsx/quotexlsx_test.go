@@ -112,6 +112,26 @@ func TestWriteLaysOutHeaderSectionsAndTotals(t *testing.T) {
 	}
 }
 
+func TestWriteAddsTheSpaceColumnOnlyWhenALineHasASpace(t *testing.T) {
+	d := fixture()
+	d.Lines[0].Space = "主臥"
+	rows := readBack(t, d)
+	if header := rowWith(rows, "項次"); !slices.Equal(header, []string{"項次", "工種", "空間", "品名", "規格", "單位", "數量", "單價", "複價", "備註"}) {
+		t.Fatalf("table header = %q", header)
+	}
+	if cabinet := rowWith(rows, "系統櫃"); !slices.Equal(cabinet, []string{"1", "木作", "主臥", "系統櫃", "E1 板", "尺", "12", "6500", "78000", "含五金"}) {
+		t.Fatalf("item row = %q", cabinet)
+	}
+	if paint := rowWith(rows, "全室乳膠漆"); column(paint, 2) != "" || column(paint, 8) != "30600" {
+		t.Fatalf("unassigned row = %q", paint)
+	}
+	for label, want := range map[string]string{"木作工程 小計": "114000", "小計": "152600", "合計（含稅）": "157500", "第 2 期　完工驗收": "110250"} {
+		if row := rowWith(rows, label); column(row, 8) != want {
+			t.Errorf("%s row = %q, want %s", label, row, want)
+		}
+	}
+}
+
 func TestWriteSkipsDiscountTaxTermsAndInstallmentsWhenAbsent(t *testing.T) {
 	d := fixture()
 	d.Discount, d.Tax, d.TaxRate, d.Total, d.Terms, d.Installments = 0, 0, 0, 152600, "", nil
@@ -166,5 +186,19 @@ func TestSectionNumber(t *testing.T) {
 		if got := SectionNumber(index); got != want {
 			t.Errorf("SectionNumber(%d) = %s, want %s", index, got, want)
 		}
+	}
+}
+
+func TestWriteListsTheDesignCreditApartFromTheDiscount(t *testing.T) {
+	d := fixture()
+	d.DesignCredit, d.Tax, d.Total = 50000, 5000, 105000
+	rows := readBack(t, d)
+	for label, want := range map[string]string{"小計": "152600", "優惠折讓": "-2600", "設計費折抵": "-50000", "營業稅 5%": "5000", "合計（含稅）": "105000"} {
+		if row := rowWith(rows, label); column(row, 7) != want {
+			t.Errorf("%s row = %q, want %s", label, row, want)
+		}
+	}
+	if rowWith(readBack(t, fixture()), "設計費折抵") != nil {
+		t.Error("a quote without a credit must not list one")
 	}
 }

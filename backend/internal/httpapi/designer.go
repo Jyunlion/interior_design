@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -18,6 +20,8 @@ type quoteItemsRequest struct {
 	Terms    *string           `json:"terms"`
 	Discount *int64            `json:"discount"`
 	TaxRate  *int              `json:"taxRate"`
+
+	ApplyDesignCredit *bool `json:"applyDesignCredit"`
 }
 
 type paymentsRequest struct {
@@ -32,8 +36,12 @@ type paymentsResponse struct {
 	Advances         []store.PaymentMilestone `json:"advances"`
 	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
 	TriggerTrades    []string                 `json:"triggerTrades"`
+	ExtraRevision    *store.ExtraRevision     `json:"extraRevision,omitempty"`
 
 	SplitBase store.MilestoneSplitBase `json:"splitBase"`
+	Outlook   store.PaymentOutlook     `json:"outlook"`
+
+	Reconciliation *domain.InstallmentReconciliation `json:"reconciliation,omitempty"`
 }
 
 type receiptNoRequest struct {
@@ -82,11 +90,14 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases":                                  a.createCase,
 		"GET /api/cases/{id}":                              a.getCase,
 		"PUT /api/cases/{id}":                              a.updateCase,
+		"GET /api/cases/{id}/final-design":                 listAction(a.store.CaseFinalDesign),
 		"GET /api/cases/{id}/link-opens":                   a.listLinkOpens,
 		"DELETE /api/cases/{id}":                           a.deleteCase,
 		"GET /api/cases/{id}/export":                       a.exportCase,
 		"GET /api/cases/{id}/finish-changes":               a.listFinishChanges,
 		"GET /api/cases/{id}/photos.zip":                   a.exportCasePhotos,
+		"PUT /api/cases/{id}/construction-finished":        a.setConstructionFinished,
+		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
 		"POST /api/cases/{id}/archive":                     a.archiveCase,
 		"POST /api/cases/{id}/unarchive":                   a.unarchiveCase,
 		"GET /api/catalog":                                 a.listCatalog,
@@ -108,18 +119,24 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/quotes/{id}/valid-until":                 a.setQuoteValidUntil,
 		"POST /api/quotes/{id}/reminded":                   a.recordQuoteReminder,
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
+		"GET /api/quotes/{id}/usual-items":                 a.quoteUsualItems,
+		"POST /api/quotes/{id}/unneeded-items":             a.markQuoteItemsUnneeded,
 		"GET /api/cases/{id}/change-orders":                a.listChangeOrders,
 		"GET /api/cases/{id}/change-order-billing-preview": a.previewChangeOrderBilling,
 		"POST /api/cases/{id}/change-orders":               a.createChangeOrder,
 		"GET /api/change-orders/{id}":                      a.getChangeOrder,
 		"PUT /api/change-orders/{id}":                      a.updateChangeOrder,
+		"DELETE /api/change-orders/{id}":                   a.deleteChangeOrder,
 		"GET /api/change-orders/{id}/change-order.xlsx":    a.exportChangeOrderXLSX,
 		"POST /api/change-orders/{id}/send":                a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":            a.withdrawChangeOrder,
+		"POST /api/change-orders/{id}/park":                a.parkChangeOrder,
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
+		"PUT /api/cases/{id}/payment-outlook":              a.setPaymentOutlook,
 		"POST /api/payments/{id}/request":                  a.requestPayment,
+		"PUT /api/payments/{id}/due-on":                    a.setPaymentDue,
 		"POST /api/payments/{id}/withdraw":                 a.withdrawPaymentRequest,
 		"POST /api/payments/{id}/reminded":                 a.recordPaymentReminder,
 		"POST /api/cases/{id}/design-fees":                 a.addDesignFee,
@@ -144,6 +161,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/progress-link":               a.progressLink,
 		"GET /api/cases/{id}/client-todos":                 a.listClientTodos,
 		"DELETE /api/share-links/{token}":                  a.revokeShareLink,
+		"POST /api/share-links/{token}/sent":               a.recordShareLinkSent,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -153,7 +171,12 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerRepairs(mux)
 	a.registerClientRequests(mux)
 	a.registerCrewRequests(mux)
+	a.registerCrewIssues(mux)
+	a.registerDesignSteps(mux)
+	a.registerCrewPhotoItems(mux)
+	a.registerWorkStandards(mux)
 	a.registerCrewClaims(mux)
+	a.registerCrewPrices(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
 	a.registerShareCalendar(mux)
@@ -162,10 +185,19 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerDocuments(mux)
 	a.registerDrawingReviews(mux)
 	a.registerMeetings(mux)
+	a.registerProposals(mux)
+	a.registerDesignAgreements(mux)
+	a.registerEstimates(mux)
+	a.registerNeeds(mux)
+	a.registerOutlets(mux)
+	a.registerCabinets(mux)
+	mux.HandleFunc("GET /api/cases/{id}/surfaces", a.requireDesigner(listAction(a.store.CaseSurfaces)))
+	mux.HandleFunc("PUT /api/cases/{id}/surfaces", a.requireDesigner(listInput(a.store.SaveSurfaces)))
 	a.registerTodos(mux)
 	a.registerAppointments(mux)
 	a.registerClientItems(mux)
 	a.registerMaterialOrders(mux)
+	a.registerMaterials(mux)
 	a.registerClientFeedback(mux)
 	a.registerHandover(mux)
 	a.registerInvoiceInfo(mux)
@@ -189,6 +221,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerSettlements(mux)
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)
+	a.registerLeads(mux)
 	a.registerStopNotices(mux)
 }
 
@@ -201,7 +234,7 @@ func respond[T any](w http.ResponseWriter, status int, value T, err error) {
 }
 
 func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
-	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true", a.countClientTodos)
+	cases, err := a.store.ListCasesWithProfit(r.Context(), r.URL.Query().Get("archived") == "true", a.countClientTodos)
 	if cases == nil {
 		cases = []store.CaseWithSummary{}
 	}
@@ -406,7 +439,9 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate})
+	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{
+		Items: request.Items, Terms: request.Terms, Discount: request.Discount, TaxRate: request.TaxRate, ApplyDesignCredit: request.ApplyDesignCredit,
+	})
 	respond(w, http.StatusOK, quote, err)
 }
 
@@ -433,7 +468,7 @@ func (a *api) setQuoteValidUntil(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.QuoteValidUntilInput
+	var input store.ValidUntilInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -525,6 +560,18 @@ func (a *api) updateChangeOrder(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, order, err)
 }
 
+func (a *api) deleteChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteChangeOrder(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (a *api) sendChangeOrder(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -543,6 +590,15 @@ func (a *api) withdrawChangeOrder(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, order, err)
 }
 
+func (a *api) parkChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.ParkChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
 func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -554,41 +610,60 @@ func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := store.WithLoadedCase(r.Context(), c)
-	milestones, err := a.store.ListCaseMilestones(ctx, id)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	a.respondPayments(w, r.WithContext(ctx), id, milestones)
+	a.respondPayments(w, r.WithContext(ctx), id, a.store.ListCaseMilestones)
 }
 
-func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, all store.CaseMilestones) {
-	splitBase, err := a.store.MilestoneSplitBase(r.Context(), caseID)
+func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, readMilestones func(context.Context, int64) (store.CaseMilestones, error)) {
+	var response paymentsResponse
+	var all store.CaseMilestones
+	var triggers store.MilestoneTriggers
+	var deleted map[int64][]store.DeletedPayment
+	var c store.Case
+	var planned store.PlannedQuote
+	err := a.store.Together(r.Context(),
+		func(ctx context.Context) (err error) {
+			if all, err = readMilestones(ctx, caseID); err != nil {
+				return err
+			}
+			if slices.ContainsFunc(all.DesignFees, func(fee store.PaymentMilestone) bool { return fee.AgreementID != 0 }) {
+				response.ExtraRevision, err = a.store.NextExtraRevision(ctx, caseID)
+			}
+			return err
+		},
+		readByID(&c, caseID, a.store.GetCase),
+		readByID(&response.UnbilledAdvances, caseID, a.store.UnbilledAdvances),
+		readByID(&planned, caseID, a.store.PlannedQuote),
+		readByID(&triggers, caseID, a.store.CaseMilestoneTriggers),
+		readByID(&response.TriggerTrades, caseID, a.store.ScheduledTrades),
+		readByID(&deleted, caseID, a.store.DeletedPayments))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	milestones, err := a.store.WithMilestoneTriggers(r.Context(), caseID, all.Payments)
-	if err != nil {
+	response.SplitBase = planned.SplitBase()
+	response.Reconciliation = planned.Reconcile(all.Payments)
+	response.Suggested = store.SuggestedPayments(response.SplitBase.Total)
+	response.Milestones = store.WithDeletedPayments(triggers.AttachTo(all.Payments), deleted)
+	response.Outlook = c.PaymentOutlook(response.Milestones, a.store.Now().In(taipei).Format(time.DateOnly))
+	response.DesignFees = store.WithDeletedPayments(triggers.AttachTo(all.DesignFees), deleted)
+	response.Advances = store.WithDeletedPayments(all.Advances, deleted)
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (a *api) setPaymentOutlook(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentOutlookInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetPaymentOutlook(r.Context(), id, input); err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	response := paymentsResponse{Milestones: milestones, Suggested: store.SuggestedPayments(splitBase.Total), DesignFees: all.DesignFees, Advances: all.Advances, SplitBase: splitBase}
-	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	deleted, err := a.store.DeletedPayments(r.Context(), caseID)
-	if len(deleted) > 0 {
-		response.Milestones = store.WithDeletedPayments(response.Milestones, deleted)
-		response.DesignFees = store.WithDeletedPayments(response.DesignFees, deleted)
-		response.Advances = store.WithDeletedPayments(response.Advances, deleted)
-	}
-	respond(w, http.StatusOK, response, err)
+	a.listPayments(w, r)
 }
 
 func (a *api) billAdvances(w http.ResponseWriter, r *http.Request) {
@@ -652,7 +727,7 @@ func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.respondPayments(w, r, id, all)
+	a.respondPayments(w, r, id, func(context.Context, int64) (store.CaseMilestones, error) { return all, nil })
 }
 
 func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
@@ -660,7 +735,24 @@ func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	milestone, err := a.store.RequestPayment(r.Context(), id)
+	var input store.PaymentDueInput
+	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.RequestPayment(r.Context(), id, input)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) setPaymentDue(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentDueInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.SetPaymentDue(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 
@@ -920,6 +1012,14 @@ func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (a *api) recordShareLinkSent(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.RecordShareLinkSent(r.Context(), r.PathValue("token")); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
 	activities, err := a.store.ListRecentActivity(r.Context())
 	if err != nil {
@@ -936,20 +1036,21 @@ type activityEntry struct {
 }
 
 func (a *api) withActivityNextTrades(ctx context.Context, activities []store.Activity) ([]activityEntry, error) {
-	schedules := map[int64][]store.CrewAssignment{}
+	doneIn := []int64{}
 	entries := make([]activityEntry, len(activities))
 	for i, activity := range activities {
 		entries[i] = activityEntry{Activity: activity}
+		if activity.Kind == store.ActivityCrewDone {
+			doneIn = append(doneIn, activity.CaseID)
+		}
+	}
+	schedule, err := a.store.AssignmentsOfCases(ctx, doneIn)
+	if err != nil {
+		return nil, err
+	}
+	for i, activity := range activities {
 		if activity.Kind != store.ActivityCrewDone {
 			continue
-		}
-		schedule, loaded := schedules[activity.CaseID]
-		if !loaded {
-			var err error
-			if schedule, err = a.store.ListCaseSchedule(ctx, activity.CaseID); err != nil {
-				return nil, err
-			}
-			schedules[activity.CaseID] = schedule
 		}
 		for _, assignment := range schedule {
 			if assignment.ID == activity.SourceID {

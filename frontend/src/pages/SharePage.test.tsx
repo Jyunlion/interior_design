@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
+import { heldServer } from '../test/heldServer.ts'
+import '../test/loadedShareViews.ts'
 
 const quote: Quote = {
   id: 1,
@@ -50,6 +52,23 @@ describe('SharePage', () => {
     localStorage.clear()
   })
 
+  it('drops the old document while the linked one is still loading', async () => {
+    const old: ShareView = {
+      ...sentView,
+      kind: 'proposal',
+      quote: undefined,
+      proposal: {
+        id: 1, caseId: 1, groupId: 1, version: 1, title: '舊提案', status: 'sent', createdAt: '', updatedAt: '', sentAt: '2026-12-20T01:00:00Z',
+        confirmedAt: null, confirmedBy: '', comment: '', superseded: true, latestVersion: 2, latestToken: 'new', options: [],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url.endsWith('/share/new') ? new Promise(() => undefined) : Promise.resolve(jsonResponse(old)))))
+    renderShare()
+    fireEvent.click(await screen.findByRole('link', { name: '看第 2 版' }))
+    expect(screen.queryByText('舊提案')).not.toBeInTheDocument()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+  })
+
   it('lets the client confirm a quote with their name and handwritten signature', async () => {
     const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
@@ -60,7 +79,7 @@ describe('SharePage', () => {
     }
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/confirm')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln', seen: [] })
         return Promise.resolve(jsonResponse(confirmed))
       }
       return Promise.resolve(jsonResponse(sentView))
@@ -257,7 +276,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('設計師已收到，會再跟您確認。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '查看並簽認變更單 #2' })).toHaveAttribute('href', '/s/co-token')
     expect(screen.getByText('等您簽認')).toBeInTheDocument()
-    expect(screen.getByText('您已同意')).toBeInTheDocument()
+    expect(screen.getAllByText('您已同意')).toHaveLength(2)
     expect(screen.getByRole('link', { name: '查看變更單 #3' })).toHaveAttribute('href', '/s/co-approved')
     expect(screen.getByText('設計師回覆：樑下高度不夠')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
@@ -441,7 +460,7 @@ describe('SharePage', () => {
     fireEvent.click(within(card).getByRole('button', { name: '確認會到' }))
     expect(await within(card).findByText('已確認進場')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: '確認會到' })).toBeNull()
-    expect(posted).toEqual([{ url: '/api/share/abc/visits/7/confirm', body: { name: '阿明' } }])
+    expect(posted).toEqual([{ url: '/api/share/abc/visits/7/confirm', body: { name: '阿明', seen: [] } }])
   })
 
   it('tells the crew when nothing is scheduled', async () => {
@@ -495,7 +514,7 @@ describe('SharePage', () => {
     expect(reply).toHaveTextContent('明哥 12/10 14:10 回覆：有疑問')
     expect(reply).toHaveTextContent('尾款少算 500')
     expect(reply).toHaveTextContent('回覆時已付 NT$ 30,000・未付 NT$ 12,000')
-    expect(posted).toEqual([{ status: 'question', note: '尾款少算 500', name: '明哥' }])
+    expect(posted).toEqual([{ status: 'question', note: '尾款少算 500', name: '明哥', seen: [] }])
   })
 
   it('lets the crew confirm the statement is correct', async () => {
@@ -520,7 +539,7 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '對帳無誤' }))
     fireEvent.click(screen.getByRole('button', { name: '送出對帳無誤' }))
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('阿明 12/10 14:10 回覆：對帳無誤'))
-    expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明' }])
+    expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明', seen: [] }])
     expect(screen.queryByRole('button', { name: '對帳無誤' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '修改回覆' }))
     expect(screen.getByRole('button', { name: '有疑問' })).toBeInTheDocument()
@@ -533,6 +552,21 @@ describe('SharePage', () => {
     )
     renderShare()
     expect(await screen.findByText('連結已失效，請向設計師索取新連結')).toBeInTheDocument()
+  })
+
+  it('shows who to contact when a withdrawn quote was replaced', async () => {
+    const message = '這是舊的報價連結，設計師已更新並重新傳送，請打開 LINE 對話裡最新的報價連結。'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ error: 'link_not_found', message, studio: { name: '林設計', phone: '02-2555-0000', lineId: 'linstudio' } }, 404)),
+    )
+    renderShare()
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('heading', { name: '這個連結已停用' })).toBeInTheDocument()
+    const contact = screen.getByRole('contentinfo', { name: '設計師聯絡資料' })
+    expect(contact).toHaveTextContent('林設計')
+    expect(within(contact).getByRole('link', { name: '02-2555-0000' })).toHaveAttribute('href', 'tel:0225550000')
+    expect(contact).toHaveTextContent('linstudio')
   })
 
   it('only offers acceptance sign-off once every punch item is fixed', async () => {
@@ -565,6 +599,18 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
+  })
+
+  it('tells the client what happens after signing acceptance', async () => {
+    const acceptance = { items: [], acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '王小姐', signed: false, warrantyEndsOn: '2027-12-20' }
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, progressToken: 'prog', acceptance }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    const next = await screen.findByRole('region', { name: '接下來' })
+    expect(next).toHaveTextContent('設計師會用 LINE 傳連結給您')
+    expect(next).toHaveTextContent('保固到 2027/12/20')
+    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog')
   })
 
   it('shows trades coming on site in the next two weeks on the progress link', async () => {
@@ -615,6 +661,7 @@ describe('SharePage', () => {
             item: '地磚',
             spec: '冠軍 60x60 霧面灰',
             note: '',
+            trade: '',
             photoIds: [],
             status: 'confirmed',
             confirmedAt: '2026-12-09T02:00:00Z',
@@ -638,6 +685,17 @@ describe('SharePage', () => {
     expect(screen.getByRole('heading', { name: '設計費' })).toBeInTheDocument()
     expect(screen.getByText('丈量費')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/7')
+
+    cleanup()
+    const accepted: ShareView = {
+      ...view,
+      case: { ...view.case, finishOn: undefined },
+      progress: { ...view.progress!, acceptedAt: '2026-12-14T02:00:00Z' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(accepted))))
+    renderShare()
+    expect(await screen.findByText('已於 2026/12/14 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計完工/)).toBeNull()
   })
 
   it('lets the client confirm a meeting note with their name', async () => {
@@ -671,6 +729,7 @@ describe('SharePage', () => {
   })
 
   it('shows the crew their arrival, drawings and a confirm button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T02:00:00Z') })
     const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
     const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', key: 'quote:1:0', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' }] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }
@@ -687,7 +746,7 @@ describe('SharePage', () => {
     expect(screen.getByRole('region', { name: '工地須知' })).toHaveTextContent('管理室 02-2700-1234')
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
-    expect(within(screen.getByRole('region', { name: '進場資訊' })).getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
+    expect(screen.getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
     expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿明不是我，改名')
     expect(screen.getAllByRole('button', { name: '不是我，改名' })).toHaveLength(1)
@@ -720,7 +779,8 @@ describe('SharePage', () => {
     expect(await within(labor).findByRole('button', { name: '今天 ✓1' })).toBeInTheDocument()
     expect(screen.queryAllByLabelText(/您的姓名/)).toHaveLength(0)
     expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿明不是我，改名')
-    expect(within(screen.getByRole('region', { name: '現在要做的事' })).queryByText(/署名/)).toBeNull()
+    expect(within(labor).queryByText(/署名/)).toBeNull()
+    expect(screen.getByText('✓ 今天已回報出工 1 人')).toBeInTheDocument()
     expect(localStorage.getItem('crewSignerName:abc')).toBe('阿明')
   })
 
@@ -991,7 +1051,7 @@ describe('SharePage', () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     fireEvent.click(screen.getByRole('button', { name: '複製 LINE ID wood.light' }))
-    expect(await screen.findByRole('button', { name: '複製 LINE ID wood.light' })).toHaveTextContent('已複製')
+    expect(await screen.findByRole('button', { name: '已複製 LINE ID wood.light' })).toHaveTextContent('已複製')
     expect(writeText).toHaveBeenCalledWith('wood.light')
   })
 
@@ -1105,7 +1165,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('本變更單減少')).toBeInTheDocument()
     expect(screen.getByText('NT$ 2,000', { selector: 'dd .money' })).toBeInTheDocument()
     expect(screen.getByText('同意後合約減少 NT$ 2,000。')).toBeInTheDocument()
-    expect(screen.getByText('同意後這筆減少會從第 3 期（完工驗收）扣除')).toBeInTheDocument()
+    expect(screen.getByText('同意後這筆減少會從工程款第 3 期（完工驗收）扣除')).toBeInTheDocument()
   })
 
   it('groups quote items by trade with subtotals', async () => {
@@ -1157,6 +1217,7 @@ describe('SharePage', () => {
       item: '地磚',
       spec: '冠軍 60x60 霧面灰',
       note: '',
+      trade: '',
       photoIds: [],
       status: 'draft' as const,
       confirmedAt: null,
@@ -1176,6 +1237,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('選材確認單')).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
     fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
     expect(await screen.findByText(/林小姐 於/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /確認這/ })).not.toBeInTheDocument()
@@ -1225,5 +1287,15 @@ describe('SharePage', () => {
     const section = await screen.findByRole('region', { name: '驗收缺失' })
     expect(within(section).getByText('天花板裂縫')).toBeInTheDocument()
     expect(within(section).getByRole('img', { name: '缺失照片' })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/3'))
+  })
+
+  it('can load again on the same page after the connection failed', async () => {
+    const server = heldServer({ 'GET /share/abc': { body: sentView } })
+    const recover = server.fail('GET /share/abc')
+    renderShare()
+    const retry = await screen.findByRole('button', { name: '再試一次' })
+    recover()
+    fireEvent.click(retry)
+    expect(await screen.findByText('天花板')).toBeInTheDocument()
   })
 })

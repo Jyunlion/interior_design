@@ -39,6 +39,11 @@ func (tc *testClient) paymentsResponse(caseID int64) paymentsResponse {
 	return payments
 }
 
+func (tc *testClient) confirmCrewDone(assignmentID int64) {
+	tc.t.Helper()
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", assignmentID), store.CrewDoneConfirmInput{Confirmed: true}, http.StatusOK, nil)
+}
+
 func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
@@ -70,11 +75,16 @@ func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) 
 	}
 	*tc.clock = time.Date(2026, 12, 9, 17, 0, 0, 0, time.UTC)
 	tc.reportCrewDone(secondCarpentry)
+	tc.confirmCrewDone(firstCarpentry)
+	if waiting := tc.milestones(caseID)[1].Trigger; waiting.Ready || !waiting.Reported || tc.caseSummary(caseID).BillingReady != 0 {
+		t.Fatalf("reported but not confirmed carpentry must not bill: %+v", waiting)
+	}
+	tc.confirmCrewDone(secondCarpentry)
 	if summary := tc.caseSummary(caseID); summary.BillingReady != 1 {
 		t.Fatalf("billing ready = %d, want 1", summary.BillingReady)
 	}
 	ready := tc.milestones(caseID)[1].Trigger
-	if ready == nil || !ready.Ready || ready.MetOn != "2026-12-10" {
+	if ready == nil || !ready.Ready || ready.Reported || ready.MetOn != "2026-12-10" {
 		t.Fatalf("ready trigger: %+v", ready)
 	}
 
@@ -207,13 +217,13 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("billing ready = %+v, want only the accepted milestone", overview.BillingReady)
 	}
 	if got := overview.BillingReady[0]; got.MilestoneID != ms[1].ID || got.CaseID != caseID || got.CaseName != "林宅" ||
-		got.Name != "第 2 期" || got.Amount != 300000 || got.MetOn != "2026-12-01" || got.TriggerKind != domain.BillingTriggerAccepted {
+		got.Name != "工程款（第 2 期）" || got.Amount != 300000 || got.MetOn != "2026-12-01" || got.TriggerKind != domain.BillingTriggerAccepted {
 		t.Fatalf("billing ready entry = %+v", got)
 	}
 	_, body := calendar.getCalendar(feed, "", http.StatusOK)
 	for _, want := range []string{
 		fmt.Sprintf("UID:payment-%d-ready@interior-design", ms[1].ID),
-		"SUMMARY:可以請款｜林宅 第 2 期 NT$300\\,000",
+		"SUMMARY:可以請款｜林宅 工程款（第 2 期） NT$300\\,000",
 		"DTSTART;VALUE=DATE:20261201",
 		"業主驗收完成",
 	} {
@@ -227,7 +237,7 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 		t.Fatalf("ready cash flow items = %+v", ready)
 	}
 	estimated := cashFlowItemsOf(flow, store.CashFlowMilestone)
-	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-07" || estimated[1].Label != "第 3 期" || estimated[1].OriginalOn != "2027-01-13" || flow.UnscheduledCount != 0 {
+	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-14" || estimated[1].Label != "工程款（第 3 期）" || estimated[1].OriginalOn != "2026-12-14" || flow.UnscheduledCount != 0 {
 		t.Fatalf("other milestones = %+v, unscheduled %d", estimated, flow.UnscheduledCount)
 	}
 
@@ -257,16 +267,20 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 
 	*tc.clock = time.Date(2026, 12, 9, 17, 0, 0, 0, time.UTC)
 	tc.reportCrewDone(carpentry)
+	if _, body := calendar.getCalendar(feed, "", http.StatusOK); strings.Contains(body, "工程款（第 2 期） NT$300\\,000") {
+		t.Fatalf("calendar bills carpentry before the designer confirmed it:\n%s", body)
+	}
+	tc.confirmCrewDone(carpentry)
 	_, body := calendar.getCalendar(feed, "", http.StatusOK)
-	for _, want := range []string{"SUMMARY:可以請款｜追加減測試 第 2 期 NT$300\\,000", "DTSTART;VALUE=DATE:20261210", "「木作」師傅全部回報完工"} {
+	for _, want := range []string{"SUMMARY:可以請款｜追加減測試 工程款（第 2 期） NT$300\\,000", "DTSTART;VALUE=DATE:20261210", "「木作」已全部確認完工"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("calendar missing %q:\n%s", want, body)
 		}
 	}
 	flow := tc.cashFlow("", http.StatusOK)
 	ready := cashFlowItemsOf(flow, store.CashFlowReady)
-	if len(ready) != 2 || ready[0].Label != "第 1 期" || ready[0].OriginalOn != "2026-12-01" ||
-		ready[1].Label != "第 2 期" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
+	if len(ready) != 2 || ready[0].Label != "工程款（第 1 期）" || ready[0].OriginalOn != "2026-12-01" ||
+		ready[1].Label != "工程款（第 2 期）" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
 		t.Fatalf("ready cash flow items = %+v, want the signed first milestone and the carpentry one", ready)
 	}
 	if flow.UnscheduledCount != 0 {
@@ -393,8 +407,40 @@ func TestMilestoneTradeTriggerMatchesTradeWrittenDifferently(t *testing.T) {
 	}
 	*tc.clock = time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC)
 	tc.reportCrewDone(rewiring)
+	tc.confirmCrewDone(plumbing)
+	tc.confirmCrewDone(rewiring)
 	ready := tc.milestones(caseID)[1].Trigger
 	if ready == nil || !ready.Ready || ready.MetOn != "2026-12-05" {
 		t.Fatalf("trigger after both plumbing crews: %+v", ready)
+	}
+}
+
+func TestUnmetTriggerTellsWhenItIsScheduled(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(90000)
+	ms := tc.setMilestones(caseID, 30000, 30000, 30000)
+	assignment := tc.scheduleTrade(caseID, "油漆", "2027-01-10")
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerTradeStart, "油漆", http.StatusOK)
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeDone, "油漆", http.StatusOK)
+	tc.setTrigger(ms[2].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
+	expected := func() string {
+		dates := []string{}
+		for _, m := range tc.milestones(caseID) {
+			dates = append(dates, fmt.Sprintf("%t:%s", m.Trigger.Ready, m.Trigger.ExpectedOn))
+		}
+		return strings.Join(dates, " ")
+	}
+	if got := expected(); got != "false:2027-01-10 false:2027-01-10 false:" {
+		t.Fatalf("expected dates = %s", got)
+	}
+	tc.reportCrewDone(assignment)
+	if got := expected(); got != "false:2027-01-10 false:2027-01-10 false:" {
+		t.Fatalf("after painting is only reported = %s", got)
+	}
+	tc.confirmCrewDone(assignment)
+	if got := expected(); got != "false:2027-01-10 true: false:" {
+		t.Fatalf("after painting is done = %s", got)
 	}
 }

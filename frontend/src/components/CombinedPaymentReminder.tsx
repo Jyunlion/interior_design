@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentTotal, combinedReminderMessage, paymentShortfall } from '../lib/payments.ts'
+import { combinedPaymentTotal, combinedReminderMessage, installmentLabel, paymentShortfall } from '../lib/payments.ts'
+import type { SendTone } from '../lib/activeSend.ts'
 import { formatMoney } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -11,14 +12,18 @@ type Props = {
   clientName: string
   milestones: PaymentMilestone[]
   onRecorded: () => void
+  onOpenChange: (open: boolean) => void
+  lineTone: SendTone
 }
 
-function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded }: Props) {
+function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded, onOpenChange, lineTone }: Props) {
   const [open, setOpen] = useState(false)
   const [recorded, setRecorded] = useState(false)
   const [error, setError] = useState('')
   const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
   const total = formatMoney(combinedPaymentTotal(owed))
+
+  const openLabel = `一起提醒（${milestones.length} 期）${total}`
 
   async function recordAll() {
     if (recorded) {
@@ -36,10 +41,15 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded 
     onRecorded()
   }
 
+  function toggle(next: boolean) {
+    setOpen(next)
+    onOpenChange(next)
+  }
+
   if (!open) {
     return (
-      <button type="button" className="button button--secondary button--block" aria-label={`${caseName}一起提醒（${milestones.length} 期）`} onClick={() => setOpen(true)}>
-        一起提醒（{milestones.length} 期）{total}
+      <button type="button" className="button button--secondary button--block" aria-label={`${caseName}${openLabel}`} onClick={() => toggle(true)}>
+        {openLabel}
       </button>
     )
   }
@@ -48,13 +58,16 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded 
     <div className="stack">
       <ErrorText message={error} />
       <ShareActions
+        reveal
         message={combinedReminderMessage({ name: caseName, clientName }, milestones)}
         title={`一起提醒 ${milestones.length} 期，共 ${total}，傳一則給業主`}
+        lineTone={lineTone}
+        extra={<p className="muted">{milestones.map(installmentLabel).join('、')}</p>}
         lineLabel={`傳到 LINE：${milestones.length} 期提醒`}
         onShared={() => void recordAll()}
       />
       <button type="button" className="button button--quiet button--small" onClick={() => {
-          setOpen(false)
+          toggle(false)
           setRecorded(false)
         }}>
         收起

@@ -125,16 +125,29 @@ export function renamedStepsText(renamed: StepRename[]): string {
   return renamed.map((rename) => `「${rename.from}」改叫「${rename.to}」`).join('、')
 }
 
+const milliPerPercent = 1000
+const wholeMilliPercent = 100 * milliPerPercent
+
+export function toMilliPercent(percent: number): number {
+  return Math.round(percent * milliPerPercent)
+}
+
+export function remainingMilliPercent(others: Pick<MilestoneInput, 'percentMilli'>[]): number | undefined {
+  const shares = others.flatMap((other) => other.percentMilli ?? [])
+  const left = wholeMilliPercent - shares.reduce((sum, share) => sum + share, 0)
+  return shares.length === others.length && left >= 0 ? left : undefined
+}
+
 export function amountOfPercent(total: number, percent: number): number {
-  return Math.round((total * percent) / 100)
+  return Math.round((total * toMilliPercent(percent)) / wholeMilliPercent)
 }
 
 export function splitByPercents(total: number, steps: SplitStep[]): MilestoneInput[] {
   let allocated = 0
   return steps.map((step, index) => {
-    const amount = index === steps.length - 1 ? total - allocated : amountOfPercent(total, step.percent)
+    const amount = index === steps.length - 1 ? total - allocated : Math.min(amountOfPercent(total, step.percent), total - allocated)
     allocated += amount
-    return { name: step.name, amount }
+    return { name: step.name, amount, percentMilli: toMilliPercent(step.percent) }
   })
 }
 

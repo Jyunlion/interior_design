@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import CaseTodos from './CaseTodos.tsx'
+import { settleEffects } from '../../test/settle.ts'
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -118,7 +119,7 @@ describe('CaseTodos', () => {
     expect(within(section).queryByRole('button', { name: '＋ 新增待辦' })).toBeNull()
 
     await act(async () => answerList?.())
-    expect(within(section).getByText('約業主驗收')).toBeTruthy()
+    expect(await within(section).findByText('約業主驗收')).toBeTruthy()
     expect(within(section).getByRole('button', { name: '＋ 新增待辦' })).toBeTruthy()
   })
 
@@ -157,7 +158,9 @@ describe('CaseTodos', () => {
     await vi.waitFor(() => expect(reloads).toHaveLength(2))
 
     await act(async () => reloads[1]())
+    await waitFor(() => expect(within(section).queryByText('叫料')).toBeNull())
     await act(async () => reloads[0]())
+    await settleEffects()
     expect(within(section).queryByText('送圖面')).toBeNull()
     expect(within(section).queryByText('叫料')).toBeNull()
   })

@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useParams } from 'react-router'
+import { api, errorMessage, estimatesApi } from '../api/client.ts'
+import type { CaseEstimates, Estimate } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import EstimateBudget from '../components/EstimateBudget.tsx'
+import EstimateEditor from '../components/EstimateEditor.tsx'
+import EstimateSheet from '../components/EstimateSheet.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import SentShareCard from '../components/SentShareCard.tsx'
+import StatusBadge from '../components/StatusBadge.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
+import WithdrawSent from '../components/WithdrawSent.tsx'
+import { clientEstimate, estimateMessage, rangeText } from '../lib/estimates.ts'
+import { formatDate } from '../lib/format.ts'
+import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { messageWithLink } from '../lib/share.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+
+function OlderEstimates({ estimates }: { estimates: Estimate[] }) {
+  if (estimates.length === 0) {
+    return null
+  }
+  return (
+    <details>
+      <summary>舊版（{estimates.length}）</summary>
+      <ul className="group">
+        {estimates.map((estimate) => (
+          <li key={estimate.id} className="group__item">
+            <span className="group__title">
+              第 {estimate.version} 版・{formatDate(estimate.sentAt)}
+            </span>
+            <span>{rangeText(estimate.total)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function EstimatePage() {
+  const caseId = Number(useParams().caseId)
+  const startNow = Boolean((useLocation().state as { startEstimate?: boolean } | null)?.startEstimate)
+  const [loaded, setLoaded] = useState<CaseEstimates | null>(null)
+  const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
+  const caseData = caseInfo.value
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [takenBackId, setTakenBackId] = useState(0)
+  const findOpen = useLinkOpens(caseId)
+
+  const load = useCallback(async () => {
+    const found = await estimatesApi.list(caseId)
+    if (found.estimates.length === 0 && startNow) {
+      return { ...found, estimates: [await estimatesApi.start(caseId)] }
+    }
+    return found
+  }, [caseId, startNow])
+
+  useEffect(() => {
+    let active = true
+    const fail = (failure: unknown) => active && setError(errorMessage(failure))
+    load()
+      .then((found) => active && setLoaded(found))
+      .catch(fail)
+    return () => {
+      active = false
+    }
+  }, [caseId, load])
+
+  async function act(change: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await change()
+      setLoaded(await estimatesApi.list(caseId))
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function takeBack(id: number) {
+    return act(async () => {
+      await estimatesApi.withdraw(id)
+      setTakenBackId(id)
+    })
+  }
+
+  const backTo = `/cases/${caseId}?tab=quotes`
+  if (!loaded) {
+    return (
+      <main className="page">
+        <PageHeader title="概算" backTo={backTo} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
+  const [latest, ...older] = loaded.estimates
+  if (!latest) {
+    return (
+      <main className="page page--with-bar">
+        <PageHeader title="概算" backTo={backTo} />
+        <p className="muted">{caseData?.name}</p>
+        <p className="empty">業主問「大概要多少錢」時，用坪數、屋況和等級抓一個範圍。金額來自你自己簽過的報價，舊案不夠就由你填。</p>
+        <ErrorText message={error || caseInfo.error} />
+        <ActionBar>
+          <button type="button" className="button button--primary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
+            開始抓概算
+          </button>
+        </ActionBar>
+      </main>
+    )
+  }
+
+  const title = `概算（第 ${latest.version} 版）`
+  if (latest.status === 'draft') {
+    return (
+      <main className="page page--with-bar">
+        <PageHeader title={title} backTo={backTo} />
+        <p className="row">
+          <StatusBadge status="draft" />
+          <span className="muted">{caseData?.name}</span>
+        </p>
+        <ErrorText message={error || caseInfo.error} />
+        {takenBackId === latest.id && <TakenBackNotice resendLabel="傳給業主" />}
+        <EstimateEditor
+          key={latest.id}
+          estimate={latest}
+          budget={loaded.budget}
+          budgetText={loaded.budgetText}
+          onSent={(sent) => setLoaded({ ...loaded, estimates: [sent, ...older] })}
+          onDeleted={() => setLoaded({ ...loaded, estimates: older })}
+        />
+        <OlderEstimates estimates={older} />
+      </main>
+    )
+  }
+
+  const token = latest.shareToken ?? ''
+  const message = estimateMessage(caseData ?? { name: '', clientName: '' }, latest)
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title={title} backTo={backTo} />
+      <SentShareCard statusLabel="已傳給業主" token={token} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('estimate', latest.id))} />
+      <ErrorText message={error || caseInfo.error} />
+      <EstimateBudget total={latest.total} taxRate={latest.taxRate} budget={loaded.budget} budgetText={loaded.budgetText} />
+      <EstimateSheet estimate={clientEstimate(latest)} />
+      <OlderEstimates estimates={older} />
+      <WithdrawSent document="概算" resendLabel="傳給業主" onWithdraw={() => void takeBack(latest.id)} />
+      <ActionBar>
+        <button type="button" className="button button--secondary" disabled={busy} onClick={() => void act(() => estimatesApi.start(caseId))}>
+          改成第 {latest.version + 1} 版
+        </button>
+        <LineShareLink className="button button--line" message={messageWithLink(message, token)} needs={[caseInfo]}>
+          傳到 LINE
+        </LineShareLink>
+      </ActionBar>
+    </main>
+  )
+}
+
+export default EstimatePage

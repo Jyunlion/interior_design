@@ -145,7 +145,7 @@ func transferReporter(clientName string) string {
 	if reporter == "" {
 		reporter = defaultTransferReporter
 	}
-	return truncateRunes(reporter, 40)
+	return truncateRunes(reporter, maxSignerNameRunes)
 }
 
 func pendingTransferLoad(ctx context.Context, tx *Tx, milestoneID int64) (int, int64, error) {
@@ -216,11 +216,21 @@ func (s *Store) DismissTransferReport(ctx context.Context, id int64, input Trans
 		if err != nil {
 			return err
 		}
+		if err := lockDesignFeesBeside(ctx, tx, milestoneID); err != nil {
+			return err
+		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ?, dismiss_reason = ? WHERE id = ?`,
 			transferReportDismissed, now, reason, id); err != nil {
 			return fmt.Errorf("dismiss transfer report: %w", err)
+		}
+		progress, err := lockPaymentProgress(ctx, tx, milestoneID)
+		if err != nil {
+			return err
+		}
+		if err := trimToSignedAgreement(ctx, tx, milestoneID, progress.caseID, now, milestoneID); err != nil {
+			return err
 		}
 		return touchMilestoneCase(ctx, tx, milestoneID, now)
 	})

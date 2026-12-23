@@ -8,6 +8,7 @@ import {
   lowestBalance,
   openingBalanceKey,
   openingBalanceOf,
+  outgoingParts,
   saveOpeningBalance,
   weekBalances,
   weekLabel,
@@ -58,6 +59,20 @@ describe('weekBalances', () => {
   })
 })
 
+describe('outgoingParts', () => {
+  it('sums what the week pays by where the number comes from', () => {
+    const parts = outgoingParts([
+      item({ kind: 'receivable' }),
+      item({ kind: 'payable', direction: 'out', amount: 25000 }),
+      item({ kind: 'crew', direction: 'out', estimated: true, amount: 74000 }),
+      item({ kind: 'crew_agreed', direction: 'out', estimated: true, amount: 2000 }),
+      item({ kind: 'material', direction: 'out', estimated: true, amount: 6000 }),
+    ])
+    expect(parts.map((part) => part.replace(/\s/g, ' '))).toEqual(['確定要付：已記還沒付 NT$ 25,000', '估計要付：照報價成本估 NT$ 80,000、談好的工錢 NT$ 2,000'])
+    expect(outgoingParts([item({})])).toEqual([])
+  })
+})
+
 describe('labels', () => {
   it('formats weeks and explains each line', () => {
     expect(weekLabel(weeks[0])).toBe('12/7–12/13')
@@ -72,7 +87,18 @@ describe('labels', () => {
     expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2027-01-30', on: '2027-02-06' }))).toBe('預計 1/30 請款，約一週後收')
     expect(itemNote(item({ kind: 'billing_ready', estimated: true, originalOn: '2026-12-10', on: '2026-12-18' }))).toBe('12/10 已達請款條件，今天請款約一週後收')
     expect(itemLink({ caseId: 3, kind: 'billing_ready' })).toBe('/cases/3?tab=payments')
-    expect(itemNote(item({ kind: 'crew', direction: 'out', estimated: true, originalOn: '2026-12-16', on: '2026-12-16' }))).toBe('12/16 完工後付')
+    const outgoing = (kind: CashFlowItem['kind'], overrides: Partial<CashFlowItem> = {}) =>
+      itemNote(item({ kind, direction: 'out', estimated: true, originalOn: '2026-12-16', on: '2026-12-16', ...overrides }))
+    expect(outgoing('crew')).toBe('照報價成本估，12/16 完工後付')
+    expect(outgoing('material')).toBe('照報價成本估，12/16 到貨後付')
+    expect(outgoing('crew_claim')).toBe('師傅請款待核對，預計 12/16 付')
+    expect(outgoing('crew_claim', { on: '2026-12-20' })).toBe('師傅請款待核對，原本 12/16 前該付')
+    expect(outgoing('crew_agreed', { payAt: 'entry' })).toBe('談好的工錢，12/16 進場付')
+    expect(outgoing('crew_agreed', { payAt: 'finish', paymentNote: '看進度付' })).toBe('談好的工錢，12/16 完工後付，發包單寫「看進度付」，先全排在完工日')
+    expect(outgoing('crew_agreed', { payAt: 'finish', on: '2026-12-20' })).toBe('談好的工錢，12/16 完工該付，還沒付清')
+    expect(itemLink({ caseId: 3, kind: 'crew_claim' })).toBe('/cases/3?tab=expenses#crew-claims')
+    expect(itemLink({ caseId: 3, kind: 'crew_agreed' })).toBe('/cases/3?tab=schedule')
+    expect(itemLink({ caseId: 3, kind: 'material' })).toBe('/cases/3?tab=selections#material-orders')
     expect(itemNote(item({ kind: 'retention' }))).toBe('保留款到期')
     expect(itemLink({ caseId: 3, kind: 'payable' })).toBe('/cases/3?tab=expenses')
     expect(itemLink({ caseId: 3, kind: 'crew' })).toBe('/cases/3?tab=schedule')

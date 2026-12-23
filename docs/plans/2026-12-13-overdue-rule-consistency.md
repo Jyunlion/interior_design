@@ -8,8 +8,8 @@
 
 ## 規則
 
-- 唯一定義在 `backend/internal/domain/payment.go`：付款期限 = 請款日（台北日期）+ 7 天；台北今天 > 付款期限才算逾期（`PaymentIsOverdue`，到期當天不算，隔天逾期 1 天）。`StatusOfPayment` 改用它，所以徽章、收支頁逾期合計、逾期列表、首頁旗標、現金流、月報、業主待辦都一致。
-- 案件摘要的 `overduePaymentsCount` 是 SQL 計數，改用 `PaymentOverdueRequestedBefore`（台北今天 − 7 天的 00:00）當門檻，與上面等價（有測試對齊兩者）。
+- 唯一定義在 `backend/internal/domain/payment.go`：付款期限預設 = 請款日（台北日期）+ 7 天，設計師可改（`PaymentDeadline`，[#442](2026-12-22-payment-request-clarity.md)）；台北今天 > 付款期限才算逾期（`PaymentIsOverdue`，到期當天不算，隔天逾期 1 天）。`StatusOfPayment` 改用它，所以徽章、收支頁逾期合計、逾期列表、首頁旗標、現金流、月報、業主待辦都一致。
+- 案件摘要的 `overduePaymentsCount` 是 SQL 計數，改用 `PaymentOverdueRequestedBefore`（台北今天 − 7 天的 00:00）當門檻（改過期限的比 `due_on`），與上面等價（有測試對齊兩者）。
 - 前端沒有自己算逾期，全部讀後端的 `status`／`daysOverdue`，不需另外的 TS helper。
 - 帳務分頁逾期期數的「提醒付款連結」按「傳到 LINE」或「複製文字」時，呼叫 `POST /api/payments/{id}/reminded` 計次。尚未逾期的「請款通知連結」是第一次通知，不算提醒。
 - 案件已驗收（`accepted_at` 有值）且有未退、沒填預計退還日的押金：案件摘要新增 `depositsMissingRefundDate`（案件列表同一個查詢算完，無 N+1），首頁旗標「押金未填退還日 N 筆」，押金區顯示「已驗收，N 筆押金還沒填預計退還日，補上才會提醒你去要。」業主進度連結與同業分享清掉此欄位。

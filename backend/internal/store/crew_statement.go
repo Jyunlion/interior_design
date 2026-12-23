@@ -34,6 +34,10 @@ type CrewStatement struct {
 	PaidTotal   int64                `json:"paidTotal"`
 	UnpaidTotal int64                `json:"unpaidTotal"`
 	Claims      []CrewStatementClaim `json:"claims"`
+	Fingerprint string               `json:"fingerprint"`
+
+	baseline  string
+	contactID int64
 }
 
 type CrewStatementClaim struct {
@@ -72,7 +76,7 @@ func (s *Store) RevokeCrewStatementLink(ctx context.Context, contactID int64) er
 
 func (s *Store) setCrewStatementToken(ctx context.Context, contactID int64, token any) error {
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_contacts SET statement_token = ?, statement_first_opened_at = NULL, statement_last_opened_at = NULL,
+		`UPDATE crew_contacts k SET statement_token = ?, statement_baseline = `+statementFingerprint+`, statement_first_opened_at = NULL, statement_last_opened_at = NULL,
 		   statement_open_count = 0, updated_at = ? WHERE id = ?`, token, s.timestamp(), contactID)
 	if err != nil {
 		return fmt.Errorf("set crew statement link: %w", err)
@@ -88,12 +92,14 @@ func (s *Store) CrewStatementByToken(ctx context.Context, token string) (CrewSta
 	if token == "" {
 		return statement, ErrNotFound
 	}
-	var contactID int64
-	err := s.db.QueryRowContext(ctx, `SELECT id, name FROM crew_contacts WHERE statement_token = ?`, token).Scan(&contactID, &statement.CrewName)
+	err := s.db.QueryRowContext(ctx, `SELECT k.id, k.name, k.statement_baseline, `+statementFingerprint+` FROM crew_contacts k WHERE k.statement_token = ?`, token).
+		Scan(&statement.contactID, &statement.CrewName, &statement.baseline, &statement.Fingerprint)
 	if err != nil {
 		return CrewStatement{}, notFoundIfNoRows(err)
 	}
-	statement.Cases, err = s.crewStatementCases(ctx, contactID)
+	err = s.Together(ctx,
+		readOf(&statement.Cases, statement.contactID, s.crewStatementCases),
+		readOf(&statement.Claims, statement.contactID, s.crewStatementClaims))
 	if err != nil {
 		return CrewStatement{}, err
 	}
@@ -101,11 +107,11 @@ func (s *Store) CrewStatementByToken(ctx context.Context, token string) (CrewSta
 		statement.PaidTotal += c.Paid
 		statement.UnpaidTotal += c.Unpaid
 	}
-	statement.Claims, err = s.crewStatementClaims(ctx, contactID)
-	if err != nil {
-		return CrewStatement{}, err
-	}
 	return statement, nil
+}
+
+func (statement CrewStatement) ContactID() int64 {
+	return statement.contactID
 }
 
 func (s *Store) crewStatementCases(ctx context.Context, contactID int64) ([]CrewStatementCase, error) {

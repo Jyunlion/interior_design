@@ -10,7 +10,8 @@ const (
 	BillingTriggerTradeStart BillingTriggerKind = "trade_start"
 	BillingTriggerAccepted   BillingTriggerKind = "accepted"
 
-	BillingTriggerQuoteConfirmed BillingTriggerKind = "quote_confirmed"
+	BillingTriggerQuoteConfirmed  BillingTriggerKind = "quote_confirmed"
+	BillingTriggerAgreementSigned BillingTriggerKind = "agreement_signed"
 )
 
 func (k BillingTriggerKind) Valid() bool {
@@ -22,19 +23,25 @@ func (k BillingTriggerKind) NeedsTrade() bool {
 }
 
 type CaseMoments struct {
-	AcceptedAt       *time.Time
-	QuoteConfirmedAt *time.Time
+	AcceptedAt        *time.Time
+	QuoteConfirmedAt  *time.Time
+	AgreementSignedAt *time.Time
 }
 
 type TradeProgress struct {
 	Assignments int
 	Done        int
+	Confirmed   int
 	LastDoneAt  *time.Time
 	FirstStart  string
 	LastEnd     string
 }
 
 func (p TradeProgress) Finished() bool {
+	return p.Reported() && p.Confirmed == p.Assignments
+}
+
+func (p TradeProgress) Reported() bool {
 	return p.Assignments > 0 && p.Done == p.Assignments && p.LastDoneAt != nil
 }
 
@@ -55,6 +62,8 @@ func BillingTriggerMetOn(kind BillingTriggerKind, moments CaseMoments, trade Tra
 		metAt = moments.AcceptedAt
 	case BillingTriggerQuoteConfirmed:
 		metAt = moments.QuoteConfirmedAt
+	case BillingTriggerAgreementSigned:
+		metAt = moments.AgreementSignedAt
 	case BillingTriggerTradeDone:
 		if trade.Finished() {
 			metAt = trade.LastDoneAt

@@ -5,9 +5,9 @@ describe('splitByPercents', () => {
   it('splits the contract total and puts the remainder on the last period', () => {
     const three = splitPresets.find((preset) => preset.key === 'three')!
     expect(splitByPercents(100001, three.steps)).toEqual([
-      { name: '簽約', amount: 30000 },
-      { name: '木作進場', amount: 40000 },
-      { name: '完工驗收', amount: 30001 },
+      { name: '簽約', amount: 30000, percentMilli: 30000 },
+      { name: '木作進場', amount: 40000, percentMilli: 40000 },
+      { name: '完工驗收', amount: 30001, percentMilli: 30000 },
     ])
   })
 

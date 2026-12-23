@@ -70,6 +70,8 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	var progress shareLinkResponse
 	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	crewToken := env.crewLink(caseID, "水電")
+	pipes := env.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "防水", StartsOn: "2026-12-10", EndsOn: "2026-12-11"}, "防水層與轉角")
+	pipesPath := fmt.Sprintf("/api/share/%s/photo-items/%d/photos", env.assignmentLink(pipes.ID), pipes.PhotoItems[0].ID)
 	intake := env.newIntake("", "")
 
 	designerStray := env.uploadPhoto(caseID)
@@ -78,26 +80,42 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	visitor.do(http.MethodPost, "/api/share/"+progress.Token+"/requests",
 		store.ClientRequestInput{Description: "想加插座", Name: "陳先生", PhotoIDs: []int64{clientAttached}}, http.StatusCreated, nil)
 	crewRequestPending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-request-photos")
+	crewIssuePending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-issue-photos")
+	crewIssueReported := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-issue-photos")
+	visitor.do(http.MethodPost, "/api/share/"+crewToken+"/crew-issues",
+		store.CrewIssueInput{Name: "李師傅", Description: "牆內漏水", PhotoIDs: []int64{crewIssueReported}}, http.StatusCreated, nil)
 	crewClaimPending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-claim-photos")
 	crewKept := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	crewDropped := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	crewHandoff := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	visitor.do(http.MethodPost, "/api/share/"+crewToken+"/done",
 		map[string]any{"name": "李師傅", "photoIds": []int64{crewKept}, "handoffPhotoIds": []int64{crewHandoff}}, http.StatusOK, nil)
+	concealed := uploadedPhotoID(visitor, pipesPath)
+	detached := uploadedPhotoID(visitor, pipesPath)
+	env.do(http.MethodDelete, fmt.Sprintf("/api/photo-items/%d/photos/%d", pipes.PhotoItems[0].ID, detached), nil, http.StatusOK, nil)
+	materialUnsaved := uploadedPhotoID(env.testClient, "/api/material-photos")
+	env.fetchStatus(fmt.Sprintf("/api/material-photos/%d?size=thumb", materialUnsaved), http.StatusOK)
+	material := env.newMaterial(store.MaterialInput{Name: "地磚", PhotoIDs: []int64{uploadedPhotoID(env.testClient, "/api/material-photos")}})
 	intakeUnkept := uploadedPhotoID(visitor, "/api/share/"+intake.Token+"/intake-photos")
 
 	stale := []trackedUpload{
 		env.track("client pending", "photos", clientPending),
 		env.track("crew request pending", "photos", crewRequestPending),
 		env.track("crew claim pending", "photos", crewClaimPending),
+		env.track("crew issue pending", "photos", crewIssuePending),
 		env.track("crew photo dropped at done", "photos", crewDropped),
+		env.track("concealed work photo the designer removed", "photos", detached),
 		env.track("intake photo never submitted", "client_intake_photos", intakeUnkept),
+		env.track("library photo never saved", "material_photos", materialUnsaved),
 	}
 	kept := []trackedUpload{
 		env.track("designer stray upload", "photos", designerStray.ID),
 		env.track("client photo attached to request", "photos", clientAttached),
 		env.track("crew photo kept at done", "photos", crewKept),
 		env.track("crew handoff photo", "photos", crewHandoff),
+		env.track("crew issue photo", "photos", crewIssueReported),
+		env.track("concealed work photo", "photos", concealed),
+		env.track("library material photo", "material_photos", material.PhotoIDs[0]),
 	}
 
 	*env.clock = env.clock.Add(6 * 24 * time.Hour)
@@ -109,7 +127,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 
 	*env.clock = env.clock.Add(24*time.Hour + time.Minute)
 	result := env.runBackupJob(testJobToken, http.StatusOK)
-	want := store.ShareUploadCleanup{Photos: 4, IntakePhotos: 1}
+	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1}
 	if result.ShareUploads == nil || *result.ShareUploads != want {
 		t.Fatalf("cleanup summary: %+v, want %+v", result.ShareUploads, want)
 	}

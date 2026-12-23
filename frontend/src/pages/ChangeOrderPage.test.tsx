@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
+import { completeStudio } from '../test/studio.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const saved = {
@@ -59,6 +60,191 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByText(/還沒儲存的變更單/)).toBeTruthy()
   })
 
+  it('links a draft made from selections back to them', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return respond(saved)
+        }
+        if (url.endsWith('/selections')) {
+          return respond([{ id: 1, location: '客廳', item: '地板', changeOrderId: 9 }, { id: 2, location: '客浴', item: '地磚', changeOrderId: 4 }])
+        }
+        return respond(/client-requests|measurements|link-opens/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '客廳・地板' })).toHaveAttribute('href', '/cases/7?tab=selections#selection-1')
+  })
+
+  it('keeps the link when the price line is renamed, and releases it when the line is removed', async () => {
+    const line = (selectionId: number, name: string, unitPrice: number) => ({ trade: '', name, unit: '式', quantityMilli: 1000, unitPrice, brandModel: '', note: '', selectionId, amount: unitPrice })
+    const order = { ...saved, total: 15000, items: [line(1, '廚房 檯面 選材價差', 12000), line(2, '客廳 地板 選材價差', 3000)] }
+    const puts: { items: { name: string; selectionId?: number }[] }[] = []
+    let deleted = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          if (init?.method === 'DELETE') {
+            deleted += 1
+            return Promise.resolve(new Response(null, { status: 204 }))
+          }
+          if (init?.method === 'PUT') {
+            puts.push(JSON.parse(String(init.body)))
+            return respond({ ...order, items: puts.at(-1)!.items.map((item) => ({ ...item, amount: 0 })) })
+          }
+          return respond(order)
+        }
+        if (url.endsWith('/selections')) {
+          const billed = puts.at(-1)?.items.map((item) => item.selectionId) ?? [1, 2]
+          return respond([{ id: 1, location: '廚房', item: '檯面' }, { id: 2, location: '客廳', item: '地板' }].map((s) => ({ ...s, changeOrderId: billed.includes(s.id) ? 9 : undefined })))
+        }
+        if (url.endsWith('/selection-take-backs')) {
+          return respond([{ id: 1, changeOrderId: 9, location: '客浴', item: '龍頭' }, { id: 2, changeOrderId: 3, location: '主臥', item: '窗簾' }])
+        }
+        return respond(/client-requests|measurements|link-opens|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '廚房・檯面、客廳・地板' })).toBeTruthy()
+    expect(await screen.findByText(/業主收回了「客浴・龍頭」的確認/)).not.toHaveTextContent('窗簾')
+    fireEvent.click(screen.getByRole('button', { name: /廚房 檯面 選材價差/ }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '石英石檯面' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeTruthy()
+    expect(puts[0].items.map(({ name, selectionId }) => [name, selectionId])).toEqual([['石英石檯面', 1], ['客廳 地板 選材價差', 2]])
+
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /刪除/ }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存，拿掉的價差已放回選材頁')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: '客廳・地板' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '刪除這張草稿' }))
+    const asked = screen.getByRole('alertdialog', { name: '刪除變更單 #1' })
+    expect(asked).toHaveTextContent('「客廳・地板」的價差會放回選材頁')
+    expect(deleted).toBe(0)
+    fireEvent.click(within(asked).getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByText('案件頁')).toBeTruthy()
+    expect(deleted).toBe(1)
+  })
+
+  const pickedLine = (name: string, selectionId: number) => ({ trade: '', name, unit: '式', quantityMilli: 1000, unitPrice: 3000, brandModel: '', note: '', amount: 3000, selectionId })
+  const selection = (id: number, item: string, status: string, changeOrderId: number | null) => ({ id, location: '廚房', item, spec: '石英石', status, changeOrderId, photoIds: [] })
+
+  function openDraftWhileTheClientTakesBack(refusal: number, selections: object[]) {
+    const order = { ...saved, title: '選材價差', reason: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石', total: 6000, items: [pickedLine('廚房 檯面', 1), pickedLine('廚房 水槽', 2)] }
+    const writes: { method: string; url: string; body: { title: string; reason: string; items: { name: string; selectionId?: number }[] } }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PUT' || init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        writes.push({ method: init.method, url, body })
+        const refused = writes.length === 1
+        return respond(refused ? { error: 'x', message: '沒有儲存' } : { ...order, ...body, id: init.method === 'POST' ? 12 : 9, number: 2 }, refused ? refusal : 200)
+      }
+      if (url.endsWith('/change-orders/9')) {
+        return respond(order)
+      }
+      if (url.endsWith('/selections')) {
+        return respond(selections)
+      }
+      return respond(/client-requests|measurements|link-opens|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+    }))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    return writes
+  }
+
+  it('saves what was typed as a new draft after the client take back deleted this one', async () => {
+    const writes = openDraftWhileTheClientTakesBack(404, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'draft', null)])
+    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
+    fireEvent.change(screen.getByLabelText('原因說明'), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
+    fireEvent.click(screen.getByRole('button', { name: /廚房 水槽/ }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '水槽開孔' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    const offer = await screen.findByRole('alert')
+    expect(offer).toHaveTextContent('你打的內容都還在這一頁')
+    expect(offer).toHaveTextContent('「廚房・檯面」、「廚房・水槽」業主已收回')
+    expect(offer).toHaveTextContent('你改過的「水槽開孔」會留著')
+    expect(screen.getByLabelText('標題')).toHaveValue('廚房追加')
+    fireEvent.click(within(offer).getByRole('button', { name: '存成新的草稿' }))
+    expect(await screen.findByText('已存成新的草稿')).toBeInTheDocument()
+    expect(writes[1]).toMatchObject({ method: 'POST', url: '/api/cases/7/change-orders', body: { title: '廚房追加', reason: '業主確認的選材和原報價有價差：\n牆面要補平' } })
+    expect(writes[1].body.items.map(({ name, selectionId }) => [name, selectionId])).toEqual([['水槽開孔', undefined]])
+    expect(screen.queryByText(/你打的內容都還在/)).toBeNull()
+    expect(screen.getByRole('heading', { name: '變更單 #2' })).toBeInTheDocument()
+  })
+
+  it('saves what was typed without the one line the client took back', async () => {
+    const writes = openDraftWhileTheClientTakesBack(409, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'confirmed', 9)])
+    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    fireEvent.click(await screen.findByRole('button', { name: '留著我打的，再存一次' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1]).toMatchObject({ method: 'PUT', body: { title: '廚房追加', items: [{ name: '廚房 水槽', selectionId: 2 }] } })
+    expect(writes[1].body.items).toHaveLength(1)
+  })
+
+  it('shows any other refusal as it is', async () => {
+    openDraftWhileTheClientTakesBack(409, [selection(1, '檯面', 'confirmed', 9), selection(2, '水槽', 'confirmed', 9)])
+    fireEvent.click(await screen.findByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('沒有儲存')).toBeInTheDocument()
+    expect(screen.queryByText(/你打的內容都還在/)).toBeNull()
+  })
+
+  it('asks for no billing preview of a draft while it is being deleted', async () => {
+    const asked: string[] = []
+    let finishDelete = () => undefined as void
+    const order = { id: 9, caseId: 7, number: 1, title: '地板價差', reason: '', status: 'draft', items: [{ trade: '木作', name: '地板', unit: '式', quantityMilli: 1000, unitPrice: 3000, brandModel: '', note: '', amount: 3000 }], total: 3000, subtotal: 3000, tax: 0, taxRate: 0, photoIds: [], extraDays: 0, replyDays: 0, createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        asked.push(url)
+        return respond({})
+      }
+      if (url.endsWith('/change-orders/9')) {
+        return init?.method === 'DELETE' ? new Promise<Response>((resolve) => { finishDelete = () => resolve(new Response(null, { status: 204 })) }) : respond(order)
+      }
+      return respond(/client-requests|measurements|link-opens|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+    }))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '刪除這張草稿' }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定刪除' }))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(asked).toEqual([])
+    finishDelete()
+    expect(await screen.findByText('案件頁')).toBeTruthy()
+  })
+
   it('previews which billing period the draft total lands in', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
@@ -72,7 +258,7 @@ describe('ChangeOrderPage new order draft', () => {
     localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
     renderNew()
 
-    expect(await screen.findByText('同意後這筆追加會併入第 2 期請款')).toBeTruthy()
+    expect(await screen.findByText('同意後這筆追加會併入工程款第 2 期請款')).toBeTruthy()
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
     expect(previewUrl).not.toContain('changeOrderId')
@@ -133,7 +319,7 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '插座' } })
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '1500' } })
 
-    expect(await screen.findByText('同意後這筆追加會併入第 3 期請款')).toBeInTheDocument()
+    expect(await screen.findByText('同意後這筆追加會併入工程款第 3 期請款')).toBeInTheDocument()
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=1500')
     expect(previewUrl).toContain('changeOrderId=9')
@@ -298,6 +484,7 @@ describe('ChangeOrderPage new order draft', () => {
     )
     renderNew()
     fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定清空重寫' }))
     expect(screen.queryByDisplayValue('舊標題')).toBeNull()
     expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
   })
@@ -390,14 +577,14 @@ describe('ChangeOrderPage new order draft', () => {
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
     await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
-    expect(screen.getByText('同意後這筆追加會併入第 2 期（木作進場）請款')).toBeInTheDocument()
-    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
+    expect(screen.getByText('同意後這筆追加會併入工程款第 2 期（木作進場）請款')).toBeInTheDocument()
+    const lineLinks = await screen.findAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
-    const withdraw = screen.getByRole('button', { name: '撤回修改' })
+    const withdraw = screen.getByRole('button', { name: '收回來改' })
     expect(withdraw.closest('.action-bar')).toBeNull()
     fireEvent.click(withdraw)
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿，改好再按「送給業主簽認」')
-    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單的內容都還在，改好再按「送給業主簽認」')
+    fireEvent.click(screen.getByRole('button', { name: '確定收回' }))
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
   })
 
@@ -430,7 +617,7 @@ describe('ChangeOrderPage new order draft', () => {
       )
       const box = await screen.findByRole('region', { name: '變更單回覆提醒' })
       expect(within(box).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
-      const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+      const remind = await within(box).findByRole('link', { name: 'LINE 提醒業主' })
       await waitFor(() => expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('王太太您好'))
       const text = decodeURIComponent(remind.getAttribute('href') ?? '')
       expect(text).toContain('變更單「#1 更換給水管」回覆期限是 12/12（六）')
@@ -489,7 +676,7 @@ describe('ChangeOrderPage new order draft', () => {
           })
         }
         if (url.endsWith('/studio')) {
-          return respond({ error: 'down' }, 500)
+          return respond(completeStudio)
         }
         return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
@@ -533,8 +720,8 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
 
     await act(async () => answerOrder?.())
+    expect(await screen.findByLabelText('標題')).toHaveValue('更換給水管')
     expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('標題')).toHaveValue('更換給水管')
     expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
   })
 })
@@ -567,7 +754,7 @@ describe('ChangeOrderPage default unit reminder', () => {
           return respond(saved)
         }
         if (url.endsWith('/studio')) {
-          return respond({ error: 'down' }, 500)
+          return respond(completeStudio)
         }
         return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
@@ -605,5 +792,106 @@ describe('ChangeOrderPage default unit reminder', () => {
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
     const created = calls.find((call) => call.method === 'POST' && call.url.endsWith('/change-orders'))
     expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '式', unitPrice: 12000 }))
+  })
+})
+
+describe('ChangeOrderPage follow-ups', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  const issue = {
+    id: 4, caseId: 7, crewAssignmentId: 5, trade: '水電', crewName: '阿明', reporter: '阿明', description: '牆內漏水', waiting: true, status: 'handled', reply: '', todoId: null, todoDone: false,
+    changeOrderId: 9, changeOrderNumber: 1, changeOrderStatus: 'approved', resultUntold: true, createdAt: '2026-12-10T02:00:00Z', handledAt: null, lineSentAt: null, photoIds: [],
+  }
+
+  function openOrder(order: object, summary: object) {
+    const posts: string[] = []
+    let settled = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          settled = settled || !url.endsWith('/link')
+          return respond(url.endsWith('/link') ? { token: 'crewtoken' } : url.endsWith('/park') ? { ...saved, ...order, parked: true } : { ...issue, resultUntold: false })
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return respond({ ...saved, ...order })
+        }
+        if (url.endsWith('/crew-issues')) {
+          return respond([issue])
+        }
+        return respond(/client-requests|measurements|link-opens|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    return posts
+  }
+
+  it('asks to tell the crew after the client decides and goes away once sent', async () => {
+    const posts = openOrder({ status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }, { crewResultsToTell: [9] })
+    const notice = await screen.findByRole('region', { name: '告訴師傅業主的決定' })
+    expect(notice).toHaveTextContent('業主決定好了，還沒告訴阿明')
+    fireEvent.click(within(notice).getByRole('button', { name: 'LINE 告訴師傅' }))
+    const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('業主同意變更了')
+    fireEvent.click(line)
+    await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
+    expect(posts).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+  })
+
+  it('goes away when the designer says the crew needs no message', async () => {
+    const posts = openOrder({ status: 'rejected' }, { crewResultsToTell: [9] })
+    fireEvent.click(await screen.findByRole('button', { name: '不用通知' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
+    expect(posts).toEqual(['/api/crew-issues/4/dismiss-result'])
+  })
+
+  it('says a crew is standing still behind the draft and lets the designer drop it', async () => {
+    const posts = openOrder({}, { crewChangeDrafts: [9] })
+    expect(await screen.findByText('師傅停工等這張變更單，還沒傳給業主。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '這張先不傳了' }))
+    await waitFor(() => expect(screen.queryByText('師傅停工等這張變更單，還沒傳給業主。')).toBeNull())
+    expect(posts).toEqual(['/api/change-orders/9/park'])
+  })
+
+  it('cannot send a draft without lines, says why, and offers to delete it at the top', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return respond({ ...saved, total: 0, items: [] })
+        }
+        return respond(/client-requests|measurements|link-opens|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: '刪除這張空草稿' })).toBeInTheDocument()
+    const send = screen.getByRole('button', { name: '送給業主簽認' })
+    expect(send).toBeDisabled()
+    expect(send).toHaveAccessibleDescription('還沒有項目，加了才能送給業主')
+    expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '搬運' } })
+    expect(send).toBeEnabled()
+    expect(screen.queryByText('還沒有項目，加了才能送給業主')).toBeNull()
+    expect(screen.getByRole('button', { name: '刪除這張草稿' })).toBeInTheDocument()
   })
 })

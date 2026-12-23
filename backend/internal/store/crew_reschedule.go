@@ -23,16 +23,25 @@ type CrewRescheduleRequest struct {
 	StartsOn    string    `json:"startsOn"`
 	EndsOn      string    `json:"endsOn"`
 	Reason      string    `json:"reason"`
+
+	PickedStartsOn string `json:"pickedStartsOn,omitempty"`
+}
+
+func (request CrewRescheduleRequest) shownBy(calendar domain.WorkCalendar, sundayWork bool) *CrewRescheduleRequest {
+	if entersOn := calendar.CrewEntersOn(request.StartsOn, request.EndsOn, sundayWork); entersOn != request.StartsOn {
+		request.PickedStartsOn, request.StartsOn = request.StartsOn, entersOn
+	}
+	return &request
 }
 
 const maxRescheduleReasonRunes = 300
 
 func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment, input CrewRescheduleInput) (CrewRescheduleInput, error) {
-	input.Name = truncateRunes(strings.TrimSpace(input.Name), 40)
 	input.Reason = strings.TrimSpace(input.Reason)
 	input.EndsOn = strings.TrimSpace(input.EndsOn)
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Reason == "" {
 		return input, fmt.Errorf("%w: reschedule reason is required", ErrInvalid)
@@ -44,11 +53,17 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	if err != nil {
 		return input, fmt.Errorf("%w: proposed start date must be YYYY-MM-DD", ErrInvalid)
 	}
-	if input.StartsOn < s.Now().In(domain.Taipei).Format(time.DateOnly) {
+	today := s.taipeiToday()
+	if input.StartsOn < today && input.StartsOn != current.StartsOn {
 		return input, fmt.Errorf("%w: proposed start date is in the past", ErrInvalid)
 	}
+	calendar, err := s.caseCalendar(ctx, s.db, current.CaseID)
+	if err != nil {
+		return input, err
+	}
+	calendar = calendar.ForCrew(current.SundayWork)
 	if input.EndsOn == "" {
-		if input.EndsOn, err = s.keptDurationEnd(ctx, current, input.StartsOn); err != nil {
+		if input.EndsOn, err = keptDurationEnd(calendar, current, input.StartsOn); err != nil {
 			return input, err
 		}
 	}
@@ -56,25 +71,27 @@ func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment
 	if err != nil || ends.Before(starts) {
 		return input, fmt.Errorf("%w: end date must not be before start date", ErrInvalid)
 	}
-	if input.StartsOn == current.StartsOn && input.EndsOn == current.EndsOn {
+	if calendar.NobodyWorksBetween(input.StartsOn, input.EndsOn) {
+		return input, fmt.Errorf("%w: no working day in the proposed dates", ErrInvalid)
+	}
+	if calendar.CrewEntersOn(input.StartsOn, input.EndsOn, false) == current.StartsOn && input.EndsOn == current.EndsOn {
 		return input, fmt.Errorf("%w: proposed dates are unchanged", ErrInvalid)
+	}
+	if input.EndsOn < today {
+		return input, fmt.Errorf("%w: proposed end date is in the past", ErrInvalid)
 	}
 	return input, nil
 }
 
-func (s *Store) keptDurationEnd(ctx context.Context, current CrewAssignment, startsOn string) (string, error) {
-	calendar, err := s.caseCalendar(ctx, s.db, current.CaseID)
+func keptDurationEnd(calendar domain.WorkCalendar, current CrewAssignment, startsOn string) (string, error) {
+	entersOn, err := calendar.NextWorkingDay(startsOn)
 	if err != nil {
 		return "", err
 	}
 	if days := calendar.WorkingDaysBetween(current.StartsOn, current.EndsOn); days > 0 {
-		return calendar.EndAfterWorkingDays(startsOn, days)
+		return calendar.EndAfterWorkingDays(entersOn, days)
 	}
-	starts, err := time.Parse(time.DateOnly, startsOn)
-	if err != nil {
-		return "", err
-	}
-	return starts.AddDate(0, 0, assignmentDays(current)).Format(time.DateOnly), nil
+	return shiftDate(entersOn, assignmentDays(current)), nil
 }
 
 func assignmentDays(a CrewAssignment) int {
@@ -135,10 +152,14 @@ func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
+		accepted := CrewDates{StartsOn: current.Reschedule.StartsOn, EndsOn: current.Reschedule.EndsOn}
+		if err := moveCrewDates(ctx, tx, id, accepted, now); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx,
-			`UPDATE crew_assignments SET starts_on = reschedule_starts_on, ends_on = reschedule_ends_on,
+			`UPDATE crew_assignments SET starts_on = ?, ends_on = ?,
 			 reschedule_requested_at = NULL, confirmed_at = NULL, confirmed_by = ''
-			 WHERE id = ? AND reschedule_requested_at IS NOT NULL`, id)
+			 WHERE id = ? AND reschedule_requested_at IS NOT NULL`, accepted.StartsOn, accepted.EndsOn, id)
 		if err != nil {
 			return fmt.Errorf("accept crew reschedule: %w", err)
 		}

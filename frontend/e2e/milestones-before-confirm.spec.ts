@@ -48,7 +48,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await expect(clientPage.getByText(/張美玲 已於 .+確認/)).toBeVisible()
     const next = clientPage.getByRole('region', { name: '接下來' })
     await expect(next).toBeVisible()
-    await expect(next).toContainText('簽約 NT$ 24,000')
+    await expect(next).toContainText('工程款（簽約） NT$ 24,000')
   })
 
   const changeLink = await test.step('designer sends a change order adding an item', async () => {
@@ -59,11 +59,11 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await page.getByLabel('項目名稱').fill('玄關收納櫃')
     await page.getByLabel('單價（元）').fill('12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
-    await expect(page.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
+    await expect(page.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
     await page.getByRole('button', { name: '送給業主簽認' }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
-    await expect(page.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
+    await expect(page.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
     return new URL(href ?? '', page.url()).pathname
@@ -72,19 +72,19 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   await test.step('client sees which period the addition joins and signs', async () => {
     await clientPage.goto(changeLink)
     await expect(clientPage.getByRole('heading', { name: /加做玄關收納櫃/ })).toBeVisible()
-    await expect(clientPage.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
+    await expect(clientPage.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
     await expect(clientPage.getByLabel('您的姓名')).toHaveValue('張美玲')
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我同意這份變更' }).click()
     await expect(clientPage.getByText(/張美玲 已於 .+同意/)).toBeVisible()
-    await expect(clientPage.getByText('這筆追加已併入第 1 期（簽約）請款')).toBeVisible()
+    await expect(clientPage.getByText('這筆追加已併入工程款第 1 期（簽約）請款')).toBeVisible()
   })
 
   const paymentLink = await test.step('designer requests period 1 with the addition merged', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
     await expect(first.getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
-    await page.getByRole('button', { name: '請款：簽約 NT$ 36,000' }).click()
+    await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 36,000' }).click()
     const requested = first.filter({ hasText: '已請款' })
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
@@ -95,12 +95,13 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   await test.step('client payment link keeps 30% and marks the addition', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
-    const rows = installments.getByRole('listitem')
+    const billed = clientPage.getByRole('region', { name: '工程款分期' })
+    const rows = billed.getByRole('listitem')
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(0)).toContainText('NT$ 36,000')
     await expect(rows.nth(0).getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
     await expect(rows.nth(1)).toContainText('40%')
-    await expect(installments.getByText('45%', { exact: true })).toHaveCount(0)
+    await expect(billed.getByText('45%', { exact: true })).toHaveCount(0)
   })
 
   await client.close()

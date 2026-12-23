@@ -1,4 +1,6 @@
 import type { CrewNeighbor, ShareCrew } from '../../api/types.ts'
+import { crewReviewState } from '../../lib/crewDoneReview.ts'
+import { unfinishedPrevious } from '../../lib/crewHolds.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
@@ -7,8 +9,9 @@ import ShareFold from './ShareFold.tsx'
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
 
 function ownStatus(crew: ShareCrew): CrewNeighbor['status'] {
-  if (crew.doneAt) {
-    return 'done'
+  const review = crewReviewState(crew)
+  if (review !== 'none') {
+    return review === 'rework' ? 'rework' : 'done'
   }
   return crew.confirmedAt ? 'confirmed' : 'pending'
 }
@@ -48,12 +51,14 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
       id="crew-neighbors-title"
       className="crew-neighbors"
       title="本案工程進度"
-      meta={`${crew.neighbors.length + 1} 個工種`}
+      meta={previousState && previous.status === 'done' && !crew.doneAt ? `前一個${previous.trade}${previousState.text}` : `${crew.neighbors.length + 1} 個工種`}
       before={
         previous &&
         previousState &&
-        !crew.doneAt && (
-          <p className={`notice crew-neighbors__previous${previous.status === 'done' ? '' : ' notice--warning'}`}>
+        previous.status !== 'done' &&
+        !crew.doneAt &&
+        !unfinishedPrevious(crew, today) && (
+          <p className="notice notice--warning crew-neighbors__previous">
             前一個工種：{previous.trade} {formatDayRange(previous.startsOn, previous.endsOn)} {previousState.text}
           </p>
         )

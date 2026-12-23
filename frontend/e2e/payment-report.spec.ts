@@ -13,14 +13,13 @@ test('client reports a transfer, designer records it as received, client sees pa
     await page.goto(`/cases/${caseId}?tab=payments`)
     await page.getByRole('button', { name: '3 期 30/40/30' }).click()
     await page.getByRole('button', { name: '儲存節點' }).click()
-    await page.getByRole('button', { name: '請款：簽約 NT$ 24,000' }).click()
+    await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 24,000' }).click()
     const requested = milestone.filter({ hasText: '已請款' })
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
-    await expect(page.getByRole('link', { name: '傳到 LINE：簽約請款' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '下一期：木作進場' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^請款：木作進場/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: '傳到 LINE：工程款（簽約） NT$ 24,000' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(下一期|請款)：/ })).toHaveCount(0)
     return new URL(href ?? '', page.url()).pathname
   })
 

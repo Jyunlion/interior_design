@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -19,6 +20,8 @@ type designerClientTodo struct {
 	RemindCount    int        `json:"remindCount,omitempty"`
 	ExtraDays      int        `json:"extraDays,omitempty"`
 	FixedCount     int        `json:"fixedCount,omitempty"`
+	Unsent         bool       `json:"unsent,omitempty"`
+	Edited         bool       `json:"edited,omitempty"`
 }
 
 var todoShareKinds = map[clientTodoKind]store.ShareKind{
@@ -33,6 +36,12 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoSettlement:  store.ShareSettlement,
 	todoDrawing:     store.ShareDrawingApproval,
 	todoHandover:    store.ShareHandover,
+	todoProposal:    store.ShareProposal,
+
+	todoDesignAgreement: store.ShareDesignAgreement,
+	todoNeeds:           store.ShareNeeds,
+	todoOutlets:         store.ShareOutlets,
+	todoCabinets:        store.ShareCabinets,
 }
 
 type linkOpenKey struct {
@@ -55,14 +64,13 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 		return nil, err
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), caseID)
-	todos, err := a.caseClientTodos(ctx, caseID)
+	var todos []clientTodo
+	var opens []store.LinkOpen
+	err = a.store.Together(ctx, readByID(&todos, caseID, a.caseClientTodos), readByID(&opens, caseID, a.store.ListLinkOpens))
 	if err != nil {
 		return nil, err
 	}
-	opens, err := a.store.ListLinkOpens(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
+	todos = waitingForClient(todos)
 	lastOpened := map[linkOpenKey]time.Time{}
 	for _, open := range opens {
 		lastOpened[linkOpenKey{open.Kind, open.TargetID}] = open.LastOpenedAt
@@ -70,17 +78,25 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	today := dateOnlyIn(a.store.Now())
 	entries := make([]designerClientTodo, len(todos))
 	for i, todo := range todos {
-		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
-			RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount}
-		if todo.since != nil {
-			entry.WaitingDays = int(today.Sub(dateOnlyIn(*todo.since)).Hours() / 24)
-		}
+		entry := designerTodo(todo, today)
 		if opened, ok := lastOpened[linkOpenKey{todoShareKinds[todo.Kind], todo.targetID}]; ok {
 			entry.OpenedAt = &opened
+		}
+		if todo.Kind == todoItemSizes {
+			entry.Token = a.store.ActiveShareToken(ctx, store.ShareProgress, caseID)
 		}
 		entries[i] = entry
 	}
 	return entries, nil
+}
+
+func designerTodo(todo clientTodo, today time.Time) designerClientTodo {
+	entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
+		RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount, Unsent: todo.unsent, Edited: todo.edited}
+	if todo.since != nil {
+		entry.WaitingDays = taipeiDaysBetween(*todo.since, today)
+	}
+	return entry
 }
 
 func dateOnlyIn(t time.Time) time.Time {
@@ -99,41 +115,143 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	}
 	today := a.todayInTaipei()
 	for i := range cases {
-		todos := buildClientTodos(today, *sources[cases[i].ID])
+		todos := waitingForClient(buildClientTodos(today, *sources[cases[i].ID]))
+		noteUnsentShares(&cases[i].Summary, todos)
+		cases[i].Summary.DrawingsWaiting = countWaitingDrawings(todos)
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
-		cases[i].Summary.ClientRemindsDue, cases[i].Summary.DrawingRemindsDue = countRemindsDue(todos, today)
+		reminds := countRemindsDue(withoutBlocked(todos, &cases[i].Summary), today)
+		cases[i].Summary.ClientRemindsDue = reminds.total
+		cases[i].Summary.ClientRemindsExpired = reminds.expired
+		cases[i].Summary.DrawingRemindsDue = len(reminds.drawings)
+		cases[i].Summary.DrawingRemindsDueIDs = reminds.drawings
+		cases[i].Summary.SelectionRemindsDue = reminds.selections
+		cases[i].Summary.OutletRemindsDue = reminds.outlets
+		cases[i].Summary.CabinetRemindsDue = reminds.cabinets
+		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}
 	return nil
 }
 
+func sentDecisions(todos []clientTodo) []store.OpenDecision {
+	for _, todo := range todos {
+		if todo.Kind == todoSelections && !todo.unsent {
+			return slices.DeleteFunc(slices.Clone(todo.Decisions), func(decision store.OpenDecision) bool { return decision.By == "" })
+		}
+	}
+	return nil
+}
+
+func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
+	for _, todo := range todos {
+		if todo.edited {
+			summary.UnsentEdits++
+			summary.OutletsEdited = summary.OutletsEdited || todo.Kind == todoOutlets
+			summary.CabinetsEdited = summary.CabinetsEdited || todo.Kind == todoCabinets
+		}
+		switch {
+		case !todo.unsent && !todo.edited:
+		case todo.Kind == todoDrawing:
+			summary.UnsentDrawingIDs = append(summary.UnsentDrawingIDs, todo.targetID)
+		case todo.Kind == todoSelections:
+			summary.SelectionsUnsent = true
+		case todo.Kind == todoOutlets:
+			summary.OutletsUnsent = true
+		case todo.Kind == todoCabinets:
+			summary.CabinetsUnsent = true
+		default:
+			summary.OtherUnsentShares++
+		}
+	}
+}
+
+func countWaitingDrawings(todos []clientTodo) int {
+	waiting := 0
+	for _, todo := range todos {
+		if todo.Kind == todoDrawing && !todo.unsent {
+			waiting++
+		}
+	}
+	return waiting
+}
+
 func countTodos(todos []clientTodo) (total, overdue int) {
 	for _, todo := range todos {
+		if todo.unsent {
+			continue
+		}
+		total++
 		if todo.Overdue {
 			overdue++
 		}
 	}
-	return len(todos), overdue
+	return total, overdue
 }
 
 type caseDetail struct {
 	store.CaseWithSummary
+	store.ConstructionScope
 	Stage       *shareStage        `json:"stage"`
 	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
-	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos)
+	var assignments []store.CrewAssignment
+	var budgetQuote *store.BudgetQuote
+	readAssignments := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
+		assignments, err = a.store.AssignmentsOfCases(ctx, []int64{id})
+		return err
+	}
+	readBudgetQuote := func(ctx context.Context, cases []store.CaseWithSummary) (err error) {
+		if len(cases) == 1 && cases[0].Budget > 0 {
+			budgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+		}
+		return err
+	}
+	var scope store.ConstructionScope
+	readScope := func(ctx context.Context, _ []store.CaseWithSummary) (err error) {
+		scope, err = a.store.ConstructionScope(ctx, id)
+		return err
+	}
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos, a.store.AddProfitDrops, readAssignments, readBudgetQuote, readScope)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	stage, err := a.designerCaseStage(ctx, c.Case)
-	if err != nil {
-		return caseDetail{}, err
+	today := a.store.Now().In(taipei).Format(time.DateOnly)
+	stage := progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today)
+	return caseDetail{CaseWithSummary: c, ConstructionScope: scope, Stage: stage, BudgetQuote: budgetQuote}, nil
+}
+
+func (a *api) setConstructionFinished(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
 	}
-	detail := caseDetail{CaseWithSummary: c, Stage: stage}
-	if c.Budget > 0 {
-		detail.BudgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+	var input store.ConstructionFinishedInput
+	if !decodeJSON(w, r, &input) {
+		return
 	}
-	return detail, err
+	if err := a.store.SetConstructionFinished(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	detail, err := a.caseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, detail, err)
+}
+
+func (a *api) setNoVisitNeeded(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.NoVisitNeededInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetNoVisitNeeded(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	detail, err := a.caseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, detail, err)
 }

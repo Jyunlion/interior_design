@@ -6,7 +6,8 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string }) {
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState<string | null>(null)
+  const [opened, setOpened] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -14,7 +15,10 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
     api
       .getPeerLink(caseId)
       .then((link) => setToken(link.token))
-      .catch((failure) => setError(errorMessage(failure)))
+      .catch((failure) => {
+        setToken('')
+        setError(errorMessage(failure))
+      })
   }, [caseId])
 
   async function run(action: () => Promise<{ token: string }>) {
@@ -22,6 +26,7 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
     setError('')
     try {
       setToken((await action()).token)
+      setOpened(true)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -34,9 +39,11 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
       <h2>分享給其他設計師</h2>
       <p className="hint">對方看得到這個案件的報價（含成本）、變更單、收支、排程、日誌與照片，不能修改。請勿傳給業主。</p>
       <ErrorText message={error} />
-      {token ? (
+      {token === null && <p className="muted">載入中…</p>}
+      {token && (
         <>
           <ShareActions
+            reveal={opened}
             token={token}
             message={peerShareMessage(caseName, shareUrl(token))}
             title="唯讀連結已產生，傳給同業"
@@ -47,7 +54,8 @@ function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string 
             重新產生連結（舊連結立即失效）
           </button>
         </>
-      ) : (
+      )}
+      {token === '' && (
         <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => run(() => api.createPeerLink(caseId))}>
           產生同業唯讀連結
         </button>

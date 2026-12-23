@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, StopNotice, StopNoticeBilling, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -22,6 +22,7 @@ import {
   type StopNoticeField,
 } from '../lib/stopNotices.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Editing = { id: number | null; draft: StopNoticeDraft }
 
@@ -112,7 +113,7 @@ function NoticeCaseRow({
         ))}
       </div>
       {linked.crews.length === 0 && <p className="hint">這案沒有還沒做完的排程，不用通知師傅。</p>}
-      {target && <ShareActions key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" onShared={() => handleShared(target)} />}
+      {target && <ShareActions reveal key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" onShared={() => handleShared(target)} />}
       <ErrorText message={error} />
     </li>
   )
@@ -206,25 +207,28 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
     update({ caseIds: checked ? [...draft.caseIds, id] : draft.caseIds.filter((caseId) => caseId !== id) }, 'caseIds')
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const parsed = parseStopNotice(draft)
     if ('error' in parsed) {
       fields.fail(parsed.field, parsed.error)
-      return
+      return false
     }
     setBusy(true)
     try {
       onSaved(editing.id === null ? await api.createStopNotice(parsed.input) : await api.updateStopNotice(editing.id, parsed.input))
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: draft, what: draft.title.trim() || '停工公告', save: store })
+
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label={editing.id === null ? '新增停工公告' : '編輯停工公告'}>
+    <form ref={form} className="stack" onSubmit={submit} aria-label={editing.id === null ? '新增停工公告' : '編輯停工公告'}>
       <label className="field">
         <span>標題</span>
         <input className="input" value={draft.title} maxLength={30} onChange={(e) => update({ title: e.target.value }, 'title')} {...fields.control('title')} />

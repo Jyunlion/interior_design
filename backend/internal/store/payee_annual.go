@@ -75,14 +75,12 @@ func (s *Store) PayeeAnnual(ctx context.Context, year string) (PayeeAnnual, erro
 		AsOf:           asOf.In(domain.Taipei).Format(time.DateOnly),
 		LargeThreshold: PayeeLargePaymentThreshold,
 	}
-	if result.Studio, err = s.GetStudio(ctx); err != nil {
-		return PayeeAnnual{}, err
-	}
-	crews, err := s.payeeCrewsByName(ctx)
-	if err != nil {
-		return PayeeAnnual{}, err
-	}
-	expenses, err := s.payeeAnnualExpenses(ctx, start, end)
+	var crews map[string]*payeeCrew
+	var expenses []PayeeAnnualExpense
+	err = s.Together(ctx,
+		readInto(&result.Studio, s.GetStudio),
+		readInto(&crews, s.payeeCrewsByName),
+		readInto(&expenses, func(ctx context.Context) ([]PayeeAnnualExpense, error) { return s.payeeAnnualExpenses(ctx, start, end) }))
 	if err != nil {
 		return PayeeAnnual{}, err
 	}

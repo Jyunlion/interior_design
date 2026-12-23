@@ -51,17 +51,38 @@ type ClientRequest struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	ResolvedAt    *time.Time          `json:"resolvedAt"`
 	PhotoIDs      []int64             `json:"photoIds"`
+
+	ClientRequestSource
+	SourceToken string `json:"sourceToken,omitempty"`
+}
+
+type ClientRequestSource struct {
+	SourceKind ShareKind `json:"sourceKind,omitempty"`
+	SourceID   int64     `json:"sourceId,omitempty"`
+}
+
+func (request ClientRequest) forClient() ClientRequest {
+	request.SourceToken = ""
+	return request
+}
+
+func ClientRequestsForClient(requests []ClientRequest) []ClientRequest {
+	shared := make([]ClientRequest, len(requests))
+	for i, request := range requests {
+		shared[i] = request.forClient()
+	}
+	return shared
 }
 
 func (input ClientRequestInput) normalized() (ClientRequestInput, error) {
 	input.Location = strings.TrimSpace(input.Location)
 	input.Description = strings.TrimSpace(input.Description)
-	input.Name = strings.TrimSpace(input.Name)
 	if input.Description == "" {
 		return input, fmt.Errorf("%w: client request description is required", ErrInvalid)
 	}
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if len([]rune(input.Description)) > maxClientRequestText || len([]rune(input.Location)) > maxClientRequestLocation {
 		return input, fmt.Errorf("%w: client request text is too long", ErrInvalid)
@@ -76,7 +97,8 @@ func (c Case) CanRequestChange() bool {
 	return !c.CanReportRepair()
 }
 
-const clientRequestColumns = `id, case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at`
+const clientRequestColumns = `id, case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at, source_kind, source_id,
+	COALESCE((SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = source_id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
 
 func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, error) {
 	var request ClientRequest
@@ -84,7 +106,7 @@ func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, erro
 	var resolvedAt sql.NullString
 	var changeOrderID sql.NullInt64
 	if err := row.Scan(&request.ID, &request.CaseID, &request.Location, &request.Description, &request.Requester, &request.Status,
-		&request.Reply, &changeOrderID, &createdAt, &resolvedAt); err != nil {
+		&request.Reply, &changeOrderID, &createdAt, &resolvedAt, &request.SourceKind, &request.SourceID, &request.SourceToken); err != nil {
 		return ClientRequest{}, err
 	}
 	request.CreatedAt = mustParseTime(createdAt)
@@ -96,11 +118,7 @@ func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, erro
 }
 
 func (s *Store) ListClientRequests(ctx context.Context, caseID int64) ([]ClientRequest, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	requests, err := s.listClientRequests(ctx, oneCase(caseID))
-	return requests.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listClientRequests)
 }
 
 func (s *Store) listClientRequests(ctx context.Context, scope caseScope) (byCase[ClientRequest], error) {
@@ -128,6 +146,20 @@ func (s *Store) listClientRequests(ctx context.Context, scope caseScope) (byCase
 	return requests, rows.Err()
 }
 
+func (s *Store) ListDocumentQuestions(ctx context.Context, caseID int64, source ClientRequestSource) ([]ClientRequest, error) {
+	questions := []ClientRequest{}
+	err := eachRow(ctx, s.db, "document questions",
+		`SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? AND source_kind = ? AND source_id = ? ORDER BY id DESC`,
+		[]any{caseID, source.SourceKind, source.SourceID},
+		func(row rowScanner) error {
+			question, err := scanClientRequest(row)
+			question.PhotoIDs = []int64{}
+			questions = append(questions, question.forClient())
+			return err
+		})
+	return questions, err
+}
+
 func (s *Store) GetClientRequest(ctx context.Context, id int64) (ClientRequest, error) {
 	request, err := scanClientRequest(s.db.QueryRowContext(ctx, `SELECT `+clientRequestColumns+` FROM client_requests WHERE id = ?`, id))
 	if err != nil {
@@ -140,10 +172,13 @@ func (s *Store) GetClientRequest(ctx context.Context, id int64) (ClientRequest, 
 	return request, nil
 }
 
-func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input ClientRequestInput, by Requester) (ClientRequest, error) {
+func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input ClientRequestInput, source ClientRequestSource, by Requester) (ClientRequest, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return ClientRequest{}, err
+	}
+	if source.SourceKind != "" && len(input.PhotoIDs) > 0 {
+		return ClientRequest{}, fmt.Errorf("%w: a question about a document cannot carry photos", ErrInvalid)
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
@@ -157,9 +192,9 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO client_requests (case_id, location, description, requester, status, created_at, requester_ip, requester_user_agent)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Location, input.Description, input.Name, ClientRequestReceived, now, by.IP, by.UserAgent).Scan(&id)
+			`INSERT INTO client_requests (case_id, location, description, requester, status, created_at, requester_ip, requester_user_agent, source_kind, source_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Location, input.Description, input.Name, ClientRequestReceived, now, by.IP, by.UserAgent, source.SourceKind, source.SourceID).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert client request: %w", err)
 		}
@@ -175,7 +210,7 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 }
 
 func attachUnclaimedClientPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
-	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND client_upload AND repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND transfer_milestone_id IS NULL`
+	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND client_upload AND repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND client_item_id IS NULL AND transfer_milestone_id IS NULL`
 	for _, photoID := range photoIDs {
 		result, err := tx.ExecContext(ctx, query, ownerID, photoID, caseID)
 		if err != nil {
@@ -216,6 +251,9 @@ func (s *Store) ConvertClientRequest(ctx context.Context, id int64) (ClientReque
 		request, err := lockOpenClientRequest(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if request.SourceKind != "" {
+			return fmt.Errorf("%w: a question before signing cannot become a change order", ErrWrongState)
 		}
 		photoIDs, err := photoIDsFor(ctx, tx, photoOwnerClientRequest, id)
 		if err != nil {

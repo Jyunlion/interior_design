@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, expectLinkText, failedApiCalls, linkText, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; shareToken: string }[] }
 type Requested = { shareToken: string }
@@ -27,7 +27,7 @@ async function seedRequestedInstallment(page: Parameters<typeof logIn>[0], caseN
 test('designer pastes a bank statement, sees three match states, confirms one and a re-paste no longer suggests it', async ({ page }) => {
   const suffix = uniqueSuffix()
   const names = { tail: `E2E 對帳末五碼 ${suffix}`, amountOnly: `E2E 對帳只有金額 ${suffix}` }
-  const amounts = { tail: randomInt(200_000, 400_000), amountOnly: randomInt(400_001, 600_000), unmatched: randomInt(600_001, 800_000) }
+  const amounts = { tail: randomInt(200_000, 400_000), amountOnly: randomInt(400_001, 600_000), unmatched: randomInt(600_000_001, 800_000_000) }
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const withTail = await seedRequestedInstallment(page, names.tail, amounts.tail)
@@ -98,7 +98,7 @@ test('two billable installments are requested together with one confirm and one 
   await apiCall(page, 'PUT', `/payments/${payments.milestones[1].id}/trigger`, { kind: 'trade_start', trade: '木作' })
 
   await page.goto(`/cases/${caseId}?tab=payments`)
-  await page.getByRole('button', { name: `${caseName}一起請款（2 期）` }).click()
+  await page.getByRole('button', { name: `${caseName}一起請款（2 期）NT$ 40,000` }).click()
   const confirmCard = page.getByRole('group', { name: `${caseName}一起請款` })
   await skipStudioGateIfShown(page, confirmCard)
   await expect(confirmCard).toContainText('合計')
@@ -106,8 +106,9 @@ test('two billable installments are requested together with one confirm and one 
   await confirmCard.getByRole('button', { name: '確定請款 2 期' }).click()
 
   await expect(page.getByText('已請款 2 期，共 NT$ 40,000，傳一則給業主')).toBeVisible()
-  const text = new URL((await page.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href')) ?? '', page.url()).searchParams.get('text') ?? ''
-  expect(text).toContain(`「${caseName}」以下 2 期一起請款，共 NT$ 40,000：`)
+  const message = page.getByRole('link', { name: '傳到 LINE：2 期請款' })
+  await expectLinkText(message, `「${caseName}」以下 2 期一起請款，共 NT$ 40,000：`)
+  const text = await linkText(message)
   expect(text).toContain('簽約')
   expect(text).toContain('開工')
   expect(text.match(/\/s\/[\w-]+/g)).toHaveLength(2)

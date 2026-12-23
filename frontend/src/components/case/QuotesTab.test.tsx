@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
+import { saveLocalMeasurements } from '../../lib/localDrafts.ts'
+import { blankMeasurement } from '../../lib/measurements.ts'
 import QuotesTab from './QuotesTab.tsx'
 
 const caseData = { id: 7, name: '陳先生 新案' } as Case
@@ -30,7 +32,10 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('QuotesTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('shows when the client first opened a sent quote', async () => {
     const quotes = [{ id: 4, caseId: 7, version: 1, status: 'sent', total: 50000, confirmedBy: '', confirmedAt: null }]
@@ -47,6 +52,47 @@ describe('QuotesTab', () => {
     expect(await screen.findByText('業主 12/10 14:05 已讀')).toBeInTheDocument()
   })
 
+  function stubCase(quoteStatuses: string[], payments: object, schedule: object[] = []) {
+    const quotes = quoteStatuses.map((status, i) => ({ id: 40 - i, caseId: 7, version: quoteStatuses.length - i, status, total: 1586110, confirmedBy: '', confirmedAt: null }))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      return Promise.resolve(jsonResponse(url.endsWith('/payments') ? { milestones: [], designFees: [], ...payments } : url.endsWith('/schedule') ? schedule : url.endsWith('/quotes') ? quotes : []))
+    }))
+  }
+
+  const signing = { id: 1, name: '簽約', label: '工程款（簽約）', amount: 475833, status: 'pending', trigger: { kind: 'quote_confirmed', ready: true } }
+  const designFee = { id: 9, name: '設計費', amount: 50000, status: 'pending', trigger: { kind: 'agreement_signed', ready: true } }
+  const requested = { ...signing, status: 'requested', trigger: undefined }
+
+  it.each([
+    ['the signing payment', { milestones: [signing] }, [], /^去請款：工程款（簽約）\sNT\$\s475,833$/, '/cases/7?tab=payments#billing-due'],
+    ['the design fee together with the signing payment', { milestones: [signing], designFees: [designFee] }, [], /^去一起請款（2 期）NT\$\s525,833$/, '/cases/7?tab=payments#billing-due'],
+    ['the payment plan when none is set', {}, [], /^設定付款分期，才能請款$/, '/cases/7?tab=payments'],
+    ['the crew schedule once the signing payment is requested', { milestones: [requested] }, [], /^排工班$/, '/cases/7?tab=schedule'],
+  ])('puts %s first after the client signs, not a new version', async (_name, payments, schedule, label, to) => {
+    stubCase(['confirmed'], payments, schedule)
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    const step = await screen.findByRole('link', { name: label })
+    expect(step).toHaveAttribute('href', to)
+    expect(step).toHaveClass('button--primary')
+    expect(document.querySelectorAll('.button--primary')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass('button--secondary')
+  })
+
+  it('leaves only the quiet new version button once billed and scheduled', async () => {
+    stubCase(['confirmed'], { milestones: [requested] }, [{ id: 3 }])
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass('button--secondary')
+    expect(document.querySelector('.button--primary')).toBeNull()
+  })
+
+  it('puts a due design fee before the quote still being written', async () => {
+    stubCase(['draft'], { designFees: [designFee] })
+    render(<MemoryRouter><QuotesTab caseData={{ ...caseData, summary: { billingReady: 1 } } as Case} /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: /^去請款：設計費\sNT\$\s50,000$/ })).toHaveClass('button--primary')
+    expect(screen.getByRole('link', { name: '繼續編輯第 1 版報價' })).toHaveClass('button--secondary')
+  })
+
   it('links to the measurements with the measured floor area', async () => {
     const spaces = [{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }]
     vi.stubGlobal(
@@ -60,6 +106,18 @@ describe('QuotesTab', () => {
     )
     expect(await screen.findByText('1 個空間・地坪合計 6.4 坪，報價可帶入數量')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
+    expect(screen.queryByText(/還沒儲存的丈量/)).toBeNull()
+  })
+
+  it('says when this phone still holds measurements that were not saved', async () => {
+    saveLocalMeasurements(7, [], [{ ...blankMeasurement('客廳'), length: '520', width: '410' }])
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(
+      <MemoryRouter>
+        <QuotesTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('這支手機有還沒儲存的丈量，點進去儲存')).toBeInTheDocument()
   })
 
   it('creates the first quote by copying a past case', async () => {

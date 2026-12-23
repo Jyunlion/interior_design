@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,7 @@ func TestMaterialOrdersTrackArrivalAndWarnAgainstCrewStart(t *testing.T) {
 	if len(listed.Trades) != 1 || listed.Trades[0] != (tradeStart{Trade: "泥作", StartsOn: "2026-12-23"}) {
 		t.Fatalf("trades = %+v", listed.Trades)
 	}
-	if summary := tc.listedCases()[caseID]; summary.MaterialOrdersOverdue != 1 || summary.MaterialOrdersLate != 1 {
+	if summary := tc.listedCases()[caseID]; summary.MaterialOrdersOverdue != 1 || summary.MaterialOrdersLate != 1 || len(summary.DeliveriesToday) != 0 {
 		t.Fatalf("summary = %+v", summary)
 	}
 
@@ -143,5 +144,37 @@ func TestMaterialOrderMatchesCrewTradeWrittenDifferently(t *testing.T) {
 		store.MaterialOrderInput{Item: "PVC 管", Trade: "水電", ExpectedOn: "2026-12-25"}, http.StatusCreated, &pipes)
 	if pipes.CrewStartsOn != "2026-12-23" || warningsOf(pipes) != "[late_for_crew]" {
 		t.Fatalf("pipes = %+v", pipes)
+	}
+}
+
+func TestHomeListsMaterialArrivingToday(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 19, 2, 0, 0, 0, time.UTC)
+	caseID, otherID := tc.newCase("林宅"), tc.newCase("陳宅")
+	orders := fmt.Sprintf("/api/cases/%d/material-orders", caseID)
+	var tile, wood store.MaterialOrder
+	tc.do(http.MethodPost, orders, store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: "大同建材", OrderedOn: "2026-12-10", ExpectedOn: "2026-12-19"}, http.StatusCreated, &tile)
+	tc.do(http.MethodPost, orders, store.MaterialOrderInput{Item: "木皮", OrderedOn: "2026-12-10", ExpectedOn: "2026-12-19"}, http.StatusCreated, &wood)
+	tc.do(http.MethodPost, orders, store.MaterialOrderInput{Item: "龍頭", OrderedOn: "2026-12-10", ExpectedOn: "2026-12-20"}, http.StatusCreated, nil)
+
+	want := []store.MaterialDelivery{{ID: tile.ID, Item: "霧面灰地磚", Vendor: "大同建材"}, {ID: wood.ID, Item: "木皮"}}
+	if got := tc.listedCases()[caseID].DeliveriesToday; !slices.Equal(got, want) {
+		t.Fatalf("deliveries today = %+v, want %+v", got, want)
+	}
+	if got := tc.listedCases()[otherID].DeliveriesToday; len(got) != 0 {
+		t.Fatalf("another case lists %+v", got)
+	}
+
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	if status, body := tc.anonymous().shareGet("/api/share/" + link.Token); status != http.StatusOK || strings.Contains(body, "deliveriesToday") {
+		t.Fatalf("progress link = %d %s", status, body)
+	}
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/material-orders/%d/arrived", tile.ID), nil, http.StatusOK, nil)
+	if got := tc.listedCases()[caseID].DeliveriesToday; !slices.Equal(got, want[1:]) {
+		t.Fatalf("deliveries after one arrived = %+v", got)
 	}
 }

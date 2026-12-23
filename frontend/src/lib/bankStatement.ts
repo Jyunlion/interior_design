@@ -22,7 +22,7 @@ export function candidateKey(candidate: BankMatchCandidate): string {
   return `${candidate.kind}-${candidate.id}`
 }
 
-export function candidateTitle(candidate: BankMatchCandidate): string {
+export function candidateTitle(candidate: Pick<BankMatchCandidate, 'caseName' | 'clientName' | 'name'>): string {
   const who = candidate.clientName ? `・${candidate.clientName}` : ''
   return `${candidate.caseName}${who} ${candidate.name}`
 }

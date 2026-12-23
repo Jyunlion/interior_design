@@ -1,15 +1,18 @@
-import type { PaymentMilestone, ShareInstallments, ShareView, Studio } from '../../api/types.ts'
+import type { PaymentMilestone, ShareInstallments, ShareOtherDue, ShareView, Studio } from '../../api/types.ts'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
+import NextStep, { SkipForNow } from './NextStep.tsx'
+import OtherDue from './OtherDue.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
 import TransferReport from './TransferReport.tsx'
-import { formatDate, formatMoney } from '../../lib/format.ts'
+import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
-import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
+import { dueChangedText } from '../../lib/paymentDue.ts'
+import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, installmentLabel, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 
@@ -28,7 +31,7 @@ function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
   return (
     <ul className="adjustments" aria-label="本期含的變更單">
       {notes.map((note) => (
-        <li key={note}>{note}</li>
+        <li key={note}>{wholeAmounts(note)}</li>
       ))}
     </ul>
   )
@@ -41,10 +44,11 @@ type PaymentViewProps = {
   token?: string
   onUpdated?: (view: ShareView) => void
   installments?: ShareInstallments
+  otherDue?: ShareOtherDue
   invoice?: { enabled: boolean; info: ShareView['invoiceInfo'] }
 }
 
-function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments, invoice }: PaymentViewProps) {
+function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments, otherDue, invoice }: PaymentViewProps) {
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
@@ -58,13 +62,16 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
     <section className="stack">
       <div className="card stack">
         <div className="row">
-          <strong>{payment.name}</strong>
+          <strong>{installmentLabel(payment)}</strong>
           <StatusBadge status={badge} label={badgeLabels[badge]} />
         </div>
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
-        {installments && <p className="installments__summary">{installmentSummary(installments)}</p>}
+        {installments && <p className="installments__summary">{wholeAmounts(installmentSummary(installments))}</p>}
+        {(installments?.designCredit ?? 0) > 0 && (
+          <p className="hint">工程合約總額已先扣掉設計費 {unbrokenMoney(installments?.designCredit ?? 0)}，這裡的金額都是扣完後的。</p>
+        )}
         <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
           <>
@@ -75,23 +82,26 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {partlyPaid && (
           <p className="notice">
-            已收到您 {formatMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${formatMoney(shortfall)}。`}
+            已收到您 {unbrokenMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${unbrokenMoney(shortfall)}。`}
           </p>
         )}
         {payment.dismissedReport && payment.status !== 'paid' && (
           <p className="notice notice--warning" role="status">
-            {dismissedReportNotice(payment.dismissedReport)}
+            {wholeAmounts(dismissedReportNotice(payment.dismissedReport))}
           </p>
         )}
-        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {formatMoney(reportedAmount)}（等待設計師確認）</p>}
+        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {unbrokenMoney(reportedAmount)}（等待設計師確認）</p>}
+        {dueChangedText(payment) && <p className="notice notice--warning">{dueChangedText(payment)}。</p>}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
+        {otherDue && <OtherDue other={otherDue} paid={payment.status === 'paid'} />}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
+      {reported || payment.status === 'paid' ? <NextStep /> : canReport && <SkipForNow />}
       {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
-      {installments && <InstallmentSchedule plan={installments} showSummary={false} />}
+      {installments && <InstallmentSchedule plan={installments} showSummary={false} title={payment.kind === 'design' ? '設計費分期' : '工程款分期'} />}
     </section>
   )
 }

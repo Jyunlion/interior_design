@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAssignment, StopReason, WorkCalendar } from '../api/types.ts'
+import type { CrewAssignment, SiteLog, SiteLogInput, StopReason } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import PhrasePicker from '../components/PhrasePicker.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
@@ -13,8 +14,13 @@ import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/lo
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
 import { laborReportsOn, laborReportsText, stopReasonChoices } from '../lib/stopDays.ts'
-import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
+import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay, crewsWithConcealedPhotos, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
+import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { offReason } from '../lib/workCalendar.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { allOf, useLoaded } from '../lib/useLoaded.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
+import LookupNote from '../components/LookupNote.tsx'
 
 function SiteLogFormPage() {
   const params = useParams()
@@ -35,26 +41,15 @@ function SiteLogFormPage() {
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const [uploaderRound, setUploaderRound] = useState(0)
-  const [schedule, setSchedule] = useState<CrewAssignment[]>([])
-  const [workCalendar, setWorkCalendar] = useState<WorkCalendar>()
+  const scheduleInfo = useLoaded(`schedule:${caseId}`, () => api.listCaseSchedule(caseId))
+  const caseInfo = useLoaded(`case:${caseId}`, () => api.getCase(caseId))
+  const schedule = scheduleInfo.value ?? []
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const typed = [logDate, summary, concealedWork, photoIds, stopped, stopReason]
+  const [opened, setOpened] = useState(typed)
   const backTo = `/cases/${caseId}?tab=logs`
   const photoScope = keepsLocalDraft ? `siteLog:${caseId}` : undefined
-
-  useEffect(() => {
-    api
-      .listCaseSchedule(caseId)
-      .then(setSchedule)
-      .catch(() => setSchedule([]))
-  }, [caseId])
-
-  useEffect(() => {
-    api
-      .getCase(caseId)
-      .then((found) => setWorkCalendar(found.workCalendar))
-      .catch(() => setWorkCalendar(undefined))
-  }, [caseId])
 
   useEffect(() => {
     if (logId === null) {
@@ -74,6 +69,7 @@ function SiteLogFormPage() {
         setPhotoIds(log.photoIds)
         setStopReason(log.stopReason ?? '')
         setStopped(Boolean(log.stopReason))
+        setOpened([log.logDate, log.summary, log.concealedWork, log.photoIds, Boolean(log.stopReason), log.stopReason ?? ''])
         setLoading(false)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -99,38 +95,61 @@ function SiteLogFormPage() {
 
   const crews = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
+  const concealedCrews = crewsWithConcealedPhotos(schedule, logDate)
   const prefillLines = crewPrefillLines(schedule, logDate)
-  const dayOffReason = offReason(workCalendar, logDate)
+  const dayOffReason = offReason(caseInfo.value?.workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  function bringConcealedPhotos(crew: CrewAssignment) {
+    setSummary((current) => appendLines(current, [concealedPhotosLine(crew)]))
+    setPhotoIds((current) => [...current, ...concealedPhotoIds(crew).filter((id) => !current.includes(id))])
+    setConcealedWork(true)
+  }
+
+  function saveLog(input: SiteLogInput): Promise<SiteLog> {
+    if (logId !== null) {
+      return api.updateSiteLog(logId, input)
+    }
+    return draft ? api.saveDigestAsSiteLog(draft.digestId, input) : api.createSiteLog(caseId, input)
+  }
+
+  async function store(onStored?: (saved: SiteLog) => void): Promise<boolean> {
     if (concealedWork && photoIds.length === 0) {
       setError('隱蔽工程請至少上傳一張照片')
-      return
+      return false
     }
     if (stopped && !stopReason) {
       setError('請選停工原因')
-      return
+      return false
+    }
+    if (photosPending > 0) {
+      setError('照片還沒傳完，傳好再儲存')
+      return false
     }
     setBusy(true)
     try {
-      const input = { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' }
-      if (logId !== null) {
-        await api.updateSiteLog(logId, input)
-      } else if (draft) {
-        await api.saveDigestAsSiteLog(draft.digestId, input)
-      } else {
-        await api.createSiteLog(caseId, input)
+      const input: SiteLogInput = { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' }
+      const saved = await saveLog(input)
+      if (keepsLocalDraft) {
         clearLocalSiteLog(caseId)
         void clearPendingPhotos(`siteLog:${caseId}`)
       }
-      navigate(backTo, { replace: true })
+      onStored?.(saved)
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
+  }
+
+  const asksBeforeLeaving = !keepsLocalDraft && !loading
+  const { form } = useKeepTyping({ value: asksBeforeLeaving ? typed : opened, saved: opened, what: '施工日誌', save: () => store() })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store((saved) => leaveQuietly(() => navigate(`${backTo}#${siteLogAnchor(saved.id)}`, { replace: true })))
   }
 
   async function handleDelete() {
@@ -140,7 +159,7 @@ function SiteLogFormPage() {
     setBusy(true)
     try {
       await api.deleteSiteLog(logId)
-      navigate(backTo, { replace: true })
+      leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -152,16 +171,9 @@ function SiteLogFormPage() {
       <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
       {logId !== null && loading && <ErrorText message={error} />}
       {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容。</p>}
-      {restored && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
-          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
-            清空重寫
-          </button>
-        </div>
-      )}
+      {restored && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的內容。`} action="清空重寫" onDiscard={discardRestored} />}
       {!loading && (
-        <form className="stack" onSubmit={handleSubmit}>
+        <form ref={form} className="stack" onSubmit={handleSubmit}>
           <label className="field">
             <span>日期</span>
             <input className="input" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
@@ -203,6 +215,7 @@ function SiteLogFormPage() {
               )}
             </div>
           )}
+          <LookupNote need={allOf([scheduleInfo, caseInfo])} loading="正在載入這天進場的工班…" failed="排程沒載入完，看不到這天的工班、完工回報和不施工日；日誌可以照寫。" />
           {(dayOffReason || prefillLines.length > 0) && (
             <div className="stack">
               {dayOffReason ? (
@@ -239,10 +252,22 @@ function SiteLogFormPage() {
                     className="chip-link"
                     onClick={() => {
                       setSummary(addCrewReport(summary, report))
-                      setPhotoIds([...photoIds, ...report.photoIds.filter((id) => !photoIds.includes(id))])
+                      setPhotoIds((current) => [...current, ...report.photoIds.filter((id) => !current.includes(id))])
                     }}
                   >
                     ＋ {crewLabel(report)}完工{report.photoIds.length > 0 && `・${report.photoIds.length} 張照片`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {concealedCrews.length > 0 && (
+            <div className="stack">
+              <span className="hint">封起來前拍的照片（帶入後，業主進度連結看得到）</span>
+              <div className="chip-row">
+                {concealedCrews.map((crew) => (
+                  <button key={crew.id} type="button" className="chip-link" onClick={() => bringConcealedPhotos(crew)}>
+                    ＋ {crewLabel(crew)}隱蔽工程・{concealedPhotoIds(crew).length} 張照片
                   </button>
                 ))}
               </div>

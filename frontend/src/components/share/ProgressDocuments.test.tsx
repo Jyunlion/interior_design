@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
+import { renderInRouter as render } from '../../test/router.tsx'
 import ProgressView from './ProgressView.tsx'
 
 const quote: Quote = {
@@ -159,7 +160,7 @@ describe('client documents on the progress link', () => {
   it('says so when the opened document is no longer shared', () => {
     window.history.replaceState(null, '', '/s/prog#doc-change-99')
     render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)
-    expect(screen.getByText('找不到這份文件，可能已被設計師撤回。')).toBeInTheDocument()
+    expect(screen.getByText('找不到這份文件，可能已被設計師收回。')).toBeInTheDocument()
   })
 })
 

@@ -71,7 +71,7 @@ describe('CrewClaims', () => {
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
     const meta = screen.getByText('1 筆被退回，請看原因・1 筆待核對・已記帳 1 筆・已付款 1 筆')
     expect(meta).toHaveClass('share-fold__meta--danger')
-    expect(screen.getByRole('group')).toHaveAttribute('open')
+    expect(screen.getByRole('group')).not.toHaveAttribute('open')
     expect(screen.getByText('NT$ 36,000')).toBeInTheDocument()
     expect(screen.getByText('待核對')).toBeInTheDocument()
     expect(screen.getByText('退回')).toBeInTheDocument()
@@ -108,12 +108,12 @@ describe('CrewClaims', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '12.5' } })
-    fireEvent.change(screen.getByLabelText('明細'), { target: { value: '配管' } })
+    fireEvent.change(screen.getByLabelText('明細（選填）'), { target: { value: '配管' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
     expect(await screen.findByText('請輸入要請的金額（整數元）')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '36,000' } })
-    fireEvent.change(screen.getByLabelText('明細'), { target: { value: ' 全室配管第一期 ' } })
+    fireEvent.change(screen.getByLabelText('明細（選填）'), { target: { value: ' 全室配管第一期 ' } })
     expect(screen.queryByLabelText('您的姓名')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
 
@@ -142,7 +142,7 @@ describe('CrewClaims', () => {
     fireEvent.click(screen.getByRole('button', { name: '修改後重送' }))
     const form = screen.getByRole('form', { name: '修改後重送請款' })
     expect(within(form).getByLabelText('這次要請多少（NT$）')).toHaveValue('36000')
-    expect(within(form).getByLabelText('明細')).toHaveValue('全室配管第一期')
+    expect(within(form).getByLabelText('明細（必填）')).toHaveValue('全室配管第一期')
     expect(within(form).getByAltText('請款單據')).toBeInTheDocument()
     expect(within(form).getByText('金額改了的話，記得換成新的單據照片')).toBeInTheDocument()
     fireEvent.change(within(form).getByLabelText('這次要請多少（NT$）'), { target: { value: '33000' } })
@@ -155,6 +155,54 @@ describe('CrewClaims', () => {
     expect(screen.queryByRole('button', { name: '修改後重送' })).not.toBeInTheDocument()
     expect(screen.getByText('已重送')).toBeInTheDocument()
     expect(screen.getByText(/修改後重送$/)).toBeInTheDocument()
+  })
+
+  it('withdraws a waiting claim after asking', async () => {
+    const urls: string[] = []
+    const updated: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...crew, claims: [{ ...claim, status: 'withdrawn' }] } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        urls.push(String(input))
+        return json(updated)
+      }),
+    )
+    const onUpdated = vi.fn()
+    const { rerender } = renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims: [claim] }} onUpdated={onUpdated} />)
+    fireEvent.click(screen.getByRole('button', { name: '撤回請款 NT$ 36,000' }))
+    expect(urls).toEqual([])
+    const ask = screen.getByRole('group', { name: '撤回這筆請款' })
+    expect(ask).toHaveTextContent('撤回後設計師就不會處理這筆 NT$ 36,000。')
+    fireEvent.click(within(ask).getByRole('button', { name: '確定撤回' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    expect(urls).toEqual(['/api/share/abc/crew-claims/1/withdraw'])
+    rerender(<CrewClaims token="abc" crew={updated.crew!} onUpdated={onUpdated} />)
+    expect(screen.getByText('已撤回')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '修改後重送' })).toBeInTheDocument()
+  })
+
+  it('corrects a waiting claim without counting it twice', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return json({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }, 201)
+      }),
+    )
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 158000, claimed: 160000 }, claims: [{ ...claim, amount: 160000 }] }} onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '修改請款 NT$ 160,000' }))
+    const form = screen.getByRole('form', { name: '修改請款' })
+    expect(within(form).getByText('議定 NT$ 158,000、已請 NT$ 0、還可請 NT$ 158,000')).toBeInTheDocument()
+    fireEvent.change(within(form).getByLabelText('這次要請多少（NT$）'), { target: { value: '158000' } })
+    expect(within(form).queryByText(/比還可請的/)).toBeNull()
+    fireEvent.click(within(form).getByRole('button', { name: '送出修改' }))
+    await vi.waitFor(() => expect(bodies).toEqual([{ name: '阿明', amount: 158000, description: '全室配管第一期', photoIds: [], resubmittedFrom: 1 }]))
+  })
+
+  it('offers no change once the designer handled the claim', () => {
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims: [{ ...claim, status: 'recorded' }] }} onUpdated={() => {}} />)
+    expect(screen.queryByRole('button', { name: /撤回請款|修改/ })).toBeNull()
   })
 
   it('keeps the fold closed and the header calm when nothing was returned', () => {
@@ -189,6 +237,37 @@ describe('CrewClaims', () => {
     expect(screen.queryByRole('link', { name: /對帳單/ })).toBeNull()
     rerender(<CrewClaims token="abc" crew={{ ...crew, statementLink: 'stmt' }} onUpdated={() => {}} />)
     expect(screen.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', '/s/stmt')
+  })
+})
+
+describe('CrewClaims description', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const agreements: [string, Partial<ShareCrew>, string][] = [
+    ['agreed pay', { pay: { agreed: 36000, claimed: 0 } }, '水電議定工錢'],
+    ['a day rate', { labor: { dayRate: 3000, claimed: 0, days: [{ workOn: '2026-12-14', workers: 2, note: '' }] } }, '水電點工工錢'],
+  ]
+  it.each(agreements)('is optional with %s and falls back to a default', async (_name, terms, description) => {
+    const bodies: { description: string }[] = []
+    const updated: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return json(updated, 201)
+    }))
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, ...terms }} onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    expect(screen.getByText(`沒寫就記成「${description}」。`)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    await vi.waitFor(() => expect(bodies.map((body) => body.description)).toEqual([description]))
+  })
+
+  it('stays required and says so without agreed pay', () => {
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims: [claim] }} onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '5000' } })
+    expect(screen.getByLabelText('明細（必填）')).toBeRequired()
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    expect(screen.getByText('請寫這次請款的明細')).toBeInTheDocument()
   })
 })
 
@@ -239,7 +318,7 @@ describe('CrewClaims agreed pay', () => {
       const amount = screen.getByLabelText('這次要請多少（NT$）')
       expect(amount).toHaveValue('45000')
       fireEvent.change(amount, { target: { value: '40000' } })
-      fireEvent.change(screen.getByLabelText('明細'), { target: { value: '完工尾款' } })
+      fireEvent.change(screen.getByLabelText('明細（選填）'), { target: { value: '完工尾款' } })
       fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
 
       await vi.waitFor(() => expect(onDismiss).toHaveBeenCalled())

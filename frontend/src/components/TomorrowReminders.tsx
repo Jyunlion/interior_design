@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { AppointmentReminder, CrewAssignment, CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
+import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import {
   appointmentReminderKey,
@@ -12,11 +12,13 @@ import {
   saveReminded,
 } from '../lib/dayReminders.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays } from '../lib/schedule.ts'
+import { addDays, schedulePath } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import AgendaLink from './AgendaLink.tsx'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 import ErrorText from './ErrorText.tsx'
+import HomeFold from './HomeFold.tsx'
 
 type RowProps = {
   to: string
@@ -56,7 +58,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, who,
             href={lineShareUrl(message)}
             target="_blank"
             rel="noreferrer"
-            aria-label={`用 LINE 提醒${who}`}
+            aria-label={`${reminded ? '再傳' : '用'} LINE 提醒${who}`}
             onClick={onReminded}
           >
             {reminded ? '再傳' : '提醒'}
@@ -94,7 +96,7 @@ function TomorrowReminders() {
       .catch(() => setData(null))
   }, [tomorrow])
 
-  if (!data || data.crews.length + data.appointments.length + data.crewRequests.length === 0) {
+  if (!data || data.crews.length + data.appointments.length === 0) {
     return null
   }
 
@@ -126,7 +128,7 @@ function TomorrowReminders() {
     return (
       <ReminderRow
         key={key}
-        to={`/cases/${crew.caseId}?tab=schedule`}
+        to={schedulePath(crew.caseId, crew.id)}
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
@@ -156,10 +158,11 @@ function TomorrowReminders() {
         to={`/cases/${appointment.caseId}?tab=schedule`}
         title={`業主到場：${appointment.title}`}
         detail={[appointment.caseName, appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
-        status={<AppointmentReplyBadge reply={appointment.reply} />}
+        status={<AppointmentReplyBadge appointment={appointment} />}
+        below={<AgendaLink caseId={appointment.caseId} name={appointment.caseName} />}
         reminded={reminded.includes(key)}
         who={`業主${appointment.title}`}
-        message={token ? appointmentReminderMessage(appointment, token) : null}
+        message={token || appointment.agreed ? appointmentReminderMessage(appointment, token) : null}
         busy={busy === key}
         phone={appointment.clientPhone}
         onCreateLink={() =>
@@ -173,38 +176,18 @@ function TomorrowReminders() {
     )
   }
 
-  function crewRequestRow(request: CrewRequestReminder) {
-    return (
-      <li key={`crew-request-${request.id}`} className="crew-row">
-        <Link className="group__link" to={`/cases/${request.caseId}`}>
-          <span className="group__main">
-            <span className="group__title">叫料：{[request.item, request.quantity].filter(Boolean).join(' ')}</span>
-            <span className="muted">{[request.caseName, request.trade, request.crewName || request.requester].filter(Boolean).join('・')}・明天要</span>
-          </span>
-          <span className="chevron" aria-hidden="true">
-            ›
-          </span>
-        </Link>
-      </li>
-    )
-  }
-
   const keys = [...data.appointments.map(appointmentReminderKey), ...data.crews.map(crewReminderKey)]
+  const who = [...data.appointments.map(({ caseName, startsAt }) => [startsAt, `${caseName} 業主`].filter(Boolean).join(' ')), ...data.crews.map(({ trade, crewName }) => crewName || trade)]
   const left = keys.filter((key) => !reminded.includes(key)).length
 
   return (
-    <section className="stack" aria-label="明天要提醒的人與要備的料">
-      <h2 className="section-title">
-        明天{' '}
-        {keys.length > 0 && <span className="muted">{left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`}</span>}
-      </h2>
+    <HomeFold label="明天要提醒的人" title="明天" meta={left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`} line={who.join('、')}>
       <ErrorText message={error} />
       <ul className="group">
         {data.appointments.map(appointmentRow)}
         {data.crews.map(crewRow)}
-        {data.crewRequests.map(crewRequestRow)}
       </ul>
-    </section>
+    </HomeFold>
   )
 }
 

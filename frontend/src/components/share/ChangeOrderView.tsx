@@ -3,19 +3,24 @@ import { flushSync } from 'react-dom'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView, WorkCalendar } from '../../api/types.ts'
 import { addWorkingDays } from '../../lib/workCalendar.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
-import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { formatDate, formatDateTime, wholeAmounts } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import DocumentLink from './DocumentLink.tsx'
+import NextStep from './NextStep.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
+import { itemTexts } from '../../lib/plainTerms.ts'
+import PlainTerms from './PlainTerms.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
@@ -89,9 +94,9 @@ function ReplyElsewhere({ order }: { order: ChangeOrder }) {
     <div className="notice notice--action stack no-print">
       <p>這份變更單還在等您回覆。請用設計師在 LINE 傳給您的「變更單簽認連結」同意或不同意。</p>
       {order.shareToken && (
-        <a className="button button--primary button--small" href={`/s/${order.shareToken}`}>
+        <DocumentLink className="button button--primary button--small" token={order.shareToken}>
           前往回覆
-        </a>
+        </DocumentLink>
       )}
     </div>
   )
@@ -108,6 +113,7 @@ function DecisionSent({ order, finishOn }: { order: ChangeOrder; finishOn?: stri
 }
 
 function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
+  const confirm = useShareConfirm(token)
   const [mode, setMode] = useState<'approve' | 'reject'>('approve')
   const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
@@ -115,7 +121,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
   const rejectForm = useRef<HTMLFormElement>(null)
   const top = useRef<HTMLElement>(null)
   const [submitted, setSubmitted] = useState(false)
-  const billingText = changeOrderBillingText(order.total, order.status, order.billing)
+  const billingText = wholeAmounts(changeOrderBillingText(order.total, order.status, order.billing))
 
   function handleDecided(view: ShareView) {
     setSubmitted(true)
@@ -146,16 +152,18 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
   return (
     <section ref={top} className="stack">
       {submitted && order.status !== 'sent' && <DecisionSent order={order} finishOn={finishOn} />}
+      {order.status !== 'sent' && !readOnly && <NextStep />}
       <h2>
         #{order.number} {order.title}
       </h2>
       <p className="row">
         <span className="muted">開立日期 {formatDate(order.sentAt ?? order.createdAt)}</span>
-        <StatusBadge status={order.status} />
+        <ClientStatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
-      {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
+      {order.items.length > 0 && <p className="change-summary">{wholeAmounts(changeOrderSummary(order.items, order.total))}</p>}
       <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
+      <PlainTerms texts={order.items.flatMap(itemTexts)} />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       {billingText && <p className="notice">{billingText}</p>}
       <ScheduleImpact order={order} finishOn={finishOn} calendar={calendar} />
@@ -172,7 +180,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
                 requireSignature
                 initialName={name}
                 onNameChange={setName}
-                onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
+                onConfirm={confirm}
                 onUpdated={handleDecided}
               />
               <button type="button" className="button button--danger-text no-print" onClick={startReject}>
@@ -183,11 +191,11 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
             <form ref={rejectForm} className="stack card no-print" onSubmit={handleReject} aria-label="不同意這份變更">
               <label className="field">
                 <span>您的姓名</span>
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
               </label>
               <label className="field">
                 <span>不同意的原因</span>
-                <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <textarea className="input" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <ErrorText message={error} />
               <button type="submit" className="button button--danger">

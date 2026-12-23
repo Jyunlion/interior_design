@@ -9,6 +9,10 @@ function dayRange(item: ProgressStageItem): string {
   return item.startsOn === item.endsOn ? monthDay(item.startsOn) : `${monthDay(item.startsOn)}–${monthDay(item.endsOn)}`
 }
 
+function checkingTrades(stage: ProgressStage): string {
+  return (stage.checking ?? []).join('、')
+}
+
 function currentLine(current: ProgressStageItem[]): string {
   if (current.length === 0) {
     return '目前：今天沒有工班進場'
@@ -28,6 +32,8 @@ export function stageHeadline(stage: ProgressStage): string {
   switch (stage.phase) {
     case 'accepted':
       return '已驗收'
+    case 'unscheduled':
+      return '目前排定的工程做完了，後續工程安排好會更新在這裡'
     case 'finished':
       return '已完工，等待驗收'
     case 'not_started':
@@ -45,11 +51,24 @@ export function stageNextLine(stage: ProgressStage): string {
 }
 
 export function stagePercentLine(stage: ProgressStage): string {
-  return stage.phase === 'working' ? `約完成 ${stage.percent}%` : ''
+  return stage.phase === 'working' && stage.percent ? `約完成 ${stage.percent}%` : ''
+}
+
+export function stageCheckingLine(stage: ProgressStage): string {
+  const trades = checkingTrades(stage)
+  return stage.phase === 'working' && trades ? `${trades}已回報完工，設計師確認後才算完成` : ''
 }
 
 function shortCurrent(current: ProgressStageItem[]): string {
   return current.length === 0 ? '目前：今天沒有工班進場' : `目前：${current.map((item) => item.trade).join('、')}進行中`
+}
+
+export function unscheduledLine(trades: string[]): string {
+  return `目前排的工班都做完了，還有 ${trades.length} 個工種沒排`
+}
+
+export function designerStageLine(stage: ProgressStage, unscheduledTrades: string[] = []): string {
+  return stage.phase === 'unscheduled' ? unscheduledLine(unscheduledTrades) : stageSummaryLine(stage)
 }
 
 export function stageSummaryLine(stage: ProgressStage): string {
@@ -60,6 +79,11 @@ export function stageSummaryLine(stage: ProgressStage): string {
   if (stage.next.length > 0) {
     parts.push(`下一步：${stage.next.map((item) => item.trade).join('、')} ${monthDay(stage.next[0].startsOn)}`)
   }
-  parts.push(`約 ${stage.percent}%`)
+  if (checkingTrades(stage)) {
+    parts.push(`${checkingTrades(stage)}已回報完工、待確認`)
+  }
+  if (stage.percent) {
+    parts.push(`約 ${stage.percent}%`)
+  }
   return parts.join('・')
 }

@@ -8,19 +8,19 @@
 業主想一眼看到「現在在哪個階段、下一步是什麼、大概完成幾成」，不用自己讀日誌或看橫條圖。
 
 ## 範圍
-- 包含：進度連結最上方一張階段卡，例如「目前：水電進行中（12/16–12/18）／下一步：泥作 12/19 進場／約完成 35%」＋細長進度條；開工前「尚未開工，預計 M/D 開工」；全部工項回報完工後「已完工，等待驗收」；驗收簽認後「已驗收」。
+- 包含：進度連結最上方一張階段卡，例如「目前：水電進行中（12/16–12/18）／下一步：泥作 12/19 進場／約完成 35%」＋細長進度條；開工前「尚未開工，預計 M/D 開工」；全部工種確認完工後「已完工，等待驗收」（怎樣算全部見 [crew-done-truth](2026-12-23-crew-done-truth.md)）；驗收簽認後「已驗收」。
 - 不包含：設計師手動指定階段或百分比、依金額或報價項目算進度。
 
 ## 假設（重大決策）
 - 「今天」用台北日期；「進行中」＝今天落在排程期間內、且還沒回報完工的工項；已提早回報完工的不算進行中。
 - 「下一步」＝開始日在今天之後、尚未完工的工項中最早的那天，同一天開始的工種一起列。
-- 完成比例＝已回報完工工項的排定天數 ÷ 全部排定天數（起訖含頭尾，無條件捨去）；只看師傅（或設計師代為）回報完工，過了預定日但沒回報的不算完成。
+- 完成比例＝設計師已確認完工工項的排定天數 ÷ 全部排定天數（起訖含頭尾，無條件捨去），簽約前不顯示；原本算師傅回報完工，#478 改（[shorter-progress-link](2026-12-22-shorter-progress-link.md)）。
 - 有排程但最早的工項還沒開始且都沒完工 → 尚未開工（日期取最早工項）；沒有排程時用案件開工日，開工日已過或沒填就不顯示卡片。
 - 卡片只放工種與日期，不放師傅姓名、電話、備註或工錢。
 
 ## 技術設計
-- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|finished|accepted, startsOn?, current[], next[], percent }`。
-- 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 最上方。
+- 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|unscheduled|finished|accepted, startsOn?, current[], next[], percent }`。
+- 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 的「待您處理」之後；開工前有設計時程時排在「設計進度」之後（[design-schedule](2026-12-22-design-schedule.md)）。
 
 ## 後續（需求 #375，使用者測試第 16 輪）
 - 問題：案件預計開工 12/15、第一個工班排 12/23 時，業主連結頁首寫「預計工期 12/15～3/15」，階段卡卻寫「尚未開工，預計 12/23 開工」；驗收後案件頁又回到「預計 2026/12/15 開工，…完工」。

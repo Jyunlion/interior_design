@@ -70,10 +70,10 @@ func TestProgressListsClientTodos(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", c.ID), map[string]any{"name": "設計費", "amount": 60000}, http.StatusCreated, &fee)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)
 
-	var tile store.Selection
+	var tile, paint store.Selection
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", c.ID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, &tile)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", c.ID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "亮面白"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", c.ID), store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", c.ID), store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白"}, http.StatusCreated, &paint)
 
 	var note store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", c.ID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, &note)
@@ -122,10 +122,10 @@ func TestProgressListsClientTodos(t *testing.T) {
 	client.do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
-	client.do(http.MethodPost, "/api/share/"+selectionsLink.Token+"/confirm", map[string]any{"name": "業主", "choices": []int64{tile.ID}}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+selectionsLink.Token+"/confirm", map[string]any{"name": "業主", "choices": []int64{tile.ID, paint.ID}, "seen": tc.seenSelections(selectionsLink.Token)}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+note.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	signature, _ := signaturePNG(t)
-	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", confirmRequest{Name: "業主", Signature: signature, Seen: []string{tc.shownPage(acceptance.Token)}}, http.StatusOK, nil)
 	if todos := tc.progressTodos(progress.Token); len(todos) != 1 || todos[0].Kind != todoFeedback || todos[0].Overdue {
 		t.Fatalf("after acceptance only the feedback request remains: %+v", todos)
 	}

@@ -126,28 +126,30 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 		To:    end.AddDate(0, 0, -1).Format(time.DateOnly),
 		AsOf:  asOf.In(domain.Taipei).Format(time.DateOnly),
 	}
-	if report.Studio, err = s.GetStudio(ctx); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Collections, err = s.reportCollections(ctx, start, end); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Expenses, err = s.reportPaidExpenses(ctx, start, end); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.UnpaidExpenses, err = s.reportUnpaidExpenses(ctx, start, end, report.AsOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Receivables, err = s.receivablesAsOf(ctx, asOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.Retention, err = s.retentionDueAsOf(ctx, asOf); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly)); err != nil {
-		return MonthlyReport{}, err
-	}
-	if report.AcceptedCases, err = s.reportAcceptedCases(ctx, start, end); err != nil {
+	err = s.Together(ctx,
+		readInto(&report.Collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
+		readInto(&report.AcceptedCases, func(ctx context.Context) ([]ReportAcceptedCase, error) {
+			return s.reportAcceptedCases(ctx, start, end)
+		}),
+		readInto(&report.Studio, s.GetStudio),
+		readInto(&report.Expenses, func(ctx context.Context) ([]ReportExpense, error) { return s.reportPaidExpenses(ctx, start, end) }),
+		readInto(&report.UnpaidExpenses, func(ctx context.Context) ([]ReportExpense, error) {
+			return s.reportUnpaidExpenses(ctx, start, end, report.AsOf)
+		}),
+		func(ctx context.Context) (err error) {
+			report.Receivables, err = s.receivablesAsOf(ctx, asOf)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			report.Retention, err = s.retentionDueAsOf(ctx, asOf)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly))
+			return err
+		},
+	)
+	if err != nil {
 		return MonthlyReport{}, err
 	}
 	report.summarize()
@@ -236,7 +238,7 @@ func (r *MonthlyReport) summarize() {
 
 func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
+		`SELECT m.id, c.id, c.name, c.client_name, `+installmentLabel+`, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
@@ -312,8 +314,8 @@ func (s *Store) queryReportExpenses(ctx context.Context, filter string, args ...
 func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivable, error) {
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount,
-		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.kind
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount,
+		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.due_on, m.kind
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.requested_at <= ?
 		   AND (m.paid_at IS NULL OR m.paid_at > ?)
@@ -326,7 +328,8 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 	for rows.Next() {
 		var r Receivable
 		var requestedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind); err != nil {
+		var agreedDueOn string
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind); err != nil {
 			return nil, fmt.Errorf("scan receivable as of: %w", err)
 		}
 		requested := parseTime(requestedAt)
@@ -336,7 +339,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 		r.Amount -= r.PaidAmount
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(asOf.Sub(*requested).Hours() / 24)
-		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, asOf)
+		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, agreedDueOn, asOf)
 		result = append(result, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -348,7 +351,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 func (s *Store) retentionDueAsOf(ctx context.Context, asOf time.Time) ([]RetentionReceivable, error) {
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
+		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
 		   AND (m.requested_at IS NULL OR m.requested_at > ?) AND (m.paid_at IS NULL OR m.paid_at > ?)

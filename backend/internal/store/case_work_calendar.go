@@ -134,7 +134,3 @@ type crewCalendarScan struct {
 func (w crewCalendarScan) workCalendar() domain.WorkCalendar {
 	return domain.NewWorkCalendar(decodeOffWeekdays(w.offWeekdays), w.workOnHolidays, decodeDates(w.extraOff)).WithOffDates(decodeStopNoticeOffDays(w.noticeOff))
 }
-
-func (w crewCalendarScan) offDays(start, end string, sundayWork bool) []domain.OffDay {
-	return w.workCalendar().CrewOffDaysBetween(start, end, sundayWork)
-}

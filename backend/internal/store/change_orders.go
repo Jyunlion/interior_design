@@ -54,6 +54,7 @@ type ChangeOrder struct {
 	ReplyBy      string            `json:"replyBy"`
 
 	Billing *ChangeOrderBilling `json:"billing,omitempty"`
+	Parked  bool                `json:"parked,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
@@ -79,14 +80,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -124,49 +125,43 @@ func (s *Store) GetChangeOrder(ctx context.Context, id int64) (ChangeOrder, erro
 }
 
 func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrder, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	orders, err := s.listChangeOrders(ctx, oneCase(caseID))
-	return orders.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listChangeOrders)
 }
 
 func (s *Store) listChangeOrders(ctx context.Context, scope caseScope) (byCase[ChangeOrder], error) {
-	items, err := loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", scope)
-	if err != nil {
-		return nil, err
-	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, scope)
-	if err != nil {
-		return nil, err
-	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareChangeOrder, scope)
-	if err != nil {
-		return nil, err
-	}
+	var items map[int64][]domain.LineItem
+	var photos map[int64][]int64
+	var tokens map[int64]string
+	orders := []ChangeOrder{}
 	where, args := scope.filter("case_id")
-	rows, err := s.db.QueryContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE `+where+` ORDER BY number DESC`, args...)
+	err := s.togetherUnlessBesideOthers(ctx,
+		readInto(&items, func(ctx context.Context) (map[int64][]domain.LineItem, error) {
+			return loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", scope)
+		}),
+		readInto(&photos, func(ctx context.Context) (map[int64][]int64, error) {
+			return photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, scope)
+		}),
+		readInto(&tokens, func(ctx context.Context) (map[int64]string, error) {
+			return activeShareTokensForCase(ctx, s.db, ShareChangeOrder, scope)
+		}),
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "change orders", `SELECT `+changeOrderColumns+` FROM change_orders WHERE `+where+` ORDER BY number DESC`, args, func(row rowScanner) error {
+				order, err := scanChangeOrder(row)
+				orders = append(orders, order)
+				return err
+			})
+		})
 	if err != nil {
-		return nil, fmt.Errorf("list change orders: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	orders := byCase[ChangeOrder]{}
-	for rows.Next() {
-		order, err := scanChangeOrder(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan change order: %w", err)
+	for i := range orders {
+		orders[i].Items = viewItems(items[orders[i].ID])
+		orders[i].PhotoIDs = nonNilIDs(photos[orders[i].ID])
+		if orders[i].Status != ChangeOrderDraft {
+			orders[i].ShareToken = tokens[orders[i].ID]
 		}
-		order.Items = viewItems(items[order.ID])
-		order.PhotoIDs = nonNilIDs(photos[order.ID])
-		if order.Status != ChangeOrderDraft {
-			order.ShareToken = tokens[order.ID]
-		}
-		orders.add(order.CaseID, order)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate change orders: %w", err)
-	}
-	return orders, nil
+	return groupByCase(orders, func(order ChangeOrder) int64 { return order.CaseID }), nil
 }
 
 func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input ChangeOrderInput) (ChangeOrder, error) {
@@ -179,8 +174,15 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
+		selections, err := lockSelections(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
 		now := s.timestamp()
 		if id, err = insertChangeOrder(ctx, tx, caseID, input, now); err != nil {
+			return err
+		}
+		if err := billSelectionLines(ctx, tx, id, selections, input.Items); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -191,11 +193,21 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 	return s.loadChangeOrder(ctx, id)
 }
 
-func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOrderInput, now string) (int64, error) {
-	var number, id int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
+func nextChangeOrderNumber(ctx context.Context, q scopeQueryer, caseID int64) (int64, error) {
+	var number int64
+	err := q.QueryRowContext(ctx,
+		`SELECT GREATEST(last_shown_change_order_number, (SELECT COALESCE(MAX(number), 0) FROM change_orders WHERE case_id = cases.id)) + 1
+		 FROM cases WHERE id = ?`, caseID).Scan(&number)
+	if err != nil {
 		return 0, fmt.Errorf("next change order number: %w", err)
+	}
+	return number, nil
+}
+
+func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOrderInput, now string) (int64, error) {
+	number, err := nextChangeOrderNumber(ctx, tx, caseID)
+	if err != nil {
+		return 0, err
 	}
 	taxRate, err := changeOrderTaxRate(ctx, tx, caseID)
 	if err != nil {
@@ -203,6 +215,7 @@ func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOr
 	}
 	subtotal := domain.Total(input.Items)
 	tax := domain.Tax(subtotal, taxRate)
+	var id int64
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days, tax_rate, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		caseID, number, input.Title, input.Reason, ChangeOrderDraft, subtotal+tax, now, input.ExtraDays, input.ReplyDays, taxRate, tax).Scan(&id)
@@ -218,12 +231,19 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		return ChangeOrder{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
+		selections, err := lockSelectionsOfOrder(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if status != ChangeOrderDraft {
 			return fmt.Errorf("%w: only a draft change order can be edited", ErrWrongState)
+		}
+		if err := billSelectionLines(ctx, tx, id, selections, input.Items); err != nil {
+			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, extra_days = ?, reply_days = ? WHERE id = ?`,
 			input.Title, input.Reason, input.ExtraDays, input.ReplyDays, id)
@@ -236,6 +256,9 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
 			return err
 		}
+		if err := unparkChangeOrder(ctx, tx, id, s.timestamp()); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
@@ -244,9 +267,107 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 	return s.loadChangeOrder(ctx, id)
 }
 
-func changeOrderTaxRate(ctx context.Context, tx *Tx, caseID int64) (int, error) {
+func (s *Store) DeleteChangeOrder(ctx context.Context, id int64) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		selections, err := lockSelectionsOfOrder(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderDraft {
+			return fmt.Errorf("%w: only a draft change order can be deleted", ErrWrongState)
+		}
+		if err := deleteDraftChangeOrder(ctx, tx, caseID, id, selections); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+}
+
+func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selections []Selection) error {
+	if err := billSelectionLines(ctx, tx, id, selections, nil); err != nil {
+		return err
+	}
+	if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
+		return err
+	}
+	if err := writeChangeOrderDetails(ctx, tx, caseID, id, ChangeOrderInput{}); err != nil {
+		return err
+	}
+	for _, step := range []deleteStep{
+		{`UPDATE crew_issues SET change_order_id = NULL WHERE change_order_id = ?`, []any{id}},
+		{`UPDATE client_requests SET status = ?, change_order_id = NULL, resolved_at = NULL WHERE change_order_id = ?`, []any{ClientRequestReceived, id}},
+		{`UPDATE cases SET last_shown_change_order_number = GREATEST(last_shown_change_order_number, o.number)
+			  FROM change_orders o
+			  WHERE o.id = ? AND cases.id = o.case_id
+			    AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = o.id))`, []any{id, ShareChangeOrder}},
+		{`DELETE FROM change_orders WHERE id = ?`, []any{id}},
+	} {
+		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+			return fmt.Errorf("delete change order: %w", err)
+		}
+	}
+	return nil
+}
+
+func reopenIssuesOfUnsentOrder(ctx context.Context, tx *Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE crew_issues SET status = ?, handled_at = NULL WHERE change_order_id = ? AND status = ? AND reply = '' AND todo_id IS NULL`,
+		CrewIssueOpen, id, CrewIssueHandled); err != nil {
+		return fmt.Errorf("reopen crew issue of unsent change order: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) ParkChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderDraft {
+			return fmt.Errorf("%w: only a draft change order can be set aside", ErrWrongState)
+		}
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET parked_at = ? WHERE id = ?`, now, id); err != nil {
+			return fmt.Errorf("park change order: %w", err)
+		}
+		if err := reopenIssuesOfUnsentOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func unparkChangeOrder(ctx context.Context, tx *Tx, id int64, now string) error {
+	result, err := tx.ExecContext(ctx, `UPDATE change_orders SET parked_at = NULL WHERE id = ? AND parked_at IS NOT NULL`, id)
+	if err != nil {
+		return fmt.Errorf("unpark change order: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET status = ?, handled_at = ? WHERE change_order_id = ? AND status = ?`,
+		CrewIssueHandled, now, id, CrewIssueOpen); err != nil {
+		return fmt.Errorf("handle crew issue of resumed change order: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) ChangeOrderTaxRate(ctx context.Context, caseID int64) (int, error) {
+	return changeOrderTaxRate(ctx, s.db, caseID)
+}
+
+func changeOrderTaxRate(ctx context.Context, q scopeQueryer, caseID int64) (int, error) {
 	var taxRate int
-	err := tx.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`SELECT tax_rate FROM quotes WHERE case_id = ? ORDER BY status = ? DESC, version DESC LIMIT 1`,
 		caseID, QuoteConfirmed).Scan(&taxRate)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -316,6 +437,9 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id); err != nil {
 			return fmt.Errorf("mark change order sent: %w", err)
 		}
+		if err := unparkChangeOrder(ctx, tx, id, now); err != nil {
+			return err
+		}
 		if _, err := ensureShareLink(ctx, tx, caseID, ShareChangeOrder, id, now); err != nil {
 			return err
 		}
@@ -352,18 +476,22 @@ func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder,
 }
 
 func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, rejectReason string, by Requester) (ChangeOrder, error) {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return ChangeOrder{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return ChangeOrder{}, err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return ChangeOrder{}, err
+	}
+	rejectReason = strings.TrimSpace(rejectReason)
+	if tooLong(rejectReason, maxRejectReasonRunes) {
+		return ChangeOrder{}, fmt.Errorf("%w: reject reason is too long", ErrInvalid)
 	}
 	next := ChangeOrderApproved
 	if !approve {
 		next = ChangeOrderRejected
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -371,11 +499,16 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 		if status != ChangeOrderSent {
 			return fmt.Errorf("%w: change order is not awaiting a decision", ErrWrongState)
 		}
+		if approve {
+			if err := ensureLinkSeen(ctx, tx, ShareChangeOrder, id, by.Seen); err != nil {
+				return err
+			}
+		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?
 			 WHERE id = ?`,
-			next, now, name, by.IP, by.UserAgent, strings.TrimSpace(rejectReason), id)
+			next, now, name, by.IP, by.UserAgent, rejectReason, id)
 		if err != nil {
 			return fmt.Errorf("decide change order: %w", err)
 		}
@@ -401,7 +534,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 func changeOrderState(ctx context.Context, tx *Tx, id int64) (int64, ChangeOrderStatus, error) {
 	var caseID int64
 	var status ChangeOrderStatus
-	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM change_orders WHERE id = ?`, id).Scan(&caseID, &status)
+	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM change_orders WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &status)
 	if err != nil {
 		return 0, "", notFoundIfNoRows(err)
 	}

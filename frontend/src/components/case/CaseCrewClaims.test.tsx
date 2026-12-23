@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewClaim } from '../../api/types.ts'
+import { MemoryRouter } from 'react-router'
 import { todayInTaipei } from '../../lib/format.ts'
 import CaseCrewClaims from './CaseCrewClaims.tsx'
 
@@ -143,5 +144,84 @@ describe('CaseCrewClaims', () => {
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     expect(changed).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: '完成' })).toBeInTheDocument()
+  })
+
+  function showOne(claim: CrewClaim, record: () => Promise<Response> = () => json({ ...claim, status: 'recorded', expenseId: 12, expenseAmount: 158000 })) {
+    const bodies: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/record')) {
+          bodies.push(String(init?.body))
+          return record()
+        }
+        return json(url.endsWith('/link') ? { token: 'crewtoken' } : [claim])
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <CaseCrewClaims caseId={7} />
+      </MemoryRouter>,
+    )
+    return bodies
+  }
+
+  const tooMuch: CrewClaim = { ...pending, amount: 160000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 160000, paid: 0, elsewhere: 0 } }
+
+  it('shows the agreed amount and the excess, and asks which amount to record', async () => {
+    const bodies = showOne(tooMuch)
+    const check = await screen.findByRole('group', { name: '和議定工錢核對' })
+    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 0還剩NT$ 158,000')
+    expect(check).toHaveTextContent('這筆超過 NT$ 2,000')
+
+    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+    expect(screen.getByLabelText('金額（NT$）')).toHaveValue('')
+    fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
+    expect(await screen.findByText('這筆超過議定的工錢，請先選要記多少')).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: /照師傅請的記/ }))
+    expect(screen.getByText('會記成「水電」未付款支出，比議定多 NT$ 2,000。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /照議定的記/ }))
+    expect(screen.getByLabelText('金額（NT$）')).toHaveValue('158000')
+    expect(screen.getByText('會記成「水電」未付款支出。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+    expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    expect(JSON.parse(bodies[0]).amount).toBe(158000)
+    expect(screen.getByText('記成支出 NT$ 158,000')).toBeInTheDocument()
+  })
+
+  it('subtracts what was already charged and mentions pay recorded elsewhere', async () => {
+    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, paid: 90000, elsewhere: 5000 } })
+    const check = await screen.findByRole('group', { name: '和議定工錢核對' })
+    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 90,000還剩NT$ 48,000')
+    expect(check).toHaveTextContent('還剩的已扣掉先前還沒付的請款 NT$ 20,000。')
+    expect(check).toHaveTextContent('這筆超過 NT$ 12,000')
+    expect(check).toHaveTextContent('支出裡另外記過阿明的水電 NT$ 5,000，沒算在上面，請一起核對。')
+  })
+
+  it('says when no pay was agreed and still records', async () => {
+    const bodies = showOne({ ...pending, pay: { agreed: null, dayRate: null, workerDays: 0, charged: 36000, paid: 0, elsewhere: 0 } })
+    expect(await screen.findByText('還沒議定工錢，沒有金額可以核對。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '補上議定工錢' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-9')
+    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('tells the designer when the crew withdrew the claim meanwhile', async () => {
+    showOne(tooMuch, () => Promise.resolve(new Response(JSON.stringify({ error: 'wrong_state', message: '師傅剛撤回或修改了這筆請款，請看最新的請款' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    fireEvent.click(screen.getByRole('button', { name: /照師傅請的記/ }))
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+    expect(await screen.findByText('師傅剛撤回或修改了這筆請款，請看最新的請款')).toBeInTheDocument()
+  })
+
+  it('keeps withdrawn claims readable among the handled ones', async () => {
+    showOne({ ...pending, status: 'withdrawn', resolvedAt: '2026-12-13T03:00:00Z' })
+    expect(await screen.findByText('已撤回')).toBeInTheDocument()
+    expect(screen.getByText(/^師傅 .*撤回$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '記成支出' })).not.toBeInTheDocument()
   })
 })

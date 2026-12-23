@@ -13,9 +13,11 @@ type caseReadsKey struct{}
 
 type caseReads struct {
 	caseID      int64
-	mu          sync.Mutex
+	tokensMu    sync.Mutex
 	shareTokens map[ShareKind]map[int64]string
+	photosMu    sync.Mutex
 	photos      map[photoOwner]map[int64][]int64
+	itemsMu     sync.Mutex
 	items       map[ownerKind]map[int64][]domain.LineItem
 }
 
@@ -29,8 +31,8 @@ func caseReadsFor(ctx context.Context, scope caseScope) (*caseReads, bool) {
 }
 
 func (r *caseReads) shareTokensOf(ctx context.Context, q queryer, kind ShareKind) (map[int64]string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.tokensMu.Lock()
+	defer r.tokensMu.Unlock()
 	if r.shareTokens == nil {
 		tokens := map[ShareKind]map[int64]string{}
 		err := eachRow(ctx, q, "case share tokens",
@@ -62,7 +64,7 @@ func (r *caseReads) shareTokensOf(ctx context.Context, q queryer, kind ShareKind
 var casePhotoOwners = []photoOwner{
 	photoOwnerSiteLog, photoOwnerChangeOrder, photoOwnerPunchItem, photoOwnerSelection, photoOwnerExpense, photoOwnerRepair,
 	photoOwnerCrew, photoOwnerClientRequest, photoOwnerPunchFix, photoOwnerCrewRequest, photoOwnerCrewClaim, photoOwnerClientTodo,
-	photoOwnerCrewHandoff, photoOwnerCrewRework,
+	photoOwnerCrewHandoff, photoOwnerCrewRework, photoOwnerCrewIssue,
 }
 
 func casePhotoOwnersQuery() string {
@@ -74,8 +76,8 @@ func casePhotoOwnersQuery() string {
 }
 
 func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner) (map[int64][]int64, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.photosMu.Lock()
+	defer r.photosMu.Unlock()
 	if r.photos == nil {
 		photos := map[photoOwner]map[int64][]int64{}
 		for _, owner := range casePhotoOwners {
@@ -112,15 +114,15 @@ func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner)
 }
 
 func (r *caseReads) itemsOf(ctx context.Context, q queryer, kind ownerKind) (map[int64][]domain.LineItem, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.itemsMu.Lock()
+	defer r.itemsMu.Unlock()
 	if r.items == nil {
 		items := map[ownerKind]map[int64][]domain.LineItem{ownerQuote: {}, ownerChangeOrder: {}}
 		err := eachRow(ctx, q, "case line items",
-			`SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost
+			`SELECT owner_kind, owner_id, position, `+lineItemColumns+`
 			 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)
 			 UNION ALL
-			 SELECT owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost
+			 SELECT owner_kind, owner_id, position, `+lineItemColumns+`
 			 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)
 			 ORDER BY owner_kind, owner_id, position`, []any{ownerQuote, r.caseID, ownerChangeOrder, r.caseID},
 			func(row rowScanner) error {
@@ -128,7 +130,7 @@ func (r *caseReads) itemsOf(ctx context.Context, q queryer, kind ownerKind) (map
 				var ownerID int64
 				var position int
 				var item domain.LineItem
-				if err := row.Scan(&kind, &ownerID, &position, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost); err != nil {
+				if err := row.Scan(append([]any{&kind, &ownerID, &position}, lineItemTargets(&item)...)...); err != nil {
 					return err
 				}
 				items[kind][ownerID] = append(items[kind][ownerID], item)

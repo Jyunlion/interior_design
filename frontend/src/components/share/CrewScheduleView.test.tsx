@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
+import type { CrewFinishedVisit, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import CrewScheduleView from './CrewScheduleView.tsx'
 
 const lineHint = 'LINE 裡無法直接加入行事曆，請點右上角「⋯」選「以預設瀏覽器開啟」'
@@ -50,6 +50,37 @@ describe('CrewScheduleView', () => {
     expect(sent).toEqual([{ url: '/api/share/tok/visits/7/labor', body: { name: '阿明', workers: 3 } }])
   })
 
+  it('keeps finished visits that still need the crew on top, says why in one line and folds the rest', () => {
+    const finished: CrewFinishedVisit[] = [
+      { id: 1, trade: '木作', caseName: '林宅', doneOn: '2026-12-10', crewToken: 'redo', needs: [{ kind: 'rework' }, { kind: 'punch', count: 2 }, { kind: 'content', sections: ['standards', 'drawings'] }, { kind: 'returned', count: 1 }, { kind: 'claim' }] },
+      { id: 2, trade: '木作', caseName: '王宅', doneOn: '2026-12-09', crewToken: 'pay', needs: [{ kind: 'claim' }] },
+      { id: 3, trade: '木作', caseName: '張宅', doneOn: '2026-12-08', crewToken: 'calm' },
+    ]
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿木', visits: [{ ...visit, needs: [{ kind: 'content', sections: ['note'] }] }], finished }} onUpdated={() => {}} />)
+    const urgent = within(screen.getByRole('region', { name: '做完了，還有事要處理' }))
+    expect(urgent.getAllByRole('listitem')).toHaveLength(1)
+    expect(urgent.getByText('設計師請您補做；2 項缺失要改善；設計師改了施工要求、圖面；1 筆請款被退回')).toBeInTheDocument()
+    expect(urgent.getByRole('link', { name: '打開進場連結' })).toHaveAttribute('href', '/s/redo')
+    for (const [title, path] of [['還可以請款', '/s/pay'], ['最近完工', '/s/calm']]) {
+      const fold = screen.getByRole('region', { name: title })
+      expect(fold.querySelector('details')).not.toHaveAttribute('open')
+      expect(fold.querySelector('a')).toHaveAttribute('href', path)
+    }
+    expect(screen.getByText('設計師改了交代事項，請打開進場連結看')).toBeInTheDocument()
+  })
+
+  it('asks first about visits whose last day has passed', () => {
+    const past = { id: 5, trade: '泥作', caseName: '王宅', startsOn: '2026-12-01', endsOn: '2026-12-03', rescheduling: false, crewToken: 'late' }
+    const unreported = [past, { ...past, id: 6, caseName: '張宅', rescheduling: true, crewToken: 'asked' }]
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [], unreported, finished: [{ id: 1, trade: '木作', caseName: '林宅', doneOn: '2026-12-10', crewToken: 'redo', needs: [{ kind: 'rework' }] }] }} onUpdated={() => {}} />)
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('日期過了，做完了嗎？')
+    const section = within(screen.getByRole('region', { name: '日期過了，做完了嗎？' }))
+    expect(section.getByRole('link', { name: '回報完工，或說還要幾天' })).toHaveAttribute('href', '/s/late')
+    const asked = within(section.getByRole('listitem', { name: '張宅 泥作' }))
+    expect(asked.getByText('改期申請中')).toBeInTheDocument()
+    expect(asked.getByRole('link', { name: '打開進場連結' })).toHaveAttribute('href', '/s/asked')
+  })
+
   it('shows what was already reported today and what the designer set', () => {
     const { unmount } = render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, labor: { todayWorkers: 2, designerSet: false } }] }} onUpdated={() => {}} />)
     expect(screen.getByText(/今天已回報/)).toHaveTextContent('今天已回報 2 人')
@@ -73,6 +104,13 @@ describe('CrewScheduleView', () => {
     const plain = screen.getByRole('listitem', { name: '林宅 泥作' })
     expect(plain).not.toHaveTextContent('可施工時間')
     expect(plain).not.toHaveTextContent('不能施工')
+  })
+
+  it('names the earlier date and asks to confirm again only where the crew can', () => {
+    const moved = { ...visit, dateChange: { startsOn: '2026-12-01', endsOn: '2026-12-03' } }
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [moved, { ...moved, id: 8, caseName: '王宅', rescheduling: true }] }} onUpdated={() => {}} />)
+    expect(within(screen.getByRole('listitem', { name: '林宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3，請重新確認')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: '王宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3')).toBeInTheDocument()
   })
 
   it('keeps the confirm button on visits without a labor report', () => {

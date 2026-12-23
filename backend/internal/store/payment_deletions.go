@@ -46,6 +46,9 @@ func (s *Store) DeletePaymentRecord(ctx context.Context, paymentID int64, input 
 		if err := tx.QueryRowContext(ctx, `SELECT milestone_id FROM milestone_payments WHERE id = ?`, paymentID).Scan(&milestoneID); err != nil {
 			return notFoundIfNoRows(err)
 		}
+		if err := lockDesignFeesBeside(ctx, tx, milestoneID); err != nil {
+			return err
+		}
 		progress, err := lockPaymentProgress(ctx, tx, milestoneID)
 		if err != nil {
 			return err
@@ -72,6 +75,9 @@ func (s *Store) DeletePaymentRecord(ctx context.Context, paymentID int64, input 
 			return fmt.Errorf("delete payment: %w", err)
 		}
 		if err := recomputeMilestonePaid(ctx, tx, milestoneID, progress.amount, progress.paidAmount-payment.amount); err != nil {
+			return err
+		}
+		if err := trimToSignedAgreement(ctx, tx, milestoneID, progress.caseID, now, milestoneID); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, progress.caseID, now)

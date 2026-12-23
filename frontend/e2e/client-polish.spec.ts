@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { createIntakeLink, leadRow, logIn } from './designer.ts'
 import { failedApiCalls, openClient, seedSentQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('intake accepts 28坪 and 120萬 as typed and the designer gets them as numbers', async ({ page, browser }) => {
@@ -8,16 +8,7 @@ test('intake accepts 28坪 and 120萬 as typed and the designer gets them as num
   const designerFailures = failedApiCalls(page)
   await logIn(page)
 
-  const intakeLink = await test.step('designer creates an intake link', async () => {
-    await page.goto('/intakes')
-    const form = page.getByRole('form', { name: '產生需求調查連結' })
-    await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
-    await form.getByRole('button', { name: '產生需求調查連結' }).click()
-    const item = page.getByRole('listitem').filter({ hasText: label })
-    const href = await item.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')
-    expect(href).toMatch(/\/s\/[\w-]+$/)
-    return new URL(href ?? '', page.url()).pathname
-  })
+  const intakeLink = await test.step('designer creates an intake link', () => createIntakeLink(page, label))
 
   const { client: prospect, clientPage: prospectPage, clientFailures: prospectFailures } = await openClient(browser)
 
@@ -37,8 +28,7 @@ test('intake accepts 28坪 and 120萬 as typed and the designer gets them as num
 
   await test.step('designer gets the area and budget prefilled on the new case', async () => {
     await page.goto('/intakes')
-    const item = page.getByRole('listitem').filter({ hasText: label })
-    await item.getByRole('link', { name: '建立案件' }).click()
+    await leadRow(page, label).getByRole('link', { name: '建立案件' }).click()
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28')
     await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,200,000（120 萬）/)
   })
@@ -74,7 +64,7 @@ test('after confirming the quote the client sees 接下來 with the start date a
     const next = clientPage.getByRole('region', { name: '接下來' })
     await expect(next).toBeVisible()
     await expect(next).toContainText(`預計 ${year}/${month}/${day} 開工`)
-    await expect(next).toContainText('簽約 NT$ 18,000')
+    await expect(next).toContainText('工程款（簽約） NT$ 18,000')
     await expect(next).toContainText('設計師都會用 LINE 傳連結給您')
   })
 

@@ -1,24 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { api, ApiError, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
+import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
+import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
+import LineShareLink from '../components/LineShareLink.tsx'
+import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
+import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
+import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
+import { recoverChangeOrder } from '../lib/changeOrderRecovery.ts'
 import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
@@ -27,17 +35,33 @@ import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { selectionPath, selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
+import { messageWithLink } from '../lib/share.ts'
+import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
+import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
+import { useLatestCallback } from '../lib/useLatestCallback.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
+import { useSingleRun } from '../lib/useSingleRun.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
+
+function deleteConsequence(selections: Selection[], fromRequest: boolean, stopsCrew: boolean): string {
+  const returned = [
+    selections.length > 0 ? `「${selections.map(selectionTitle).join('、')}」的價差會放回選材頁` : '',
+    fromRequest ? '業主提的需求會變回還沒處理' : '',
+    stopsCrew ? '師傅回報的問題會變回待處理' : '',
+  ].filter(Boolean)
+  return returned.length > 0 ? `${returned.join('，')}。` : ''
+}
 
 function ChangeOrderPage() {
   const params = useParams()
@@ -50,8 +74,15 @@ function ChangeOrderPage() {
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
-  const [caseData, setCaseData] = useState<Case | null>(null)
-  const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
+  const caseInfo = useLoaded(caseId ? `case:${caseId}` : null, () => api.getCase(caseId))
+  const caseData = caseInfo.value
+  const requestsInfo = useLoaded(caseId ? `requests:${caseId}` : null, () => api.listClientRequests(caseId))
+  const selectionsInfo = useLoaded(caseId ? `selections:${caseId}` : null, async () => {
+    const listed = await api.listSelections(caseId)
+    return Array.isArray(listed) ? listed : []
+  })
+  const selections = selectionsInfo.value ?? []
+  const [takeBacks, setTakeBacks] = useState<SelectionTakeBack[]>([])
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
@@ -61,18 +92,31 @@ function ChangeOrderPage() {
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [extraDays, setExtraDays] = useState(restored?.extraDays ?? '')
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
+  const typed = JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays })
+  const [opened, setOpened] = useState(typed)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const [takenBackToEdit, setTakenBackToEdit] = useState(false)
+  const [refused, setRefused] = useState<{ deleted: boolean; selections: Selection[] } | null>(null)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
+  const saving = useSingleRun()
+  const [sending, setSending] = useState(false)
   const editor = useRef<LineItemsEditorHandle>(null)
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
+  const needSpaces = useNeedSpaces(caseId, editable)
+  const backTo = `/cases/${caseId}?tab=changes`
+  const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
+  const recovery = refused && order ? recoverChangeOrder({ drafts, reason }, order, refused.selections) : null
+  const noLines = editable && drafts.every(isUntouchedBlank)
+  const emptyDraft = noLines && order !== null && order.items.length === 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
   const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
-  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
+  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && !removing && (orderId === null || order !== null))
 
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
@@ -81,14 +125,18 @@ function ChangeOrderPage() {
     api
       .getChangeOrder(orderId)
       .then((loaded) => {
+        const { title, reason, photoIds, replyDays } = loaded
+        const drafts = toDraftItems(loaded.items)
+        const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
         setOrder(loaded)
         setCaseId(loaded.caseId)
-        setTitle(loaded.title)
-        setReason(loaded.reason)
-        setDrafts(toDraftItems(loaded.items))
-        setPhotoIds(loaded.photoIds)
-        setExtraDays(loaded.extraDays > 0 ? String(loaded.extraDays) : '')
-        setReplyDays(loaded.replyDays)
+        setTitle(title)
+        setReason(reason)
+        setDrafts(drafts)
+        setPhotoIds(photoIds)
+        setExtraDays(extraDays)
+        setReplyDays(replyDays)
+        setOpened(JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays }))
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -116,16 +164,29 @@ function ChangeOrderPage() {
     void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
+  function refreshSelections(id: number) {
+    api
+      .listSelections(id)
+      .then((listed) => selectionsInfo.set(Array.isArray(listed) ? listed : []))
+      .catch(() => undefined)
+  }
+
   useEffect(() => {
     if (caseId) {
-      api.getCase(caseId).then(setCaseData).catch(() => undefined)
-      api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
+      api
+        .listSelectionTakeBacks(caseId)
+        .then((listed) => setTakeBacks(Array.isArray(listed) ? listed : []))
+        .catch(() => undefined)
       api
         .listMeasurements(caseId)
         .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
         .catch(() => undefined)
     }
   }, [caseId])
+
+  function refreshCase() {
+    api.getCase(caseId).then(caseInfo.set).catch(() => undefined)
+  }
 
   function blockUnpriced(): boolean {
     const unpriced = unpricedItems(drafts)
@@ -137,7 +198,7 @@ function ChangeOrderPage() {
     return true
   }
 
-  function buildInput(): ChangeOrderInput | null {
+  function buildInput(typed = { drafts, reason }): ChangeOrderInput | null {
     const days = extraDays.trim() === '' ? 0 : Number(extraDays)
     if (!Number.isInteger(days) || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
@@ -146,7 +207,7 @@ function ChangeOrderPage() {
     if (blockUnpriced()) {
       return null
     }
-    const { items, error: conversionError, invalid } = toLineItems(drafts)
+    const { items, error: conversionError, invalid } = toLineItems(typed.drafts)
     if (conversionError) {
       setError(conversionError)
       if (invalid) {
@@ -158,51 +219,160 @@ function ChangeOrderPage() {
       setError('請填寫變更單標題')
       return null
     }
-    return { title: title.trim(), reason: reason.trim(), items, photoIds, extraDays: days, replyDays }
+    return { title: title.trim(), reason: typed.reason.trim(), items, photoIds, extraDays: days, replyDays }
   }
+
+  async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
+    const saved = target === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(target, input)
+    setOrder(saved)
+    setError('')
+    setRefused(null)
+    const billed = new Set(input.items.map((item) => item.selectionId))
+    const released = order?.items.some((item) => item.selectionId && !billed.has(item.selectionId)) ?? false
+    setNotice(released ? '已儲存，拿掉的價差已放回選材頁' : '已儲存')
+    if (released || input.items.some((item) => item.selectionId)) {
+      refreshSelections(caseId)
+    }
+    if (order?.parked) {
+      refreshCase()
+    }
+    if (target === null) {
+      createdHere.current = saved.id
+      setOrderId(saved.id)
+      leaveQuietly(() => navigate(`/change-orders/${saved.id}`, { replace: true }))
+    }
+    return saved
+  }
+
+  const typedNow = useLatestCallback(() => typed)
 
   async function save(): Promise<ChangeOrder | null> {
     const input = buildInput()
     if (!input) {
       return null
     }
+    const saved = typedNow()
     try {
-      const saved = orderId === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(orderId, input)
-      setOrder(saved)
-      setError('')
-      setNotice('已儲存')
-      if (orderId === null) {
-        createdHere.current = saved.id
-        setOrderId(saved.id)
-        navigate(`/change-orders/${saved.id}`, { replace: true })
+      const stored = await store(input, orderId)
+      setOpened(saved)
+      if (typedNow() !== saved) {
+        setNotice('已儲存，儲存時又改的內容還沒存，請再按一次')
       }
-      return saved
+      return stored
     } catch (failure) {
-      setError(errorMessage(failure))
+      if (!(await offerToKeepTyped(failure))) {
+        setError(errorMessage(failure))
+      }
       return null
     }
   }
 
-  async function send() {
-    const saved = await save()
-    if (!saved) {
+  async function saveBeforeLeaving(): Promise<boolean> {
+    if (photosPending > 0) {
+      setError('照片還沒傳完，傳好再儲存')
+      return false
+    }
+    return (await save()) !== null
+  }
+
+  const keptOnThisPhone = startsNew && orderId === null
+  const { form: editing } = useKeepTyping<HTMLDivElement>({ value: editable && !keptOnThisPhone ? typed : opened, saved: opened, what: title.trim() || '變更單', save: saveBeforeLeaving })
+
+  async function offerToKeepTyped(failure: unknown): Promise<boolean> {
+    if (!order || !(failure instanceof ApiError) || (failure.status !== 404 && failure.status !== 409)) {
+      return false
+    }
+    const deleted = failure.status === 404
+    const latest = await api.listSelections(caseId).catch(() => null)
+    if (!latest || (!deleted && recoverChangeOrder({ drafts, reason }, order, latest).takenBack.length === 0)) {
+      return false
+    }
+    setError('')
+    setNotice('')
+    setRefused({ deleted, selections: latest })
+    return true
+  }
+
+  async function saveTyped() {
+    if (!refused || !recovery) {
       return
     }
+    const input = buildInput(recovery)
+    if (!input) {
+      return
+    }
+    setDrafts(recovery.drafts)
+    setReason(recovery.reason)
     try {
-      setOrder(await api.sendChangeOrder(saved.id))
-      setNotice('已產生簽認連結，傳給業主同意後再請師傅施作')
+      await store(input, refused.deleted ? null : orderId)
+      setOpened(JSON.stringify({ title, ...recovery, photoIds, extraDays, replyDays }))
+      setNotice(refused.deleted ? '已存成新的草稿' : '已儲存')
+      refreshSelections(caseId)
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
+  async function send() {
+    setSending(true)
+    try {
+      const saved = await save()
+      if (!saved) {
+        return
+      }
+      setOrder(await api.sendChangeOrder(saved.id))
+      setNotice('已產生簽認連結，傳給業主同意後再請師傅施作')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const sendNow = useLatestCallback(() => void saving.run(send))
+
+  const guardUnits = useLatestCallback(() => void unitGuard.guard(drafts, sendNow))
+
   function sendDespiteUnits() {
     unitGuard.close()
-    void send()
+    sendNow()
   }
 
   function applyUnit(key: string, match: CatalogItem) {
     setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
+  }
+
+  function settleCrewResult() {
+    refreshCase()
+    setNotice('已記下，首頁不再提醒')
+  }
+
+  async function park() {
+    if (!order) {
+      return
+    }
+    try {
+      setOrder(await api.parkChangeOrder(order.id))
+      refreshCase()
+      setError('')
+      setNotice('首頁不再提醒這張，再按儲存或送出就會恢復')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function remove() {
+    if (!order) {
+      return
+    }
+    setRemoving(true)
+    try {
+      await api.deleteChangeOrder(order.id)
+      leaveQuietly(() => navigate(backTo, { replace: true }))
+    } catch (failure) {
+      setRemoving(false)
+      throw failure
+    }
   }
 
   async function withdraw() {
@@ -211,7 +381,9 @@ function ChangeOrderPage() {
     }
     try {
       setOrder(await api.withdrawChangeOrder(order.id))
-      setNotice('已撤回，舊連結已失效')
+      refreshCase()
+      setNotice('')
+      setTakenBackToEdit(true)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -228,20 +400,30 @@ function ChangeOrderPage() {
 
   const billingText = order ? changeOrderBillingText(order.total, order.status, order.billing) : ''
   const total = editable ? draftTotal : (order?.total ?? 0)
-  const backTo = `/cases/${caseId}?tab=changes`
-  const origin = order ? originRequest(clientRequests, order.id) : undefined
+  const origin = order ? originRequest(requestsInfo.value ?? [], order.id) : undefined
+  const takenBack = order?.status === 'draft' ? takeBacks.filter((entry) => entry.changeOrderId === order.id) : []
   const message = !order
     ? ''
     : origin
       ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
       : changeOrderMessage(caseData ?? { name: '', clientName: '' }, order)
+  const stopsCrew = order !== null && Boolean(caseData?.summary?.crewChangeDrafts?.includes(order.id))
+  const remindedAtHome = order?.status === 'draft' && (stopsCrew || Boolean(caseData?.summary?.changeDrafts?.includes(order.id)))
+  const crewResultUntold = order !== null && Boolean(caseData?.summary?.crewResultsToTell?.includes(order.id))
+  const deleteDraft = (action: string) =>
+    order?.status === 'draft' && (
+      <ProposalDelete label={`變更單 #${order.number}`} action={action} consequence={deleteConsequence(pickedSelections, origin !== undefined, stopsCrew)} needs={[caseInfo, requestsInfo, selectionsInfo]} onDelete={remove} />
+    )
   const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
+  const messageNeeds = [caseInfo, requestsInfo]
+  const handling = studioGate.checking || unitGuard.checking || sending
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
+      <div className="held-while-sending" inert={sending}>
       {order && awaitingClient && (
-        <SentShareCard token={order.shareToken} message={message} opened={openedLabel(findOpen('change_order', order.id))} />
+        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('change_order', order.id))} />
       )}
       {order && !awaitingClient && (
         <p className="row">
@@ -255,19 +437,33 @@ function ChangeOrderPage() {
           )}
         </p>
       )}
-      {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
-      {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
-      <ErrorText message={error} reveal />
-      {restored && orderId === null && (
-        <div className="notice notice--action">
-          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>
-          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
-            清空重寫
+      {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} onSettled={settleCrewResult} />}
+      {remindedAtHome && (
+        <div className="notice notice--warning notice--action">
+          <span>{stopsCrew ? '師傅停工等這張變更單，還沒傳給業主。' : '這張草稿還沒傳給業主。'}</span>
+          <button type="button" className="button button--quiet button--small" onClick={() => void park()}>
+            這張先不傳了
           </button>
         </div>
       )}
+      {order && takenBack.length > 0 && (
+        <p className="notice notice--warning">
+          業主收回了「{[...new Set(takenBack.map(selectionTitle))].join('、')}」的確認，草稿已拿掉這一行。
+        </p>
+      )}
+      {emptyDraft && deleteDraft('刪除這張空草稿')}
+      {pickedSelections.length > 0 && (
+        <p>
+          來自業主確認的選材：<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
+        </p>
+      )}
+      {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
+      {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
+      <ErrorText message={error} reveal />
+      {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
+      {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
       {editable ? (
-        <div className="stack">
+        <div ref={editing} className="stack">
           <label className="field">
             <span>標題</span>
             <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
@@ -291,7 +487,8 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
+          {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} needSpaces={needSpaces} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
@@ -321,6 +518,7 @@ function ChangeOrderPage() {
             <ChangeOrderReminder
               order={order}
               caseData={caseData ?? { name: '', clientName: '' }}
+              needs={[caseInfo]}
               onReminded={(updated) => {
                 setOrder(updated)
                 setError('')
@@ -350,30 +548,43 @@ function ChangeOrderPage() {
           這個案件的報價有加 {BUSINESS_TAX_PERCENT}% 營業稅，變更單也照項目淨額加稅：營業稅 <Money amount={businessTax(draftSubtotal, taxRate)} />
         </p>
       )}
+      </div>
       {editable && <StudioGateNotice gate={studioGate} />}
+      {editable && unitGuard.failed && (
+        <LoadRetryNotice text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />
+      )}
       {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
+      {!emptyDraft && deleteDraft('刪除這張草稿')}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
+      <ActionBar status={notice} notice={
+          noLines ? (
+            <p id="no-lines" className="action-bar__status action-bar__status--due">
+              還沒有項目，加了才能送給業主
+            </p>
+          ) : (
+            editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+          )
+        }>
         <span className="action-bar__total">
           {(editable ? taxRate : (order?.taxRate ?? 0)) > 0 ? '淨額（含稅）' : '淨額'}
           <Money amount={total} />
         </span>
         {editable && (
           <>
-            <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
+            <button type="button" className="button button--secondary" disabled={photosPending > 0 || saving.busy} onClick={() => void saving.run(save)}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0 || unitGuard.checking}
-              onClick={() => blockUnpriced() || studioGate.guard(() => void unitGuard.guard(drafts, () => void send()))}
+            <button type="button" className="button button--primary" disabled={noLines || photosPending > 0 || handling || saving.busy} aria-busy={handling} aria-describedby={noLines ? 'no-lines' : undefined}
+              onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}
             >
-              送給業主簽認
+              {handling ? '處理中…' : '送給業主簽認'}
             </button>
           </>
         )}
         {order && awaitingClient && (
-          <a className="button button--line" href={lineShareUrl(messageWithLink(message, order.shareToken))} target="_blank" rel="noreferrer">
+          <LineShareLink className="button button--line" message={messageWithLink(message, order.shareToken)} needs={messageNeeds}>
             傳到 LINE
-          </a>
+          </LineShareLink>
         )}
       </ActionBar>
     </main>

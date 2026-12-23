@@ -18,7 +18,9 @@ const (
 	SearchSiteLog       SearchKind = "site_log"
 	SearchChangeOrder   SearchKind = "change_order"
 	SearchTodo          SearchKind = "todo"
+	SearchProposal      SearchKind = "proposal"
 	SearchMeeting       SearchKind = "meeting"
+	SearchAgenda        SearchKind = "agenda"
 	SearchClientRequest SearchKind = "client_request"
 	SearchPunch         SearchKind = "punch"
 	SearchRepair        SearchKind = "repair"
@@ -28,13 +30,22 @@ const (
 	SearchExpense       SearchKind = "expense"
 	SearchDeposit       SearchKind = "deposit"
 	SearchCrewRequest   SearchKind = "crew_request"
+	SearchCrewIssue     SearchKind = "crew_issue"
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
+	SearchMaterial      SearchKind = "material"
+	SearchNeed          SearchKind = "need"
+	SearchOutlet        SearchKind = "outlet"
+	SearchCabinet       SearchKind = "cabinet"
+	SearchSurface       SearchKind = "surface"
+
+	SearchDesignAgreement SearchKind = "design_agreement"
 )
 
 const (
 	maxSearchQueryRunes  = 100
 	maxSearchTerms       = 5
+	maxSearchesAtOnce    = 5
 	searchHitsPerKind    = 20
 	snippetRunesBefore   = 12
 	snippetRunes         = 60
@@ -85,6 +96,8 @@ type searchSource struct {
 
 const digitsOf = `regexp_replace(%s, '[^0-9]', '', 'g')`
 
+const meetingSearchWords = `'開會 會議 會前'`
+
 const caseSearchText = `concat_ws(E'\n', c.name, c.client_name, c.address, c.client_phone, regexp_replace(c.client_phone, '[^0-9]', '', 'g'))`
 
 const crewNamesByPayee = `(SELECT n.payee, string_agg(concat_ws(E'\n', k.name, k.aliases), E'\n') AS names
@@ -125,12 +138,44 @@ var searchSources = []searchSource{
 		sortAt: `s.created_at`, status: `s.status`,
 	},
 	{
+		kind: SearchMaterial, from: `materials m`, id: `m.id`,
+		title:  `concat_ws(' ', m.name, NULLIF(m.spec, ''))`,
+		body:   `concat_ws(E'\n', NULLIF(m.trade, ''), NULLIF(m.vendor, ''), NULLIF(m.vendor_contact, ''), NULLIF(m.note, ''))`,
+		extra:  fmt.Sprintf(digitsOf, `m.vendor_contact`),
+		sortAt: `m.updated_at`,
+	},
+	{
 		kind: SearchTodo, from: `case_todos t JOIN cases c ON c.id = t.case_id`, id: `t.id`, title: `t.title`, cased: true,
 		body: `''`, sortAt: `t.created_at`,
 	},
 	{
 		kind: SearchMeeting, from: `meeting_notes m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.title`, cased: true,
-		body: `concat_ws(E'\n', m.body, m.attendees)`, sortAt: `m.held_on || m.created_at`,
+		body: `concat_ws(E'\n', m.body, m.attendees)`, extra: meetingSearchWords, sortAt: `m.held_on || m.created_at`,
+	},
+	{
+		kind: SearchAgenda, from: `(SELECT * FROM cases WHERE archived_at IS NULL) c`, id: `c.id`, title: `'開會前準備：這次要談的'`, cased: true,
+		body: `''`, extra: meetingSearchWords, sortAt: `c.updated_at`,
+	},
+	{
+		kind: SearchDesignAgreement, id: `a.id`, title: `'設計委託單 第 ' || a.version || ' 版'`, cased: true,
+		from: `design_agreements a
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.confirmed_at IS NOT NULL) AS confirmed
+		             FROM design_agreements v GROUP BY v.case_id) av ON av.case_id = a.case_id AND a.version IN (av.latest, av.confirmed)
+		       JOIN cases c ON c.id = a.case_id`,
+		body: `concat_ws(E'\n', (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.deliverables::jsonb) line),
+		         (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.installments::jsonb) line), NULLIF(a.confirmed_by, ''))`,
+		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
+	},
+	{
+		kind: SearchProposal, id: `p.id`, title: `p.title`, cased: true,
+		from: `design_proposals p JOIN (SELECT v.group_id, MAX(v.version) AS latest FROM design_proposals v GROUP BY v.group_id) pv
+		       ON pv.group_id = p.group_id AND pv.latest = p.version JOIN cases c ON c.id = p.case_id`,
+		body: `concat_ws(E'\n', p.client_comment, p.designer_note,
+		         (SELECT string_agg(concat_ws(' ', o.name, NULLIF(o.description, ''), NULLIF(s.name, ''), NULLIF(s.description, '')), E'\n' ORDER BY o.position, s.position)
+		          FROM design_proposal_options o LEFT JOIN design_proposal_sections s ON s.option_id = o.id WHERE o.proposal_id = p.id),
+		         (SELECT string_agg(concat_ws(' ', NULLIF(i.title, ''), NULLIF(i.spec, '')), E'\n' ORDER BY i.id)
+		          FROM design_proposal_items i JOIN design_proposal_sections s ON s.id = i.section_id JOIN design_proposal_options o ON o.id = s.option_id WHERE o.proposal_id = p.id))`,
+		sortAt: `p.updated_at`,
 	},
 	{
 		kind: SearchClientRequest, from: `client_requests r JOIN cases c ON c.id = r.case_id`, id: `r.id`, title: `r.location`, cased: true,
@@ -166,13 +211,43 @@ var searchSources = []searchSource{
 		sortAt: `q.created_at`, status: `q.status`,
 	},
 	{
+		kind: SearchCrewIssue, from: `crew_issues i JOIN cases c ON c.id = i.case_id JOIN crew_assignments a ON a.id = i.crew_assignment_id`, id: `i.id`, cased: true,
+		title:  `concat_ws(' ', NULLIF(btrim(a.trade), ''), i.reporter)`,
+		body:   `concat_ws(E'\n', i.description, i.reply)`,
+		sortAt: `i.created_at`, status: `i.status`,
+	},
+	{
 		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,
 		body:   `concat_ws(E'\n', a.place, a.note, a.reply_message)`,
+		extra:  meetingSearchWords,
 		sortAt: `a.starts_on || 'T' || a.starts_at`, status: `a.reply_status`,
 	},
 	{
 		kind: SearchMeasurement, from: `case_measurements m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.name`, cased: true,
 		body: `m.note`, sortAt: `''`, order: `case_id DESC, id`,
+	},
+	{
+		kind: SearchNeed, from: `client_needs n JOIN cases c ON c.id = n.case_id`, id: `n.id`, title: `n.text`, cased: true,
+		body: `concat_ws(E'\n', n.space, NULLIF(n.client_note, ''), NULLIF(n.skip_reason, ''))`, sortAt: `n.created_at`, status: `CASE WHEN n.priority = '` + string(NeedFact) + `' THEN '' ELSE n.status END`,
+	},
+	{
+		kind: SearchOutlet, from: `case_outlets o JOIN cases c ON c.id = o.case_id`, id: `o.id`, cased: true,
+		title:  `o.space || ' ' || o.kind || ' ×' || o.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(o.purpose, ''), NULLIF(o.note, ''), NULLIF(o.client_note, ''))`,
+		sortAt: `o.created_at`,
+	},
+	{
+		kind: SearchCabinet, from: `case_cabinets k JOIN cases c ON c.id = k.case_id`, id: `k.id`, cased: true,
+		title:  `k.space || ' ' || k.name`,
+		body:   `concat_ws(E'\n', k.kind || ' ' || k.form, NULLIF(k.door, ''), NULLIF(k.board, ''), NULLIF(k.hardware, ''), NULLIF(k.interior, ''), NULLIF(k.note, ''), NULLIF(k.client_note, ''))`,
+		sortAt: `k.created_at`,
+	},
+	{
+		kind: SearchSurface, id: `f.id`, cased: true,
+		from:   `case_surfaces f JOIN cases c ON c.id = f.case_id LEFT JOIN material_selections m ON m.id = f.selection_id`,
+		title:  `f.space || ' ' || CASE f.surface WHEN 'floor' THEN '地板' WHEN 'wall' THEN '牆面' WHEN 'ceiling' THEN '天花' ELSE '踢腳' END || CASE WHEN f.part <> '' THEN '（' || f.part || '）' ELSE '' END`,
+		body:   `concat_ws(E'\n', NULLIF(f.material, ''), m.item, CASE WHEN f.skipped THEN '不做' END)`,
+		sortAt: `f.created_at`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,
@@ -275,11 +350,19 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 			}
 		}
 	}
-	for _, src := range searchSources {
-		group, err := s.searchSource(ctx, src, groups, words)
-		if err != nil {
-			return SearchResults{}, err
+	found := make([]SearchGroup, len(searchSources))
+	steps := make([]func(context.Context) error, len(searchSources))
+	for i, src := range searchSources {
+		steps[i] = func(ctx context.Context) error {
+			var err error
+			found[i], err = s.searchSource(ctx, src, groups, words)
+			return err
 		}
+	}
+	if err := s.concurrentlyUpTo(ctx, maxSearchesAtOnce, steps...); err != nil {
+		return SearchResults{}, err
+	}
+	for _, group := range found {
 		if len(group.Hits) > 0 {
 			results.Groups = append(results.Groups, group)
 		}

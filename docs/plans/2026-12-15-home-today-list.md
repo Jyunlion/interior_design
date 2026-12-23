@@ -4,6 +4,8 @@
 - 狀態：完成
 - 來源：自主開發 #281（設計師日常；第 10 輪使用者測試）
 
+後續：分組、每列寫一案與件數規則改由 #477 [simpler-home](2026-12-22-simpler-home.md) 決定，不再用一列篩出案件。
+
 ## 目標
 首頁最上方直接列出今天要追的事（可以請款、該付款、該提醒業主、師傅請款待核對、業主回覆待看），業主一簽報價就提醒請第一期；備份提醒退到下方；最近回覆同一案的業主名稱一致；工種順序改成保護在拆除前。
 
@@ -20,4 +22,4 @@
 
 ## 技術設計
 - 後端：`domain.BillingTriggerQuoteConfirmed`、`CaseMoments`；`milestoneTriggerQuery` 對符合條件的第一期回傳 `quote_confirmed` 並帶最早確認時間；行事曆說明「業主已確認報價」。`Activity.clientName`（一次查詢補上案件業主名）。項目庫起始範本保護在前。
-- 前端：`lib/todayTasks.ts`、`components/TodayTasks.tsx`；`CaseListPage` 以 `focus` 取代 `remindOnly`；移除 `DuePayablesReminder`；`lib/activityActor.ts`；`siteOrder` 保護在前；`budgetByTrade` 依 `siteStage` 排序；`quote_confirmed` 的顯示文字。
+- 前端：`lib/todayTasks.ts`、`components/TodayTasks.tsx`；`lib/activityActor.ts`；`siteOrder` 保護在前；`quote_confirmed` 的顯示文字。

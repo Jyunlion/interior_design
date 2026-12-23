@@ -86,7 +86,7 @@ func TestCrewStatementLinkShowsOnlyThisCrewsPayments(t *testing.T) {
 	if view.Kind != "crew_statement" || !strings.Contains(string(view.Studio), "木與光設計") || !strings.Contains(string(view.Studio), "02-1234-5678") {
 		t.Fatalf("view = %s", raw)
 	}
-	if keys := fmt.Sprint(jsonKeys(t, view.Statement)); keys != "[cases claims crewName paidTotal unpaidTotal]" {
+	if keys := fmt.Sprint(jsonKeys(t, view.Statement)); keys != "[cases claims crewName fingerprint paidTotal unpaidTotal]" {
 		t.Fatalf("statement keys = %s", keys)
 	}
 	var statement store.CrewStatement

@@ -1,0 +1,75 @@
+.client-todos__signer {
+  padding: 4px 12px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.client-todos__signer .signer-name {
+  margin-bottom: -8px;
+}
+
+.client-todos__kind,
+.client-todos__passed {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.client-todos > h2:focus {
+  outline: none;
+}
+
+.client-todos__total {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.client-waiting h3 {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.client-todos .client-waiting .group {
+  border-left: 0;
+}
+
+.client-waiting__item > .button {
+  align-self: flex-start;
+}
+
+.client-log__stop {
+  align-self: flex-start;
+}
+
+.client-fold__list > summary {
+  justify-content: space-between;
+  list-style: none;
+}
+
+.client-fold__list > summary::-webkit-details-marker {
+  display: none;
+}
+
+.client-fold__list > summary::after {
+  content: "▾";
+  padding-right: 16px;
+  color: var(--primary);
+  font-size: 1.25rem;
+  transition: transform 0.15s;
+}
+
+.client-fold__list[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.client-fold__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media print {
+  .client-todos__list > li[hidden] {
+    display: list-item;
+  }
+}

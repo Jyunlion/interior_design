@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import CrewView from './CrewView.tsx'
 
@@ -36,7 +36,14 @@ function stubDone(after: ShareCrew) {
 }
 
 describe('CrewView finish and claim', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T02:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   it('prompts for the remaining amount after a full finish report', async () => {
     const after = { ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' }
@@ -45,6 +52,34 @@ describe('CrewView finish and claim', () => {
     fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     expect(await screen.findByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
+  })
+
+  it('moves to the result after reporting done, and not when the page opens', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    stubDone({ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' })
+    const { container } = render(<Harness />)
+    expect(scrolled).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    await screen.findByText(/已於 .* 回報完工/)
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' })))
+    expect(container.querySelector('.crew-share')).toHaveFocus()
+  })
+
+  it('says a change once, inside the rework request, without repeating what its note already lists', () => {
+    const crew: ShareCrew = {
+      ...base,
+      doneAt: '2026-12-16T08:00:00Z',
+      doneBy: '阿明',
+      rework: { requestedAt: '2026-12-17T02:00:00Z', note: '完工後有修改，麻煩回來補做：\n・施工要求：新增「管線走天花」\n・設計師交代：「先斷電」', photoIds: [], doneAt: null, doneBy: '', doneNote: '' },
+      contentUpdate: { seen: 'f', standards: { before: [], after: ['管線走天花', '拍照'] }, note: { before: '小心', after: '先斷電' } },
+    }
+    const { container } = render(<CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />)
+    const box = screen.getByRole('region', { name: '設計師請您補做' })
+    expect(container.querySelector('.crew-changes')).toBeNull()
+    expect([...box.querySelectorAll('li')].map((line) => line.textContent)).toEqual(['新增「拍照」'])
+    expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()
   })
 
   it('does not prompt when items were left unfinished', async () => {
@@ -57,13 +92,34 @@ describe('CrewView finish and claim', () => {
     expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
   })
 
+  it('keeps the claim in reach after reopening, second to the photos that are still missing', () => {
+    render(<CrewView token="abc" crew={{ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', photoItems: [{ id: 1, name: '水管', photoIds: [] }] }} address="" onUpdated={vi.fn()} />)
+    const claimNow = screen.getByRole('button', { name: /請款，還可請 NT\$\s45,000/ })
+    expect(claimNow).toHaveClass('button--secondary')
+    expect(claimNow.closest('details')).toBeNull()
+    expect(claimNow.compareDocumentPosition(screen.getByText(/已於 .* 回報完工/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelectorAll('.crew-share .button--primary').length).toBeLessThanOrEqual(1)
+  })
+
+  it('tells what the date was until the crew confirms the new one', () => {
+    const { rerender } = render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, startsOn: '2026-12-22', endsOn: '2026-12-22', dateChange: { startsOn: '2026-12-28', endsOn: '2026-12-28' } }} address="" onUpdated={vi.fn()} />)
+    expect(screen.getByText('日期改了：原本 12/28，改成 12/22，請重新確認')).toBeInTheDocument()
+    rerender(<CrewView token="abc" crew={{ ...base, startsOn: '2026-12-22', endsOn: '2026-12-22' }} address="" onUpdated={vi.fn()} />)
+    expect(screen.queryByText(/日期改了/)).toBeNull()
+  })
+
   it('asks to confirm before reporting done ahead of the start date', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-13T02:00:00Z'))
     try {
       stubDone({ ...base, doneAt: '2026-12-13T08:00:00Z', doneBy: '阿明' })
       render(<Harness />)
-      fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+      const early = screen.getByRole('button', { name: '已經做完了？回報完工' })
+      expect(early).toHaveClass('button--quiet')
+      const report = screen.getByRole('button', { name: '回報現場問題' })
+      expect(report.closest('details')).toBeNull()
+      expect(report.compareDocumentPosition(early) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.click(early)
       fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
       expect(screen.getByText('還沒到進場日，確定要回報完工嗎？')).toBeInTheDocument()
       expect(vi.mocked(fetch)).not.toHaveBeenCalled()
@@ -97,7 +153,7 @@ describe('CrewView finish and claim', () => {
     expect(hero!.textContent).toBe('12/14（一）～12/16（三）')
   })
 
-  it('puts the entry confirmation under the hero and hints at pay agreement after confirming', async () => {
+  it('puts the entry confirmation under the hero and keeps the pay agreement in sight after confirming', async () => {
     const pending: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '' }
     const confirmed = { ...base }
     stubDone(confirmed)
@@ -110,23 +166,33 @@ describe('CrewView finish and claim', () => {
     const payAck = screen.getByRole('button', { name: '工錢我同意' })
     expect(confirm.compareDocumentPosition(payAck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(confirm)
-    expect(await screen.findByText(/還差一步/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '「工錢我同意」' })).toHaveAttribute('href', '#crew-pay-ack')
+    const finish = await screen.findByRole('button', { name: '做完了，回報完工' })
+    const stillAsked = screen.getByRole('button', { name: '工錢我同意' })
+    expect(stillAsked.closest('details')).toBeNull()
+    expect(finish.compareDocumentPosition(stillAsked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
-  it('puts the designer note above pay, claims and material requests', () => {
-    render(<CrewView token="abc" crew={{ ...base, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
+  it('puts the finish button first, then the site rules and the designer note, then money and requests', () => {
+    render(<CrewView token="abc" crew={{ ...base, pay: { agreed: 65000, claimed: 0, ack: { at: '2026-12-10T02:00:00Z', by: '阿明', amount: 65000 } }, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
     const note = screen.getByRole('region', { name: '注意事項' })
     const rules = screen.getByRole('region', { name: '工地須知' })
     const later = [
       screen.getByRole('region', { name: '議定工錢' }),
-      screen.getByRole('button', { name: '做完了，回報完工' }),
       screen.getByRole('region', { name: '叫料／要準備的東西' }),
       screen.getByRole('region', { name: '請款' }),
     ]
+    expect(screen.getByRole('button', { name: '做完了，回報完工' }).compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(rules.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const section of later) {
       expect(note.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+  })
+
+  it('keeps the drawings of this trade unfolded after the site rules', () => {
+    const drawing = { id: 9, caseId: 1, groupId: 9, title: '配電圖', category: 'drawing' as const, version: 2, contentType: 'image/png', size: 1, note: '', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true, trades: ['水電'] }
+    render(<CrewView token="abc" crew={{ ...base, siteRules: '電梯要鋪保護板', drawings: [drawing] }} address="" onUpdated={vi.fn()} />)
+    const drawings = screen.getByRole('region', { name: '你要看的施工圖' })
+    expect(drawings.closest('details')).toBeNull()
+    expect(screen.getByRole('region', { name: '工地須知' }).compareDocumentPosition(drawings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('hides claims when no pay was agreed and nothing was claimed', () => {

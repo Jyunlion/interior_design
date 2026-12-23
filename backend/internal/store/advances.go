@@ -106,21 +106,6 @@ func advanceItemsByMilestone(ctx context.Context, q queryer, caseID int64) (map[
 	return items, rows.Err()
 }
 
-func settlementAdvances(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
-	return eachRow(ctx, q, "settlement advances",
-		`SELECT case_id, spent_on, payee, note, amount FROM case_expenses WHERE case_id = ANY(?) AND reimbursable ORDER BY case_id, spent_on, id`,
-		[]any{caseIDs},
-		func(row rowScanner) error {
-			var caseID int64
-			var advance domain.SettlementAdvance
-			if err := row.Scan(&caseID, &advance.SpentOn, &advance.Payee, &advance.Note, &advance.Amount); err != nil {
-				return err
-			}
-			inputs[caseID].advances = append(inputs[caseID].advances, advance)
-			return nil
-		})
-}
-
 func (s *Store) BillAdvances(ctx context.Context, caseID int64, input AdvanceBillInput) (PaymentMilestone, error) {
 	input, err := input.normalized()
 	if err != nil {
@@ -191,15 +176,18 @@ func (s *Store) DeleteMilestone(ctx context.Context, id int64) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		var caseID int64
 		var kind MilestoneKind
-		var requested, paid bool
+		var requested, paid, agreed bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT case_id, kind, requested_at IS NOT NULL, paid_at IS NOT NULL OR paid_amount > 0 FROM payment_milestones WHERE id = ? FOR UPDATE`, id).
-			Scan(&caseID, &kind, &requested, &paid)
+			`SELECT case_id, kind, requested_at IS NOT NULL, paid_at IS NOT NULL OR paid_amount > 0, design_agreement_id IS NOT NULL FROM payment_milestones WHERE id = ? FOR UPDATE`, id).
+			Scan(&caseID, &kind, &requested, &paid, &agreed)
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}
 		switch kind {
 		case MilestoneDesign:
+			if agreed {
+				return fmt.Errorf("%w: a signed installment only changes with a new version", ErrWrongState)
+			}
 			if requested || paid {
 				return fmt.Errorf("%w: a requested design fee cannot be deleted", ErrWrongState)
 			}

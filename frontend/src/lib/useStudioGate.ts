@@ -1,45 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import { rememberIssuesInvoices } from './receiptNo.ts'
-import { rememberTargetMargin } from './targetMargin.ts'
 import { gateSkipped, skipGate, studioGaps, type StudioGateKind } from './studioProfile.ts'
+import { rememberTargetMargin } from './targetMargin.ts'
+import { useLoaded, type Needed } from './useLoaded.ts'
+import { useWhenLoaded } from './useWhenLoaded.ts'
 
 export type StudioGate = {
   guard: (action: () => void) => void
   gaps: string[]
   skip: () => void
+  needs: Needed[]
+  checking: boolean
+  failed: boolean
+  retry: () => void
+  skipCheck: () => void
+}
+
+async function loadStudio(): Promise<Studio> {
+  const loaded = await api.getStudio()
+  rememberTargetMargin(loaded.targetMarginPercent)
+  rememberIssuesInvoices(loaded.issuesInvoices)
+  return loaded
 }
 
 export function useStudioGate(kind: StudioGateKind): StudioGate {
-  const [studio, setStudio] = useState<Studio | null>(null)
-  const [pending, setPending] = useState<(() => void) | null>(null)
+  const studio = useLoaded('studio', loadStudio)
+  const [asking, setAsking] = useState(false)
+  const held = useRef<() => void>(() => undefined)
+  const needs = gateSkipped(kind) ? [] : [studio]
+  const gaps = studio.value ? studioGaps(studio.value, kind) : []
 
-  useEffect(() => {
-    api
-      .getStudio()
-      .then((loaded) => {
-        rememberTargetMargin(loaded.targetMarginPercent)
-        rememberIssuesInvoices(loaded.issuesInvoices)
-        setStudio(loaded)
-      })
-      .catch(() => setStudio(null))
-  }, [])
-
-  function guard(action: () => void) {
-    if (studio && !gateSkipped(kind) && studioGaps(studio, kind).length > 0) {
-      setPending(() => action)
+  const check = useWhenLoaded(needs, () => {
+    if (!gateSkipped(kind) && gaps.length > 0) {
+      setAsking(true)
       return
     }
-    action()
+    held.current()
+  })
+
+  function guard(action: () => void) {
+    if (check.waiting) {
+      return
+    }
+    held.current = action
+    setAsking(false)
+    check.start()
   }
 
   function skip() {
     skipGate(kind)
-    const run = pending
-    setPending(null)
-    run?.()
+    setAsking(false)
+    held.current()
   }
 
-  return { guard, gaps: pending && studio ? studioGaps(studio, kind) : [], skip }
+  return { guard, gaps: asking ? gaps : [], skip, needs, checking: check.waiting, failed: check.failed, retry: check.start, skipCheck: check.skip }
 }

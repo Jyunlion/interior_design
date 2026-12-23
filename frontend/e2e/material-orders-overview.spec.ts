@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer reviews unarrived materials across two cases, filters by vendor and marks one arrived then undoes it', async ({ page }) => {
@@ -16,7 +16,7 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   await test.step('seed two cases with orders from two vendors', async () => {
     const first = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: overdueCase })
     const second = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: lateCase })
-    await apiCall(page, 'POST', `/cases/${second.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
+    await apiCall(page, 'POST', `/cases/${second.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(20), endsOn: taipeiDaysFromToday(22) })
     await apiCall(page, 'POST', `/cases/${first.id}/material-orders`, {
       item: overdueItem,
       vendor: overdueVendor,
@@ -31,7 +31,7 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
       note: '',
       trade: '泥作',
       orderedOn: taipeiDaysFromToday(-1),
-      expectedOn: taipeiDaysFromToday(3),
+      expectedOn: taipeiDaysFromToday(21),
     })
   })
 
@@ -39,9 +39,8 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   const lateRow = page.getByRole('listitem').filter({ hasText: lateItem })
 
   await test.step('home links to the overview because two cases are involved', async () => {
-    await page.goto('/')
-    const today = page.getByRole('region', { name: '今天要做的事' })
-    await today.getByRole('link', { name: /材料到貨要追 \d+ 項/ }).click()
+    const today = await openHome(page)
+    await today.getByRole('link', { name: /^材料到貨要追 \d+ 項，一起看/ }).click()
     await expect(page).toHaveURL(/\/materials$/)
     await expect(page.getByRole('heading', { name: '材料未到貨', level: 1 })).toBeVisible()
   })
@@ -75,8 +74,8 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   await test.step('marking arrived keeps the row in place and undo restores it', async () => {
     await overdueRow.getByRole('button', { name: `已到貨：${overdueItem}`, exact: true }).click()
     await expect(overdueRow.getByText('今天到貨', { exact: true })).toBeVisible()
-    await expect(overdueRow.getByRole('button', { name: `復原：${overdueItem}`, exact: true })).toBeVisible()
-    await overdueRow.getByRole('button', { name: `復原：${overdueItem}`, exact: true }).click()
+    await expect(overdueRow.getByRole('button', { name: `復原（改回未到）：${overdueItem}`, exact: true })).toBeVisible()
+    await overdueRow.getByRole('button', { name: `復原（改回未到）：${overdueItem}`, exact: true }).click()
     await expect(overdueRow.getByRole('button', { name: `已到貨：${overdueItem}`, exact: true })).toBeVisible()
     await expect(overdueRow.getByText('今天到貨', { exact: true })).toHaveCount(0)
   })

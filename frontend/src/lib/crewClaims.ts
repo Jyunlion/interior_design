@@ -4,6 +4,8 @@ import { crewPayRemaining } from './crewPay.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
+export const crewClaimsAnchor = 'crew-claims'
+
 export const maxClaimAmount = 99_999_999
 export const maxClaimDescription = 200
 export const maxClaimPhotos = 3
@@ -13,6 +15,7 @@ const statusLabels: Record<ShareCrewClaimStatus, string> = {
   recorded: '已記帳',
   paid: '已付款',
   returned: '退回',
+  withdrawn: '已撤回',
 }
 
 const statusBadges: Record<ShareCrewClaimStatus, string> = {
@@ -20,6 +23,7 @@ const statusBadges: Record<ShareCrewClaimStatus, string> = {
   recorded: 'sent',
   paid: 'paid',
   returned: 'rejected',
+  withdrawn: 'draft',
 }
 
 export function claimStatusLabel(status: ShareCrewClaimStatus): string {
@@ -48,12 +52,16 @@ export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): str
 }
 
 export function crewClaimReply(
-  claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'> & Partial<Pick<CrewClaim, 'expensePaid'>>,
+  claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'> & Partial<Pick<CrewClaim, 'expensePaid' | 'expenseAmount'>>,
 ): string {
   const greeting = crewGreeting(claim.crewName || claim.claimant, '師傅您好')
   const asked = `您請款的 ${formatMoney(claim.amount)}`
   if (claim.status === 'returned') {
     return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩在連結按「修改後重送」，謝謝！連結：`
+  }
+  const adjusted = claim.expenseAmount != null && claim.expenseAmount !== claim.amount
+  if (adjusted) {
+    return `${greeting}，${asked}，我核對後記 ${formatMoney(claim.expenseAmount ?? 0)}，${claim.expensePaid ? '也付款了' : '付款後連結會顯示「已付款」'}。連結：`
   }
   if (claim.expensePaid) {
     return `${greeting}，${asked} 我核對好也付款了，連結會顯示「已付款」。連結：`
@@ -104,6 +112,13 @@ export function crewClaimable(crew: { pay?: ShareCrewPay | null; labor?: ShareCr
     return laborPayDue(crew.labor.dayRate, crew.labor.days, crew.labor.claimed).due
   }
   return crew.pay ? crewPayRemaining(crew.pay) : 0
+}
+
+export function defaultClaimDescription(crew: { trade: string; pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): string {
+  if (crew.labor) {
+    return `${crew.trade}點工工錢`
+  }
+  return crew.pay ? `${crew.trade}議定工錢` : ''
 }
 
 export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[], claimable = 0): CrewClaimsSummary {

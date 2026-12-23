@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
-import { clientRequestOutcome, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
+import { clientRequestOutcome, clientRequestSourceName, clientRequestTitle, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReply = 200
 
@@ -22,7 +23,7 @@ type RequestContext = { caseId: number; clientName: string; orders: ChangeOrder[
 type DeclinedReplyProps = { request: ClientRequest; context: RequestContext; initialToken: string; onChanged: () => void }
 
 function DeclinedReply({ request, context, initialToken, onChanged }: DeclinedReplyProps) {
-  const [progressToken, setProgressToken] = useState(initialToken)
+  const [progressToken, setProgressToken] = useState(request.sourceToken || initialToken)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -51,7 +52,7 @@ function DeclinedReply({ request, context, initialToken, onChanged }: DeclinedRe
       <span className="muted">已回覆：{request.reply}</span>
       <ErrorText message={error} />
       {progressToken && (
-        <ShareActions token={progressToken} message={declineReplyMessage(context.clientName, request)} title="把回覆傳給業主" previewLabel="預覽進度連結" />
+        <ShareActions token={progressToken} message={declineReplyMessage(context.clientName, request)} title="把回覆傳給業主" previewLabel={request.sourceToken ? '預覽業主畫面' : '預覽進度連結'} />
       )}
       <div className="button-row">
         {!progressToken && (
@@ -79,7 +80,7 @@ function ConvertedOutcome({ request, context }: { request: ClientRequest; contex
         </span>
       )}
       {sharing && order?.shareToken && outcome === 'awaiting' ? (
-        <ShareActions token={order.shareToken} message={convertedRequestMessage(context.clientName, request, order)} title="通知業主簽認" />
+        <ShareActions reveal token={order.shareToken} message={convertedRequestMessage(context.clientName, request, order)} title="通知業主簽認" />
       ) : (
         <div className="button-row">
           {outcome === 'awaiting' && order?.shareToken && (
@@ -100,6 +101,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   const [reply, setReply] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping<HTMLDivElement>({ value: reply, what: '給業主的回覆' })
 
   async function submit() {
     if (!reply.trim()) {
@@ -109,7 +111,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
     setBusy(true)
     try {
       await api.declineClientRequest(request.id, reply.trim())
-      const link = await api.progressLink(request.caseId).catch(() => ({ token: '' }))
+      const link = request.sourceToken ? { token: request.sourceToken } : await api.progressLink(request.caseId).catch(() => ({ token: '' }))
       onDone(link.token)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -118,16 +120,16 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   }
 
   return (
-    <div className="stack">
+    <div ref={form} className="stack">
       <label className="field">
-        <span>回覆業主（會顯示在進度連結）</span>
+        <span>回覆業主（會顯示在{clientRequestSourceName(request) || '進度'}連結）</span>
         <textarea
           className="input"
           rows={2}
           value={reply}
           maxLength={maxReply}
           onChange={(e) => setReply(e.target.value)}
-          placeholder="例如：樑下高度不夠，下次到現場再討論"
+          placeholder={request.sourceKind ? '例如：可以分四期，我改好再傳給您' : '例如：樑下高度不夠，下次到現場再討論'}
         />
       </label>
       <ErrorText message={error} />
@@ -143,7 +145,9 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   )
 }
 
-function RequestItem({ request, context, onChanged }: { request: ClientRequest; context: RequestContext; onChanged: () => void }) {
+type RequestItemProps = { request: ClientRequest; context: RequestContext; title?: string; onChanged: () => void }
+
+export function RequestItem({ request, context, title = clientRequestTitle(request), onChanged }: RequestItemProps) {
   const navigate = useNavigate()
   const [declining, setDeclining] = useState(false)
   const [replyToken, setReplyToken] = useState('')
@@ -167,12 +171,12 @@ function RequestItem({ request, context, onChanged }: { request: ClientRequest; 
   return (
     <li className="group__item">
       <div className="row">
-        <span className="group__title">{request.location || '想調整'}</span>
-        <StatusBadge status={request.status} />
+        <span className="group__title">{title || '想調整'}</span>
+        <StatusBadge status={request.status} label={request.sourceKind && request.status === 'declined' ? '已回覆' : undefined} />
       </div>
       <p className="pre-wrap">{request.description}</p>
       <span className="muted">
-        {request.requester} {formatDate(request.createdAt)} 從進度連結提出
+        {request.requester} {formatDate(request.createdAt)} 從{clientRequestSourceName(request) || '進度'}連結提出
       </span>
       {request.photoIds.length > 0 && (
         <div className="photo-grid">
@@ -188,11 +192,13 @@ function RequestItem({ request, context, onChanged }: { request: ClientRequest; 
       <ErrorText message={error} />
       {request.status === 'received' && !declining && (
         <div className="button-row">
-          <button type="button" className="button button--primary button--small" disabled={busy} onClick={convert}>
-            轉成變更單草稿
-          </button>
-          <button type="button" className="button button--quiet button--small" onClick={() => setDeclining(true)}>
-            不處理
+          {!request.sourceKind && (
+            <button type="button" className="button button--primary button--small" disabled={busy} onClick={convert}>
+              轉成變更單草稿
+            </button>
+          )}
+          <button type="button" className={`button button--small ${request.sourceKind ? 'button--primary' : 'button--quiet'}`} onClick={() => setDeclining(true)}>
+            {request.sourceKind ? '回覆業主' : '不處理'}
           </button>
         </div>
       )}
@@ -237,7 +243,7 @@ function CaseClientRequests({ caseId, clientName = '', orders = [], onChanged }:
   const open = requests.filter((request) => request.status === 'received').length
   return (
     <div className="stack">
-      <h2>業主想調整{open > 0 && <span className="muted">（{open} 項待回覆）</span>}</h2>
+      <h2>業主提問與調整{open > 0 && <span className="muted">（{open} 項待回覆）</span>}</h2>
       <ErrorText message={error} />
       <ul className="group">
         {requests.map((request) => (

@@ -1,0 +1,38 @@
+.payables__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.payables__summary::-webkit-details-marker {
+  display: none;
+}
+
+.payables__summary::after {
+  content: "▾";
+  color: var(--primary);
+}
+
+.payables__payee[open] > .payables__summary::after {
+  content: "▴";
+}
+
+.payables__body {
+  padding: 4px 12px 16px;
+}
+
+.payables__mark {
+  padding: 0 8px 8px;
+}
+
+.payables__confirm {
+  padding: 4px 16px 12px;
+}
+
+.payables__summary > .group__main {
+  flex: 1;
+}

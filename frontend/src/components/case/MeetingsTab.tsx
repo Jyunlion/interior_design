@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
 import { meetingReminderMessage, meetingWaitingDays, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { agendaPath, meetingAnchor } from '../../lib/agendaPath.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import '../../styles/meeting-note.css'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
+  const { hash } = useLocation()
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -28,6 +36,11 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    const written = loaded && hash.startsWith(`#${meetingAnchor('')}`) ? document.getElementById(hash.slice(1)) : null
+    return written ? revealWhenSettled(written) : undefined
+  }, [loaded, hash])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -51,15 +64,22 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
           submitLabel="儲存"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.createMeeting(caseData.id, input))) {
+            const saved = await run(() => api.createMeeting(caseData.id, input))
+            if (saved) {
               setAdding(false)
             }
+            return saved
           }}
         />
       ) : (
-        <button type="button" className="button button--primary button--block" onClick={() => setAdding(true)}>
-          新增會議紀錄
-        </button>
+        <div className="button-row button-row--split">
+          <Link className="button button--secondary" to={agendaPath(caseData.id)}>
+            準備這次要談的
+          </Link>
+          <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+            新增會議紀錄
+          </button>
+        </div>
       )}
       {loaded && notes.length === 0 && !adding && (
         <p className="empty">現場或電話討論後，把決定的事寫下來傳給業主確認，之後有爭議時就有書面依據。</p>
@@ -94,9 +114,11 @@ function MeetingRow({ caseData, note, run }: RowProps) {
           submitLabel={note.status === 'sent' ? '儲存（需重新傳給業主）' : '儲存'}
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            if (await run(() => api.updateMeeting(note.id, input))) {
+            const saved = await run(() => api.updateMeeting(note.id, input))
+            if (saved) {
               setEditing(false)
             }
+            return saved
           }}
         />
       </li>
@@ -104,7 +126,7 @@ function MeetingRow({ caseData, note, run }: RowProps) {
   }
 
   return (
-    <li className="group__item">
+    <li id={meetingAnchor(note.id)} className="group__item meeting-note">
       <div className="row">
         <span className="group__title">{note.title}</span>
         <StatusBadge status={note.status} />
@@ -140,9 +162,7 @@ function MeetingRow({ caseData, note, run }: RowProps) {
           <button type="button" className="button button--secondary button--small" onClick={() => setEditing(true)}>
             修改
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteMeeting(note.id))}>
-            刪除
-          </button>
+          <ProposalDelete label={note.title} action="刪除" linkSent={note.status === 'sent'} onDelete={deleteThenReload(run, () => api.deleteMeeting(note.id))} />
         </div>
       )}
     </li>
@@ -153,22 +173,29 @@ type FormProps = {
   initial: MeetingInput
   submitLabel: string
   onCancel: () => void
-  onSubmit: (input: MeetingInput) => Promise<void>
+  onSubmit: (input: MeetingInput) => Promise<boolean>
 }
 
 function MeetingForm({ initial, submitLabel, onCancel, onSubmit }: FormProps) {
   const [input, setInput] = useState<MeetingInput>({ heldOn: initial.heldOn, title: initial.title, attendees: initial.attendees, body: initial.body })
   const [busy, setBusy] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  const complete = input.title.trim() !== '' && input.body.trim() !== '' && input.heldOn !== ''
+
+  async function store(): Promise<boolean> {
+    if (!complete) {
+      return false
+    }
     setBusy(true)
-    await onSubmit(input)
+    const saved = await onSubmit(input)
     setBusy(false)
+    return saved
   }
 
+  const { form, submit } = useKeepTyping({ value: input, what: input.title.trim() || '會議紀錄', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <div className="grid-2">
         <label className="field">
           <span>日期</span>
@@ -197,7 +224,7 @@ function MeetingForm({ initial, submitLabel, onCancel, onSubmit }: FormProps) {
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.body.trim() || !input.heldOn}>
+        <button type="submit" className="button button--primary" disabled={busy || !complete}>
           {submitLabel}
         </button>
       </div>

@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
-import { combinedPaymentMessage, combinedPaymentTotal, paymentLabel } from '../lib/payments.ts'
-import { formatMoney } from '../lib/format.ts'
+import { combinedPaymentMessage, combinedPaymentTotal, combinedRequestLabel, installmentLabel } from '../lib/payments.ts'
+import { formatMoney, todayInTaipei } from '../lib/format.ts'
+import { defaultPaymentDue, maxPaymentDueDaysAway } from '../lib/paymentDue.ts'
+import { addDays } from '../lib/schedule.ts'
+import type { SendTone } from '../lib/activeSend.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 export type CombinedPaymentItem = { milestoneId: number; name: string; amount: number }
 
@@ -19,11 +23,16 @@ type Props = {
   onDone?: () => void
 }
 
-function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested, onDone }: Props) {
-  const [confirming, setConfirming] = useState(false)
+type FormProps = Omit<Props, 'gate'> & { onCancel: () => void; lineTone?: SendTone }
+
+export function CombinedPaymentForm({ caseName, clientName, items, onRequested, onCancel, onDone, lineTone }: FormProps) {
+  const today = todayInTaipei()
+  const latest = addDays(today, maxPaymentDueDaysAway)
+  const [dueOn, setDueOn] = useState(defaultPaymentDue(today))
   const [busy, setBusy] = useState(false)
   const [requested, setRequested] = useState<PaymentMilestone[]>([])
   const [error, setError] = useState('')
+  const { form } = useKeepTyping<HTMLDivElement>({ value: requested.length === 0 && dueOn !== defaultPaymentDue(today), saved: false, what: '一起請款的付款期限' })
 
   async function requestAll() {
     setBusy(true)
@@ -31,14 +40,13 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
     let failure = ''
     for (const item of items) {
       try {
-        done.push(await api.requestPayment(item.milestoneId))
+        done.push(await api.requestPayment(item.milestoneId, dueOn))
       } catch (caught) {
-        failure = `「${paymentLabel(item.name)}」沒有請款成功：${errorMessage(caught)}`
+        failure = `「${item.name}」沒有請款成功：${errorMessage(caught)}`
         break
       }
     }
     setBusy(false)
-    setConfirming(false)
     setError(failure && done.length > 0 ? `${failure}。前面已請款的 ${done.length} 期可以先傳給業主。` : failure)
     if (done.length > 0) {
       setRequested(done)
@@ -51,9 +59,12 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
       <div className="stack">
         <ErrorText message={error} />
         <ShareActions
+          reveal
           message={combinedPaymentMessage({ name: caseName, clientName }, requested)}
           title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
+          extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
           lineLabel={`傳到 LINE：${requested.length} 期請款`}
+          lineTone={lineTone}
         />
         {onDone && (
           <button type="button" className="button button--quiet button--small" onClick={onDone}>
@@ -64,47 +75,48 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
     )
   }
 
-  if (confirming) {
-    return (
-      <div className="card stack" role="group" aria-label={`${caseName}一起請款`}>
-        <p className="group__title">「{caseName}」一起請款這 {items.length} 期？</p>
-        <ul className="group">
-          {items.map((item) => (
-            <li key={item.milestoneId} className="group__item row">
-              <span>{item.name}</span>
-              <Money amount={item.amount} />
-            </li>
-          ))}
-        </ul>
-        <p className="row">
-          <strong>合計</strong>
-          <Money amount={combinedPaymentTotal(items)} />
-        </p>
-        <ErrorText message={error} />
-        <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>
-            取消
-          </button>
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void requestAll()}>
-            {busy ? '請款中…' : `確定請款 ${items.length} 期`}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="stack">
-      <button
-        type="button"
-        className="button button--primary button--block"
-        aria-label={`${caseName}一起請款（${items.length} 期）`}
-        onClick={() => gate.guard(() => setConfirming(true))}
-      >
-        一起請款（{items.length} 期）{formatMoney(combinedPaymentTotal(items))}
-      </button>
+    <div ref={form} className="card stack" role="group" aria-label={`${caseName}一起請款`}>
+      <p className="group__title">「{caseName}」一起請款這 {items.length} 期？</p>
+      <ul className="group">
+        {items.map((item) => (
+          <li key={item.milestoneId} className="group__item row">
+            <span>{item.name}</span>
+            <Money amount={item.amount} />
+          </li>
+        ))}
+      </ul>
+      <p className="row">
+        <strong>合計</strong>
+        <Money amount={combinedPaymentTotal(items)} />
+      </p>
+      <label className="field">
+        <span>付款期限（每一期都是這天）</span>
+        <input className="input" type="date" min={today} max={latest} value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+      </label>
       <ErrorText message={error} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+        <button type="button" className="button button--primary" disabled={busy || dueOn < today || dueOn > latest} onClick={() => void requestAll()}>
+          {busy ? '請款中…' : `確定請款 ${items.length} 期`}
+        </button>
+      </div>
     </div>
+  )
+}
+
+function CombinedPaymentRequest({ gate, ...request }: Props) {
+  const [open, setOpen] = useState(false)
+  if (open) {
+    return <CombinedPaymentForm {...request} onCancel={() => setOpen(false)} />
+  }
+  const label = combinedRequestLabel(request.items)
+  return (
+    <button type="button" className="button button--primary button--block" aria-label={`${request.caseName}${label}`} disabled={gate.checking} onClick={() => gate.guard(() => setOpen(true))}>
+      {gate.checking ? '處理中…' : label}
+    </button>
   )
 }
 

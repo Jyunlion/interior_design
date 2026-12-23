@@ -37,7 +37,7 @@ func TestSettlementTransferBatchConfirmsEveryPart(t *testing.T) {
 	listed = tc.milestones(caseID)
 	for i, receipt := range result.Receipts {
 		milestone := listed[i+1]
-		if receipt.MilestoneID != milestone.ID || receipt.MilestoneName != milestone.Name || receipt.PaidOn != "2026-12-09" || receipt.ShareToken == "" || receipt.ShareToken != milestone.ShareToken {
+		if receipt.MilestoneID != milestone.ID || receipt.MilestoneName != milestone.Label || receipt.PaidOn != "2026-12-09" || receipt.ShareToken == "" || receipt.ShareToken != milestone.ShareToken {
 			t.Fatalf("receipt %d = %+v, milestone %+v", i, receipt, milestone)
 		}
 		client.do(http.MethodGet, "/api/share/"+receipt.ShareToken, nil, http.StatusOK, nil)

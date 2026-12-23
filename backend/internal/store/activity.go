@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,6 +17,7 @@ const (
 	ActivityChangeOrderRejected ActivityKind = "change_order_rejected"
 	ActivityCaseAccepted        ActivityKind = "case_accepted"
 	ActivitySelectionsConfirmed ActivityKind = "selections_confirmed"
+	ActivitySelectionsRejected  ActivityKind = "selections_rejected"
 	ActivityRepairReported      ActivityKind = "repair_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
@@ -25,6 +28,7 @@ const (
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
 	ActivityCrewRequest         ActivityKind = "crew_request"
+	ActivityCrewIssue           ActivityKind = "crew_issue"
 	ActivityAppointmentOK       ActivityKind = "appointment_ok"
 	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
 	ActivityCrewClaim           ActivityKind = "crew_claim"
@@ -35,6 +39,18 @@ const (
 	ActivityHandoverSigned      ActivityKind = "handover_signed"
 	ActivityCrewInsurance       ActivityKind = "crew_insurance"
 	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
+	ActivityProposalReplied     ActivityKind = "proposal_replied"
+
+	ActivityDesignAgreementSigned ActivityKind = "design_agreement_signed"
+	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
+	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
+	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
+	ActivityCabinetsConfirmed     ActivityKind = "cabinets_confirmed"
+	ActivityNeedsChangeAsked      ActivityKind = "needs_change_asked"
+	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
+	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
+	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
+	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
 )
 
 type Activity struct {
@@ -56,14 +72,18 @@ type Activity struct {
 
 var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
-	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
+	ActivityCabinetsConfirmed: true,
 }
 
 const (
 	activityWindow = 14 * 24 * time.Hour
-	maxActivities  = 20
+	maxActivities  = 60
+
+	selectionComments = `COALESCE(string_agg(DISTINCT CASE WHEN s.client_comment <> '' THEN btrim(s.location || ' ' || s.item) || '：' || s.client_comment END, '；'), '')`
 )
 
 func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
@@ -84,10 +104,15 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM cases c
 		   WHERE c.accepted_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, '', 0
+		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, `+selectionComments+`, 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
 		   WHERE s.confirmed_at > ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0
+		   FROM material_selections s JOIN cases c ON c.id = s.case_id
+		   WHERE s.rejected_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, s.rejected_by, s.rejected_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN r.location = '' THEN '報修' ELSE '報修：' || r.location END,
 		          r.reporter, r.created_at, r.description, 0
@@ -112,18 +137,17 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.rework_done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
-		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ',
 		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason, a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
-		   WHERE a.reschedule_requested_at > ? AND c.archived_at IS NULL
+		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, m.name || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		   SELECT CAST(? AS TEXT), c.id, c.name, `+installmentLabel+` || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
 		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
 		          r.reported_by, r.reported_at, r.note, m.id
 		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
@@ -147,6 +171,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_requests kr JOIN crew_assignments a ON a.id = kr.crew_assignment_id JOIN cases c ON c.id = kr.case_id
 		   WHERE kr.created_at > ? AND kr.status = ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '現場問題', ki.reporter, ki.created_at,
+		          CASE WHEN ki.waiting THEN '停下來等你回覆：' ELSE '' END || ki.description, ki.id
+		   FROM crew_issues ki JOIN crew_assignments a ON a.id = ki.crew_assignment_id JOIN cases c ON c.id = ki.case_id
+		   WHERE ki.created_at > ? AND ki.status = ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CASE WHEN ap.reply_status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
 		          CASE WHEN ap.reply_status = ? THEN ap.title || ' ' || to_char(CAST(ap.starts_on AS DATE), 'FMMM/FMDD')
 		               ELSE ap.title || '改到 ' || to_char(CAST(ap.reply_starts_on AS DATE), 'FMMM/FMDD') ||
@@ -160,11 +189,16 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
 		   WHERE kc.created_at > ? AND kc.status = ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || ' NT$ ' || to_char(kc.amount, 'FM999,999,999,990'),
+		          kc.claimant, kc.resolved_at, kc.description, kc.id
+		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.resolved_at > ? AND kc.status = ? AND c.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = kc.id)
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '新客需求調查',
 		          CASE WHEN ci.updated_at = ci.submitted_at THEN '填好需求調查' ELSE '修改了需求調查' END,
 		          ci.contact_name, ci.updated_at, '', ci.id
 		   FROM client_intakes ci
-		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL
+		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL AND ci.paused_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, t.title, t.client_done_by, t.done_at, t.client_reply, t.id
 		   FROM case_todos t JOIN cases c ON c.id = t.case_id
@@ -190,6 +224,46 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          k.name, k.insurance_updated_at, k.insurance_note, k.id
 		   FROM crew_contacts k
 		   WHERE k.insurance_updated_at > ? AND k.insurance_updated_by = ?
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          dp.title || COALESCE((SELECT '，選' || o.name FROM design_proposal_options o WHERE o.proposal_id = dp.id AND o.chosen), ''),
+		          dp.confirmed_by, dp.confirmed_at, dp.client_comment, dp.id
+		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
+		   WHERE dp.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '設計委託單第 ' || da.version || ' 版 NT$ ' || to_char(da.total, 'FM999,999,999,990'),
+		          da.confirmed_by, da.confirmed_at, '', da.id
+		   FROM design_agreements da JOIN cases c ON c.id = da.case_id
+		   WHERE da.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END
+		            || COALESCE((SELECT '，變更單 #' || o.number || ' 草稿已拿掉這一行' FROM change_orders o WHERE o.id = tb.change_order_id), ''),
+		          tb.taken_back_by, tb.taken_back_at, tb.client_comment, tb.id
+		   FROM selection_take_backs tb JOIN cases c ON c.id = tb.case_id
+		   WHERE tb.taken_back_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '需求清單第 ' || nc.version || ' 版', nc.confirmed_by, nc.confirmed_at, '', nc.id
+		   FROM client_need_confirmations nc JOIN cases c ON c.id = nc.case_id
+		   WHERE nc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '開關插座表第 ' || oc.version || ' 版', oc.confirmed_by, oc.confirmed_at, '', oc.id
+		   FROM case_outlet_confirmations oc JOIN cases c ON c.id = oc.case_id
+		   WHERE oc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '櫃體表第 ' || kc.version || ' 版', kc.confirmed_by, kc.confirmed_at, '', kc.id
+		   FROM case_cabinet_confirmations kc JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT r.list || '_change_asked', c.id, c.name, '', r.asked_by, r.asked_at, CASE WHEN r.message = '' THEN '備註或補充 ' || json_array_length(r.line_ids::json) || ' 項' ELSE r.message END, r.id
+		   FROM client_list_asks r JOIN cases c ON c.id = r.case_id
+		   WHERE r.asked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(si.name, '、' ORDER BY si.id) || '的尺寸', '業主', MAX(si.size_at),
+		          COALESCE('已用在圖上的有改：' || string_agg(si.name, '、' ORDER BY si.id) FILTER (WHERE si.size_changed), ''), 0
+		   FROM client_supplied_items si JOIN cases c ON c.id = si.case_id
+		   WHERE si.size_at > ? AND si.size_by = ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -197,6 +271,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ChangeOrderApproved, ActivityChangeOrderApproved, ActivityChangeOrderRejected, since,
 		ActivityCaseAccepted, since,
 		ActivitySelectionsConfirmed, since,
+		ActivitySelectionsRejected, since,
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
@@ -208,14 +283,24 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewStatementReply, CrewStatementOK, since,
 		ActivityPunchFixReported, since,
 		ActivityCrewRequest, since, CrewRequestOpen,
+		ActivityCrewIssue, since, CrewIssueOpen,
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		ActivityCrewClaim, since, CrewClaimPending,
+		ActivityCrewClaimWithdrawn, since, CrewClaimWithdrawn,
 		ActivityIntakeSubmitted, since,
 		ActivityClientTodoDone, since,
 		ActivityCrewPayAck, since,
 		ActivityCrewLaborDay, since,
 		ActivityHandoverSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
+		ActivityProposalReplied, since,
+		ActivityDesignAgreementSigned, since,
+		ActivitySelectionTakenBack, SelectionRejected, since,
+		ActivityNeedsConfirmed, since,
+		ActivityOutletsConfirmed, since,
+		ActivityCabinetsConfirmed, since,
+		since,
+		ActivityItemSizesFilled, since, ClientItemByClient,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -242,6 +327,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	}
 	_ = rows.Close()
 	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
+		return nil, err
+	}
+	if err := s.withActivityRescheduleDates(ctx, activities); err != nil {
 		return nil, err
 	}
 	if err := s.withActivityClientNames(ctx, activities); err != nil {
@@ -280,6 +368,29 @@ func (s *Store) withClientTodoPhotoCounts(ctx context.Context, activities []Acti
 		}
 	}
 	return rows.Err()
+}
+
+func (s *Store) withActivityRescheduleDates(ctx context.Context, activities []Activity) error {
+	asked := map[int64]int{}
+	for i, activity := range activities {
+		if activity.Kind == ActivityCrewReschedule {
+			asked[activity.SourceID] = i
+		}
+	}
+	if len(asked) == 0 {
+		return nil
+	}
+	return eachRow(ctx, s.db, "crew reschedule dates",
+		`SELECT a.id, CAST(`+crewEntryDayBetween("a", "reschedule_starts_on", "reschedule_ends_on")+` AS TEXT), a.reschedule_ends_on FROM crew_assignments a WHERE a.id = ANY(?)`,
+		[]any{slices.Collect(maps.Keys(asked))}, func(row rowScanner) error {
+			var id int64
+			var dates CrewDates
+			if err := row.Scan(&id, scanEntryDay(&dates.StartsOn), &dates.EndsOn); err != nil {
+				return err
+			}
+			activities[asked[id]].Title += dates.shortText()
+			return nil
+		})
 }
 
 func (s *Store) withActivityClientNames(ctx context.Context, activities []Activity) error {

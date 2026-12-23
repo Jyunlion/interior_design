@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Milestone = { id: number; name: string }
 
@@ -114,6 +114,7 @@ test('client progress link lists two requested installments with their own amoun
 
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.goto(`/s/${progress.token}`)
+  await openFold(clientPage, '款項')
   const due = clientPage.getByRole('region', { name: '這次要付' })
   await expect(due.getByText('共 2 筆，合計')).toBeVisible()
   await expect(due.getByText('NT$ 50,000').first()).toBeVisible()

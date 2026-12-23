@@ -1,0 +1,61 @@
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../../api/types.ts'
+import { lazyPage } from '../../lib/lazyPage.ts'
+
+export type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare
+
+export const QuoteView = lazyPage(() => import('./QuoteView.tsx'))
+export const ChangeOrderView = lazyPage(() => import('./ChangeOrderView.tsx'))
+export const PaymentView = lazyPage(() => import('./PaymentView.tsx'))
+export const ProgressView = lazyPage(() => import('./ProgressView.tsx'))
+export const AcceptanceView = lazyPage(() => import('./AcceptanceView.tsx'))
+export const HandoverView = lazyPage(() => import('./HandoverView.tsx'))
+export const MeetingView = lazyPage(() => import('./MeetingView.tsx'))
+export const ProposalView = lazyPage(() => import('./ProposalView.tsx'))
+export const DesignAgreementView = lazyPage(() => import('./DesignAgreementView.tsx'))
+export const EstimateView = lazyPage(() => import('./EstimateView.tsx'))
+export const NeedsView = lazyPage(() => import('./NeedsView.tsx'))
+export const OutletsView = lazyPage(() => import('./OutletsView.tsx'))
+export const CabinetsView = lazyPage(() => import('./CabinetsView.tsx'))
+export const DocumentView = lazyPage(() => import('./DocumentView.tsx'))
+export const DrawingApprovalView = lazyPage(() => import('./DrawingApprovalView.tsx'))
+export const CrewView = lazyPage(() => import('./CrewView.tsx'))
+export const CrewPriceView = lazyPage(() => import('./CrewPriceView.tsx'))
+export const PunchView = lazyPage(() => import('./PunchView.tsx'))
+export const PeerView = lazyPage(() => import('./PeerView.tsx'))
+export const SelectionsView = lazyPage(() => import('./SelectionsView.tsx'))
+export const SettlementView = lazyPage(() => import('./SettlementView.tsx'))
+export const CrewScheduleView = lazyPage(() => import('./CrewScheduleView.tsx'))
+export const CrewStatementPage = lazyPage(() => import('./CrewStatementPage.tsx'))
+export const ClientIntakeView = lazyPage(() => import('./ClientIntakeView.tsx'))
+
+const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
+  quote: QuoteView,
+  change_order: ChangeOrderView,
+  payment: PaymentView,
+  progress: ProgressView,
+  acceptance: AcceptanceView,
+  handover: HandoverView,
+  meeting: MeetingView,
+  proposal: ProposalView,
+  design_agreement: DesignAgreementView,
+  estimate: EstimateView,
+  needs: NeedsView,
+  outlets: OutletsView,
+  cabinets: CabinetsView,
+  document: DocumentView,
+  drawing_approval: DrawingApprovalView,
+  crew: CrewView,
+  crew_price: CrewPriceView,
+  punch: PunchView,
+  peer: PeerView,
+  selections: SelectionsView,
+  settlement: SettlementView,
+  crew_schedule: CrewScheduleView,
+  crew_statement: CrewStatementPage,
+  client_intake: ClientIntakeView,
+}
+
+export async function withViewLoaded<T extends AnyShare>(share: T): Promise<T> {
+  await viewOfKind[share.kind].preload()
+  return share
+}

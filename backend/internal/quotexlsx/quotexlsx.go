@@ -3,6 +3,7 @@ package quotexlsx
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,14 @@ type Studio struct {
 	Phone   string
 	TaxID   string
 	Address string
+	Logo    *Logo
+}
+
+type Logo struct {
+	ContentType string
+	Width       int
+	Height      int
+	Content     []byte
 }
 
 type Field struct {
@@ -23,6 +32,7 @@ type Field struct {
 
 type Line struct {
 	Trade         string
+	Space         string
 	Name          string
 	Spec          string
 	Unit          string
@@ -44,12 +54,32 @@ type Document struct {
 	Lines        []Line
 	Subtotal     int64
 	Discount     int64
+	DesignCredit int64
 	TaxRate      int
 	Tax          int64
 	Total        int64
 	Terms        string
 	TermsHeading string
 	Installments []Installment
+
+	InstallmentsNote string
+}
+
+type sheetColumn struct {
+	title string
+	width float64
+}
+
+func (d Document) usesSpaces() bool {
+	return slices.ContainsFunc(d.Lines, func(line Line) bool { return line.Space != "" })
+}
+
+func columnsFor(d Document) []sheetColumn {
+	columns := slices.Clone(leadingColumns)
+	if d.usesSpaces() {
+		columns = append(columns, spaceColumn)
+	}
+	return append(columns, itemColumns...)
 }
 
 type Section struct {
@@ -60,17 +90,23 @@ type Section struct {
 
 const (
 	firstColumn = "A"
-	lastColumn  = "I"
-	labelColumn = "G"
-	moneyColumn = "H"
 	otherTrade  = "其他"
 	quantityOne = 1000
+
+	logoRowPoints       = 42
+	logoTopPixels       = 4
+	logoMaxHeightPixels = 48.0
+	logoMaxWidthPixels  = 240.0
+	pixelsPerCharacter  = 7
+	columnPaddingPixels = 5
 )
 
 var (
-	columnHeaders = []string{"項次", "工種", "品名", "規格", "單位", "數量", "單價", "複價", "備註"}
-	columnWidths  = []float64{6, 10, 26, 20, 7, 9, 12, 13, 22}
-	numerals      = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
+	logoExtensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg"}
+	leadingColumns = []sheetColumn{{"項次", 6}, {"工種", 10}}
+	spaceColumn    = sheetColumn{"空間", 10}
+	itemColumns    = []sheetColumn{{"品名", 26}, {"規格", 20}, {"單位", 7}, {"數量", 9}, {"單價", 12}, {"複價", 13}, {"備註", 22}}
+	numerals       = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
 )
 
 func GroupByTrade(lines []Line) []Section {
@@ -121,7 +157,7 @@ func (d Document) Write(w io.Writer) error {
 	if err := file.SetSheetName("Sheet1", sheet); err != nil {
 		return err
 	}
-	b, err := newBuilder(file, sheet)
+	b, err := newBuilder(file, sheet, columnsFor(d))
 	if err != nil {
 		return err
 	}
@@ -141,24 +177,29 @@ type styles struct {
 type builder struct {
 	file      *excelize.File
 	sheet     string
+	columns   []sheetColumn
+	label     string
+	money     string
+	last      string
 	row       int
 	headerRow int
 	style     styles
 }
 
-func newBuilder(file *excelize.File, sheet string) (*builder, error) {
-	b := &builder{file: file, sheet: sheet}
+func newBuilder(file *excelize.File, sheet string, columns []sheetColumn) (*builder, error) {
+	b := &builder{file: file, sheet: sheet, columns: columns}
 	if err := b.defineStyles(); err != nil {
 		return nil, err
 	}
-	for i, width := range columnWidths {
-		column, err := excelize.ColumnNumberToName(i + 1)
+	for i, column := range columns {
+		name, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {
 			return nil, err
 		}
-		if err := file.SetColWidth(sheet, column, column, width); err != nil {
+		if err := file.SetColWidth(sheet, name, name, column.width); err != nil {
 			return nil, err
 		}
+		b.label, b.money, b.last = b.money, b.last, name
 	}
 	return b, nil
 }
@@ -238,18 +279,48 @@ func (b *builder) layout(d Document) error {
 	return nil
 }
 
+func (b *builder) logo(logo *Logo) error {
+	if logo == nil {
+		return nil
+	}
+	row := b.next()
+	if err := b.file.SetRowHeight(b.sheet, row, logoRowPoints); err != nil {
+		return err
+	}
+	scale := min(logoMaxHeightPixels/float64(logo.Height), logoMaxWidthPixels/float64(logo.Width), 1)
+	sheetWidth := 0.0
+	for _, column := range b.columns {
+		sheetWidth += column.width*pixelsPerCharacter + columnPaddingPixels
+	}
+	return b.file.AddPictureFromBytes(b.sheet, cell(firstColumn, row), &excelize.Picture{
+		Extension: logoExtensions[logo.ContentType],
+		File:      logo.Content,
+		Format: &excelize.GraphicOptions{
+			AltText:     "工作室標誌",
+			ScaleX:      scale,
+			ScaleY:      scale,
+			OffsetX:     int((sheetWidth - float64(logo.Width)*scale) / 2),
+			OffsetY:     logoTopPixels,
+			Positioning: "oneCell",
+		},
+	})
+}
+
 func (b *builder) header(d Document) error {
+	if err := b.logo(d.Studio.Logo); err != nil {
+		return err
+	}
 	if d.Studio.Name != "" {
-		if err := b.merged(firstColumn, lastColumn, b.next(), d.Studio.Name, b.style.studio); err != nil {
+		if err := b.merged(firstColumn, b.last, b.next(), d.Studio.Name, b.style.studio); err != nil {
 			return err
 		}
 	}
 	if contact := studioContact(d.Studio); contact != "" {
-		if err := b.merged(firstColumn, lastColumn, b.next(), contact, b.style.contact); err != nil {
+		if err := b.merged(firstColumn, b.last, b.next(), contact, b.style.contact); err != nil {
 			return err
 		}
 	}
-	if err := b.merged(firstColumn, lastColumn, b.next(), d.Title, b.style.title); err != nil {
+	if err := b.merged(firstColumn, b.last, b.next(), d.Title, b.style.title); err != nil {
 		return err
 	}
 	for i := 0; i < len(d.Fields); i += 2 {
@@ -258,7 +329,7 @@ func (b *builder) header(d Document) error {
 			return err
 		}
 		if i+1 < len(d.Fields) {
-			if err := b.merged("F", lastColumn, row, fieldText(d.Fields[i+1]), b.style.info); err != nil {
+			if err := b.merged("F", b.last, row, fieldText(d.Fields[i+1]), b.style.info); err != nil {
 				return err
 			}
 		}
@@ -283,16 +354,16 @@ func fieldText(field Field) string {
 
 func (b *builder) table(d Document) error {
 	b.headerRow = b.next()
-	for i, title := range columnHeaders {
-		column, err := excelize.ColumnNumberToName(i + 1)
+	for i, column := range b.columns {
+		name, err := excelize.ColumnNumberToName(i + 1)
 		if err != nil {
 			return err
 		}
-		if err := b.file.SetCellStr(b.sheet, cell(column, b.headerRow), title); err != nil {
+		if err := b.file.SetCellStr(b.sheet, cell(name, b.headerRow), column.title); err != nil {
 			return err
 		}
 	}
-	if err := b.file.SetCellStyle(b.sheet, cell(firstColumn, b.headerRow), cell(lastColumn, b.headerRow), b.style.header); err != nil {
+	if err := b.file.SetCellStyle(b.sheet, cell(firstColumn, b.headerRow), cell(b.last, b.headerRow), b.style.header); err != nil {
 		return err
 	}
 	for index, section := range GroupByTrade(d.Lines) {
@@ -305,7 +376,7 @@ func (b *builder) table(d Document) error {
 
 func (b *builder) section(index int, section Section) error {
 	heading := SectionNumber(index) + "、" + TradeHeading(section.Trade)
-	if err := b.merged(firstColumn, lastColumn, b.next(), heading, b.style.section); err != nil {
+	if err := b.merged(firstColumn, b.last, b.next(), heading, b.style.section); err != nil {
 		return err
 	}
 	for i, line := range section.Lines {
@@ -314,16 +385,21 @@ func (b *builder) section(index int, section Section) error {
 		}
 	}
 	row := b.next()
-	if err := b.merged(firstColumn, labelColumn, row, TradeHeading(section.Trade)+" 小計", b.style.section); err != nil {
+	if err := b.merged(firstColumn, b.label, row, TradeHeading(section.Trade)+" 小計", b.style.section); err != nil {
 		return err
 	}
-	if err := b.file.SetCellInt(b.sheet, cell(moneyColumn, row), section.Subtotal); err != nil {
+	if err := b.file.SetCellInt(b.sheet, cell(b.money, row), section.Subtotal); err != nil {
 		return err
 	}
-	if err := b.file.SetCellStyle(b.sheet, cell(moneyColumn, row), cell(moneyColumn, row), b.style.sectionMoney); err != nil {
+	if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), b.style.sectionMoney); err != nil {
 		return err
 	}
-	return b.file.SetCellStyle(b.sheet, cell(lastColumn, row), cell(lastColumn, row), b.style.section)
+	return b.file.SetCellStyle(b.sheet, cell(b.last, row), cell(b.last, row), b.style.section)
+}
+
+type lineCell struct {
+	value any
+	style int
 }
 
 func (b *builder) line(number int, line Line) error {
@@ -334,24 +410,24 @@ func (b *builder) line(number int, line Line) error {
 		quantityStyle = b.style.decimal
 		quantity = float64(line.QuantityMilli) / quantityOne
 	}
-	cells := []struct {
-		column string
-		value  any
-		style  int
-	}{
-		{"A", number, b.style.center},
-		{"B", line.Trade, b.style.text},
-		{"C", line.Name, b.style.text},
-		{"D", line.Spec, b.style.text},
-		{"E", line.Unit, b.style.center},
-		{"F", quantity, quantityStyle},
-		{"G", line.UnitPrice, b.style.money},
-		{"H", line.Amount, b.style.money},
-		{"I", line.Note, b.style.text},
+	cells := []lineCell{{number, b.style.center}, {line.Trade, b.style.text}}
+	if slices.Contains(b.columns, spaceColumn) {
+		cells = append(cells, lineCell{line.Space, b.style.text})
 	}
-	for _, c := range cells {
-		ref := cell(c.column, row)
-		var err error
+	cells = append(cells,
+		lineCell{line.Name, b.style.text},
+		lineCell{line.Spec, b.style.text},
+		lineCell{line.Unit, b.style.center},
+		lineCell{quantity, quantityStyle},
+		lineCell{line.UnitPrice, b.style.money},
+		lineCell{line.Amount, b.style.money},
+		lineCell{line.Note, b.style.text},
+	)
+	for i, c := range cells {
+		ref, err := excelize.CoordinatesToCellName(i+1, row)
+		if err != nil {
+			return err
+		}
 		if text, ok := c.value.(string); ok {
 			err = b.file.SetCellStr(b.sheet, ref, text)
 		} else {
@@ -377,6 +453,9 @@ func TotalRows(d Document) []TotalRow {
 	if d.Discount > 0 {
 		rows = append(rows, TotalRow{"優惠折讓", -d.Discount})
 	}
+	if d.DesignCredit > 0 {
+		rows = append(rows, TotalRow{"設計費折抵", -d.DesignCredit})
+	}
 	label := "合計"
 	if d.Tax != 0 {
 		rows = append(rows, TotalRow{fmt.Sprintf("營業稅 %d%%", d.TaxRate), d.Tax})
@@ -394,13 +473,13 @@ func (b *builder) totals(d Document) error {
 			labelStyle, moneyStyle = b.style.total, b.style.totalMoney
 		}
 		row := b.next()
-		if err := b.merged(firstColumn, labelColumn, row, total.Label, labelStyle); err != nil {
+		if err := b.merged(firstColumn, b.label, row, total.Label, labelStyle); err != nil {
 			return err
 		}
-		if err := b.file.SetCellInt(b.sheet, cell(moneyColumn, row), total.Amount); err != nil {
+		if err := b.file.SetCellInt(b.sheet, cell(b.money, row), total.Amount); err != nil {
 			return err
 		}
-		if err := b.file.SetCellStyle(b.sheet, cell(moneyColumn, row), cell(moneyColumn, row), moneyStyle); err != nil {
+		if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), moneyStyle); err != nil {
 			return err
 		}
 	}
@@ -417,11 +496,11 @@ func (b *builder) terms(d Document) error {
 	if heading == "" {
 		heading = "備註與條款"
 	}
-	if err := b.merged(firstColumn, lastColumn, b.next(), heading, b.style.heading); err != nil {
+	if err := b.merged(firstColumn, b.last, b.next(), heading, b.style.heading); err != nil {
 		return err
 	}
 	for _, line := range strings.Split(terms, "\n") {
-		if err := b.merged(firstColumn, lastColumn, b.next(), strings.TrimRight(line, "\r"), b.style.wrap); err != nil {
+		if err := b.merged(firstColumn, b.last, b.next(), strings.TrimRight(line, "\r"), b.style.wrap); err != nil {
 			return err
 		}
 	}
@@ -433,23 +512,26 @@ func (b *builder) installments(d Document) error {
 		return nil
 	}
 	b.next()
-	if err := b.merged(firstColumn, lastColumn, b.next(), "付款方式", b.style.heading); err != nil {
+	if err := b.merged(firstColumn, b.last, b.next(), "付款方式", b.style.heading); err != nil {
 		return err
 	}
 	for i, installment := range d.Installments {
 		row := b.next()
 		label := fmt.Sprintf("第 %d 期　%s", i+1, installment.Name)
-		if err := b.merged(firstColumn, labelColumn, row, label, b.style.wrap); err != nil {
+		if err := b.merged(firstColumn, b.label, row, label, b.style.wrap); err != nil {
 			return err
 		}
-		if err := b.file.SetCellInt(b.sheet, cell(moneyColumn, row), installment.Amount); err != nil {
+		if err := b.file.SetCellInt(b.sheet, cell(b.money, row), installment.Amount); err != nil {
 			return err
 		}
-		if err := b.file.SetCellStyle(b.sheet, cell(moneyColumn, row), cell(moneyColumn, row), b.style.money); err != nil {
+		if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), b.style.money); err != nil {
 			return err
 		}
 	}
-	return nil
+	if d.InstallmentsNote == "" {
+		return nil
+	}
+	return b.merged(firstColumn, b.last, b.next(), d.InstallmentsNote, b.style.wrap)
 }
 
 func (b *builder) signature(Document) error {
@@ -458,7 +540,7 @@ func (b *builder) signature(Document) error {
 	if err := b.merged("A", "D", row, "業主簽名：", b.style.heading); err != nil {
 		return err
 	}
-	return b.merged("F", lastColumn, row, "日期：", b.style.heading)
+	return b.merged("F", b.last, row, "日期：", b.style.heading)
 }
 
 func (b *builder) pageSetup() error {

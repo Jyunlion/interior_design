@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
-import { awaitingConfirmation, openItemsByTrade, punchMessage, type TradeGroup } from '../../lib/punch.ts'
+import { awaitingConfirmation, openItemsByTrade, punchMessage } from '../../lib/punch.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -22,7 +25,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
   const [loaded, setLoaded] = useState(false)
   const [linkToken, setLinkToken] = useState('')
-  const [dispatched, setDispatched] = useState<{ group: TradeGroup; dispatch: PunchDispatch } | null>(null)
+  const [dispatched, setDispatched] = useState<PunchDispatch & { tradeKey: string } | null>(null)
   const [error, setError] = useState('')
   const [acceptanceTodo, setAcceptanceTodo] = useState<CaseClientTodo | null>(null)
 
@@ -52,23 +55,25 @@ function PunchTab({ caseData, onChanged }: Props) {
     onChanged()
   }
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
       await action()
       setError('')
       refresh()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
-  async function handleLink() {
+  const handleLink = useGuardedSend(async () => {
     try {
       setLinkToken((await api.acceptanceLink(caseData.id)).token)
     } catch (failure) {
       setError(errorMessage(failure))
     }
-  }
+  })
 
   async function recordReminder() {
     try {
@@ -81,17 +86,18 @@ function PunchTab({ caseData, onChanged }: Props) {
     }
   }
 
-  async function handleDispatch(group: TradeGroup) {
+  const handleDispatch = useGuardedSend(async (tradeKey: string) => {
     try {
-      setDispatched({ group, dispatch: await api.dispatchPunchTrade(caseData.id, group.tradeKey) })
+      setDispatched({ ...(await api.dispatchPunchTrade(caseData.id, tradeKey)), tradeKey })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
-  }
+  })
 
   const openCount = items.filter((item) => item.status === 'open').length
   const tradeGroups = openItemsByTrade(items)
+  const dispatchedGroup = dispatched && tradeGroups.find((group) => group.tradeKey === dispatched.tradeKey)
   const waiting = awaitingConfirmation(items).length
 
   return (
@@ -125,15 +131,17 @@ function PunchTab({ caseData, onChanged }: Props) {
         />
       )}
       {!caseData.acceptedAt && !linkToken && (
-        <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+        <button type="button" className="button button--secondary button--small" onClick={() => handleLink()}>
           驗收連結給業主
         </button>
       )}
       {linkToken && (
         <ShareActions
+          reveal
           token={linkToken}
           title="驗收連結"
           message={acceptanceMessage(caseData)}
+          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
         />
       )}
       {tradeGroups.length > 0 && (
@@ -141,18 +149,20 @@ function PunchTab({ caseData, onChanged }: Props) {
           <p className="hint">把待改善的項目傳給師傅</p>
           <div className="button-row">
             {tradeGroups.map((group) => (
-              <button key={group.tradeKey} type="button" className="button button--line button--small" onClick={() => handleDispatch(group)}>
+              <button key={group.tradeKey} type="button" className="button button--line button--small" onClick={() => handleDispatch(group.tradeKey)}>
                 傳給{group.tradeKey ? `${group.trade}師傅` : '師傅'}（{group.items.length}）
               </button>
             ))}
           </div>
         </div>
       )}
-      {dispatched && (
+      {dispatched && dispatchedGroup && (
         <ShareActions
-          token={dispatched.dispatch.token}
-          title={`傳給${dispatched.dispatch.crewName || (dispatched.group.tradeKey ? `${dispatched.group.trade}師傅` : '師傅')}`}
-          message={punchMessage(caseData.name, caseData.address, dispatched.group, dispatched.dispatch.crewName)}
+          key={dispatched.token}
+          reveal
+          token={dispatched.token}
+          title={`傳給${dispatched.crewName || (dispatchedGroup.tradeKey ? `${dispatchedGroup.trade}師傅` : '師傅')}`}
+          message={punchMessage(caseData.name, caseData.address, dispatchedGroup, dispatched.crewName)}
           previewLabel="預覽師傅畫面"
         />
       )}
@@ -177,7 +187,7 @@ type FormProps = {
   caseId: number
   initial?: PunchItemInput
   submitLabel: string
-  onSubmit: (input: PunchItemInput) => Promise<void>
+  onSubmit: (input: PunchItemInput) => Promise<boolean>
   onCancel?: () => void
 }
 
@@ -185,19 +195,30 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
   const [input, setInput] = useState<PunchItemInput>(initial)
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [round, setRound] = useState(0)
+  const form = useRef<HTMLFormElement>(null)
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
-    await onSubmit({ ...input, description: input.description.trim() })
+    const saved = await onSubmit({ ...input, description: input.description.trim() })
     setBusy(false)
-    if (!onCancel) {
+    if (saved && !onCancel) {
       setInput(emptyInput)
+      setRound((current) => current + 1)
     }
+    return saved
   }
 
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
+  }
+
+  const complete = photosPending === 0 && input.description.trim() !== ''
+  useUnsavedEdit({ dirty: differs(input, initial), what: `缺失 ${input.description.trim()}`.trim(), save: async () => complete && !busy && store(), element: form })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={handleSubmit}>
       <div className="grid-2">
         <label className="field">
           <span>位置</span>
@@ -212,14 +233,14 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
         <span>缺失說明</span>
         <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
       </label>
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => setInput((current) => ({ ...current, photoIds }))} onPendingChange={setPhotosPending} />
+      <PhotoUploader key={round} caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.description.trim()}>
+        <button type="submit" className="button button--primary" disabled={busy || !complete}>
           {submitLabel}
         </button>
       </div>
@@ -230,7 +251,7 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
 type RowProps = {
   caseId: number
   item: PunchItem
-  run: (action: () => Promise<unknown>) => Promise<void>
+  run: (action: () => Promise<unknown>) => Promise<boolean>
 }
 
 function PunchRow({ caseId, item, run }: RowProps) {
@@ -248,8 +269,11 @@ function PunchRow({ caseId, item, run }: RowProps) {
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            await run(() => api.updatePunchItem(item.id, input))
-            setEditing(false)
+            const saved = await run(() => api.updatePunchItem(item.id, input))
+            if (saved) {
+              setEditing(false)
+            }
+            return saved
           }}
         />
       </li>
@@ -307,9 +331,12 @@ function PunchRow({ caseId, item, run }: RowProps) {
         <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
           編輯
         </button>
-        <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deletePunchItem(item.id))}>
-          刪除
-        </button>
+        <ProposalDelete
+          label={`缺失「${item.description}」`}
+          action="刪除"
+          consequence={`業主的驗收連結也不會再列出${report ? '，師傅回報的改善紀錄會一起刪除' : ''}。`}
+          onDelete={deleteThenReload(run, () => api.deletePunchItem(item.id))}
+        />
       </div>
     </li>
   )

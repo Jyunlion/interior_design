@@ -1,0 +1,22 @@
+.payment-due {
+  font-size: 0.9375rem;
+}
+
+.payment-due .button--small {
+  flex: none;
+  white-space: nowrap;
+}
+
+.payment-due .hint {
+  margin: 0;
+}
+
+.billing-ready__unpaid {
+  display: block;
+  color: var(--muted);
+}
+
+.action-bar__confirm {
+  max-width: 608px;
+  margin: 0 auto 8px;
+}

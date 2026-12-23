@@ -3,8 +3,12 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import { dismissSetupCard, setupCardDismissed, setupCardText, studioIncomplete, studioLink } from '../lib/studioProfile.ts'
 
-function StudioSetupCard() {
+type Props = { onShown?: (shown: boolean) => void }
+
+function StudioSetupCard({ onShown }: Props) {
   const [visible, setVisible] = useState(false)
+
+  useEffect(() => onShown?.(visible), [visible, onShown])
 
   useEffect(() => {
     if (setupCardDismissed()) {

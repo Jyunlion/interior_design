@@ -14,16 +14,19 @@ type BudgetQuote struct {
 	Total   int64  `json:"total"`
 	TaxRate int    `json:"taxRate"`
 
-	PendingChangeCount int `json:"pendingChangeCount,omitempty"`
+	PendingChangeCount int    `json:"pendingChangeCount,omitempty"`
+	BudgetText         string `json:"budgetText,omitempty"`
 }
 
 func (s *Store) LatestBudgetQuote(ctx context.Context, caseID int64) (*BudgetQuote, error) {
 	var quote BudgetQuote
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, version, status, total, tax_rate,
-			(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = quotes.case_id AND o.status = ?)
+			(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = quotes.case_id AND o.status = ?),
+			COALESCE((SELECT i.budget_text FROM client_intakes i JOIN cases c ON c.id = i.case_id
+				WHERE i.case_id = quotes.case_id AND i.budget = c.budget LIMIT 1), '')
 		FROM quotes WHERE case_id = ? ORDER BY version DESC LIMIT 1`, ChangeOrderSent, caseID).
-		Scan(&quote.QuoteID, &quote.Version, &quote.Status, &quote.Total, &quote.TaxRate, &quote.PendingChangeCount)
+		Scan(&quote.QuoteID, &quote.Version, &quote.Status, &quote.Total, &quote.TaxRate, &quote.PendingChangeCount, &quote.BudgetText)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
+import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('designer records a material order that arrives after the crew, sees it on home, then marks it arrived', async ({ page }) => {
   const suffix = uniqueSuffix()
@@ -8,7 +8,7 @@ test('designer records a material order that arrives after the crew, sees it on 
   const item = `霧面灰地磚${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName })
   await apiCall(page, 'POST', `/cases/${created.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
   const section = page.getByRole('region', { name: /材料下訂/ })
 
@@ -26,11 +26,10 @@ test('designer records a material order that arrives after the crew, sees it on 
     await expect(row.getByRole('link', { name: 'LINE 問廠商' })).toHaveAttribute('href', /line\.me/)
   })
 
-  await test.step('home lists the order under today’s tasks and the case card flags it', async () => {
-    await page.goto('/')
-    const today = page.getByRole('region', { name: '今天要做的事' })
-    await expect(today.getByText(/材料到貨要追 \d+ 項/)).toBeVisible()
-    await expect(page.getByRole('listitem').filter({ hasText: caseName }).getByText('材料到貨晚於進場 1 項')).toBeVisible()
+  await test.step('home gathers the order with what the tiler still lacks', async () => {
+    await openHome(page)
+    await expect(homeTask(page, caseName, /進場前還缺東西.*還缺 .*1 項材料/)).toBeVisible()
+    await expect(homeTask(page, caseName, '材料到貨要追')).toHaveCount(0)
   })
 
   await test.step('designer marks it arrived and the warning clears', async () => {
@@ -52,7 +51,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
   const item = `系統櫃板材${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName })
   const section = page.getByRole('region', { name: /材料下訂/ })
   const row = section.getByRole('listitem').filter({ hasText: item })
   const expenseRows = page.getByRole('list', { name: '支出明細' }).getByRole('listitem')
@@ -89,6 +88,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
 
   await test.step('deleting the expense returns the button on the order', async () => {
     await expenseRows.first().getByRole('button', { name: '刪除', exact: true }).click()
+    await expenseRows.first().getByRole('button', { name: '確定刪除' }).click()
     await expect(expenseRows).toHaveCount(0)
     await page.goto(`/cases/${created.id}?tab=selections`)
     await expect(row.getByText('已記支出', { exact: false })).toHaveCount(0)

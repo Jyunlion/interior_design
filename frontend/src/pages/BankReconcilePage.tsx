@@ -8,6 +8,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
   switch (candidate.kind) {
@@ -91,7 +92,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
       {confirmed ? (
         <p className="bank-line__done">✓ 已記收款：{confirmed}</p>
       ) : line.confidence === 'recorded' ? (
-        <p className="muted">同一天已記過一筆相同金額的收款。</p>
+        <p className="muted">同一天已記過相同金額{line.recorded ? `：${candidateTitle(line.recorded)}` : '的收款'}。</p>
       ) : choices.length > 0 ? (
         <>
           {chosen && (
@@ -177,6 +178,8 @@ function DepositReconcile() {
   const [confirmed, setConfirmed] = useState<Record<number, string>>({})
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set())
 
+  const { form } = useKeepTyping<HTMLElement>({ value: match ? '' : text.trim(), what: '貼上的入帳明細' })
+
   function resetLines() {
     setConfirmed({})
     setSkipped(new Set())
@@ -230,7 +233,7 @@ function DepositReconcile() {
 
   return (
     <>
-      <section className="stack" aria-label="貼上網銀明細">
+      <section ref={form} className="stack" aria-label="貼上網銀明細">
         <label className="field">
           <span>貼上網銀入帳明細</span>
           <textarea
@@ -306,7 +309,9 @@ function BankReconcilePage() {
           </button>
         ))}
       </div>
-      {mode === 'expenses' ? <ExpenseReconcile /> : <DepositReconcile />}
+      <div className="stack" data-tab-content>
+        {mode === 'expenses' ? <ExpenseReconcile /> : <DepositReconcile />}
+      </div>
     </main>
   )
 }

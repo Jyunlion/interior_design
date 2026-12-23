@@ -54,9 +54,31 @@ describe('schedule helpers', () => {
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
 
+  it('does not repeat 工程 when the trade already ends with it', () => {
+    expect(crewMessage({ ...assignment, trade: '水電工程' })).toContain('「王宅」水電工程，麻煩')
+  })
+
+  it('mentions the client selections before the link', () => {
+    const link = 'https://example.test/s/abc'
+    const text = (confirmed: number, waiting: number) => crewMessage(assignment, link, [], false, { confirmed, waiting })
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, { confirmed: 1, waiting: 1, unsigned: 2 })).toContain('請先對照；另有 1 項還在等業主確認，2 項款式定了、價錢還沒簽，先不要施作。')
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, { confirmed: 0, waiting: 0, unsigned: 1 })).toContain('有 1 項材料款式定了、價錢還沒簽，先不要施作（連結裡有列）。')
+    expect(text(2, 0)).toContain('備註：管線重拉\n業主選定的材料也在連結裡，施作前請先對照。\n施工圖和確認進場：')
+    expect(text(2, 1)).toContain('施作前請先對照；另有 1 項還在等業主確認，先不要施作。\n')
+    expect(text(0, 1)).toContain('有 1 項材料還在等業主確認，先不要施作（連結裡有列）。\n')
+    expect(text(0, 0)).toBe(crewMessage(assignment, link))
+    expect(crewMessage(assignment, undefined, [], false, { confirmed: 2, waiting: 0 })).toBe(crewMessage(assignment))
+  })
+
+  it('names the drawings tagged for the crew trade above the link', () => {
+    expect(crewMessage(assignment, 'https://example.test/s/abc', [], false, undefined, ['水電配置圖'])).toContain(`施工圖請先看：水電配置圖\n施工圖和確認進場：https://example.test/s/abc`)
+    expect(crewMessage(assignment, undefined, [], false, undefined, ['水電配置圖'])).toBe(crewMessage(assignment))
+  })
+
   it('adds the agreed pay line only when asked and the schedule has one', () => {
     const paid = { ...assignment, agreedPay: 65000 }
-    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage({ ...paid, payAck: { at: '2026-12-15T02:00:00Z', by: '阿明', amount: 65000 } }, 'https://example.test/s/abc', [], true)).toContain('工錢：NT$ 65,000（已講好）\n')
     expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null, dayRate: 2500 }, undefined, [], true)).toContain('工錢：點工每工 NT$ 2,500（已講好）')
@@ -137,6 +159,37 @@ describe('next trade notice', () => {
       '師傅您好，王宅的水電已完工（12/10），您的木作可以照 1/5 進場，詳情與施工圖請看連結：L',
     )
     expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
+  })
+
+  it('tells the covering crew to wait instead of come in while photos are missing', () => {
+    const holds = [{ trade: '防水', names: ['防水層與轉角', '試水水位'] }]
+    const wait = '先別蓋上去，等我通知。防水還沒拍照：防水層與轉角、試水水位'
+    expect(nextTradeMessage('王宅', { ...notice, doneTrade: '防水', trade: '磁磚' }, 'L', holds)).toBe(
+      `阿明師傅您好，王宅的防水已完工（12/10），您的磁磚排在 12/12 進場。\n${wait}\n詳情與施工圖請看連結：L`,
+    )
+    expect(crewMessage({ ...assignment, coverHolds: holds }, 'L')).toContain(`\n${wait}\n`)
+    expect(rescheduleReply({ ...assignment, coverHolds: holds }, true, 'L')).toContain(`\n${wait}\n`)
+    expect(crewMessage(assignment, 'L')).not.toContain('先別蓋')
+    expect(rescheduleReply(assignment, true, 'L')).not.toContain('先別蓋')
+  })
+
+  it('says in one line how many things must be photographed before they are covered', () => {
+    const photoItems = [
+      { id: 1, name: '給水管走向', waived: false, photoIds: [] },
+      { id: 2, name: '試壓表', waived: false, photoIds: [] },
+      { id: 3, name: '弱電箱', waived: true, photoIds: [] },
+    ]
+    expect(crewMessage({ ...assignment, photoItems }, 'L')).toContain('\n有 2 項要先拍照才能封起來，清單在連結裡。\n')
+    expect(crewMessage({ ...assignment, photoItems })).not.toContain('拍照')
+    expect(crewMessage({ ...assignment, photoItems: [] }, 'L')).not.toContain('拍照')
+  })
+
+  it('says how many standards are in the link only when there is a link and at least one', () => {
+    const standards = ['磁磚留縫 2 mm', '先排磚']
+    expect(crewMessage({ ...assignment, standards }, 'L')).toContain('\n施工要求 2 條在連結裡。\n')
+    expect(crewMessage({ ...assignment, standards })).not.toContain('施工要求')
+    expect(crewMessage({ ...assignment, standards: [] }, 'L')).not.toContain('施工要求')
+    expect(crewMessage(assignment, 'L')).not.toContain('施工要求')
   })
 
   it('stops listing a crew after the completion day and skips the case off days inside the schedule', () => {

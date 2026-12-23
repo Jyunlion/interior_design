@@ -1,8 +1,14 @@
-import type { CrewAssignment, CrewWorkItem, NextTradeNotice, OffDay } from '../api/types.ts'
+import type { CoverHold, CrewAssignment, CrewMessageItem, CrewSelectionCount, NextTradeNotice, OffDay } from '../api/types.ts'
+import { coverHoldLine } from './coverHolds.ts'
+import { crewDrawingLine } from './crewDrawings.ts'
+import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
-import { payTermsOf, payTermsText } from './crewPay.ts'
+import { payMessageLine } from './crewPay.ts'
 import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { tradeHeading } from './items.ts'
+import { owedPhotoItems } from './photoLists.ts'
+import { crewStandardsLine } from './workStandards.ts'
 import { offDaysText } from './workCalendar.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -22,13 +28,22 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewWorkItem[] = [], withPay = false): string {
+export function compareDue(a: string, b: string, today: string): number {
+  const place = (day: string) => (day === today ? '' : day || '9999-12-31')
+  return place(a).localeCompare(place(b))
+}
+
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount, drawings: string[] = []): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
-    `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
+    `${greeting}，「${assignment.caseName}」${tradeHeading(assignment.trade)}，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
   ]
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
+  }
+  const holdLine = coverHoldLine(assignment.coverHolds)
+  if (holdLine) {
+    lines.push(holdLine)
   }
   lines.push(...workCalendarLines(assignment, todayInTaipei()))
   const workLine = crewWorkLine(work)
@@ -41,9 +56,25 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
   }
-  const terms = payTermsOf(assignment)
-  if (withPay && terms) {
-    lines.push(`工錢：${payTermsText(terms)}（已講好）`)
+  const payLine = withPay ? payMessageLine(assignment, Boolean(link)) : ''
+  if (payLine) {
+    lines.push(payLine)
+  }
+  const selectionLine = crewSelectionLine(selections)
+  if (link && selectionLine) {
+    lines.push(selectionLine)
+  }
+  const drawingLine = crewDrawingLine(drawings)
+  if (link && drawingLine) {
+    lines.push(drawingLine)
+  }
+  const standardsLine = crewStandardsLine(assignment)
+  if (link && standardsLine) {
+    lines.push(standardsLine)
+  }
+  const toPhotograph = owedPhotoItems(assignment.photoItems ?? []).length
+  if (link && toPhotograph > 0) {
+    lines.push(`有 ${toPhotograph} 項要先拍照才能封起來，清單在連結裡。`)
   }
   if (link) {
     lines.push(`施工圖和確認進場：${link}`)
@@ -155,11 +186,25 @@ export function addCrewReport(summary: string, report: CrewAssignment): string {
   return trimmed ? `${trimmed}\n${line}` : line
 }
 
+export function crewsWithConcealedPhotos(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return assignments.filter((a) => (crewsOnDay([a], isoDate).length > 0 || doneOnDay(a, isoDate)) && concealedPhotoIds(a).length > 0)
+}
+
+export function concealedPhotoIds(assignment: CrewAssignment): number[] {
+  return (assignment.photoItems ?? []).flatMap((item) => item.photoIds)
+}
+
+export function concealedPhotosLine(assignment: CrewAssignment): string {
+  const taken = (assignment.photoItems ?? []).filter((item) => item.photoIds.length > 0).map((item) => item.name)
+  return `${assignment.trade}：封起來前已拍照（${taken.join('、')}）`
+}
+
 export function rescheduleReply(assignment: CrewAssignment, accepted: boolean, link: string): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const dates = formatDayRange(assignment.startsOn, assignment.endsOn)
   const answer = accepted ? `好，改到 ${dates}` : `抱歉這次維持原日期 ${dates}，麻煩照原訂時間進場`
-  return `${greeting}，${answer}，請再按連結確認：${link}\n有問題再跟我說，謝謝！`
+  const holdLine = coverHoldLine(assignment.coverHolds)
+  return `${greeting}，${answer}，請再按連結確認：${link}\n${holdLine && `${holdLine}\n`}有問題再跟我說，謝謝！`
 }
 
 function monthDay(isoDate: string): string {
@@ -167,11 +212,19 @@ function monthDay(isoDate: string): string {
   return `${month}/${day}`
 }
 
-export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link: string): string {
+export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link: string, holds: CoverHold[] = []): string {
   const greeting = crewGreeting(notice.crewName, '師傅您好')
+  const holdLine = coverHoldLine(holds)
+  if (holdLine) {
+    return `${greeting}，${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}排在 ${monthDay(notice.startsOn)} 進場。\n${holdLine}\n詳情與施工圖請看連結：${link}`
+  }
   return `${greeting}，${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}可以照 ${monthDay(notice.startsOn)} 進場，詳情與施工圖請看連結：${link}`
 }
 
 export function scheduleAnchor(scheduleId: number): string {
   return `schedule-${scheduleId}`
+}
+
+export function schedulePath(caseId: number, scheduleId: number): string {
+  return `/cases/${caseId}?tab=schedule#${scheduleAnchor(scheduleId)}`
 }

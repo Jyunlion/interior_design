@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
+import { SharePage } from './sharePage.ts'
+import './test/loadedShareViews.ts'
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -41,7 +43,7 @@ describe('App', () => {
         return Promise.resolve(jsonResponse({ authenticated: true }))
       }
       if (url.includes('/api/day-reminders')) {
-        return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
+        return Promise.resolve(jsonResponse({ crews: [], appointments: [] }))
       }
       return Promise.resolve(jsonResponse([]))
     })
@@ -60,6 +62,7 @@ describe('App', () => {
       return Promise.resolve(jsonResponse({}))
     })
     vi.stubGlobal('fetch', fetchMock)
+    await SharePage.preload()
     render(<App />)
     expect(await screen.findByText(/王先生 信義區住宅/)).toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain('/api/auth/me')

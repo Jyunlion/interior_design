@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { outletsApi } from '../api/client.ts'
+import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
+import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import OutletComposer from '../components/OutletComposer.tsx'
+import ListCopy from '../components/ListCopy.tsx'
+import ListCrewNews from '../components/ListCrewNews.tsx'
+import ListQuoteCard from '../components/ListQuoteCard.tsx'
+import ItemSizesReference from '../components/ItemSizesReference.tsx'
+import OutletRow from '../components/OutletRow.tsx'
+import OutletSpec from '../components/OutletSpec.tsx'
+import OutletVersion from '../components/OutletVersion.tsx'
+import { useListCrews } from '../components/useListCrews.ts'
+import { spaceChoices, waitsForChange } from '../lib/clientList.ts'
+import { listBackPath } from '../lib/listEntry.ts'
+import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
+import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
+import '../styles/outlets.css'
+
+async function outletsOf(caseId: number): Promise<OutletInput[]> {
+  const { outlets } = await outletsApi.list(caseId)
+  return outlets.filter(({ kind }) => kind !== requestedKind).map(({ space, kind, quantity, heightCm, purpose, note }) => ({ space, kind, quantity, heightCm, purpose, note }))
+}
+
+function OutletsPage() {
+  const caseId = Number(useParams().caseId)
+  const [listed, setListed] = useState<OutletList | null>(null)
+  const [params] = useSearchParams()
+  const crewNews = useListCrews(caseId, 'outlets', listed)
+  const [waiting, ...others] = crewNews.crews
+  const held = listed !== null && waitsForChange(listed)
+  const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
+  const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
+
+  return (
+    <ClientListPage<OutletLine, Outlet, OutletList>
+      kind="outlets"
+      name="開關插座表"
+      backTo={(id) => listBackPath(params, id)}
+      calls={outletsApi}
+      empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
+      itemsOf={(list) => list.outlets}
+      summary={outletsSummary}
+      wording={{ title: outletTitle, noteOf: (line) => line.clientNote }}
+      changesSince={outletChanges}
+      message={outletsMessage}
+      reminder={outletsReminderMessage}
+      imports={(list, run) => (
+        <>
+          <ItemSizesReference caseId={caseId} />
+          <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />
+          <ListCopy
+            name="開關插座"
+            unit="項"
+            sources={() => outletsApi.sources(caseId)}
+            itemsOf={outletsOf}
+            notListed={(outlets) => notListed(list.outlets, outlets)}
+            keyOf={(outlet) => `${outlet.space}-${outletSpecText(outlet)}`}
+            line={(outlet) => <OutletSpec outlet={outlet} />}
+            onAdd={add(run)}
+          />
+        </>
+      )}
+      composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
+      addLabel="加開關或插座"
+      foldsComposer
+      editedHint="水電的連結會先寫「設計師正在修改，先不要開槽配線」，等業主確認新版才拿掉。"
+      row={(outlet, list, controls, run) => (
+        <OutletRow
+          key={outlet.id}
+          {...controls}
+          outlet={outlet}
+          others={list.outlets.filter(({ id }) => id !== outlet.id)}
+          spaces={spacesOf(list)}
+          onSave={(input) => run(() => outletsApi.update(outlet.id, input))}
+          onRemove={() => run(() => outletsApi.remove(outlet.id))}
+        />
+      )}
+      version={(lines) => <OutletVersion lines={lines} />}
+      onListed={setListed}
+      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" held={held} />}
+      extraAction={
+        !held &&
+        waiting &&
+        others.length === 0 &&
+        !crewNews.news && (
+          <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
+            告訴水電改了
+          </button>
+        )
+      }
+    />
+  )
+}
+
+export default OutletsPage

@@ -1,148 +1,151 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
-import FinishChangeSummary from './FinishChangeSummary.tsx'
+import { useOpenedDocument } from '../../lib/clientDocuments.ts'
+import { agreedDesignPath } from '../../lib/share.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { formatPlanDay } from '../../lib/plannedDates.ts'
-import ClientRequestSection from './ClientRequestSection.tsx'
-import ClientTodos from './ClientTodos.tsx'
-import ClientSuppliedItems from './ClientSuppliedItems.tsx'
+import { handoverSignedLine } from '../../lib/handover.ts'
+import { useReturnedFrom } from '../../lib/progressVisit.ts'
+import { SharedSignerFieldContext, useClientSignerFieldState } from '../../lib/signerName.ts'
+import { useSectionHash } from '../../lib/useSectionHash.ts'
 import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
+import CareGuideSection from './CareGuideSection.tsx'
 import ClientFeedbackCard from './ClientFeedbackCard.tsx'
-import OnsiteAppointments from './OnsiteAppointments.tsx'
+import ClientRequestSection from './ClientRequestSection.tsx'
+import ClientItemSizes from './ClientItemSizes.tsx'
+import ClientSuppliedItems from './ClientSuppliedItems.tsx'
+import ClientTodos from './ClientTodos.tsx'
+import ConfirmedSelections from './ConfirmedSelections.tsx'
+import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
+import FinishChangeSummary from './FinishChangeSummary.tsx'
+import OnsiteAppointments from './OnsiteAppointments.tsx'
+import OpenDesignSteps from './OpenDesignSteps.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
+import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
+import ProgressSiteLogs from './ProgressSiteLogs.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
+import ShareFold from './ShareFold.tsx'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import WeekAhead from './WeekAhead.tsx'
-import CareGuideSection from './CareGuideSection.tsx'
-import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
-import { useOpenedDocument } from '../../lib/clientDocuments.ts'
-import { handoverSignedLine } from '../../lib/handover.ts'
-import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
+
+type Progress = NonNullable<ShareView['progress']>
 
 type ProgressViewProps = UpdateProps & {
-  progress: NonNullable<ShareView['progress']>
+  progress: Progress
   studio?: Studio
   finishOn?: string
   calendar?: WorkCalendar
 }
 
+function repliedName(progress: Progress): string {
+  return (progress.appointments ?? []).find((appointment) => appointment.reply)?.reply?.by ?? ''
+}
+
+function hasAgreedDesign({ outlets, cabinets, selections, documents }: Progress): boolean {
+  return Boolean(outlets || cabinets) || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
+}
+
 function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
   const [opened, openDocument, closeDocument] = useOpenedDocument()
+  const signer = useClientSignerFieldState(repliedName(progress))
+  useSectionHash(!opened)
+  const returnedFrom = useReturnedFrom()
   const startReport = () => {
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
-  const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   if (opened) {
     return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} calendar={calendar} onClose={closeDocument} />
   }
+  const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
+  const designSteps = progress.designSteps ?? []
+  const openDesignSteps = progress.openDesignSteps ?? []
+  const today = todayInTaipei()
   return (
-    <section className="stack">
-      {progress.stage && <StageCard stage={progress.stage} />}
-      {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
-      {progress.acceptedAt && (
-        <Link className="button button--secondary" to={`/s/${token}/closing`}>
-          結案資料（保固卡、點交、圖面、付款紀錄）
-        </Link>
-      )}
-      <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
-      <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
-      <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
-      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
-      <ClientRequestSection
-        token={token}
-        requests={progress.requests}
-        changeOrders={progress.changeOrders}
-        canRequest={progress.canRequest}
-        onUpdated={onUpdated}
-      />
-      <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
-      <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />
-      {progress.warranty && (
-        <WarrantyCard
-          warranty={progress.warranty}
-          trades={progress.schedule.map((item) => item.trade)}
-          studio={studio}
-          canRepair={progress.canRepair}
-          onReport={startReport}
+    <SharedSignerFieldContext.Provider value={signer}>
+      <section className="stack">
+        <ClientTodos
+          token={token}
+          todos={progress.todos}
+          doneTasks={progress.doneTasks}
+          appointments={progress.appointments}
+          designChanges={progress.designDateChanges}
+          accepted={Boolean(progress.acceptedAt)}
+          returnedFrom={returnedFrom}
+          onUpdated={onUpdated}
         />
-      )}
-      {progress.warranty && <CareGuideSection guides={progress.careGuides ?? []} />}
-      <RepairSection
-        token={token}
-        repairs={progress.repairs}
-        canRepair={progress.canRepair}
-        reporting={reporting}
-        promptElsewhere={progress.warranty !== null}
-        onReportingChange={setReporting}
-        onUpdated={onUpdated}
-      />
-      <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
-      <DocumentList token={token} documents={progress.documents} />
-      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
-      <PaymentOverview money={progress.money} listedTokens={todoTokens} />
-      <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
-      {progress.selections.length > 0 && (
-        <>
-          <h2>已確認的選材</h2>
-          <ul className="group">
-            {progress.selections.map((selection) => {
-              const title = [selection.location, selection.item].filter(Boolean).join('・')
-              return (
-                <li key={selection.id} className="group__item">
-                  <span className="group__title">{title}</span>
-                  <span>{selection.spec}</span>
-                  {selection.photoIds.length > 0 && (
-                    <div className="photo-grid">
-                      {selection.photoIds.map((id) => (
-                        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
-      <h2>施工日誌</h2>
-      {progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
-      {progress.siteLogs.length > 0 && (
-        <ul className="group">
-          {progress.siteLogs.map((log) => (
-            <li key={log.id} className="group__item">
-              <strong>{formatPlanDay(log.logDate)}</strong>
-              {log.stopReason && (
-                <>
-                  {' '}
-                  <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>
-                </>
-              )}
-              {!isAutoStopSummary(log) && <p className="pre-wrap">{log.summary}</p>}
-              {log.photoIds.length > 0 && (
-                <div className="photo-grid">
-                  {log.photoIds.map((id) => (
-                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
+        {progress.stage && <StageCard stage={progress.stage} />}
+        {!progress.acceptedAt && <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />}
+        {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
+        {progress.acceptedAt && (
+          <Link className="button button--secondary" to={`/s/${token}/closing`}>
+            結案資料（保固卡、點交、圖面、付款紀錄）
+          </Link>
+        )}
+        <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
+        <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
+        <ScheduleChart items={progress.schedule} today={today} />
+        {openDesignSteps.length > 0 && <OpenDesignSteps steps={openDesignSteps} today={today} />}
+        {(designSteps.length === 0 || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} />}
+        <ClientItemSizes token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
+        <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={Boolean(progress.acceptedAt)} onUpdated={onUpdated} />
+        <ClientRequestSection token={token} requests={progress.requests} changeOrders={progress.changeOrders} canRequest={progress.canRequest} onUpdated={onUpdated} />
+        <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
+        <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />
+        {progress.warranty && (
+          <WarrantyCard
+            warranty={progress.warranty}
+            trades={progress.schedule.map((item) => item.trade)}
+            studio={studio}
+            canRepair={progress.canRepair}
+            onReport={startReport}
+          />
+        )}
+        {progress.warranty && <CareGuideSection guides={progress.careGuides ?? []} />}
+        <RepairSection
+          token={token}
+          repairs={progress.repairs}
+          canRepair={progress.canRepair}
+          reporting={reporting}
+          promptElsewhere={progress.warranty !== null}
+          onReportingChange={setReporting}
+          onUpdated={onUpdated}
+        />
+        <PaymentOverview money={progress.money} listedTokens={todoTokens} />
+        {hasAgreedDesign(progress) && (
+          <Link className="group__link measure-link" to={agreedDesignPath(token)}>
+            <span className="group__main">
+              <span className="group__title">定案內容</span>
+              <span className="muted">您確認過的選材、櫃體和插座，依空間排好，可以列印</span>
+            </span>
+            <span className="chevron" aria-hidden="true">
+              ›
+            </span>
+          </Link>
+        )}
+        {progress.documents.length > 0 && (
+          <ShareFold id="client-drawings-title" title="圖面與合約" meta={`${progress.documents.length} 份`}>
+            <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" />
+          </ShareFold>
+        )}
+        <ClientDocumentList
+          lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
+          designAgreement={progress.designAgreement}
+          proposals={progress.proposals ?? []}
+          quote={progress.quote ?? null}
+          changeOrders={progress.changeOrders}
+          onOpen={openDocument}
+        />
+        <ConfirmedSelections token={token} selections={progress.selections} />
+      </section>
+    </SharedSignerFieldContext.Provider>
   )
 }
 

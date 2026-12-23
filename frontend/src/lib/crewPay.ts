@@ -1,10 +1,12 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { payBalance } from './payBalance.ts'
 import { tradeKey } from './tradeKey.ts'
+import { crewOrderWaiting, pendingWorkOrders, workOrderMessageLine } from './workOrders.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
-  return Math.max(0, pay.agreed - pay.claimed)
+  return payBalance(pay.agreed, pay.claimed).left
 }
 
 export function crewPayLine(pay: ShareCrewPay): string {
@@ -19,9 +21,9 @@ export function claimOverAgreed(pay: ShareCrewPay | null | undefined, amount: nu
 }
 
 export function designerPayLine(agreed: number, claimed: number): { text: string; over: boolean } {
-  const over = claimed > agreed
-  const rest = over ? `超過 ${formatMoney(claimed - agreed)}` : `還可請 ${formatMoney(agreed - claimed)}`
-  return { text: `議定工錢 ${formatMoney(agreed)}・師傅已請 ${formatMoney(claimed)}・${rest}`, over }
+  const { left, over } = payBalance(agreed, claimed)
+  const rest = over > 0 ? `超過 ${formatMoney(over)}` : `還可請 ${formatMoney(left)}`
+  return { text: `議定工錢 ${formatMoney(agreed)}・師傅已請 ${formatMoney(claimed)}・${rest}`, over: over > 0 }
 }
 
 export type PayTerms = { amount: number; perDay: boolean }
@@ -72,7 +74,10 @@ export function lastPayHint(last: CrewLastPay | null, trade: string, byDay = fal
     return { text: `上次做${last.trade.trim()} ${what}（${where}），工種不同沒帶入`, prefill: null }
   }
   if (terms.perDay !== byDay) {
-    return { text: `上次${terms.perDay ? '' : '包工 '}${what}（${where}），算法不同沒帶入`, prefill: null }
+    return last.fromPriceQuote ? { text: `這案採用的師傅報價 ${what}，算法不同沒帶入`, prefill: null } : { text: `上次${terms.perDay ? '' : '包工 '}${what}（${where}），算法不同沒帶入`, prefill: null }
+  }
+  if (last.fromPriceQuote) {
+    return { text: `這案採用的師傅報價 ${what}（${monthDay(last.startsOn)} 報），已帶入，可以改`, prefill: last.amount }
   }
   return { text: `上次 ${what}（${where}），已帶入，可以改`, prefill: last.amount }
 }
@@ -81,14 +86,23 @@ export function lastPayPerDay(last: CrewLastPay | null, trade: string): boolean 
   return Boolean(last?.perDay) && last !== null && tradeKey(last.trade) === tradeKey(trade)
 }
 
-export type PayField = { text: string; auto: boolean }
+type PaidCrew = Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'payAck' | 'workOrders'>
 
-export function applyLastPay(field: PayField, hint: LastPayHint | null): PayField {
-  if (field.text.trim() && !field.auto) {
-    return field
+export function payUnconfirmed(crew: PaidCrew): boolean {
+  if (pendingWorkOrders(crew.workOrders).length > 0) {
+    return true
   }
-  const prefill = hint?.prefill ?? null
-  return prefill === null ? { text: '', auto: false } : { text: String(prefill), auto: true }
+  const terms = payTermsOf(crew)
+  return terms !== null && payAckState(terms, crew.payAck).kind !== 'agreed'
+}
+
+export function payMessageLine(crew: PaidCrew, linked = true): string {
+  const pending = pendingWorkOrders(crew.workOrders)
+  if (pending.length > 0) {
+    return workOrderMessageLine(pending, linked)
+  }
+  const terms = payTermsOf(crew)
+  return terms ? `工錢：${payTermsText(terms)}${linked && payUnconfirmed(crew) ? '，沒問題請在連結按「工錢我同意」' : '（已講好）'}` : ''
 }
 
 export type AgreedPayCrew = Pick<CrewAssignment, 'caseName' | 'trade' | 'crewName' | 'startsOn' | 'endsOn'>
@@ -144,7 +158,10 @@ export function crewPayTerms(crew: Pick<ShareCrew, 'pay' | 'labor'>): { terms: P
   return crew.pay ? { terms: { amount: crew.pay.agreed, perDay: false }, ack: crew.pay.ack } : null
 }
 
-export function crewPayAckPending(crew: Pick<ShareCrew, 'pay' | 'labor'>): boolean {
+export function crewPayAckPending(crew: Pick<ShareCrew, 'pay' | 'labor' | 'workOrders'>): boolean {
+  if (crew.workOrders?.length) {
+    return crewOrderWaiting(crew.workOrders)
+  }
   const current = crewPayTerms(crew)
   return current !== null && payAckState(current.terms, current.ack).kind !== 'agreed'
 }

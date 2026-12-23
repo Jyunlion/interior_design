@@ -1,31 +1,39 @@
 import { useState } from 'react'
-import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
+import { copyText, messageWithLink, shareUrl } from '../lib/share.ts'
+import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
+import type { Needed } from '../lib/useLoaded.ts'
+import LineShareLink from './LineShareLink.tsx'
 import StatusBadge from './StatusBadge.tsx'
 
 type Props = {
   token: string
   message: string
+  needs?: Needed[]
   opened: string
+  statusLabel?: string
 }
 
-function SentShareCard({ token, message, opened }: Props) {
+function SentShareCard({ token, message, needs, opened, statusLabel }: Props) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const url = shareUrl(token)
+  const nothingUnsaved = useNothingUnsaved()
 
   async function handleCopy() {
-    setCopied(await copyText(url))
+    if (nothingUnsaved()) {
+      setCopied(await copyText(url))
+    }
   }
 
   return (
     <section className="sent-card" aria-label="業主連結">
       <p className="sent-card__status">
-        <StatusBadge status="sent" />
+        <StatusBadge status="sent" label={statusLabel} />
         <span className="muted">{opened}</span>
       </p>
       <div className="button-row button-row--split">
-        <a className="button button--line button--small" href={lineShareUrl(messageWithLink(message, token))} target="_blank" rel="noreferrer">
+        <LineShareLink className="button button--line button--small" message={messageWithLink(message, token)} needs={needs}>
           傳到 LINE
-        </a>
+        </LineShareLink>
         <button type="button" className="button button--secondary button--small" onClick={handleCopy}>
           {copied ? '已複製連結' : '複製連結'}
         </button>

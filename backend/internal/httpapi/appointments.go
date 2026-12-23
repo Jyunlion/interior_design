@@ -18,7 +18,10 @@ type shareAppointment struct {
 	Title    string                  `json:"title"`
 	Place    string                  `json:"place"`
 	Note     string                  `json:"note"`
+	Agreed   bool                    `json:"agreed"`
 	Reply    *store.AppointmentReply `json:"reply"`
+
+	Fingerprint string `json:"fingerprint"`
 }
 
 func (a *api) registerAppointments(mux *http.ServeMux) {
@@ -72,7 +75,7 @@ func (a *api) resolveAppointmentReschedule(accept bool) http.HandlerFunc {
 
 func (a *api) listAppointmentsBetween(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	appointments, err := a.store.ListAppointmentsBetween(r.Context(), query.Get("from"), query.Get("to"))
+	appointments, err := a.store.ListVisitsBetween(r.Context(), query.Get("from"), query.Get("to"))
 	respond(w, http.StatusOK, appointments, err)
 }
 
@@ -132,7 +135,7 @@ func shareAppointments(appointments []store.Appointment) []shareAppointment {
 	shared := make([]shareAppointment, len(appointments))
 	for i, appointment := range appointments {
 		shared[i] = shareAppointment{ID: appointment.ID, StartsOn: appointment.StartsOn, StartsAt: appointment.StartsAt, Title: appointment.Title,
-			Place: appointment.Place, Note: appointment.Note, Reply: appointment.Reply}
+			Place: appointment.Place, Note: appointment.Note, Agreed: appointment.Agreed, Reply: appointment.Reply, Fingerprint: appointment.Fingerprint()}
 	}
 	return shared
 }

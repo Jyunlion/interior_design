@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -45,11 +46,12 @@ const (
 	maxIntakePhoneRunes     = 30
 	maxIntakeAddressRunes   = 200
 	maxIntakeSpacesRunes    = 1000
+	maxIntakeBudgetRunes    = 40
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count`
-	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle, budget_text, paused_at, pause_reason, meeting_on, meeting_at`
+	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at, lifestyle, budget_text`
 )
 
 var intakeMonth = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
@@ -65,14 +67,21 @@ type ClientIntakeAnswers struct {
 	Address     string          `json:"address"`
 	AreaPing    float64         `json:"areaPing"`
 	Budget      int64           `json:"budget"`
+	BudgetText  string          `json:"budgetText"`
 	HouseType   IntakeHouseType `json:"houseType"`
 	Spaces      string          `json:"spaces"`
 	FinishBy    string          `json:"finishBy"`
+	Lifestyle   IntakeLifestyle `json:"lifestyle"`
 }
 
 type ClientIntakeInput struct {
 	ClientIntakeAnswers
-	PhotoIDs []int64 `json:"photoIds"`
+	IntakePhotoGroups
+}
+
+type IntakePhotoGroups struct {
+	PhotoIDs          []int64 `json:"photoIds"`
+	ReferencePhotoIDs []int64 `json:"referencePhotoIds"`
 }
 
 type ClientIntake struct {
@@ -82,7 +91,7 @@ type ClientIntake struct {
 	Note   string             `json:"note"`
 	Status ClientIntakeStatus `json:"status"`
 	ClientIntakeAnswers
-	PhotoIDs     []int64    `json:"photoIds"`
+	IntakePhotoGroups
 	CreatedAt    time.Time  `json:"createdAt"`
 	SubmittedAt  *time.Time `json:"submittedAt"`
 	UpdatedAt    *time.Time `json:"updatedAt"`
@@ -94,12 +103,18 @@ type ClientIntake struct {
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 	RemindCount    int        `json:"remindCount"`
+
+	PausedAt    *time.Time `json:"pausedAt"`
+	PauseReason string     `json:"pauseReason,omitempty"`
+
+	MeetingOn string `json:"meetingOn,omitempty"`
+	MeetingAt string `json:"meetingAt,omitempty"`
 }
 
 type ClientIntakeForm struct {
 	Label string `json:"label"`
 	ClientIntakeAnswers
-	PhotoIDs    []int64    `json:"photoIds"`
+	IntakePhotoGroups
 	SubmittedAt *time.Time `json:"submittedAt"`
 	Locked      bool       `json:"locked"`
 }
@@ -124,11 +139,13 @@ func (input ClientIntakeInput) normalized() (ClientIntakeInput, error) {
 	input.Address = strings.TrimSpace(input.Address)
 	input.Spaces = strings.TrimSpace(input.Spaces)
 	input.FinishBy = strings.TrimSpace(input.FinishBy)
+	input.BudgetText = strings.TrimSpace(input.BudgetText)
 	switch {
 	case input.ContactName == "":
 		return input, fmt.Errorf("%w: intake contact name is required", ErrInvalid)
 	case utf8.RuneCountInString(input.ContactName) > maxIntakeNameRunes || utf8.RuneCountInString(input.Phone) > maxIntakePhoneRunes ||
-		utf8.RuneCountInString(input.Address) > maxIntakeAddressRunes || utf8.RuneCountInString(input.Spaces) > maxIntakeSpacesRunes:
+		utf8.RuneCountInString(input.Address) > maxIntakeAddressRunes || utf8.RuneCountInString(input.Spaces) > maxIntakeSpacesRunes ||
+		utf8.RuneCountInString(input.BudgetText) > maxIntakeBudgetRunes:
 		return input, fmt.Errorf("%w: intake answer is too long", ErrInvalid)
 	case input.AreaPing < 0 || input.AreaPing > maxIntakeAreaPing:
 		return input, fmt.Errorf("%w: intake area is out of range", ErrInvalid)
@@ -140,8 +157,14 @@ func (input ClientIntakeInput) normalized() (ClientIntakeInput, error) {
 		return input, fmt.Errorf("%w: intake finish month must be YYYY-MM", ErrInvalid)
 	case len(input.PhotoIDs) > MaxIntakePhotos:
 		return input, fmt.Errorf("%w: too many intake photos", ErrInvalid)
+	case len(input.ReferencePhotoIDs) > MaxIntakeReferencePhotos:
+		return input, fmt.Errorf("%w: too many intake reference photos", ErrInvalid)
+	case slices.ContainsFunc(input.ReferencePhotoIDs, func(id int64) bool { return slices.Contains(input.PhotoIDs, id) }):
+		return input, fmt.Errorf("%w: intake photo is in both groups", ErrInvalid)
 	}
-	return input, nil
+	var err error
+	input.Lifestyle, err = input.Lifestyle.normalized()
+	return input, err
 }
 
 func (intake *ClientIntake) refreshStatus() {
@@ -160,12 +183,16 @@ func (intake *ClientIntake) refreshStatus() {
 func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error) {
 	var intake ClientIntake
 	var createdAt string
-	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt sql.NullString
+	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt, pausedAt sql.NullString
 	var caseID sql.NullInt64
+	var lifestyle []byte
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount, &lifestyle, &intake.BudgetText, &pausedAt, &intake.PauseReason, &intake.MeetingOn, &intake.MeetingAt)
 	if err != nil {
+		return ClientIntake{}, err
+	}
+	if intake.Lifestyle, err = decodeIntakeLifestyle(lifestyle); err != nil {
 		return ClientIntake{}, err
 	}
 	intake.CreatedAt = mustParseTime(createdAt)
@@ -175,10 +202,11 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	intake.ConvertedAt = parseTime(convertedAt)
 	intake.LastOpenedAt = parseTime(lastOpenedAt)
 	intake.LastRemindedAt = parseTime(remindedAt)
+	intake.PausedAt = parseTime(pausedAt)
 	if caseID.Valid {
 		intake.CaseID = &caseID.Int64
 	}
-	intake.PhotoIDs = []int64{}
+	intake.IntakePhotoGroups = emptyIntakePhotoGroups()
 	intake.refreshStatus()
 	return intake, nil
 }
@@ -218,9 +246,7 @@ func (s *Store) GetClientIntake(ctx context.Context, id int64) (ClientIntake, er
 	if err != nil {
 		return ClientIntake{}, err
 	}
-	if ids, ok := photos[id]; ok {
-		intake.PhotoIDs = ids
-	}
+	intake.IntakePhotoGroups = photos.of(id)
 	return intake, nil
 }
 
@@ -249,30 +275,48 @@ func (s *Store) ListClientIntakes(ctx context.Context) ([]ClientIntake, error) {
 		return nil, err
 	}
 	for index := range intakes {
-		if list, ok := photos[intakes[index].ID]; ok {
-			intakes[index].PhotoIDs = list
-		}
+		intakes[index].IntakePhotoGroups = photos.of(intakes[index].ID)
 	}
 	return intakes, nil
 }
 
-func (s *Store) keptIntakePhotos(ctx context.Context, intakeIDs []int64) (map[int64][]int64, error) {
-	photos := map[int64][]int64{}
+type intakePhotosByID map[int64]IntakePhotoGroups
+
+func emptyIntakePhotoGroups() IntakePhotoGroups {
+	return IntakePhotoGroups{PhotoIDs: []int64{}, ReferencePhotoIDs: []int64{}}
+}
+
+func (photos intakePhotosByID) of(intakeID int64) IntakePhotoGroups {
+	if groups, ok := photos[intakeID]; ok {
+		return groups
+	}
+	return emptyIntakePhotoGroups()
+}
+
+func (s *Store) keptIntakePhotos(ctx context.Context, intakeIDs []int64) (intakePhotosByID, error) {
+	photos := intakePhotosByID{}
 	if len(intakeIDs) == 0 {
 		return photos, nil
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT intake_id, id FROM client_intake_photos WHERE intake_id = ANY(?) AND kept ORDER BY id`, intakeIDs)
+		`SELECT intake_id, id, is_reference FROM client_intake_photos WHERE intake_id = ANY(?) AND kept ORDER BY id`, intakeIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list intake photos: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var intakeID, photoID int64
-		if err := rows.Scan(&intakeID, &photoID); err != nil {
+		var reference bool
+		if err := rows.Scan(&intakeID, &photoID, &reference); err != nil {
 			return nil, fmt.Errorf("scan intake photo: %w", err)
 		}
-		photos[intakeID] = append(photos[intakeID], photoID)
+		groups := photos.of(intakeID)
+		if reference {
+			groups.ReferencePhotoIDs = append(groups.ReferencePhotoIDs, photoID)
+		} else {
+			groups.PhotoIDs = append(groups.PhotoIDs, photoID)
+		}
+		photos[intakeID] = groups
 	}
 	return photos, rows.Err()
 }
@@ -317,11 +361,15 @@ func (s *Store) ClientIntakeFormByToken(ctx context.Context, token string) (Clie
 	var form ClientIntakeForm
 	var id int64
 	var submittedAt, convertedAt sql.NullString
+	var lifestyle []byte
 	err := s.db.QueryRowContext(ctx, `SELECT `+clientIntakeFormColumns+` FROM client_intakes WHERE token = ? AND disabled_at IS NULL`, token).
 		Scan(&id, &form.Label, &form.ContactName, &form.Phone, &form.Address, &form.AreaPing, &form.Budget, &form.HouseType, &form.Spaces, &form.FinishBy,
-			&submittedAt, &convertedAt)
+			&submittedAt, &convertedAt, &lifestyle, &form.BudgetText)
 	if err != nil {
 		return ClientIntakeForm{}, notFoundIfNoRows(err)
+	}
+	if form.Lifestyle, err = decodeIntakeLifestyle(lifestyle); err != nil {
+		return ClientIntakeForm{}, err
 	}
 	form.SubmittedAt = parseTime(submittedAt)
 	form.Locked = convertedAt.Valid
@@ -329,10 +377,7 @@ func (s *Store) ClientIntakeFormByToken(ctx context.Context, token string) (Clie
 	if err != nil {
 		return ClientIntakeForm{}, err
 	}
-	form.PhotoIDs = photos[id]
-	if form.PhotoIDs == nil {
-		form.PhotoIDs = []int64{}
-	}
+	form.IntakePhotoGroups = photos.of(id)
 	return form, nil
 }
 
@@ -340,6 +385,10 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 	input, err := input.normalized()
 	if err != nil {
 		return err
+	}
+	lifestyle, err := json.Marshal(input.Lifestyle)
+	if err != nil {
+		return fmt.Errorf("encode intake lifestyle: %w", err)
 	}
 	var dropped []string
 	err = s.inTx(ctx, func(tx *Tx) error {
@@ -350,7 +399,7 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		if locked {
 			return fmt.Errorf("%w: intake is already a case", ErrWrongState)
 		}
-		if err := keepIntakePhotos(ctx, tx, id, input.PhotoIDs); err != nil {
+		if err := keepIntakePhotos(ctx, tx, id, input.IntakePhotoGroups); err != nil {
 			return err
 		}
 		dropped, err = dropUnkeptIntakePhotos(ctx, tx, id)
@@ -359,9 +408,9 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
-			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?,
-			        submitted_at = COALESCE(submitted_at, ?), updated_at = ? WHERE id = ?`,
-			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, now, now, id)
+			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?, budget_text = ?,
+			        submitted_at = COALESCE(submitted_at, ?), updated_at = ?, paused_at = NULL, pause_reason = '' WHERE id = ?`,
+			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, string(lifestyle), input.BudgetText, now, now, id)
 		if err != nil {
 			return fmt.Errorf("update client intake: %w", err)
 		}
@@ -374,12 +423,19 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 	return nil
 }
 
-func keepIntakePhotos(ctx context.Context, tx *Tx, intakeID int64, photoIDs []int64) error {
+func keepIntakePhotos(ctx context.Context, tx *Tx, intakeID int64, photos IntakePhotoGroups) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE client_intake_photos SET kept = false WHERE intake_id = ?`, intakeID); err != nil {
 		return fmt.Errorf("reset intake photos: %w", err)
 	}
+	if err := keepIntakePhotoGroup(ctx, tx, intakeID, photos.PhotoIDs, false); err != nil {
+		return err
+	}
+	return keepIntakePhotoGroup(ctx, tx, intakeID, photos.ReferencePhotoIDs, true)
+}
+
+func keepIntakePhotoGroup(ctx context.Context, tx *Tx, intakeID int64, photoIDs []int64, reference bool) error {
 	for _, photoID := range photoIDs {
-		result, err := tx.ExecContext(ctx, `UPDATE client_intake_photos SET kept = true WHERE id = ? AND intake_id = ?`, photoID, intakeID)
+		result, err := tx.ExecContext(ctx, `UPDATE client_intake_photos SET kept = true, is_reference = ? WHERE id = ? AND intake_id = ?`, reference, photoID, intakeID)
 		if err != nil {
 			return fmt.Errorf("keep intake photo: %w", err)
 		}
@@ -410,7 +466,7 @@ func dropUnkeptIntakePhotos(ctx context.Context, tx *Tx, intakeID int64) ([]stri
 func (s *Store) deleteBlobs(ctx context.Context, names []string) {
 	for _, name := range names {
 		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete intake photo file", "file", name, "error", err)
+			slog.Warn("delete photo file", "file", name, "error", err)
 		}
 	}
 }
@@ -520,9 +576,12 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE client_intakes SET case_id = ?, converted_at = ? WHERE id = ?`, caseID, now, intakeID)
+		_, err = tx.ExecContext(ctx, `UPDATE client_intakes SET case_id = ?, converted_at = ?, paused_at = NULL, pause_reason = '' WHERE id = ?`, caseID, now, intakeID)
 		if err != nil {
 			return fmt.Errorf("link intake case: %w", err)
+		}
+		if err := carryIntakeMeeting(ctx, tx, intakeID, caseID, now); err != nil {
+			return err
 		}
 		unused, err = s.attachIntakePhotoCopies(ctx, tx, intakeID, caseID, copies, now)
 		return err

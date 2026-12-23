@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 type ClientTodoSources struct {
@@ -23,6 +25,13 @@ type ClientTodoSources struct {
 	Drawings        []PendingDocumentApproval
 	ClientItems     []ClientItem
 	Handover        HandoverShare
+	Proposals       []ProposalBrief
+
+	DesignAgreements []DesignAgreementBrief
+	NeedsShare       ListShare
+	OutletsShare     ListShare
+	CabinetsShare    ListShare
+	SizesShare       SizesShare
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -136,14 +145,19 @@ func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[in
 }
 
 func (s *Store) batchSelections(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
-	return eachRow(ctx, s.db, "selections", `SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
+	decisions := newSelectionDecisions()
+	err := eachRow(ctx, s.db, "selections", `SELECT `+selectionColumns+selectionDecisionColumns+` FROM material_selections WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
 		func(row rowScanner) error {
-			selection, err := scanSelection(row)
+			selection, err := decisions.scan(row)
 			if err == nil {
 				sources[selection.CaseID].Selections = append(sources[selection.CaseID].Selections, selection)
 			}
 			return err
 		})
+	for _, source := range sources {
+		decisions.addTo(source.Selections)
+	}
+	return err
 }
 
 func (s *Store) batchMeetings(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
@@ -170,33 +184,50 @@ func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[in
 
 func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	return eachRow(ctx, s.db, "share tokens",
-		`SELECT c.id, sel.token, sel.created_at, c.selections_reminded_at, c.selections_remind_count,
-		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count,
-		   hand.token, hand.created_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
+		`SELECT c.id, sel.token, sel.sent_at, c.selections_reminded_at, c.selections_remind_count,
+		   acc.token, acc.sent_at, c.acceptance_reminded_at, c.acceptance_remind_count,
+		   hand.token, hand.sent_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
-		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL)
+		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
+		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
+		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`,
+		   c.sizes_sent_at, c.sizes_reminded_at, c.sizes_remind_count
 		 FROM cases c
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+cabinetList.shareJoins("cabinet")+`
 		 WHERE c.id = ANY(?)`,
-		[]any{ShareSelections, ShareAcceptance, ShareHandover, ids},
+		[]any{ShareSelections, ShareAcceptance, ShareHandover, ShareNeeds, ShareOutlets, ShareCabinets, ids},
 		func(row rowScanner) error {
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
 			var handToken, handAt, handReminded, handSigned sql.NullString
+			var proposals, agreements string
+			var needs, outlets, cabinets listShareScan
+			var sizesSent, sizesReminded sql.NullString
+			var sizesCount int
 			var selCount, accCount, handCount, handItems, handPending int
-			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
-				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending); err != nil {
+			targets := []any{&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
+				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements}
+			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), cabinets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount})...); err != nil {
 				return err
 			}
 			source := sources[caseID]
+			source.NeedsShare, source.OutletsShare, source.CabinetsShare = needs.share(), outlets.share(), cabinets.share()
+			source.SizesShare = SizesShare{SentAt: parseTime(sizesSent), SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(sizesReminded), RemindCount: sizesCount}}
 			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
 			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
 			source.Handover = HandoverShare{Token: handToken.String, SharedAt: parseTime(handAt), Items: handItems, Pending: handPending, SignedAt: parseTime(handSigned),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(handReminded), RemindCount: handCount}}
+			if err := json.Unmarshal([]byte(proposals), &source.Proposals); err != nil {
+				return fmt.Errorf("decode proposals: %w", err)
+			}
+			if err := json.Unmarshal([]byte(agreements), &source.DesignAgreements); err != nil {
+				return fmt.Errorf("decode design agreements: %w", err)
+			}
 			return nil
 		})
 }
@@ -237,7 +268,7 @@ func (s *Store) batchDrawingApprovals(ctx context.Context, ids []int64, sources 
 }
 
 func (s *Store) batchClientItems(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
-	items, err := s.OpenDatedClientItems(ctx, ids)
+	items, err := s.OpenClientItems(ctx, ids)
 	for _, item := range items {
 		sources[item.CaseID].ClientItems = append(sources[item.CaseID].ClientItems, item)
 	}

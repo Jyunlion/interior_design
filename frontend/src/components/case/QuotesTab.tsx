@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CreateQuoteInput, Measurement, Quote, QuoteSource } from '../../api/types.ts'
-import { formatDateTime } from '../../lib/format.ts'
-import { formatTenths, totalPingTenths } from '../../lib/measurements.ts'
+import { api, errorMessage, estimatesApi } from '../../api/client.ts'
+import type { Case, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
+import { estimatePath, rangeText } from '../../lib/estimates.ts'
+import { formatDateTime, wholeAmounts } from '../../lib/format.ts'
+import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
+import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
+import SurfacesLink from './SurfacesLink.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
-function QuotesTab({ caseData }: { caseData: Case }) {
+function estimateSummary({ version, total, taxRate }: Estimate): string {
+  return `第 ${version} 版・${total.high > 0 ? `${rangeText(total)}${taxRate > 0 ? '（含稅）' : '（未稅）'}` : '還沒填金額'}`
+}
+
+function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
   const [spaces, setSpaces] = useState<Measurement[] | null>(null)
+  const [unsavedSpaces, setUnsavedSpaces] = useState(false)
+  const [estimate, setEstimate] = useState<Estimate | null>(null)
   const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
 
@@ -25,12 +36,24 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .listMeasurements(caseData.id)
-      .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+      .then((listed) => {
+        const saved = Array.isArray(listed) ? listed : []
+        const local = loadLocalMeasurements(caseData.id)
+        setSpaces(saved)
+        setUnsavedSpaces(local !== null && !matchesSaved(local.drafts, saved))
+      })
       .catch(() => setSpaces([]))
+    estimatesApi
+      .list(caseData.id)
+      .then((listed) => setEstimate(listed.estimates?.[0] ?? null))
+      .catch(() => setEstimate(null))
   }, [caseData.id])
 
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
+  const canRevise = quotes !== null && hasConfirmed && !open
+  const nextStep = useCaseNextStep(caseData, hasConfirmed)
+  const quoteTone = nextStep ? 'button--secondary' : 'button--primary'
 
   async function handleCreate(copy?: CreateQuoteInput) {
     try {
@@ -44,6 +67,14 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
+        <span className="group__main">
+          <span className="group__title">概算{estimate && <> <StatusBadge status={estimate.status} label={estimate.status === 'sent' ? '已傳給業主' : undefined} /></>}</span>
+          <span className="muted">{estimate ? estimateSummary(estimate) : '第一次見面先給價格範圍，不是報價'}</span>
+          {estimate?.status === 'sent' && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
       <Link className="group__link measure-link" to={`/cases/${caseData.id}/measurements`}>
         <span className="group__main">
           <span className="group__title">丈量尺寸</span>
@@ -52,15 +83,18 @@ function QuotesTab({ caseData }: { caseData: Case }) {
               ? `${spaces.length} 個空間・地坪合計 ${formatTenths(totalPingTenths(spaces))} 坪，報價可帶入數量`
               : '自動算坪數、周長，報價可帶入'}
           </span>
+          {unsavedSpaces && <span className="text-warning">這支手機有還沒儲存的丈量，點進去儲存</span>}
         </span>
         <span aria-hidden="true">›</span>
       </Link>
+      <SurfacesLink caseId={caseData.id} />
       {quotes?.length === 0 && (
         <>
           <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>
           <QuoteSourcePicker caseId={caseData.id} onPick={handleCreate} />
         </>
       )}
+      {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {quotes && quotes.length > 0 && (
         <ul className="group">
           {quotes.map((quote) => (
@@ -84,16 +118,26 @@ function QuotesTab({ caseData }: { caseData: Case }) {
           ))}
         </ul>
       )}
-      {quotes && (
+      {canRevise && (
+        <button type="button" className="button button--secondary button--block" onClick={() => handleCreate()}>
+          建立新版本報價（複製已確認版）
+        </button>
+      )}
+      {quotes && (nextStep || !canRevise) && (
         <ActionBar>
-          {open ? (
-            <Link className="button button--primary" to={quotePath(open.id, caseData.id)}>
+          {canRevise ? null : open ? (
+            <Link className={`button ${quoteTone}`} to={quotePath(open.id, caseData.id)}>
               {open.status === 'draft' ? `繼續編輯第 ${open.version} 版報價` : `查看第 ${open.version} 版報價`}
             </Link>
           ) : (
-            <button type="button" className="button button--primary" onClick={() => handleCreate()}>
-              {hasConfirmed ? '建立新版本報價（複製已確認版）' : '建立報價'}
+            <button type="button" className={`button ${quoteTone}`} onClick={() => handleCreate()}>
+              建立報價
             </button>
+          )}
+          {nextStep && (
+            <Link className="button button--primary" to={nextStep.to}>
+              {wholeAmounts(nextStep.label)}
+            </Link>
           )}
         </ActionBar>
       )}

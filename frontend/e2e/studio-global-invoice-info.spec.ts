@@ -29,7 +29,7 @@ test('client fills invoice info on the payment link and the designer copies the 
       await page.goto(`/cases/${caseId}?tab=payments`)
       await page.getByRole('button', { name: '3 期 30/40/30' }).click()
       await page.getByRole('button', { name: '儲存節點' }).click()
-      await page.getByRole('button', { name: '請款：簽約 NT$ 24,000' }).click()
+      await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 24,000' }).click()
       const milestone = page.getByRole('listitem').filter({ hasText: '簽約' })
       const requested = milestone.filter({ hasText: '已請款' })
       await skipStudioGateIfShown(page, requested)
@@ -67,11 +67,11 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('uninvoiced list shows the client-filled buyer and copies the invoicing data', async () => {
       await page.goto('/money')
+      await page.getByRole('button', { name: '去填號碼' }).click()
       const row = page.getByRole('listitem').filter({ hasText: caseName })
       await expect(row.getByText(`公司・${company}・統編 ${validTaxId}（業主填寫）`)).toBeVisible()
-      const copy = row.getByRole('button', { name: `複製 ${caseName}・簽約 開票資料` })
-      await copy.click()
-      await expect(copy).toHaveText('已複製')
+      await row.getByRole('button', { name: `複製開票資料：${caseName}・工程款（簽約）` }).click()
+      await expect(row.getByRole('button', { name: `已複製：${caseName}・工程款（簽約）` })).toHaveText('已複製')
       const copied = await page.evaluate(() => navigator.clipboard.readText())
       expect(copied.split('\n')).toEqual([
         `買受人：${company}`,
@@ -85,7 +85,7 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('the case payments tab offers the same copy button', async () => {
       await page.goto(`/cases/${caseId}?tab=payments`)
-      await expect(page.getByRole('button', { name: /複製.*開票資料/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^複製開票資料：/ })).toBeVisible()
     })
 
     await client.close()

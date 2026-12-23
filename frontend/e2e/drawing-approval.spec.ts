@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -11,7 +11,7 @@ test('client signs a drawing version, then the old link is superseded when the d
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '全室配管', unit: '式', quantity: 1, unitPrice: 50000 }])
-  const row = page.getByRole('listitem').filter({ hasText: drawingTitle }).first()
+  const row = page.locator('[id^="document-"]').filter({ hasText: drawingTitle })
 
   await test.step('designer uploads v1 and asks the client to confirm it', async () => {
     await page.goto(`/cases/${caseId}?tab=documents`)
@@ -21,6 +21,8 @@ test('client signs a drawing version, then the old link is superseded when the d
     await expect(row.getByText('第 1 版').first()).toBeVisible()
     await expect(row.getByText('尚未請業主確認')).toBeVisible()
     await row.getByRole('button', { name: '請業主確認這一版' }).click()
+    await expect(row.getByText('還沒傳給業主')).toBeVisible()
+    await sendToLine(row.getByRole('link', { name: 'LINE 傳確認連結' }))
     await expect(row.getByText('等業主確認')).toBeVisible()
   })
 

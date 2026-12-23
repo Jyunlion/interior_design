@@ -43,12 +43,12 @@ type RepairRequest struct {
 func (input RepairInput) normalized() (RepairInput, error) {
 	input.Location = strings.TrimSpace(input.Location)
 	input.Description = strings.TrimSpace(input.Description)
-	input.Name = strings.TrimSpace(input.Name)
 	if input.Description == "" {
 		return input, fmt.Errorf("%w: repair description is required", ErrInvalid)
 	}
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if len([]rune(input.Description)) > maxRepairTextLength || len([]rune(input.Location)) > maxRepairTextLength {
 		return input, fmt.Errorf("%w: repair text is too long", ErrInvalid)
@@ -74,11 +74,7 @@ func scanRepair(row interface{ Scan(...any) error }) (RepairRequest, error) {
 }
 
 func (s *Store) ListRepairs(ctx context.Context, caseID int64) ([]RepairRequest, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	repairs, err := s.listRepairs(ctx, oneCase(caseID))
-	return repairs.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listRepairs)
 }
 
 func (s *Store) listRepairs(ctx context.Context, scope caseScope) (byCase[RepairRequest], error) {

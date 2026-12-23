@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { CrewStatementReplyStatus, CrewStatementShare } from '../../api/types.ts'
 import { replyTotals } from '../../lib/crewStatementReply.ts'
-import { formatMoney, formatShortDateTime } from '../../lib/format.ts'
+import { unbrokenMoney, formatShortDateTime } from '../../lib/format.ts'
+import { maxSignerNameLength } from '../../lib/signerName.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 
 const maxNoteLength = 300
@@ -15,6 +17,7 @@ type Props = {
 
 function CrewStatementReply({ token, view, onUpdated }: Props) {
   const latest = view.latestReply
+  const reloadWhenChanged = useReloadWhenChanged()
   const [status, setStatus] = useState<CrewStatementReplyStatus | null>(null)
   const [note, setNote] = useState('')
   const [name, setName] = useState(latest?.by || view.statement.crewName)
@@ -35,13 +38,13 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      onUpdated(await api.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim() }))
+      onUpdated(await api.replyCrewStatement(token, { status: status ?? 'ok', note: status === 'question' ? note.trim() : '', name: name.trim(), seen: seenContent(view.statement.fingerprint) }))
       setStatus(null)
       setNote('')
       setError('')
       setChanging(false)
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -76,7 +79,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           <h2>{status === 'ok' ? '對帳無誤' : '哪裡有疑問？'}</h2>
           {status === 'ok' ? (
             <p className="hint">
-              確認目前已付 {formatMoney(view.statement.paidTotal)}、未付 {formatMoney(view.statement.unpaidTotal)} 沒問題，設計師會收到通知。
+              確認目前已付 {unbrokenMoney(view.statement.paidTotal)}、未付 {unbrokenMoney(view.statement.unpaidTotal)} 沒問題，設計師會收到通知。
             </p>
           ) : (
             <textarea
@@ -91,7 +94,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           )}
           <label className="field">
             <span>您的姓名</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
           </label>
           <ErrorText message={error} />
           <div className="button-row button-row--split">

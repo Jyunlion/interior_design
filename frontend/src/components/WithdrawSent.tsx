@@ -19,20 +19,20 @@ function WithdrawSent({ document, resendLabel, onWithdraw }: Props) {
 
   if (!confirming) {
     return (
-      <button type="button" className="button button--danger-text button--small withdraw-sent" onClick={() => setConfirming(true)}>
-        撤回修改
+      <button type="button" className="button button--quiet button--small withdraw-sent" onClick={() => setConfirming(true)}>
+        收回來改
       </button>
     )
   }
 
   return (
-    <div ref={confirmBox} className="notice notice--warning withdraw-sent__confirm" role="alertdialog" aria-label={`撤回${document}`}>
+    <div ref={confirmBox} className="notice notice--warning withdraw-sent__confirm" role="alertdialog" aria-label={`收回${document}來改`}>
       <p>
-        撤回後，業主手上的連結會失效。{document}回到草稿，改好再按「{resendLabel}」重傳。
+        收回後，業主手上的連結會失效。{document}的內容都還在，改好再按「{resendLabel}」重傳。
       </p>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(false)}>
-          不撤回
+          先不收回
         </button>
         <button
           type="button"
@@ -42,7 +42,7 @@ function WithdrawSent({ document, resendLabel, onWithdraw }: Props) {
             onWithdraw()
           }}
         >
-          確定撤回
+          確定收回
         </button>
       </div>
     </div>

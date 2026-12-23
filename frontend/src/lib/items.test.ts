@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, insertInSiteOrder, isOrderedByTrade, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -8,6 +8,13 @@ describe('items', () => {
     expect(error).toBe('')
     expect(items[0].quantityMilli).toBe(-2000)
     expect(draftAmount(draft)).toBe(-30000)
+  })
+
+  it('keeps the room of an item through saving, loading and duplicating', () => {
+    const draft = { ...blankItem('油漆'), name: '乳膠漆', unitPrice: '1200', space: ' 主臥 ' }
+    const { items } = toLineItems([draft, { ...draft, space: '' }])
+    expect(items.map((item) => item.space)).toEqual(['主臥', undefined])
+    expect(duplicateItem(toDraftItems(items)[0]).space).toBe('主臥')
   })
 
   it('reports the first invalid item', () => {
@@ -103,6 +110,23 @@ describe('groupByTrade', () => {
   it('puts unknown trades before 清潔 in their first-appearance order', () => {
     const items = [{ trade: '清潔' }, { trade: '窗簾' }, { trade: '木作' }, { trade: '' }, { trade: '冷氣' }, { trade: '拆除' }]
     expect(orderByTrade(items).map((i) => i.trade)).toEqual(['拆除', '木作', '窗簾', '', '冷氣', '清潔'])
+  })
+
+  const named = (trade: string, name: string) => ({ ...blankItem(trade), name })
+  const names = (items: { name: string }[]) => items.map((item) => item.name)
+
+  it('puts lines of a new trade where the trade belongs on site', () => {
+    const quoted = [named('拆除', '拆除A'), named('油漆', '油漆A'), named('清潔', '清潔A')]
+    const added = [named('泥作', '貼磚A'), named('泥水工程', '貼磚B'), named('窗簾', '窗簾A'), named('油漆工程', '油漆B'), named('保護', '保護A')]
+    expect(names(insertInSiteOrder(quoted, added))).toEqual(['保護A', '拆除A', '貼磚A', '貼磚B', '油漆A', '油漆B', '窗簾A', '清潔A'])
+  })
+
+  it('never moves a line the designer already placed', () => {
+    const quoted = [named('清潔', '清潔A'), named('水電', '水電A'), named('油漆', '油漆A'), named('水電', '水電B'), blankItem()]
+    const placed = insertInSiteOrder(quoted, [named('泥作', '貼磚A'), named('水電', '水電C')])
+    expect(names(placed)).toEqual(['清潔A', '水電A', '貼磚A', '油漆A', '水電B', '水電C'])
+    expect(names(insertInSiteOrder([named('清潔', '清潔A'), named('燈具', '燈具A')], [named('拆除', '拆除A')]))).toEqual(['拆除A', '清潔A', '燈具A'])
+    expect(groupByTrade(placed.map((item) => ({ ...item, amount: 0 }))).map((group) => group.trade)).toEqual(['清潔', '水電', '泥作', '油漆'])
   })
 
   it('numbers sections in site order once items are ordered', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewWorkItem } from '../api/types.ts'
+import type { CrewMessageItem, CrewWorkItem } from '../api/types.ts'
 import { cancelledQuoteItems, crewChecklist, crewWorkLine, crewWorkProgress } from './crewWork.ts'
 
 function workItem(fields: Partial<CrewWorkItem>): CrewWorkItem {
@@ -17,6 +17,21 @@ const items = [
 describe('cancelledQuoteItems', () => {
   it('marks quote items a change order fully deducts, not partly deducted ones', () => {
     expect(cancelledQuoteItems(items)).toEqual(new Map([['quote:1', 2]]))
+  })
+
+  it('marks only the room a change order takes out', () => {
+    const rooms = [
+      workItem({ key: 'quote:1', name: '乳膠漆', space: '客廳', quantityMilli: 14000 }),
+      workItem({ key: 'quote:2', name: '乳膠漆', space: '主臥', quantityMilli: 12000 }),
+      workItem({ key: 'change:1', name: '乳膠漆', space: '主臥', quantityMilli: -12000, changeOrderNumber: 1 }),
+    ]
+    expect(cancelledQuoteItems(rooms)).toEqual(new Map([['quote:2', 1]]))
+    expect(cancelledQuoteItems([...rooms, workItem({ key: 'change:2', name: '乳膠漆', quantityMilli: -14000, changeOrderNumber: 2 })])).toEqual(
+      new Map([
+        ['quote:2', 2],
+        ['quote:1', 2],
+      ]),
+    )
   })
 
   it('needs the same unit to match', () => {
@@ -42,8 +57,18 @@ describe('crewWorkProgress', () => {
 
 describe('crewWorkLine', () => {
   it('lists the work to do with quantities and no money', () => {
-    expect(crewWorkLine(items)).toBe('施工項目：廚房冷熱水出口 4處、主浴淨水器出水 1處')
+    const work: CrewMessageItem[] = [{ name: '廚房冷熱水出口', unit: '處', quantityMilli: 3000 }, { name: '主浴淨水器出水', unit: '處', quantityMilli: 1000 }]
+    expect(crewWorkLine(work)).toBe('施工項目：廚房冷熱水出口 3處、主浴淨水器出水 1處')
     expect(crewWorkLine([])).toBe('')
+  })
+
+  it('keeps work that is not in the work order apart from the rest', () => {
+    const own: CrewMessageItem = { name: '插座', unit: '個', quantityMilli: 4000 }
+    const extra: CrewMessageItem = { ...own, quantityMilli: 2000, extraPay: 'open' }
+    const less: CrewMessageItem = { name: '出線口', unit: '處', quantityMilli: -1000, extraPay: 'open' }
+    const free: CrewMessageItem = { name: '面板', unit: '個', quantityMilli: 1000, extraPay: 'none' }
+    expect(crewWorkLine([own, extra, less, free]).split('\n')).toEqual(['施工項目：插座 4個', '不在發包單裡，工錢另議：插座 2個、減作 出線口 1處', '不另計工錢：面板 1個'])
+    expect(crewWorkLine([extra])).toBe('不在發包單裡，工錢另議：插座 2個')
   })
 
   it('caps long lists at eight items', () => {

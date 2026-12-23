@@ -18,7 +18,25 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 	paths := []string{
 		fmt.Sprintf("/api/cases/%d/quotes", caseID),
 		fmt.Sprintf("/api/cases/%d/payments", caseID),
+		fmt.Sprintf("/api/cases/%d/proposals", caseID),
+		fmt.Sprintf("/api/cases/%d/design-agreements", caseID),
+		fmt.Sprintf("/api/cases/%d/design-steps", caseID),
+		fmt.Sprintf("/api/cases/%d/selection-orders", caseID),
+		fmt.Sprintf("/api/cases/%d/material-orders", caseID),
 	}
+	orderSelection := func(spec string) {
+		selection := tc.addSelection(caseID, store.SelectionInput{Location: spec, Item: "地磚", Spec: spec, Trade: "泥作"})
+		tc.confirmSelections(caseID, selection.ID)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-orders", caseID), store.SelectionOrdersInput{Orders: []store.SelectionOrderInput{{SelectionID: selection.ID}}}, http.StatusCreated, nil)
+	}
+	orderSelection("霧面灰")
+	tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "白", Trade: "泥作"})
+	tc.confirmSelections(caseID)
+	photo := tc.uploadPhoto(caseID).ID
+	board := proposalInput(proposalOption("木質", photo), proposalOption("純白", photo))
+	tc.sentProposal(caseID, board)
+	tc.sentAgreement(caseID, agreementInput())
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "丈量", DueOn: "2026-12-01"}, http.StatusCreated, nil)
 	queriesOf := func(path string) int64 {
 		before := counter.count.Load()
 		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
@@ -33,7 +51,16 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 	tc.confirmedQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 130000))
 	tc.requestPayment(milestones[1].ID)
 	tc.requestPayment(milestones[2].ID)
+	tc.sentProposal(caseID, board)
+	tc.sentProposal(caseID, board)
+	tc.sentAgreement(caseID, agreementInput())
+	for _, dueOn := range []string{"2026-12-08", "2026-12-15"} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "平面配置", DueOn: dueOn}, http.StatusCreated, nil)
+	}
 
+	orderSelection("米白")
+	tc.addSelection(caseID, store.SelectionInput{Item: "門檻", Spec: "黑", Trade: "泥作"})
+	tc.confirmSelections(caseID)
 	for _, path := range paths {
 		if many := queriesOf(path); many != few[path] {
 			t.Fatalf("GET %s ran %d queries with few rows and %d with more", path, few[path], many)

@@ -144,7 +144,7 @@ func TestDrawingRemindsAreCountedApartFromOtherReminders(t *testing.T) {
 	tc.login()
 	caseID := tc.newCase("簽圖")
 	plan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
-	tc.requestDrawingApproval(plan.ID, http.StatusOK)
+	tc.markShareSent(tc.requestDrawingApproval(plan.ID, http.StatusOK))
 	tc.laterDays(2)
 	if summary := tc.listedCases()[caseID]; summary.DrawingRemindsDue != 0 {
 		t.Fatalf("drawing reminds due after 2 days = %d", summary.DrawingRemindsDue)

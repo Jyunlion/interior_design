@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementRecord, ShareView } from '../../api/types.ts'
 import SharePage from '../../pages/SharePage.tsx'
+import '../../test/loadedShareViews.ts'
 
 const settlement: Settlement = {
   quote: { version: 2, subtotal: 520000, discount: 20000, total: 500000 },
@@ -80,7 +81,7 @@ describe('SettlementView', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/confirm')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln', seen: [] })
         return Promise.resolve(jsonResponse(view({ confirmedAt: '2026-12-02T03:00:00Z', confirmedBy: '王大明', signed: true })))
       }
       return Promise.resolve(jsonResponse(view()))

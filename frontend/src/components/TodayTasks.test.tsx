@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../api/types.ts'
+import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import TodayTasks from './TodayTasks.tsx'
+import { heldServer } from '../test/heldServer.ts'
+import { settleEffects } from '../test/settle.ts'
 
 function billingCase(name: string, summary: Record<string, unknown> = { billingReady: 1 }): Case {
   return { id: 1, name, warranty: null, summary } as unknown as Case
@@ -22,10 +26,20 @@ function stubApi(snoozes: unknown[]) {
   return calls
 }
 
-function renderTasks(cases: Case[]) {
+function Home({ cases, notices, children }: { cases: Case[]; notices?: string[]; children?: ReactNode }) {
+  return (
+    <TodayTasks cases={cases} list={useHomeTasks(cases, true)} notices={notices} onReminded={() => {}}>
+      {children}
+    </TodayTasks>
+  )
+}
+
+function renderTasks(cases: Case[], notices?: string[], children?: ReactNode) {
   return render(
     <MemoryRouter>
-      <TodayTasks cases={cases} focus={null} onFocus={() => {}} />
+      <Home cases={cases} notices={notices}>
+        {children}
+      </Home>
     </MemoryRouter>,
   )
 }
@@ -36,19 +50,47 @@ describe('TodayTasks snooze', () => {
     vi.useRealTimers()
   })
 
+  it('leads a design step due today or tomorrow to the meeting agenda', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
+    stubApi([])
+    const { unmount } = renderTasks([billingCase('林宅', { designStepsDue: [{ name: '提案與風格', dueOn: '2026-12-20' }] })])
+    expect(await screen.findByRole('link', { name: '準備這次要談的：林宅' })).toHaveAttribute('href', '/cases/1/agenda?from=home')
+    unmount()
+    renderTasks([billingCase('林宅', { designStepsDue: [{ name: '提案與風格', dueOn: '2026-12-18' }] })])
+    expect(await screen.findByRole('link', { name: /提案與風格/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /準備這次要談的/ })).toBeNull()
+  })
+
   it('snoozes a row until tomorrow or next Monday and lists it under 已延後', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
     const calls = stubApi([])
     renderTasks([billingCase('林宅')])
-    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期' }))
-    expect(screen.getByRole('button', { name: '下週一再提醒：可以請款 1 期' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '下週一再提醒：可以請款 1 期' }))
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    expect(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期（林宅）' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下週一 12/21 再提醒：可以請款 1 期（林宅）' }))
     await waitFor(() => expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull())
     const put = calls.find((call) => call.method === 'PUT')
-    expect(JSON.parse(put?.body ?? '{}')).toEqual({ taskKey: 'billing', fingerprint: '可以請款 1 期|林宅', until: '2026-12-21' })
+    expect(JSON.parse(put?.body ?? '{}')).toEqual({ taskKey: 'billing', fingerprint: 'billing-1|可以請款 1 期|林宅', until: '2026-12-21' })
     fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
     expect(screen.getByText('12/21 再提醒')).toBeInTheDocument()
+  })
+
+  it('keeps what was just postponed when the list of earlier ones answers late', async () => {
+    const api = heldServer({
+      'GET /task-snoozes': { body: [{ taskKey: 'billing', fingerprint: 'billing-1|可以請款 1 期|陳宅', until: '2099-01-01' }] },
+      'PUT /task-snoozes': { body: {} },
+    })
+    const release = api.hold('GET /task-snoozes')
+    renderTasks([billingCase('林宅')])
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：可以請款 1 期（林宅）$/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull())
+    release()
+    await settleEffects()
+    expect(screen.queryByRole('link', { name: /可以請款 1 期/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '已延後 1 項' })).toBeInTheDocument()
   })
 
   it('shows dates on the options and distinct dates on Sunday', async () => {
@@ -56,9 +98,9 @@ describe('TodayTasks snooze', () => {
     vi.setSystemTime(new Date('2026-12-20T04:00:00Z'))
     stubApi([])
     renderTasks([billingCase('林宅')])
-    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期' }))
-    expect(screen.getByRole('button', { name: '明天再提醒：可以請款 1 期' })).toHaveTextContent('明天 12/21')
-    expect(screen.getByRole('button', { name: '下週一再提醒：可以請款 1 期' })).toHaveTextContent('下週一 12/28')
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    expect(screen.getByRole('button', { name: '明天 12/21 再提醒：可以請款 1 期（林宅）' })).toHaveTextContent('明天 12/21')
+    expect(screen.getByRole('button', { name: '下週一 12/28 再提醒：可以請款 1 期（林宅）' })).toHaveTextContent('下週一 12/28')
   })
 
   it('lists snoozed items with detail and date', async () => {
@@ -98,7 +140,130 @@ describe('TodayTasks snooze', () => {
     stubApi([])
     renderTasks([billingCase('林宅', { delayRisks: [{ trade: '水電', crewName: '阿明', reason: 'unfinished' }] })])
     fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：林宅・可能延誤' }))
-    expect(screen.getByRole('button', { name: '明天再提醒：林宅・可能延誤' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '明天 12/20 再提醒：林宅・可能延誤' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /下週一/ })).toBeNull()
+  })
+})
+
+describe('TodayTasks groups', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  const inCase = (id: number, name: string, summary: Record<string, unknown>) => ({ id, name, warranty: null, finishOn: '', acceptedAt: null, needsPermit: false, summary }) as unknown as Case
+  const titles = (list: HTMLElement) => [...list.querySelectorAll('.group__title')].map((title) => title.textContent)
+
+  it('shows the first three urgent things and opens the rest in place', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], paymentOverdueDays: 3, pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
+    const more = await screen.findByRole('button', { name: '還有 4 件' })
+    const urgent = more.closest('ul') as HTMLElement
+    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件'])
+    fireEvent.click(more)
+    expect(titles(urgent).slice(3)).toEqual(['請款逾期 3 天', '業主已回報匯款，待確認 1 筆', '可以請款 1 期', '押金到期未退 1 筆'])
+    fireEvent.click(screen.getByRole('button', { name: '收起' }))
+    expect(titles(urgent)).toHaveLength(3)
+  })
+
+  it('puts people waiting on an answer right after a standstill and before money and dates', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T04:00:00Z'))
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { billingReady: 1, overdueDeposits: 1, workOrdersQuestioned: [8], selectionsToRedo: 1, openCrewRequests: 1, nextCrewRequest: { item: '矽利康', quantity: '', neededOn: '2026-12-20' } }), inCase(2, '陳宅', { listsAsked: ['cabinets'] })])
+    fireEvent.click(await screen.findByRole('button', { name: '還有 3 件' }))
+    const urgent = screen.getByRole('button', { name: '收起' }).closest('ul') as HTMLElement
+    expect(titles(urgent)).toEqual(['業主回覆待看 1 件', '師傅說發包單不對 1 份', '業主都不喜歡，要補新選項 1 項', '師傅要的：矽利康，逾期 2 天', '可以請款 1 期', '押金到期未退 1 筆'])
+  })
+
+  it('does not fold a single leftover row', async () => {
+    stubApi([])
+    renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, billingReady: 1, pendingTransferReports: 1, overdueDeposits: 1 })])
+    expect(await screen.findByText('押金到期未退 1 筆')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^還有/ })).toBeNull()
+  })
+
+  it('merges the rest into groups that say what is inside and open in place, with snooze on each row', async () => {
+    const calls = stubApi([])
+    renderTasks([inCase(1, '林宅', { clientTodos: 5, clientRemindsDue: 2, pendingCrewClaims: 2, crewDoneToConfirm: 1, openPunchItems: 4, unpaidLabor: 1, unpaidLaborAmount: 2500 })])
+    const list = await screen.findByRole('list', { name: '不急的事' })
+    expect(titles(list)).toEqual(['該提醒業主 2 件', '等你回覆', '其他提醒'])
+    const reply = screen.getByRole('button', { name: /^等你回覆 3 件/ })
+    expect(reply).toHaveTextContent('師傅請款待核對 2 筆、師傅完工待確認 1 項')
+    fireEvent.click(reply)
+    expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項\s?林宅/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
+    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：師傅請款待核對 2 筆（林宅）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：師傅請款待核對 2 筆/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /師傅請款待核對/ })).toBeNull())
+    expect(calls.some(({ method, body }) => method === 'PUT' && body.includes('"taskKey":"crewClaims"'))).toBe(true)
+    expect(screen.getByRole('link', { name: /^師傅完工待確認 1 項/ })).toBeInTheDocument()
+  })
+
+  const twoCases = () => [inCase(1, '林宅', { billingReady: 1 }), inCase(2, '陳宅', { billingReady: 2 })]
+  const puts = (calls: ReturnType<typeof stubApi>) => calls.filter(({ method }) => method === 'PUT').map(({ body }) => (JSON.parse(body) as { fingerprint: string }).fingerprint)
+
+  it('postpones only the case a row names and shows the next case in its place', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    const only = within(screen.getByRole('group', { name: '只延後這一案' }))
+    fireEvent.click(only.getByRole('button', { name: /^明天 .* 再提醒：可以請款 1 期（林宅）$/ }))
+    const next = await screen.findByRole('link', { name: /可以請款 2 期\s?陳宅/ })
+    expect(screen.queryByRole('link', { name: /林宅/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /還有/ })).toBeNull()
+    expect(screen.queryByRole('group', { name: /延後/ })).toBeNull()
+    expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^「可以請款 1 期（林宅）」已延後，.* 再提醒$/)
+    await waitFor(() => expect(next).toHaveFocus())
+    fireEvent.click(screen.getByRole('button', { name: '已延後 1 項' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消延後：可以請款 1 期（林宅）' }))
+    expect(await screen.findByRole('link', { name: /可以請款 1 期\s?林宅/ })).toBeInTheDocument()
+  })
+
+  it('gives every opened case its own 稍後', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '還有 1 案：可以請款 3 期' }))
+    expect(screen.getByRole('link', { name: '可以請款 3 期，一起看 ›' })).toHaveAttribute('href', '/money')
+    fireEvent.click(screen.getByRole('button', { name: '稍後再提醒：可以請款 2 期（陳宅）' }))
+    expect(screen.queryByText('2 案都延後')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .* 再提醒：可以請款 2 期（陳宅）$/ }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /陳宅/ })).toBeNull())
+    expect(screen.getByRole('link', { name: /林宅/ })).toBeInTheDocument()
+    expect(puts(calls)).toEqual(['billing-2|可以請款 2 期|陳宅'])
+  })
+
+  it('can still postpone every case of a row, labelled as such', async () => {
+    const calls = stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    fireEvent.click(within(screen.getByRole('group', { name: '2 案都延後' })).getByRole('button', { name: /^明天/ }))
+    expect(await screen.findByRole('button', { name: '已延後 2 項' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /可以請款/ })).toBeNull()
+    expect(puts(calls)).toEqual(['billing-1|可以請款 1 期|林宅', 'billing-2|可以請款 2 期|陳宅'])
+  })
+
+  it('returns to 稍後 when postponing is cancelled', async () => {
+    stubApi([])
+    renderTasks(twoCases())
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' }))
+    screen.getByRole('button', { name: '取消' }).focus()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('group', { name: /延後/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '稍後再提醒：可以請款 1 期（林宅）' })).toHaveFocus()
+  })
+
+  it('folds the studio and backup notices into 其他提醒, but shows a lone notice as it is', async () => {
+    stubApi([])
+    const { unmount } = renderTasks([inCase(1, '林宅', { openPunchItems: 1 })], ['備份資料'], <p>下載備份</p>)
+    const others = await screen.findByRole('button', { name: /^其他提醒 2 件/ })
+    expect(others).toHaveTextContent('驗收缺失 1 項、備份資料')
+    expect(screen.getByText('下載備份')).not.toBeVisible()
+    fireEvent.click(others)
+    expect(screen.getByText('下載備份')).toBeVisible()
+    unmount()
+    renderTasks([inCase(1, '林宅', {})], ['備份資料'], <p>下載備份</p>)
+    expect(await screen.findByText('下載備份')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: '今天要做的事' })).toBeNull()
   })
 })

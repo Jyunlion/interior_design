@@ -46,11 +46,7 @@ func (input PunchItemInput) normalized() (PunchItemInput, error) {
 }
 
 func (s *Store) ListPunchItems(ctx context.Context, caseID int64) ([]PunchItem, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	items, err := s.listPunchItems(ctx, oneCase(caseID))
-	return items.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listPunchItems)
 }
 
 func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[PunchItem], error) {
@@ -235,9 +231,9 @@ func (s *Store) DeletePunchItem(ctx context.Context, id int64) error {
 }
 
 func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if err := validateSignature(by.Signature); err != nil {
 		return err
@@ -250,6 +246,9 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		}
 		if accepted {
 			return fmt.Errorf("%w: case is already accepted", ErrWrongState)
+		}
+		if err := ensureLinkSeen(ctx, tx, ShareAcceptance, caseID, by.Seen); err != nil {
+			return err
 		}
 		var open int
 		if err := tx.QueryRowContext(ctx,

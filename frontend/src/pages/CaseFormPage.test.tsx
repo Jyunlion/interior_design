@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
+import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import CaseFormPage from './CaseFormPage.tsx'
 
 describe('CaseFormPage', () => {
@@ -87,6 +88,10 @@ describe('CaseFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '加入' }))
     fireEvent.change(screen.getByLabelText(/其他不施工日/), { target: { value: '2027-01-05' } })
     fireEvent.click(screen.getByRole('button', { name: '加入' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除 1/5（二）' }))
+    fireEvent.click(screen.getByRole('button', { name: '復原「1/5（二）」' }))
+    expect(within(screen.getByRole('group', { name: '已加入的不施工日' })).getAllByRole('button').map((day) => day.textContent)).toEqual(['1/5（二） ✕', '1/9（六） ✕'])
+    expect(screen.getByRole('button', { name: '移除 1/5（二）' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: '移除 1/9（六）' }))
     fireEvent.change(screen.getByLabelText(/可施工時間/), { target: { value: '平日 08:30–17:30' } })
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
@@ -132,7 +137,7 @@ describe('CaseFormPage', () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const intake = {
       id: 4, token: 't', label: '王小姐', note: '', status: 'submitted', contactName: '王美麗', phone: '0912345678', address: '台北市大安區',
-      areaPing: 32.5, budget: 1500000, houseType: 'resale', spaces: '三房兩廳', finishBy: '2027-06', photoIds: [11, 12],
+      areaPing: 32.5, budget: 1500000, houseType: 'resale', spaces: '三房兩廳', finishBy: '2027-06', lifestyle: emptyLifestyle, photoIds: [11, 12], referencePhotoIds: [13],
       createdAt: '2026-12-01T00:00:00Z', submittedAt: '2026-12-02T00:00:00Z', updatedAt: null, disabledAt: null, caseId: null, convertedAt: null,
     }
     vi.stubGlobal(
@@ -158,13 +163,31 @@ describe('CaseFormPage', () => {
     expect(screen.getByLabelText('坪數')).toHaveValue('32.5')
     expect(screen.getByLabelText(/業主預算/)).toHaveValue('150')
     expect((screen.getByLabelText('備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
-    expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌/)).toBeInTheDocument()
+    expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌，1 張參考照片會另放一篇/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
 
     expect(await screen.findByText('案件頁')).toBeInTheDocument()
     const created = calls.find((call) => call.method === 'POST')
     expect(created?.url).toContain('/api/client-intakes/4/case')
     expect(created?.body).toMatchObject({ clientName: '王美麗', clientPhone: '0912345678', address: '台北市大安區', areaPing: 32.5, budget: 1500000 })
+  })
+
+  it('goes on to the estimate when the designer started from there', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ id: 9, photoIds: [], referencePhotoIds: [], contactName: '', label: '', budget: 0, areaPing: 0, spaces: '', houseType: '', lifestyle: emptyLifestyle }), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new?intake=4&then=estimate']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId/estimate" element={<p>概算頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByText(/已帶入新客需求調查/)
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    expect(await screen.findByText('概算頁')).toBeInTheDocument()
   })
 
   it('edits per-trade warranty lines and saves them with the case', async () => {
@@ -286,7 +309,7 @@ describe('CaseFormPage', () => {
     expect(area).toHaveAttribute('aria-invalid', 'true')
     expect(area).toHaveAttribute('aria-describedby', message.id)
     expect(area).toHaveFocus()
-    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' })))
     expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio') && !String(url).includes('/api/holiday-coverage'))).toEqual([])
 
     fireEvent.change(area, { target: { value: '3' } })
@@ -321,7 +344,7 @@ describe('CaseFormPage', () => {
     expect(screen.queryByLabelText('地址')).not.toBeInTheDocument()
 
     await act(async () => pending.get('/api/cases/3/warranty-items')?.([]))
-    expect(screen.getByLabelText('地址')).toHaveValue('台北市信義路 1 號')
+    expect(await screen.findByLabelText('地址')).toHaveValue('台北市信義路 1 號')
     expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
   })
 

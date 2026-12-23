@@ -1,13 +1,14 @@
 import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
-import { formatMoney, formatQuantity } from '../lib/format.ts'
-import { taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
+import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
+import { spaceLabel } from '../lib/itemSpaces.ts'
+import { designCreditChanged, taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
 
 function itemLabel(item: QuoteDiffItem): string {
   return item.trade ? `${item.trade}・${item.name}` : item.name
 }
 
 function lineText(item: QuoteDiffItem): string {
-  return `${formatQuantity(item.quantityMilli)} ${item.unit} × ${formatMoney(item.unitPrice)} ＝ ${formatMoney(item.amount)}`
+  return `${formatQuantity(item.quantityMilli)} ${item.unit} × ${unbrokenMoney(item.unitPrice)} ＝ ${unbrokenMoney(item.amount)}`
 }
 
 function changeParts({ before, after }: { before: QuoteDiffItem; after: QuoteDiffItem }): string[] {
@@ -15,14 +16,17 @@ function changeParts({ before, after }: { before: QuoteDiffItem; after: QuoteDif
   if (before.trade !== after.trade) {
     parts.push(`工種 ${before.trade || '未分類'} → ${after.trade || '未分類'}`)
   }
+  if (before.space !== after.space) {
+    parts.push(`空間 ${spaceLabel(before.space)} → ${spaceLabel(after.space)}`)
+  }
   if (before.quantityMilli !== after.quantityMilli || before.unit !== after.unit) {
     parts.push(`數量 ${formatQuantity(before.quantityMilli)} ${before.unit} → ${formatQuantity(after.quantityMilli)} ${after.unit}`)
   }
   if (before.unitPrice !== after.unitPrice) {
-    parts.push(`單價 ${formatMoney(before.unitPrice)} → ${formatMoney(after.unitPrice)}`)
+    parts.push(`單價 ${unbrokenMoney(before.unitPrice)} → ${unbrokenMoney(after.unitPrice)}`)
   }
   if (before.amount !== after.amount) {
-    parts.push(`小計 ${formatMoney(before.amount)} → ${formatMoney(after.amount)}`)
+    parts.push(`小計 ${unbrokenMoney(before.amount)} → ${unbrokenMoney(after.amount)}`)
   }
   return parts
 }
@@ -48,12 +52,12 @@ function DiffList({ title, items }: { title: string; items: QuoteDiffItem[] }) {
 
 function QuoteVersionDiff({ diff }: { diff: Diff }) {
   const nothingChanged =
-    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !taxToggled(diff)
+    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff)
   return (
     <details className="quote-diff">
       <summary className="quote-diff__summary">
         <span>和上一版比較（第 {diff.previousVersion} 版）</span>
-        <strong className="quote-diff__delta">{totalDeltaText(diff.totalDelta)}</strong>
+        <strong className="quote-diff__delta">{wholeAmounts(totalDeltaText(diff.totalDelta))}</strong>
       </summary>
       <div className="stack quote-diff__body">
         {nothingChanged && <p className="muted">項目、優惠折讓與營業稅都和上一版相同。</p>}
@@ -78,16 +82,21 @@ function QuoteVersionDiff({ diff }: { diff: Diff }) {
         )}
         {diff.discountBefore !== diff.discountAfter && (
           <p>
-            優惠折讓 {formatMoney(diff.discountBefore)} → {formatMoney(diff.discountAfter)}
+            優惠折讓 {unbrokenMoney(diff.discountBefore)} → {unbrokenMoney(diff.discountAfter)}
+          </p>
+        )}
+        {designCreditChanged(diff) && (
+          <p>
+            設計費折抵 {unbrokenMoney(diff.designCreditBefore ?? 0)} → {unbrokenMoney(diff.designCreditAfter ?? 0)}
           </p>
         )}
         {(diff.taxBefore ?? 0) !== (diff.taxAfter ?? 0) && (
           <p>
-            營業稅 {formatMoney(diff.taxBefore ?? 0)} → {formatMoney(diff.taxAfter ?? 0)}
+            營業稅 {unbrokenMoney(diff.taxBefore ?? 0)} → {unbrokenMoney(diff.taxAfter ?? 0)}
           </p>
         )}
         <p className="quote-diff__total">
-          總計 {formatMoney(diff.totalBefore)} → {formatMoney(diff.totalAfter)}，{totalDeltaText(diff.totalDelta)}
+          總計 {unbrokenMoney(diff.totalBefore)} → {unbrokenMoney(diff.totalAfter)}，{wholeAmounts(totalDeltaText(diff.totalDelta))}
         </p>
       </div>
     </details>

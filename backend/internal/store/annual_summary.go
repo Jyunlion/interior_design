@@ -72,14 +72,12 @@ func (s *Store) AnnualSummary(ctx context.Context, year string) (AnnualSummary, 
 		To:   end.AddDate(0, 0, -1).Format(time.DateOnly),
 		AsOf: asOf.In(domain.Taipei).Format(time.DateOnly),
 	}
-	if summary.Studio, err = s.GetStudio(ctx); err != nil {
-		return AnnualSummary{}, err
-	}
-	collections, err := s.reportCollections(ctx, start, end)
-	if err != nil {
-		return AnnualSummary{}, err
-	}
-	expenses, err := s.reportPaidExpenses(ctx, start, end)
+	var collections []ReportCollection
+	var expenses []ReportExpense
+	err = s.Together(ctx,
+		readInto(&summary.Studio, s.GetStudio),
+		readInto(&collections, func(ctx context.Context) ([]ReportCollection, error) { return s.reportCollections(ctx, start, end) }),
+		readInto(&expenses, func(ctx context.Context) ([]ReportExpense, error) { return s.reportPaidExpenses(ctx, start, end) }))
 	if err != nil {
 		return AnnualSummary{}, err
 	}

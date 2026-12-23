@@ -24,14 +24,18 @@ function makeCase(id: number, summary: Partial<Case['summary']> = {}): Case {
   }
 }
 
-type Setup = { cases?: Case[]; archived?: Case[]; quotes?: Record<number, unknown[]>; studio?: unknown }
+type Setup = { cases?: Case[]; archived?: Case[]; quotes?: Record<number, unknown[]>; agreements?: Record<number, unknown[]>; studio?: unknown }
 
-function stubApi({ cases = [], archived = [], quotes = {}, studio = emptyStudio }: Setup) {
+function stubApi({ cases = [], archived = [], quotes = {}, agreements = {}, studio = emptyStudio }: Setup) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input)
     const quoteMatch = url.match(/\/api\/cases\/(\d+)\/quotes$/)
     if (quoteMatch) {
       return Promise.resolve(jsonResponse(quotes[Number(quoteMatch[1])] ?? []))
+    }
+    const agreementMatch = url.match(/\/api\/cases\/(\d+)\/design-agreements$/)
+    if (agreementMatch) {
+      return Promise.resolve(jsonResponse(agreements[Number(agreementMatch[1])] ?? []))
     }
     if (url.endsWith('/api/cases?archived=true')) {
       return Promise.resolve(jsonResponse(archived))
@@ -43,7 +47,7 @@ function stubApi({ cases = [], archived = [], quotes = {}, studio = emptyStudio 
       return Promise.resolve(jsonResponse(studio))
     }
     if (url.includes('/api/day-reminders')) {
-      return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
+      return Promise.resolve(jsonResponse({ crews: [], appointments: [] }))
     }
     if (url.includes('/api/backup-status')) {
       return Promise.resolve(jsonResponse({ lastExportAt: null, lastAutoBackupAt: null, due: false, autoBackupHealth: 'ok', autoBackupDaysWithoutSuccess: null, lastAutoBackupFailure: null }))
@@ -111,6 +115,14 @@ describe('CaseListPage first day guide', () => {
     const fetchMock = stubApi({ cases: [makeCase(7)], quotes: { 7: [{ id: 1, status: 'draft' }] } })
     renderHome()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/cases/7/quotes'), expect.anything()))
+    await waitFor(() => expect(screen.getByText('先填工作室資料，業主連結才會有抬頭與匯款帳號。')).toBeInTheDocument())
+    expect(screen.queryByRole('list', { name: '第一天三步驟' })).toBeNull()
+  })
+
+  it('hides the guide once a design agreement exists', async () => {
+    const fetchMock = stubApi({ cases: [makeCase(7)], agreements: { 7: [{ id: 1, status: 'draft' }] } })
+    renderHome()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/cases/7/design-agreements'), expect.anything()))
     await waitFor(() => expect(screen.getByText('先填工作室資料，業主連結才會有抬頭與匯款帳號。')).toBeInTheDocument())
     expect(screen.queryByRole('list', { name: '第一天三步驟' })).toBeNull()
   })

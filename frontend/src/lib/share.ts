@@ -19,3 +19,7 @@ export function messageWithLink(message: string, token: string): string {
   const url = token ? shareUrl(token) : ''
   return !url || message.includes(url) ? message : `${message}\n${url}`
 }
+
+export function agreedDesignPath(token: string): string {
+  return `/s/${token}/final`
+}

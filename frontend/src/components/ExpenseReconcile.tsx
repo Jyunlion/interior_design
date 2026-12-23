@@ -1,13 +1,15 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, CrewContact, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch } from '../api/types.ts'
+import type { Case, ExpenseInput, ExpenseMatchCandidate, ExpenseMatchLine, ExpenseStatementMatch } from '../api/types.ts'
 import { payeeOptions, payeeTrade } from '../lib/crews.ts'
 import { expenseCandidateNote, expenseCandidateTitle, expenseStatusLabels, statementExpenseInput } from '../lib/expenseStatement.ts'
 import { decodeStatementFile } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 import { ExpenseForm, type PayeeChoices } from './case/ExpensesTab.tsx'
+import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const badgeClass: Record<ExpenseMatchLine['status'], string> = {
   recorded: 'badge badge--handled',
@@ -90,8 +92,10 @@ function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actio
             setError('')
             try {
               await actions.onCreate(line, chosen.id, input)
+              return true
             } catch (failure) {
               setError(errorMessage(failure))
+              return false
             }
           }}
         />
@@ -131,6 +135,7 @@ function ExpenseLine({ line, done, actions }: { line: ExpenseMatchLine; done: st
         <AddExpense line={line} actions={actions} onCancel={() => setAdding(false)} />
       ) : (
         <>
+          {line.contested && <p className="hint">摘要的名字對得上不只一位師傅，系統不會自動選，請看清楚是哪一筆。</p>}
           {line.possible.length > 0 && (
             <ul className="expense-matches" aria-label="可能是">
               {line.possible.map((candidate) => (
@@ -165,18 +170,17 @@ function ExpenseReconcile() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<Record<number, string>>({})
   const [cases, setCases] = useState<Case[]>([])
-  const [contacts, setContacts] = useState<CrewContact[]>([])
+  const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
+  const contacts = contactsInfo.value ?? []
 
   useEffect(() => {
     api
       .listCases()
       .then(setCases)
-      .catch(() => setCases([]))
-    api
-      .listCrewContacts()
-      .then(setContacts)
-      .catch(() => setContacts([]))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [])
+
+  const { form } = useKeepTyping<HTMLElement>({ value: match ? '' : text.trim(), what: '貼上的支出明細' })
 
   async function runMatch(source: string) {
     setMatching(true)
@@ -216,8 +220,9 @@ function ExpenseReconcile() {
     payees: {
       options: payeeOptions(contacts, []),
       tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+      needs: [contactsInfo],
       contacts,
-      onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
+      onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
     },
     onMarkPaid: async (line, candidate) => {
       await api.markExpensesPaid({ ids: [candidate.id], paidOn: line.date })
@@ -233,7 +238,7 @@ function ExpenseReconcile() {
 
   return (
     <>
-      <section className="stack" aria-label="貼上支出明細">
+      <section ref={form} className="stack" aria-label="貼上支出明細">
         <label className="field">
           <span>貼上信用卡或網銀支出明細</span>
           <textarea

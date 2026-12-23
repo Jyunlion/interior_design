@@ -11,7 +11,7 @@ func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
 }
 
 func (s *Store) UnarchiveCase(ctx context.Context, id int64) (Case, error) {
-	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = NULL, updated_at = ? WHERE id = ?`, s.timestamp())
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = NULL, archive_reason = '', updated_at = ? WHERE id = ?`, s.timestamp())
 }
 
 func (s *Store) setCaseArchived(ctx context.Context, id int64, query, now string) (Case, error) {
@@ -35,20 +35,25 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)`, []any{ownerQuote, id}},
 		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)`, []any{ownerChangeOrder, id}},
 		{`DELETE FROM share_links WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_price_requests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM line_digests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM line_messages WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM before_after_pairs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM handover_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM stop_notice_sends WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM stop_notice_cases WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM design_proposals WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM photos WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM punch_dispatches WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM punch_items WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM selection_take_backs WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_surfaces WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM material_selections WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_expenses WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_deposits WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_todos WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_appointments WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM design_steps WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_supplied_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM material_orders WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_feedback WHERE case_id = ?`, []any{id}},
@@ -59,12 +64,28 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM settlements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM repair_requests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM client_requests WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_drawing_views WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM document_approvals WHERE document_id IN (SELECT id FROM case_documents WHERE case_id = ?)`, []any{id}},
 		{`DELETE FROM case_documents WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM meeting_agenda_lines WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM meeting_notes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_work_orders WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_assignments WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM payment_milestones WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM design_agreements WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_estimates WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_content_views WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM client_list_asks WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_cabinet_confirmations WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_cabinet_lists WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_cabinets WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_outlet_confirmations WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_outlet_lists WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_outlets WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM client_need_confirmations WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_need_lists WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM client_needs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM change_orders WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM quotes WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM cases WHERE id = ?`, []any{id}},
@@ -96,11 +117,9 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range fileNames {
-		for _, file := range []string{name, thumbName(name)} {
-			if err := s.photos.Delete(ctx, file); err != nil {
-				slog.Warn("delete photo file", "case", id, "file", file, "error", err)
-			}
+	for _, file := range withThumbs(fileNames) {
+		if err := s.photos.Delete(ctx, file); err != nil {
+			slog.Warn("delete photo file", "case", id, "file", file, "error", err)
 		}
 	}
 	return nil

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StopNotice } from '../api/types.ts'
+import { completeStudio } from '../test/studio.ts'
 import StopNoticesPage from './StopNoticesPage.tsx'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -71,7 +72,7 @@ function stubApi(requests: { method: string; url: string; body: unknown }[]) {
         return Promise.resolve(jsonResponse(requestedMilestone))
       }
       if (url.endsWith('/api/studio')) {
-        return Promise.resolve(jsonResponse({ error: 'unavailable' }, 500))
+        return Promise.resolve(jsonResponse(completeStudio))
       }
       if (url.endsWith('/api/stop-notices') && method === 'GET' && requests.some((r) => r.method === 'RESUME')) {
         return Promise.resolve(jsonResponse([withResume]))
@@ -196,8 +197,8 @@ describe('StopNoticesPage', () => {
     expect(within(section).getByRole('link', { name: '到帳務請款' })).toHaveAttribute('href', '/cases/1?tab=payments')
     expect(within(section).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
 
-    fireEvent.click(within(section).getByRole('button', { name: '林宅第 1 期請款' }))
-    const payLine = await within(section).findByRole('link', { name: '傳到 LINE' })
+    fireEvent.click(within(section).getByRole('button', { name: /^請款 NT\$ [\d,]+：林宅第 1 期$/ }))
+    const payLine = await within(section).findByRole('link', { name: /^傳到 LINE：.+ NT\$\s300,000$/ })
     const payText = decodeURIComponent(payLine.getAttribute('href')?.split('text=')[1] ?? '')
     expect(payText).toContain('「林宅」開工款 NT$ 300,000 請款通知')
     expect(payText).toContain('/s/paytoken')
@@ -231,7 +232,7 @@ describe('StopNoticesPage', () => {
     expect(within(checklist).getByText('未確認')).toBeInTheDocument()
     expect(within(checklist).getByText('已確認')).toBeInTheDocument()
 
-    fireEvent.click(within(checklist).getByRole('button', { name: '林宅木作復工訊息' }))
+    fireEvent.click(within(checklist).getByRole('button', { name: '林宅復工訊息：木作・阿木' }))
     let line = await within(checklist).findByRole('link', { name: '傳到 LINE' })
     let text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
     expect(text).toContain('阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。\n地址：台北市信義路一段 1 號\n可施工時間：9:00-17:00\n請按連結確認進場：')

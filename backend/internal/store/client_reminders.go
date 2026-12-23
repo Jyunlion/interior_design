@@ -62,7 +62,7 @@ func (s *Store) RecordChangeOrderReminder(ctx context.Context, id int64) (Change
 }
 
 func (order ChangeOrder) ForClient() ChangeOrder {
-	order.Items = WithoutCosts(order.Items)
+	order.Items = ItemsForClient(order.Items)
 	order.LastRemindedAt = nil
 	order.RemindCount = 0
 	return order
@@ -109,8 +109,8 @@ func (s *Store) SelectionsShare(ctx context.Context, caseID int64) (SelectionsSh
 	var share SelectionsShare
 	var token, sharedAt, remindedAt sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT l.token, l.created_at, c.selections_reminded_at, c.selections_remind_count FROM cases c
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
+		`SELECT l.token, l.sent_at, c.selections_reminded_at, c.selections_remind_count FROM cases c
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
 		 WHERE c.id = ?`, ShareSelections, caseID).Scan(&token, &sharedAt, &remindedAt, &share.RemindCount)
 	if err != nil {
 		return SelectionsShare{}, notFoundIfNoRows(err)

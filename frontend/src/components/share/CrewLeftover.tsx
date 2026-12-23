@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
+import { placedName } from '../../lib/itemSpaces.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
@@ -27,7 +28,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
   }
   if (!open) {
     return (
-      <button type="button" className="button button--primary no-print" onClick={() => setOpen(true)}>
+      <button type="button" className="button button--primary button--large button--block no-print" onClick={() => setOpen(true)}>
         補完回報
       </button>
     )
@@ -84,7 +85,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
               <label className="checkbox">
                 <input type="checkbox" checked={finished.has(item.key)} onChange={(event) => toggle(item.key, event.target.checked)} />
                 <span>
-                  {item.name}
+                  {placedName(item)}
                   {item.changeOrderNumber > 0 && <span className="muted">（變更單 #{item.changeOrderNumber}）</span>}
                 </span>
               </label>
@@ -98,8 +99,8 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
           upload={(file) => api.uploadCrewPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(ids) => setPhotoIds(ids.slice(0, photoRoom))}
-          disabled={photoIds.length >= photoRoom}
+          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}
+          full={photoIds.length >= photoRoom}
           addLabel={`拍照或選照片（還能加 ${photoRoom} 張）`}
           alt="補完照片"
         />

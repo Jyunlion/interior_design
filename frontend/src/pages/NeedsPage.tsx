@@ -1,0 +1,67 @@
+import { useParams, useSearchParams } from 'react-router'
+import { needsApi } from '../api/client.ts'
+import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
+import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import ListImport from '../components/ListImport.tsx'
+import NeedComposer from '../components/NeedComposer.tsx'
+import NeedPriorityBadge from '../components/NeedPriorityBadge.tsx'
+import NeedRow from '../components/NeedRow.tsx'
+import NeedVersion from '../components/NeedVersion.tsx'
+import { spaceChoices } from '../lib/clientList.ts'
+import { listBackPath } from '../lib/listEntry.ts'
+import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
+import { needSuggestions } from '../lib/needSuggestions.ts'
+
+function NeedsPage() {
+  const caseId = Number(useParams().caseId)
+  const [params] = useSearchParams()
+  const spacesOf = (list: NeedList) => spaceChoices(list.needs.map((need) => need.space), list.rooms)
+  const add = (run: RunChange<NeedList>) => (needs: NeedInput[]) => run(() => needsApi.add(caseId, needs))
+
+  return (
+    <ClientListPage<NeedLine, Need, NeedList>
+      kind="needs"
+      name="需求清單"
+      backTo={(id) => (params.get('from') === 'quotes' ? `/cases/${id}?tab=quotes` : listBackPath(params, id))}
+      calls={needsApi}
+      empty="把業主說過的需求依空間記下來，傳給業主確認。之後做提案、圖面和報價時逐項核對，不會漏做。"
+      itemsOf={(list) => list.needs}
+      summary={needsProgressText}
+      wording={{ title: needTitle, noteOf: (line) => line.note }}
+      changesSince={(confirmed, needs) => needChanges(confirmed, needs.map(needLineOf))}
+      message={needsMessage}
+      reminder={needsReminderMessage}
+      imports={(list, run) => (
+        <ListImport
+          name="從需求調查帶入"
+          openLabel="從需求調查帶入"
+          hint="業主在需求調查填過的內容。不要的取消勾選，加入後還能改空間和文字。"
+          suggestions={needSuggestions(list)}
+          keyOf={(need) => need.sourceKey}
+          line={(need) => (
+            <>
+              {need.text} <NeedPriorityBadge priority={need.priority} />
+            </>
+          )}
+          onAdd={add(run)}
+        />
+      )}
+      composer={(list, run) => <NeedComposer needs={list.needs} spaces={spacesOf(list)} onAdd={add(run)} />}
+      addLabel="加一項需求"
+      row={(need, list, controls, run) => (
+        <NeedRow
+          key={need.id}
+          {...controls}
+          need={need}
+          spaces={spacesOf(list)}
+          onStatus={(input) => run(() => needsApi.setStatus(need.id, input))}
+          onSave={(input) => run(() => needsApi.update(need.id, input))}
+          onRemove={() => run(() => needsApi.remove(need.id))}
+        />
+      )}
+      version={(lines) => <NeedVersion lines={lines} />}
+    />
+  )
+}
+
+export default NeedsPage

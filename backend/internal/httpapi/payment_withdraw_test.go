@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,10 +73,16 @@ func TestWithdrawPaymentRequest(t *testing.T) {
 	if again.ShareToken == "" || again.ShareToken == requested.ShareToken || again.Status != domain.PaymentRequested {
 		t.Fatalf("re-request = %+v", again)
 	}
-	tc.anonymous().do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusGone, nil)
+	status, reissued, body := tc.closedLink(requested.ShareToken)
+	if status != http.StatusGone || reissued.Error != "payment_reissued" || !strings.Contains(reissued.Message, "最新的請款連結") || strings.Contains(reissued.Message, "不需要付款") || strings.Contains(body, again.ShareToken) {
+		t.Fatalf("link of the withdrawn request after a new one = %d %s", status, body)
+	}
 	tc.anonymous().do(http.MethodGet, "/api/share/"+again.ShareToken, nil, http.StatusOK, nil)
 
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
+	if _, settled, _ := tc.closedLink(requested.ShareToken); settled.Error != "payment_withdrawn" {
+		t.Fatalf("a paid request must not ask for money again: %+v", settled)
+	}
 	var refused errorResponse
 	tc.do(http.MethodPost, withdraw(first), nil, http.StatusConflict, &refused)
 	if refused.Message != "這個節點已收款" {

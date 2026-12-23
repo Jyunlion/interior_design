@@ -117,7 +117,7 @@ func (s *Store) withUnpaidLabor(ctx context.Context, scope caseScope, cases []Ca
 		`SELECT a.id, a.case_id, a.crew_name, a.trade, a.ends_on,
 			a.day_rate * COALESCE((SELECT SUM(d.workers) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), 0),
 			COALESCE((SELECT MAX(d.work_on) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), ''),
-			COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'), 0),
+			`+crewChargedPay+`,
 			COALESCE((SELECT CAST(json_agg(json_build_object('trade', e.trade, 'amount', e.amount)) AS TEXT) FROM case_expenses e WHERE e.case_id = a.case_id AND TRIM(e.payee) = a.crew_name
 				AND NOT e.reimbursable AND NOT EXISTS (SELECT 1 FROM crew_claims k WHERE k.expense_id = e.id)), '')
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id

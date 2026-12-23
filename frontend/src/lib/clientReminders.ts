@@ -1,15 +1,14 @@
-import type { ClientIntake, MeetingNote } from '../api/types.ts'
+import type { MeetingNote, OpenDecision } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
-import { formatMoney } from './format.ts'
-
-export const intakeReminderAfterDays = 2
+import { formatMoney, todayInTaipei } from './format.ts'
+import { datedDecisions } from './selectionDecisions.ts'
 
 type ReminderQuote = { validUntil: string; expired: boolean }
 
-export function quoteNeedsReminder(quote: ReminderQuote, today: string): boolean {
+export function expiryNeedsReminder(quote: ReminderQuote, today: string): boolean {
   return Boolean(quote.validUntil) && (quote.expired || quoteExpiresInDays(quote.validUntil, today) !== null)
 }
 
@@ -18,12 +17,8 @@ export function quoteReminderMessage(caseData: MessageCase, quote: ReminderQuote
   if (quote.expired) {
     return `${greeting}，之前傳給您的報價有效期限到 ${formatDay(quote.validUntil)}，已經過期了。想請問您還有在考慮嗎？如果需要，我可以依現在的材料與工資幫您更新一份報價；內容沒問題的話也可以幫您延長期限，有任何想調整的地方都歡迎跟我說，謝謝！`
   }
-  return `${greeting}，之前傳給您的報價有效到 ${formatDay(quote.validUntil)}，如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
-}
-
-export function intakeNeedsReminder(intake: Pick<ClientIntake, 'status' | 'createdAt'>, now: Date): boolean {
-  const since = now.getTime() - intakeReminderAfterDays * 24 * 60 * 60 * 1000
-  return intake.status === 'waiting' && new Date(intake.createdAt).getTime() <= since
+  const deadline = quote.validUntil ? `有效到 ${formatDay(quote.validUntil)}` : '不知道您看過了嗎'
+  return `${greeting}，之前傳給您的報價${deadline}，如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
 }
 
 export function intakeReminderMessage(label: string, link: string): string {
@@ -75,7 +70,16 @@ export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeet
   return `${clientGreeting(caseData)}，之前傳給您 ${formatDay(note.heldOn)}「${note.title}」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\n${link}`
 }
 
-export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string): string {
+export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string, decisions: OpenDecision[] = [], today = todayInTaipei()): string {
+  const dated = datedDecisions(decisions)
+  if (dated.length > 0) {
+    return [
+      `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，麻煩在這天前決定：`,
+      ...dated.map((decision, index) => `${index + 1}. ${[decision.location, decision.item].filter(Boolean).join(' ')}：${formatDay(decision.by)}${decision.by < today ? '，現在可能會影響進度' : ''}`),
+      '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
+      link,
+    ].join('\n')
+  }
   return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料需要提早訂貨，早點確認比較不會影響工期；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
 }
 
@@ -91,4 +95,18 @@ export function settlementReminderMessage(caseData: MessageCase, dueNow: number,
 
 export function drawingApprovalReminderMessage(caseData: MessageCase, label: string, link: string): string {
   return `${clientGreeting(caseData)}，之前傳給您的「${label}」，不知道您看過了嗎？有想調整的地方都歡迎跟我說；確認沒問題的話麻煩在連結上簽名，之後施工就照這一版進行，謝謝！\n${link}`
+}
+
+export function proposalReminderMessage(caseData: MessageCase, label: string, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的設計提案「${label}」，不知道您看過了嗎？風格定下來就能開始抓報價，照片可以直接標喜歡或不要；還在考慮或想看別的方向都歡迎跟我說，謝謝！\n${link}`
+}
+
+type ReminderAgreement = ReminderQuote & { total: number }
+
+export function designAgreementReminderMessage(caseData: MessageCase, { total, validUntil, expired }: ReminderAgreement, link: string): string {
+  if (expired) {
+    return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}）有效到 ${formatDay(validUntil)}，已經過期了。想請問您還有在考慮嗎？內容沒問題的話我可以幫您延長期限，想調整服務內容或付款方式也歡迎跟我說，謝謝！`
+  }
+  const deadline = validUntil ? `，有效到 ${formatDay(validUntil)}` : ''
+  return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}${deadline}），不知道您看過了嗎？服務內容或付款方式想調整都歡迎跟我說；沒問題的話麻煩在連結上簽名，簽好就開始設計，謝謝！\n${link}`
 }

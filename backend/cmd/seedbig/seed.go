@@ -118,8 +118,8 @@ var seedStatements = []string{
 	        CASE WHEN c.archived_at IS NOT NULL THEN to_char(LEAST(c.start_on::date + 88, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
-	`INSERT INTO material_selections (case_id, location, item, spec, note, status, created_at, confirmed_at, confirmed_by)
-	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', 'confirmed',
+	`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, confirmed_at, confirmed_by)
+	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', '木作', 'confirmed',
 	        to_char(c.start_on::date - 10, 'YYYY-MM-DD') || 'T10:00:00Z', to_char(c.start_on::date - 8, 'YYYY-MM-DD') || 'T10:00:00Z', c.client_name
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
@@ -176,18 +176,28 @@ var seedStatements = []string{
 	        CASE WHEN a.done_at IS NULL THEN NULL ELSE a.done_at END
 	 FROM crew_assignments a`,
 
+	`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, reply, created_at, handled_at)
+	 SELECT a.case_id, a.id, '牆內有舊水管，跟圖面位置不同', a.id % 2 = 0, a.crew_name,
+	        CASE WHEN a.done_at IS NULL THEN 'open' ELSE 'handled' END, CASE WHEN a.done_at IS NULL THEN '' ELSE '往左移 10 公分' END, a.created_at, a.done_at
+	 FROM crew_assignments a WHERE a.id % 3 = 0`,
+
 	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
 
+	`INSERT INTO design_steps (case_id, kind, name, due_on, done_at, created_at)
+	 SELECT c.id, (ARRAY['measure','layout','proposal','revision','drawings','quote'])[i], (ARRAY['丈量','平面配置','提案與風格','依意見修圖','施工圖','報價與簽約'])[i],
+	        to_char(:day::date + i * 5 - 12, 'YYYY-MM-DD'), CASE WHEN i < 3 THEN :now END, :now
+	 FROM cases c CROSS JOIN generate_series(1, 6) i`,
+
 	`INSERT INTO client_intakes (token, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by,
-	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count)
+	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle)
 	 SELECT md5('intake-' || n), '新客 ' || n,
 	        CASE WHEN n % 4 >= 2 THEN '林' || n || '小姐' ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN '0933' || lpad(n::text, 6, '0') ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN '新北市某路 ' || n || ' 號' ELSE '' END,
 	        CASE WHEN n % 4 >= 2 THEN 25 ELSE 0 END, CASE WHEN n % 4 >= 2 THEN 1500000 ELSE 0 END,
-	        CASE WHEN n % 4 >= 2 THEN '電梯大樓' ELSE '' END, CASE WHEN n % 4 >= 2 THEN '客廳,主臥' ELSE '' END, '',
+	        CASE WHEN n % 4 >= 2 THEN 'resale' ELSE '' END, CASE WHEN n % 4 >= 2 THEN '客廳,主臥' ELSE '' END, '',
 	        to_char(:day::date - n, 'YYYY-MM-DD') || 'T01:00:00Z',
 	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
 	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
@@ -196,7 +206,8 @@ var seedStatements = []string{
 	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n % 3, 'YYYY-MM-DD') || 'T01:00:00Z' END,
 	        CASE WHEN n % 4 = 1 THEN 2 ELSE 0 END,
 	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n, 'YYYY-MM-DD') || 'T03:00:00Z' END,
-	        CASE WHEN n % 4 = 1 THEN 1 ELSE 0 END
+	        CASE WHEN n % 4 = 1 THEN 1 ELSE 0 END,
+	        CASE WHEN n % 4 = 2 THEN '{"adults": 2, "children": 1, "pets": ["cat"], "cooking": "daily", "storage": ["clothes", "hidden"], "keepItems": ["piano"], "stylesLiked": ["nordic", "cream"], "stylesDisliked": ["industrial"]}'::jsonb ELSE '{}'::jsonb END
 	 FROM generate_series(1, :intakes::int) n`,
 
 	`INSERT INTO client_intake_photos (intake_id, file_name, content_type, kept, created_at)
@@ -205,6 +216,252 @@ var seedStatements = []string{
 
 	`INSERT INTO crew_name_dismissals (name, dismissed_at)
 	 SELECT '臨時工' || n, :now FROM generate_series(1, 10) n`,
+
+	`INSERT INTO materials (trade, name, spec, vendor, vendor_contact, price, unit, note, created_at, updated_at)
+	 SELECT (` + tradeList + `)[n % 8 + 1], '材料 ' || n, '規格 ' || n, '廠商 ' || (n % 10), '0223' || lpad(n::text, 6, '0'), 100 * n, '坪', '', :now, :now
+	 FROM generate_series(1, 80) n`,
+
+	`INSERT INTO material_photos (material_id, file_name, content_type, created_at)
+	 SELECT m.id, 'material-' || m.id || '-' || k || '.jpg', 'image/jpeg', :now FROM materials m CROSS JOIN generate_series(1, 2) k`,
+
+	`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at)
+	 SELECT c.id, '客浴', '壁磚 ' || i, '款式 ' || i, '', (` + tradeList + `)[i % 8 + 1], 'draft', :now
+	 FROM cases c CROSS JOIN generate_series(1, 5) i WHERE c.archived_at IS NULL`,
+
+	`INSERT INTO design_proposals (case_id, group_id, version, title, status, created_at, updated_at, sent_at, confirmed_at, confirmed_by)
+	 SELECT c.id, -(c.id * 2 + g), v, (ARRAY['客廳風格','主臥風格'])[g], CASE WHEN v = 2 THEN 'confirmed' ELSE 'sent' END,
+	        c.created_at, c.created_at, c.created_at, CASE WHEN v = 2 THEN c.created_at END, CASE WHEN v = 2 THEN c.client_name ELSE '' END
+	 FROM cases c CROSS JOIN generate_series(1, 2) g CROSS JOIN generate_series(1, 3) v WHERE v <= 2 OR c.archived_at IS NULL
+	 ORDER BY c.id, g, v`,
+
+	`UPDATE design_proposals p SET group_id = first.id FROM design_proposals first WHERE first.group_id = p.group_id AND first.version = 1`,
+
+	`INSERT INTO design_proposal_options (proposal_id, position, name, chosen)
+	 SELECT p.id, k, '方案 ' || chr(65 + k), p.status = 'confirmed' AND k = 0 FROM design_proposals p CROSS JOIN generate_series(0, 1) k`,
+
+	`INSERT INTO design_proposal_sections (option_id, position, name, description, colors)
+	 SELECT o.id, k, (ARRAY['客廳','餐廳'])[k + 1], '溫潤木質', '[{"name":"胡桃木","hex":"#6b4a32"}]' FROM design_proposal_options o CROSS JOIN generate_series(0, 1) k`,
+
+	`INSERT INTO design_proposal_items (section_id, position, photo_id, title)
+	 SELECT s.id, photo.rank, photo.id, '參考圖'
+	 FROM design_proposal_sections s JOIN design_proposal_options o ON o.id = s.option_id JOIN design_proposals p ON p.id = o.proposal_id
+	 CROSS JOIN LATERAL (SELECT f.id, row_number() OVER (ORDER BY f.id) - 1 AS rank FROM photos f WHERE f.case_id = p.case_id ORDER BY f.id LIMIT 4) photo`,
+
+	`INSERT INTO design_agreements (case_id, version, status, fee_mode, lump_sum, fee, total, deliverables, terms, installments, created_at, updated_at, sent_at, confirmed_at, confirmed_by)
+	 SELECT c.id, v, CASE WHEN v = 1 THEN 'confirmed' ELSE 'sent' END, 'lump', 100000, 100000, 100000,
+	        '[{"name":"平面配置圖","count":1,"unit":"張"},{"name":"施工圖","count":1,"unit":"套"}]', '只包含設計服務',
+	        '[{"name":"簽約","percent":50,"amount":50000},{"name":"施工圖交付","percent":50,"amount":50000}]',
+	        c.created_at, c.created_at, c.created_at, CASE WHEN v = 1 THEN c.created_at END, CASE WHEN v = 1 THEN c.client_name ELSE '' END
+	 FROM cases c CROSS JOIN generate_series(1, 2) v WHERE v = 1 OR c.archived_at IS NULL`,
+
+	`INSERT INTO payment_milestones (case_id, position, name, amount, kind, design_agreement_id)
+	 SELECT a.case_id, i, (ARRAY['簽約','施工圖交付'])[i + 1], 50000, 'design', a.id
+	 FROM design_agreements a CROSS JOIN generate_series(0, 1) i WHERE a.status = 'confirmed'`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('proposal-' || p.id), p.case_id, 'proposal', p.id, p.created_at FROM design_proposals p`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('design-agreement-' || a.id), a.case_id, 'design_agreement', a.id, a.created_at FROM design_agreements a`,
+
+	`INSERT INTO case_estimates (case_id, version, status, area_milli, house_type, level, lines, raises, lowers, low_total, high_total, created_at, updated_at, sent_at)
+	 SELECT c.id, 1, 'sent', 28500, 'resale', 'standard',
+	        '[{"name":"水電","included":true,"low":310000,"high":400000,"basis":"manual","cases":0},{"name":"木作","included":true,"low":400000,"high":550000,"basis":"manual","cases":0},{"name":"冷氣","included":false,"low":0,"high":0,"basis":"","cases":0}]',
+	        '增加訂製櫃體', '保留還能用的地板', 710000, 950000, c.created_at, c.created_at, c.created_at
+	 FROM cases c WHERE c.archived_at IS NULL`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('estimate-' || e.id), e.case_id, 'estimate', e.id, e.created_at FROM case_estimates e`,
+
+	`INSERT INTO change_orders (case_id, number, title, reason, status, created_at)
+	 SELECT c.id, 5 + k, '現場追加 ' || k, '現場問題', 'draft', :now
+	 FROM cases c CROSS JOIN generate_series(1, 2) k WHERE c.archived_at IS NULL`,
+
+	`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, unit_cost, brand_model, note)
+	 SELECT 'change_order', o.id, i, (` + tradeList + `)[i % 8 + 1], '現場項目 ' || i, '式', 1000, 4000 * i, 2800 * i, '', ''
+	 FROM change_orders o CROSS JOIN generate_series(1, 3) i WHERE o.status = 'draft'`,
+
+	`UPDATE change_orders o SET total = 24000 WHERE o.status = 'draft'`,
+
+	`UPDATE crew_issues i SET change_order_id = o.id, status = 'handled', waiting = true, handled_at = :now, reply = '報追加後再做'
+	 FROM (SELECT case_id, id, row_number() OVER (PARTITION BY case_id ORDER BY id) AS rank FROM crew_issues) n
+	 JOIN change_orders o ON o.case_id = n.case_id AND (n.rank = 1 AND o.number = 1 OR n.rank = 2 AND o.number = 6)
+	 WHERE i.id = n.id`,
+
+	`INSERT INTO client_requests (case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at, source_kind, source_id)
+	 SELECT c.id, (ARRAY['客廳','主臥','廚房','報價單'])[k], '想請問插座能不能多一組 ' || k, c.client_name,
+	        (ARRAY['converted','declined','converted','received'])[k], CASE WHEN k = 4 THEN '' ELSE '已處理' END, o.id, c.created_at, CASE WHEN k < 4 THEN c.created_at END,
+	        CASE WHEN k = 4 THEN 'quote' ELSE '' END, COALESCE(CASE WHEN k = 4 THEN q.id END, 0)
+	 FROM cases c CROSS JOIN generate_series(1, 4) k
+	 LEFT JOIN change_orders o ON o.case_id = c.id AND (k = 1 AND o.number = 2 OR k = 3 AND o.number = 7)
+	 LEFT JOIN quotes q ON q.case_id = c.id AND q.status = 'sent' WHERE k < 4 OR c.archived_at IS NULL`,
+
+	`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, confirmed_at, confirmed_by, rejected_at, rejected_by, client_comment, price_delta)
+	 SELECT c.id, '客廳', '磁磚 ' || (i / 3), '款式 ' || i, '', (` + tradeList + `)[i % 8 + 1], s.status, c.created_at,
+	        CASE WHEN s.status = 'confirmed' THEN c.created_at END, CASE WHEN s.status = 'confirmed' THEN c.client_name ELSE '' END,
+	        CASE WHEN s.status = 'rejected' THEN c.created_at END, CASE WHEN s.status = 'rejected' THEN c.client_name ELSE '' END,
+	        CASE WHEN s.status = 'declined' THEN '' ELSE '希望顏色再淺一點' END, 1500 * (i % 5 - 2)
+	 FROM cases c CROSS JOIN generate_series(0, 23) i
+	 CROSS JOIN LATERAL (SELECT CASE WHEN i >= 21 THEN 'rejected' WHEN i % 3 = 0 THEN 'confirmed' ELSE 'declined' END AS status) s`,
+
+	`INSERT INTO photos (case_id, file_name, content_type, selection_id, created_at)
+	 SELECT s.case_id, 'selection-' || s.id || '.jpg', 'image/jpeg', s.id, s.created_at FROM material_selections s`,
+
+	`INSERT INTO photos (case_id, file_name, content_type, crew_issue_id, crew_issue_assignment_id, link_upload, created_at)
+	 SELECT i.case_id, 'issue-' || i.id || '-' || k || '.jpg', 'image/jpeg', i.id, i.crew_assignment_id, true, i.created_at
+	 FROM crew_issues i CROSS JOIN generate_series(1, 3) k`,
+
+	`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, client_visible, created_at, trades)
+	 SELECT c.id, -(c.id * 10 + g), (ARRAY['平面配置圖','水電圖','木作立面圖','天花板圖','合約'])[g], CASE WHEN g = 5 THEN 'contract' ELSE 'drawing' END, v,
+	        'document-' || c.id || '-' || g || '-' || v || '.pdf', 'application/pdf', 800000, true, c.created_at, (ARRAY['','水電','木作',E'木作\n油漆',''])[g]
+	 FROM cases c CROSS JOIN generate_series(1, 5) g CROSS JOIN generate_series(1, 2) v ORDER BY c.id, g, v`,
+
+	`UPDATE case_documents d SET group_id = first.id FROM case_documents first WHERE first.group_id = d.group_id AND first.version = 1`,
+
+	`INSERT INTO document_approvals (document_id, requested_at, confirmed_at, confirmed_by)
+	 SELECT d.id, d.created_at, CASE WHEN c.archived_at IS NOT NULL THEN d.created_at END, CASE WHEN c.archived_at IS NOT NULL THEN c.client_name ELSE '' END
+	 FROM case_documents d JOIN cases c ON c.id = d.case_id WHERE d.version = 2 AND d.category = 'drawing'`,
+
+	`INSERT INTO material_orders (case_id, item, vendor, trade, ordered_on, expected_on, arrived_on, created_at, updated_at)
+	 SELECT c.id, '訂料 ' || i, '廠商 ' || i, (` + tradeList + `)[i % 8 + 1], c.start_on, to_char(c.start_on::date + i * 8, 'YYYY-MM-DD'),
+	        CASE WHEN c.archived_at IS NOT NULL OR i <= 4 THEN to_char(LEAST(c.start_on::date + i * 8, :day::date), 'YYYY-MM-DD') ELSE '' END, c.created_at, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 6) i`,
+
+	`INSERT INTO case_deposits (case_id, payee, amount, paid_on, expected_refund_on, refunded_on, refunded_amount, created_at)
+	 SELECT c.id, (ARRAY['管委會','師傅3'])[k], 20000, c.start_on, c.finish_on, CASE WHEN c.archived_at IS NOT NULL THEN c.finish_on ELSE '' END,
+	        CASE WHEN c.archived_at IS NOT NULL THEN 20000 ELSE 0 END, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 2) k`,
+
+	`INSERT INTO case_measurements (case_id, position, name, length_cm, width_cm, height_cm)
+	 SELECT c.id, i, '空間 ' || i, 400, 300, 280 FROM cases c CROSS JOIN generate_series(0, 6) i`,
+
+	`INSERT INTO case_surfaces (case_id, space, surface, selection_id, material, waste_percent, skipped, created_at)
+	 SELECT c.id, '空間 ' || i, surface, CASE WHEN surface = 'floor' THEN (SELECT MIN(s.id) FROM material_selections s WHERE s.case_id = c.id) END, CASE WHEN surface = 'wall' THEN '得利 A123' ELSE '' END,
+	        CASE WHEN surface = 'floor' THEN 10 ELSE 0 END, surface = 'skirting', c.created_at
+	 FROM cases c CROSS JOIN generate_series(0, 6) i CROSS JOIN unnest(ARRAY['floor','wall','skirting']) surface`,
+
+	`INSERT INTO client_supplied_items (case_id, name, needed_by, trade, status, status_by, created_at, updated_at)
+	 SELECT c.id, '業主自備 ' || i, to_char(c.start_on::date + i * 12, 'YYYY-MM-DD'), '水電',
+	        CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'delivered' ELSE 'pending' END, CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN 'client' ELSE '' END, c.created_at, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 4) i`,
+
+	`INSERT INTO client_supplied_items (case_id, name, needs_size, size_asked_at, size_plan, brand_model, width_mm, depth_mm, height_mm, voltage, size_by, created_at, updated_at)
+	 SELECT c.id, (ARRAY['冰箱','洗衣機','電視','床'])[i], TRUE, c.created_at, CASE WHEN i <= 2 THEN 'keep' ELSE '' END, CASE WHEN i = 1 THEN '國際牌 NR-D611' ELSE '' END,
+	        CASE WHEN i <= 2 THEN 685 ELSE 0 END, CASE WHEN i <= 2 THEN 700 ELSE 0 END, CASE WHEN i = 1 THEN 1800 ELSE 0 END, CASE WHEN i = 1 THEN '110' ELSE '' END,
+	        CASE WHEN i <= 2 THEN 'client' ELSE '' END, c.created_at, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 4) i`,
+
+	`INSERT INTO meeting_notes (case_id, held_on, title, attendees, body, status, created_at, sent_at, confirmed_at, confirmed_by)
+	 SELECT c.id, c.start_on, '討論 ' || i, c.client_name, repeat('水電插座位置與數量確認。', 20),
+	        CASE WHEN c.archived_at IS NOT NULL OR i < 4 THEN 'confirmed' ELSE 'sent' END, c.created_at, c.created_at,
+	        CASE WHEN c.archived_at IS NOT NULL OR i < 4 THEN c.created_at END, CASE WHEN c.archived_at IS NOT NULL OR i < 4 THEN c.client_name ELSE '' END
+	 FROM cases c CROSS JOIN generate_series(1, 4) i`,
+
+	`INSERT INTO signatures (kind, target_id, case_id, image, signed_at)
+	 SELECT signed.kind, signed.id, signed.case_id, 'data:image/png;base64,iVBORw0KGgo' || repeat(md5(signed.kind || signed.id), 250), signed.signed_at
+	 FROM (SELECT 'quote' AS kind, id, case_id, confirmed_at AS signed_at FROM quotes WHERE status = 'confirmed'
+	       UNION ALL SELECT 'change_order', id, case_id, decided_at FROM change_orders WHERE status = 'approved'
+	       UNION ALL SELECT 'design_agreement', id, case_id, confirmed_at FROM design_agreements WHERE status = 'confirmed') signed`,
+
+	`INSERT INTO catalog_items (trade, name, unit, unit_price, unit_cost, use_count, updated_at)
+	 SELECT (` + tradeList + `)[n % 8 + 1], '常用項目 ' || n, '式', 1000 * n, 700 * n, n % 20, :now FROM generate_series(1, 200) n`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['selections','acceptance','handover']) kind`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('meeting-' || m.id), m.case_id, 'meeting', m.id, m.created_at FROM meeting_notes m`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('drawing-' || a.document_id), d.case_id, 'drawing_approval', a.document_id, a.requested_at
+	 FROM document_approvals a JOIN case_documents d ON d.id = a.document_id`,
+
+	`UPDATE case_documents d SET needs_crew_check = TRUE, note = '插座位置調整', revision_trades = d.trades
+	 FROM cases c WHERE c.id = d.case_id AND c.archived_at IS NULL AND d.version = 2 AND d.category = 'drawing'`,
+
+	`UPDATE share_links SET first_opened_at = created_at, last_opened_at = created_at, open_count = 1 WHERE kind = 'crew' AND target_id % 2 = 0`,
+
+	`INSERT INTO crew_drawing_views (case_id, document_id, crew_assignment_id, trade, crew_name, viewed_at, viewed_by)
+	 SELECT d.case_id, d.id, a.id, a.trade, a.crew_name, :now, a.crew_name
+	 FROM case_documents d JOIN crew_assignments a ON a.case_id = d.case_id WHERE d.needs_crew_check AND a.id % 3 = 0`,
+
+	`UPDATE materials SET lead_days = 7 + id % 30, name = CASE WHEN id <= 5 THEN '壁磚 ' || id ELSE name END, spec = CASE WHEN id <= 5 THEN '款式 ' || id ELSE spec END`,
+
+	`UPDATE material_selections s SET decide_by_set = CASE WHEN s.id % 5 = 0 THEN to_char(:day::date + 7, 'YYYY-MM-DD') END, decide_seen_on = to_char(:day::date + 3, 'YYYY-MM-DD')
+	 WHERE s.status = 'draft'`,
+
+	`INSERT INTO selection_take_backs (case_id, selection_id, location, item, answer, spec, client_comment, answered_at, answered_by, taken_back_at, taken_back_by)
+	 SELECT s.case_id, s.id, s.location, s.item, 'confirmed', s.spec, '想再看一次', :now, '業主', :now, '業主'
+	 FROM material_selections s WHERE s.status = 'draft' AND s.id % 5 = 0`,
+
+	`INSERT INTO studio_work_standards (id, lists, updated_at)
+	 SELECT 1, json_agg(json_build_object('trade', trade, 'lines', json_build_array('完成面先做保護', '尺寸有疑問先問設計師', '每天收工前清理')))::text, :now FROM unnest(` + tradeList + `) trade`,
+
+	`UPDATE crew_assignments SET work_standards = '["完成面先做保護","尺寸有疑問先問設計師","每天收工前清理"]',
+	        known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE, dates_seen_at = confirmed_at`,
+
+	`UPDATE crew_assignments SET known_starts_on = to_char(starts_on::date - 2, 'YYYY-MM-DD'), known_ends_on = to_char(ends_on::date - 2, 'YYYY-MM-DD'),
+	        dates_changed_at = :now, dates_seen_at = NULL, confirmed_at = NULL, confirmed_by = '' WHERE done_at IS NULL AND id % 2 = 0`,
+
+	`INSERT INTO crew_photo_items (case_id, crew_assignment_id, position, name, created_at)
+	 SELECT a.case_id, a.id, i - 1, '封板前管線 ' || i, a.created_at FROM crew_assignments a CROSS JOIN generate_series(1, 4) i WHERE a.trade IN ('水電', '泥作')`,
+
+	`INSERT INTO photos (case_id, file_name, content_type, crew_photo_item_id, link_upload, created_at)
+	 SELECT i.case_id, 'photo-item-' || i.id || '.jpg', 'image/jpeg', i.id, true, i.created_at FROM crew_photo_items i WHERE i.id % 4 <> 0`,
+
+	`UPDATE case_expenses e SET expected_pay_on = to_char(:day::date - 3 + (e.id % 14)::int, 'YYYY-MM-DD') WHERE e.paid = 0 AND e.id % 2 = 0`,
+
+	`INSERT INTO client_needs (case_id, space, text, priority, client_note, added_by_client, status, skip_reason, needs_review, created_at)
+	 SELECT c.id, (ARRAY['客廳','主臥','廚房','全室'])[i % 4 + 1], '需求 ' || i || '：收納要夠', (ARRAY['must','want','budget'])[i % 3 + 1],
+	        CASE WHEN i % 6 = 0 THEN '最好靠近門口' ELSE '' END, i > 18, (ARRAY['open','planned','skipped'])[i % 3 + 1], CASE WHEN i % 3 = 2 THEN '超出預算' ELSE '' END,
+	        i > 18 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 20) i ORDER BY c.id, i`,
+
+	`INSERT INTO client_need_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT n.case_id, v, json_agg(json_build_object('id', n.id, 'space', n.space, 'text', n.text, 'priority', n.priority, 'note', n.client_note,
+	        'addedByClient', n.added_by_client, 'skipReason', n.skip_reason) ORDER BY n.id)::text, c.created_at, c.client_name
+	 FROM client_needs n JOIN cases c ON c.id = n.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR n.id % 20 < 15
+	 GROUP BY n.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_need_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO case_outlets (case_id, space, kind, quantity, height_cm, purpose, note, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['客廳','主臥','廚房','次臥'])[i % 4 + 1], (ARRAY['雙插','單切開關','網路'])[i % 3 + 1], i % 3 + 1, CASE WHEN i % 5 <> 0 THEN 30 + i END, '用途 ' || i, '',
+	        CASE WHEN i % 10 = 0 THEN '再高一點' ELSE '' END, i > 38, i > 38 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 40) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_outlet_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT o.case_id, v, json_agg(json_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity, 'heightCm', o.height_cm, 'purpose', o.purpose,
+	        'note', o.note, 'clientNote', o.client_note, 'addedByClient', o.added_by_client) ORDER BY o.id)::text, c.created_at, c.client_name
+	 FROM case_outlets o JOIN cases c ON c.id = o.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR o.id % 40 < 35
+	 GROUP BY o.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_outlet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO case_cabinets (case_id, space, name, kind, form, width_cm, depth_cm, height_cm, to_ceiling, door, board, hardware, interior, note, client_note, added_by_client, needs_review, created_at)
+	 SELECT c.id, (ARRAY['玄關','客廳','主臥','廚房'])[i % 4 + 1], '櫃體 ' || i, (ARRAY['系統櫃','木作','廚具'])[i % 3 + 1], (ARRAY['高櫃','半高櫃','矮櫃','吊櫃'])[i % 4 + 1], 80 + i * 10, 40, CASE WHEN i % 4 <> 0 THEN 90 END, i % 4 = 0,
+	        '霧面白門板', 'E1 V313 塑合板', '緩衝鉸鏈', '活動層板', '', CASE WHEN i % 10 = 0 THEN '想再淺一點' ELSE '' END, FALSE, i > 14 AND c.archived_at IS NULL, c.created_at
+	 FROM cases c CROSS JOIN generate_series(1, 15) i ORDER BY c.id, i`,
+
+	`INSERT INTO case_cabinet_confirmations (case_id, version, lines, confirmed_at, confirmed_by)
+	 SELECT k.case_id, v, json_agg(json_build_object('id', k.id, 'space', k.space, 'name', k.name, 'kind', k.kind, 'form', k.form, 'widthCm', k.width_cm, 'depthCm', k.depth_cm, 'heightCm', k.height_cm, 'toCeiling', k.to_ceiling,
+	        'door', k.door, 'board', k.board, 'hardware', k.hardware, 'interior', k.interior, 'note', k.note, 'clientNote', k.client_note, 'addedByClient', k.added_by_client) ORDER BY k.id)::text, c.created_at, c.client_name
+	 FROM case_cabinets k JOIN cases c ON c.id = k.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR k.id % 15 < 12
+	 GROUP BY k.case_id, v, c.created_at, c.client_name`,
+
+	`INSERT INTO case_cabinet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
+
+	`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)
+	 SELECT id, case_id, content, content FROM (
+	        SELECT a.id, a.case_id, jsonb_build_object('note', a.note, 'standards', '["完成面先做保護"]'::jsonb, 'outlets', CASE WHEN a.trade = '水電' THEN
+	               (SELECT jsonb_agg(jsonb_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', 1, 'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id)
+	                FROM case_outlets o WHERE o.case_id = a.case_id) ELSE '[]'::jsonb END)::text AS content
+	        FROM crew_assignments a) seen`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5(kind || '-case-' || c.id), c.id, kind, c.id, c.created_at FROM cases c CROSS JOIN unnest(ARRAY['needs','outlets','cabinets']) kind`,
+
+	`UPDATE share_links SET sent_at = created_at WHERE target_id % 10 <> 0`,
 
 	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
 

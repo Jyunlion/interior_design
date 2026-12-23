@@ -1,18 +1,25 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import MoneyField from './MoneyField.tsx'
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
-import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, lacksQuantity, listDetailOf, listDetailText, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
 import ItemNameField from './ItemNameField.tsx'
+import ItemSpaceField from './ItemSpaceField.tsx'
+import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
 import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import MoneyReading from './MoneyReading.tsx'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
@@ -25,6 +32,9 @@ type Props = {
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
+  needSpaces?: string[]
+  addsFromMeasurements?: boolean
+  imports?: ReactNode
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
 }
@@ -34,9 +44,10 @@ function usedTrades(items: DraftItem[]): string[] {
 }
 
 function itemDetail(item: DraftItem): string {
-  const price = Number(item.unitPrice.replace(/[,\s]/g, ''))
-  const priceText = item.unitPrice.trim() && !Number.isNaN(price) ? formatMoney(price) : '未填單價'
-  return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+  const price = parseMoney(item.unitPrice)
+  const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
+  const space = item.space?.trim() ? `${item.space.trim()}・` : ''
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 const fieldHints: Record<ItemField, string> = {
@@ -50,6 +61,9 @@ const fieldHints: Record<ItemField, string> = {
 function fieldIssue(item: DraftItem, field: ItemField): string {
   if (field === 'unitPrice' && isUnpriced(item)) {
     return '送出前要填單價，免費贈送請填 0'
+  }
+  if (field === 'quantity' && lacksQuantity(item)) {
+    return '請填這案的數量'
   }
   return itemProblem(item)?.field === field ? fieldHints[field] : ''
 }
@@ -66,17 +80,17 @@ function extrasSummary(item: DraftItem): string {
   if (item.note.trim()) {
     parts.push(`備註：${item.note.trim()}`)
   }
-  const cost = Number((item.unitCost ?? '').replace(/[,\s]/g, ''))
+  const cost = parseMoney(item.unitCost ?? '')
   if ((item.unitCost ?? '').trim()) {
-    parts.push(`成本 ${Number.isNaN(cost) ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
+    parts.push(`成本 ${cost === null ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
   }
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef, restored = false }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], needSpaces = [], addsFromMeasurements = false, imports, editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
-  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
-  const [bundleNotice, setBundleNotice] = useState('')
+  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle' | 'measured'>('none')
+  const [notice, setNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
@@ -91,6 +105,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const focusName = useRef(false)
   const [fieldAlert, setFieldAlert] = useState<{ key: string; field: ItemField; seq: number } | null>(null)
   const revealedFieldAlert = useRef(0)
+  const lastSpace = items.at(-1)?.space
+  const rooms = spaces.map((space) => space.name)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -168,6 +184,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(item, field)} />
   }
 
+  const removal = useUndoableRemoval(items, onChange)
+
   function openItem(key: string | null) {
     revealOpen.current = key !== null
     if (inherited && key !== inherited.key) {
@@ -181,8 +199,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
   }
 
-  function remove(key: string) {
-    onChange(items.filter((item) => item.key !== key))
+  function remove(item: DraftItem) {
+    removal.remove(item, item.name.trim() || (isUntouchedBlank(item) ? '' : '沒有名稱的項目'))
     openItem(null)
   }
 
@@ -222,7 +240,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       return
     }
     const trade = items.at(-1)?.trade.trim() ?? ''
-    const item = blankItem(trade)
+    const item = { ...blankItem(trade), space: lastSpace }
     focusName.current = true
     append(item)
     setInherited(trade ? { key: item.key, trade } : null)
@@ -234,7 +252,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addFromCatalog(item: CatalogItem) {
-    const added = fromCatalog(item, areaPing)
+    const added = { ...fromCatalog(item, areaPing), space: lastSpace }
     onChange(appendReplacingBlanks(items, [added]))
     openItem(added.key)
   }
@@ -250,12 +268,19 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     openItem(null)
     setSheet('none')
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
-    setBundleNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
+    setNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
   }
 
   function bundleSaved(bundle: QuoteBundle) {
     setSheet('none')
-    setBundleNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+    setNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+  }
+
+  function addMeasured(next: DraftItem[], summary: string) {
+    onChange(next)
+    openItem(null)
+    setSheet('none')
+    setNotice(`已從丈量${summary}。`)
   }
 
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
@@ -328,9 +353,13 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     {item.deduction && <span className="badge badge--warning">減項</span>}
                     {flagged && <span className="badge badge--warning">請檢查數量</span>}
                     {unpriced && !open && <span className="badge badge--warning">未定價</span>}
+                    {lacksQuantity(item) && !open && <span className="badge badge--warning">未填數量</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
-                  <span className="item-row__detail">{itemDetail(item)}</span>
+                  <span className="item-row__detail">
+                    {itemDetail(item)}
+                    {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
+                  </span>
                   {open ? (
                     <span className="item-row__toggle item-row__toggle--open">
                       收起 <span aria-hidden="true">︿</span>
@@ -357,6 +386,12 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     />
                     {fieldErrorText(item, 'name')}
                     {tradeField(item)}
+                    <ItemSpaceField
+                      itemKey={item.key}
+                      value={item.space ?? ''}
+                      choices={itemSpaceChoices(items, item.key, [...rooms, ...needSpaces])}
+                      onChange={(space) => update(item.key, { space })}
+                    />
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
@@ -376,7 +411,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     </div>
                     {fieldErrorText(item, 'quantity')}
                     {fieldErrorText(item, 'unit')}
-                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch) => update(item.key, patch)} />}
+                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => update(item.key, { ...patch, space: measuredSpace(item.space, measured, rooms) })} />}
                     <div className="unit-picks" role="group" aria-label="常用單位">
                       {units.map((unit) => (
                         <button
@@ -391,17 +426,13 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       ))}
                     </div>
                     <div className="item-row__price">
-                      <label className="field">
-                        <span>單價（元）</span>
-                        <input
-                          ref={bindField('unitPrice')}
-                          className="input"
-                          inputMode="numeric"
-                          value={item.unitPrice}
-                          {...errorProps(item, 'unitPrice')}
-                          onChange={(e) => update(item.key, { unitPrice: e.target.value })}
-                        />
-                      </label>
+                      <MoneyField
+                        label="單價（元）"
+                        inputRef={bindField('unitPrice')}
+                        value={item.unitPrice}
+                        {...errorProps(item, 'unitPrice')}
+                        onChange={(unitPrice) => update(item.key, { unitPrice })}
+                      />
                       {allowDeduction && (
                         <button
                           type="button"
@@ -414,6 +445,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       )}
                     </div>
                     {fieldErrorText(item, 'unitPrice')}
+                    <MoneyReading text={item.unitPrice} explained={fieldError(item, 'unitPrice') !== ''} />
                     <button
                       type="button"
                       className="item-row__more"
@@ -434,19 +466,16 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                           <span>備註</span>
                           <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
                         </label>
-                        <label className="field">
-                          <span>成本單價（元，只有你看得到）</span>
-                          <input
-                            ref={bindField('unitCost')}
-                            className="input"
-                            inputMode="numeric"
-                            value={item.unitCost ?? ''}
-                            placeholder="工班或材料報價"
-                            {...errorProps(item, 'unitCost')}
-                            onChange={(e) => update(item.key, { unitCost: e.target.value })}
-                          />
-                        </label>
+                        <MoneyField
+                          label="成本單價（元，只有你看得到）"
+                          inputRef={bindField('unitCost')}
+                          value={item.unitCost ?? ''}
+                          placeholder="工班或材料報價"
+                          {...errorProps(item, 'unitCost')}
+                          onChange={(unitCost) => update(item.key, { unitCost })}
+                        />
                         {fieldErrorText(item, 'unitCost')}
+                        <MoneyReading text={item.unitCost ?? ''} explained={fieldError(item, 'unitCost') !== ''} />
                       </div>
                     )}
                     <div className="item-row__finish">
@@ -459,7 +488,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                           { label: '上移', disabled: index === 0, onSelect: () => move(index, -1) },
                           { label: '下移', disabled: index === items.length - 1, onSelect: () => move(index, 1) },
                           { label: '複製一項', onSelect: () => duplicate(index) },
-                          { label: '刪除', danger: true, onSelect: () => remove(item.key) },
+                          { label: '刪除', danger: true, onSelect: () => remove(item) },
                         ]}
                       />
                     </div>
@@ -470,6 +499,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           })}
         </ul>
       )}
+      <UndoNotice removal={removal} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從項目庫加入
@@ -486,9 +516,15 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           存成套組
         </button>
       </div>
-      {bundleNotice && (
+      {addsFromMeasurements && spaces.length > 0 && (
+        <button type="button" className="button button--secondary button--block" onClick={() => setSheet('measured')}>
+          從丈量一次加入多項
+        </button>
+      )}
+      {imports}
+      {notice && (
         <p className="notice" role="status">
-          {bundleNotice}
+          {notice}
         </p>
       )}
       {!isOrderedByTrade(items) && (
@@ -504,6 +540,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
       {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}
+      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={addMeasured} onClose={() => setSheet('none')} />}
       {sheet === 'saveBundle' && <SaveBundleSheet items={items} onSaved={bundleSaved} onClose={() => setSheet('none')} />}
     </div>
   )

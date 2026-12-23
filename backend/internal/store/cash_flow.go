@@ -2,10 +2,9 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -32,7 +31,10 @@ const (
 	CashFlowMilestone  CashFlowKind = "milestone"
 	CashFlowReady      CashFlowKind = "billing_ready"
 	CashFlowPayable    CashFlowKind = "payable"
+	CashFlowCrewClaim  CashFlowKind = "crew_claim"
+	CashFlowCrewAgreed CashFlowKind = "crew_agreed"
 	CashFlowCrew       CashFlowKind = "crew"
+	CashFlowMaterial   CashFlowKind = "material"
 	CashFlowDeposit    CashFlowKind = "deposit"
 	CashFlowRefund     CashFlowKind = "client_refund"
 )
@@ -50,6 +52,9 @@ type CashFlowItem struct {
 	Amount     int64             `json:"amount"`
 
 	ExpectedPay bool `json:"expectedPay"`
+
+	PayAt       domain.CrewPayMoment `json:"payAt,omitempty"`
+	PaymentNote string               `json:"paymentNote,omitempty"`
 }
 
 type CashFlowTotals struct {
@@ -73,8 +78,10 @@ type CashFlow struct {
 	Weeks             []CashFlowWeek `json:"weeks"`
 	UnscheduledCount  int            `json:"unscheduledCount"`
 	UnscheduledAmount int64          `json:"unscheduledAmount"`
-	UncostedCrews     int            `json:"uncostedCrews"`
 	CashFlowTotals
+
+	UndatedOut   []UndatedOutgoing `json:"undatedOut"`
+	MissingCosts []MissingCost     `json:"missingCosts"`
 }
 
 type cashFlowWindow struct {
@@ -97,20 +104,28 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	now := s.Now()
 	today := calendarDate(now.In(domain.Taipei))
 	window := cashFlowWindow{today: today, until: today.AddDate(0, 0, days-1)}
-	flow := CashFlow{Today: dateString(window.today), Until: dateString(window.until), Days: days}
+	flow := CashFlow{Today: dateString(window.today), Until: dateString(window.until), Days: days, UndatedOut: []UndatedOutgoing{}, MissingCosts: []MissingCost{}}
 
-	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
-		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
+		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowOutgoings,
 		s.cashFlowDeposits, s.cashFlowRefunds,
 	}
-	for _, collect := range collectors {
-		collected, err := collect(ctx, now, window, &flow)
-		if err != nil {
-			return CashFlow{}, err
-		}
-		items = append(items, collected...)
+	collected := make([][]CashFlowItem, len(collectors))
+	partials := make([]CashFlow, len(collectors))
+	steps := make([]func(context.Context) error, len(collectors))
+	for i, collect := range collectors {
+		steps[i] = readInto(&collected[i], func(ctx context.Context) ([]CashFlowItem, error) { return collect(ctx, now, window, &partials[i]) })
 	}
+	if err := s.Together(ctx, steps...); err != nil {
+		return CashFlow{}, err
+	}
+	for _, partial := range partials {
+		flow.UnscheduledCount += partial.UnscheduledCount
+		flow.UnscheduledAmount += partial.UnscheduledAmount
+		flow.UndatedOut = append(flow.UndatedOut, partial.UndatedOut...)
+		flow.MissingCosts = append(flow.MissingCosts, partial.MissingCosts...)
+	}
+	items := slices.Concat(collected...)
 	flow.Weeks = bucketCashFlow(window, items)
 	for _, week := range flow.Weeks {
 		flow.add(week.CashFlowTotals)
@@ -192,13 +207,16 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 	}
 	items := []CashFlowItem{}
 	for _, r := range receivables {
-		due := domain.PaymentDueOn(r.RequestedAt)
+		due, err := time.Parse(time.DateOnly, r.DueOn)
+		if err != nil {
+			continue
+		}
 		on, ok := window.place(due)
 		if !ok {
 			continue
 		}
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: dateString(due), Direction: CashIn, Kind: CashFlowReceivable,
+			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowReceivable,
 			Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount,
 		})
 	}
@@ -233,13 +251,18 @@ type plannedMilestone struct {
 	caseID          int64
 	caseName        string
 	name            string
+	label           string
 	amount          int64
 	kind            MilestoneKind
 	billed          bool
 	retentionMonths int
 	startOn         string
 	finishOn        string
-	readyOn         string
+	trigger         MilestoneTrigger
+}
+
+func (m plannedMilestone) ready() bool {
+	return m.trigger.Ready
 }
 
 func (m plannedMilestone) isRetention() bool {
@@ -251,23 +274,23 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 	if err != nil {
 		return nil, err
 	}
-	ready, err := s.listBillingReady(ctx)
+	open, err := s.openTriggeredMilestones(ctx)
 	if err != nil {
 		return nil, err
 	}
-	readyOn := make(map[int64]string, len(ready))
-	for _, r := range ready {
-		readyOn[r.MilestoneID] = r.MetOn
+	triggers := make(map[int64]MilestoneTrigger, len(open))
+	for _, entry := range open {
+		triggers[entry.ID] = entry.Trigger
 	}
 	items := []CashFlowItem{}
 	for _, caseID := range order {
 		var plan []plannedMilestone
 		for _, m := range byCase[caseID] {
-			m.readyOn = readyOn[m.id]
+			m.trigger = triggers[m.id]
 			switch {
-			case m.readyOn != "":
+			case m.ready():
 				items = append(items, readyMilestoneReceipt(m, window))
-				if !m.isRetention() {
+				if m.kind == MilestoneConstruction && !m.isRetention() {
 					plan = append(plan, m)
 				}
 			case m.kind == MilestoneConstruction && !m.isRetention():
@@ -285,8 +308,8 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowItem {
 	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
 	return CashFlowItem{
-		On: dateString(on), OriginalOn: m.readyOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
-		CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+		On: dateString(on), OriginalOn: m.trigger.MetOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
+		CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 	}
 }
 
@@ -294,25 +317,30 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 	if len(plan) == 0 {
 		return nil
 	}
-	days, scheduled := domain.ScheduleSpread(plan[0].startOn, plan[0].finishOn, len(plan))
+	installments := make([]domain.PlannedInstallment, len(plan))
+	for i, m := range plan {
+		installments[i] = domain.PlannedInstallment{Trigger: m.trigger.Kind, ScheduledOn: m.trigger.ExpectedOn}
+	}
+	estimates := domain.EstimateBillingDays(installments, plan[0].startOn, plan[0].finishOn)
 	items := []CashFlowItem{}
 	for i, m := range plan {
-		if m.billed || m.readyOn != "" {
+		if m.billed || m.ready() {
 			continue
 		}
-		if !scheduled {
+		original, err := time.Parse(time.DateOnly, estimates[i].On)
+		if err != nil {
 			flow.UnscheduledCount++
 			flow.UnscheduledAmount += m.amount
 			continue
 		}
-		requestOn, _ := window.place(days[i])
+		requestOn, _ := window.place(original)
 		on, ok := window.place(requestOn.AddDate(0, 0, domain.PaymentDueDays))
 		if !ok {
 			continue
 		}
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: dateString(days[i]), Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
-			CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+			On: dateString(on), OriginalOn: estimates[i].On, Direction: CashIn, Kind: CashFlowMilestone, Estimated: true,
+			CaseID: m.caseID, CaseName: m.caseName, Label: m.label, Amount: m.amount,
 		})
 	}
 	return items
@@ -320,7 +348,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 
 func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMilestone, []int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on
+		`SELECT m.id, c.id, c.name, m.name, `+installmentLabel+`, m.amount, m.kind, m.requested_at IS NOT NULL OR m.paid_at IS NOT NULL, m.retention_months, c.start_on, c.finish_on
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL
 		 ORDER BY c.id, m.position, m.id`)
@@ -332,7 +360,7 @@ func (s *Store) planMilestones(ctx context.Context) (map[int64][]plannedMileston
 	order := []int64{}
 	for rows.Next() {
 		var m plannedMilestone
-		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn); err != nil {
+		if err := rows.Scan(&m.id, &m.caseID, &m.caseName, &m.name, &m.label, &m.amount, &m.kind, &m.billed, &m.retentionMonths, &m.startOn, &m.finishOn); err != nil {
 			return nil, nil, fmt.Errorf("scan planned milestone: %w", err)
 		}
 		if _, seen := byCase[m.caseID]; !seen {
@@ -377,168 +405,6 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 		})
 	}
 	return items, nil
-}
-
-type caseTrade struct {
-	caseID int64
-	trade  string
-}
-
-type upcomingCrew struct {
-	caseName string
-	trade    string
-	crewName string
-	startsOn time.Time
-	endsOn   time.Time
-}
-
-func (s *Store) cashFlowCrewEstimates(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {
-	crews, order, err := s.upcomingCrews(ctx, window.today)
-	if err != nil {
-		return nil, err
-	}
-	costs, err := s.estimatedCostByTrade(ctx)
-	if err != nil {
-		return nil, err
-	}
-	spent, err := s.spentByTrade(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := []CashFlowItem{}
-	for _, key := range order {
-		assigned := crews[key]
-		cost, costed := costs[key]
-		if !costed {
-			for _, crew := range assigned {
-				if !crew.endsOn.After(window.until) {
-					flow.UncostedCrews++
-				}
-			}
-			continue
-		}
-		remaining := cost - spent[key]
-		if remaining <= 0 {
-			continue
-		}
-		items = append(items, crewPayouts(key, assigned, remaining, window)...)
-	}
-	return items, nil
-}
-
-func crewPayouts(key caseTrade, assigned []upcomingCrew, remaining int64, window cashFlowWindow) []CashFlowItem {
-	weights := make([]int64, len(assigned))
-	for i, crew := range assigned {
-		weights[i] = int64(crew.endsOn.Sub(crew.startsOn).Hours()/24) + 1
-	}
-	shares := domain.SplitByWeights(remaining, weights)
-	items := []CashFlowItem{}
-	for i, crew := range assigned {
-		if shares[i] <= 0 || crew.endsOn.After(window.until) {
-			continue
-		}
-		label := crew.trade
-		if crew.crewName != "" {
-			label = crew.trade + "・" + crew.crewName
-		}
-		items = append(items, CashFlowItem{
-			On: dateString(crew.endsOn), OriginalOn: dateString(crew.endsOn), Direction: CashOut, Kind: CashFlowCrew, Estimated: true,
-			CaseID: key.caseID, CaseName: crew.caseName, Label: label, Amount: shares[i],
-		})
-	}
-	return items
-}
-
-func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTrade][]upcomingCrew, []caseTrade, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.case_id, c.name, a.trade, a.crew_name, a.starts_on, a.ends_on
-		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id
-		 WHERE c.archived_at IS NULL AND a.ends_on >= ?
-		 ORDER BY a.case_id, a.ends_on, a.starts_on, a.id`, dateString(today))
-	if err != nil {
-		return nil, nil, fmt.Errorf("list upcoming crews: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	crews := map[caseTrade][]upcomingCrew{}
-	order := []caseTrade{}
-	for rows.Next() {
-		var key caseTrade
-		var crew upcomingCrew
-		var startsOn, endsOn string
-		if err := rows.Scan(&key.caseID, &crew.caseName, &crew.trade, &crew.crewName, &startsOn, &endsOn); err != nil {
-			return nil, nil, fmt.Errorf("scan upcoming crew: %w", err)
-		}
-		var startErr, endErr error
-		crew.startsOn, startErr = time.Parse(time.DateOnly, startsOn)
-		crew.endsOn, endErr = time.Parse(time.DateOnly, endsOn)
-		if startErr != nil || endErr != nil {
-			continue
-		}
-		crew.trade = strings.TrimSpace(crew.trade)
-		key.trade = domain.TradeKey(crew.trade)
-		if _, seen := crews[key]; !seen {
-			order = append(order, key)
-		}
-		crews[key] = append(crews[key], crew)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("iterate upcoming crews: %w", err)
-	}
-	return crews, order, nil
-}
-
-func (s *Store) estimatedCostByTrade(ctx context.Context) (map[caseTrade]int64, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT q.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id JOIN cases c ON c.id = q.case_id
-		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND q.status = ?
-		   AND q.version = (SELECT MAX(latest.version) FROM quotes latest WHERE latest.case_id = q.case_id AND latest.status = ?)
-		 UNION ALL
-		 SELECT o.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id JOIN cases c ON c.id = o.case_id
-		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND o.status = ?`,
-		ownerQuote, QuoteConfirmed, QuoteConfirmed, ownerChangeOrder, ChangeOrderApproved)
-	if err != nil {
-		return nil, fmt.Errorf("sum estimated costs: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	costs := map[caseTrade]int64{}
-	for rows.Next() {
-		var key caseTrade
-		var line domain.LineItem
-		if err := rows.Scan(&key.caseID, &key.trade, &line.QuantityMilli, &line.UnitPrice); err != nil {
-			return nil, fmt.Errorf("scan estimated cost: %w", err)
-		}
-		key.trade = domain.TradeKey(key.trade)
-		costs[key] += line.Amount()
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate estimated costs: %w", err)
-	}
-	return costs, nil
-}
-
-func (s *Store) spentByTrade(ctx context.Context) (map[caseTrade]int64, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT case_id, TRIM(trade), SUM(amount) FROM case_expenses WHERE NOT reimbursable GROUP BY case_id, TRIM(trade)`)
-	if err != nil {
-		return nil, fmt.Errorf("sum spent by trade: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	spent := map[caseTrade]int64{}
-	for rows.Next() {
-		var key caseTrade
-		var amount sql.NullInt64
-		if err := rows.Scan(&key.caseID, &key.trade, &amount); err != nil {
-			return nil, fmt.Errorf("scan spent by trade: %w", err)
-		}
-		key.trade = domain.TradeKey(key.trade)
-		spent[key] += amount.Int64
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate spent by trade: %w", err)
-	}
-	return spent, nil
 }
 
 func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {

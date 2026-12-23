@@ -3,13 +3,12 @@ package httpapi
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -79,8 +78,6 @@ func TestPeerLinkShowsTheWholeCaseWithoutClientLinks(t *testing.T) {
 	peer.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", token, otherPhoto.ID), nil, http.StatusNotFound, nil)
 }
 
-var shareWriteRoute = regexp.MustCompile(`"(POST|PUT|PATCH|DELETE) (/api/share/\{token\}[^"]*)"`)
-
 func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
@@ -88,29 +85,10 @@ func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
 	caseID := tc.newCase("林宅")
 	token := tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK)
 
-	sources := os.DirFS(".")
-	files, err := fs.Glob(sources, "*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	routes := 0
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		source, err := fs.ReadFile(sources, file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, match := range shareWriteRoute.FindAllStringSubmatch(string(source), -1) {
-			routes++
-			path := strings.ReplaceAll(match[2], "{token}", token)
-			path = regexp.MustCompile(`\{[a-z]+\}`).ReplaceAllString(path, "1")
-			tc.anonymous().do(match[1], path, map[string]string{"name": "同業"}, http.StatusForbidden, nil)
-		}
-	}
-	if routes < 10 {
-		t.Fatalf("found only %d share write routes", routes)
+	idPlaceholder := regexp.MustCompile(`\{[a-z]+\}`)
+	for _, route := range shareWriteRoutes(t) {
+		path := strings.ReplaceAll(route.path, "{token}", token)
+		tc.anonymous().do(route.method, idPlaceholder.ReplaceAllString(path, "1"), map[string]string{"name": "同業"}, http.StatusForbidden, nil)
 	}
 }
 
@@ -136,4 +114,42 @@ func TestPeerLinkRenewAndRevoke(t *testing.T) {
 		t.Fatalf("revoked link still listed: %q", token)
 	}
 	tc.do(http.MethodPost, "/api/cases/999999/peer-link", nil, http.StatusNotFound, nil)
+}
+
+func TestPeerLinkDoesNotSayTheClientIsLate(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.costedCase("2026-12-01", "2027-02-01")
+	var payments paymentsResponse
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/payments", caseID), paymentsRequest{Milestones: []store.MilestoneInput{{Name: "開工", Amount: 400000}, {Name: "完工", Amount: 600000}}}, http.StatusOK, &payments)
+	for _, milestone := range payments.Milestones {
+		tc.requestPayment(milestone.ID)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", payments.Milestones[1].ID), store.PaymentInput{PaidAmount: 1000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	*tc.clock = tc.clock.AddDate(0, 0, 40)
+	tc.login()
+	var own store.CaseWithSummary
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &own)
+	if own.Summary.PaymentOverdueCount == 0 {
+		t.Fatalf("the designer must still see the overdue payment: %+v", own.Summary)
+	}
+
+	token := tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK)
+	_, raw := tc.anonymous().fetch("/api/share/" + token)
+	var view struct {
+		Peer struct {
+			Payments []store.PaymentMilestone `json:"payments"`
+			Case     store.CaseWithSummary    `json:"case"`
+		} `json:"peer"`
+	}
+	if err := json.Unmarshal(raw, &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Peer.Payments[0].Status != domain.PaymentRequested || view.Peer.Payments[1].Status != domain.PaymentPartial {
+		t.Fatalf("peer payments = %+v", view.Peer.Payments)
+	}
+	if summary := view.Peer.Case.Summary; summary.PaymentOverdueCount != 0 || summary.PaymentOverdueDays != 0 || summary.OverduePaymentsCount != 0 || strings.Contains(string(raw), `"status":"overdue"`) {
+		t.Fatalf("peer summary = %+v", summary)
+	}
 }

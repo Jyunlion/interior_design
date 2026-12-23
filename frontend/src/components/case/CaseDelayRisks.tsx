@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseCrewAssignment, DelayRisk, FinishChange } from '../../api/types.ts'
@@ -12,6 +12,7 @@ import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import FinishChangeNotice from './FinishChangeNotice.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = {
   caseData: Case
@@ -89,19 +90,18 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
   const [error, setError] = useState('')
   const fields = useFieldError<AdjustField>()
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (!finishOn) {
       fields.fail('finishOn', '請選新的完工日')
-      return
+      return false
     }
     if (finishOn === caseData.finishOn) {
       fields.fail('finishOn', '和原本的完工日一樣，請選新的日期')
-      return
+      return false
     }
     if (!reason.trim()) {
       fields.fail('reason', '請寫調整原因，會記進工期調整紀錄')
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -109,15 +109,19 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
       await api.updateCase(caseData.id, { ...caseData, finishOn }, reason.trim())
       const changes = await api.listFinishChanges(caseData.id).catch(() => [])
       onSaved(latestFinishChange(changes) ?? { id: 0, caseId: caseData.id, fromOn: caseData.finishOn, toOn: finishOn, reason: reason.trim(), changedAt: '' })
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: [finishOn, reason], what: '新的完工日', save: store })
+
   return (
-    <form className="stack" aria-label="調整完工日" onSubmit={(event) => void save(event)} noValidate>
+    <form ref={form} className="stack" aria-label="調整完工日" onSubmit={submit} noValidate>
       <label className="field">
         <span>新的完工日</span>
         <input
@@ -203,7 +207,7 @@ function DelayRiskRow({ caseData, risk }: { caseData: Case; risk: DelayRisk }) {
       )}
       <ErrorText message={error} />
       {token && (
-        <ShareActions token={token} title="提醒師傅回報完工" previewLabel="預覽師傅畫面" message={crewDoneReminder(caseData.name, risk, shareUrl(token))} />
+        <ShareActions reveal token={token} title="提醒師傅回報完工" previewLabel="預覽師傅畫面" message={crewDoneReminder(caseData.name, risk, shareUrl(token))} />
       )}
     </li>
   )

@@ -5,9 +5,10 @@ import type { ShareClosing, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
+import PrintButton from '../components/share/PrintButton.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import DocumentList from '../components/share/DocumentList.tsx'
-import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
+import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { formatDate } from '../lib/format.ts'
 import { longestWarranty } from '../lib/warranty.ts'
 
@@ -179,7 +180,7 @@ function ClosingPackPage() {
   return (
     <main className="page share-page closing-pack">
       <header className="doc-header">
-        <LargeTextToggle />
+        <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
         <p className="doc-header__kind">
           {view.studio?.name && `${view.studio.name}・`}結案資料
         </p>
@@ -211,7 +212,7 @@ function ClosingPackPage() {
       {progress.documents.length > 0 && (
         <section className="stack closing-pack__section" aria-labelledby="closing-documents">
           <h2 id="closing-documents">最終圖面與合約</h2>
-          <DocumentList token={token} documents={progress.documents} heading="" />
+          <DocumentList token={token} documents={progress.documents} heading="" revisions="note" />
         </section>
       )}
       <section className="stack closing-pack__section" aria-labelledby="closing-payments">
@@ -229,9 +230,9 @@ function ClosingPackPage() {
       )}
       {view.studio && <StudioFooter studio={view.studio} />}
       <div className="button-row no-print">
-        <button type="button" className="button button--primary" onClick={() => window.print()}>
+        <PrintButton variant="primary" onPrint={() => window.print()}>
           列印或存成 PDF
-        </button>
+        </PrintButton>
         <Link className="button button--quiet" to={`/s/${token}`}>
           回進度連結
         </Link>

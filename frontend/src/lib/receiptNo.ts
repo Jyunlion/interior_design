@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api/client.ts'
+import { type Needed, useLoaded } from './useLoaded.ts'
 
 const uniformInvoicePattern = /^([A-Za-z]{2})(?:-|－|\s)?(\d{8})$/
 
@@ -30,7 +31,6 @@ export function receiptNoHint(value: string, issuesInvoices: boolean): string {
 }
 
 let rememberedIssuesInvoices: boolean | null = null
-let loadingStudio: Promise<void> | null = null
 
 export function rememberIssuesInvoices(issuesInvoices: unknown) {
   if (typeof issuesInvoices === 'boolean') {
@@ -40,43 +40,26 @@ export function rememberIssuesInvoices(issuesInvoices: unknown) {
 
 export function forgetIssuesInvoices() {
   rememberedIssuesInvoices = null
-  loadingStudio = null
 }
 
-function loadIssuesInvoices(): Promise<void> {
-  loadingStudio ??= api
-    .getStudio()
-    .then((studio) => rememberIssuesInvoices(studio.issuesInvoices))
-    .catch(() => undefined)
-    .finally(() => {
-      loadingStudio = null
-    })
-  return loadingStudio
+async function loadIssuesInvoices(): Promise<boolean> {
+  const { issuesInvoices } = await api.getStudio()
+  rememberIssuesInvoices(issuesInvoices)
+  return issuesInvoices === true
 }
 
-export function useIssuesInvoices(): boolean {
-  const [issuesInvoices, setIssuesInvoices] = useState(rememberedIssuesInvoices ?? false)
-  useEffect(() => {
-    if (rememberedIssuesInvoices !== null) {
-      return
-    }
-    let active = true
-    void loadIssuesInvoices().then(() => {
-      if (active) {
-        setIssuesInvoices(rememberedIssuesInvoices ?? false)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-  return issuesInvoices
+export type InvoiceSetting = Needed & { issuesInvoices: boolean }
+
+export function useInvoiceSetting(): InvoiceSetting {
+  const [remembered] = useState(rememberedIssuesInvoices)
+  const { phase, reload, value } = useLoaded(remembered === null ? 'invoice-setting' : null, loadIssuesInvoices)
+  return remembered === null ? { phase, reload, issuesInvoices: value ?? false } : { phase: 'ready', reload, issuesInvoices: remembered }
 }
 
 export function useReceiptNoInput(initial: string, onEdit?: () => void) {
   const [value, setValue] = useState(initial)
   const [focused, setFocused] = useState(false)
-  const issuesInvoices = useIssuesInvoices()
+  const { issuesInvoices } = useInvoiceSetting()
   return {
     value,
     setValue,

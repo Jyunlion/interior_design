@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ClientTodo } from '../../api/types.ts'
-import { formatDay } from '../../lib/schedule.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { clientTodoDueText } from '../../lib/clientTodoList.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 const maxClientTaskReplyLength = 200
 const maxClientTaskPhotos = 3
 
-type Props = UpdateProps & { todo: ClientTodo }
+type Props = UpdateProps & { todo: ClientTodo; onSent: (text: string) => void }
 
-function ClientTaskItem({ token, todo, onUpdated }: Props) {
-  const [name, setName, rememberName] = useSignerName()
+function ClientTaskItem({ token, todo, onUpdated, onSent }: Props) {
+  const signer = useSignerField()
+  const { name } = signer
   const [reply, setReply] = useState('')
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
@@ -24,13 +26,15 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
-      rememberName(name)
-      onUpdated(await api.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim(), photoIds }))
+      signer.remember(name)
+      const view = await api.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim(), photoIds })
+      onSent(`已告訴設計師：「${todo.title}」完成了。`)
+      onUpdated(view)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -45,18 +49,12 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
         <span className="group__title">設計師請您</span>
         <span>{todo.title}</span>
         {todo.dueOn && (
-          <span className={todo.overdue ? 'text-danger' : 'muted'}>
-            請於 {formatDay(todo.dueOn)}前完成
-            {todo.overdue && '・已逾期'}
-          </span>
+          <span className={todo.overdue ? 'client-todos__passed' : 'muted'}>{clientTodoDueText(todo)}</span>
         )}
       </span>
       {open ? (
         <form className="stack no-print" onSubmit={handleSubmit}>
-          <label className="field">
-            <span>您的姓名</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-          </label>
+          <SignerNameField field={signer} />
           <label className="field">
             <span>想跟設計師說的話（選填）</span>
             <input
@@ -72,8 +70,8 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
             upload={(file) => api.uploadSharePhoto(token, file)}
             srcFor={(id) => sharePhotoUrl(token, id)}
             photoIds={photoIds}
-            onChange={(ids) => setPhotoIds(ids.slice(0, maxClientTaskPhotos))}
-            disabled={photoIds.length >= maxClientTaskPhotos}
+            onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxClientTaskPhotos))}
+            full={photoIds.length >= maxClientTaskPhotos}
             addLabel="附照片（選填，最多 3 張）"
             alt={`${todo.title} 的照片`}
           />

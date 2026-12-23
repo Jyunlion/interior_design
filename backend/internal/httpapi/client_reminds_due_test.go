@@ -26,6 +26,31 @@ func (tc *testClient) remindsDue(caseID int64) int {
 	return listed
 }
 
+func TestCaseSummaryTellsExpiredDocumentsFromReminders(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID, quote := tc.sentQuote("林宅")
+	expired := func() [2]int {
+		summary := tc.listedCases()[caseID]
+		return [2]int{summary.ClientRemindsDue, summary.ClientRemindsExpired}
+	}
+	until, err := time.Parse(time.DateOnly, quote.ValidUntil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*tc.clock = until
+	tc.login()
+	if got := expired(); got != [2]int{1, 0} {
+		t.Fatalf("last valid day: %v", got)
+	}
+	*tc.clock = until.AddDate(0, 0, 1)
+	tc.login()
+	if got := expired(); got != [2]int{1, 1} {
+		t.Fatalf("after it expired: %v", got)
+	}
+}
+
 func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
@@ -43,8 +68,8 @@ func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", waiting), map[string]any{"heldOn": "2026-11-30", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, &note)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", note.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", waiting), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", waiting), nil, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", waiting), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", waiting)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", waiting)
 	var fee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", waiting), store.MilestoneInput{Name: "設計費", Amount: 60000}, http.StatusCreated, &fee)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)

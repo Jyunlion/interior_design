@@ -48,7 +48,7 @@ describe('InstallmentSchedule', () => {
 
   it('marks this period and shows each period status', () => {
     render(<InstallmentSchedule plan={billing} today="2026-12-10" />)
-    expect(screen.getByText(`已付 ${formatMoney(150000)}、這次 ${formatMoney(300000)}、之後還有 ${formatMoney(50000)}`)).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(150000)}、這次 ${formatMoney(300000)}、還沒請款 ${formatMoney(50000)}`)).toBeInTheDocument()
     const [first, second, third] = rows()
     expect(first).toHaveTextContent('已付 12/1')
     expect(second).toHaveAttribute('aria-current', 'step')
@@ -61,7 +61,7 @@ describe('InstallmentSchedule', () => {
 
   it('leaves out this time once the period is paid, and summarises a confirmed quote', () => {
     const { unmount } = render(<InstallmentSchedule plan={{ ...billing, thisTime: 0, paid: 450000 }} />)
-    expect(screen.getByText(`已付 ${formatMoney(450000)}、之後還有 ${formatMoney(50000)}`)).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(450000)}、還沒請款 ${formatMoney(50000)}`)).toBeInTheDocument()
     unmount()
     render(<InstallmentSchedule plan={{ ...billing, current: undefined, after: 350000 }} />)
     expect(screen.getByText(`已付 ${formatMoney(150000)}、尚未付 ${formatMoney(350000)}`)).toBeInTheDocument()
@@ -84,5 +84,14 @@ describe('InstallmentSchedule', () => {
     expect(first).toHaveTextContent(`${formatMoney(160900)}30%`)
     expect(second).toHaveTextContent('40%')
     expect(screen.queryByText('39%')).not.toBeInTheDocument()
+  })
+
+  it('explains in one line why the periods add up to more than the quote, also before it is signed', () => {
+    const gap = '報價 NT$ 2,765,000 ＋ 已簽變更單 NT$ 90,000 ＝ 各期合計 NT$ 2,855,000'
+    const { unmount } = render(<InstallmentSchedule plan={{ ...planned, quoteGap: gap }} />)
+    expect(screen.getByText(gap)).toBeInTheDocument()
+    unmount()
+    render(<InstallmentSchedule plan={planned} />)
+    expect(screen.queryByText(/各期合計/)).toBeNull()
   })
 })

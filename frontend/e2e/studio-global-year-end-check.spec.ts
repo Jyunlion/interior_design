@@ -47,8 +47,9 @@ test('year-end check lists an un-invoiced payment, an unpaid billing and an expe
     const openCheck = async () => {
       await page.goto(`/money/year-end?year=${year}`)
       await expect(page.getByRole('heading', { name: `${year} 年底結帳檢查`, level: 1 })).toBeVisible()
-      for (const more of await page.getByRole('button', { name: /^顯示全部 \d+ 筆$/ }).all()) {
-        await more.click()
+      const more = page.getByRole('button', { name: /^顯示全部 \d+ 筆$/ })
+      while ((await more.count()) > 0) {
+        await more.first().click()
       }
     }
 
@@ -70,7 +71,8 @@ test('year-end check lists an un-invoiced payment, an unpaid billing and an expe
 
     await test.step('filling the invoice number on the money page clears the un-invoiced payment', async () => {
       await page.goto('/money')
-      const input = page.getByRole('textbox', { name: `${caseName}・中期款 發票號碼`, exact: true })
+      await page.getByRole('button', { name: '去填號碼' }).click()
+      const input = page.getByRole('textbox', { name: `${caseName}・工程款（中期款） 發票號碼`, exact: true })
       await input.fill('AB-12345678')
       await input.locator('xpath=ancestor::form').getByRole('button', { name: '儲存', exact: true }).click()
       await expect(input).toHaveCount(0)

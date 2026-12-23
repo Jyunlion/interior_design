@@ -1,0 +1,85 @@
+.crew-price-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-price-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.crew-price-line p,
+.crew-price-sheet__total {
+  margin: 0;
+}
+
+.crew-price-line__name {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 1.125rem;
+}
+
+.crew-price-line__name strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crew-price-line__quantity {
+  flex-shrink: 0;
+}
+
+.crew-price-line .input {
+  min-height: 52px;
+  font-size: 1.25rem;
+}
+
+.crew-price-line__amount {
+  text-align: right;
+}
+
+.crew-price-sheet__count {
+  white-space: nowrap;
+}
+
+.crew-price-sheet .segmented {
+  margin-top: 0;
+}
+
+.crew-price-sheet .segmented__option {
+  min-height: 52px;
+  font-size: 1rem;
+}
+
+.crew-price-sheet .segmented__option--active {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.crew-price-sheet__materials {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-inline-size: 0;
+}
+
+.crew-price-sheet__materials legend {
+  padding: 0 0 4px;
+}
+
+.crew-price-sheet__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 1.25rem;
+}

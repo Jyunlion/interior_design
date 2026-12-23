@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import UndoNotice from '../components/UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { TodoDueAnchor, TodoDueOffset } from '../api/types.ts'
 import { draftOffset, itemLines, maxTemplateItems, parseTodoTemplates, todoTemplateDrafts, type TodoTemplateDraft } from '../lib/todoTemplates.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 function TodoTemplatesPage() {
   const [drafts, setDrafts] = useState<TodoTemplateDraft[] | null>(null)
+  const [stored, setStored] = useState(drafts)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -15,14 +19,21 @@ function TodoTemplatesPage() {
   useEffect(() => {
     api
       .listTodoTemplates()
-      .then((templates) => setDrafts(todoTemplateDrafts(templates)))
+      .then((templates) => showStored(todoTemplateDrafts(templates)))
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
+
+  function showStored(next: TodoTemplateDraft[]) {
+    setDrafts(next)
+    setStored(next)
+  }
 
   function change(next: TodoTemplateDraft[]) {
     setDrafts(next)
     setNotice('')
   }
+
+  const removal = useUndoableRemoval(drafts ?? [], change)
 
   function update(index: number, patch: Partial<TodoTemplateDraft>) {
     change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
@@ -35,29 +46,32 @@ function TodoTemplatesPage() {
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     const parsed = parseTodoTemplates(drafts ?? [])
     if ('error' in parsed) {
       setError(parsed.error)
-      return
+      return false
     }
     setBusy(true)
     try {
-      setDrafts(todoTemplateDrafts(await api.replaceTodoTemplates(parsed.templates)))
+      showStored(todoTemplateDrafts(await api.replaceTodoTemplates(parsed.templates)))
       setError('')
       setNotice('已儲存，案件待辦的「套用範本」會用新的內容。')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: drafts, saved: stored, what: '待辦範本', save: store })
+
   async function restoreDefaults() {
     setBusy(true)
     try {
-      setDrafts(todoTemplateDrafts(await api.resetTodoTemplates()))
+      showStored(todoTemplateDrafts(await api.resetTodoTemplates()))
       setError('')
       setNotice('已恢復預設範本。')
     } catch (failure) {
@@ -77,7 +91,7 @@ function TodoTemplatesPage() {
           {!error && <p className="muted">載入中…</p>}
         </>
       ) : (
-        <form className="stack" onSubmit={handleSubmit}>
+        <form ref={form} className="stack" onSubmit={submit}>
           {drafts.length === 0 && <p className="muted">目前沒有任何範本。</p>}
           {drafts.map((draft, index) => (
             <fieldset className="fieldset stack" key={index}>
@@ -98,13 +112,14 @@ function TodoTemplatesPage() {
               <button
                 type="button"
                 className="button button--danger-text button--small"
-                aria-label={`刪除範本${draft.name.trim() || '這個範本'}`}
-                onClick={() => change(drafts.filter((_, i) => i !== index))}
+                aria-label={`刪除這個範本${draft.name.trim() && `：${draft.name.trim()}`}`}
+                onClick={() => removal.remove(draft, draft.name.trim() || (draft.text.trim() ? '沒有名稱的範本' : ''))}
               >
                 刪除這個範本
               </button>
             </fieldset>
           ))}
+          <UndoNotice removal={removal} />
           <button type="button" className="button button--quiet" onClick={() => change([...drafts, { name: '', forClient: true, text: '', offsets: {} }])}>
             ＋ 新增範本
           </button>

@@ -1,9 +1,12 @@
 import { shareProgressDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument } from '../../api/types.ts'
 import { categoryLabel } from '../../lib/documents.ts'
+import { previousApprovalText } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
 
-function DocumentList({ token, documents, heading = '圖面與合約' }: { token: string; documents: CaseDocument[]; heading?: string }) {
+type Props = { token: string; documents: CaseDocument[]; heading?: string; showTrades?: boolean; revisions?: 'none' | 'note' | 'approval' }
+
+function DocumentList({ token, documents, heading = '圖面與合約', showTrades = false, revisions = 'none' }: Props) {
   if (documents.length === 0) {
     return null
   }
@@ -21,7 +24,12 @@ function DocumentList({ token, documents, heading = '圖面與合約' }: { token
                 {categoryLabel(document.category)}・第 {document.version} 版
               </span>
             </div>
-            <span className="muted">{formatDate(document.createdAt)} 更新</span>
+            <span className="muted">
+              {showTrades && document.trades && `給${document.trades.join('、')}・`}
+              {formatDate(document.createdAt)} 更新
+            </span>
+            {revisions !== 'none' && document.version > 1 && document.note && <span className="pre-wrap">這版改了：{document.note}</span>}
+            {revisions === 'approval' && document.previousApproval && <span className="muted">{previousApprovalText(document.previousApproval)}</span>}
           </li>
         ))}
       </ul>

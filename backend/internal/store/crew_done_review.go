@@ -90,13 +90,14 @@ func (s *Store) SetCrewDoneConfirmed(ctx context.Context, id int64, input CrewDo
 	if current.DoneAt == nil {
 		return CrewAssignment{}, fmt.Errorf("%w: crew has not reported done", ErrWrongState)
 	}
-	var confirmedAt any
-	if input.Confirmed {
-		confirmedAt = s.timestamp()
-	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE crew_assignments SET done_confirmed_at = ? WHERE id = ?`, confirmedAt, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE crew_assignments SET done_confirmed_at = CASE WHEN ? THEN COALESCE(done_confirmed_at, ?) END WHERE id = ?`, input.Confirmed, s.timestamp(), id); err != nil {
 			return fmt.Errorf("set crew done confirmed: %w", err)
+		}
+		if input.Confirmed {
+			if err := rememberDoneContent(ctx, tx, id, doneAsPlanned); err != nil {
+				return err
+			}
 		}
 		return touchCase(ctx, tx, current.CaseID, s.timestamp())
 	})
@@ -167,11 +168,12 @@ type CrewReworkDoneInput struct {
 }
 
 func (s *Store) ReportCrewReworkDone(ctx context.Context, id int64, input CrewReworkDoneInput) (CrewAssignment, error) {
-	name := strings.TrimSpace(input.Name)
+	name, err := signerName(input.Name)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
 	note := strings.TrimSpace(input.Note)
 	switch {
-	case name == "":
-		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
 	case utf8.RuneCountInString(note) > maxCrewNoteRune:
 		return CrewAssignment{}, fmt.Errorf("%w: note is too long", ErrInvalid)
 	case len(input.PhotoIDs) > MaxCrewPhotos:
@@ -195,8 +197,11 @@ func (s *Store) ReportCrewReworkDone(ctx context.Context, id int64, input CrewRe
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE crew_assignments SET rework_done_at = ?, rework_done_by = ?, rework_done_note = ? WHERE id = ?`,
-			now, truncateRunes(name, 40), note, id); err != nil {
+			now, name, note, id); err != nil {
 			return fmt.Errorf("report crew rework done: %w", err)
+		}
+		if err := rememberDoneContent(ctx, tx, id, doneAsShownToCrew); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, current.CaseID, now)
 	})

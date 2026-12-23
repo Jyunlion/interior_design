@@ -17,6 +17,12 @@ describe('logsThisWeek', () => {
     const logs = [log(3, '2026-12-10', 'c'), log(1, '2026-12-03', 'old'), log(2, '2026-12-04', 'a')]
     expect(logsThisWeek(logs, today).map((l) => l.id)).toEqual([2, 3])
   })
+
+  it('leaves out photos copied from the client intake', () => {
+    const copied = { ...log(1, '2026-12-09', '新客需求調查附的現況照片（2 張）'), fromIntake: true }
+    expect(logsThisWeek([copied], today)).toEqual([])
+    expect(weeklyReport({ name: '王宅', clientName: '' }, [copied], [], today)).toContain('・本週沒有施工')
+  })
 })
 
 describe('comingUp', () => {
@@ -97,7 +103,7 @@ describe('todoSection', () => {
     const todos = [
       todo('quote', '報價單 第 2 版', { amount: 500000 }),
       todo('change_order', '#2 追加插座', { amount: 3000, dueOn: '2026-12-15' }),
-      todo('payment', '第 2 期', { amount: 300000, dueOn: '2026-12-08', overdue: true }),
+      todo('payment', '第 2 期', { label: '工程款（第 2 期）', amount: 300000, dueOn: '2026-12-08', overdue: true }),
       todo('selections', '選材確認', { count: 2 }),
       todo('meeting', '2026-12-01 廚房討論'),
     ]
@@ -105,7 +111,7 @@ describe('todoSection', () => {
       '待您處理（5 項）：',
       '・報價單 第 2 版 NT$ 500,000，請確認',
       '・變更單 #2 追加插座，請於 12/15（二）前回覆',
-      '・第 2 期 NT$ 300,000（付款期限 12/8（二）已過）',
+      '・工程款（第 2 期） NT$ 300,000（付款期限 12/8（二）已過）',
       '・選材確認（2 項待選）',
       '・會議紀錄 2026-12-01 廚房討論，請確認',
     ])
@@ -148,6 +154,18 @@ describe('weeklyReport with client items', () => {
     expect(report).toContain(
       ['・本週沒有施工', '', '待您處理（1 項）：', '・變更單 #2 追加插座，請於 12/15（二）前回覆', '請點連結查看與確認：https://example.com/s/abc', '', '有問題隨時跟我說，謝謝！'].join('\n'),
     )
+  })
+
+  it('keeps the order of the progress link: today first, then what is late, then the rest', () => {
+    const report = weeklyReport({ name: '王宅', clientName: '' }, [], [], today, {
+      todos: [
+        todo('meeting', '廚房討論'),
+        todo('payment', '第 1 期', { amount: 100, dueOn: '2026-12-01', overdue: true, transferReported: true, reportedAmount: 100 }),
+        todo('payment', '第 2 期', { amount: 300, dueOn: '2026-12-05', overdue: true }),
+        todo('task', '開門給水電師傅', { dueOn: today }),
+      ],
+    })
+    expect(report.split('\n').filter((line) => /期|師傅|討論/.test(line)).map((line) => line.slice(1, 5))).toEqual(['開門給水', '第 2 ', '會議紀錄', '第 1 '])
   })
 
   it('still shares the progress link when nothing is waiting on the client', () => {

@@ -91,4 +91,11 @@ describe('ClosingPackPage', () => {
     }
     expect(screen.queryByText(/尚無|沒有可下載|沒有對應/)).toBeNull()
   })
+
+  it('says what the final drawing version changed without the earlier approval', async () => {
+    const drawing = { ...view.progress?.documents[0], note: '位置：廚房插座右移', previousApproval: { version: 1, confirmedAt: '2026-12-01T02:00:00Z', confirmedBy: '林小姐' } }
+    show({ ...view, progress: { ...view.progress, documents: [drawing] } } as ShareView, closing)
+    expect(await screen.findByText('這版改了：位置：廚房插座右移')).toBeInTheDocument()
+    expect(screen.queryByText(/上次確認的是/)).toBeNull()
+  })
 })

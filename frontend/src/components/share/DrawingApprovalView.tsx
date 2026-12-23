@@ -1,9 +1,12 @@
 import { api, shareDocumentUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { DrawingApprovalView as Approval } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
+import { previousApprovalText } from '../../lib/drawingUpdates.ts'
+import { shareUrl } from '../../lib/share.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import NextStep from './NextStep.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { approval: Approval }
@@ -23,7 +26,22 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         <span className="muted">
           {categoryLabel(document.category)}・{formatDate(document.createdAt)} 上傳・{formatFileSize(document.size)}
         </span>
-        {document.note && <p className="pre-wrap">{document.note}</p>}
+        {document.note && (
+          <p className="pre-wrap">
+            {document.version > 1 && <strong>這版改了：</strong>}
+            {document.note}
+          </p>
+        )}
+        {document.previousApproval && (
+          <div className="row">
+            <span className="muted">{previousApprovalText(document.previousApproval)}</span>
+            {document.previousApproval.shareToken && (
+              <a className="button button--secondary button--small" href={shareUrl(document.previousApproval.shareToken)} target="_blank" rel="noreferrer">
+                看上次簽的圖
+              </a>
+            )}
+          </div>
+        )}
         {isImage ? (
           <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">
             <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} />
@@ -47,12 +65,13 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
             {confirmation.confirmedBy} 已於 {formatDateTime(confirmation.confirmedAt)} 確認這一版
           </p>
           {confirmation.signed && <SignatureImage src={shareSignatureUrl(token)} name={confirmation.confirmedBy} />}
+          <NextStep />
         </>
       ) : (
         !superseded && (
           <ConfirmForm
             label="我確認這一版圖面"
-            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
+            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}有地方要改就先不要簽，在 LINE 跟設計師說。簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
             requireSignature
             onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
             onUpdated={onUpdated}

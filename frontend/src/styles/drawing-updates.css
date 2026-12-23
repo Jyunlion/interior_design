@@ -1,0 +1,123 @@
+.drawing-update {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+}
+
+.drawing-update__title {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.drawing-update__changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawing-update__changes > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawing-update__note {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.drawing-update__versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.drawing-version {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.drawing-version--current {
+  border: 2px solid var(--primary);
+}
+
+.drawing-version__preview {
+  width: 100%;
+  height: 96px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: var(--paper);
+  object-fit: cover;
+}
+
+.drawing-version__preview--file {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.drawing-version__label {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.drawing-crews {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawing-crews__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawing-crews__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.drawing-crews__line > .button {
+  flex: none;
+}
+
+.drawing-crews__text,
+.drawing-crews__record {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawing-crews__crew > .share-actions {
+  margin-top: 8px;
+}
+
+.drawing-crews > p {
+  margin: 0;
+}
+
+[id^='document-'] {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

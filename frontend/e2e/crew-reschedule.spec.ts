@@ -4,10 +4,17 @@ import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
-function taipeiDayFromToday(days: number): string {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
-  const [year, month, day] = today.split('-').map(Number)
+function isoDayAfter(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+function taipeiDayFromToday(days: number): string {
+  return isoDayAfter(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }), days)
+}
+
+function daysUntilSunday(from: number): number {
+  return shownDay(taipeiDayFromToday(from)).endsWith('（日）') ? from : daysUntilSunday(from + 1)
 }
 
 function shownDay(isoDate: string): string {
@@ -21,20 +28,23 @@ function shownRange(startsOn: string, endsOn: string): string {
 
 test('crew asks to reschedule from the crew link and the designer accepts the new dates', async ({ page, browser }) => {
   const caseName = `E2E 王宅泥作 ${uniqueSuffix()}`
+  const crewName = `阿強${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
-  const plannedStart = taipeiDayFromToday(3)
-  const plannedEnd = taipeiDayFromToday(4)
-  const askedStart = taipeiDayFromToday(10)
-  const askedEnd = taipeiDayFromToday(12)
+  const nextSunday = daysUntilSunday(3)
+  const plannedStart = taipeiDayFromToday(nextSunday + 1)
+  const plannedEnd = taipeiDayFromToday(nextSunday + 2)
+  const askedSunday = taipeiDayFromToday(nextSunday + 7)
+  let askedStart = ''
+  let askedEnd = ''
   await logIn(page)
-  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '泥作', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號')
-  const assignment = page.getByRole('listitem').filter({ hasText: '泥作・阿強' })
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '泥作', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號', { offWeekdays: [0], workOnHolidays: true })
+  const assignment = page.getByRole('listitem').filter({ hasText: `泥作・${crewName}` })
 
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await page.getByLabel('工種', { exact: true }).fill('泥作')
-    await page.getByLabel('師傅', { exact: true }).fill('阿強')
+    await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(plannedStart)
     await page.getByLabel('完成日（選填）').fill(plannedEnd)
     await page.getByRole('button', { name: '加入排程' }).click()
@@ -49,13 +59,18 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
   const hero = crewPage.getByRole('region', { name: '進場資訊' })
 
-  await test.step('crew asks for new dates with a reason', async () => {
+  await test.step('crew asks for a Sunday, takes the next working day instead and gives a reason', async () => {
     await crewPage.goto(crewLink)
     await expect(crewPage.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(hero.getByText(shownRange(plannedStart, plannedEnd))).toBeVisible()
     await crewPage.getByRole('button', { name: '無法如期進場' }).click()
     const form = crewPage.getByRole('form', { name: '無法如期進場' })
-    await form.getByLabel('可以進場的日期').fill(askedStart)
+    await form.getByLabel('可以進場的日期').fill(askedSunday)
+    await expect(form.getByText(`${shownDay(askedSunday)}不能施工`)).toBeVisible()
+    await form.getByRole('button', { name: /^進場日改成/ }).click()
+    await expect(form.getByLabel('可以進場的日期')).not.toHaveValue(askedSunday)
+    askedStart = await form.getByLabel('可以進場的日期').inputValue()
+    askedEnd = isoDayAfter(askedStart, 2)
     await form.getByLabel('完成日（選填）').fill(askedEnd)
     await form.getByRole('button', { name: '前一個工地延誤' }).click()
     await form.getByLabel('原因說明').fill('前一個工地延誤：中和那間還沒收尾')

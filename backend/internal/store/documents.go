@@ -38,6 +38,10 @@ type DocumentInput struct {
 	GroupID       int64
 	ClientVisible bool
 	ContentType   string
+	Trades        []string
+
+	RevisionTrades []string
+	AffectsCrews   bool
 }
 
 type CaseDocument struct {
@@ -54,7 +58,13 @@ type CaseDocument struct {
 	CreatedAt     time.Time         `json:"createdAt"`
 	Latest        bool              `json:"latest"`
 	Approval      *DocumentApproval `json:"approval"`
-	fileName      string
+	Trades        []string          `json:"trades,omitempty"`
+
+	NeedsCrewCheck   bool              `json:"needsCrewCheck,omitempty"`
+	RevisionTrades   []string          `json:"revisionTrades,omitempty"`
+	PreviousApproval *PreviousApproval `json:"previousApproval,omitempty"`
+
+	fileName string
 }
 
 func (d CaseDocument) FileName() string {
@@ -83,33 +93,42 @@ func (input DocumentInput) normalized() (DocumentInput, error) {
 	if len([]rune(input.Title)) > 100 || len([]rune(input.Note)) > 500 {
 		return input, fmt.Errorf("%w: document text is too long", ErrInvalid)
 	}
-	return input, nil
+	input.Trades = normalizedTrades(input.Trades)
+	input.RevisionTrades = normalizedTrades(input.RevisionTrades)
+	if err := checkTradeLimits(input.RevisionTrades); err != nil {
+		return input, err
+	}
+	return input, checkDocumentTrades(input.Category, input.Trades)
 }
 
-var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at,
+var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades,
 	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
 	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
 	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
-	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
+	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
+	(SELECT l.sent_at FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1)`
 
 const documentFrom = ` FROM case_documents LEFT JOIN document_approvals ON document_approvals.document_id = case_documents.id`
 
 func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var document CaseDocument
-	var createdAt string
-	var requestedAt, confirmedAt, remindedAt sql.NullString
+	var createdAt, trades, revisionTrades string
+	var requestedAt, confirmedAt, remindedAt, sentAt sql.NullString
 	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
-		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &document.Latest,
-		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken)
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.NeedsCrewCheck, &revisionTrades, &document.Latest,
+		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken, &sentAt)
 	if err != nil {
 		return CaseDocument{}, err
 	}
 	document.CreatedAt = mustParseTime(createdAt)
+	document.Trades = splitLines(trades)
+	document.RevisionTrades = splitLines(revisionTrades)
 	if requestedAt.Valid {
 		approval.RequestedAt = mustParseTime(requestedAt.String)
 		approval.ConfirmedAt = parseTime(confirmedAt)
 		approval.LastRemindedAt = parseTime(remindedAt)
+		approval.SentAt = parseTime(sentAt)
 		document.Approval = &approval
 	}
 	return document, nil
@@ -134,11 +153,7 @@ func (s *Store) queryDocuments(ctx context.Context, where string, args ...any) (
 }
 
 func (s *Store) ListDocuments(ctx context.Context, caseID int64) ([]CaseDocument, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	documents, err := s.listDocuments(ctx, oneCase(caseID))
-	return documents.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listDocuments)
 }
 
 func (s *Store) listDocuments(ctx context.Context, scope caseScope) (byCase[CaseDocument], error) {
@@ -155,7 +170,12 @@ func (s *Store) ListClientDocuments(ctx context.Context, caseID int64) ([]CaseDo
 	visible := []CaseDocument{}
 	for _, document := range documents {
 		if document.Latest && document.ClientVisible {
-			visible = append(visible, document.ForClient())
+			shown := document.ForClient()
+			shown.PreviousApproval = previousApproval(documents, document)
+			if shown.PreviousApproval != nil {
+				shown.PreviousApproval.ShareToken = ""
+			}
+			visible = append(visible, shown)
 		}
 	}
 	return visible, nil
@@ -169,8 +189,7 @@ func (s *Store) ListLatestDrawings(ctx context.Context, caseID int64) ([]CaseDoc
 	latest := []CaseDocument{}
 	for _, document := range documents {
 		if document.Latest {
-			document.Approval = nil
-			latest = append(latest, document)
+			latest = append(latest, document.forCrew())
 		}
 	}
 	return latest, nil
@@ -222,22 +241,33 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		groupID, title, category, version := input.GroupID, input.Title, input.Category, int64(1)
+		trades := strings.Join(input.Trades, crewListSeparator)
+		needsCheck, revisionTrades := false, ""
 		if groupID != 0 {
 			err := tx.QueryRowContext(ctx,
-				`SELECT title, category, version + 1 FROM case_documents WHERE group_id = ? AND case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
-				groupID, caseID).Scan(&title, &category, &version)
+				`SELECT title, category, trades, version + 1 FROM case_documents WHERE group_id = ? AND case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
+				groupID, caseID).Scan(&title, &category, &trades, &version)
 			if errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("%w: document group does not belong to this case", ErrInvalid)
 			}
 			if err != nil {
 				return fmt.Errorf("find document group: %w", err)
 			}
+			if category == DocumentDrawing && input.AffectsCrews {
+				needsCheck, revisionTrades = true, strings.Join(input.RevisionTrades, crewListSeparator)
+				if trades, err = tagsWithRevision(trades, input.RevisionTrades); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET trades = ? WHERE group_id = ?`, trades, groupID); err != nil {
+					return fmt.Errorf("add revision trades to document: %w", err)
+				}
+			}
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now).Scan(&id)
+			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now, trades, needsCheck, revisionTrades).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert document: %w", err)
 		}
@@ -269,15 +299,20 @@ func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.Rea
 func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 	var fileName string
 	err := s.inTx(ctx, func(tx *Tx) error {
-		var confirmed bool
+		var confirmed, viewed bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT EXISTS (SELECT 1 FROM document_approvals WHERE document_id = case_documents.id AND confirmed_at IS NOT NULL) FROM case_documents WHERE id = ? FOR UPDATE`, id).
-			Scan(&confirmed)
+			`SELECT EXISTS (SELECT 1 FROM document_approvals WHERE document_id = case_documents.id AND confirmed_at IS NOT NULL),
+			   EXISTS (SELECT 1 FROM crew_drawing_views WHERE document_id = case_documents.id)
+			 FROM case_documents WHERE id = ? FOR UPDATE`, id).
+			Scan(&confirmed, &viewed)
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}
 		if confirmed {
 			return fmt.Errorf("%w: a client-confirmed document version cannot be deleted", ErrWrongState)
+		}
+		if viewed {
+			return fmt.Errorf("%w: a crew has confirmed this drawing version", ErrWrongState)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM document_approvals WHERE document_id = ?`, id); err != nil {
 			return fmt.Errorf("delete document approval: %w", err)
@@ -290,8 +325,10 @@ func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if err := s.photos.Delete(ctx, fileName); err != nil {
-		return fmt.Errorf("delete document file: %w", err)
+	for _, file := range withThumbs([]string{fileName}) {
+		if err := s.photos.Delete(ctx, file); err != nil {
+			return fmt.Errorf("delete document file: %w", err)
+		}
 	}
 	return nil
 }

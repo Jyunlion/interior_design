@@ -2,7 +2,7 @@
 
 - 日期：2026-12-09
 - 狀態：完成（PR #3；擁有者授權本專案開發直接執行，設計判斷依研究結論決定）
-- 後續：資料庫已由 SQLite 改為 PostgreSQL、照片改存 Cloud Storage，見 [免費雲端部署](2026-12-10-free-cloud-deploy.md)。本文提到 SQLite 的部分保留為當時的決策紀錄。
+- 後續：資料庫已由 SQLite 改為 PostgreSQL、照片改存 Cloud Storage，見 [免費雲端部署](2026-12-10-free-cloud-deploy.md)。本文提到 SQLite 的部分保留為當時的決策紀錄；API、畫面與程式結構見 [architecture.md](../architecture.md) 與程式碼。
 
 ## 目標
 
@@ -37,64 +37,9 @@
 - 請款節點狀態：`pending` → `requested`（已請款，記錄時間）→ `paid`（記錄實收金額與日期）；`requested` 超過 7 天未付即為逾期（計算值，不存）。
 - 施工日誌若勾選「隱蔽工程」（水電配管、防水等封板前），至少要有 1 張照片才能儲存。
 
-### API 合約（全部 JSON，前綴 `/api`）
-
-設計師端（需登入 cookie）：
-
-| 方法 | 路徑 | 說明 |
-|---|---|---|
-| POST | `/auth/login` | `{password}` → 設定 session cookie |
-| POST | `/auth/logout` | 清除 session |
-| GET | `/auth/me` | `{authenticated}` |
-| GET/POST | `/cases` | 列表／建立 `{name, clientName, clientPhone, address, areaPing, needsPermit, notes}` |
-| GET/PUT | `/cases/{id}` | 取得（含摘要：合約金額、追加減比例、已收款、逾期數）／更新 |
-| GET/POST | `/catalog` | 項目庫列表（`?q=` 搜尋，依使用次數排序）／新增 |
-| PUT/DELETE | `/catalog/{id}` | 更新／刪除 |
-| GET/POST | `/cases/{id}/quotes` | 列出版本／建立 draft（或由最新確認版複製新版本） |
-| GET/PUT | `/quotes/{id}` | 取得／更新 draft 的項目 `{items:[{trade,name,unit,quantityMilli,unitPrice,brandModel,note}]}` |
-| POST | `/quotes/{id}/send` | draft → sent，回傳分享連結 |
-| GET/POST | `/cases/{id}/change-orders` | 列表／建立 |
-| GET/PUT | `/change-orders/{id}` | 取得／更新 draft |
-| POST | `/change-orders/{id}/send` | draft → sent，回傳分享連結 |
-| GET/PUT | `/cases/{id}/payments` | 取得／整批設定請款節點 `{milestones:[{name, amount, position}]}` |
-| POST | `/payments/{id}/request` | 請款，回傳請款分享連結 |
-| POST | `/payments/{id}/paid` | `{paidAmount, paidOn}` |
-| GET/POST | `/cases/{id}/site-logs` | 列表／建立 `{logDate, summary, concealedWork, photoIds}` |
-| POST | `/cases/{id}/photos` | multipart 上傳照片 → `{id}` |
-| GET | `/photos/{id}` | 取得照片檔 |
-| POST | `/cases/{id}/progress-link` | 產生（或取回）施工進度分享連結 |
-| DELETE | `/share-links/{token}` | 撤銷連結 |
-
-業主端（不需登入，憑 token）：
-
-| 方法 | 路徑 | 說明 |
-|---|---|---|
-| GET | `/share/{token}` | 依連結種類回傳報價／變更單／請款／進度內容 |
-| POST | `/share/{token}/confirm` | `{name}`：確認報價或同意變更單 |
-| POST | `/share/{token}/reject` | `{name, reason}`：退回變更單 |
-| GET | `/share/{token}/photos/{id}` | 連結範圍內的照片 |
-
-錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`。
-
-### 前端畫面（手機優先）
-
-- `/login`、`/`（案件列表）、`/cases/new`、`/cases/:id`（摘要 + 分頁：報價、變更單、請款、日誌）
-- `/quotes/:id` 報價編輯：依工種分組、從項目庫一鍵加入、數量與單價快速輸入、底部固定總額。
-- `/change-orders/:id`、`/cases/:id/site-logs/new`、`/catalog`
-- `/s/:token` 業主分享頁：唯讀內容 + 「我確認」按鈕（輸入姓名），可列印。
-- 分享：產生連結後提供「分享到 LINE」（手機用 Web Share API，桌機複製文字），附上預先寫好的訊息文字。
-- 路由用 `react-router`。
-
-### 後端結構
-
-- `internal/store`：SQLite 連線、內嵌 migration、各資料表的存取函式。
-- `internal/domain`：金額計算、狀態轉換規則（純函式，好測）。
-- `internal/httpapi`：路由、驗證中介層、handler。
-
 ## 風險
 
 - 分享連結外流即可被他人確認：以亂數 token + 可撤銷 + 記錄 IP/UA 緩解，v1 不做簡訊驗證。
-- SQLite 單檔備份需自行處理，README 註明備份方式。
 - 定型化契約草案尚未公告，預設比例之後可能要調整。
 
 ## 實作結果與偏離計畫之處
@@ -102,7 +47,6 @@
 - 額外新增 `POST /quotes/{id}/withdraw`、`POST /change-orders/{id}/withdraw`：已送出但業主未確認時可撤回修改，舊連結同時失效。
 - 「傳到 LINE」使用 LINE 官方文件的 URL scheme `https://line.me/R/share?text=`，手機上會開啟 LINE 選擇聊天對象，不需要官方帳號。
 - 後端可用 `STATIC_DIR` 直接提供前端 build，部署只需一個執行檔。
-- `modernc.org/sqlite` 固定在 v1.40.1：較新版本要求 Go 1.26，會讓 golangci-lint（以 Go 1.25 建置）無法執行。
 - 項目庫在報價或變更單「送出」時自動學習（同工種、名稱、單位、規格視為同一項，單價更新為最新、使用次數 +1）。
 - 進度連結只開放施工日誌照片；變更單照片只在該變更單的連結可看。
-- 已知限制：付款節點一旦開始請款就不能整批修改；之後核准的變更單金額不會自動加到既有節點，需在最後一期另行請款或於第二階段補「追加款節點」。
+- 付款節點開始請款後不能整批修改；核准的變更單會自動併入請款（[change-orders-into-payments](2026-12-10-change-orders-into-payments.md)）。

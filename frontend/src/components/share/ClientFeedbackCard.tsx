@@ -13,6 +13,7 @@ import {
   stars,
 } from '../../lib/clientFeedback.ts'
 import ErrorText from '../ErrorText.tsx'
+import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { feedback: ShareFeedback | null | undefined }
@@ -113,8 +114,11 @@ function SubmittedFeedback({ feedback, onEdit }: { feedback: ShareFeedback; onEd
   const until = editableUntilText(feedback.editableUntil)
   return (
     <div className="stack">
-      <p className="feedback-stars" aria-label={`${feedback.rating} 星`}>
-        {stars(feedback.rating)} <span className="muted">{ratingText(feedback.rating)}</span>
+      <p className="feedback-stars">
+        <span role="img" aria-label={`${feedback.rating} 星`}>
+          {stars(feedback.rating)}
+        </span>{' '}
+        <span className="muted">{ratingText(feedback.rating)}</span>
       </p>
       {feedback.comment && <p className="pre-wrap">{feedback.comment}</p>}
       {feedback.displayName && <p className="muted">稱呼：{feedback.displayName}</p>}
@@ -145,8 +149,7 @@ function ClientFeedbackCard({ token, feedback, onUpdated }: Props) {
     onUpdated(view)
   }
   return (
-    <section id={clientFeedbackAnchor} className="card stack client-feedback" aria-labelledby="client-feedback-title">
-      <h2 id="client-feedback-title">完工回饋</h2>
+    <ShareFold id={clientFeedbackAnchor} title="完工回饋" meta={feedback.submitted ? ratingText(feedback.rating) : '還沒留'} className="client-feedback">
       {!feedback.submitted && (
         <>
           <p className="muted">謝謝您完成驗收！請留下評分和想說的話。</p>
@@ -162,7 +165,7 @@ function ClientFeedbackCard({ token, feedback, onUpdated }: Props) {
           <SubmittedFeedback feedback={feedback} onEdit={() => setEditing(true)} />
         </>
       )}
-    </section>
+    </ShareFold>
   )
 }
 

@@ -1,170 +1,136 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { ClientDoneTask, ClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
-import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
-import { changeAmountText } from '../../lib/clientMessages.ts'
-import { formatMoney } from '../../lib/format.ts'
-import { monthDay } from '../../lib/moneyLineState.ts'
-import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
-import { formatDay } from '../../lib/schedule.ts'
-import Money from '../Money.tsx'
+import { useEffect, useState } from 'react'
+import { type AnsweredEntry, shownEntries } from '../../lib/answeredEntries.ts'
+import type { ClientDoneTask, ClientTodo, DesignDateChange, ShareAppointment } from '../../api/types.ts'
+import { clientTodoEntries, clientTodosTitleId, foldedEntryKeys, todosHeading, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { openedKey } from '../../lib/progressVisit.ts'
+import { SharedSignerFieldContext, sharedSignerInputId, useSignerField } from '../../lib/signerName.ts'
+import AppointmentReplyControl from './AppointmentReplyControl.tsx'
+import AppointmentSummary from './AppointmentSummary.tsx'
 import ClientTaskItem from './ClientTaskItem.tsx'
+import ClientTodoRow from './ClientTodoRow.tsx'
+import DesignDateChanges from './DesignDateChanges.tsx'
+import DoneTaskItem from './DoneTaskItem.tsx'
+import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import WaitingForDesigner from './WaitingForDesigner.tsx'
+import '../../styles/client-progress.css'
 
-const actions: Record<ClientTodoKind, string> = {
-  quote: '確認報價',
-  change_order: '簽核變更單',
-  payment: '工程款請款',
-  design_fee: '設計費請款',
-  advance: '代墊款請款',
-  selections: '確認選材',
-  meeting: '確認會議紀錄',
-  acceptance: '完工驗收簽名',
-  settlement: '確認結算單',
-  drawing: '簽名確認圖面',
-  task: '設計師請您',
-  client_item: '自備品送到工地',
-  feedback: '留下完工回饋',
-  handover: '交屋點交簽收',
+type Props = UpdateProps & {
+  todos: ClientTodo[]
+  doneTasks?: ClientDoneTask[]
+  appointments?: ShareAppointment[]
+  designChanges?: DesignDateChange[]
+  accepted?: boolean
+  returnedFrom?: string
 }
 
-const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
+type EntryProps = UpdateProps & { entry: ClientTodoEntry; answered?: string; today: string; onSent: (text: string) => void }
 
-function dueText(todo: ClientTodo): string {
-  if (!todo.dueOn) {
-    return ''
+function EntryBody({ token, entry, answered, today, onUpdated, onSent }: EntryProps) {
+  if (answered && entry.type !== 'appointment') {
+    return (
+      <div className="group__item">
+        <p className="onsite__status onsite__status--ok" role="status">
+          {answered}
+        </p>
+      </div>
+    )
   }
-  if (todo.kind === 'quote') {
-    return `報價有效至 ${formatDay(todo.dueOn)}`
+  if (entry.type === 'design_dates') {
+    return <DesignDateChanges token={token} changes={entry.changes} onUpdated={onUpdated} onSent={onSent} />
   }
-  if (todo.kind === 'client_item') {
-    return `請於 ${formatDay(todo.dueOn)}前送到工地`
+  if (entry.type === 'appointment') {
+    return (
+      <div className="group__item">
+        <span className="client-todos__kind">請您到場</span>
+        <AppointmentSummary appointment={entry.appointment} today={today} />
+        <AppointmentReplyControl token={token} appointment={entry.appointment} today={today} onUpdated={onUpdated} onSent={onSent} sent={answered} />
+      </div>
+    )
   }
-  const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
-  return `${label} ${formatDay(todo.dueOn)}`
+  return entry.todo.kind === 'task' ? <ClientTaskItem token={token} todo={entry.todo} onUpdated={onUpdated} onSent={onSent} /> : <ClientTodoRow todo={entry.todo} />
 }
 
-function detail(todo: ClientTodo): string {
-  if (todo.kind === 'selections') {
-    return `${todo.count ?? 0} 項待選`
-  }
-  if (todo.kind === 'acceptance') {
-    return '缺失都已改善，請確認後簽名'
-  }
-  if (todo.kind === 'client_item') {
-    return `${todo.title}${quantityText(todo.count ?? 1)}`
-  }
-  if (todo.kind === 'feedback') {
-    return '有空時給我們評分與幾句話'
-  }
-  if (todo.kind === 'handover') {
-    return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
-  }
-  return todo.title
+function answersHere(entry: ClientTodoEntry): boolean {
+  return entry.type === 'appointment' || (entry.type === 'todo' && entry.todo.kind === 'task')
 }
 
-function stillDue(todo: ClientTodo): number {
-  return remainingAfterReports(todo.amount ?? 0, todo.reportedAmount, todo.transferReported)
+function isReturnedFrom(entry: ClientTodoEntry, returnedFrom: string): boolean {
+  return entry.type === 'todo' && Boolean(entry.todo.token) && openedKey('todo', entry.todo.token ?? '') === returnedFrom
 }
 
-function deadline(todo: ClientTodo): string {
-  if (!todo.transferReported) {
-    return dueText(todo)
+function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], accepted = false, returnedFrom = '', onUpdated }: Props) {
+  const signer = useSignerField()
+  const [answered, setAnswered] = useState<AnsweredEntry[]>([])
+  const today = todayInTaipei()
+  const entries = clientTodoEntries(todos, appointments, designChanges, today)
+  const folded = foldedEntryKeys(entries)
+  const waiting = waitingForDesigner(todos)
+  const shown = shownEntries(entries, answered)
+  const lastAnswered = answered.at(-1)
+  const [expanded, setExpanded] = useState(() => entries.some((entry) => folded.has(entry.key) && isReturnedFrom(entry, returnedFrom)))
+
+  useEffect(() => {
+    if (lastAnswered) {
+      document.getElementById(`client-todo-${lastAnswered.entry.key}`)?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [lastAnswered])
+
+  function keepAnswered(added: AnsweredEntry) {
+    setAnswered((before) => [...before.filter(({ entry }) => entry.key !== added.entry.key), added])
   }
-  const remaining = stillDue(todo)
-  if (remaining <= 0) {
-    return ''
+
+  function latest(entry: ClientTodoEntry): ClientTodoEntry {
+    const appointment = entry.type === 'appointment' && appointments.find(({ id }) => id === entry.appointment.id)
+    return appointment ? { ...entry, appointment } : entry
   }
-  const due = dueText(todo)
-  return due ? `尚差 ${formatMoney(remaining)}・${due}` : `尚差 ${formatMoney(remaining)}`
-}
 
-function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) {
-  return kind === 'change_order' ? <span className="money">{changeAmountText(amount)}</span> : <Money amount={amount} />
-}
-
-function TodoBody({ todo }: { todo: ClientTodo }) {
-  const due = deadline(todo)
-  const amount = todo.transferReported ? stillDue(todo) || todo.amount : todo.amount
-  return (
-    <>
-      <span className="group__main">
-        <span className="group__title">{actions[todo.kind]}</span>
-        <span>{detail(todo)}</span>
-        {todo.transferReported && <span className="muted">{transferPendingText(todo.reportedAmount)}</span>}
-        {todo.dismissedReport && <span className="text-warning">{dismissedReportBrief(todo.dismissedReport)}{todo.token && '，可打開重新回報'}</span>}
-        {due && (
-          <span className={todo.overdue ? 'text-danger' : 'muted'}>
-            {due}
-            {todo.overdue && '・已逾期'}
-          </span>
-        )}
-        {!todo.token && !anchors[todo.kind] && <span className="muted">請向設計師索取連結</span>}
-      </span>
-      <span className="group__aside">
-        {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}
-        {(todo.token || anchors[todo.kind]) && <span className="chevron" aria-hidden="true">›</span>}
-      </span>
-    </>
-  )
-}
-
-function DoneTaskItem({ token, task }: { token: string; task: ClientDoneTask }) {
-  return (
-    <div className="group__item client-task stack">
-      <span className="group__main">
-        <span className="group__title">{task.title}</span>
-        <span className="client-task__done">已完成 {monthDay(task.doneOn)}</span>
-      </span>
-      {task.acked && <p className="client-task__ack">{task.ackNote ? `設計師已收到：${task.ackNote}` : '設計師已收到'}</p>}
-      {task.photoIds.length > 0 && (
-        <div className="photo-grid todo__photos">
-          {task.photoIds.map((id, index) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${task.title} 的照片 ${index + 1}`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ClientTodos({ token, todos, doneTasks = [], onUpdated }: UpdateProps & { todos: ClientTodo[]; doneTasks?: ClientDoneTask[] }) {
-  if (todos.length === 0 && doneTasks.length === 0) {
+  if (entries.length === 0 && waiting.length === 0 && doneTasks.length === 0 && accepted && answered.length === 0) {
     return null
   }
   return (
-    <section className="client-todos" aria-labelledby="client-todos-title">
-      <h2 id="client-todos-title">
-        待您處理 {todos.length > 0 && <span className="badge badge--attention">{todos.length}</span>}
+    <section className="client-todos" aria-label="待您處理">
+      <h2 id={clientTodosTitleId} tabIndex={-1}>
+        {folded.size > 0 && !expanded ? todosHeading(entries, folded, today) : '待您處理'}{' '}
+        {folded.size > 0 && <span className="client-todos__total">共 {entries.length} 件</span>}
+        {folded.size === 0 && entries.length > 0 && <span className="badge badge--attention">{entries.length}</span>}
       </h2>
-      <ul className="group">
-        {todos.map((todo, index) => (
-          <li key={`${todo.kind}-${todo.token ?? todo.id ?? index}`}>
-            {todo.kind === 'task' ? (
-              <ClientTaskItem token={token} todo={todo} onUpdated={onUpdated} />
-            ) : anchors[todo.kind] ? (
-              <a className="group__link" href={`#${anchors[todo.kind]}`}>
-                <TodoBody todo={todo} />
-              </a>
-            ) : todo.token ? (
-              <a className="group__link" href={`/s/${todo.token}`}>
-                <TodoBody todo={todo} />
-              </a>
-            ) : (
-              <div className="group__link">
-                <TodoBody todo={todo} />
-              </div>
-            )}
-          </li>
-        ))}
-        {doneTasks.map((task) => (
-          <li key={`done-${task.id}`}>
-            <DoneTaskItem token={token} task={task} />
-          </li>
-        ))}
-      </ul>
+      {shown.some(({ entry }) => answersHere(entry)) && (
+        <div className="client-todos__signer no-print">
+          <SignerNameField field={signer} id={sharedSignerInputId} />
+        </div>
+      )}
+      {shown.length > 0 && (
+        <SharedSignerFieldContext.Provider value={{ ...signer, shared: true }}>
+          <ul className="group client-todos__list">
+            {shown.map(({ entry, answered: text }, position) => (
+              <li key={entry.key} id={`client-todo-${entry.key}`} hidden={!expanded && folded.has(entry.key)}>
+                <EntryBody token={token} entry={latest(entry)} answered={text} today={today} onUpdated={onUpdated} onSent={(sent) => keepAnswered({ entry, position, text: sent })} />
+              </li>
+            ))}
+          </ul>
+        </SharedSignerFieldContext.Provider>
+      )}
+      {entries.length === 0 && <p className="muted">目前沒有需要您處理的事。</p>}
+      {folded.size > 0 && (
+        <button type="button" className="button button--secondary no-print" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? '只看最急的' : `還有 ${folded.size} 件`}
+        </button>
+      )}
+      <WaitingForDesigner todos={waiting} />
+      {doneTasks.length > 0 && (
+        <details className="client-fold__list">
+          <summary>已完成 {doneTasks.length} 件</summary>
+          <ul className="group">
+            {doneTasks.map((task) => (
+              <li key={task.id}>
+                <DoneTaskItem token={token} task={task} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   )
 }

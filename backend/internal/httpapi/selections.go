@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -11,9 +12,22 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"GET /api/cases/{id}/selections":           a.listSelections,
 		"POST /api/cases/{id}/selections":          a.createSelection,
 		"PUT /api/selections/{id}":                 a.updateSelection,
+		"PUT /api/selections/{id}/trade":           a.setSelectionTrade,
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
+
+		"GET /api/cases/{id}/selection-decision":   a.previewSelectionDecision,
+		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,
+
+		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
+		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,
+
+		"GET /api/cases/{id}/selection-orders":        a.listSelectionOrders,
+		"POST /api/cases/{id}/selection-orders":       a.createSelectionOrders,
+		"PUT /api/cases/{id}/selection-crew-supplied": a.setSelectionsCrewSupplied,
+		"PUT /api/selections/{id}/lead-days":          a.setSelectionLeadDays,
+		"PUT /api/selections/{id}/decide-by":          a.setSelectionDecideBy,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -47,7 +61,7 @@ func (a *api) createSelection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.SelectionInput
+	var input store.NewSelectionInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -65,6 +79,19 @@ func (a *api) updateSelection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selection, err := a.store.UpdateSelection(r.Context(), id, input)
+	respond(w, http.StatusOK, selection, err)
+}
+
+func (a *api) setSelectionTrade(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionTradeInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selection, err := a.store.SetSelectionTrade(r.Context(), id, input)
 	respond(w, http.StatusOK, selection, err)
 }
 
@@ -87,4 +114,99 @@ func (a *api) recordSelectionsReminder(w http.ResponseWriter, r *http.Request) {
 	}
 	reminder, err := a.store.RecordSelectionsReminder(r.Context(), id)
 	respond(w, http.StatusOK, reminder, err)
+}
+
+func (a *api) createSelectionChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionChangeOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.CreateSelectionChangeOrder(r.Context(), id, input)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) setSelectionPricesSettled(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionPriceSettledInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selections, err := a.store.SetSelectionPricesSettled(r.Context(), id, input)
+	respond(w, http.StatusOK, selections, err)
+}
+
+func (a *api) listSelectionTakeBacks(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	takeBacks, err := a.store.ListSelectionTakeBacks(r.Context(), id)
+	respond(w, http.StatusOK, takeBacks, err)
+}
+
+func (a *api) takeBackShareSelection(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionTakeBackInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if link.Kind != store.ShareSelections {
+		writeError(w, http.StatusBadRequest, "not_selections", "這個連結不是選材確認單")
+		return
+	}
+	if err := a.store.TakeBackSelection(r.Context(), link.CaseID, id, requester(r, input.Name)); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) previewSelectionDecision(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	asked := r.URL.Query()
+	query := store.SelectionDecisionQuery{Location: asked.Get("location"), Item: asked.Get("item"), Spec: asked.Get("spec"), Trade: asked.Get("trade")}
+	if raw := asked.Get("leadDays"); raw != "" {
+		days, err := strconv.Atoi(raw)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_lead_days", "交期要是整數天")
+			return
+		}
+		query.LeadDays = &days
+	}
+	decision, err := a.store.PreviewSelectionDecision(r.Context(), id, query)
+	respond(w, http.StatusOK, decision, err)
+}
+
+func (a *api) setSelectionDecideBy(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionDecideByInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetSelectionDecideBy(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

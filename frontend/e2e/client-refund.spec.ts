@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Milestones = { milestones: { id: number }[] }
 type Order = { id: number; shareToken: string }
@@ -38,9 +38,9 @@ test('designer refunds an overpayment in two steps, both share views follow, and
 
   await test.step('case page flags the overpayment and links to the refund card', async () => {
     await page.goto(`/cases/${caseId}`)
-    const owed = page.getByRole('status').filter({ hasText: '溢收 NT$ 10,000 待退' })
+    const owed = page.getByRole('link', { name: /^溢收 NT\$ 10,000 待退/ })
     await expect(owed).toBeVisible()
-    await owed.getByRole('link', { name: '記錄退款', exact: true }).click()
+    await owed.click()
     await expect(page).toHaveURL(new RegExp(`/cases/${caseId}/settlement#client-refunds$`))
     await expect(card.getByText('溢收還有 NT$ 10,000 沒退')).toBeVisible()
   })
@@ -61,8 +61,9 @@ test('designer refunds an overpayment in two steps, both share views follow, and
 
   await test.step('progress link shows paid net of the first refund', async () => {
     await progressPage.goto(`/s/${progress.token}`)
+    await openFold(progressPage, '款項')
     await expect(paidTotal).toContainText('NT$ 96,000')
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
     await expect(money.getByText('已付已扣掉退還給您的金額。', { exact: true })).toBeVisible()
   })
 
@@ -79,17 +80,18 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toBeVisible()
     await expect(clientRows.filter({ hasText: '尚未退還' })).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
-    await expect(page.locator('.case-head .tape__legend')).toContainText('已收 NT$ 90,000')
+    await expect(page.locator('.case-head .tape__legend')).toContainText('已收工程款 NT$ 90,000')
     await expect(page.getByText('已收已扣掉退給業主的 NT$ 10,000', { exact: true })).toBeVisible()
-    await expect(page.getByRole('status').filter({ hasText: '待退' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '這個案件要處理的事' }).filter({ hasText: '待退' })).toHaveCount(0)
     await page.goto(`/cases/${caseId}/settlement`)
   })
 
   await test.step('progress link lists both refunds and a lower paid total', async () => {
     await progressPage.goto(`/s/${progress.token}`)
+    await openFold(progressPage, '款項')
     await expect(paidTotal).toContainText('NT$ 90,000')
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
-    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s6,000（/)).toHaveCount(1)
   })
 
   await test.step('delete one refund with confirmation and the overpayment returns', async () => {
@@ -106,9 +108,10 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '尚未退還' })).toContainText('NT$ 6,000')
     await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toHaveCount(0)
     await progressPage.goto(`/s/${progress.token}`)
+    await openFold(progressPage, '款項')
     await expect(paidTotal).toContainText('NT$ 96,000')
-    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(0)
-    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$\s6,000（/)).toHaveCount(0)
+    await expect(money.getByText(/^已退還 NT\$\s4,000（/)).toHaveCount(1)
   })
 
   await client.close()

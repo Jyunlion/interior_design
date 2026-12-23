@@ -22,6 +22,7 @@ type ExpenseMatchCandidate struct {
 	PaidOn        string `json:"paidOn"`
 	ExpectedPayOn string `json:"expectedPayOn"`
 	DayGap        int    `json:"dayGap"`
+	CrewName      string `json:"crewName,omitempty"`
 }
 
 type ExpenseMatchLine struct {
@@ -29,6 +30,8 @@ type ExpenseMatchLine struct {
 	Status   domain.ExpenseMatchStatus `json:"status"`
 	Recorded *ExpenseMatchCandidate    `json:"recorded"`
 	Possible []ExpenseMatchCandidate   `json:"possible"`
+
+	Contested bool `json:"contested,omitempty"`
 }
 
 type ExpenseStatementMatch struct {
@@ -52,9 +55,17 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 	if err != nil {
 		return ExpenseStatementMatch{}, err
 	}
+	book, err := s.crewPayeeBook(ctx)
+	if err != nil {
+		return ExpenseStatementMatch{}, err
+	}
 	pool := make([]domain.ExpenseCandidate, len(candidates))
 	for i, c := range candidates {
-		pool[i] = domain.ExpenseCandidate{Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn}
+		identity := book.Identify(c.Payee)
+		if identity.CrewName != c.Payee {
+			candidates[i].CrewName = identity.CrewName
+		}
+		pool[i] = domain.ExpenseCandidate{Payee: c.Payee, Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn, Identity: identity}
 	}
 	pick := func(option domain.ExpenseOption) ExpenseMatchCandidate {
 		candidate := candidates[option.Candidate]
@@ -62,7 +73,7 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 		return candidate
 	}
 	for i, match := range domain.MatchWithdrawals(statement.Withdrawals, pool) {
-		line := ExpenseMatchLine{BankWithdrawal: statement.Withdrawals[i], Status: match.Status, Possible: []ExpenseMatchCandidate{}}
+		line := ExpenseMatchLine{BankWithdrawal: statement.Withdrawals[i], Status: match.Status, Contested: match.Contested, Possible: []ExpenseMatchCandidate{}}
 		if match.Recorded != nil {
 			recorded := pick(*match.Recorded)
 			line.Recorded = &recorded
@@ -73,6 +84,21 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 		result.Lines = append(result.Lines, line)
 	}
 	return result, nil
+}
+
+func (s *Store) crewPayeeBook(ctx context.Context) (domain.PayeeBook, error) {
+	crews := []domain.CrewNames{}
+	err := eachRow(ctx, s.db, "crew names", `SELECT id, name, aliases FROM crew_contacts ORDER BY id`, nil, func(row rowScanner) error {
+		var crew domain.CrewNames
+		var aliases string
+		if err := row.Scan(&crew.ID, &crew.Name, &aliases); err != nil {
+			return err
+		}
+		crew.Names = append([]string{crew.Name}, splitLines(aliases)...)
+		crews = append(crews, crew)
+		return nil
+	})
+	return domain.NewPayeeBook(crews), err
 }
 
 func (s *Store) expenseMatchCandidates(ctx context.Context, withdrawals []domain.BankWithdrawal) ([]ExpenseMatchCandidate, error) {

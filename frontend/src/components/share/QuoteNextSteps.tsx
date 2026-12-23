@@ -1,6 +1,7 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { expectedLabel, fullDate } from '../../lib/moneyLineState.ts'
+import { installmentLabel } from '../../lib/payments.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import Money from '../Money.tsx'
 
@@ -30,7 +31,7 @@ function QuoteNextSteps({ startOn, installments, today = todayInTaipei() }: Quot
         <li>{startOn ? `預計 ${formatPlanDay(startOn)} 開工` : '開工日期設計師會再和您確認'}</li>
         {payment && (
           <li>
-            {payment.name} <Money amount={payment.amount} />：{requestTiming(payment, today)}
+            {installmentLabel(payment)} <Money amount={payment.amount} />：{requestTiming(payment, today)}
           </li>
         )}
         <li>之後的請款單、變更單和施工進度，設計師都會用 LINE 傳連結給您，點開就能看。</li>

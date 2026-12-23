@@ -12,6 +12,7 @@ import (
 type clientIntakeView struct {
 	Kind   store.ShareKind        `json:"kind"`
 	Studio *store.Studio          `json:"studio,omitempty"`
+	Logo   *store.StudioLogo      `json:"logo,omitempty"`
 	Intake store.ClientIntakeForm `json:"intake"`
 }
 
@@ -24,6 +25,7 @@ func (a *api) registerClientIntakes(mux *http.ServeMux) {
 		"POST /api/client-intakes/{id}/enable":   a.enableClientIntake,
 		"POST /api/client-intakes/{id}/case":     a.createCaseFromIntake,
 		"POST /api/client-intakes/{id}/reminded": a.recordClientIntakeReminder,
+		"PUT /api/client-intakes/{id}/meeting":   a.setIntakeMeeting,
 		"GET /api/client-intake-photos/{id}":     a.getClientIntakePhoto,
 	}
 	for pattern, handler := range routes {
@@ -83,6 +85,19 @@ func (a *api) recordClientIntakeReminder(w http.ResponseWriter, r *http.Request)
 	respond(w, http.StatusOK, intake, err)
 }
 
+func (a *api) setIntakeMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.IntakeMeetingInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	intake, err := a.store.SetIntakeMeeting(r.Context(), id, input)
+	respond(w, http.StatusOK, intake, err)
+}
+
 func (a *api) createCaseFromIntake(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -119,7 +134,7 @@ func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 func intakeLinkGone(w http.ResponseWriter) {
-	writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
+	writeError(w, http.StatusNotFound, "link_not_found", unknownLinkMessage)
 }
 
 func shareNoStore(w http.ResponseWriter) {
@@ -133,7 +148,10 @@ func (a *api) buildClientIntakeView(ctx context.Context, token string) (clientIn
 		return clientIntakeView{}, err
 	}
 	view := clientIntakeView{Kind: store.ShareClientIntake, Intake: form}
-	view.Studio, err = a.crewStudio(ctx)
+	if view.Studio, err = a.crewStudio(ctx); err != nil {
+		return clientIntakeView{}, err
+	}
+	view.Logo, err = a.store.GetStudioLogo(ctx)
 	return view, err
 }
 

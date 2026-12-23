@@ -1,0 +1,85 @@
+.agreement-fee {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.agreement-fee > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.agreement-fee dd {
+  margin-left: auto;
+}
+
+.agreement-fee__total {
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+  font-weight: 700;
+}
+
+.agreement-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.agreement-credit strong {
+  font-size: 1.25rem;
+}
+
+.agreement-credit__terms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.agreement-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agreement-line {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 3.5rem 3.5rem auto;
+}
+
+.agreement-line--installment {
+  grid-template-columns: minmax(0, 1fr) 3.5rem auto;
+}
+
+.agreement-line .input {
+  min-width: 0;
+  padding: 10px 8px;
+}
+
+.agreement-line .button {
+  min-width: 44px;
+  padding: 0 8px;
+}
+
+.agreement-line__amount {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.agreement-deadline {
+  display: grid;
+  align-items: end;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}

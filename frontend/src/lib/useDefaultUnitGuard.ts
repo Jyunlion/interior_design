@@ -3,14 +3,11 @@ import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
 import { defaultUnitCandidates, defaultUnitListLimit, defaultUnitMatches } from './defaultUnit.ts'
 import type { DraftItem } from './items.ts'
+import { loadWithin } from './loadWithin.ts'
 
 async function loadCatalog(query: string): Promise<CatalogItem[]> {
-  try {
-    const found = await api.listCatalog(query)
-    return Array.isArray(found) ? found : []
-  } catch {
-    return []
-  }
+  const found = await api.listCatalog(query)
+  return Array.isArray(found) ? found : []
 }
 
 async function catalogFor(names: string[]): Promise<CatalogItem[]> {
@@ -27,9 +24,11 @@ async function catalogFor(names: string[]): Promise<CatalogItem[]> {
 export function useDefaultUnitGuard() {
   const [catalog, setCatalog] = useState<CatalogItem[] | null>(null)
   const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   async function guard(drafts: DraftItem[], proceed: () => void) {
     const names = defaultUnitCandidates(drafts)
+    setFailed(false)
     if (names.length === 0) {
       setCatalog(null)
       proceed()
@@ -39,8 +38,13 @@ export function useDefaultUnitGuard() {
       return
     }
     setChecking(true)
-    const loaded = await catalogFor(names)
+    const loaded = await loadWithin(() => catalogFor(names)).catch(() => null)
     setChecking(false)
+    if (!loaded) {
+      setCatalog(null)
+      setFailed(true)
+      return
+    }
     if (defaultUnitMatches(drafts, loaded).length > 0) {
       setCatalog(loaded)
       return
@@ -49,5 +53,10 @@ export function useDefaultUnitGuard() {
     proceed()
   }
 
-  return { catalog, checking, guard, close: () => setCatalog(null) }
+  function close() {
+    setCatalog(null)
+    setFailed(false)
+  }
+
+  return { catalog, checking, failed, guard, close }
 }

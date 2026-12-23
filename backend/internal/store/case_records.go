@@ -24,6 +24,7 @@ type CaseRecords struct {
 	Deposits       []Deposit          `json:"deposits"`
 	Appointments   []Appointment      `json:"appointments"`
 	CrewRequests   []CrewRequest      `json:"crewRequests"`
+	CrewIssues     []CrewIssue        `json:"crewIssues"`
 	Measurements   []Measurement      `json:"measurements"`
 	CrewClaims     []CrewClaim        `json:"crewClaims"`
 	ClientItems    []ClientItem       `json:"clientItems"`
@@ -33,6 +34,31 @@ type CaseRecords struct {
 	StopNotices    []CaseStopNotice   `json:"stopNotices"`
 	ClientRefunds  []ClientRefund     `json:"clientRefunds"`
 	MaterialOrders []MaterialOrder    `json:"materialOrders"`
+	Proposals      []Proposal         `json:"proposals"`
+
+	DesignAgreements []DesignAgreement `json:"designAgreements"`
+	DesignSteps      []DesignStep      `json:"designSteps"`
+	Estimates        []Estimate        `json:"estimates"`
+
+	Needs             []Need             `json:"needs"`
+	NeedConfirmations []NeedConfirmation `json:"needConfirmations"`
+
+	Outlets             []Outlet             `json:"outlets"`
+	OutletConfirmations []OutletConfirmation `json:"outletConfirmations"`
+
+	Cabinets             []Cabinet             `json:"cabinets"`
+	CabinetConfirmations []CabinetConfirmation `json:"cabinetConfirmations"`
+	Surfaces             []SurfaceFinish       `json:"surfaces"`
+	ListAsks             []CaseListAsk         `json:"listAsks"`
+
+	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
+	DrawingViews   []CrewDrawingView   `json:"drawingViews"`
+
+	SelectionTakeBacks []SelectionTakeBack `json:"selectionTakeBacks"`
+
+	CrewPrices []CrewPriceRequest `json:"crewPrices"`
+
+	MeetingAgenda []AgendaEdit `json:"meetingAgenda"`
 }
 
 type caseRecordSets struct {
@@ -57,6 +83,7 @@ type caseRecordSets struct {
 	deposits       byCase[Deposit]
 	appointments   byCase[Appointment]
 	crewRequests   byCase[CrewRequest]
+	crewIssues     byCase[CrewIssue]
 	measurements   byCase[Measurement]
 	crewClaims     byCase[CrewClaim]
 	clientItems    byCase[ClientItem]
@@ -66,6 +93,27 @@ type caseRecordSets struct {
 	stopNotices    byCase[CaseStopNotice]
 	clientRefunds  byCase[ClientRefund]
 	materialOrders byCase[MaterialOrder]
+	proposals      byCase[Proposal]
+
+	designAgreements byCase[DesignAgreement]
+	designSteps      byCase[DesignStep]
+	estimates        byCase[Estimate]
+
+	needs               byCase[Need]
+	needConfirmations   byCase[NeedConfirmation]
+	outlets             byCase[Outlet]
+	outletConfirmations byCase[OutletConfirmation]
+
+	cabinets             byCase[Cabinet]
+	cabinetConfirmations byCase[CabinetConfirmation]
+	surfaces             byCase[SurfaceFinish]
+	listAsks             byCase[CaseListAsk]
+	crewPhotoItems       byCase[CaseCrewPhotoItem]
+	drawingViews         byCase[CrewDrawingView]
+
+	selectionTakeBacks byCase[SelectionTakeBack]
+	crewPrices         byCase[CrewPriceRequest]
+	meetingAgenda      byCase[AgendaEdit]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -128,6 +176,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.deposits, err = s.listDeposits(ctx, scope); return err },
 		func() (err error) { sets.appointments, err = s.listAppointments(ctx, scope); return err },
 		func() (err error) { sets.crewRequests, err = s.listCrewRequests(ctx, scope); return err },
+		func() (err error) { sets.crewIssues, err = s.listCrewIssues(ctx, scope); return err },
 		func() (err error) { sets.measurements, err = s.listMeasurements(ctx, scope); return err },
 		func() (err error) { sets.crewClaims, err = s.listCrewClaims(ctx, scope); return err },
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
@@ -137,6 +186,26 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
 		func() (err error) { sets.clientRefunds, err = s.listClientRefunds(ctx, scope); return err },
 		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
+		func() (err error) { sets.proposals, err = s.listProposals(ctx, scope); return err },
+		func() (err error) { sets.designAgreements, err = s.listDesignAgreements(ctx, scope); return err },
+		func() (err error) { sets.designSteps, err = s.listDesignSteps(ctx, scope); return err },
+		func() (err error) { sets.estimates, err = s.listEstimates(ctx, scope); return err },
+		func() (err error) { sets.needs, err = s.listNeeds(ctx, scope); return err },
+		func() (err error) { sets.needConfirmations, err = s.listNeedConfirmations(ctx, scope); return err },
+		func() (err error) { sets.outlets, err = s.listOutlets(ctx, scope); return err },
+		func() (err error) { sets.outletConfirmations, err = s.listOutletConfirmations(ctx, scope); return err },
+		func() (err error) { sets.crewPrices, err = s.listCrewPrices(ctx, scope); return err },
+		func() (err error) { sets.cabinets, err = s.listCabinets(ctx, scope); return err },
+		func() (err error) {
+			sets.cabinetConfirmations, err = s.listCabinetConfirmations(ctx, scope)
+			return err
+		},
+		func() (err error) { sets.surfaces, err = s.listSurfaceFinishes(ctx, scope); return err },
+		func() (err error) { sets.listAsks, err = s.listClientListAsks(ctx, scope); return err },
+		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
+		func() (err error) { sets.drawingViews, err = s.listCrewDrawingViews(ctx, scope); return err },
+		func() (err error) { sets.selectionTakeBacks, err = s.listSelectionTakeBacks(ctx, scope); return err },
+		func() (err error) { sets.meetingAgenda, err = s.listAgendaEdits(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -169,6 +238,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Deposits:       sets.deposits.of(caseID),
 		Appointments:   sets.appointments.of(caseID),
 		CrewRequests:   sets.crewRequests.of(caseID),
+		CrewIssues:     sets.crewIssues.of(caseID),
 		Measurements:   sets.measurements.of(caseID),
 		CrewClaims:     sets.crewClaims.of(caseID),
 		ClientItems:    sets.clientItems.of(caseID),
@@ -178,5 +248,26 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		StopNotices:    sets.stopNotices.of(caseID),
 		ClientRefunds:  sets.clientRefunds.of(caseID),
 		MaterialOrders: sets.materialOrders.of(caseID),
+		Proposals:      sets.proposals.of(caseID),
+
+		DesignAgreements: sets.designAgreements.of(caseID),
+		DesignSteps:      sets.designSteps.of(caseID),
+		Estimates:        sets.estimates.of(caseID),
+
+		Needs:               sets.needs.of(caseID),
+		NeedConfirmations:   sets.needConfirmations.of(caseID),
+		Outlets:             sets.outlets.of(caseID),
+		OutletConfirmations: sets.outletConfirmations.of(caseID),
+
+		Cabinets:             sets.cabinets.of(caseID),
+		CabinetConfirmations: sets.cabinetConfirmations.of(caseID),
+		Surfaces:             sets.surfaces.of(caseID),
+		ListAsks:             sets.listAsks.of(caseID),
+		CrewPhotoItems:       sets.crewPhotoItems.of(caseID),
+		DrawingViews:         sets.drawingViews.of(caseID),
+
+		SelectionTakeBacks: sets.selectionTakeBacks.of(caseID),
+		CrewPrices:         sets.crewPrices.of(caseID),
+		MeetingAgenda:      sets.meetingAgenda.of(caseID),
 	}
 }

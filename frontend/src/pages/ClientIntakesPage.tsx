@@ -1,212 +1,112 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { errorMessage, intakeApi, intakePhotoUrl, thumbUrl } from '../api/client.ts'
-import type { ClientIntake } from '../api/types.ts'
+import { errorMessage, intakeApi, leadApi } from '../api/client.ts'
+import type { ClientIntake, LeadBoard } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import CreateIntake from '../components/leads/CreateIntake.tsx'
+import IntakeDetails from '../components/leads/IntakeDetails.tsx'
+import LeadRow from '../components/leads/LeadRow.tsx'
+import PausedLeads from '../components/leads/PausedLeads.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import ShareActions from '../components/ShareActions.tsx'
-import { intakeMessage, intakeStatus, intakeSummary, intakeTitle } from '../lib/clientIntakes.ts'
-import { intakeNeedsReminder, intakeReminderMessage, remindedOnText } from '../lib/clientReminders.ts'
-import { formatShortDateTime } from '../lib/format.ts'
-import { lineShareUrl, shareUrl } from '../lib/share.ts'
+import { intakeStatus, intakeTitle } from '../lib/clientIntakes.ts'
+import { leadYearText } from '../lib/leads.ts'
+import '../styles/leads.css'
 
-function CreateIntakeForm({ onCreated }: { onCreated: (intake: ClientIntake) => void }) {
-  const [label, setLabel] = useState('')
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      onCreated(await intakeApi.create({ label: label.trim(), note: note.trim() }))
-      setLabel('')
-      setNote('')
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
+function ClosedIntakes({ intakes, openId, onChanged }: { intakes: ClientIntake[]; openId: number | null; onChanged: () => void }) {
+  if (intakes.length === 0) {
+    return null
   }
-
   return (
-    <form className="card stack" onSubmit={handleSubmit} aria-label="產生需求調查連結">
-      <p className="hint">成案前請潛在業主先填預算、坪數、屋況與需求。</p>
-      <label className="field">
-        <span>稱呼（選填，會出現在對方畫面）</span>
-        <input className="input" value={label} maxLength={40} placeholder="例：王小姐" onChange={(e) => setLabel(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>備註（選填，只有你看得到）</span>
-        <input className="input" value={note} maxLength={500} placeholder="例：朋友介紹、12/20 看屋" onChange={(e) => setNote(e.target.value)} />
-      </label>
-      <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy}>
-        產生需求調查連結
-      </button>
-    </form>
-  )
-}
-
-function IntakeAnswers({ intake }: { intake: ClientIntake }) {
-  const contact = [intake.phone, intake.address].filter(Boolean).join('，')
-  return (
-    <div className="stack">
-      {contact && <p>{contact}</p>}
-      {intakeSummary(intake).map((line) => (
-        <p key={line} className="pre-wrap">
-          {line}
-        </p>
-      ))}
-      {intake.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {intake.photoIds.map((id) => (
-            <a key={id} href={intakePhotoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(intakePhotoUrl(id))} alt="現況照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function intakeTime(intake: ClientIntake): string {
-  if (intake.updatedAt) {
-    return `${formatShortDateTime(intake.updatedAt)} 填寫`
-  }
-  if (intake.lastOpenedAt) {
-    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
-  }
-  return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
-}
-
-function IntakeReminder({ intake, onChanged, onError }: { intake: ClientIntake; onChanged: (intake: ClientIntake) => void; onError: (message: string) => void }) {
-  async function record() {
-    try {
-      onChanged(await intakeApi.recordReminder(intake.id))
-    } catch (failure) {
-      onError(errorMessage(failure))
-    }
-  }
-
-  return (
-    <div className="row">
-      <a
-        className="button button--line button--small"
-        href={lineShareUrl(intakeReminderMessage(intake.label, shareUrl(intake.token)))}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => void record()}
-      >
-        LINE 提醒填寫
-      </a>
-      {intake.lastRemindedAt && <span className="muted">{remindedOnText(intake.lastRemindedAt, intake.remindCount)}</span>}
-    </div>
-  )
-}
-
-function IntakeItem({ intake, open, now, onChanged }: { intake: ClientIntake; open: boolean; now: Date; onChanged: (intake: ClientIntake) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const status = intakeStatus(intake)
-  const shareable = intake.status === 'waiting' || intake.status === 'submitted'
-
-  async function run(action: () => Promise<ClientIntake>) {
-    setBusy(true)
-    try {
-      onChanged(await action())
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li className="group__item">
-      <details open={open}>
-        <summary className="row">
-          <span className="group__main">
-            <span className="group__title">{intakeTitle(intake)}</span>
-            <span className="muted">{intakeTime(intake)}</span>
-          </span>
-          <span className={`badge badge--${status.badge}`}>{status.text}</span>
-        </summary>
-        <div className="stack">
-          {intake.note && <p className="muted pre-wrap">備註：{intake.note}</p>}
-          {intake.submittedAt && <IntakeAnswers intake={intake} />}
-          <ErrorText message={error} />
-          {intakeNeedsReminder(intake, now) && <IntakeReminder intake={intake} onChanged={onChanged} onError={setError} />}
-          {intake.status === 'submitted' && (
-            <Link className="button button--primary button--block" to={`/cases/new?intake=${intake.id}`}>
-              建立案件
-            </Link>
-          )}
-          {intake.caseId !== null && (
-            <Link className="button button--secondary button--block" to={`/cases/${intake.caseId}`}>
-              看案件
-            </Link>
-          )}
-          {shareable && (
-            <ShareActions
-              token={intake.token}
-              title={intake.submittedAt ? '對方建案前都能再修改' : '傳給對方填寫'}
-              message={intakeMessage(intake.label, shareUrl(intake.token))}
-              previewLabel="預覽對方畫面"
-              onRevoke={busy ? undefined : () => run(() => intakeApi.disable(intake.id))}
-            />
-          )}
-          {intake.status === 'disabled' && (
-            <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => run(() => intakeApi.enable(intake.id))}>
-              重新啟用連結
-            </button>
-          )}
-        </div>
-      </details>
-    </li>
+    <details open={intakes.some((intake) => intake.id === openId)}>
+      <summary>已建案與停用的需求調查 {intakes.length} 份</summary>
+      <ul className="group" aria-label="已建案與停用的需求調查">
+        {intakes.map((intake) => (
+          <li key={intake.id} className="group__item">
+            <div className="lead-row__head">
+              {intake.caseId === null ? (
+                <span className="group__title lead-row__name">{intakeTitle(intake)}</span>
+              ) : (
+                <Link className="group__title lead-row__name" to={`/cases/${intake.caseId}`}>
+                  {intakeTitle(intake)}
+                </Link>
+              )}
+              <span className={`badge badge--${intakeStatus(intake).badge}`}>{intakeStatus(intake).text}</span>
+            </div>
+            <IntakeDetails intake={intake} open={intake.id === openId} onChanged={onChanged} />
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
 function ClientIntakesPage() {
-  const [intakes, setIntakes] = useState<ClientIntake[] | null>(null)
+  const [board, setBoard] = useState<LeadBoard | null>(null)
+  const [intakes, setIntakes] = useState<ClientIntake[]>([])
   const [searchParams] = useSearchParams()
-  const [openId, setOpenId] = useState<number | null>(Number(searchParams.get('open')) || null)
+  const openId = Number(searchParams.get('open')) || null
+  const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
-  const [now] = useState(() => new Date())
+
+  const [loads, setLoads] = useState(0)
 
   useEffect(() => {
-    intakeApi
-      .list()
-      .then(setIntakes)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [])
+    let current = true
+    Promise.all([leadApi.board(), intakeApi.list()])
+      .then(([loadedBoard, loadedIntakes]) => {
+        if (current) {
+          setBoard(loadedBoard)
+          setIntakes(loadedIntakes)
+          setError('')
+        }
+      })
+      .catch((failure) => {
+        if (current) {
+          setError(errorMessage(failure))
+        }
+      })
+    return () => {
+      current = false
+    }
+  }, [loads])
 
-  function replace(changed: ClientIntake) {
-    setIntakes((current) => (current ?? []).map((intake) => (intake.id === changed.id ? changed : intake)))
+  const empty = board !== null && board.leads.length === 0
+  const refresh = () => setLoads((count) => count + 1)
+
+  function showCreated() {
+    setCreating(true)
+    refresh()
   }
 
   return (
     <main className="page">
-      <PageHeader title="新客需求調查" backTo="/" />
-      <CreateIntakeForm
-        onCreated={(created) => {
-          setIntakes((current) => [created, ...(current ?? [])])
-          setOpenId(created.id)
-        }}
-      />
+      <PageHeader title="洽談中的客人" backTo="/" />
+      {creating || empty ? (
+        <CreateIntake onCreated={showCreated} onClose={creating ? () => setCreating(false) : undefined} />
+      ) : (
+        <button type="button" className="button button--secondary button--block" onClick={() => setCreating(true)}>
+          傳需求調查給新客
+        </button>
+      )}
       <ErrorText message={error} />
-      {intakes?.length === 0 && <p className="empty">還沒有需求調查，產生一個連結傳到對方的 LINE 吧。</p>}
-      {intakes && intakes.length > 0 && (
-        <ul className="group" aria-label="需求調查">
-          {intakes.map((intake) => (
-            <IntakeItem key={intake.id} intake={intake} now={now} open={intake.id === openId || intake.status === 'submitted'} onChanged={replace} />
+      {!board && !error && <p className="muted">載入中…</p>}
+      {empty && <p className="empty">目前沒有洽談中的客人。</p>}
+      {board && board.leads.length > 0 && (
+        <ul className="group" aria-label="洽談中的客人">
+          {board.leads.map((lead) => (
+            <LeadRow
+              key={`${lead.kind}-${lead.id}`}
+              lead={lead}
+              intake={lead.kind === 'intake' ? intakes.find((intake) => intake.id === lead.id) : undefined}
+              open={lead.kind === 'intake' && lead.id === openId}
+              onChanged={refresh}
+            />
           ))}
         </ul>
       )}
+      {board && leadYearText(board.year) && <p className="muted">{leadYearText(board.year)}</p>}
+      {board && <PausedLeads paused={board.paused} intakes={intakes} onChanged={refresh} />}
+      <ClosedIntakes intakes={intakes.filter((intake) => intake.status === 'converted' || intake.status === 'disabled')} openId={openId} onChanged={refresh} />
     </main>
   )
 }

@@ -214,3 +214,48 @@ func TestFirstCrewWorkingDayHonoursSundayWorkAndRange(t *testing.T) {
 		}
 	}
 }
+
+func TestCrewEntersOnTheFirstDayWorkIsAllowed(t *testing.T) {
+	calendar := NewWorkCalendar([]int{int(time.Sunday)}, false, []string{"2026-12-28"})
+	cases := []struct {
+		name, startsOn, endsOn string
+		sundayWork             bool
+		want                   string
+	}{
+		{"a working day stays", "2026-12-23", "2026-12-24", false, "2026-12-23"},
+		{"a Sunday and an off date are skipped", "2026-12-27", "2026-12-30", false, "2026-12-29"},
+		{"Sunday work agreed", "2026-12-27", "2026-12-30", true, "2026-12-27"},
+		{"a national holiday is skipped", "2026-12-25", "2026-12-26", false, "2026-12-26"},
+		{"no working day at all keeps the planned start", "2026-12-27", "2026-12-28", false, "2026-12-27"},
+	}
+	for _, tt := range cases {
+		if got := calendar.CrewEntersOn(tt.startsOn, tt.endsOn, tt.sundayWork); got != tt.want {
+			t.Errorf("%s: got %s, want %s", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestCrewCalendarOpensOnlySundays(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0, 6}, false, []string{"2026-12-27"})
+	for _, tt := range []struct {
+		from       string
+		sundayWork bool
+		want       string
+	}{
+		{"2026-12-19", false, "2026-12-21"},
+		{"2026-12-19", true, "2026-12-20"},
+		{"2026-12-25", true, "2026-12-28"},
+		{"2026-12-22", false, "2026-12-22"},
+	} {
+		if got, err := calendar.ForCrew(tt.sundayWork).NextWorkingDay(tt.from); err != nil || got != tt.want {
+			t.Errorf("next working day from %s (Sunday work %v) = %s, %v, want %s", tt.from, tt.sundayWork, got, err, tt.want)
+		}
+	}
+	if !calendar.NobodyWorksBetween("2026-12-25", "2026-12-27") || calendar.NobodyWorksBetween("2026-12-25", "2026-12-28") {
+		t.Error("only a range without any working day is one nobody works in")
+	}
+	always := NewWorkCalendar([]int{0, 1, 2, 3, 4, 5, 6}, true, nil)
+	if next, _ := always.NextWorkingDay("2026-12-21"); next != "2026-12-21" || always.NobodyWorksBetween("2026-12-21", "2026-12-21") {
+		t.Error("a calendar with every weekday off falls back to calendar days")
+	}
+}

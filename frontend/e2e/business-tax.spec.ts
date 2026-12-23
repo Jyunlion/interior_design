@@ -22,6 +22,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await page.getByRole('checkbox', { name: /加 5% 營業稅（開發票）/ }).check()
     await expect(page.getByText('總計（含稅）NT$ 84,000')).toBeVisible()
     await expect(page.getByText(/營業稅 NT\$ 4,000，請款分期/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '付款分期' })).toBeVisible()
 
     await page.getByRole('button', { name: '送給業主確認' }).click()
     await skipStudioGateIfShown(page, page.getByText('還沒設付款分期，業主看不到分幾期'))
@@ -52,7 +53,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認這份報價' }).click()
     await expect(clientPage.getByText(/吳美玲 已於 .+確認/)).toBeVisible()
-    await expect(clientPage.getByRole('region', { name: '接下來' })).toContainText('簽約 NT$ 25,200')
+    await expect(clientPage.getByRole('region', { name: '接下來' })).toContainText('工程款（簽約） NT$ 25,200')
   })
 
   const changeLink = await test.step('designer sends a taxed change order', async () => {
@@ -78,7 +79,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(clientPage.getByRole('heading', { name: /加做玄關收納櫃/ })).toBeVisible()
     await expect(clientPage.getByRole('row', { name: /^營業稅 5% \+?NT\$ 600$/ })).toBeVisible()
     await expect(clientPage.getByRole('definition').filter({ hasText: 'NT$ 96,600' })).toBeVisible()
-    await expect(clientPage.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
+    await expect(clientPage.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我同意這份變更' }).click()
     await expect(clientPage.getByText(/吳美玲 已於 .+同意/)).toBeVisible()
@@ -88,7 +89,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
     await expect(first.getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
-    await page.getByRole('button', { name: '請款：簽約 NT$ 37,800' }).click()
+    await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 37,800' }).click()
     const requested = first.filter({ hasText: '已請款' })
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
@@ -99,7 +100,7 @@ test('5% business tax flows from quote through milestones and change order into 
   await test.step('client payment link shows the tax-included amount due', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
-    const rows = installments.getByRole('listitem')
+    const rows = clientPage.getByRole('region', { name: '工程款分期' }).getByRole('listitem')
     await expect(rows.nth(0)).toContainText('NT$ 37,800')
     await expect(rows.nth(0).getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
     await expect(rows.nth(1)).toContainText('NT$ 33,600')
@@ -111,6 +112,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(figures).toContainText('合約金額（含稅）')
     await expect(figures).toContainText('NT$ 96,600')
     await expect(figures).toContainText('毛利以未稅 NT$ 92,000 計算')
+    await expect(page.locator('#profit')).toContainText('合計NT$ 92,000')
   })
 
   const settlementLink = await test.step('designer issues the settlement with tax-included totals', async () => {

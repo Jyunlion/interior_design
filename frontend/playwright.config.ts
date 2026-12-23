@@ -1,7 +1,7 @@
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { defineConfig } from '@playwright/test'
+import { defineConfig, devices, type Project } from '@playwright/test'
 import { designerPassword } from './e2e/designer.ts'
 
 function freePort(): Promise<number> {
@@ -27,6 +27,15 @@ const baseURL = `http://127.0.0.1:${port}`
 const backendDir = resolve(import.meta.dirname, '../backend')
 const serverBinary = join(tmpdir(), `interior-design-e2e-${port}`)
 
+const phone = { width: 390, height: 844 }
+
+const chromiumProjects: Project[] = [
+  { name: 'main', testIgnore: /studio-global.*\.spec\.ts$/ },
+  { name: 'studio-global', testMatch: /studio-global.*\.spec\.ts$/, fullyParallel: false, workers: 1, dependencies: ['main'] },
+]
+
+const webkitProjects: Project[] = [{ name: 'webkit', grep: /@iphone/, use: { ...devices['iPhone 15'], viewport: phone } }]
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -37,15 +46,12 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
-    viewport: { width: 390, height: 844 },
+    viewport: phone,
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
   },
-  projects: [
-    { name: 'main', testIgnore: /studio-global.*\.spec\.ts$/ },
-    { name: 'studio-global', testMatch: /studio-global.*\.spec\.ts$/, fullyParallel: false, workers: 1, dependencies: ['main'] },
-  ],
+  projects: process.env.E2E_BROWSER === 'webkit' ? webkitProjects : chromiumProjects,
   webServer: {
     command: `npm run build && go -C ${backendDir} build -o ${serverBinary} ./cmd/server && ${serverBinary}`,
     url: `${baseURL}/api/health`,
@@ -57,7 +63,7 @@ export default defineConfig({
       DATABASE_URL: databaseURL,
       DESIGNER_PASSWORD: designerPassword,
       STATIC_DIR: resolve(import.meta.dirname, 'dist'),
-      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${port}`),
+      DATA_DIR: join(tmpdir(), `interior-design-e2e-data-${new URL(databaseURL).pathname.slice(1)}`),
       ADDR: `127.0.0.1:${port}`,
     },
   },

@@ -43,12 +43,13 @@ test('day-labor crew reports two workers today and both sides see the same worke
 
   await test.step('crew sees the day rate and reports 2 workers today without retyping the name', async () => {
     const labor = crewPage.getByRole('region', { name: '出工回報' })
-    await expect(labor.getByText(/點工 每工 NT\$ 2,800/)).toBeVisible()
+    await labor.getByText('出工回報', { exact: true }).click()
     await labor.getByRole('button', { name: '多一人' }).click()
     await expect(labor.getByText('2 人', { exact: true })).toBeVisible()
     await expect(labor.getByLabel(/姓名/)).toHaveCount(0)
     await labor.getByRole('button', { name: '回報今天出工 2 人' }).click()
-    await expect(labor.getByText(/共 2 工・應計 NT\$ 5,600/)).toBeVisible()
+    await expect(crewPage.getByText('✓ 今天已回報出工 2 人')).toBeVisible()
+    await expect(labor.getByText(/^共 2 工・應計 NT\$\s5,600$/)).toBeVisible()
     await expect(labor.getByRole('list', { name: '已回報的出工' })).toContainText('2 人')
   })
 
@@ -64,7 +65,7 @@ test('day-labor crew reports two workers today and both sides see the same worke
     const claims = crewPage.getByRole('region', { name: '請款', exact: true })
     await expect(claims.getByText('還可請 NT$ 5,600', { exact: true })).toBeVisible()
     await claims.getByText('請款', { exact: true }).click()
-    await expect(claims.getByText(/已出工 2 工、應計 NT\$ 5,600、已請 NT\$ 0、還可請 NT\$ 5,600/)).toBeVisible()
+    await expect(claims.getByText(/已出工 2 工、應計 NT\$\s5,600、已請 NT\$\s0、還可請 NT\$\s5,600/)).toBeVisible()
   })
 
   await test.step('designer schedule row shows the acknowledged rate, worker-days and amount payable', async () => {

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { PaymentMilestone, ShareView } from '../../api/types.ts'
-import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { unbrokenMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { paymentShortfall, suggestedTransferAmount } from '../../lib/payments.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
 const maxPendingReports = 3
@@ -28,7 +29,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
     event.preventDefault()
     const value = parseMoney(amount)
     if (value === null || value <= 0 || value > shortfall) {
-      setError(`匯款金額請填 1 元到 ${formatMoney(shortfall)}`)
+      setError(`匯款金額請填 1 元到 ${unbrokenMoney(shortfall)}`)
       return
     }
     if (accountLast5 !== '' && accountLast5.length !== 5) {
@@ -58,6 +59,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
           <input className="input" type="date" max={todayInTaipei()} value={transferredOn} onChange={(e) => setTransferredOn(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} />
       <label className="field">
         <span>您的帳號末五碼（選填）</span>
         <input
@@ -81,8 +83,8 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
           upload={(file) => api.uploadTransferPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
-          disabled={photoIds.length >= maxPhotos}
+          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
+          full={photoIds.length >= maxPhotos}
           addLabel="拍照或選截圖"
           alt="轉帳截圖"
         />

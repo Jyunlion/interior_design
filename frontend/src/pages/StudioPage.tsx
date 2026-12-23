@@ -7,6 +7,7 @@ import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import StudioLogoField from '../components/StudioLogoField.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { quoteValidDays as defaultQuoteValidDays } from '../lib/quoteValidity.ts'
@@ -14,9 +15,12 @@ import { safeReturnPath } from '../lib/studioProfile.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 function StudioPage() {
   const [studio, setStudio] = useState<Studio | null>(null)
+  const [saved, setSaved] = useState<Studio | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,7 +36,7 @@ function StudioPage() {
   async function logoutEverywhere() {
     try {
       await api.logoutAll()
-      navigate('/login')
+      leaveQuietly(() => navigate('/login'))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -41,7 +45,10 @@ function StudioPage() {
   useEffect(() => {
     api
       .getStudio()
-      .then(setStudio)
+      .then((loaded) => {
+        setStudio(loaded)
+        setSaved(loaded)
+      })
       .catch((failure) => setError(errorMessage(failure)))
     api
       .backupStatus()
@@ -68,41 +75,48 @@ function StudioPage() {
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (!studio) {
-      return
+      return false
     }
     if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
       fields.fail('taxId', '統一編號是 8 位數字')
-      return
+      return false
     }
     if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
       fields.fail('targetMargin', '目標毛利率請填 0 到 80 之間的整數')
-      return
+      return false
     }
     const validDays = studio.quoteValidDays ?? defaultQuoteValidDays
     if (!Number.isInteger(validDays) || validDays < 7 || validDays > 90) {
       fields.fail('quoteValidDays', '報價有效天數請填 7 到 90 之間的整數')
-      return
+      return false
     }
     setBusy(true)
     setNotice('')
     try {
-      const saved = await api.saveStudio(studio)
-      setStudio(saved)
-      rememberTargetMargin(saved.targetMarginPercent)
-      rememberIssuesInvoices(saved.issuesInvoices)
+      const stored = await api.saveStudio(studio)
+      setStudio(stored)
+      setSaved(stored)
+      rememberTargetMargin(stored.targetMarginPercent)
+      rememberIssuesInvoices(stored.issuesInvoices)
       setError('')
-      if (returnTo) {
-        navigate(returnTo)
-        return
-      }
       setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
+    }
+  }
+
+  const { form } = useKeepTyping({ value: studio, saved, what: '工作室資料', save: store })
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if ((await store()) && returnTo) {
+      leaveQuietly(() => navigate(returnTo))
     }
   }
 
@@ -110,13 +124,14 @@ function StudioPage() {
     <main className="page page--with-bar">
       <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
       <p className="hint">顯示在報價單、變更單、請款與進度連結。</p>
-      <form className="stack" onSubmit={handleSubmit}>
+      <form ref={form} className="stack" onSubmit={handleSubmit}>
         {studio ? (
           <>
             <label className="field">
               <span>工作室名稱</span>
               <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
             </label>
+            <StudioLogoField studioName={studio.name} />
             <div className="grid-2">
               <label className="field">
                 <span>電話</span>
@@ -206,6 +221,20 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">各工種的施工要求</h2>
+          <p className="hint">磁磚留縫、插座高度等每次都要講的，存一次，排工班時自動帶入。</p>
+          <Link className="button button--secondary button--block" to="/studio/work-standards">
+            編輯施工要求
+          </Link>
+        </section>
+        <section className="stack">
+          <h2 className="section-title">封起來前要拍的照片</h2>
+          <p className="hint">排水電、防水等工班時，依工種帶入要師傅拍的項目。</p>
+          <Link className="button button--secondary button--block" to="/studio/photo-lists">
+            編輯拍照清單
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">待辦範本</h2>
           <p className="hint">在案件待辦按「套用範本」一次加入。</p>
           <Link className="button button--secondary button--block" to="/studio/todo-templates">
@@ -247,7 +276,7 @@ function StudioPage() {
           )}
           <p className="hint">不含照片。</p>
           <HelpFold topic="備份內容與保留時間">
-            包含所有案件（含封存）的紀錄、項目庫、工作室資料與保養須知。自動備份保留 30 天，建議偶爾下載一份存到自己的雲端硬碟；太久沒備份或自動備份失敗時，首頁會提醒。
+            包含所有案件（含封存）的紀錄、項目庫、工作室資料與標誌、保養須知。自動備份保留 30 天，建議偶爾下載一份存到自己的雲端硬碟；太久沒備份或自動備份失敗時，首頁會提醒。
           </HelpFold>
         </section>
         <CalendarSubscription />

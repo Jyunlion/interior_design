@@ -22,6 +22,10 @@ export function offReason(calendar: WorkCalendar | undefined, isoDate: string): 
   return calendar.offWeekdays.includes(weekday) ? `週${weekdayLabels[weekday]}` : ''
 }
 
+export function crewCalendar(calendar: WorkCalendar | undefined, sundayWork = false): WorkCalendar | undefined {
+  return calendar && sundayWork ? { ...calendar, offWeekdays: calendar.offWeekdays.filter((weekday) => weekday !== 0) } : calendar
+}
+
 function allOff(calendar: WorkCalendar | undefined): boolean {
   return !calendar || calendar.offWeekdays.length >= 7
 }
@@ -47,7 +51,7 @@ export function nextWorkingDay(calendar: WorkCalendar | undefined, from: string)
   return addWorkingDays(calendar, from, 1)
 }
 
-function datesBetween(start: string, end: string): string[] {
+export function datesBetween(start: string, end: string): string[] {
   const dates: string[] = []
   if (!start || !end) {
     return dates
@@ -60,6 +64,20 @@ function datesBetween(start: string, end: string): string[] {
 
 export function workingDaysBetween(calendar: WorkCalendar | undefined, start: string, end: string): number {
   return datesBetween(start, end).filter((day) => !offReason(calendar, day)).length
+}
+
+export function nobodyWorksBetween(calendar: WorkCalendar | undefined, start: string, end: string): boolean {
+  return !allOff(calendar) && workingDaysBetween(calendar, start, end) === 0
+}
+
+export function entersOn(calendar: WorkCalendar | undefined, startsOn: string, endsOn: string): string {
+  return datesBetween(startsOn, endsOn).find((day) => !offReason(calendar, day)) ?? startsOn
+}
+
+export function shiftLater(calendar: WorkCalendar | undefined, date: string, movedFrom: string, movedTo: string): string {
+  const passed = datesBetween(movedFrom, movedTo).slice(1)
+  const days = allOff(calendar) ? passed : passed.filter((day) => !offReason(calendar, day))
+  return addWorkingDays(calendar, date, days.length)
 }
 
 export function offDaysBetween(calendar: WorkCalendar | undefined, start: string, end: string): OffDay[] {
@@ -90,8 +108,12 @@ function isWeekdayReason(reason: string): boolean {
   return reason.length === 2 && reason.startsWith('週') && weekdayLabels.includes(reason[1])
 }
 
+export function offDayText(day: OffDay): string {
+  return isWeekdayReason(day.reason) ? formatDay(day.date) : `${formatDay(day.date)}${day.reason}`
+}
+
 export function offDaysText(days: OffDay[], limit = 6): string {
-  const shown = days.slice(0, limit).map((day) => (isWeekdayReason(day.reason) ? formatDay(day.date) : `${formatDay(day.date)}${day.reason}`))
+  const shown = days.slice(0, limit).map(offDayText)
   const more = days.length > limit ? `等 ${days.length} 天` : ''
   return shown.join('、') + more
 }
@@ -102,6 +124,16 @@ export function rangeOffDaysText(calendar: WorkCalendar | undefined, startsOn: s
   }
   const days = offDaysBetween(calendar, startsOn, endsOn && endsOn >= startsOn ? endsOn : startsOn)
   return days.length > 0 ? `這段期間有不能施工的日子：${offDaysText(days)}` : ''
+}
+
+export function shiftedEntryText(calendar: WorkCalendar | undefined, startsOn: string, endsOn: string, sundayWork: boolean): string {
+  const crew = crewCalendar(calendar, sundayWork)
+  const lastDay = endsOn >= startsOn ? endsOn : startsOn
+  if (nobodyWorksBetween(crew, startsOn, lastDay)) {
+    return `這樣排沒有一天能施工，最近可以施工的是 ${formatDay(nextWorkingDay(crew, startsOn))}。`
+  }
+  const first = entersOn(crew, startsOn, lastDay)
+  return first !== startsOn ? `${formatDay(startsOn)}不能施工，師傅和業主看到的進場日會是 ${formatDay(first)}。` : ''
 }
 
 export function workingDaysHint(calendar: WorkCalendar | undefined, startsOn: string, endsOn: string): string {

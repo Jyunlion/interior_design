@@ -1,0 +1,249 @@
+.agenda-views {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 4;
+  margin-top: 0;
+}
+
+.agenda-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agenda-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.agenda-group__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.agenda-group__title .muted {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.agenda-group__head .button {
+  flex: none;
+}
+
+.agenda-group__more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agenda-group__names {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agenda-group__names--chosen {
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agenda-group__toggle {
+  flex: none;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.agenda-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+li + li > .agenda-pick {
+  border-top: 1px solid var(--rule);
+}
+
+.agenda-pick[aria-pressed='true'] {
+  background: var(--primary-soft);
+}
+
+.agenda-pick__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agenda-pick__title {
+  font-weight: 700;
+}
+
+.agenda-pick .muted,
+.agenda-line > .muted {
+  font-size: 0.875rem;
+}
+
+.agenda-pick__state {
+  flex: none;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.agenda-line {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  overflow-wrap: anywhere;
+}
+
+.agenda-line + .agenda-line {
+  border-top: 1px solid var(--rule);
+}
+
+.agenda-line__title {
+  font-weight: 700;
+}
+
+.agenda-line__states {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.agenda-line__state {
+  min-height: 48px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.agenda-line__state--chosen {
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.agenda-line__foot,
+.agenda-line__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agenda-line__actions {
+  padding-bottom: 8px;
+}
+
+.agenda-line__screen {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+}
+
+.agenda-line__more {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 0 0 16px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.agenda-add {
+  display: flex;
+  gap: 8px;
+}
+
+.agenda-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.agenda-fold > summary {
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.agenda-share {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agenda-share p {
+  margin: 0;
+}
+
+.agenda-share__choice {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.agenda-share__choice--added {
+  border: 2px solid var(--primary);
+}
+
+.agenda-share__preview {
+  margin: 0;
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+
+.agenda-fold > summary::after {
+  content: '▾';
+}
+
+.agenda-fold[open] > summary::after {
+  content: '▴';
+}

@@ -6,6 +6,9 @@ export function neighborState(neighbor: CrewNeighbor, today: string): NeighborSt
   if (neighbor.status === 'done') {
     return { text: '已完工', badge: 'confirmed' }
   }
+  if (neighbor.status === 'rework') {
+    return { text: '補做中，還沒完工', badge: 'warning' }
+  }
   if (neighbor.endsOn < today) {
     return { text: '未回報完工', badge: 'warning' }
   }

@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import { whenIdle } from '../lib/lazyPage.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
+import UnsavedEdits from './UnsavedEdits.tsx'
 
 type AuthState = 'checking' | 'in' | 'out'
 
@@ -37,7 +38,11 @@ function RequireLogin({ onSignedIn }: Props) {
   if (state === 'out') {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
-  return <Outlet />
+  return (
+    <UnsavedEdits page>
+      <Outlet />
+    </UnsavedEdits>
+  )
 }
 
 export default RequireLogin

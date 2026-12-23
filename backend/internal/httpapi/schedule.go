@@ -8,23 +8,27 @@ import (
 
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/schedule":                           a.listSchedule,
-		"GET /api/crews":                              a.listCrews,
-		"GET /api/cases/{id}/crew-last-pay":           a.crewLastPay,
-		"GET /api/cases/{id}/schedule":                a.listCaseSchedule,
-		"POST /api/cases/{id}/schedule":               a.createCrewAssignment,
-		"PUT /api/schedule/{id}":                      a.updateCrewAssignment,
-		"PUT /api/schedule/{id}/agreed-pay":           a.setCrewAgreedPay,
-		"DELETE /api/schedule/{id}":                   a.deleteCrewAssignment,
-		"PUT /api/schedule/{id}/labor-days/{date}":    a.setCrewLaborDay,
-		"DELETE /api/schedule/{id}/labor-days/{date}": a.deleteCrewLaborDay,
-		"POST /api/schedule/{id}/link":                a.crewAssignmentLink,
-		"POST /api/schedule/{id}/reschedule/accept":   a.resolveCrewReschedule(true),
-		"POST /api/schedule/{id}/reschedule/dismiss":  a.resolveCrewReschedule(false),
-		"POST /api/schedule/{id}/unfinished/resolve":  a.resolveCrewUnfinished,
-		"PUT /api/schedule/{id}/handoff-hidden":       a.setCrewHandoffHidden,
-		"PUT /api/schedule/{id}/done-confirmed":       a.setCrewDoneConfirmed,
-		"POST /api/schedule/{id}/rework":              a.requestCrewRework,
+		"GET /api/schedule":                               a.listSchedule,
+		"GET /api/crews":                                  a.listCrews,
+		"GET /api/cases/{id}/crew-last-pay":               a.crewLastPay,
+		"GET /api/cases/{id}/schedule":                    a.listCaseSchedule,
+		"POST /api/cases/{id}/schedule":                   a.createCrewAssignment,
+		"PUT /api/schedule/{id}":                          a.updateCrewAssignment,
+		"PUT /api/schedule/{id}/agreed-pay":               a.setCrewAgreedPay,
+		"DELETE /api/schedule/{id}":                       a.deleteCrewAssignment,
+		"GET /api/schedule/{id}/work-order-draft":         a.crewWorkOrderDraft,
+		"POST /api/schedule/{id}/work-orders":             a.saveCrewWorkOrder,
+		"POST /api/schedule/{id}/work-orders/skip":        a.skipCrewWorkOrderExtras,
+		"DELETE /api/schedule/{id}/work-orders/{orderId}": a.withdrawCrewWorkOrder,
+		"PUT /api/schedule/{id}/labor-days/{date}":        a.setCrewLaborDay,
+		"DELETE /api/schedule/{id}/labor-days/{date}":     a.deleteCrewLaborDay,
+		"POST /api/schedule/{id}/link":                    a.crewAssignmentLink,
+		"POST /api/schedule/{id}/reschedule/accept":       a.resolveCrewReschedule(true),
+		"POST /api/schedule/{id}/reschedule/dismiss":      a.resolveCrewReschedule(false),
+		"POST /api/schedule/{id}/unfinished/resolve":      a.resolveCrewUnfinished,
+		"PUT /api/schedule/{id}/handoff-hidden":           a.setCrewHandoffHidden,
+		"PUT /api/schedule/{id}/done-confirmed":           a.setCrewDoneConfirmed,
+		"POST /api/schedule/{id}/rework":                  a.requestCrewRework,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -47,19 +51,37 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
+	var assignments []store.CrewAssignment
+	var insurance map[int64]store.CrewAssignmentInsurance
+	var drawings []store.CrewDrawingStatus
+	err := a.store.TogetherWithMain(r.Context(),
+		readByID(&assignments, id, a.store.ListCaseSchedule),
+		readByID(&insurance, id, a.store.CrewInsuranceOfCase),
+		readByID(&drawings, id, a.store.CrewDrawingStatuses))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	insurance, err := a.crewInsuranceOf(r.Context(), assignments)
-	respond(w, http.StatusOK, withNextTrades(assignments, insurance), err)
+	respond(w, http.StatusOK, withDrawingUpdates(withNextTrades(assignments, insurance), drawings), err)
 }
 
 type caseCrewAssignment struct {
 	store.CrewAssignment
 	NextTrade *nextTradeNotice               `json:"nextTrade"`
 	Insurance *store.CrewAssignmentInsurance `json:"insurance,omitempty"`
+
+	DrawingUpdates []store.CrewDrawingStatus `json:"drawingUpdates,omitempty"`
+}
+
+func withDrawingUpdates(entries []caseCrewAssignment, drawings []store.CrewDrawingStatus) []caseCrewAssignment {
+	for i := range entries {
+		for _, drawing := range drawings {
+			if drawing.AssignmentID == entries[i].ID && drawing.State == store.DrawingWaiting {
+				entries[i].DrawingUpdates = append(entries[i].DrawingUpdates, drawing)
+			}
+		}
+	}
+	return entries
 }
 
 func withNextTrades(assignments []store.CrewAssignment, insurance map[int64]store.CrewAssignmentInsurance) []caseCrewAssignment {
@@ -169,12 +191,30 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	work, err := a.store.CrewWorkForTrade(r.Context(), assignment.CaseID, assignment.Trade)
-	respond(w, http.StatusOK, crewLinkResponse{Token: token, Work: work}, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	selections, err := a.store.CrewSelectionCount(r.Context(), assignment.CaseID, assignment.Trade)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	drawings, err := a.store.CrewDrawingTitles(r.Context(), assignment.CaseID, assignment.Trade)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, CoverHolds: assignment.CoverHolds, Selections: selections, Drawings: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(assignment.MarkExtraPay(work.Items))}}, err)
 }
 
 type crewLinkResponse struct {
-	Token string         `json:"token"`
-	Work  store.CrewWork `json:"work"`
+	Token      string                   `json:"token"`
+	Work       crewMessageWork          `json:"work"`
+	Selections store.CrewSelectionCount `json:"selections"`
+	Drawings   []string                 `json:"drawings"`
+	CoverHolds []store.CoverHold        `json:"coverHolds,omitempty"`
+}
+
+type crewMessageWork struct {
+	HasConfirmedQuote bool                    `json:"hasConfirmedQuote"`
+	Items             []store.CrewMessageItem `json:"items"`
 }
 
 func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {

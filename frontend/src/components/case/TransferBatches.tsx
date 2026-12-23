@@ -1,25 +1,34 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, PaymentMilestone, TransferBatchReceipt } from '../../api/types.ts'
+import type { SendTone } from '../../lib/activeSend.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { batchReceiptMessage, transferBatches, transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ShareActions from '../ShareActions.tsx'
 
-type Props = { caseData: Pick<Case, 'name' | 'clientName'>; milestones: PaymentMilestone[]; onChanged: () => void; onError: (message: string) => void }
+type Props = { caseData: Pick<Case, 'name' | 'clientName'>; milestones: PaymentMilestone[]; onChanged: () => void; onError: (message: string) => void; onRecorded: () => void; lineTone: SendTone }
 
-function TransferBatches({ caseData, milestones, onChanged, onError }: Props) {
+function TransferBatches({ caseData, milestones, onChanged, onError, onRecorded, lineTone }: Props) {
   const [receipts, setReceipts] = useState<TransferBatchReceipt[]>([])
   const batches = transferBatches(milestones)
   if (batches.length === 0 && receipts.length === 0) {
     return null
   }
+  function showReceipts(recorded: TransferBatchReceipt[]) {
+    setReceipts(recorded)
+    onRecorded()
+  }
+
   return (
     <section className="stack" aria-label="結算單匯款回報">
       {receipts.length > 0 && (
-        <div className="transfer-report stack" aria-label="合併收款確認">
+        <div className="transfer-report stack" role="group" aria-label="合併收款確認">
           <ShareActions
+            reveal
             message={batchReceiptMessage(caseData, receipts)}
+            lineTone={lineTone}
+            lineLabel={`傳到 LINE：${receipts.length} 期收款 ${formatMoney(receipts.reduce((sum, { amount }) => sum + amount, 0))}`}
             title={`已記 ${receipts.length} 期收款，傳一則收款確認給業主（含各期收據連結）`}
           />
           <button type="button" className="button button--quiet button--small" onClick={() => setReceipts([])}>
@@ -28,7 +37,7 @@ function TransferBatches({ caseData, milestones, onChanged, onError }: Props) {
         </div>
       )}
       {batches.map((batch) => (
-        <BatchCard key={batch.batchId} batch={batch} onRecorded={setReceipts} onChanged={onChanged} onError={onError} />
+        <BatchCard key={batch.batchId} batch={batch} onRecorded={showReceipts} onChanged={onChanged} onError={onError} />
       ))}
     </section>
   )
@@ -57,7 +66,7 @@ function BatchCard({ batch, onRecorded, onChanged, onError }: CardProps) {
   }
 
   return (
-    <div className="transfer-report stack" aria-label="結算單匯款">
+    <div className="transfer-report stack" role="group" aria-label="結算單匯款">
       <strong>{transferReportSummary({ ...report, amount: total }, '回報結算單匯款')}</strong>
       <span className="muted">
         匯款日 {formatDay(report.transferredOn)}

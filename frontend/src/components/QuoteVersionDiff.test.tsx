@@ -52,4 +52,10 @@ describe('QuoteVersionDiff', () => {
     expect(totalDeltaText(-500)).toBe('比上一版少 NT$ 500')
     expect(totalDeltaText(0)).toBe('總計和上一版相同')
   })
+
+  it('says where a line moved when only its room changed', () => {
+    const line = { trade: '油漆', name: '乳膠漆', unit: '坪', quantityMilli: 12000, unitPrice: 1200, amount: 14400 }
+    render(<QuoteVersionDiff diff={{ ...diff, added: [], removed: [], changed: [{ before: line, after: { ...line, space: '主臥' } }] }} />)
+    expect(screen.getByText('空間 全室／未分 → 主臥')).toBeInTheDocument()
+  })
 })

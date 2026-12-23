@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { homeTask, logIn, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
@@ -8,7 +8,7 @@ const receipt = {
   buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
 }
 
-test('crew sends a claim with a receipt photo, the designer records it as a paid expense and the crew sees it paid', async ({ page, browser }) => {
+test('crew sends a claim with a receipt photo, the designer records it as a paid expense and the crew sees it paid', { tag: '@iphone' }, async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 李宅水電 ${suffix}`
   const crewName = `阿德${suffix}`
@@ -56,10 +56,11 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   })
 
   await test.step('designer sees the pending claim and records it as a paid expense', async () => {
-    await page.goto('/')
-    const card = page.locator('.case-card').filter({ hasText: caseName })
-    await expect(card.getByText('師傅請款待核對 1 筆')).toBeVisible()
+    await openHome(page)
+    await expect(homeTask(page, caseName, '師傅請款待核對 1 筆')).toBeVisible()
+    await expect(page.getByText(`${crewName} 請款`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
+    await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })
     await expect(section.getByText('（1 筆待核對）')).toBeVisible()
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })

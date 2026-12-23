@@ -147,6 +147,14 @@ func normalizedTrades(trades []string) []string {
 	return result
 }
 
+func checkTradeLimits(trades []string) error {
+	tooLong := func(trade string) bool { return utf8.RuneCountInString(trade) > maxCrewTradeRunes }
+	if len(trades) > maxCrewContactTrades || slices.ContainsFunc(trades, tooLong) {
+		return fmt.Errorf("%w: too many crew trades", ErrInvalid)
+	}
+	return nil
+}
+
 func (input CrewContactInput) normalized() (CrewContactInput, error) {
 	input.Name = crewNameText(input.Name)
 	input.Phone = strings.TrimSpace(input.Phone)
@@ -165,13 +173,8 @@ func (input CrewContactInput) normalized() (CrewContactInput, error) {
 			return input, fmt.Errorf("%w: too many crew aliases", ErrInvalid)
 		}
 	}
-	if len(input.Trades) > maxCrewContactTrades {
-		return input, fmt.Errorf("%w: too many crew trades", ErrInvalid)
-	}
-	for _, trade := range input.Trades {
-		if utf8.RuneCountInString(trade) > maxCrewTradeRunes {
-			return input, fmt.Errorf("%w: too many crew trades", ErrInvalid)
-		}
+	if err := checkTradeLimits(input.Trades); err != nil {
+		return input, err
 	}
 	if utf8.RuneCountInString(input.Name) > maxCrewNameRunes || utf8.RuneCountInString(input.Phone) > maxCrewPhoneRunes ||
 		utf8.RuneCountInString(input.LineID) > maxCrewLineIDRunes || utf8.RuneCountInString(input.Note) > maxCrewContactNote {
@@ -390,49 +393,38 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		return CrewContactDetail{}, err
 	}
 	detail := CrewContactDetail{Contact: contact}
-	if detail.Assignments, err = s.crewContactAssignments(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.LastPays, err = s.crewContactLastPays(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.Payments, err = s.crewContactPayments(ctx, id); err != nil {
+	err = s.Together(ctx,
+		readOf(&detail.Claims, id, s.crewContactClaims),
+		readOf(&detail.Assignments, id, s.crewContactAssignments),
+		readOf(&detail.LastPays, id, s.crewContactLastPays),
+		readOf(&detail.Payments, id, s.crewContactPayments),
+		readOf(&detail.StatementToken, id, s.CrewStatementToken),
+		readOf(&detail.StatementOpens, id, s.crewStatementOpens),
+		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),
+		readOf(&detail.ScheduleToken, id, s.CrewScheduleToken),
+		readOf(&detail.ScheduleLastOpenedAt, id, s.CrewScheduleLastOpened),
+		func(ctx context.Context) (err error) {
+			detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames())
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			detail.PayeeSuggestions, err = s.crewPayeeSuggestions(ctx, contact.payeeNames())
+			return err
+		},
+	)
+	if err != nil {
 		return CrewContactDetail{}, err
 	}
 	for _, payment := range detail.Payments {
 		detail.PaidTotal += payment.Paid
 		detail.UnpaidTotal += payment.Unpaid
 	}
-	if detail.Claims, err = s.crewContactClaims(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames()); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.PayeeSuggestions, err = s.crewPayeeSuggestions(ctx, contact.payeeNames()); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.StatementToken, err = s.CrewStatementToken(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.StatementOpens, err = s.crewStatementOpens(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.LatestStatementReply, err = s.LatestCrewStatementReply(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.ScheduleToken, err = s.CrewScheduleToken(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
-	if detail.ScheduleLastOpenedAt, err = s.CrewScheduleLastOpened(ctx, id); err != nil {
-		return CrewContactDetail{}, err
-	}
 	return detail, nil
 }
 
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.id, a.case_id, c.name, a.trade, a.starts_on, a.ends_on, a.done_at
+		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
@@ -445,7 +437,7 @@ func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewCon
 	for rows.Next() {
 		var assignment CrewContactAssignment
 		var doneAt sql.NullString
-		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, &assignment.StartsOn, &assignment.EndsOn, &doneAt); err != nil {
+		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, scanEntryDay(&assignment.StartsOn), &assignment.EndsOn, &doneAt); err != nil {
 			return nil, fmt.Errorf("scan crew contact assignment: %w", err)
 		}
 		assignment.DoneAt = parseTime(doneAt)

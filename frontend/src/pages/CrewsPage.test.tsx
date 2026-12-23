@@ -12,8 +12,19 @@ function jsonResponse(body: unknown, status = 200) {
 const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', aliases: [], lastWorkedOn: '2026-12-11', caseCount: 2 }
 const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }
 
+function stubScroll(): Element[] {
+  const scrolled: Element[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+  return scrolled
+}
+
 describe('CrewsPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
 
   it('groups crews by trade with call and LINE actions, and imports from the schedule', async () => {
     const requests: string[] = []
@@ -165,7 +176,7 @@ describe('CrewContactPage', () => {
     const history = screen.getByRole('region', { name: '合作過的案件' })
     expect(within(history).getByText('排程中')).toBeInTheDocument()
     expect(within(history).getByText('已完工')).toBeInTheDocument()
-    expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
     const money = screen.getByRole('region', { name: '付給師傅的款項' })
     expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
     expect(within(money).getAllByText('NT$ 5,000').length).toBeGreaterThan(0)
@@ -258,7 +269,7 @@ describe('CrewContactPage', () => {
       payeeSuggestions: [],
       lastPays: [],
       recentPaid: [],
-      claims: [...pendingClaims, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
+      claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -273,7 +284,7 @@ describe('CrewContactPage', () => {
         const url = String(input)
         calls.push({ url, body: init?.body ? String(init.body) : undefined })
         if (url.endsWith('/crew-contacts/1/claims/record')) {
-          current = { ...detail, claims: detail.claims.map((item) => (item.status === 'pending' ? { ...item, status: 'paid' as const } : item)) }
+          current = { ...detail, claims: detail.claims.map((item) => (item.status === 'pending' && item.id !== 23 ? { ...item, status: 'paid' as const } : item)) }
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(current))
@@ -287,8 +298,10 @@ describe('CrewContactPage', () => {
       </MemoryRouter>,
     )
     const claims = await screen.findByRole('region', { name: '師傅請款' })
-    fireEvent.click(within(claims).getByRole('button', { name: '全部記成支出（2 筆・NT$ 15,000）' }))
-    const confirm = within(claims).getByRole('generic', { name: '全部記成支出' })
+    expect(within(claims).getByText('這筆超過 NT$ 1,000')).toBeInTheDocument()
+    fireEvent.click(within(claims).getByRole('button', { name: '一次記成支出（2 筆・NT$ 15,000）' }))
+    const confirm = within(claims).getByRole('group', { name: '一次記成支出' })
+    expect(within(confirm).getByText('另外 1 筆超過議定的工錢，請單筆核對。')).toBeInTheDocument()
     expect(within(confirm).getByText('NT$ 15,000')).toBeInTheDocument()
     fireEvent.click(within(confirm).getByLabelText('已付款（這幾筆都已經匯給師傅）'))
     fireEvent.change(within(confirm).getByLabelText(/付款日/), { target: { value: '2026-12-01' } })
@@ -299,10 +312,10 @@ describe('CrewContactPage', () => {
     expect(decodeURIComponent(within(done).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/1 匯出）：\n・林辦公室 冷氣 NT$ 12,000 室內機安裝\n・王宅 水電 NT$ 3,000 追加插座\n合計 NT$ 15,000，對帳單會顯示「已付」。對帳單：\n',
     )
-    await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(0))
-    expect(within(claims).getByText('3 筆')).toBeInTheDocument()
+    await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(1))
+    expect(within(claims).getByText('4 筆・1 筆待核對')).toBeInTheDocument()
     fireEvent.click(within(done).getByRole('button', { name: '完成' }))
-    expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
+    expect(within(claims).queryByRole('button', { name: /[部次]記成支出/ })).not.toBeInTheDocument()
   })
 
   it('sets one expected pay date for all claims recorded as unpaid', async () => {
@@ -348,7 +361,7 @@ describe('CrewContactPage', () => {
       )
       const claims = await screen.findByRole('region', { name: '師傅請款' })
       fireEvent.click(within(claims).getByRole('button', { name: /全部記成支出/ }))
-      const confirm = within(claims).getByRole('generic', { name: '全部記成支出' })
+      const confirm = within(claims).getByRole('group', { name: '全部記成支出' })
       const expected = within(confirm).getByLabelText(/預計付款日/)
       fireEvent.change(expected, { target: { value: '2026-12-14' } })
       fireEvent.click(within(confirm).getByRole('button', { name: '確定記成 2 筆支出' }))
@@ -436,9 +449,11 @@ describe('CrewContactPage', () => {
         </Routes>
       </MemoryRouter>,
     )
+    const scrolled = stubScroll()
     const card = await screen.findByRole('region', { name: '師傅對帳單' })
     fireEvent.click(within(card).getByRole('button', { name: '產生對帳連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    await vi.waitFor(() => expect(scrolled).toEqual([line.closest('.share-actions')]))
     expect(requests).toContain('POST /api/crew-contacts/1/statement-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您的對帳單')
@@ -496,9 +511,11 @@ describe('CrewContactPage', () => {
         </Routes>
       </MemoryRouter>,
     )
+    const scrolled = stubScroll()
     const card = await screen.findByRole('region', { name: '師傅我的行程' })
     fireEvent.click(within(card).getByRole('button', { name: '產生我的行程連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    await vi.waitFor(() => expect(scrolled).toEqual([line.closest('.share-actions')]))
     expect(requests).toContain('POST /api/crew-contacts/1/schedule-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您在我這邊所有案子接下來的進場行程')

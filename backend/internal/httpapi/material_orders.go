@@ -37,7 +37,7 @@ func (a *api) listMaterialOrders(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	schedule, err := a.store.ListCaseSchedule(r.Context(), id)
+	schedule, err := a.store.AssignmentsOfCases(r.Context(), []int64{id})
 	if err != nil {
 		writeStoreError(w, err)
 		return

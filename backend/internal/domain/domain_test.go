@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -75,6 +76,28 @@ func TestSplitByTemplateKeepsTotal(t *testing.T) {
 	}
 }
 
+func TestSplitBySharesKeepsTotalWithoutNegativeAmounts(t *testing.T) {
+	cases := []struct {
+		total  int64
+		shares []int64
+		want   []int64
+	}{
+		{651000, []int64{30000, 40000, 30000}, []int64{195300, 260400, 195300}},
+		{100000, []int64{33333, 33333, 33334}, []int64{33333, 33333, 33334}},
+		{3, []int64{20000, 20000, 20000, 20000, 15000, 5000}, []int64{1, 1, 1, 0, 0, 0}},
+		{0, []int64{50000, 50000}, []int64{0, 0}},
+	}
+	for _, tc := range cases {
+		got := SplitByShares(tc.total, tc.shares)
+		if !slices.Equal(got, tc.want) || !IsPercentSplit(got, tc.shares) {
+			t.Fatalf("split of %d = %v, want %v", tc.total, got, tc.want)
+		}
+	}
+	if IsPercentSplit([]int64{30, 40, 30}, []int64{0, 0, 0}) || IsPercentSplit([]int64{31, 40, 29}, []int64{30000, 40000, 30000}) || IsPercentSplit([]int64{50, 50}, []int64{50000, 40000}) {
+		t.Fatal("typed amounts must not count as a percentage split")
+	}
+}
+
 func TestStatusOfPayment(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 	recent := now.Add(-48 * time.Hour)
@@ -93,7 +116,7 @@ func TestStatusOfPayment(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfPayment(tc.requested, tc.paid, now); got != tc.want {
+			if got := StatusOfPayment(tc.requested, tc.paid, "", now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
 		})
@@ -126,7 +149,7 @@ func TestStatusOfMilestoneWithPartialPayment(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfMilestone(tc.requested, tc.paid, tc.paidAmount, now); got != tc.want {
+			if got := StatusOfMilestone(tc.requested, tc.paid, tc.paidAmount, "", now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
 		})
@@ -145,7 +168,7 @@ func TestPaymentDaysOverdueCountsTaipeiDaysPastDueDate(t *testing.T) {
 		{time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC), 0},
 	}
 	for _, tc := range cases {
-		if got := PaymentDaysOverdue(requested, tc.now); got != tc.want {
+		if got := PaymentDaysOverdue(PaymentDueOn(requested), tc.now); got != tc.want {
 			t.Fatalf("days overdue at %s = %d, want %d", tc.now, got, tc.want)
 		}
 	}
@@ -163,10 +186,10 @@ func TestPaymentOverdueStartsTheTaipeiDayAfterTheDueDate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfPayment(&requested, nil, tc.now); got != tc.want {
+			if got := StatusOfPayment(&requested, nil, "", tc.now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
-			if got := PaymentIsOverdue(requested, tc.now); got != (tc.want == PaymentOverdue) {
+			if got := PaymentIsOverdue(PaymentDueOn(requested), tc.now); got != (tc.want == PaymentOverdue) {
 				t.Fatalf("PaymentIsOverdue = %v", got)
 			}
 		})
@@ -180,8 +203,8 @@ func TestPaymentOverdueRequestedBeforeMatchesPaymentIsOverdue(t *testing.T) {
 		t.Fatalf("cutoff %s", got)
 	}
 	for _, requested := range []time.Time{cutoff.Add(-time.Second), cutoff, cutoff.Add(time.Second)} {
-		if PaymentIsOverdue(requested, now) != requested.Before(cutoff) {
-			t.Fatalf("requested %s: overdue %v, before cutoff %v", requested, PaymentIsOverdue(requested, now), requested.Before(cutoff))
+		if PaymentIsOverdue(PaymentDueOn(requested), now) != requested.Before(cutoff) {
+			t.Fatalf("requested %s: overdue %v, before cutoff %v", requested, PaymentIsOverdue(PaymentDueOn(requested), now), requested.Before(cutoff))
 		}
 	}
 }

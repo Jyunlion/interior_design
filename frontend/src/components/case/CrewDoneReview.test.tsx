@@ -1,8 +1,9 @@
-import { fireEvent, render as renderInDom, screen } from '@testing-library/react'
+import { fireEvent, render as renderInDom, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../../api/types.ts'
+import { heldServer } from '../../test/heldServer.ts'
 import CrewDoneReview from './CrewDoneReview.tsx'
 
 const assignment = {
@@ -55,6 +56,33 @@ describe('CrewDoneReview', () => {
     expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
     expect(bodyOf(fetchMock, '/api/schedule/4/done-confirmed')).toEqual({ method: 'PUT', body: { confirmed: true } })
     expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('阿明師傅您好，「林宅」水電我看過了，確認完工'))
+  })
+
+  const added = { id: 2, space: '廚房', kind: '雙插', quantity: 1, heightCm: 110, purpose: '中島', note: '' }
+  const doneChange = { outlets: { before: [], after: [added] }, outletsWaiting: 'confirm' as const }
+
+  it('warns about changes made after the crew finished and prepares the rework request', async () => {
+    const fetchMock = stubFetch()
+    render(<CrewDoneReview assignment={{ ...assignment, doneChange }} run={runNow} />)
+    const warning = screen.getByRole('group', { name: '師傅還沒看到的修改' })
+    expect(warning).toHaveTextContent('師傅回報時還沒看到這次修改：開關插座')
+    expect(warning).toHaveTextContent('業主還沒確認開關插座表')
+    expect(screen.getByRole('button', { name: '不用補做，確認完工' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '確認完工' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '請師傅補做' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出補做要求' }))
+    expect(await screen.findByText('已請師傅補做，傳給師傅')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, '/api/schedule/4/rework')?.body.note).toBe('您回報完工時還沒看到這些修改，麻煩回來補做：\n・開關插座：新增「廚房：雙插（中島） ×1」')
+  })
+
+  it('lets a confirmed job be reopened for rework, or the change be accepted', async () => {
+    const fetchMock = stubFetch()
+    const confirmed = { ...assignment, doneChange, doneConfirmedAt: '2026-12-21T02:00:00Z' }
+    const { rerender } = render(<CrewDoneReview assignment={confirmed} run={runNow} />)
+    fireEvent.click(screen.getByRole('button', { name: '取消確認，請師傅補做' }))
+    await waitFor(() => expect(bodyOf(fetchMock, '/done-confirmed')?.body).toEqual({ confirmed: false }))
+    rerender(<MemoryRouter><CrewDoneReview assignment={{ ...confirmed, doneConfirmedAt: null }} run={runNow} /></MemoryRouter>)
+    expect(await screen.findByRole('textbox', { name: '要補做的地方' })).toHaveValue('您回報完工時還沒看到這些修改，麻煩回來補做：\n・開關插座：新增「廚房：雙插（中島） ×1」')
   })
 
   it('requires a note before asking for rework and sends it', async () => {
@@ -118,11 +146,71 @@ describe('CrewDoneReview', () => {
     expect(bodyOf(fetchMock, '/api/schedule/4/done-confirmed')).toEqual({ method: 'PUT', body: { confirmed: true } })
   })
 
+  describe('while photos are missing', () => {
+    const photoItems = [
+      { id: 11, name: '給水管走向', waived: false, photoIds: [3] },
+      { id: 12, name: '試壓表', waived: false, photoIds: [] },
+      { id: 13, name: '弱電箱', waived: false, photoIds: [] },
+    ]
+    const unphotographed = { ...assignment, photoItems }
+
+    function askToConfirm(crew: CrewAssignment = unphotographed) {
+      const fetchMock = stubFetch()
+      render(<CrewDoneReview assignment={crew} run={runNow} />)
+      fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+      return fetchMock
+    }
+
+    it('names them before confirming, and confirms anyway when asked to', async () => {
+      const fetchMock = askToConfirm()
+      const ask = screen.getByRole('alertdialog', { name: '照片還沒拍齊' })
+      expect(ask).toHaveTextContent('水電還有 2 項沒拍照：試壓表、弱電箱')
+      expect(screen.getByRole('link', { name: '我自己補拍' })).toHaveAttribute('href', '/cases/2?tab=schedule#photo-list-4')
+      expect(fetchMock).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '仍要確認完工' }))
+      expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
+
+    it('writes the LINE text that asks the crew for the photos without confirming', async () => {
+      const fetchMock = askToConfirm()
+      fireEvent.click(screen.getByRole('button', { name: '請師傅補拍' }))
+      const line = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+      expect(line).toContain('阿明師傅您好，「林宅」水電還有 2 項沒拍照：試壓表、弱電箱。')
+      expect(line).toContain('/s/crewtoken')
+      expect(bodyOf(fetchMock, '/done-confirmed')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+      expect(screen.getByRole('button', { name: '確認完工' })).toBeInTheDocument()
+    })
+
+    it('waives only the missing items and goes on to the open punch items', async () => {
+      const fetchMock = askToConfirm({ ...unphotographed, openPunchItems: 1 })
+      fireEvent.click(screen.getByRole('button', { name: '不用拍了' }))
+      expect(await screen.findByRole('alertdialog', { name: '還有缺失未改善' })).toBeInTheDocument()
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/photo-items/12/waived', '/api/photo-items/13/waived'])
+      expect(bodyOf(fetchMock, '/12/waived')).toEqual({ method: 'PUT', body: { waived: true } })
+    })
+  })
+
   it('undoes a confirmation', async () => {
     const fetchMock = stubFetch()
     render(<CrewDoneReview assignment={{ ...assignment, doneConfirmedAt: '2026-12-21T03:00:00Z' }} run={runNow} />)
     expect(screen.getByText(/^✓ 已確認完工・/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '取消確認' }))
     await vi.waitFor(() => expect(bodyOf(fetchMock, '/api/schedule/4/done-confirmed')).toEqual({ method: 'PUT', body: { confirmed: false } }))
+  })
+
+  it('says the message was not prepared when the crew link fails, and tries again', async () => {
+    const server = heldServer({ 'GET /schedule/4/link': { body: { token: 'crewtoken' } }, 'POST /schedule/4/link': { body: { token: 'crewtoken' } }, 'PUT /schedule/4/done-confirmed': { body: {} } })
+    const recoverGet = server.fail('GET /schedule/4/link')
+    const recoverPost = server.fail('POST /schedule/4/link')
+    render(<CrewDoneReview assignment={assignment} run={runNow} />)
+    fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+    expect(await screen.findByText('「已確認完工，告訴師傅」的訊息沒準備好，還沒傳給師傅。')).toBeInTheDocument()
+    recoverGet()
+    recoverPost()
+    fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
+    expect(await screen.findByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()
+    expect(server.sent('PUT', '/schedule/4/done-confirmed')).toHaveLength(1)
   })
 })

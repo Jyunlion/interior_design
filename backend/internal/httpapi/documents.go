@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -15,7 +16,10 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 		"POST /api/cases/{id}/documents": a.uploadDocument,
 		"GET /api/documents/{id}/file":   a.getDocumentFile,
 		"DELETE /api/documents/{id}":     a.deleteDocument,
+		"PUT /api/documents/{id}/trades": a.setDocumentTrades,
 		"POST /api/documents/{id}/link":  a.documentLink,
+
+		"GET /api/cases/{id}/drawing-views": a.listDrawingViews,
 
 		"POST /api/documents/{id}/approval":          a.requestDocumentApproval,
 		"POST /api/documents/{id}/approval/reminded": a.recordDocumentApprovalReminder,
@@ -23,6 +27,7 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+	mux.HandleFunc("POST /api/share/{token}/drawing-views", a.limitShareWrite(a.confirmDrawingView))
 	mux.HandleFunc("GET /api/share/{token}/document", a.getShareDocumentFile)
 	mux.HandleFunc("GET /api/share/{token}/documents/{id}", a.getShareProgressDocument)
 }
@@ -56,6 +61,10 @@ func (a *api) uploadDocument(w http.ResponseWriter, r *http.Request) {
 		GroupID:       groupID,
 		ClientVisible: r.FormValue("clientVisible") != "false",
 		ContentType:   header.Header.Get("Content-Type"),
+		Trades:        r.MultipartForm.Value["trades"],
+
+		RevisionTrades: r.MultipartForm.Value["revisionTrades"],
+		AffectsCrews:   r.FormValue("affectsCrews") != "false",
 	}
 	document, err := a.store.SaveDocument(r.Context(), id, input, file)
 	respond(w, http.StatusCreated, document, err)
@@ -84,6 +93,19 @@ func (a *api) deleteDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) setDocumentTrades(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.DocumentTradesInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	document, err := a.store.SetDocumentTrades(r.Context(), id, input)
+	respond(w, http.StatusOK, document, err)
 }
 
 func (a *api) documentLink(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +145,7 @@ func (a *api) getShareProgressDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	document, err := a.store.GetDocument(r.Context(), id)
-	if err != nil || document.CaseID != link.CaseID || !document.Latest || !documentVisible(link.Kind, document) {
+	if err != nil || document.CaseID != link.CaseID || !documentVisible(link.Kind, document) || (!document.Latest && !a.comparableDrawing(r.Context(), link, document)) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
 		return
 	}
@@ -144,6 +166,17 @@ func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
 }
 
 func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	if r.URL.Query().Get("size") == "thumb" {
+		reader, size, err := a.store.OpenDocumentThumb(r.Context(), document)
+		if err == nil {
+			writePhoto(w, reader, size, store.ThumbContentType, fmt.Sprintf("%s-v%d.jpg", document.Title, document.Version))
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenDocument(r.Context(), document)
 	if err != nil {
 		writeStoreError(w, err)
@@ -198,5 +231,9 @@ func (a *api) buildDrawingApproval(ctx context.Context, link store.ShareLink) (*
 	if err != nil {
 		return nil, err
 	}
-	return &shareDrawingApproval{Document: document.ForClient(), LatestVersion: latest.Version, Superseded: !document.Latest}, nil
+	shown := document.ForClient()
+	if shown.PreviousApproval, err = a.store.PreviousDocumentApproval(ctx, document); err != nil {
+		return nil, err
+	}
+	return &shareDrawingApproval{Document: shown, LatestVersion: latest.Version, Superseded: !document.Latest}, nil
 }

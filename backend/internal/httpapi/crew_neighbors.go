@@ -13,6 +13,7 @@ type crewNeighborStatus string
 
 const (
 	crewNeighborDone      crewNeighborStatus = "done"
+	crewNeighborRework    crewNeighborStatus = "rework"
 	crewNeighborConfirmed crewNeighborStatus = "confirmed"
 	crewNeighborPending   crewNeighborStatus = "pending"
 )
@@ -23,6 +24,8 @@ type shareCrewNeighbor struct {
 	EndsOn   string             `json:"endsOn"`
 	Status   crewNeighborStatus `json:"status"`
 	Previous bool               `json:"previous"`
+
+	SundayWork bool `json:"sundayWork,omitempty"`
 }
 
 func crewNeighbors(self store.CrewAssignment, schedule []store.CrewAssignment) []shareCrewNeighbor {
@@ -40,7 +43,7 @@ func crewNeighbors(self store.CrewAssignment, schedule []store.CrewAssignment) [
 	for i, other := range nearby {
 		neighbors[i] = shareCrewNeighbor{
 			Trade: other.Trade, StartsOn: other.StartsOn, EndsOn: other.EndsOn,
-			Status: neighborStatus(other), Previous: i == previous,
+			Status: neighborStatus(other), Previous: i == previous, SundayWork: other.SundayWork,
 		}
 	}
 	return neighbors
@@ -76,10 +79,15 @@ type nextTradeNotice struct {
 	StartsOn     string `json:"startsOn"`
 	DoneTrade    string `json:"doneTrade"`
 	DoneOn       string `json:"doneOn"`
+
+	DoneAssignmentID int64                    `json:"doneAssignmentId"`
+	DoneCrewName     string                   `json:"doneCrewName"`
+	PhotosMissing    []store.MissingPhotoItem `json:"photosMissing,omitempty"`
+	CoverHolds       []store.CoverHold        `json:"coverHolds,omitempty"`
 }
 
 func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *nextTradeNotice {
-	if done.DoneAt == nil {
+	if done.DoneAt == nil || done.ReworkOpen() {
 		return nil
 	}
 	var next *store.CrewAssignment
@@ -98,11 +106,14 @@ func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *next
 	return &nextTradeNotice{
 		AssignmentID: next.ID, Trade: next.Trade, CrewName: next.CrewName, StartsOn: next.StartsOn,
 		DoneTrade: done.Trade, DoneOn: done.DoneAt.In(taipei).Format(time.DateOnly),
+		DoneAssignmentID: done.ID, DoneCrewName: done.CrewName, PhotosMissing: done.MissingPhotoItems(), CoverHolds: next.CoverHolds,
 	}
 }
 
 func neighborStatus(assignment store.CrewAssignment) crewNeighborStatus {
 	switch {
+	case assignment.ReworkOpen():
+		return crewNeighborRework
 	case assignment.DoneAt != nil:
 		return crewNeighborDone
 	case assignment.ConfirmedAt != nil:

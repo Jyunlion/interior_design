@@ -10,7 +10,7 @@
 ## 範圍
 - 包含：
   - 出工回報即確認進場：師傅送出出工回報、排程還沒確認進場時，後端在同一個交易裡用同一個名字記下確認進場。
-  - 署名只出現一次：師傅連結最上方（進場資訊下）一列「署名：阿財　不是我，改名」，所有師傅表單（工錢我同意、出工回報、確認進場、完工、改期、叫料、請款、補完回報、缺失改善）都用這個名字，表單裡不再有姓名欄或署名列。
+  - 署名只出現一次：師傅連結一列「署名：阿財　不是我，改名」，所有師傅表單（工錢我同意、出工回報、確認進場、完工、改期、叫料、請款、補完回報、缺失改善）都用這個名字，表單裡不再有姓名欄或署名列。
   - 請款收合標題：有可請金額時顯示「還可請 NT$ X」，與 #244 的退回、待核對、已記帳、已付款狀態並列。
 - 不包含：設計師端提示「由出工回報確認」的來源標記；跨連結共用姓名。
 
@@ -27,11 +27,11 @@
 
 ## 技術設計
 - 後端：`store/crew_labor.go` `ReportCrewLaborDay` 改用 `inTx`，新增 `confirmEntryByLabor`。API、schema 不變。
-- 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`、`crewSignerInputId`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
+- 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
 
 ## 風險
 - 師傅在進場日前預先回報出工不可能（後端已擋早於進場日），因此不會提早誤確認。
 
 ## 後續：進場確認上移（自主開發 #355）
 
-- 單一工地師傅連結的「可以進場，確認」移到進場資訊卡（與署名列）正下方，不再排在「工錢我同意」與缺失清單之後；已確認後同位置顯示確認紀錄，若「工錢我同意」還沒按，加一則「還差一步：請按下面的「工錢我同意」」提示並連到該區（`#crew-pay-ack`）。`crewPayAckPending` 放在 `lib/crewPay.ts`。
+- 「可以進場，確認」不再排在「工錢我同意」與缺失清單之後；工錢還沒同意時，「工錢我同意」緊接在主要按鈕後面。署名列在主要按鈕下方，不知道名字時才在按鈕上方。目前順序見 [crew-link-priority](2026-12-22-crew-link-priority.md)。

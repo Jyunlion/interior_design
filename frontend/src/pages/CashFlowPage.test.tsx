@@ -14,7 +14,11 @@ const flow: CashFlow = {
   estimatedOut: 500000,
   unscheduledCount: 2,
   unscheduledAmount: 600000,
-  uncostedCrews: 1,
+  undatedOut: [
+    { caseId: 1, caseName: '林宅', trade: '木作', amount: 35000, reason: 'visits_over' },
+    { caseId: 1, caseName: '林宅', trade: '清潔', amount: 8000, reason: 'not_scheduled' },
+  ],
+  missingCosts: [{ caseId: 2, caseName: '陳宅', trade: '油漆', materialsOnly: false }],
   weeks: [
     {
       start: '2026-12-07',
@@ -79,7 +83,10 @@ describe('CashFlowPage', () => {
     expect(within(firstWeek).getByText('逾期（原應 12/7 收）')).toBeInTheDocument()
     expect(within(firstWeek).getByRole('link', { name: /阿明・水電/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     expect(screen.getByText(/另有 2 筆還沒請款的款項/)).toBeInTheDocument()
-    expect(screen.getByText(/1 筆工班排程的工種/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('還有支出沒算進來，見下面。')
+    expect(screen.getByRole('link', { name: /林宅.*還沒排進場：清潔 NT\$\s8,000.*進場日過了，報價成本還有剩：木作 NT\$\s35,000/ })).toHaveAttribute('href', '/cases/1?tab=schedule')
+    expect(screen.getByRole('heading', { name: '不知道成本的工種 1 個' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /陳宅.*沒填成本或工錢：油漆/ })).toHaveAttribute('href', '/cases/2?tab=expenses')
 
     fireEvent.click(screen.getByRole('button', { name: '只看確定' }))
     expect(screen.queryByText(/這週會缺錢/)).not.toBeInTheDocument()
@@ -97,8 +104,12 @@ describe('CashFlowPage', () => {
     fireEvent.change(balance, { target: { value: '100000' } })
     expect(screen.getByText('12/14–12/20 這週會缺錢')).toBeInTheDocument()
     expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
-    fireEvent.change(balance, { target: { value: '十萬' } })
-    expect(screen.getByText('請填整數金額')).toBeInTheDocument()
+    fireEvent.change(balance, { target: { value: '10k' } })
+    expect(screen.getByText('請填整數金額，例如 300,000 或 30 萬')).toBeInTheDocument()
+    expect(screen.getByText('12/14–12/20 這週會缺錢')).toBeInTheDocument()
     expect(localStorage.getItem('cashFlowOpeningBalance')).toBe('100000')
+    fireEvent.change(balance, { target: { value: '20萬' } })
+    expect(screen.getByText(/＝ NT\$\s200,000/)).toBeInTheDocument()
+    expect(screen.getByText(/每週結餘都在 0 以上/)).toBeInTheDocument()
   })
 })

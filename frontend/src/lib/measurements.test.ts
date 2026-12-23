@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankMeasurement,
+  measurementDrafts,
   measurementMetrics,
   metricsText,
+  newOpening,
   nextSpaceName,
+  openingsProblem,
   parseMeasurements,
   pickedUnit,
   quantityOptions,
+  sumFormula,
+  sumMeasurements,
   totalPingTenths,
+  withoutHeightText,
 } from './measurements.ts'
 
 const living = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }
 
 describe('measurementMetrics', () => {
   it('computes ping, m², perimeter in 台尺 and wall area to one decimal', () => {
-    expect(measurementMetrics(living)).toEqual({ pingTenths: 64, areaTenths: 213, perimeterTenths: 614, wallTenths: 521, wallPingTenths: 158 })
+    expect(measurementMetrics(living)).toEqual({ pingTenths: 64, areaTenths: 213, perimeterTenths: 614, wallTenths: 521, wallPingTenths: 158, openingTenths: 0, openingsExceedWall: false })
     expect(metricsText(measurementMetrics(living))).toBe('6.4 坪・21.3 m²・周長 61.4 尺・牆面 52.1 m²')
   })
 
@@ -60,19 +66,78 @@ describe('nextSpaceName', () => {
 
 describe('quantityOptions', () => {
   it('matches the item unit and rounds quantities to one decimal', () => {
-    expect(quantityOptions(living, '坪')).toEqual([
+    expect(quantityOptions([living], '坪')).toEqual([
       { kind: 'ping', label: '地坪', unit: '坪', quantityMilli: 6400 },
       { kind: 'wallPing', label: '牆面', unit: '坪', quantityMilli: 15800 },
     ])
-    expect(quantityOptions({ ...living, heightCm: 0 }, '坪').map((o) => o.kind)).toEqual(['ping'])
-    expect(quantityOptions(living, '尺').map((o) => o.kind)).toEqual(['perimeter'])
-    expect(quantityOptions(living, 'm²').map((o) => o.kind)).toEqual(['area', 'wall'])
-    expect(quantityOptions({ ...living, heightCm: 0 }, '式').map((o) => o.kind)).toEqual(['ping', 'perimeter', 'area'])
+    expect(quantityOptions([{ ...living, heightCm: 0 }], '坪').map((o) => o.kind)).toEqual(['ping'])
+    expect(quantityOptions([living], '尺').map((o) => o.kind)).toEqual(['perimeter'])
+    expect(quantityOptions([living], 'm²').map((o) => o.kind)).toEqual(['area', 'wall'])
+    expect(quantityOptions([{ ...living, heightCm: 0 }], '式').map((o) => o.kind)).toEqual(['ping', 'perimeter', 'area'])
   })
 
   it('switches an unrelated unit to the picked one but keeps a matching spelling', () => {
-    const [ping] = quantityOptions(living, '式')
+    const [ping] = quantityOptions([living], '式')
     expect(pickedUnit('式', ping)).toBe('坪')
-    expect(pickedUnit('m2', quantityOptions(living, 'm2')[0])).toBe('m2')
+    expect(pickedUnit('m2', quantityOptions([living], 'm2')[0])).toBe('m2')
+  })
+})
+
+describe('openings', () => {
+  const door = { kind: 'door', widthCm: 90, heightCm: 210, count: 1 } as const
+  const windows = { kind: 'window', widthCm: 180, heightCm: 120, count: 2 } as const
+
+  it('subtracts doors and windows from the wall only', () => {
+    const metrics = measurementMetrics({ ...living, openings: [door, windows] })
+    expect(metrics).toEqual({ pingTenths: 64, areaTenths: 213, perimeterTenths: 614, wallTenths: 459, wallPingTenths: 139, openingTenths: 62, openingsExceedWall: false })
+    expect(metricsText(metrics)).toBe('6.4 坪・21.3 m²・周長 61.4 尺・牆面 45.9 m²（已扣門窗 6.2）')
+  })
+
+  it('never goes below zero and says so', () => {
+    const covered = { ...living, openings: [{ ...windows, count: 99 }] }
+    expect(measurementMetrics(covered).wallTenths).toBe(0)
+    expect(openingsProblem(covered)).toBe('門窗加起來比牆面大，請檢查尺寸')
+    expect(sumMeasurements([covered, living], 'wall').tenths).toBe(521)
+    expect(openingsProblem({ ...living, heightCm: 0, openings: [door] })).toBe('填了天花高才會算牆面、扣門窗')
+    expect(openingsProblem(living)).toBe('')
+  })
+
+  it('round-trips through the form and drops untouched rows', () => {
+    const [draft] = measurementDrafts([{ ...living, openings: [door, windows] }])
+    const withBlank = { ...draft, openings: [...draft.openings, newOpening([], 'window')] }
+    expect(parseMeasurements([withBlank])).toEqual({ items: [{ ...living, openings: [door, windows] }] })
+    expect(parseMeasurements(measurementDrafts([living]))).toEqual({ items: [living] })
+  })
+
+  it('points at a half-filled opening', () => {
+    const draft = { ...blankMeasurement('客廳'), length: '520', width: '410', openings: [{ ...newOpening([], 'window'), width: '180' }] }
+    expect(parseMeasurements([draft])).toEqual({ error: '「客廳」的窗高請填 1 到 1000 的整數公分', key: draft.openings[0].key, field: 'height' })
+    const none = { ...draft, openings: [{ ...draft.openings[0], height: '120', count: '0' }] }
+    expect(parseMeasurements([none])).toMatchObject({ error: '「客廳」的窗數量請填 1 到 99 的整數', field: 'count' })
+  })
+
+  it('starts a door at the usual size and repeats the last size of the same kind', () => {
+    expect(newOpening([], 'door')).toMatchObject({ width: '90', height: '210', count: '1' })
+    expect(newOpening([], 'window')).toMatchObject({ width: '', height: '' })
+    const drafts = measurementDrafts([{ ...living, openings: [windows, door] }])
+    expect(newOpening(drafts, 'window')).toMatchObject({ kind: 'window', width: '180', height: '120', count: '1' })
+  })
+})
+
+describe('sumMeasurements', () => {
+  const small = { name: '儲藏室', lengthCm: 220, widthCm: 170, heightCm: 0, note: '' }
+
+  it('adds raw sizes before rounding and explains the difference', () => {
+    const sum = sumMeasurements([small, { ...small, name: '更衣室' }, { ...small, name: '玄關' }], 'ping')
+    expect(sum.parts.map((part) => part.tenths)).toEqual([11, 11, 11])
+    expect(sum.tenths).toBe(34)
+    expect(sumFormula(sum, '坪')).toBe('儲藏室：1.1＋更衣室：1.1＋玄關：1.1＝3.4 坪（先加總再取到小數一位）')
+    expect(sumFormula(sumMeasurements([living], 'ping'), '坪')).toBe('客廳：6.4 坪')
+  })
+
+  it('names rooms it cannot use for a wall', () => {
+    const sum = sumMeasurements([living, small], 'wall')
+    expect(sum).toEqual({ tenths: 521, parts: [{ name: '客廳', tenths: 521 }], withoutHeight: ['儲藏室'] })
+    expect(withoutHeightText(sum)).toBe('儲藏室沒填天花高，沒算進去')
   })
 })

@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import type { CrewIssue } from '../api/types.ts'
+import { crewIssueMessage } from '../lib/crewIssues.ts'
+import ErrorText from './ErrorText.tsx'
+import ShareActions from './ShareActions.tsx'
+
+type Props = { caseId: number; orderId: number; onSettled: () => void }
+
+function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
+  const [issue, setIssue] = useState<CrewIssue | null>(null)
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .listCrewIssues(caseId)
+      .then((listed) => setIssue(listed.find((candidate) => candidate.changeOrderId === orderId && candidate.resultUntold) ?? null))
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId, orderId])
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await action()
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!issue) {
+    return <ErrorText message={error} />
+  }
+
+  const crew = issue.crewName || issue.reporter
+  const settle = (action: () => Promise<unknown>) =>
+    run(async () => {
+      await action()
+      onSettled()
+    })
+
+  return (
+    <section className="notice notice--warning stack" aria-label="告訴師傅業主的決定">
+      <strong>業主決定好了，還沒告訴{crew || '師傅'}</strong>
+      {token ? (
+        <ShareActions
+          reveal
+          token={token}
+          message={crewIssueMessage(issue)}
+          title="傳 LINE 告訴師傅"
+          previewLabel="預覽師傅畫面"
+          onShared={() => void settle(() => api.recordCrewIssueLineSent(issue.id))}
+        />
+      ) : (
+        <div className="button-row">
+          <button type="button" className="button button--line button--small" disabled={busy} onClick={() => void run(async () => setToken((await api.crewAssignmentLink(issue.crewAssignmentId)).token))}>
+            LINE 告訴師傅
+          </button>
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle(() => api.dismissCrewIssueResult(issue.id))}>
+            不用通知
+          </button>
+        </div>
+      )}
+      <ErrorText message={error} />
+    </section>
+  )
+}
+
+export default CrewResultNotice

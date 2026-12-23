@@ -1,6 +1,6 @@
 import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, formatShortDate } from './format.ts'
 import { quoteDiffSummary } from './quoteDiff.ts'
 import { formatDay } from './schedule.ts'
 
@@ -27,14 +27,18 @@ export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[],
 
 export function quoteMessage(
   caseData: MessageCase,
-  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax'>>,
+  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax' | 'resentAt' | 'designCredit'>>,
+  note = '',
 ): string {
   const taxNote = quote.tax ? `（含 5% 營業稅 ${formatMoney(quote.tax)}）` : ''
+  const creditNote = quote.designCredit ? `，已折抵設計費 ${formatMoney(quote.designCredit)}` : ''
   const validity = quote.validUntil ? `，報價有效至 ${formatDay(quote.validUntil)}` : ''
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}${taxNote}${validity}`
+  const updated = quote.resentAt ? `（${formatShortDate(quote.resentAt)} 更新，請以這份為準）` : ''
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價${updated}共 ${formatMoney(quote.total)}${taxNote}${creditNote}${validity}`
   const ask = '請點連結看明細，確認無誤後按「我確認」：'
   const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) : ''
-  return changes ? `${head}。\n${changes}。\n${ask}` : `${head}，${ask}`
+  const details = [changes && `${changes}。`, note.trim()].filter(Boolean)
+  return details.length > 0 ? [`${head}。`, ...details, ask].join('\n') : `${head}，${ask}`
 }
 
 export function changeOrderMessage(
@@ -52,8 +56,9 @@ export function acceptanceMessage(caseData: MessageCase): string {
   return `${clientGreeting(caseData)}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`
 }
 
-export function progressMessage(caseData: MessageCase): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」施工進度與付款紀錄都在這裡：`
+export function progressMessage(caseData: MessageCase, beforeSiteWork = false): string {
+  const contents = beforeSiteWork ? '目前進度和要您確認的項目' : '施工進度與付款紀錄'
+  return `${clientGreeting(caseData)}，「${caseData.name}」${contents}都在這裡：`
 }
 
 export function selectionsMessage(caseData: MessageCase): string {

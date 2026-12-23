@@ -1,4 +1,6 @@
 import { expect, test } from './fixtures.ts'
+import { designerPassword } from './designer.ts'
+import { seedSentQuote, uniqueSuffix } from './journey.ts'
 
 const preloadPattern = /<link rel="modulepreload" crossorigin href="\/assets\/SharePage-[^"]+\.js">/
 
@@ -18,4 +20,40 @@ test('share links preload the share page chunk with the entry, designer pages do
 
   const missing = await request.get('/assets/SharePage-removed.js')
   expect(missing.status()).toBe(404)
+})
+
+test('an unknown share link has a neutral LINE preview with a reachable image', async ({ request }) => {
+  const html = await (await request.get('/s/not-a-real-token')).text()
+  expect(html.match(/<title>/g)).toHaveLength(1)
+  expect(html).toContain('<meta property="og:title" content="室內設計文件">')
+  expect(html).toContain('<meta name="robots" content="noindex">')
+  const image = html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? ''
+  const response = await request.get(image)
+  expect(response.headers()['content-type']).toBe('image/png')
+
+  expect(await (await request.get('/cases/1')).text()).not.toContain('og:title')
+})
+
+test('a quote link preloads every script it needs and no crew or progress code', async ({ page, browser }) => {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+  const { shareToken } = await seedSentQuote(page, `只載報價 ${uniqueSuffix()}`, [{ trade: '木作', name: '系統櫃', unit: '尺', quantity: 8, unitPrice: 6500 }])
+  const html = await (await page.request.get(`/s/${shareToken}`)).text()
+  const linked = [...html.matchAll(/(?:href|src)="(\/assets\/[^"]+\.js)"/g)].map(([, href]) => href)
+  expect(linked.some((href) => href.includes('/QuoteView-'))).toBe(true)
+
+  const client = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const clientPage = await client.newPage()
+  const loaded = new Set<string>()
+  clientPage.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.endsWith('.js')) {
+      loaded.add(pathname)
+    }
+  })
+  await clientPage.goto(`/s/${shareToken}`)
+  await expect(clientPage.getByText('系統櫃').first()).toBeVisible()
+  expect([...loaded].filter((path) => !linked.includes(path))).toEqual([])
+  expect([...loaded].filter((path) => /Crew|ProgressView/.test(path))).toEqual([])
+  await client.close()
 })

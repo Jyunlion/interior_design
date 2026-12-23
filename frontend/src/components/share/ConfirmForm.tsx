@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
-import { missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
+import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
@@ -10,7 +11,7 @@ import SignerNameField from './SignerNameField.tsx'
 
 type ConfirmProps = {
   label: string
-  hint: string
+  hint?: string
   onConfirm: (name: string, signature: string) => Promise<ShareView>
   onUpdated: (view: ShareView) => void
   blocker?: string
@@ -18,10 +19,13 @@ type ConfirmProps = {
   initialName?: string
   onNameChange?: (name: string) => void
   compactName?: boolean
+  second?: boolean
+  precheck?: () => boolean
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck }: ConfirmProps) {
+  const reloadWhenChanged = useReloadWhenChanged()
   const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
   const field = useSignerField()
   const name = compactName ? field.name : ownName
@@ -41,7 +45,8 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
     event.preventDefault()
     const nameMissing = !name.trim()
     const signatureMissing = requireSignature && !signature
-    if (nameMissing || signatureMissing) {
+    const ready = precheck?.() ?? true
+    if (nameMissing || signatureMissing || !ready) {
       setError('')
       if (signatureMissing) {
         signatureField.fail('signature', '請在框內簽名')
@@ -59,7 +64,11 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       rememberName(name)
       onUpdated(view)
     } catch (failure) {
-      setError(errorMessage(failure))
+      const reloaded = await reloadWhenChanged(failure)
+      if (reloaded) {
+        rememberName(name)
+      }
+      setError(reloaded ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -67,7 +76,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
 
   return (
     <form className="stack card no-print" onSubmit={handleSubmit}>
-      <p className="hint">{hint}</p>
+      {hint && <p className="hint">{hint}</p>}
       {compactName ? (
         <SignerNameField field={field} />
       ) : (
@@ -82,6 +91,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
                 onNameChange?.(e.target.value)
                 nameField.clear('name')
               }}
+              maxLength={maxSignerNameLength}
               autoComplete="name"
               {...nameField.control('name')}
             />
@@ -99,7 +109,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       )}
       <ErrorText message={error} />
       {blocker && <p className="text-warning">{blocker}</p>}
-      <button type="submit" className="button button--primary" disabled={busy || Boolean(blocker)}>
+      <button type="submit" className={`button ${second ? 'button--secondary' : 'button--primary'}`} disabled={busy || Boolean(blocker)}>
         {label}
       </button>
     </form>

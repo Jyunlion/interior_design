@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
@@ -19,7 +19,7 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
 }
 
 function hitMeta(group: SearchGroup, hit: SearchHit): string {
-  if (group.kind === 'crew' || group.kind === 'case') {
+  if (group.kind === 'crew' || group.kind === 'case' || group.kind === 'material') {
     return ''
   }
   if (group.kind === 'site_log') {
@@ -28,13 +28,13 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   if (group.kind === 'expense') {
     return [hit.caseName, hit.date, formatMoney(hit.amount)].filter(Boolean).join('・')
   }
-  if (group.kind === 'deposit') {
+  if (group.kind === 'deposit' || group.kind === 'design_agreement') {
     return [hit.caseName, hit.date, formatMoney(hit.amount), searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
-  if (group.kind === 'crew_request' || group.kind === 'appointment') {
+  if (group.kind === 'crew_request' || group.kind === 'crew_issue' || group.kind === 'appointment') {
     return [hit.caseName, hit.date, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
-  if (group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement') {
+  if (group.kind === 'quote_item' || group.kind === 'selection' || group.kind === 'measurement' || group.kind === 'need' || group.kind === 'outlet' || group.kind === 'cabinet' || group.kind === 'surface') {
     return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   return [hit.caseName, hit.date].filter(Boolean).join('・')
@@ -98,13 +98,19 @@ function SearchPage() {
   const latest = useRef('')
   const trimmed = query.trim()
 
+  const rememberQuery = useEffectEvent((searched: string) => {
+    if (searchParams.get('q') !== searched) {
+      setSearchParams({ q: searched }, { replace: true })
+    }
+  })
+
   useEffect(() => {
     latest.current = trimmed
     if (!trimmed) {
       return
     }
     const timer = window.setTimeout(() => {
-      setSearchParams({ q: trimmed }, { replace: true })
+      rememberQuery(trimmed)
       api
         .search(trimmed)
         .then((found) => {
@@ -119,7 +125,7 @@ function SearchPage() {
         })
     }, searchDelayMs)
     return () => window.clearTimeout(timer)
-  }, [trimmed, setSearchParams])
+  }, [trimmed])
 
   const loading = trimmed !== '' && answer?.query !== trimmed
   const results = trimmed ? answer?.results ?? null : null

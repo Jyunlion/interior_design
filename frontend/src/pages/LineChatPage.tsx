@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -56,11 +57,10 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     setFileName(file.name)
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     if (!text.trim()) {
       setError('請選擇 LINE 匯出的 .txt 檔，或貼上對話')
-      return
+      return false
     }
     setBusy(true)
     setError('')
@@ -70,15 +70,19 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
       setText('')
       setFileName('')
       onImported()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setBusy(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: text, what: '還沒匯入的 LINE 對話', save: store })
+
   return (
-    <form className="card stack" onSubmit={handleSubmit}>
+    <form ref={form} className="card stack" onSubmit={submit}>
       <strong>匯入 LINE 對話</strong>
       <p className="hint">在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後選取。重複匯入會自動略過。</p>
       <label className="field">
@@ -183,7 +187,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
                           {addedTodos.includes(line) ? (
                             <span className="muted">已加到待辦</span>
                           ) : (
-                            <button type="button" className="button button--secondary button--small" aria-label={`加到案件待辦：${line}`} onClick={() => addTodo(line)}>
+                            <button type="button" className="button button--secondary button--small" aria-label={`加到待辦：${line}`} onClick={() => addTodo(line)}>
                               加到待辦
                             </button>
                           )}

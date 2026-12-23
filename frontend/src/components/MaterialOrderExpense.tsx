@@ -30,8 +30,10 @@ export function MaterialOrderExpenseForm({ order, onRecorded, onCancel }: FormPr
         onSubmit={async (input) => {
           try {
             onRecorded(await api.createMaterialOrderExpense(order.id, input))
+            return true
           } catch (failure) {
             setError(errorMessage(failure))
+            return false
           }
         }}
       />

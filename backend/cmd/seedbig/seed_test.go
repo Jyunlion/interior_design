@@ -151,7 +151,7 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 	dataStore := seededStore(t)
 	signedSomewhere := false
 	for _, caseID := range seededCaseIDs(t, dataStore) {
-		base, err := dataStore.MilestoneSplitBase(ctx, caseID)
+		planned, err := dataStore.PlannedQuote(ctx, caseID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 		for _, payment := range payments {
 			total += payment.Amount
 		}
-		if total != base.Total {
+		if base := planned.SplitBase(); total != base.Total {
 			t.Fatalf("case %d: milestones total %d, contract %d", caseID, total, base.Total)
 		}
 		orders, err := dataStore.ListChangeOrders(ctx, caseID)
@@ -176,5 +176,115 @@ func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.
 	}
 	if !signedSomewhere {
 		t.Fatal("no seeded case has a signed change order")
+	}
+}
+
+func TestSeededDesignDocumentsWaitOnActiveCasesAndAreAnsweredOnArchivedOnes(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		c, err := dataStore.GetCase(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		active := c.ArchivedAt == nil
+		proposals, err := dataStore.ListProposals(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waiting := 0
+		for _, proposal := range proposals {
+			if len(proposal.Options) != 2 || len(proposal.Options[0].Sections) != 2 || len(proposal.Options[0].Sections[0].Items) != 4 || proposal.ShareToken == "" {
+				t.Fatalf("case %d proposal %d is not a complete board: %+v", caseID, proposal.ID, proposal)
+			}
+			if proposal.Status == store.ProposalSent && !proposal.Superseded {
+				waiting++
+			}
+		}
+		if active && waiting != 2 || !active && waiting != 0 {
+			t.Errorf("case %d (active %v) has %d proposals waiting", caseID, active, waiting)
+		}
+		agreements, err := dataStore.ListDesignAgreements(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if unsigned := agreements[0].Status == store.DesignAgreementSent; unsigned != active {
+			t.Errorf("case %d (active %v): latest agreement is %s", caseID, active, agreements[0].Status)
+		}
+	}
+	materials, err := dataStore.ListMaterials(ctx)
+	if err != nil || len(materials) != 80 || len(materials[0].PhotoIDs) != 2 {
+		t.Fatalf("seeded %d materials, error %v", len(materials), err)
+	}
+}
+
+func TestSeededClientListsAndCrewChangesWaitOnActiveCases(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	dataStore.SetClock(func() time.Time { return time.Date(2026, 12, 15, 4, 0, 0, 0, time.UTC) })
+	cases, err := dataStore.ListCases(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	movedDates, drawingUpdates, contentChanges := 0, 0, 0
+	for _, c := range cases {
+		needs, err := dataStore.CaseNeeds(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outlets, err := dataStore.CaseOutlets(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(needs.Needs) != 20 || !needs.Awaiting || len(needs.Confirmations) != 2 || needs.ShareToken == "" {
+			t.Errorf("case %d needs: %d lines, awaiting %v, %d confirmations", c.ID, len(needs.Needs), needs.Awaiting, len(needs.Confirmations))
+		}
+		if len(outlets.Outlets) != 40 || !outlets.Awaiting || len(outlets.Confirmations) != 2 || outlets.ShareToken == "" {
+			t.Errorf("case %d outlets: %d lines, awaiting %v, %d confirmations", c.ID, len(outlets.Outlets), outlets.Awaiting, len(outlets.Confirmations))
+		}
+		cabinets, err := dataStore.CaseCabinets(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cabinets.Cabinets) != 15 || !cabinets.Awaiting || len(cabinets.Confirmations) != 2 || cabinets.ShareToken == "" {
+			t.Errorf("case %d cabinets: %d lines, awaiting %v, %d confirmations", c.ID, len(cabinets.Cabinets), cabinets.Awaiting, len(cabinets.Confirmations))
+		}
+		surfaces, err := dataStore.CaseSurfaces(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(surfaces.Rooms) != 7 || len(surfaces.Finishes) != 21 || surfaces.Finishes[0].SelectionID == 0 {
+			t.Errorf("case %d surfaces: %d rooms, %d finishes", c.ID, len(surfaces.Rooms), len(surfaces.Finishes))
+		}
+		selections, err := dataStore.ListSelections(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(store.OpenDecisions(selections)) == 0 {
+			t.Errorf("case %d has no selection with a decision date", c.ID)
+		}
+		schedule, err := dataStore.ListCaseSchedule(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, assignment := range schedule {
+			if len(assignment.Standards) != 3 {
+				t.Fatalf("case %d assignment %d has %d work standards", c.ID, assignment.ID, len(assignment.Standards))
+			}
+			if assignment.DateChange != nil {
+				movedDates++
+			}
+			if assignment.ContentChange != nil {
+				contentChanges++
+			}
+		}
+		statuses, err := dataStore.CrewDrawingStatuses(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		drawingUpdates += len(statuses)
+	}
+	if len(cases) == 0 || movedDates == 0 || drawingUpdates == 0 || contentChanges == 0 {
+		t.Fatalf("%d active cases, %d moved dates, %d drawing updates, %d content changes", len(cases), movedDates, drawingUpdates, contentChanges)
 	}
 }

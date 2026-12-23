@@ -3,24 +3,44 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 //go:embed schema.sql
 var schema string
 
+func SchemaFingerprint() string {
+	sum := sha256.Sum256([]byte(schema))
+	return hex.EncodeToString(sum[:6])
+}
+
 var (
 	ErrNotFound   = errors.New("not found")
 	ErrWrongState = errors.New("wrong state")
 	ErrInvalid    = errors.New("invalid input")
+
+	ErrContentChanged = errors.New("content changed")
 )
+
+const (
+	pgInvalidByteSequence = "22021"
+	pgUntranslatableText  = "22P05"
+)
+
+func IsUnstorableText(err error) bool {
+	var failure *pgconn.PgError
+	return errors.As(err, &failure) && (failure.Code == pgInvalidByteSequence || failure.Code == pgUntranslatableText)
+}
 
 type Store struct {
 	db     conn
@@ -45,7 +65,20 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
-	return &Store{db: &DB{DB: sqlDB}, now: time.Now, photos: photos}, nil
+	db := &DB{DB: sqlDB}
+	if err := fillContentBaselines(ctx, db); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	if err := fillSentLists(ctx, db); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	if err := fillCrewContentViews(ctx, db); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	return &Store{db: db, now: time.Now, photos: photos}, nil
 }
 
 func (s *Store) Close() error {
@@ -88,7 +121,7 @@ func mustParseTime(value string) time.Time {
 }
 
 func randomToken() (string, error) {
-	buf := make([]byte, 32)
+	buf := make([]byte, shareTokenBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", fmt.Errorf("random token: %w", err)
 	}
@@ -101,7 +134,7 @@ func (s *Store) ReadSnapshot(ctx context.Context, read func(*Store) error) error
 		return fmt.Errorf("begin read snapshot: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := read(&Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}); err != nil {
+	if err := read(s.readingIn(tx)); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

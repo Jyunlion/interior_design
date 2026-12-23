@@ -22,6 +22,11 @@ function diff(overrides: Partial<QuoteVersionDiff>): QuoteVersionDiff {
 }
 
 describe('quoteDiffSummary', () => {
+  it('names the room of a line that only moved', () => {
+    const line = item('乳膠漆', 12000, 1200)
+    expect(quoteDiffSummary(diff({ totalDelta: 0, changed: [{ before: { ...line, space: '客廳' }, after: { ...line, space: '主臥' } }] }))).toContain('主要調整：乳膠漆空間 客廳→主臥')
+  })
+
   it('says the total change and the main adjustments ordered by amount', () => {
     expect(
       quoteDiffSummary(
@@ -86,5 +91,15 @@ describe('quoteDiffSummary', () => {
 
   it('adds nothing when the versions are identical', () => {
     expect(quoteDiffSummary(diff({}))).toBe('')
+  })
+})
+
+describe('design credit in the version diff', () => {
+  it('is named apart from the discount', () => {
+    const summary = quoteDiffSummary({
+      previousVersion: 1, added: [], removed: [], changed: [], discountBefore: 0, discountAfter: 0, designCreditBefore: 0, designCreditAfter: 50000,
+      totalBefore: 500000, totalAfter: 450000, totalDelta: -50000,
+    })
+    expect(summary).toBe('這版比上一版少 NT$ 50,000，設計費折抵 NT$ 0→NT$ 50,000')
   })
 })

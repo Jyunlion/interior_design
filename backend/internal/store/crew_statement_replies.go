@@ -18,15 +18,15 @@ const (
 )
 
 const (
-	maxCrewStatementNoteRunes   = 300
-	maxCrewStatementReplierRune = 40
-	keptCrewStatementReplies    = 50
+	maxCrewStatementNoteRunes = 300
+	keptCrewStatementReplies  = 50
 )
 
 type CrewStatementReplyInput struct {
 	Status CrewStatementReplyStatus `json:"status"`
 	Note   string                   `json:"note"`
 	Name   string                   `json:"name"`
+	Seen   []string                 `json:"seen"`
 }
 
 type CrewStatementReply struct {
@@ -45,13 +45,14 @@ type CrewStatementOpens struct {
 }
 
 func (input CrewStatementReplyInput) normalized() (CrewStatementReplyInput, error) {
-	input.Name = truncateRunes(strings.Join(strings.Fields(input.Name), " "), maxCrewStatementReplierRune)
+	input.Name = strings.Join(strings.Fields(input.Name), " ")
 	input.Note = strings.TrimSpace(input.Note)
 	if input.Status != CrewStatementOK && input.Status != CrewStatementQuestion {
 		return input, fmt.Errorf("%w: statement reply must be ok or question", ErrInvalid)
 	}
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Status == CrewStatementQuestion && input.Note == "" {
 		return input, fmt.Errorf("%w: statement question needs a note", ErrInvalid)
@@ -74,6 +75,11 @@ func (s *Store) ReplyCrewStatement(ctx context.Context, token string, input Crew
 	statement, err := s.CrewStatementByToken(ctx, token)
 	if err != nil {
 		return CrewStatementReply{}, err
+	}
+	if input.Status == CrewStatementOK {
+		if err := ensureSeen(input.Seen, statement.Fingerprint, statement.baseline); err != nil {
+			return CrewStatementReply{}, err
+		}
 	}
 	reply := CrewStatementReply{
 		Status: input.Status, Note: input.Note, By: input.Name, RepliedAt: s.Now().UTC().Truncate(time.Second),

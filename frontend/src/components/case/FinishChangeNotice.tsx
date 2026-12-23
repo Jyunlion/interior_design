@@ -15,7 +15,7 @@ function FinishChangeNotice({ caseData, change }: { caseData: Case; change: Fini
     setBusy(true)
     setError('')
     try {
-      const [link, assignments] = await Promise.all([api.progressLink(caseData.id), api.listCaseSchedule(caseData.id).catch(() => [])])
+      const [link, assignments] = await Promise.all([api.progressLink(caseData.id), api.listCaseSchedule(caseData.id)])
       setPrepared({ token: link.token, message: finishDelayMessage(caseData, change, assignments, todayInTaipei()) })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -28,7 +28,7 @@ function FinishChangeNotice({ caseData, change }: { caseData: Case; change: Fini
     <div className="stack">
       <ErrorText message={error} />
       {prepared ? (
-        <ShareActions token={prepared.token} title="延期說明，傳給業主" message={prepared.message} />
+        <ShareActions reveal token={prepared.token} title="延期說明，傳給業主" message={prepared.message} />
       ) : (
         <button type="button" className="button button--line button--block" disabled={busy} onClick={() => void prepare()}>
           {change.toOn > change.fromOn ? '傳延期說明給業主' : '傳提前完工說明給業主'}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StopNotice } from '../api/types.ts'
+import { completeStudio } from '../test/studio.ts'
 import PreBreakBilling from './PreBreakBilling.tsx'
 
 const notice: Pick<StopNotice, 'cases' | 'billing'> = {
@@ -33,7 +34,7 @@ describe('PreBreakBilling', () => {
         calls.push(`${init?.method ?? 'GET'} ${url}`)
         const id = Number(url.split('/payments/')[1]?.split('/')[0])
         if (!id) {
-          return json({ error: 'unavailable' }, 500)
+          return json(completeStudio)
         }
         const item = notice.billing.find((b) => b.milestoneId === id)!
         return json({ id, name: item.name, amount: item.amount, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2026-12-19T00:00:00Z', shareToken: `tok${id}` })
@@ -46,14 +47,14 @@ describe('PreBreakBilling', () => {
     )
 
     expect(screen.queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '林宅一起請款（2 期）' }))
-    fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
+    fireEvent.click(screen.getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
 
     expect(await screen.findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
     expect(calls.filter((c) => c.startsWith('POST'))).toEqual(['POST /api/payments/31/request', 'POST /api/payments/32/request'])
     expect(screen.getAllByText('已一起請款')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: /傳到 LINE/ })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: '陳宅第 1 期請款' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^請款 NT\$ [\d,]+：陳宅第 1 期$/ })).toBeInTheDocument()
     const text = new URL(screen.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
 

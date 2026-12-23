@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
 const priceTexts = ['NT$', '3,600', '3600', '2,400', '2400', '8,000', '8000']
@@ -19,8 +19,9 @@ function jsonKeysAndNumbers(value: unknown, keys: Set<string>, numbers: Set<numb
   }
 }
 
-test('crew opens the link without prices, confirms, reports done with one unfinished item and asks for material', async ({ page, browser }) => {
+test('crew opens the link without prices, confirms, reports done with one unfinished item and asks for material', { tag: '@iphone' }, async ({ page, browser }) => {
   const caseName = `E2E 張宅水電 ${uniqueSuffix()}`
+  const crewName = `阿明${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(
@@ -33,13 +34,13 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     ],
     address,
   )
-  const assignment = page.getByRole('listitem').filter({ hasText: '水電・阿明' })
+  const assignment = page.getByRole('listitem').filter({ hasText: `水電・${crewName}` })
 
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await page.getByLabel('工種', { exact: true }).fill('水電')
-    await page.getByLabel('師傅', { exact: true }).fill('阿明')
+    await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
     await page.getByLabel('備註（會一起傳給師傅）').fill('停車在後巷')
     await page.getByRole('button', { name: '加入排程' }).click()
@@ -78,16 +79,19 @@ test('crew opens the link without prices, confirms, reports done with one unfini
 
   await test.step('crew confirms the visit', async () => {
     const confirmButton = crewPage.getByRole('button', { name: '可以進場，確認' })
-    const viewport = crewPage.viewportSize()
-    const box = await confirmButton.boundingBox()
-    expect(box).not.toBeNull()
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(viewport?.height ?? 0)
+    await crewPage.evaluate(() => window.scrollTo(0, 0))
+    await expect(confirmButton).toBeInViewport({ ratio: 1 })
     const dates = crewPage.locator('.crew-hero__dates')
-    expect(await dates.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(60)
+    await expect.poll(() => dates.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(60)
     await dates.screenshot({ path: 'test-results/crew-hero-dates.png' })
     await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(crewPage.getByText('已確認進場')).toBeVisible()
-    await expect(crewPage.getByText(/阿明 已於 .+ 確認可以進場/)).toBeVisible()
+    await expect(crewPage.getByText(new RegExp(`${crewName} 已於 .+ 確認可以進場`))).toBeVisible()
+    await crewPage.setViewportSize({ width: 360, height: 640 })
+    await crewPage.evaluate(() => window.scrollTo(0, 0))
+    await expect(crewPage.getByRole('button', { name: '做完了，回報完工' })).toBeInViewport({ ratio: 1 })
+    await expect(crewPage.locator('.crew-share .button--primary')).toHaveCount(1)
+    await crewPage.setViewportSize({ width: 390, height: 844 })
   })
 
   await test.step('crew asks for material', async () => {
@@ -109,7 +113,9 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     await report.getByRole('checkbox', { name: '浴室給水管更新' }).uncheck()
     await report.getByLabel('說明（選填）').fill('給水管等材料，下週補做')
     await report.getByRole('button', { name: '送出完工回報' }).click()
-    await expect(crewPage.getByText(/阿明 已於 .+ 回報完工/)).toBeVisible()
+    await crewPage.getByRole('alertdialog', { name: '確認回報完工' }).getByRole('button', { name: '已經封起來了' }).click()
+    await crewPage.getByRole('button', { name: '確定回報' }).click()
+    await expect(crewPage.getByText(new RegExp(`${crewName} 已於 .+ 回報完工`))).toBeVisible()
     const unfinished = crewPage.getByRole('region', { name: '完工回報' })
     await expect(unfinished.getByText('完工回報：1 項未完成')).toBeVisible()
     await expect(unfinished.getByText('浴室給水管更新')).toBeVisible()
@@ -117,7 +123,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
 
   await test.step('designer sees the completion report with the unfinished item', async () => {
     await page.reload()
-    await expect(assignment.getByText(/阿明 .+ 回報完工/)).toBeVisible()
+    await expect(assignment.getByText(new RegExp(`${crewName} .+ 回報完工`))).toBeVisible()
     const unfinished = assignment.getByRole('region', { name: '完工回報' })
     await expect(unfinished.getByText('完工回報：1 項未完成')).toBeVisible()
     await expect(unfinished.getByText('浴室給水管更新')).toBeVisible()
@@ -126,6 +132,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   })
 
   await test.step('designer handles the material request with a reply', async () => {
+    await page.getByRole('button', { name: /^4 分 PVC 管（20 支）/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })
     const request = requests.getByRole('listitem').filter({ hasText: '4 分 PVC 管（20 支）' })
     await expect(request.getByText('待處理')).toBeVisible()
@@ -148,4 +155,36 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   await crew.close()
   expect(designerFailures).toEqual([])
   expect(crewFailures).toEqual([])
+})
+
+test('with six things on hold the main button stays on the first screen and the rest is one tap away', async ({ page, browser }) => {
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 很多先不要做 ${uniqueSuffix()}`, clientName: '簡小姐', address })
+  const day = taipeiDaysFromToday(0)
+  const crew = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', crewPhone: '', startsOn: day, endsOn: day, note: '' })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
+  for (const place of ['主浴牆內漏水', '廚房插座位置', '客廳燈具迴路', '陽台排水孔', '次臥冷氣排水', '玄關開關高度']) {
+    await apiCall(page, 'POST', `/share/${token}/crew-issues`, { name: '阿明', description: `${place}跟圖面不一樣`, waiting: true, photoIds: [] })
+  }
+  const { client, clientPage: crewPage, clientFailures } = await openClient(browser)
+  await crewPage.goto(`/s/${token}`)
+  const holds = crewPage.getByRole('region', { name: '先不要做', exact: true })
+  const screens = [{ width: 390, height: 844 }, { width: 360, height: 640 }]
+  const expectOnFirstScreen = async (name: string) => {
+    for (const size of screens) {
+      await crewPage.setViewportSize(size)
+      await crewPage.evaluate(() => window.scrollTo(0, 0))
+      await expect(holds.getByRole('heading', { name: '先不要做（6 項）' })).toBeInViewport({ ratio: 1 })
+      await expect(crewPage.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    }
+  }
+  await expectOnFirstScreen('可以進場，確認')
+  await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+  await expect(crewPage.getByText('已確認進場')).toBeVisible()
+  await expectOnFirstScreen('做完了，回報完工')
+  await expect(holds.getByRole('listitem')).toHaveCount(2)
+  await holds.getByRole('button', { name: '還有 4 項先不要做，按這裡看' }).click()
+  await expect(holds.getByRole('listitem')).toHaveCount(6)
+  expect(clientFailures).toEqual([])
+  await client.close()
 })

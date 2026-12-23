@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
+import { changesBeyondNote } from '../../lib/crewChanges.ts'
 import { crewReviewState, pastReworkRequest } from '../../lib/crewDoneReview.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
+import { ChangeList } from './CrewContentUpdate.tsx'
 import SignerNameField from './SignerNameField.tsx'
+import '../../styles/crew-changes.css'
 
 const maxPhotos = 10
 
@@ -48,8 +51,8 @@ function ReworkDoneForm({ token, crew, onUpdated, onCancel }: Props & { onCancel
           upload={(file) => api.uploadCrewPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(ids) => setPhotoIds(ids.slice(0, photoRoom))}
-          disabled={photoIds.length >= photoRoom}
+          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}
+          full={photoIds.length >= photoRoom}
           addLabel={`拍補好的照片（還能加 ${photoRoom} 張）`}
           alt="補做完成照片"
         />
@@ -78,6 +81,7 @@ function CrewRework({ token, crew, onUpdated }: Props) {
   if (crewReviewState(crew) !== 'rework' || !rework) {
     return null
   }
+  const changes = crew.contentUpdate ? changesBeyondNote(crew.contentUpdate, rework.note) : []
   return (
     <section className="notice notice--warning stack crew-rework" aria-label="設計師請您補做">
       <h2>設計師請您補做</h2>
@@ -90,6 +94,12 @@ function CrewRework({ token, crew, onUpdated }: Props) {
               <img src={thumbUrl(sharePhotoUrl(token, id))} alt="要補做的地方" loading="lazy" />
             </a>
           ))}
+        </div>
+      )}
+      {changes.length > 0 && (
+        <div className="crew-rework__changes">
+          <p>這些內容也改了，請照新的做：</p>
+          <ChangeList sections={changes} />
         </div>
       )}
       {open ? (

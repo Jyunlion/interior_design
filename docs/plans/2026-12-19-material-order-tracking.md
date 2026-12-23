@@ -19,8 +19,8 @@
 - 首頁：「今天要做的事」新列「材料到貨要追 N 項」，排在「業主自備品快到期」後；案件卡旗標「材料逾期未到 N 項」「材料到貨晚於進場 N 項」（需注意），點案件卡到選材分頁；工地分頁與「選材」小圓點。
 
 ## 假設
-- 「進場日」= 同工種、尚未完工（`done_at IS NULL`）的排程中最早的 `starts_on`；工種以文字完全相同比對，沒填工種就不比對。
-- 預計到貨日晚於進場日才算「到貨晚於進場」（同一天到不警示）；預計到貨日早於今天（台北日期）且未到貨才算「逾期未到」。兩者可同時成立，案件區塊兩個都顯示；首頁與案件卡每筆只算一次，逾期優先。
+- 「進場日」= 同工種、尚未完工（`done_at IS NULL`）的排程中最早的 `starts_on`；工種用 `domain.SameTrade` 比對（[trade-name-matching](2026-12-20-trade-name-matching.md)），沒填工種就不比對。
+- 預計到貨日晚於進場日才算「到貨晚於進場」（同一天到不警示）；預計到貨日早於今天（台北日期）且未到貨才算「逾期未到」。兩者可同時成立，案件區塊兩個都顯示；首頁與案件卡每筆只算一次，逾期優先；7 天內進場的工種會用到的，首頁改列在「進場前還缺東西」（[#430](2026-12-22-crew-entry-readiness.md)）。
 - 封存案件不顯示區塊、不計提醒（和業主自備品一致）。
 - 預計到貨日不可早於下訂日；下訂日空白時後端用今天。
 - 「已到貨」記今天；「改回未到」清除到貨日。
@@ -28,7 +28,7 @@
 ## 技術設計
 - 資料表 `material_orders`：`case_id`、`item`（≤100）、`vendor`（≤50）、`note`（≤200）、`trade`（≤30）、`ordered_on`、`expected_on`（可空）、`arrived_on`（空＝已下訂）、`created_at`、`updated_at`；索引 `(case_id, arrived_on)`。刪除案件一併刪除；備份自動涵蓋（還原工具中文表名「材料下訂」）；`CaseRecords.materialOrders` 進單案匯出。
 - 規則：`domain.MaterialOrderWarnings(expectedOn, arrivedOn, crewStartsOn, today)` 回傳 `late_for_crew`、`overdue`，store 與摘要共用。
-- 摘要：`withMaterialOrderWarnings` 併入 `queryCasesWithSummary` 的並行步驟，`CaseSummary` 加 `materialOrdersOverdue`、`materialOrdersLate`（只算未逾期的晚到）；業主進度連結的 `clientProgressSummary` 歸零。
+- 摘要：`addMaterialOrderWarnings` 併入案件摘要的並行步驟，`CaseSummary` 加 `materialOrdersOverdue`、`materialOrdersLate`（只算未逾期的晚到）；業主進度連結的 `clientProgressSummary` 歸零。
 - API（設計師專用）：
   | 方法 | 路徑 | 說明 |
   |---|---|---|
@@ -39,12 +39,8 @@
   | POST | `/api/material-orders/{id}/reopen` | 清除到貨日；未到貨 409 |
   | DELETE | `/api/material-orders/{id}` | 204 |
 - 前端：`CaseMaterialOrders.tsx`、`lib/materialOrders.ts`（標籤、警示文字、LINE 文字），`todayTasks.ts` 新 focus `materialOrders`，`attention.ts` 旗標與案件卡去處，`inputs.ts` 加 `materialOrderInput`（`frontend_contract_test.go` 對照）。
-- 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）；選材加 `selection_id` 外鍵（只是帶入文字，不需要關聯）。
+- 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）。選材的關聯後來由 [確認的選材一鍵下訂](2026-12-22-selections-to-orders.md) 補上。
 
 ## 實作差異
 - 業主進度連結歸零摘要；另一位設計師的唯讀分享（`peer`）沿用單案匯出，看得到材料下訂（與支出、廠商一致），已加進分享外洩掃描。
 - 「已到貨」「改回未到」在請求進行中停用，避免連按出現 409。
-
-## 風險
-- 工種文字不一致（「水電」vs「水電工程」）就比不到進場日：表單用排程工種快選降低機率。
-- `cases.go` 摘要與 `todayTasks.ts` 是多個平行分支常改的檔案，可能有合併衝突。

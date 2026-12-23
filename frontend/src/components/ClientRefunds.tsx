@@ -3,10 +3,14 @@ import { useLocation } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
+import MoneyReading from './MoneyReading.tsx'
 import ShareActions from './ShareActions.tsx'
-import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
 import { clientRefundsAnchor, refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
+import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { useRowEditors } from '../lib/useRowEditors.ts'
+import RowEditor from './RowEditor.tsx'
 
 type Props = {
   caseData: Pick<Case, 'id' | 'name' | 'clientName'>
@@ -28,28 +32,36 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
   const [accountLast5, setAccountLast5] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const value = Number(amount)
-  const amountProblem = value > refundable ? `不能超過 ${formatMoney(refundable)}` : ''
+  const parsed = parseMoney(amount)
+  const value = parsed ?? 0
+  const unreadable = amount.trim() !== '' && (parsed === null || parsed < 0)
+  const amountProblem = unreadable ? moneyExample : value > refundable ? `不能超過 ${formatMoney(refundable)}` : ''
   const account = method === 'transfer' ? accountLast5 : ''
   const accountProblem = account !== '' && account.length !== accountLast5Length ? `要剛好 ${accountLast5Length} 位數字` : ''
-  const valid = Number.isInteger(value) && value > 0 && amountProblem === '' && accountProblem === '' && refundedOn !== ''
+  const valid = value > 0 && amountProblem === '' && accountProblem === '' && refundedOn !== ''
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
+    if (!valid) {
+      return false
+    }
     setSaving(true)
     try {
       const refund = await api.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account })
       setError('')
       onRecorded(refund)
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     } finally {
       setSaving(false)
     }
   }
 
+  const { form, submit } = useKeepTyping({ value: [amount, refundedOn, method, note, accountLast5], what: '這筆退款', save: store })
+
   return (
-    <form className="stack" aria-label="記錄退款" onSubmit={handleSubmit}>
+    <form ref={form} className="stack" aria-label="記錄退款" onSubmit={submit}>
       <label className="field">
         <span>退款金額</span>
         <input
@@ -57,10 +69,11 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
           inputMode="numeric"
           value={amount}
           aria-invalid={amountProblem !== ''}
-          onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => setAmount(e.target.value)}
         />
         <span className={amountProblem ? 'error-text' : 'hint'}>{amountProblem || `最多 ${formatMoney(refundable)}`}</span>
       </label>
+      <MoneyReading text={amount} explained />
       <label className="field">
         <span>退款日期</span>
         <input className="input" type="date" max={todayInTaipei()} value={refundedOn} onChange={(e) => setRefundedOn(e.target.value)} />
@@ -111,6 +124,7 @@ function RefundDeleteConfirm({ refund, onDeleted, onCancel }: { refund: ClientRe
   const [reason, setReason] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const { form } = useKeepTyping({ value: reason, what: '刪除原因' })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -125,7 +139,7 @@ function RefundDeleteConfirm({ refund, onDeleted, onCancel }: { refund: ClientRe
   }
 
   return (
-    <form className="payment-delete stack" aria-label="刪除這筆退款" onSubmit={handleSubmit}>
+    <form ref={form} className="payment-delete stack" aria-label="刪除這筆退款" onSubmit={handleSubmit}>
       <strong>
         刪除 {formatDate(refund.refundedOn)} 退的 {formatMoney(refund.amount)}？
       </strong>
@@ -157,20 +171,30 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  const [opened] = useState({ creditNoteNo: refund.creditNoteNo ?? '', originalInvoiceNo: refund.originalInvoiceNo ?? '' })
+
+  async function store(input: typeof opened): Promise<boolean> {
     setSaving(true)
     try {
-      await api.updateClientRefundInvoice(refund.id, { creditNoteNo: creditNoteNo.trim(), originalInvoiceNo: originalInvoiceNo.trim() })
+      await api.updateClientRefundInvoice(refund.id, input)
       onSaved()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
       setSaving(false)
+      return false
     }
   }
 
+  const { form, submit } = useKeepTyping({
+    value: { creditNoteNo, originalInvoiceNo },
+    what: `${formatDate(refund.refundedOn)} 退款的折讓單號`,
+    save: () => store({ creditNoteNo: creditNoteNo.trim(), originalInvoiceNo: originalInvoiceNo.trim() }),
+    undo: () => store(opened),
+  })
+
   return (
-    <form className="payment-delete stack" aria-label="折讓證明與原發票" onSubmit={handleSubmit}>
+    <form ref={form} className="payment-delete stack" aria-label="折讓證明與原發票" onSubmit={submit}>
       <label className="field">
         <span>折讓證明單號</span>
         <input className="input" maxLength={maxInvoiceNoLength} value={creditNoteNo} onChange={(e) => setCreditNoteNo(e.target.value)} />
@@ -180,7 +204,7 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
         <input className="input" maxLength={maxInvoiceNoLength} value={originalInvoiceNo} onChange={(e) => setOriginalInvoiceNo(e.target.value)} placeholder="例：AB-12345678" />
       </label>
       {invoiceNumbers.length > 0 && (
-        <div className="chip-row" aria-label="本案發票號碼">
+        <div className="chip-row" role="group" aria-label="本案發票號碼">
           {invoiceNumbers.map((number) => (
             <button key={number} type="button" className={`chip-link${number === originalInvoiceNo ? ' chip-link--active' : ''}`} onClick={() => setOriginalInvoiceNo(number)}>
               {number}
@@ -205,8 +229,8 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
 function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
   const [adding, setAdding] = useState(false)
   const [notifyId, setNotifyId] = useState<number | null>(null)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const deleting = useRowEditors()
+  const rows = useRowEditors()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${clientRefundsAnchor}`
   const refunds = overview.refunds ?? []
@@ -231,13 +255,13 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
     setNotifyId(refund.id)
   }
 
-  async function invoiceSaved() {
-    setEditingId(null)
+  async function invoiceSaved(id: number) {
+    rows.close(id)
     await onChanged()
   }
 
-  async function removed() {
-    setDeletingId(null)
+  async function removed(id: number) {
+    deleting.close(id)
     setNotifyId(null)
     await onChanged()
   }
@@ -260,6 +284,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
       {adding && <RefundForm caseId={caseData.id} refundable={refundable} onRecorded={(refund) => void recorded(refund)} onCancel={() => setAdding(false)} />}
       {notifying && (
         <ShareActions
+          reveal
           token={shareToken || undefined}
           title="傳 LINE 告訴業主已退款"
           message={refundMessage(caseData, notifying, refundable, shareToken !== '')}
@@ -269,13 +294,17 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
       {refunds.length > 0 && (
         <ul className="group" aria-label="已退款">
           {refunds.map((refund) =>
-            deletingId === refund.id ? (
+            deleting.isOpen(refund.id) ? (
               <li key={refund.id}>
-                <RefundDeleteConfirm refund={refund} onDeleted={() => void removed()} onCancel={() => setDeletingId(null)} />
+                <RowEditor rows={deleting} row={refund.id}>
+                  <RefundDeleteConfirm refund={refund} onDeleted={() => void removed(refund.id)} onCancel={() => deleting.close(refund.id)} />
+                </RowEditor>
               </li>
-            ) : editingId === refund.id ? (
+            ) : rows.isOpen(refund.id) ? (
               <li key={refund.id}>
-                <RefundInvoiceForm refund={refund} invoiceNumbers={overview.invoiceNumbers ?? []} onSaved={() => void invoiceSaved()} onCancel={() => setEditingId(null)} />
+                <RowEditor rows={rows} row={refund.id}>
+                  <RefundInvoiceForm refund={refund} invoiceNumbers={overview.invoiceNumbers ?? []} onSaved={() => void invoiceSaved(refund.id)} onCancel={() => rows.close(refund.id)} />
+                </RowEditor>
               </li>
             ) : (
               <li key={refund.id} className="stack">
@@ -288,13 +317,13 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
                   {refund.originalInvoiceNo && <span className="muted">原發票 {refund.originalInvoiceNo}</span>}
                 </span>
                 <div className="button-row">
-                  <button type="button" className="button button--secondary button--small" onClick={() => setEditingId(refund.id)}>
+                  <button type="button" className="button button--secondary button--small" onClick={() => rows.open(refund.id)}>
                     {refund.creditNoteNo || refund.originalInvoiceNo ? '改折讓單號' : '記折讓單號'}
                   </button>
                   <button type="button" className="button button--secondary button--small" onClick={() => setNotifyId(refund.id)}>
                     LINE 通知業主
                   </button>
-                  <button type="button" className="button button--quiet button--small" onClick={() => setDeletingId(refund.id)}>
+                  <button type="button" className="button button--quiet button--small" onClick={() => deleting.open(refund.id)}>
                     刪除
                   </button>
                 </div>

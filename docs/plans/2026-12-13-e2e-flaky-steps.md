@@ -1,5 +1,7 @@
 # 修正端對端測試偶發失敗（自主開發 #203）
 
+- 狀態：完成
+
 ## 現象
 - PR 233、235 的 CI `e2e` 第一次跑失敗、重跑才綠：`core-journey` 編輯案件後看不到新地址。
 - 本機曾在登入後 `seedConfirmedQuote` 的 `POST /api/cases` 拿到 401。
@@ -18,8 +20,3 @@
 - `core-journey` 編輯步驟：等 `PUT /api/cases/:id` 回應並斷言 200 再檢查畫面。
 - 新增 `e2e/fixtures.ts`：每支測試帶一個隨機 `X-Forwarded-For`，模擬不同手機，避免加壓時共用同一個限流額度；限流本身不改。
 - 不加固定等待、不開 retries。
-
-## 驗證
-- 單元測試：兩個競態各一個先失敗後通過的測試。
-- 以 route 延遲 `GET /api/cases/:id` 800ms、`POST /api/auth/login` 1.5s 可穩定重現 CI 與本機的錯誤；修正後通過。
-- 全套 `--repeat-each 20 --workers 4`（60 次）全過；兩套同時跑在不同資料庫（各 60 次、8 個 worker 搶 4 核）全過。

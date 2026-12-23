@@ -20,6 +20,8 @@ import { contactLastPayLine } from '../lib/crewPay.ts'
 import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/crewClaims.ts'
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { schedulePath } from '../lib/schedule.ts'
+import { leaveQuietly } from '../lib/leaving.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -36,6 +38,7 @@ function CrewContactPage() {
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
+  const [claimsError, setClaimsError] = useState('')
   const today = todayInTaipei()
 
   const load = useCallback(() => {
@@ -66,7 +69,7 @@ function CrewContactPage() {
   async function remove() {
     try {
       await api.deleteCrewContact(id)
-      navigate('/crews')
+      leaveQuietly(() => navigate('/crews'))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -75,6 +78,10 @@ function CrewContactPage() {
   const contact = detail?.contact
   const claims = (detail?.claims ?? []).map((claim) => ({ ...claim, status: resolved.get(claim.id) ?? claim.status }))
   const waiting = pendingClaimCount(claims)
+  const conflicted = (message: string) => {
+    load()
+    setClaimsError(message)
+  }
   const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim.status))
 
   return (
@@ -150,7 +157,7 @@ function CrewContactPage() {
                 const state = stateLabels[assignmentState(assignment, today)]
                 return (
                   <li key={assignment.id}>
-                    <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+                    <Link className="group__link" to={schedulePath(assignment.caseId, assignment.id)}>
                       <span className="group__main">
                         <span className="group__title">{assignment.caseName}</span>
                         <span className="muted">
@@ -224,6 +231,7 @@ function CrewContactPage() {
             statementToken={detail.statementToken}
             onChanged={load}
           />
+          <ErrorText reveal message={claimsError} />
           <ul className="group">
             {claims.map((claim) => (
               <li key={claim.id}>
@@ -234,7 +242,7 @@ function CrewContactPage() {
                       {[claim.trade, formatDate(claim.createdAt), claim.description].filter(Boolean).join('・')}
                     </span>
                     {claim.status === 'returned' && claim.returnReason && <span className="muted">退回原因：{claim.returnReason}</span>}
-                    {claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
+                    {claim.resubmitted && claim.status === 'returned' && <span className="muted">師傅已修改後重送</span>}
                   </span>
                   <span className="group__aside">
                     <Money amount={claim.amount} />
@@ -243,7 +251,7 @@ function CrewContactPage() {
                 </Link>
                 {(claim.status === 'pending' || resolved.has(claim.id)) && (
                   <div className="crew-contact-claim__actions">
-                    <CrewClaimActions claim={claim} onResolved={markResolved} onChanged={load} />
+                    <CrewClaimActions claim={claim} onResolved={markResolved} onChanged={load} onConflict={conflicted} />
                   </div>
                 )}
               </li>

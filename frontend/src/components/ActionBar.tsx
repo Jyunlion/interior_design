@@ -3,15 +3,16 @@ import type { ReactNode } from 'react'
 type Props = {
   children: ReactNode
   status?: string
+  statusTone?: 'done' | 'due'
   notice?: ReactNode
 }
 
-function ActionBar({ children, status, notice }: Props) {
+function ActionBar({ children, status, statusTone = 'done', notice }: Props) {
   return (
     <footer className="action-bar">
       {notice}
       {status !== undefined && (
-        <p className="action-bar__status" role="status">
+        <p className={statusTone === 'due' ? 'action-bar__status action-bar__status--due' : 'action-bar__status'} role="status">
           {status}
         </p>
       )}

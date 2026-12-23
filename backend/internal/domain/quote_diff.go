@@ -2,6 +2,7 @@ package domain
 
 type QuoteDiffItem struct {
 	Trade         string `json:"trade"`
+	Space         string `json:"space,omitempty"`
 	Name          string `json:"name"`
 	Unit          string `json:"unit"`
 	QuantityMilli int64  `json:"quantityMilli"`
@@ -21,6 +22,8 @@ type QuoteVersionDiff struct {
 	Changed         []QuoteDiffChange `json:"changed"`
 	DiscountBefore  int64             `json:"discountBefore"`
 	DiscountAfter   int64             `json:"discountAfter"`
+	CreditBefore    int64             `json:"designCreditBefore,omitempty"`
+	CreditAfter     int64             `json:"designCreditAfter,omitempty"`
 	TaxBefore       int64             `json:"taxBefore"`
 	TaxAfter        int64             `json:"taxAfter"`
 	TotalBefore     int64             `json:"totalBefore"`
@@ -29,15 +32,16 @@ type QuoteVersionDiff struct {
 }
 
 type QuoteSide struct {
-	Version  int64
-	Items    []LineItem
-	Discount int64
-	TaxRate  int
+	Version      int64
+	Items        []LineItem
+	Discount     int64
+	DesignCredit int64
+	TaxRate      int
 }
 
 func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
-	before := QuoteAmountsOf(previous.Items, previous.Discount, previous.TaxRate)
-	after := QuoteAmountsOf(current.Items, current.Discount, current.TaxRate)
+	before := QuoteAmountsOf(previous.Items, previous.Discount, previous.DesignCredit, previous.TaxRate)
+	after := QuoteAmountsOf(current.Items, current.Discount, current.DesignCredit, current.TaxRate)
 	diff := QuoteVersionDiff{
 		PreviousVersion: previous.Version,
 		Added:           []QuoteDiffItem{},
@@ -45,6 +49,8 @@ func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
 		Changed:         []QuoteDiffChange{},
 		DiscountBefore:  previous.Discount,
 		DiscountAfter:   current.Discount,
+		CreditBefore:    before.DesignCredit,
+		CreditAfter:     after.DesignCredit,
 		TaxBefore:       before.Tax,
 		TaxAfter:        after.Tax,
 		TotalBefore:     before.Total,
@@ -79,7 +85,10 @@ func matchQuoteItems(previous, current []LineItem) map[int]int {
 	used := make([]bool, len(previous))
 	sameKey := func(a, b LineItem) bool { return a.Trade == b.Trade && a.Name == b.Name && a.Unit == b.Unit }
 	sameName := func(a, b LineItem) bool { return a.Name == b.Name }
-	for _, same := range []func(a, b LineItem) bool{sameKey, sameName} {
+	inSameSpace := func(same func(a, b LineItem) bool) func(a, b LineItem) bool {
+		return func(a, b LineItem) bool { return a.Space == b.Space && same(a, b) }
+	}
+	for _, same := range []func(a, b LineItem) bool{inSameSpace(sameKey), sameKey, inSameSpace(sameName), sameName} {
 		for i, item := range current {
 			if _, done := matches[i]; done {
 				continue
@@ -103,6 +112,10 @@ func itemChange(before, after LineItem) (QuoteDiffChange, bool) {
 		change.Before.Amount != change.After.Amount ||
 		change.Before.Trade != change.After.Trade ||
 		change.Before.Unit != change.After.Unit
+	if !differs && before.Space != after.Space {
+		change.Before.Space, change.After.Space = before.Space, after.Space
+		return change, true
+	}
 	return change, differs
 }
 

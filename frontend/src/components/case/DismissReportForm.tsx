@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { TransferReport } from '../../api/types.ts'
 import { dismissReasons, maxDismissReasonLength, transferReportSummary } from '../../lib/payments.ts'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Props = {
   report: TransferReport
@@ -11,6 +12,7 @@ type Props = {
 function DismissReportForm({ report, onCancel, onDismiss }: Props) {
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
+  const { form } = useKeepTyping({ value: reason, what: '刪除匯款回報的原因' })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -23,7 +25,7 @@ function DismissReportForm({ report, onCancel, onDismiss }: Props) {
   }
 
   return (
-    <form className="transfer-report stack" aria-label="刪除匯款回報" onSubmit={handleSubmit}>
+    <form ref={form} className="transfer-report stack" aria-label="刪除匯款回報" onSubmit={handleSubmit}>
       <strong>{transferReportSummary(report)}</strong>
       <span className="hint">業主的付款連結會顯示這個原因。</span>
       <div className="chip-row">

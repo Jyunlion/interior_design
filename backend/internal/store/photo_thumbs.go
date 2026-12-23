@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"strings"
 	"sync"
 
 	"golang.org/x/image/draw"
@@ -33,15 +34,34 @@ func thumbName(fileName string) string {
 	return fileName + thumbSuffix
 }
 
+func withThumbs(fileNames []string) []string {
+	files := make([]string, 0, 2*len(fileNames))
+	for _, name := range fileNames {
+		files = append(files, name, thumbName(name))
+	}
+	return files
+}
+
 func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
-	reader, size, err := s.openServableBlob(ctx, thumbName(photo.fileName))
+	return s.openThumb(ctx, photo.fileName, func() (io.ReadCloser, int64, error) { return s.OpenPhoto(ctx, photo) })
+}
+
+func (s *Store) OpenDocumentThumb(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
+	if !strings.HasPrefix(document.ContentType, "image/") {
+		return nil, 0, ErrNoThumbnail
+	}
+	return s.openThumb(ctx, document.fileName, func() (io.ReadCloser, int64, error) { return s.OpenDocument(ctx, document) })
+}
+
+func (s *Store) openThumb(ctx context.Context, fileName string, openOriginal func() (io.ReadCloser, int64, error)) (io.ReadCloser, int64, error) {
+	reader, size, err := s.openServableBlob(ctx, thumbName(fileName))
 	if err == nil {
 		return reader, size, nil
 	}
 	if !errors.Is(err, blob.ErrNotFound) {
 		return nil, 0, fmt.Errorf("open thumbnail: %w", err)
 	}
-	original, _, err := s.OpenPhoto(ctx, photo)
+	original, _, err := openOriginal()
 	if err != nil {
 		return nil, 0, err
 	}
@@ -50,14 +70,14 @@ func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser,
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := s.photos.Put(ctx, thumbName(photo.fileName), ThumbContentType, data); err != nil {
+	if err := s.photos.Put(ctx, thumbName(fileName), ThumbContentType, data); err != nil {
 		return nil, 0, fmt.Errorf("save thumbnail: %w", err)
 	}
 	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
 }
 
 func makeThumbnail(source io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(source, MaxPhotoBytes))
+	data, err := io.ReadAll(io.LimitReader(source, MaxDocumentBytes))
 	if err != nil {
 		return nil, fmt.Errorf("read photo: %w", err)
 	}
@@ -76,7 +96,8 @@ func makeThumbnail(source io.Reader) ([]byte, error) {
 	}
 	width, height := thumbSize(bounds.Dx(), bounds.Dy())
 	thumb := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.CatmullRom.Scale(thumb, thumb.Bounds(), img, bounds, draw.Src, nil)
+	draw.Draw(thumb, thumb.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.CatmullRom.Scale(thumb, thumb.Bounds(), img, bounds, draw.Over, nil)
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, applyOrientation(thumb, jpegOrientation(data)), &jpeg.Options{Quality: thumbQuality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)

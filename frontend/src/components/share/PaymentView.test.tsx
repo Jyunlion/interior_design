@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import PaymentView from './PaymentView.tsx'
@@ -49,8 +49,8 @@ describe('PaymentView', () => {
       after: 300000,
     }
     render(<PaymentView payment={requested} caseInfo={caseInfo} installments={installments} />)
-    expect(screen.getByText('已付 NT$ 300,000、這次 NT$ 400,000、之後還有 NT$ 300,000')).toBeInTheDocument()
-    const schedule = screen.getByRole('region', { name: '付款分期' })
+    expect(screen.getByText('已付 NT$ 300,000、這次 NT$ 400,000、還沒請款 NT$ 300,000')).toBeInTheDocument()
+    const schedule = screen.getByRole('region', { name: '工程款分期' })
     expect(schedule.querySelector('[aria-current="step"]')).toHaveTextContent('第 2 期本期待付款')
     expect(schedule).toHaveTextContent('未請款')
   })
@@ -196,6 +196,7 @@ describe('PaymentView', () => {
       fireEvent.change(screen.getByLabelText('拍照或選截圖'), { target: { files: [screenshot] } })
       expect(await screen.findByAltText('轉帳截圖')).toHaveAttribute('src', expect.stringContaining('/api/share/pay/photos/7'))
       expect(screen.queryByLabelText('拍照或選截圖')).toBeNull()
+      await waitFor(() => expect(screen.getByRole('button', { name: '送出匯款回報' })).toBeEnabled())
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
     })
@@ -250,5 +251,56 @@ describe('PaymentView', () => {
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 400,000')
     })
+  })
+
+  it('lists what else is already requested apart from what is not requested yet', () => {
+    const payment = { ...requested, name: '第 2 期', amount: 509333, dueOn: '2026-12-29' }
+    const installments = {
+      planned: false,
+      current: 0,
+      lines: [
+        { name: '第 2 期', amount: 509333, status: 'requested' as const, dueOn: '2026-12-29' },
+        { name: '第 3 期', amount: 475833, status: 'requested' as const, dueOn: '2026-12-29' },
+        { name: '第 4 期', amount: 475835, status: 'pending' as const },
+      ],
+      paid: 441000,
+      thisTime: 509333,
+      after: 475835,
+    }
+    render(<PaymentView payment={payment} caseInfo={caseInfo} installments={installments} otherDue={{ lines: [{ name: '第 3 期', amount: 475833, dueOn: '2026-12-29' }], total: 985166 }} />)
+    expect(screen.getByText('已付 NT$ 441,000、這次 NT$ 509,333、還沒請款 NT$ 475,835')).toBeInTheDocument()
+    const other = screen.getByRole('region', { name: '另外還有已請款、還沒付的' })
+    expect(other).toHaveTextContent('第 3 期付款期限 12/29（二）NT$ 475,833')
+    expect(other).toHaveTextContent('連同這次，共要付NT$ 985,166')
+  })
+
+  it('names the contract on the bill, the receipt and the schedule, and mentions the design credit once', () => {
+    const installments = {
+      planned: false,
+      current: 0,
+      lines: [{ name: '簽約', amount: 195300, status: 'partial' as const, paidAmount: 5300, dueOn: '2026-12-29' }],
+      paid: 5300,
+      thisTime: 190000,
+      after: 0,
+      designCredit: 60000,
+    }
+    const signing = { ...requested, name: '簽約', label: '工程款（簽約）', kind: 'construction' as const, amount: 195300, paidAmount: 5300 }
+    const { rerender } = render(<PaymentView payment={signing} caseInfo={caseInfo} installments={installments} />)
+    expect(screen.getByText('工程款（簽約）')).toBeInTheDocument()
+    expect(screen.getByText('茲收到 王先生「王宅」工程款（簽約）')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '工程款分期' })).toBeInTheDocument()
+    expect(screen.getAllByText(/扣掉設計費/)).toHaveLength(1)
+    expect(screen.getByText('工程合約總額已先扣掉設計費 NT$ 60,000，這裡的金額都是扣完後的。')).toBeInTheDocument()
+
+    rerender(<PaymentView payment={{ ...signing, label: '設計費（簽約）', kind: 'design' }} caseInfo={caseInfo} installments={{ ...installments, designCredit: undefined }} />)
+    expect(screen.getByText('設計費（簽約）')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '設計費分期' })).toBeInTheDocument()
+    expect(screen.queryByText(/扣掉設計費/)).toBeNull()
+  })
+
+  it('says so when the designer changed the due date after requesting', () => {
+    render(<PaymentView payment={{ ...requested, dueOn: '2026-12-31', dueChangedFrom: '2026-12-18' }} caseInfo={caseInfo} />)
+    expect(screen.getByText('設計師已把付款期限從 12/18（五）改成 12/31（四）。')).toBeInTheDocument()
+    expect(screen.getByText('請於 12/31（四）前付款')).toBeInTheDocument()
   })
 })

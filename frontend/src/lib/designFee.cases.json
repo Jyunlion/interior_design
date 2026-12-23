@@ -1,0 +1,9 @@
+{
+  "fees": [
+    { "name": "每坪單價", "feeMode": "area", "areaMilli": 28500, "unitPrice": 3500, "lumpSum": 0, "taxRate": 0, "percents": [30, 40, 30], "fee": 99750, "tax": 0, "total": 99750, "amounts": [29925, 39900, 29925] },
+    { "name": "坪數有小數且含稅", "feeMode": "area", "areaMilli": 27333, "unitPrice": 4567, "lumpSum": 0, "taxRate": 5, "percents": [30, 40, 30], "fee": 124830, "tax": 6242, "total": 131072, "amounts": [39322, 52429, 39321] },
+    { "name": "總價四捨五入後尾款補足", "feeMode": "lump", "areaMilli": 28500, "unitPrice": 3500, "lumpSum": 100001, "taxRate": 0, "percents": [33, 33, 34], "fee": 100001, "tax": 0, "total": 100001, "amounts": [33000, 33000, 34001] },
+    { "name": "半元進位", "feeMode": "lump", "areaMilli": 0, "unitPrice": 0, "lumpSum": 12345, "taxRate": 0, "percents": [50, 50], "fee": 12345, "tax": 0, "total": 12345, "amounts": [6173, 6172] },
+    { "name": "一次付清含稅", "feeMode": "lump", "areaMilli": 0, "unitPrice": 0, "lumpSum": 60010, "taxRate": 5, "percents": [100], "fee": 60010, "tax": 3001, "total": 63011, "amounts": [63011] }
+  ]
+}

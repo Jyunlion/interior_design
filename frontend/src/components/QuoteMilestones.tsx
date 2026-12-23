@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone } from '../api/types.ts'
 import { agreedBreakdowns } from '../lib/moneyLineState.ts'
+import { formatMoney, wholeAmounts } from '../lib/format.ts'
 import { splitPresets, type SplitPreset } from '../lib/milestoneSplit.ts'
 import Money from './Money.tsx'
 
@@ -9,12 +10,14 @@ type Props = {
   caseId: number
   milestones: PaymentMilestone[]
   isRevision: boolean
+  quoteGap?: string
+  pendingChange?: { from: number; to: number }
   presetsRef: Ref<HTMLDivElement>
   busy: boolean
   onPreset: (preset: SplitPreset) => void
 }
 
-function QuoteMilestones({ caseId, milestones, isRevision, presetsRef, busy, onPreset }: Props) {
+function QuoteMilestones({ caseId, milestones, isRevision, quoteGap, pendingChange, presetsRef, busy, onPreset }: Props) {
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   return (
     <section className="card stack" aria-labelledby="quote-milestones-title">
@@ -26,6 +29,12 @@ function QuoteMilestones({ caseId, milestones, isRevision, presetsRef, busy, onP
       </div>
       {milestones.length > 0 ? (
         <>
+          {pendingChange && (
+            <p className="notice notice--warning" role="status">
+              總計改成 {formatMoney(pendingChange.to)} 了。下面還是照 {formatMoney(pendingChange.from)} 排的金額，按「儲存」後各期會一起更新。
+            </p>
+          )}
+          {quoteGap && !pendingChange && <p className="hint">{wholeAmounts(quoteGap)}</p>}
           <ol className="group">
             {milestones.map((milestone, index) => (
               <li key={milestone.id}>
@@ -38,14 +47,17 @@ function QuoteMilestones({ caseId, milestones, isRevision, presetsRef, busy, onP
                   </span>
                   <span className="group__aside">
                     <Money amount={milestone.amount} />
+                    {pendingChange && <span className="muted">儲存後更新</span>}
                   </span>
                 </div>
               </li>
             ))}
           </ol>
-          <p className="hint">
-            {isRevision ? '業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。' : '報價金額改了，各期照比例跟著調整。'}
-          </p>
+          {!pendingChange && (
+            <p className="hint">
+              {isRevision ? '業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。' : '報價金額改了，各期照比例跟著調整。'}
+            </p>
+          )}
         </>
       ) : (
         <>

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
+import type { CrewReminder, DayReminders } from '../api/types.ts'
 import TomorrowReminders from './TomorrowReminders.tsx'
 
 function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
@@ -11,14 +11,8 @@ function crew(id: number, trade: string, crewName: string, shareToken: string): 
 const reminders: DayReminders = {
   crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
   appointments: [
-    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
   ],
-  crewRequests: [],
-}
-
-const pipeRequest: CrewRequestReminder = {
-  id: 9, caseId: 3, caseName: '林宅', crewAssignmentId: 4, trade: '水電', crewName: '阿明', item: 'PVC 管', quantity: '10 支', neededOn: '2026-12-11',
-  requester: '阿明', status: 'open', reply: '', createdAt: '2026-12-09T00:00:00Z', handledAt: null, photoIds: [],
 }
 
 function json(body: unknown) {
@@ -91,7 +85,7 @@ describe('TomorrowReminders', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
     const agreed = { ...crew(3, '木作', '阿華', 'crew-c'), agreedPay: 80000 }
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [] })))
     renderBlock()
     const ming = (await screen.findByRole('link', { name: '用 LINE 提醒阿明' })).closest('li')
     const hua = screen.getByRole('link', { name: '用 LINE 提醒阿華' }).closest('li')
@@ -109,10 +103,10 @@ describe('TomorrowReminders', () => {
     vi.stubGlobal('fetch', vi.fn(() => json(reminders)))
     const { unmount } = renderBlock()
     expect(await screen.findByRole('heading', { name: '明天 都提醒過了' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '用 LINE 提醒阿明' })).toHaveTextContent('再傳')
+    expect(screen.getByRole('link', { name: '再傳 LINE 提醒阿明' })).toHaveTextContent('再傳')
     unmount()
 
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [] })))
     const { container } = renderBlock()
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
@@ -123,7 +117,7 @@ describe('TomorrowReminders', () => {
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
     const replied = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: '2026-12-13', startsAt: '', message: '' }
     const appointment = { ...reminders.appointments[0], progressToken: 'progress-1', reply: replied }
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment], crewRequests: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment] })))
     renderBlock()
     expect(await screen.findByText('業主想改時間')).toBeInTheDocument()
     const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒業主丈量' }).getAttribute('href') ?? '')
@@ -131,16 +125,6 @@ describe('TomorrowReminders', () => {
     expect(text).not.toContain('可以到')
   })
 
-  it('lists crew requests needed tomorrow without counting them as reminders', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [pipeRequest] })))
-    renderBlock()
-    expect(await screen.findByRole('heading', { name: '明天' })).toBeInTheDocument()
-    const row = screen.getByRole('link', { name: /叫料：PVC 管 10 支/ })
-    expect(row).toHaveAttribute('href', '/cases/3')
-    expect(row).toHaveTextContent('林宅・水電・阿明・明天要')
-  })
   it('fills agreed pay inline from the mark, prefilled with the last same-trade pay, and drops the mark after saving', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
@@ -151,7 +135,7 @@ describe('TomorrowReminders', () => {
         const url = String(input)
         calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
         if (url.includes('/day-reminders')) {
-          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [], crewRequests: [] })
+          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [] })
         }
         if (url.includes('/crew-last-pay')) {
           return json({ last: { amount: 65000, trade: '水電', caseId: 4, caseName: '林宅', startsOn: '2026-11-01' } })
@@ -160,22 +144,22 @@ describe('TomorrowReminders', () => {
       }),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢 填上' }))
     const field = await screen.findByDisplayValue('65000')
     expect(screen.getByText(/上次 NT\$ 65,000（林宅 11\/1）/)).toBeInTheDocument()
     expect(calls.map((call) => call.url)).toContain('/api/cases/1/crew-last-pay?crewName=%E9%98%BF%E6%98%8E&trade=%E6%B0%B4%E9%9B%BB')
 
     fireEvent.change(field, { target: { value: '68,000' } })
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
-    await waitFor(() => expect(screen.queryByText('還沒講好工錢')).toBeNull())
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
     const save = calls.find((call) => call.method === 'PUT')
     expect(save?.url).toBe('/api/schedule/1/agreed-pay')
     expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: 68000 })
     expect(screen.queryByRole('form', { name: '阿明的議定工錢' })).toBeNull()
-    const line = screen.getByRole('link', { name: 'LINE 給阿明確認工錢' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(`阿明師傅您好，王宅 水電 12/11 工錢講好 NT$ 68,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
-    fireEvent.click(screen.getByRole('button', { name: '完成' }))
-    expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('link', { name: 'LINE 給師傅確認工錢：阿明' })).toBeNull()
   })
 
   it('defaults the inline pay to day rate when this crew was last paid by the day and saves it as dayRate', async () => {
@@ -188,7 +172,7 @@ describe('TomorrowReminders', () => {
         const url = String(input)
         calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
         if (url.includes('/day-reminders')) {
-          return json({ crews: [crew(1, '泥作', '阿土', 'crew-a')], appointments: [], crewRequests: [] })
+          return json({ crews: [crew(1, '泥作', '阿土', 'crew-a')], appointments: [] })
         }
         if (url.includes('/crew-last-pay')) {
           return json({ last: { amount: 2500, trade: '泥作', caseId: 4, caseName: '林宅', startsOn: '2026-11-01', perDay: true } })
@@ -197,7 +181,7 @@ describe('TomorrowReminders', () => {
       }),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填阿土的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '阿土：還沒講好工錢 填上' }))
     const field = await screen.findByDisplayValue('2500')
     expect(screen.getByRole('button', { name: '點工（每工）' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('每工單價（泥作）')).toBeInTheDocument()
@@ -210,13 +194,13 @@ describe('TomorrowReminders', () => {
 
     fireEvent.change(field, { target: { value: '2,800' } })
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
-    await waitFor(() => expect(screen.queryByText('還沒講好工錢')).toBeNull())
+    const line = await screen.findByRole('link', { name: 'LINE 給師傅確認工錢：阿土' })
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
     const save = calls.find((call) => call.method === 'PUT')
     expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: null, dayRate: 2800 })
-    const line = screen.getByRole('link', { name: 'LINE 給阿土確認工錢' })
     expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toContain('工錢講好 點工每工 NT$ 2,800')
-    fireEvent.click(screen.getByRole('button', { name: '完成' }))
-    expect(screen.queryByRole('button', { name: '填阿土的議定工錢' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('button', { name: '阿土：還沒講好工錢 填上' })).toBeNull()
   })
 
   it('rejects a day rate above the limit while a lump sum of that size is fine', async () => {
@@ -225,11 +209,11 @@ describe('TomorrowReminders', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [] }) : json({ last: null }),
       ),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '泥作師傅：還沒講好工錢 填上' }))
     expect(screen.getByRole('button', { name: '包工' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '150000' } })
     expect(screen.getByRole('button', { name: '存工錢' })).toBeEnabled()
@@ -244,11 +228,11 @@ describe('TomorrowReminders', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [] }) : json({ last: null }),
       ),
     )
     renderBlock()
-    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    fireEvent.click(await screen.findByRole('button', { name: '泥作師傅：還沒講好工錢 填上' }))
     expect(screen.getByRole('textbox')).toHaveValue('')
     expect(screen.getByRole('button', { name: '存工錢' })).toBeDisabled()
     expect(fetch).toHaveBeenCalledTimes(1)

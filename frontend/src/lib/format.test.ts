@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals } from './format.ts'
+import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, unbrokenMoney, wholeAmounts } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -21,6 +21,35 @@ describe('format', () => {
     expect(parseMoney('12.5')).toBeNull()
   })
 
+  it.each([
+    ['30萬', 300000],
+    ['1.5萬', 15000],
+    ['1.2345 萬', 12345],
+    ['０.５萬', 5000],
+    ['３００，０００', 300000],
+    ['１２萬元', 120000],
+    ['5000元', 5000],
+    ['-2萬', -20000],
+    ['0萬', 0],
+  ])('reads %s the way a designer means it', (text, amount) => {
+    expect(parseMoney(text)).toBe(amount)
+  })
+
+  it.each(['1.23456萬', '.5萬', '萬', '30萬5', '三十萬', '30k', '1.5', ''])('refuses %s instead of guessing', (text) => {
+    expect(parseMoney(text)).toBeNull()
+  })
+
+  it('never reads a count or a percentage in units of 萬', () => {
+    expect(parseWholeNumber('0.01萬')).toBeNull()
+    expect(parseWholeNumber('５０')).toBe(50)
+  })
+
+  it('says what it understood only when that is not already on screen', () => {
+    expect(readMoney('300,000')).toEqual({ understood: '', problem: '' })
+    expect(readMoney('30萬').understood).toBe('＝ NT$\u00a0300,000')
+    expect(readMoney('30k')).toEqual({ understood: '', problem: '看不懂「30k」，請填整數金額，例如 300,000 或 30 萬' })
+  })
+
   it('matches the backend half-up rounding', () => {
     expect(lineAmount(2500, 3333)).toBe(8333)
     expect(lineAmount(1500, 3)).toBe(5)
@@ -37,5 +66,12 @@ describe('formatShortDateTime', () => {
   it('shows month, day and 24-hour time in Taipei', () => {
     expect(formatShortDateTime('2026-12-10T14:02:45Z')).toBe('12/10 22:02')
     expect(formatShortDateTime('2026-12-31T16:05:00Z')).toBe('1/1 00:05')
+  })
+})
+
+describe('wholeAmounts', () => {
+  it('ties every amount in a sentence to its currency sign', () => {
+    expect(wholeAmounts('已付 NT$ 1,000・尚待付款 NT$ 12,345,678')).toBe('已付 NT$\u00a01,000・尚待付款 NT$\u00a012,345,678')
+    expect(unbrokenMoney(-85333)).toBe('-NT$\u00a085,333')
   })
 })

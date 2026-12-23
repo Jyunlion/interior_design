@@ -41,8 +41,8 @@ type PairablePhoto struct {
 	TakenOn string `json:"takenOn"`
 }
 
-const pairablePhotoFilter = `p.expense_id IS NULL AND p.transfer_milestone_id IS NULL
-	AND p.crew_request_assignment_id IS NULL AND p.crew_claim_assignment_id IS NULL
+const pairablePhotoFilter = `NOT p.is_reference AND p.expense_id IS NULL AND p.transfer_milestone_id IS NULL
+	AND p.crew_request_assignment_id IS NULL AND p.crew_claim_assignment_id IS NULL AND p.crew_issue_assignment_id IS NULL
 	AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL
 	     OR p.punch_fix_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR p.crew_assignment_id IS NOT NULL)`
 

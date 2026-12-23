@@ -18,6 +18,7 @@ const tile: MaterialOrder = {
   warnings: ['late_for_crew', 'overdue'],
   expenseId: null,
   expenseAmount: 0,
+  selectionId: null,
   createdAt: '2026-12-15T02:00:00Z',
 }
 
@@ -30,6 +31,7 @@ const confirmed: Selection = {
   item: '壁磚',
   spec: '白色亮面',
   note: '',
+  trade: '',
   photoIds: [],
   status: 'confirmed',
   confirmedAt: '2026-12-10T02:00:00Z',
@@ -54,7 +56,7 @@ function stubApi(orders: MaterialOrder[]) {
       const method = init?.method ?? 'GET'
       calls.push({ method, url, body: init?.body ? String(init.body) : undefined })
       if (url.endsWith('/selections')) {
-        return json([confirmed, { ...confirmed, id: 6, status: 'draft' }])
+        return json([confirmed, { ...confirmed, id: 6, item: '地磚', status: 'draft' }])
       }
       if (method === 'GET') {
         return json({ orders, trades: [{ trade: '泥作', startsOn: '2026-12-15' }] })
@@ -161,7 +163,32 @@ describe('CaseMaterialOrders', () => {
       trade: '泥作',
       orderedOn: '2026-12-19',
       expectedOn: '2026-12-24',
+      selectionId: 5,
     })
+  })
+
+  it('offers one LINE order per vendor for what was ordered from selections today, without the client name', async () => {
+    const today: MaterialOrder = { ...tile, orderedOn: '2026-12-19', expectedOn: '', warnings: [], selectionId: 5, crewStartsOn: '2026-12-28', note: '客浴、40 箱' }
+    stubApi([today, { ...today, id: 2, item: '門檻', note: '' }, { ...today, id: 3, item: '主燈', vendor: '' }, { ...tile, id: 4, item: '昨天訂的', selectionId: 6 }, { ...today, id: 5, item: '改選的磚', selectionState: 'reopened' }])
+    renderOrders()
+    const send = await screen.findByRole('group', { name: '傳給廠商下訂' })
+    expect(within(send).getAllByRole('link')).toHaveLength(2)
+    const text = decodeURIComponent(within(send).getByRole('link', { name: 'LINE 下訂：大同建材' }).getAttribute('href') ?? '')
+    expect(text).toContain('大同建材您好，想訂下面的材料：\n1. 霧面灰地磚（客浴、40 箱），12/28（一）前要到\n2. 門檻，12/28（一）前要到\n送貨地點：台北市信義路 1 號')
+    expect(text).not.toMatch(/林宅|主燈|昨天訂的|改選的磚|NT\$/)
+  })
+
+  it('says when the client changed or reopened the choice behind an order, also after it arrived', async () => {
+    const calls = stubApi([{ ...tile, selectionId: 4, selectionState: 'changed', selectionNow: '白色亮面' }, { ...faucet, selectionId: 9, selectionState: 'reopened' }])
+    renderOrders()
+    expect(await screen.findByText('業主改選「白色亮面」，要跟廠商改單')).toBeInTheDocument()
+    expect(screen.getByText('業主還在重選這項，先跟廠商說暫緩')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '編輯：霧面灰地磚' }))
+    fireEvent.change(await screen.findByRole('combobox', { name: /^對應的選材/ }), { target: { value: '5' } })
+    expect(screen.getByRole('textbox', { name: '品項' })).toHaveValue('壁磚 白色亮面')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(JSON.parse(calls.find((c) => c.method === 'PUT')?.body ?? '{}')).toMatchObject({ item: '壁磚 白色亮面', note: '40 箱', selectionId: 5 })
   })
 
   it('asks before deleting an order', async () => {

@@ -12,7 +12,7 @@
 | `DATA_DIR` | `./data` | 本機照片資料夾的上層目錄 |
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
-| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁程式檔的 `modulepreload`） |
+| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁與該種連結畫面程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
 | `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
 | `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |
@@ -38,8 +38,8 @@
 |------|------|
 | 功能變更 | 各自的分支 → PR 到 `develop` → 本機跑過相關檢查、GitHub CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
 | 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（repo 會自動刪除已合併的來源分支，所以不用 `develop` 當來源）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
-| CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端、前端、端對端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
-| 套件更新 | Dependabot 每週一 09:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天；英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
+| CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端測試 `backend-test` 分三份、檢查 `backend-lint`，由 `backend` 彙總；端對端 `e2e-test` 分四份：`main` 兩份、`studio-global`、WebKit，由 `e2e` 彙總；彙總的任一份失敗它就失敗。Go 編譯與瀏覽器快取由 `warm-cache.yml` 準備。另有前端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
+| 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
 | Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
 | Ruleset `protect-main` | 禁止刪除與 force push；只能透過 PR 合併，且 `backend`、`frontend` 檢查要通過 |
 | Fork PR | 外部人士從 fork 開的 PR 要你核准後才會跑 Actions |
@@ -96,15 +96,14 @@ rm key.json
 
 - 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料」按「下載最近的自動備份」能下載。
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
-- 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。
-- 免費額度估算：壓縮後一個案件約 3～40 KB（簽名圖、LINE 對話占最多），50 個案件約 0.2～2 MB，30 份約 6～60 MB；Cloud Storage 免費層（US 區域）5 GB、每月 5,000 次寫入，每天 1 次寫入、1 次刪除遠低於額度。
-- 還沒設定 LINE 每日整理的排程時，照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰），備份就會一起跑。只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
+- 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
+- 用量：50 個案件一份約 0.2～2 MB，30 份約 6～60 MB，遠低於 Cloud Storage 免費額度。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。
 - 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
 
 ### 從備份還原（`backend/cmd/restore`）
 
-- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
+- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、工作室標誌、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
 - 只能還原到空白資料庫（已有任何資料就拒絕，預設的日誌常用片語除外），整個還原在同一個交易內，完成後把 id 序號接續到最大值。
 - 先檢查：`cd backend && go run ./cmd/restore --dry-run backup.json`（沒設 `DATABASE_URL` 只檢查檔案；有設則在交易內試還原後復原）。
 - 還原：`DATABASE_URL=<新的空白資料庫> go run ./cmd/restore backup.json`，結束會列出各資料表筆數。舊版備份檔（沒有 `tables`）無法還原，請重新下載。
@@ -115,7 +114,7 @@ rm key.json
 
 | 部分 | 和正式站的差別 |
 |------|----------------|
-| 資料庫 | 同一個 Neon 專案裡另開的資料庫（`DEV_DATABASE_URL`），共用運算額度，不會碰到正式資料；和正式站一樣是同一組 secret 就拒絕部署 |
+| 資料庫 | 同一個 Neon 專案裡另開的資料庫（`DEV_DATABASE_URL`），共用運算額度，不會碰到正式資料；`DEV_DATABASE_URL` 和正式站的 `DATABASE_URL` 相同時拒絕部署 |
 | 照片 | 同一個 bucket 的 `dev/` 資料夾 |
 | 映像檔 | Artifact Registry 的 `server-dev`，和正式站一樣只留最新 3 版 |
 | 登入密碼 | 預設和正式站相同；想分開就另設 `DEV_DESIGNER_PASSWORD` |
@@ -167,7 +166,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 - 費用：每檢查一次才計費，依 Opus 5.6 定價（每百萬 token 輸入 US$4、輸出 US$20）估計一張圖約 US$0.05～0.2，頁數多的 PDF 更高。額度用完時 API 會停，畫面會說明原因，其他功能不受影響。
 - 送出的內容、遮蔽規則與限制見[計畫](plans/2026-12-22-drawing-ai-review.md)。Opus 5.6 會保留請求內容 30 天，預設不用於訓練。
-- 準確度：2026-12-22 用 3 份自製範例圖實測過一次（14 個預埋問題都有抓到），之後不再跑付費測試。
+- 準確度：2026-12-22 用 3 份自製範例圖實測過一次，14 個預埋問題都有抓到。
 
 ## 每年更新國定假日資料
 

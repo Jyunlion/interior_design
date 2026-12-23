@@ -1,0 +1,55 @@
+.library-switch {
+  margin-top: 0;
+}
+
+.library-switch__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.material-row {
+  justify-content: flex-start;
+}
+
+.material-thumb {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.material-thumb--blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.material-summary {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.material-contact {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.material-contact .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.selection-library {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}

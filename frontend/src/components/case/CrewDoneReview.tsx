@@ -11,12 +11,19 @@ import {
   openPunchConfirmText,
   pastReworkRequest,
 } from '../../lib/crewDoneReview.ts'
+import { doneChangeReworkNote } from '../../lib/crewChanges.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
+import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import CrewDoneChangeNotice from './CrewDoneChangeNotice.tsx'
+import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
+import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -25,11 +32,12 @@ type Props = { assignment: CrewAssignment; run: Run }
 type Reply = { title: string; message: (link: string) => string; token: string }
 
 function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string) => void }) {
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(() => (assignment.doneChange ? doneChangeReworkNote(assignment.doneChange, maxReworkNote) : ''))
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [pending, setPending] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { form } = useKeepTyping({ value: [note, photoIds], what: `請${assignment.trade}補做的地方` })
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -47,12 +55,12 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
   }
 
   return (
-    <form className="stack" onSubmit={handleSubmit} aria-label="請師傅補做">
+    <form ref={form} className="stack" onSubmit={handleSubmit} aria-label="請師傅補做">
       <label className="field">
         <span>要補做的地方</span>
         <textarea
           className="input"
-          rows={3}
+          rows={assignment.doneChange ? 6 : 3}
           maxLength={maxReworkNote}
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -62,9 +70,9 @@ function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string
       <PhotoUploader
         caseId={assignment.caseId}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, maxReworkPhotos))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxReworkPhotos))}
         onPendingChange={setPending}
-        disabled={photoIds.length >= maxReworkPhotos}
+        full={photoIds.length >= maxReworkPhotos}
         addLabel={`拍要補做的地方（最多 ${maxReworkPhotos} 張）`}
         alt="補做照片"
       />
@@ -118,34 +126,66 @@ function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignmen
 
 function CrewDoneReview({ assignment, run }: Props) {
   const [reworking, setReworking] = useState(false)
-  const [askingPunch, setAskingPunch] = useState(false)
+  const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
+  const [unprepared, setUnprepared] = useState<Omit<Reply, 'token'> | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
     return null
   }
 
+  function clearReply() {
+    setReply(null)
+    setUnprepared(null)
+  }
+
   async function showReply(title: string, message: (link: string) => string) {
+    setUnprepared(null)
     const link = await api.crewAssignmentLink(assignment.id).catch(() => null)
     if (link) {
       setReply({ title, message, token: link.token })
+    } else {
+      setUnprepared({ title, message })
     }
   }
 
   const punchText = openPunchConfirmText(assignment.openPunchItems)
 
-  function askConfirm() {
+  const missingPhotos = missingPhotoItems(assignment.photoItems ?? [])
+  const askingPhotos = asking === 'photos' && missingPhotos.length > 0
+  const askingPunch = asking === 'punch'
+
+  function ask(question: 'photos' | 'punch') {
+    clearReply()
+    setReworking(false)
+    setAsking(question)
+  }
+
+  function confirmUnlessPunch() {
     if (punchText) {
-      setReply(null)
-      setReworking(false)
-      setAskingPunch(true)
+      ask('punch')
       return
     }
     void confirm()
   }
 
+  function askConfirm() {
+    if (missingPhotos.length > 0) {
+      ask('photos')
+      return
+    }
+    confirmUnlessPunch()
+  }
+
+  function photosWaived() {
+    if (punchText) {
+      void run(() => Promise.resolve())
+    }
+    confirmUnlessPunch()
+  }
+
   async function confirm() {
-    setAskingPunch(false)
+    setAsking(null)
     if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))) {
       setReworking(false)
       await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
@@ -153,10 +193,23 @@ function CrewDoneReview({ assignment, run }: Props) {
   }
 
   async function undo() {
-    setReply(null)
+    clearReply()
     await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
   }
 
+  async function reopenForRework() {
+    clearReply()
+    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))) {
+      setReworking(true)
+    }
+  }
+
+  async function acceptChange() {
+    clearReply()
+    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
+  }
+
+  const change = assignment.doneChange
   const rework = assignment.rework
   const pastRequest = pastReworkRequest(assignment)
   return (
@@ -188,17 +241,41 @@ function CrewDoneReview({ assignment, run }: Props) {
           <p className="crew-status crew-status--overdue">完工待確認</p>
         </>
       )}
-      {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
-      {askingPunch && state !== 'confirmed' && (
-        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAskingPunch(false)} onConfirm={() => void confirm()} />
-      )}
-      {state !== 'confirmed' && !askingPunch && (
+      {change && <CrewDoneChangeNotice caseId={assignment.caseId} change={change} />}
+      {change && state === 'confirmed' && (
         <div className="button-row">
-          <button type="button" className="button button--primary button--small" onClick={askConfirm}>
-            確認完工
+          <button type="button" className="button button--primary button--small" onClick={() => void reopenForRework()}>
+            取消確認，請師傅補做
+          </button>
+          <button type="button" className="button button--secondary button--small" onClick={() => void acceptChange()}>
+            不用補做
+          </button>
+        </div>
+      )}
+      {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
+      {state !== 'confirmed' && <StandardsReminder standards={assignment.standards} />}
+      {askingPhotos && state !== 'confirmed' && (
+        <MissingPhotosAsk
+          crew={assignment}
+          items={missingPhotos}
+          proceedLabel="仍要確認完工"
+          cancelLabel="先不確認"
+          onProceed={confirmUnlessPunch}
+          onWaived={photosWaived}
+          onAsked={() => void run(() => Promise.resolve())}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+      {askingPunch && state !== 'confirmed' && (
+        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAsking(null)} onConfirm={() => void confirm()} />
+      )}
+      {state !== 'confirmed' && !askingPhotos && !askingPunch && (
+        <div className="button-row">
+          <button type="button" className={`button button--small ${change ? 'button--secondary' : 'button--primary'}`} onClick={askConfirm}>
+            {change ? '不用補做，確認完工' : '確認完工'}
           </button>
           {state === 'pending' && !reworking && (
-            <button type="button" className="button button--secondary button--small" onClick={() => { setReply(null); setReworking(true) }}>
+            <button type="button" className={`button button--small ${change ? 'button--primary' : 'button--secondary'}`} onClick={() => { clearReply(); setReworking(true) }}>
               請師傅補做
             </button>
           )}
@@ -220,8 +297,9 @@ function CrewDoneReview({ assignment, run }: Props) {
         />
       )}
       {reply && (
-        <ShareActions token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
+        <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
       )}
+      {unprepared && <LoadRetryNotice text={`「${unprepared.title}」的訊息沒準備好，還沒傳給師傅。`} onRetry={() => void showReply(unprepared.title, unprepared.message)} />}
     </section>
   )
 }

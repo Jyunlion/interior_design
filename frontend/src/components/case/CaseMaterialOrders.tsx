@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput, Selection } from '../../api/types.ts'
+import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder, MaterialOrderInput } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { materialOrderFrom } from '../../lib/materials.ts'
 import {
   materialOrderArrived,
   materialOrderCanExpense,
@@ -15,48 +16,52 @@ import {
   vendorDeliveryMessage,
 } from '../../lib/materialOrders.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
+import { orderableSelections } from '../../lib/selections.ts'
 import { lineShareUrl } from '../../lib/share.ts'
+import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
+import LineShareLink from '../LineShareLink.tsx'
+import MaterialPicker from '../MaterialPicker.tsx'
+import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
+import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import RowEditor from '../RowEditor.tsx'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import LookupNote from '../LookupNote.tsx'
+import '../../styles/selection-orders.css'
 
 type Trades = CaseMaterialOrdersData['trades']
-type Editing = { id: number | null; input: MaterialOrderInput }
 
 function emptyInput(today: string): MaterialOrderInput {
-  return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '' }
+  return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '', selectionId: null }
 }
 
 function toInput(order: MaterialOrder): MaterialOrderInput {
-  const { item, vendor, note, trade, orderedOn, expectedOn } = order
-  return { item, vendor, note, trade, orderedOn, expectedOn }
-}
-
-function useConfirmedSelections(caseId: number): Selection[] {
-  const [selections, setSelections] = useState<Selection[]>([])
-  useEffect(() => {
-    api
-      .listSelections(caseId)
-      .then((list) => setSelections(Array.isArray(list) ? list.filter((s) => s.status === 'confirmed') : []))
-      .catch(() => setSelections([]))
-  }, [caseId])
-  return selections
+  const { item, vendor, note, trade, orderedOn, expectedOn, selectionId } = order
+  return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
 }
 
 type FormProps = {
   caseId: number
-  editing: Editing
+  initial: MaterialOrderInput
+  isNew?: boolean
   trades: Trades
-  onSave: (input: MaterialOrderInput) => Promise<void>
-  onDelete?: () => Promise<void>
+  onSave: (input: MaterialOrderInput) => Promise<boolean>
+  onDelete?: () => Promise<unknown>
   onCancel: () => void
 }
 
-function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel }: FormProps) {
-  const [input, setInput] = useState(editing.input)
+function MaterialOrderForm({ caseId, initial, isNew = false, trades, onSave, onDelete, onCancel }: FormProps) {
+  const [opened] = useState(initial)
+  const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [picking, setPicking] = useState(false)
   const listId = useId()
-  const selections = useConfirmedSelections(caseId)
+  const form = useRef<HTMLFormElement>(null)
+  const selectionsInfo = useLoaded(`selections:${caseId}`, () => api.listSelections(caseId))
+  const selections = orderableSelections(selectionsInfo.value ?? [], opened.selectionId)
 
   function set<K extends keyof MaterialOrderInput>(key: K, value: MaterialOrderInput[K]) {
     setInput((current) => ({ ...current, [key]: value }))
@@ -65,16 +70,24 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   function fillFromSelection(id: string) {
     const selection = selections.find((s) => String(s.id) === id)
     if (!selection) {
+      set('selectionId', null)
       return
     }
-    setInput((current) => ({ ...current, item: selectionOrderItem(selection), note: current.note || selection.location }))
+    setInput((current) => ({ ...current, selectionId: selection.id, item: selectionOrderItem(selection), note: current.note || selection.location }))
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function store(): Promise<boolean> {
     setBusy(true)
-    await onSave(input)
+    const saved = await onSave(input)
     setBusy(false)
+    return saved
+  }
+
+  useUnsavedEdit({ dirty: differs(input, opened), what: `下訂 ${input.item.trim()}`.trim(), save: async () => input.item.trim() !== '' && input.orderedOn !== '' && !busy && store(), undo: isNew ? undefined : () => onSave(opened), element: form })
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    void store()
   }
 
   async function remove() {
@@ -84,83 +97,92 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   }
 
   return (
-    <form className="material-order-form stack" onSubmit={handleSubmit}>
-      {editing.id === null && selections.length > 0 && (
+    <>
+      <form ref={form} className="material-order-form stack" onSubmit={handleSubmit}>
+        <LookupNote need={selectionsInfo} loading="正在載入這案的選材…" failed="選材沒載入，還不能從選材帶入。" />
+        {selections.length > 0 && (
+          <label className="field">
+            <span>{isNew ? '從已確認選材帶入（選填）' : '對應的選材（選填，換了會改品項）'}</span>
+            <select className="input" value={input.selectionId ?? ''} onChange={(e) => fillFromSelection(e.target.value)}>
+              <option value="">{isNew ? '選一項選材…' : '沒有對應'}</option>
+              {selections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {[s.location, s.item, s.spec].filter(Boolean).join('・')}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {isNew && (
+          <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
+            從材料庫帶入
+          </button>
+        )}
         <label className="field">
-          <span>從已確認選材帶入（選填）</span>
-          <select className="input" value="" onChange={(e) => fillFromSelection(e.target.value)}>
-            <option value="">選一項選材…</option>
-            {selections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {[s.location, s.item, s.spec].filter(Boolean).join('・')}
-              </option>
-            ))}
-          </select>
+          <span>品項</span>
+          <input className="input" value={input.item} maxLength={maxMaterialOrderItem} required placeholder="例：60x60 霧面灰地磚" onChange={(e) => set('item', e.target.value)} />
         </label>
-      )}
-      <label className="field">
-        <span>品項</span>
-        <input className="input" value={input.item} maxLength={maxMaterialOrderItem} required placeholder="例：60x60 霧面灰地磚" onChange={(e) => set('item', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>廠商（選填）</span>
-        <input className="input" value={input.vendor} maxLength={50} placeholder="例：大同建材" onChange={(e) => set('vendor', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>數量／備註（選填）</span>
-        <input className="input" value={input.note} maxLength={200} placeholder="例：40 箱、客浴" onChange={(e) => set('note', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>給哪個工種用（選填，用來比對進場日）</span>
-        <input className="input" list={`${listId}-trades`} value={input.trade} maxLength={30} placeholder="例：泥作" onChange={(e) => set('trade', e.target.value)} />
-        <datalist id={`${listId}-trades`}>
-          {trades.map((t) => (
-            <option key={t.trade} value={t.trade} />
-          ))}
-        </datalist>
-      </label>
-      {trades.length > 0 && (
-        <div className="chip-row" role="group" aria-label="工種快選">
-          {trades.map((t) => (
-            <button
-              key={t.trade}
-              type="button"
-              className={`chip-link${input.trade === t.trade ? ' chip-link--active' : ''}`}
-              aria-pressed={input.trade === t.trade}
-              onClick={() => set('trade', input.trade === t.trade ? '' : t.trade)}
-            >
-              {t.trade}
+        <label className="field">
+          <span>廠商（選填）</span>
+          <input className="input" value={input.vendor} maxLength={50} placeholder="例：大同建材" onChange={(e) => set('vendor', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>數量／備註（選填）</span>
+          <input className="input" value={input.note} maxLength={200} placeholder="例：40 箱、客浴" onChange={(e) => set('note', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>給哪個工種用（選填，用來比對進場日）</span>
+          <input className="input" list={`${listId}-trades`} value={input.trade} maxLength={30} placeholder="例：泥作" onChange={(e) => set('trade', e.target.value)} />
+          <datalist id={`${listId}-trades`}>
+            {trades.map((t) => (
+              <option key={t.trade} value={t.trade} />
+            ))}
+          </datalist>
+        </label>
+        {trades.length > 0 && (
+          <div className="chip-row" role="group" aria-label="工種快選">
+            {trades.map((t) => (
+              <button
+                key={t.trade}
+                type="button"
+                className={`chip-link${input.trade === t.trade ? ' chip-link--active' : ''}`}
+                aria-pressed={input.trade === t.trade}
+                onClick={() => set('trade', input.trade === t.trade ? '' : t.trade)}
+              >
+                {t.trade}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="field">
+          <span>下訂日</span>
+          <input className="input" type="date" value={input.orderedOn} required onChange={(e) => set('orderedOn', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>預計到貨日（選填）</span>
+          <input className="input" type="date" value={input.expectedOn} min={input.orderedOn || undefined} onChange={(e) => set('expectedOn', e.target.value)} />
+        </label>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary" disabled={busy}>
+            儲存
+          </button>
+        </div>
+        {onDelete &&
+          (confirmingDelete ? (
+            <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
+              確定刪除「{opened.item}」
+            </button>
+          ) : (
+            <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
+              刪除
             </button>
           ))}
-        </div>
-      )}
-      <label className="field">
-        <span>下訂日</span>
-        <input className="input" type="date" value={input.orderedOn} required onChange={(e) => set('orderedOn', e.target.value)} />
-      </label>
-      <label className="field">
-        <span>預計到貨日（選填）</span>
-        <input className="input" type="date" value={input.expectedOn} min={input.orderedOn || undefined} onChange={(e) => set('expectedOn', e.target.value)} />
-      </label>
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          儲存
-        </button>
-      </div>
-      {onDelete &&
-        (confirmingDelete ? (
-          <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
-            確定刪除「{editing.input.item}」
-          </button>
-        ) : (
-          <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
-            刪除
-          </button>
-        ))}
-    </form>
+      </form>
+      {picking && <MaterialPicker onPick={(material) => setInput((current) => materialOrderFrom(current, material))} onClose={() => setPicking(false)} />}
+    </>
   )
 }
 
@@ -193,6 +215,7 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
           {line}
         </span>
       ))}
+      <OrderSelectionNote order={order} />
       <MaterialOrderExpenseBadge order={order} />
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
@@ -226,12 +249,32 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
   )
 }
 
-function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
+function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[]; address: string }) {
+  return (
+    <div className="notice stack" role="group" aria-label="傳給廠商下訂">
+      <strong>今天建的下訂，傳給廠商</strong>
+      <ul className="vendor-send">
+        {groups.map(({ vendor, orders }) => (
+          <li key={vendor} className="row">
+            <span>
+              {vendor || '沒填廠商'} <span className="muted">{orders.length} 項</span>
+            </span>
+            <LineShareLink className="button button--line button--small" label={`LINE 下訂：${vendor || '沒填廠商'}`} message={vendorOrderMessage(vendor, orders, address)}>
+              LINE 下訂
+            </LineShareLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Case; refresh?: number; onChanged: () => void }) {
   const [data, setData] = useState<CaseMaterialOrdersData | null>(null)
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const rows = useRowEditors()
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [expensingId, setExpensingId] = useState<number | null>(null)
+  const [expensing, setExpensing] = useState<number[]>([])
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${materialOrdersAnchor}`
@@ -253,17 +296,23 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseData.id])
 
-  useEffect(load, [load])
+  useEffect(load, [load, refresh])
 
-  async function run(action: () => Promise<unknown>) {
+  const stopExpensing = (id: number) => setExpensing((current) => current.filter((other) => other !== id))
+
+  async function run(action: () => Promise<unknown>, row?: RowKey): Promise<boolean> {
     try {
       await action()
-      setEditing(null)
+      if (row !== undefined) {
+        rows.close(row)
+      }
       setError('')
       load()
       onChanged()
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
     }
   }
 
@@ -278,47 +327,52 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
   }
   const open = data.orders.filter((order) => !materialOrderArrived(order))
   const warning = materialOrdersWarningSummary(open)
-  const editingId = editing?.id ?? null
+  const adding = rows.isOpen('new')
+  const toSend = ordersToSend(data.orders, today)
   return (
     <section ref={section} id={materialOrdersAnchor} className="material-orders stack" aria-labelledby="material-orders-heading">
       <div className="row">
         <h2 id="material-orders-heading" className="section-title">
           材料下訂{open.length > 0 && <span className="muted"> {open.length} 項未到</span>}
         </h2>
-        {!editing && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput(today) })}>
+        {!adding && (
+          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
             ＋ 新增下訂
           </button>
         )}
       </div>
-      {data.orders.length === 0 && !editing && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
+      {data.orders.length === 0 && !adding && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
       {warning && (
         <p className="notice notice--warning" role="status">
           {warning}，記得問廠商。
         </p>
       )}
-      {editing && editingId === null && (
+      {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
+      <RowEditor rows={rows} row="new">
         <MaterialOrderForm
           caseId={caseData.id}
-          editing={editing}
+          initial={emptyInput(today)}
+          isNew
           trades={data.trades}
-          onSave={(input) => run(() => api.createMaterialOrder(caseData.id, input))}
-          onCancel={() => setEditing(null)}
+          onSave={(input) => run(() => api.createMaterialOrder(caseData.id, input), 'new')}
+          onCancel={() => rows.close('new')}
         />
-      )}
+      </RowEditor>
       {data.orders.length > 0 && (
         <ul className="group">
           {data.orders.map((order) =>
-            editingId === order.id && editing ? (
+            rows.isOpen(order.id) ? (
               <li key={order.id} className="group__item">
-                <MaterialOrderForm
-                  caseId={caseData.id}
-                  editing={editing}
-                  trades={data.trades}
-                  onSave={(input) => run(() => api.updateMaterialOrder(order.id, input))}
-                  onDelete={() => run(() => api.deleteMaterialOrder(order.id))}
-                  onCancel={() => setEditing(null)}
-                />
+                <RowEditor rows={rows} row={order.id}>
+                  <MaterialOrderForm
+                    caseId={caseData.id}
+                    initial={toInput(order)}
+                    trades={data.trades}
+                    onSave={(input) => run(() => api.updateMaterialOrder(order.id, input), order.id)}
+                    onDelete={() => run(() => api.deleteMaterialOrder(order.id), order.id)}
+                    onCancel={() => rows.close(order.id)}
+                  />
+                </RowEditor>
               </li>
             ) : (
               <OrderRow
@@ -327,16 +381,16 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
                 order={order}
                 today={today}
                 busy={busyId === order.id}
-                expensing={expensingId === order.id}
-                onExpense={(open) => setExpensingId(open ? order.id : null)}
+                expensing={expensing.includes(order.id)}
+                onExpense={(open) => (open ? setExpensing([...expensing, order.id]) : stopExpensing(order.id))}
                 onExpenseRecorded={() => {
-                  setExpensingId(null)
+                  stopExpensing(order.id)
                   load()
                   onChanged()
                 }}
                 onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
                 onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
-                onEdit={() => setEditing({ id: order.id, input: toInput(order) })}
+                onEdit={() => rows.open(order.id)}
               />
             ),
           )}

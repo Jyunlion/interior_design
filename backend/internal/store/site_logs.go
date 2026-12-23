@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,6 +16,8 @@ type SiteLogInput struct {
 	ConcealedWork bool    `json:"concealedWork"`
 	PhotoIDs      []int64 `json:"photoIds"`
 	StopReason    string  `json:"stopReason"`
+
+	fromIntake bool
 }
 
 type SiteLog struct {
@@ -25,6 +28,7 @@ type SiteLog struct {
 	ConcealedWork bool      `json:"concealedWork"`
 	PhotoIDs      []int64   `json:"photoIds"`
 	StopReason    string    `json:"stopReason"`
+	FromIntake    bool      `json:"fromIntake,omitempty"`
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
@@ -73,8 +77,8 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	now := s.timestamp()
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, now).Scan(&id)
+		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert site log: %w", err)
 	}
@@ -84,13 +88,13 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	return id, touchCase(ctx, tx, caseID, now)
 }
 
-const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, created_at`
+const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at`
 
 func scanSiteLog(row interface{ Scan(...any) error }) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
 	var createdAt string
-	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &createdAt); err != nil {
+	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt); err != nil {
 		return SiteLog{}, err
 	}
 	log.ConcealedWork = concealed == 1
@@ -111,11 +115,12 @@ func (s *Store) loadSiteLog(ctx context.Context, id int64) (SiteLog, error) {
 }
 
 func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {
-	if _, err := s.GetCase(ctx, caseID); err != nil {
-		return nil, err
-	}
-	logs, err := s.listSiteLogs(ctx, oneCase(caseID))
-	return logs.of(caseID), err
+	return listOfCase(ctx, s, caseID, s.listSiteLogs)
+}
+
+func (s *Store) ListProgressSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {
+	logs, err := s.ListSiteLogs(ctx, caseID)
+	return slices.DeleteFunc(logs, func(log SiteLog) bool { return log.FromIntake }), err
 }
 
 func (s *Store) listSiteLogs(ctx context.Context, scope caseScope) (byCase[SiteLog], error) {

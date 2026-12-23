@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ShareView, Studio } from '../../api/types.ts'
 import ProgressView from './ProgressView.tsx'
+import { renderInRouter as render } from '../../test/router.tsx'
 import WarrantyCard from './WarrantyCard.tsx'
 
 const studio: Studio = {

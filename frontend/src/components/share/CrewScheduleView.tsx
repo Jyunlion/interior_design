@@ -2,15 +2,19 @@ import { useState } from 'react'
 import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
+import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import DayRangeText from './DayRangeText.tsx'
 import { copyText } from '../../lib/share.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
+import { UnreportedVisits, VisitNews, VisitsWithNothingUrgent, VisitsToFinish } from './CrewFinishedVisits.tsx'
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
+import '../../styles/crew-link.css'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
 
@@ -38,6 +42,7 @@ function canConfirm(visit: CrewScheduleVisit): boolean {
 }
 
 function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' | 'onConfirm'>) {
+  const reloadWhenChanged = useReloadWhenChanged()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -47,7 +52,7 @@ function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' |
       await onConfirm()
       setError('')
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -99,6 +104,8 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
         <span className={`badge badge--${status.badge}`}>{status.text}</span>
       </p>
       <p className="crew-hero__dates"><DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} /></p>
+      {visit.dateChange && <p className="crew-date-change">{crewDateChangeText(visit.dateChange, visit, canConfirm(visit))}</p>}
+      {visit.crewToken && <VisitNews needs={visit.needs ?? []} />}
       <VisitCalendar visit={visit} />
       {visit.address && (
         <p className="crew-schedule__address">
@@ -155,9 +162,10 @@ function CalendarSubscribe({ token }: { token: string }) {
 
 function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   const today = todayInTaipei()
+  const finished = schedule.finished ?? []
 
   async function confirmVisit(visit: CrewScheduleVisit) {
-    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName))
+    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName, seenContent(visit.fingerprint)))
   }
 
   async function reportLabor(visit: CrewScheduleVisit, workers: number) {
@@ -171,6 +179,8 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，排程有變會自動更新。要改期或回報完工，請打開進場連結。</p>
+      <UnreportedVisits visits={schedule.unreported ?? []} />
+      <VisitsToFinish visits={finished} />
       <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
@@ -181,6 +191,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
           ))}
         </ul>
       )}
+      <VisitsWithNothingUrgent visits={finished} />
       <CrewScheduleInsurance insurance={schedule.insurance ?? { expiresOn: '', note: '' }} onSave={saveInsurance} />
     </section>
   )
