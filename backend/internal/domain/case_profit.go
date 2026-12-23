@@ -12,6 +12,7 @@ type ProfitExpense struct {
 	Payee        string
 	Amount       int64
 	AssignmentID int64
+	Material     bool
 }
 
 type ProfitCrew struct {
@@ -22,10 +23,19 @@ type ProfitCrew struct {
 	HasAgreement  bool
 	StillOpen     bool
 	PendingClaims int64
+	LaborOnly     *bool
+}
+
+type LaborOnlyPrice struct {
+	Trade string
+	Crew  string
+	Lines []string
 }
 
 type CaseProfitInput struct {
 	Completed       bool
+	LaborOnlyPrices []LaborOnlyPrice
+	AdvancedTrades  []string
 	Quote           ProfitContract
 	Changes         ProfitContract
 	Expenses        []ProfitExpense
@@ -48,8 +58,12 @@ type TradeProfit struct {
 	Below         int64  `json:"below"`
 	Unknown       bool   `json:"unknown"`
 
-	agreed    bool
-	stillOpen bool
+	MaterialsExcluded bool `json:"materialsExcluded"`
+	MaterialsMissing  bool `json:"materialsMissing"`
+
+	agreed         bool
+	stillOpen      bool
+	fromSpentOrPay bool
 }
 
 type SigningProfit struct {
@@ -67,9 +81,20 @@ type CaseProfit struct {
 	Profit             int64          `json:"profit"`
 	ChangeProfit       int64          `json:"changeProfit"`
 	UnknownTrades      []string       `json:"unknownTrades"`
+	AtMost             bool           `json:"atMost"`
 	UncostedDeductions int            `json:"uncostedDeductions"`
 	Signing            *SigningProfit `json:"signing"`
 	Trades             []TradeProfit  `json:"trades"`
+}
+
+func (p CaseProfit) TradesWithoutMaterials() []string {
+	trades := []string{}
+	for _, trade := range p.Trades {
+		if !trade.Unknown && (trade.MaterialsMissing || trade.OpenOrders > 0) {
+			trades = append(trades, trade.Trade)
+		}
+	}
+	return trades
 }
 
 func (p CaseProfit) EstimatedCost() (cost int64, missing int) {
@@ -164,8 +189,11 @@ func CaseProfitOf(input CaseProfitInput) CaseProfit {
 		Completed: input.Completed, Revenue: input.Quote.Revenue + input.Changes.Revenue, ChangeRevenue: input.Changes.Revenue,
 		UncostedDeductions: uncostedDeductions, UnknownTrades: []string{}, Trades: []TradeProfit{}, Signing: signingProfit(input.Quote),
 	}
+	materials := materialLedgerOf(input)
 	for _, trade := range ledger.trades {
 		trade.settle(input.Completed)
+		materials.mark(trade)
+		profit.AtMost = profit.AtMost || trade.Unknown || trade.MaterialsMissing
 		profit.Cost += trade.Cost
 		if trade.Unknown {
 			profit.UnknownTrades = append(profit.UnknownTrades, trade.Trade)
@@ -335,7 +363,7 @@ func (t *TradeProfit) settle(completed bool) {
 		t.OtherPayees = 0
 	}
 	if completed {
-		t.Cost = t.Spent
+		t.Cost, t.fromSpentOrPay = t.Spent, true
 		t.markOver()
 		return
 	}
@@ -350,6 +378,7 @@ func (t *TradeProfit) settle(completed bool) {
 	default:
 		t.Cost = max(known, t.EstimatedCost)
 	}
+	t.fromSpentOrPay = allAgreed || (known > 0 && t.Cost == known)
 	waiting := t.stillOpen || t.OpenOrders > 0
 	t.Unknown = !allAgreed && (t.MissingCost > 0 || (!priced && waiting && (known == 0 || t.agreed)))
 	t.markOver()

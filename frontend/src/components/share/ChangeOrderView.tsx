@@ -19,6 +19,8 @@ import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import NextStep from './NextStep.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
+import { itemTexts } from '../../lib/plainTerms.ts'
+import PlainTerms from './PlainTerms.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
@@ -161,6 +163,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
       {order.items.length > 0 && <p className="change-summary">{wholeAmounts(changeOrderSummary(order.items, order.total))}</p>}
       <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
+      <PlainTerms texts={order.items.flatMap(itemTexts)} />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       {billingText && <p className="notice">{billingText}</p>}
       <ScheduleImpact order={order} finishOn={finishOn} calendar={calendar} />

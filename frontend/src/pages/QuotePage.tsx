@@ -64,6 +64,7 @@ import { useNeedsGate } from '../lib/useNeedsGate.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
+import { quoteGapText } from '../lib/moneyLineState.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
@@ -701,6 +702,7 @@ function QuotePage() {
           caseId={quote.caseId}
           milestones={milestones}
           isRevision={isRevision}
+          quoteGap={quoteGapText(payments?.reconciliation, { version: quote.version, total: amounts.total })}
           pendingChange={quote.status === 'draft' && !isRevision && amounts.total !== quote.total ? { from: quote.total, to: amounts.total } : undefined}
           presetsRef={milestonePresets}
           busy={settingMilestones}

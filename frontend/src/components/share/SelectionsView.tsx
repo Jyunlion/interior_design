@@ -12,6 +12,7 @@ import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
 import DecideBy from './DecideBy.tsx'
 import NextStep from './NextStep.tsx'
+import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -318,6 +319,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           {groups.length > 1 && '可以先回覆看好的幾項，其他的之後再回。'}
         </p>
       )}
+      <PlainTerms texts={groups.flatMap((group) => group.options.flatMap(({ item, spec, note }) => [item, spec, note]))} />
       {groups.length > 0 && (
         <ul className="group">
           {groups.map((group) => (

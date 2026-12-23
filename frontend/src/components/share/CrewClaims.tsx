@@ -5,6 +5,7 @@ import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescript
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
+import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
@@ -12,6 +13,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
+import PendingClaimActions from './PendingClaimActions.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
@@ -21,7 +23,8 @@ const claimsTitleId = 'crew-claims-title'
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
 function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: ClaimRowProps) {
-  const resubmittable = claim.status === 'returned' && !claim.resubmitted
+  const resubmittable = (claim.status === 'returned' || claim.status === 'withdrawn') && !claim.resubmitted
+  const pending = claim.status === 'pending'
   return (
     <li className="group__item crew-claim">
       <div className="row">
@@ -42,18 +45,23 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
           ))}
         </div>
       )}
-      {claim.resubmitted && <span className="muted">已重送</span>}
-      {resubmitting ? (
-        <ClaimForm token={token} crew={crew} from={claim} onUpdated={onUpdated} onClose={() => onResubmit(null)} />
-      ) : (
-        resubmittable && (
-          <button type="button" className="button button--secondary no-print" onClick={() => onResubmit(claim.id)}>
-            修改後重送
-          </button>
-        )
+      {claim.resubmitted && <span className="muted">{claim.status === 'withdrawn' ? '已改好重送' : '已重送'}</span>}
+      {resubmitting && (pending || resubmittable) && <ClaimForm token={token} crew={withoutClaim(crew, claim)} from={claim} onUpdated={onUpdated} onClose={() => onResubmit(null)} />}
+      {!resubmitting && pending && <PendingClaimActions token={token} claim={claim} onUpdated={onUpdated} onCorrect={() => onResubmit(claim.id)} />}
+      {!resubmitting && resubmittable && (
+        <button type="button" className="button button--secondary no-print" onClick={() => onResubmit(claim.id)}>
+          修改後重送
+        </button>
       )}
     </li>
   )
+}
+
+function withoutClaim(crew: ShareCrew, { amount, status }: ShareCrewClaim): ShareCrew {
+  if (status !== 'pending') {
+    return crew
+  }
+  return { ...crew, pay: crew.pay && { ...crew.pay, claimed: crew.pay.claimed - amount }, labor: crew.labor && { ...crew.labor, claimed: crew.labor.claimed - amount } }
 }
 
 type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; initialAmount?: number; onClose: () => void }
@@ -67,6 +75,8 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const reloadWhenChanged = useReloadWhenChanged()
+  const correcting = from?.status === 'pending'
   const defaultDescription = defaultClaimDescription(crew)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
   const overAgreed = wholeAmounts(claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount)))
@@ -93,13 +103,15 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       signer.remember(name)
       onClose()
     } catch (failure) {
-      setError(errorMessage(failure))
-      setBusy(false)
+      if (!(await reloadWhenChanged(failure))) {
+        setError(errorMessage(failure))
+        setBusy(false)
+      }
     }
   }
 
   return (
-    <form className="stack no-print" onSubmit={handleSubmit} aria-label={from ? '修改後重送請款' : '回報請款'}>
+    <form className="stack no-print" onSubmit={handleSubmit} aria-label={correcting ? '修改請款' : from ? '修改後重送請款' : '回報請款'}>
       {from && <p className="hint">原本的單據照片可以保留或換掉。</p>}
       <label className="field">
         <span>這次要請多少（NT$）</span>
@@ -144,7 +156,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
           取消
         </button>
         <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
-          送給設計師核對
+          {correcting ? '送出修改' : '送給設計師核對'}
         </button>
       </div>
     </form>

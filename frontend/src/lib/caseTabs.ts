@@ -1,6 +1,6 @@
 export const caseTabs = [
   { key: 'quotes', label: '報價' },
-  { key: 'changes', label: '變更單' },
+  { key: 'changes', label: '變更會議' },
   { key: 'payments', label: '帳務' },
   { key: 'site', label: '工地' },
   { key: 'punch', label: '驗收' },

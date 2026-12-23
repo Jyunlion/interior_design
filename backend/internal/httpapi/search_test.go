@@ -107,6 +107,24 @@ func TestSearchAcrossRecords(t *testing.T) {
 	}
 }
 
+func TestSearchFindsMeetingsByWhatTheyAre(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", tc.newCase("舊案")), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "選材", Body: "壁磚用灰色"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2099-12-25", StartsAt: "14:00", Title: "看樣品"}, http.StatusCreated, nil)
+	for _, query := range []string{"開會", "會議", "會前", "王宅 會議"} {
+		if got := searchSummary(tc.search(query)); got != "meeting:王宅:選材 | agenda:王宅:開會前準備：這次要談的 | appointment:王宅:看樣品" {
+			t.Errorf("%s = %s", query, got)
+		}
+	}
+	if got := searchSummary(tc.search("王宅")); got != "case:王宅:王宅" {
+		t.Errorf("case name = %s", got)
+	}
+}
+
 func TestSearchLimitsHitsPerKind(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

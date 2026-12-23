@@ -80,6 +80,7 @@ var shareWritesWithoutText = []string{
 	"POST /api/share/{token}/intake-photos",
 	"POST /api/share/{token}/crew-claim-photos",
 	"POST /api/share/{token}/crew-issue-photos",
+	"POST /api/share/{token}/crew-claims/{id}/withdraw",
 	"POST /api/share/{token}/crew-issues/{id}/withdraw",
 	"POST /api/share/{token}/crew-request-photos",
 	"POST /api/share/{token}/crew-photos",

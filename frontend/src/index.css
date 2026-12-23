@@ -2548,6 +2548,16 @@ details > summary {
   overflow-wrap: anywhere;
 }
 
+.crew-work__extra {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+
 .crew-work__deduction {
   margin-right: 6px;
 }

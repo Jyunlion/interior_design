@@ -17,8 +17,8 @@ type shareInstallments struct {
 	ThisTime int64            `json:"thisTime"`
 	After    int64            `json:"after"`
 
-	DesignCredit  int64 `json:"designCredit,omitempty"`
-	SignedChanges int64 `json:"signedChanges,omitempty"`
+	DesignCredit int64  `json:"designCredit,omitempty"`
+	QuoteGap     string `json:"quoteGap,omitempty"`
 }
 
 type shareOtherDue struct {
@@ -95,11 +95,20 @@ func (a *api) quoteInstallments(c store.Case, quote store.Quote, payments []stor
 		return nil
 	}
 	money := a.caseShareMoney(c, reads, payments, nil, nil)
+	gap := installmentsBesideQuote(quote, payments, reads.totals)
 	if quote.Status != store.QuoteConfirmed {
-		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines)}
+		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines), QuoteGap: gap}
 	}
-	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money),
-		SignedChanges: reads.totals.AddedTotal + reads.totals.DeductedTotal}
+	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money), QuoteGap: gap}
+}
+
+func installmentsBesideQuote(quote store.Quote, payments []store.PaymentMilestone, totals domain.Settlement) string {
+	planned := domain.QuotedInstallments{Version: quote.Version, QuoteTotal: quote.Total, Tax: quote.Tax, DesignCredit: quote.DesignCredit,
+		SignedChanges: totals.AddedTotal + totals.DeductedTotal, Amounts: store.PaymentAmounts(payments)}
+	if signed := totals.Quote; quote.Status == store.QuoteConfirmed {
+		planned.Version, planned.QuoteTotal, planned.Tax, planned.DesignCredit = signed.Version, signed.Total, signed.Tax, signed.Credit
+	}
+	return planned.Reconcile().TextBeside(quote.Version, quote.Total)
 }
 
 func (a *api) attachPayment(ctx context.Context, view *shareView, c store.Case, paymentID int64) error {

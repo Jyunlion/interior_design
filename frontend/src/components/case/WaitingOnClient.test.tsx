@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo, CaseSummary } from '../../api/types.ts'
@@ -60,8 +60,10 @@ describe('WaitingOnClient', () => {
     render(<WaitingOnClient caseData={{ ...caseData, summary: { ...caseData.summary, clientTodos: 6, outdatedCreditQuotes: [12] } }} onAlerts={onAlerts} />, { wrapper: MemoryRouter })
     const heading = await screen.findByRole('heading', { name: '等業主處理 5 另有 1 件連結還沒傳' })
     expect(heading.querySelector('.badge')).toHaveTextContent(String(clientTodosWaiting({ clientTodos: 6, outdatedCreditQuotes: [12] } as CaseSummary)))
-    const alerts = combineLines(onAlerts.mock.lastCall?.[1] ?? [], todayInTaipei())
-    expect(alerts.map(({ title }: CaseAlert) => title)).toContain('等業主處理 5 件')
+    await waitFor(() => {
+      const alerts = combineLines(onAlerts.mock.lastCall?.[1] ?? [], todayInTaipei())
+      expect(alerts.map(({ title }: CaseAlert) => title)).toContain('等業主處理 5 件')
+    })
     await settleEffects()
   })
 
@@ -137,6 +139,15 @@ describe('WaitingOnClient', () => {
     expect(within(links[5]).getByText('2 項待選')).toBeTruthy()
     expect(within(links[4]).getByText('確認結算單')).toBeTruthy()
     expect(within(section).getByText('7')).toBeTruthy()
+  })
+
+  it('keeps the order the client sees, except that an expired quote only the designer can extend comes first', async () => {
+    const today = todayInTaipei()
+    const task = (targetId: number, title: string, dueOn: string): CaseClientTodo => ({ kind: 'task', title, dueOn, overdue: dueOn < today, targetId, waitingDays: 1 })
+    stubTodos([task(1, '逾期的事', addDays(today, -5)), task(2, '今天的事', today), { kind: 'quote', title: '過期報價', dueOn: addDays(today, -2), overdue: true, token: 'q', targetId: 3, waitingDays: 1 }])
+    renderCard()
+    await screen.findByText('今天的事')
+    expect(screen.getAllByText(/^(逾期的事|今天的事|過期報價)$/).map((node) => node.textContent)).toEqual(['過期報價', '今天的事', '逾期的事'])
   })
 
   it('says until when a quote is valid and that an expired one cannot be signed', async () => {

@@ -201,7 +201,7 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	drawings, err := a.store.CrewDrawingTitles(r.Context(), assignment.CaseID, assignment.Trade)
-	respond(w, http.StatusOK, crewLinkResponse{Token: token, CoverHolds: assignment.CoverHolds, Selections: selections, Drawings: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(work.Items)}}, err)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, CoverHolds: assignment.CoverHolds, Selections: selections, Drawings: drawings, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(assignment.MarkExtraPay(work.Items))}}, err)
 }
 
 type crewLinkResponse struct {

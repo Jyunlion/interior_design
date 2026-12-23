@@ -28,6 +28,11 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
+export function compareDue(a: string, b: string, today: string): number {
+  const place = (day: string) => (day === today ? '' : day || '9999-12-31')
+  return place(a).localeCompare(place(b))
+}
+
 export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount, drawings: string[] = []): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [

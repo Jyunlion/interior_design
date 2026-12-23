@@ -19,13 +19,15 @@
 ## 假設
 
 - 重送是新的待核對請款，`resubmitted_from` 指向原請款；原請款維持退回與原因，標「已重送」，不再提供重送。每筆退回只能重送一次。
-- 只能重送自己這個進場連結的退回請款；占用每連結待核對 20 筆的名額。
+- 待核對的請款，師傅可以「修改請款」或「撤回請款」（#507），直到設計師記成支出或退回為止。修改也是新的一筆，原本那筆在同一交易改成 `withdrawn`；撤回的之後可以再修改重送。
+- 設計師剛好同時處理時，先完成的算數，另一方看到說明並重新載入。設計師在案件頁看得到「已撤回」與原本請多少，最近動態也會列出撤回。
+- 只能重送自己這個進場連結的請款；占用每連結待核對 20 筆的名額。
 - 單據照片：表單帶入原請款的照片，師傅可保留、移除或加新的；保留的照片移到新請款，移除的留在原請款。這樣不用複製照片，也不會讓同一張單據同時屬於兩筆請款。
 
 ## 技術設計
 
-- `crew_claims.resubmitted_from`（自我參照，唯一索引）。`CrewClaimInput.resubmittedFrom`（可為 null），建立時在同一交易鎖住原請款，檢查同連結、狀態退回、還沒重送；單據可用沒綁請款的或原請款的照片。
-- `CrewClaim` 加 `resubmittedFrom`、`resubmitted`；分享 `shareCrew.claims` 加 `resubmitted`、`resubmission`（不給原請款編號）；`CrewContactClaim` 加 `crewAssignmentId`、`crewName`、`claimant`、`resubmitted`，讓通訊錄的記帳表單能預填付款對象並取得進場連結傳 LINE。
+- `crew_claims.resubmitted_from`（自我參照，唯一索引）。`CrewClaimInput.resubmittedFrom`（可為 null），建立時在同一交易鎖住原請款，檢查同連結、還沒記成支出、還沒重送；單據可用沒綁請款的或原請款的照片。
+- `CrewClaim` 加 `resubmittedFrom`、`resubmitted`；分享 `shareCrew.claims` 加 `resubmitted`、`resubmission`（不給原請款編號）；撤回是 `POST /api/share/{token}/crew-claims/{id}/withdraw`，重按不會出錯；`CrewContactClaim` 加 `crewAssignmentId`、`crewName`、`claimant`、`resubmitted`，讓通訊錄的記帳表單能預填付款對象並取得進場連結傳 LINE。
 - 退回的 LINE 回覆改成請師傅在連結按「修改後重送」。
 
 ## 風險

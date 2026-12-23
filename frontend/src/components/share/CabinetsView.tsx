@@ -5,6 +5,8 @@ import { wholeHome } from '../../lib/clientList.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import CabinetVersion from '../CabinetVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
+import { cabinetTexts } from '../../lib/plainTerms.ts'
+import PlainTerms from './PlainTerms.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -25,6 +27,7 @@ const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
       {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
     </>
   ),
+  explained: (lines) => <PlainTerms texts={lines.flatMap(cabinetTexts)} />,
   version: (lines) => <CabinetVersion lines={lines} />,
   addLabel: '想多做一個櫃子',
   addMissing: '請先寫想做什麼櫃子',

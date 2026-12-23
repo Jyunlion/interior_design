@@ -20,7 +20,7 @@ function AgreedDesignPage() {
   useEffect(() => {
     Promise.all([api.getShare(token), api.getShareFinal(token)])
       .then(([shared, found]) => {
-        if (shared.kind !== 'progress') {
+        if (shared.kind !== 'progress' || !shared.progress) {
           throw new Error('這個連結沒有定案內容')
         }
         setView(shared)
@@ -29,7 +29,7 @@ function AgreedDesignPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [token])
 
-  if (!view || !agreed) {
+  if (!view?.progress || !agreed) {
     return <main className="page page--narrow">{error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}</main>
   }
   return (
@@ -43,7 +43,7 @@ function AgreedDesignPage() {
         {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
         <p className="print-only">列印日期 {formatDate(todayInTaipei())}</p>
       </header>
-      <AgreedDesign token={token} agreed={agreed} />
+      <AgreedDesign token={token} agreed={agreed} progress={view.progress} />
       {view.studio && <StudioFooter studio={view.studio} />}
       <div className="button-row no-print">
         <PrintButton variant="primary" onPrint={() => window.print()}>

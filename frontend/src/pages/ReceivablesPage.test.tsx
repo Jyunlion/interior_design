@@ -108,8 +108,8 @@ describe('ReceivablesPage', () => {
       ...overview,
       margins: [
         { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true },
-        { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 0, estimatedCost: 0, expectedCost: 0, unknownTrades: 2, completed: false },
-        { caseId: 3, caseName: '張宅', contractTotal: 315000, contractTax: 15000, expenseTotal: 60000, estimatedCost: 90000, expectedCost: 120000, unknownTrades: 1, completed: false },
+        { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 0, estimatedCost: 0, expectedCost: 0, unknownTrades: 2, atMost: true, completed: false },
+        { caseId: 3, caseName: '張宅', contractTotal: 315000, contractTax: 15000, expenseTotal: 60000, estimatedCost: 90000, expectedCost: 120000, unknownTrades: 1, atMost: true, materialTrades: ['水電'], completed: false },
       ],
     }
     vi.stubGlobal(
@@ -131,7 +131,7 @@ describe('ReceivablesPage', () => {
     expect(within(uncosted).queryByText('看各工種預估成本對照')).toBeNull()
     expect(within(uncosted).getByText('預估毛利：還算不出來')).toBeInTheDocument()
     const partly = screen.getByRole('link', { name: /張宅.*預估毛利最多（60%）/ })
-    expect(partly).toHaveTextContent('少算 1 個工種，已記支出 NT$ 60,000')
+    expect(partly).toHaveTextContent('少算 1 個工種，水電材料費還沒記齊，已記支出 NT$ 60,000')
     expect(partly).toHaveTextContent('NT$ 180,000')
   })
 

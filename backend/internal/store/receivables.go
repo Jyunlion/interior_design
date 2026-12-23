@@ -91,6 +91,9 @@ type CaseMargin struct {
 	ExpectedCost  int64  `json:"expectedCost"`
 	UnknownTrades int    `json:"unknownTrades"`
 	Completed     bool   `json:"completed"`
+	AtMost        bool   `json:"atMost"`
+
+	MaterialTrades []string `json:"materialTrades"`
 }
 
 type ReceivablesOverview struct {
@@ -473,11 +476,12 @@ func caseMargins(cases []activeCaseMoney, profits map[int64]*CaseProfitReport) [
 			continue
 		}
 		margin := CaseMargin{
-			CaseID: c.caseID, CaseName: c.caseName, ContractTotal: c.contractTotal, ContractTax: c.contractTax, ExpenseTotal: c.expenseTotal, Completed: c.completed,
+			CaseID: c.caseID, CaseName: c.caseName, ContractTotal: c.contractTotal, ContractTax: c.contractTax, ExpenseTotal: c.expenseTotal, Completed: c.completed, MaterialTrades: []string{},
 		}
 		if profit := profits[c.caseID]; profit != nil {
 			margin.EstimatedCost, _ = profit.EstimatedCost()
 			margin.ExpectedCost, margin.UnknownTrades = profit.Cost, len(profit.UnknownTrades)
+			margin.AtMost, margin.MaterialTrades = profit.AtMost, profit.TradesWithoutMaterials()
 		}
 		margins = append(margins, margin)
 	}

@@ -14,6 +14,8 @@ import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import PriorEstimateNote from './PriorEstimateNote.tsx'
+import { itemTexts } from '../../lib/plainTerms.ts'
+import PlainTerms from './PlainTerms.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -51,6 +53,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
       )}
       {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+      <PlainTerms texts={quote.items.flatMap(itemTexts)} />
       {priorEstimate && <PriorEstimateNote estimate={priorEstimate} quoteTaxRate={quote.taxRate ?? 0} />}
       {designFee && (
         <p className="notice">
@@ -68,7 +71,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
         </p>
       )}
       {quote.terms && <QuoteTerms terms={quote.terms} />}
-      {installments && <InstallmentSchedule plan={installments} quoteTotal={quote.total} />}
+      {installments && <InstallmentSchedule plan={installments} />}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {quote.status === 'sent' && quote.expired && questions && questions.items.length > 0 && <NextStep />}
       {quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly && (

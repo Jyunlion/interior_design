@@ -1,5 +1,5 @@
 import type { BeforeAfter, CaseCrewAssignment, CrewAssignment, CrewCabinetLine, CrewContentChange, CrewDates, CrewDrawingStatus, CrewOutletLine } from '../api/types.ts'
-import { cabinetChanges } from './cabinets.ts'
+import { cabinetChanges, cabinetMakeup } from './cabinets.ts'
 import { coverHoldLine } from './coverHolds.ts'
 import { crewDateChangeMessage, datesMovedText, sameDates, shortRange } from './crewDateChange.ts'
 import { contentSectionNames, type CrewContentSection } from './crewSections.ts'
@@ -61,9 +61,9 @@ function noteChange({ before, after }: BeforeAfter<string>): string {
   return after ? `原本「${before}」，改成「${after}」` : `拿掉「${before}」`
 }
 
-function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: () => string[]): string[] {
+function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: () => string[], makeup = ''): string[] {
   if (before.length === 0 && after.length > listedOneByOne) {
-    return [`新增 ${after.length} ${unit}`]
+    return [`新增 ${after.length} ${unit}${makeup && `（${makeup}）`}`]
   }
   return after.length === 0 && before.length > listedOneByOne ? [`${before.length} ${unit}全部拿掉`] : each()
 }
@@ -73,7 +73,7 @@ export function changeSections({ standards, note, outlets, cabinets }: CrewConte
     standards: standards ? wholeList(standards, '條', () => standardChanges(standards)) : [],
     note: note ? [noteChange(note)] : [],
     outlets: outlets ? wholeList<CrewOutletLine>(outlets, '項', () => outletChanges(outlets.before, outlets.after)) : [],
-    cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after)) : [],
+    cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after), cabinetMakeup(cabinets.after)) : [],
   }
   return (['standards', 'note', 'outlets', 'cabinets'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
 }

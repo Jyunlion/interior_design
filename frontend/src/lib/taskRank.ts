@@ -9,7 +9,7 @@ const urgencies: readonly Urgency[] = ['standstill', 'answer', 'site', 'soon', '
 
 const inGroupOrder: readonly Urgency[] = ['standstill', 'answer', 'site']
 
-const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults']
+const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'workOrders']
 
 const answerGroups: readonly TaskGroup[] = ['clientReplies', 'workOrders', 'crewIssues', 'selectionsToRedo']
 

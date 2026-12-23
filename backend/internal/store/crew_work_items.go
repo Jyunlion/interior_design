@@ -10,6 +10,13 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
+type CrewWorkPay string
+
+const (
+	CrewWorkPayOpen CrewWorkPay = "open"
+	CrewWorkPayNone CrewWorkPay = "none"
+)
+
 type CrewWorkItem struct {
 	Key               string `json:"key"`
 	Name              string `json:"name"`
@@ -22,6 +29,8 @@ type CrewWorkItem struct {
 	ChangeOrderTitle  string `json:"changeOrderTitle"`
 	ChangeOrderReason string `json:"changeOrderReason"`
 	ApprovedOn        string `json:"approvedOn"`
+
+	ExtraPay CrewWorkPay `json:"extraPay,omitempty"`
 }
 
 type CrewWork struct {

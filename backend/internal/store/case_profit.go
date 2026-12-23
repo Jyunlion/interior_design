@@ -30,6 +30,13 @@ type profitExpenseRow struct {
 	Payee        string `json:"payee"`
 	Amount       int64  `json:"amount"`
 	AssignmentID int64  `json:"assignmentId"`
+	Material     bool   `json:"material"`
+}
+
+type profitLaborPriceRow struct {
+	Trade    string                 `json:"trade"`
+	CrewName string                 `json:"crewName"`
+	Lines    []domain.CrewPriceLine `json:"lines"`
 }
 
 type profitCrewRow struct {
@@ -37,10 +44,14 @@ type profitCrewRow struct {
 	Done          bool  `json:"done"`
 	WorkerDays    int64 `json:"workerDays"`
 	PendingClaims int64 `json:"pendingClaims"`
+	LaborOnly     *bool `json:"laborOnly"`
 	CrewAssignmentInput
 }
 
 type caseProfitRow struct {
+	LaborPrices []profitLaborPriceRow `json:"laborPrices"`
+	Advanced    []string              `json:"advanced"`
+
 	Completed  bool                `json:"completed"`
 	SeenLevel  domain.ProfitLevel  `json:"seenLevel"`
 	Target     int                 `json:"target"`
@@ -55,6 +66,9 @@ type caseProfitRow struct {
 const profitItemsOf = `(SELECT json_agg(json_build_object('trade', li.trade, 'name', li.name, 'unit', li.unit, 'quantityMilli', li.quantity_milli, 'unitPrice', li.unit_price, 'unitCost', li.unit_cost)
 	ORDER BY li.position) FROM line_items li WHERE li.owner_kind = `
 
+const laborOnlyWorkOrders = `(SELECT bool_or(CAST(current.terms AS JSON)->>'withMaterials' = 'false')
+	FROM (SELECT DISTINCT ON (w.series) w.terms FROM crew_work_orders w WHERE w.crew_assignment_id = a.id ORDER BY w.series, w.confirmed_at IS NULL, w.version DESC) current)`
+
 const caseProfitColumn = `json_build_object(
 	'completed', c.accepted_at IS NOT NULL OR c.archived_at IS NOT NULL,
 	'seenLevel', c.profit_level_seen,
@@ -64,10 +78,15 @@ const caseProfitColumn = `json_build_object(
 		FROM quotes q WHERE q.case_id = c.id AND q.status = '` + string(QuoteConfirmed) + `' ORDER BY q.version DESC LIMIT 1),
 	'changes', (SELECT json_agg(json_build_object('total', o.total, 'tax', o.tax, 'items', ` + profitItemsOf + `'` + string(ownerChangeOrder) + `' AND li.owner_id = o.id)) ORDER BY o.id)
 		FROM change_orders o WHERE o.case_id = c.id AND o.status = '` + string(ChangeOrderApproved) + `'),
-	'expenses', (SELECT json_agg(json_build_object('trade', e.trade, 'payee', e.payee, 'amount', e.amount, 'assignmentId', COALESCE((SELECT k.crew_assignment_id FROM crew_claims k WHERE k.expense_id = e.id), 0)) ORDER BY e.id)
+	'expenses', (SELECT json_agg(json_build_object('trade', e.trade, 'payee', e.payee, 'amount', e.amount, 'assignmentId', COALESCE((SELECT k.crew_assignment_id FROM crew_claims k WHERE k.expense_id = e.id), 0),
+			'material', EXISTS (SELECT 1 FROM material_orders mo WHERE mo.expense_id = e.id)) ORDER BY e.id)
 		FROM case_expenses e WHERE e.case_id = c.id AND NOT e.reimbursable),
+	'advanced', (SELECT json_agg(DISTINCT e.trade) FROM case_expenses e WHERE e.case_id = c.id AND e.reimbursable),
+	'laborPrices', (SELECT json_agg(json_build_object('trade', r.trade, 'crewName', q.crew_name, 'lines', CAST(r.lines AS JSON)) ORDER BY q.id)
+		FROM crew_price_quotes q JOIN crew_price_requests r ON r.id = q.request_id
+		WHERE q.case_id = c.id AND q.used_revision > 0 AND CAST(NULLIF(q.answer, '') AS JSON)->>'withMaterials' = 'false'),
 	'crews', (SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'crewPhone', a.crew_phone, 'endsOn', a.ends_on, 'done', a.done_at IS NOT NULL,
-			'agreedPay', a.agreed_pay, 'dayRate', a.day_rate,
+			'agreedPay', a.agreed_pay, 'dayRate', a.day_rate, 'laborOnly', ` + laborOnlyWorkOrders + `,
 			'workerDays', COALESCE((SELECT SUM(d.workers) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), 0),
 			'pendingClaims', COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = '` + string(CrewClaimPending) + `'), 0)) ORDER BY a.starts_on, a.id)
 		FROM crew_assignments a WHERE a.case_id = c.id),
@@ -117,7 +136,14 @@ func (names *crewNames) UnmarshalJSON(raw []byte) error {
 
 func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitInput {
 	input := domain.CaseProfitInput{
-		Completed: row.Completed, OpenOrderTrades: row.Orders,
+		Completed: row.Completed, OpenOrderTrades: row.Orders, AdvancedTrades: row.Advanced,
+	}
+	for _, price := range row.LaborPrices {
+		lines := make([]string, 0, len(price.Lines))
+		for _, line := range price.Lines {
+			lines = append(lines, line.Name)
+		}
+		input.LaborOnlyPrices = append(input.LaborOnlyPrices, domain.LaborOnlyPrice{Trade: price.Trade, Crew: names.keyOf(price.CrewName, ""), Lines: lines})
 	}
 	if row.Quote != nil {
 		input.Quote = domain.ProfitContract{Revenue: row.Quote.Total - row.Quote.Tax, Items: row.Quote.Items}
@@ -127,14 +153,14 @@ func (row caseProfitRow) input(names crewNames, today string) domain.CaseProfitI
 		input.Changes.Items = append(input.Changes.Items, change.Items...)
 	}
 	for _, expense := range row.Expenses {
-		input.Expenses = append(input.Expenses, domain.ProfitExpense{Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID})
+		input.Expenses = append(input.Expenses, domain.ProfitExpense{Trade: expense.Trade, Payee: names.keyOf(expense.Payee, ""), Amount: expense.Amount, AssignmentID: expense.AssignmentID, Material: expense.Material})
 	}
 	for _, crew := range row.Crews {
 		agreed, _ := crew.agreedPayFor(crew.WorkerDays)
 		daysOver := crew.DayRate != nil && agreed > 0 && crew.EndsOn < today
 		input.Crews = append(input.Crews, domain.ProfitCrew{
 			AssignmentID: crew.ID, Trade: crew.Trade, Crew: names.keyOf(crew.CrewName, crew.CrewPhone), Agreed: agreed, HasAgreement: agreed > 0,
-			StillOpen: !crew.Done && crew.AgreedPay == nil && !daysOver, PendingClaims: crew.PendingClaims,
+			StillOpen: !crew.Done && crew.AgreedPay == nil && !daysOver, PendingClaims: crew.PendingClaims, LaborOnly: crew.LaborOnly,
 		})
 	}
 	return input
@@ -240,7 +266,7 @@ func (s *Store) AddProfitDrops(ctx context.Context, cases []CaseWithSummary) err
 func addProfitDrops(cases []CaseWithSummary, reports map[int64]*CaseProfitReport) {
 	for i := range cases {
 		if report := reports[cases[i].ID]; report != nil && report.Level.WorseThan(report.SeenLevel) {
-			cases[i].Summary.ProfitDrop = &ProfitDrop{Level: report.Level, Profit: report.Profit, Revenue: report.Revenue, TargetPercent: report.TargetPercent, AtMost: len(report.UnknownTrades) > 0}
+			cases[i].Summary.ProfitDrop = &ProfitDrop{Level: report.Level, Profit: report.Profit, Revenue: report.Revenue, TargetPercent: report.TargetPercent, AtMost: report.AtMost}
 		}
 	}
 }

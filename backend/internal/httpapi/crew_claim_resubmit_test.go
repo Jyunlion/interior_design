@@ -48,15 +48,16 @@ func TestCrewResubmitsReturnedClaim(t *testing.T) {
 	otherReturned := tc.returnedClaim(token, 500, []int64{uploadedPhotoID(crew, "/api/share/"+token+"/crew-claim-photos")})
 	foreign := tc.returnedClaim(otherToken, 900, nil)
 	var view shareView
-	crew.do(http.MethodPost, path, map[string]any{"name": "阿明", "amount": 100, "description": "還在核對"}, http.StatusCreated, &view)
-	pending := view.Crew.Claims[0]
+	crew.do(http.MethodPost, path, map[string]any{"name": "阿明", "amount": 100, "description": "已經核對"}, http.StatusCreated, &view)
+	handled := view.Crew.Claims[0]
+	tc.recordClaim(handled.ID, 100, false)
 
 	resubmit := func(from int64, photoIDs []int64, status int) {
 		t.Helper()
 		crew.do(http.MethodPost, path, map[string]any{"name": "阿明", "amount": 33000, "description": "配管第一期（已扣材料）", "photoIds": photoIDs, "resubmittedFrom": from},
 			status, &view)
 	}
-	resubmit(pending.ID, nil, http.StatusConflict)
+	resubmit(handled.ID, nil, http.StatusConflict)
 	resubmit(foreign.ID, nil, http.StatusBadRequest)
 	resubmit(999999, nil, http.StatusBadRequest)
 	resubmit(returned.ID, []int64{otherReturned.PhotoIDs[0]}, http.StatusBadRequest)

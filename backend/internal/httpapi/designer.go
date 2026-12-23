@@ -40,6 +40,8 @@ type paymentsResponse struct {
 
 	SplitBase store.MilestoneSplitBase `json:"splitBase"`
 	Outlook   store.PaymentOutlook     `json:"outlook"`
+
+	Reconciliation *domain.InstallmentReconciliation `json:"reconciliation,omitempty"`
 }
 
 type receiptNoRequest struct {
@@ -614,6 +616,7 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 	var triggers store.MilestoneTriggers
 	var deleted map[int64][]store.DeletedPayment
 	var c store.Case
+	var planned store.PlannedQuote
 	err := a.store.Together(r.Context(),
 		func(ctx context.Context) (err error) {
 			if all, err = readMilestones(ctx, caseID); err != nil {
@@ -626,7 +629,7 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		},
 		readByID(&c, caseID, a.store.GetCase),
 		readByID(&response.UnbilledAdvances, caseID, a.store.UnbilledAdvances),
-		readByID(&response.SplitBase, caseID, a.store.MilestoneSplitBase),
+		readByID(&planned, caseID, a.store.PlannedQuote),
 		readByID(&triggers, caseID, a.store.CaseMilestoneTriggers),
 		readByID(&response.TriggerTrades, caseID, a.store.ScheduledTrades),
 		readByID(&deleted, caseID, a.store.DeletedPayments))
@@ -634,6 +637,8 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
+	response.SplitBase = planned.SplitBase()
+	response.Reconciliation = planned.Reconcile(all.Payments)
 	response.Suggested = store.SuggestedPayments(response.SplitBase.Total)
 	response.Milestones = store.WithDeletedPayments(triggers.AttachTo(all.Payments), deleted)
 	response.Outlook = c.PaymentOutlook(response.Milestones, a.store.Now().In(taipei).Format(time.DateOnly))

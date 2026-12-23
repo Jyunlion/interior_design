@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CaseMargin } from '../api/types.ts'
-import { expectedMargin } from '../lib/caseProfit.ts'
+import { expectedMargin, tradeName } from '../lib/caseProfit.ts'
 import { caseMarginPath, grossMargin, missingEstimateLabel, withPercent } from '../lib/expenses.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import Money from './Money.tsx'
@@ -9,15 +9,20 @@ import MoreRows from './MoreRows.tsx'
 
 const marginsShown = 3
 
+function materialsPending({ materialTrades = [] }: CaseMargin): string {
+  return materialTrades.length > 0 ? `${materialTrades.map(tradeName).join('、')}材料費還沒記齊，` : ''
+}
+
 function ExpectedCaseMargin({ margin: m }: { margin: CaseMargin }) {
-  const expected = expectedMargin(m.contractTotal - (m.contractTax ?? 0), m.expectedCost, m.unknownTrades)
+  const expected = expectedMargin(m.contractTotal - (m.contractTax ?? 0), m.expectedCost, m.atMost ?? false)
   return (
     <>
       <span className="group__main">
         <span className="group__title">{m.caseName}</span>
         <span className="muted">{expected ? withPercent(expected.atMost ? '預估毛利最多' : '預估毛利', expected) : '預估毛利：還算不出來'}</span>
         <span className="muted">
-          {m.unknownTrades > 0 && `少算 ${m.unknownTrades} 個工種，`}已記支出 <Money amount={m.expenseTotal} />
+          {m.unknownTrades > 0 && `少算 ${m.unknownTrades} 個工種，`}
+          {materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
         </span>
       </span>
       {expected && <Money amount={expected.amount} />}
@@ -42,7 +47,7 @@ function FinishedCaseMargin({ margin: m }: { margin: CaseMargin }) {
           ) : (
             `預估毛利：${missingEstimateLabel}`
           )}
-          ，已記支出 <Money amount={m.expenseTotal} />
+          ，{materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
         </span>
         <span className="margin-variance-link">看各工種預估成本對照</span>
       </span>
