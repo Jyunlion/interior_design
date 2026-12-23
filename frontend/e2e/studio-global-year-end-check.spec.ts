@@ -47,8 +47,9 @@ test('year-end check lists an un-invoiced payment, an unpaid billing and an expe
     const openCheck = async () => {
       await page.goto(`/money/year-end?year=${year}`)
       await expect(page.getByRole('heading', { name: `${year} 年底結帳檢查`, level: 1 })).toBeVisible()
-      for (const more of await page.getByRole('button', { name: /^顯示全部 \d+ 筆$/ }).all()) {
-        await more.click()
+      const more = page.getByRole('button', { name: /^顯示全部 \d+ 筆$/ })
+      while ((await more.count()) > 0) {
+        await more.first().click()
       }
     }
 
