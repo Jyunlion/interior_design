@@ -28,7 +28,7 @@
 ## 技術設計
 - 資料表 `material_orders`：`case_id`、`item`（≤100）、`vendor`（≤50）、`note`（≤200）、`trade`（≤30）、`ordered_on`、`expected_on`（可空）、`arrived_on`（空＝已下訂）、`created_at`、`updated_at`；索引 `(case_id, arrived_on)`。刪除案件一併刪除；備份自動涵蓋（還原工具中文表名「材料下訂」）；`CaseRecords.materialOrders` 進單案匯出。
 - 規則：`domain.MaterialOrderWarnings(expectedOn, arrivedOn, crewStartsOn, today)` 回傳 `late_for_crew`、`overdue`，store 與摘要共用。
-- 摘要：`withMaterialOrderWarnings` 併入 `queryCasesWithSummary` 的並行步驟，`CaseSummary` 加 `materialOrdersOverdue`、`materialOrdersLate`（只算未逾期的晚到）；業主進度連結的 `clientProgressSummary` 歸零。
+- 摘要：`addMaterialOrderWarnings` 併入案件摘要的並行步驟，`CaseSummary` 加 `materialOrdersOverdue`、`materialOrdersLate`（只算未逾期的晚到）；業主進度連結的 `clientProgressSummary` 歸零。
 - API（設計師專用）：
   | 方法 | 路徑 | 說明 |
   |---|---|---|

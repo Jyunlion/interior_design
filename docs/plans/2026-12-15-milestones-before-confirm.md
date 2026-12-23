@@ -15,7 +15,7 @@
 沿用既有卡片與 `muted` 說明列、`notice` 提示，不新增樣式（`docs/design.md`）。
 
 ## 技術設計
-- 分期基準 `MilestoneSplitBase`（一個查詢）：有確認報價＝合約（確認報價＋已同意變更單，`basis=contract`）；否則＝最新報價金額（`basis=quote`）；沒報價＝0。`GET/PUT /api/cases/{id}/payments` 回傳 `splitBase`，`suggested` 改依它計算（`SuggestedPayments`，原 `DefaultPayments`/`contractTotal` 合併）。
+- 分期基準 `MilestoneSplitBase`（一個查詢）：有確認報價＝合約（確認報價＋已同意變更單，`basis=contract`）；否則＝最新報價金額（`basis=quote`）；沒報價＝0。`GET/PUT /api/cases/{id}/payments` 回傳 `splitBase`，`suggested` 改依它計算（`SuggestedPayments`）。
 - 報價草稿改價（`UpdateQuoteItems`）時，若案件沒有確認報價且工程款沒有任何一期請過款或收過款，各期重算、合計等於新總額，尾數算在最後一期：照比例排的分期用當初選的比例算（`payment_milestones.percent_milli`，30% 存 30000；#453），手動打金額的分期依「新金額 ÷ 舊金額」換算（`scaleAmounts`）。報價頁有還沒儲存的改價時，各期標「儲存後更新」，前端不自己算。
 - 約定比例：每期約定金額＝目前金額 − 該期變更單調整（`payment_adjustments`），比例＝約定金額 ÷ 各期約定金額合計；有追加減時顯示「30%：NT$ 108,900＋追加 NT$ 52,000」（前端 `agreedBreakdowns`），只由變更單組成的期別顯示「變更單追加 NT$ X」。
 - 變更單 `billing`（`GetChangeOrder` 單筆、含分享連結）：草稿／已送出時預估——追加併入第一個還沒請款的期別、都請過就新增一期「追加 #N 標題」；減少從最後幾期依序扣；已同意時依 `payment_adjustments` 列出實際期別；退回、金額 0、沒分期不給。期別編號＝工程款依 position 排序的序號。

@@ -30,7 +30,7 @@
 - `store.ExpenseInput` 加 `InvoiceNo string json:"invoiceNo"`；`normalized()` 呼叫 `normalizeReceiptNo`；insert／update／scan 帶上欄位。押金、師傅請款建立的支出預設空白。
 - `store.TaxPeriodReport` 加 `Inputs []TaxPeriodInput`（`expenseId, caseId, caseName, spentOn, payee, invoiceNo, advance, amount, net, tax`）、`InputTotals TaxPeriodTotals`、`EstimatedTax int64`（銷項稅額 − 進項稅額）。查詢 `TRIM(invoice_no) <> '' AND spent_on` 介於期別起訖，依 `spent_on, id` 排序。
 - CSV：銷項合計後空一列，接「進項」標題列、欄位「支出日、案件、付款對象、發票號碼、含稅金額、未稅金額、稅額」、明細、合計，再空一列寫「估計應納」或「估計留抵」與金額。文字欄位經 `spreadsheetSafe`。
-- 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts` 匯出 `useIssuesInvoices`、`ExpensesTab.tsx` 表單與明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
+- 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts`（目前是 `useInvoiceSetting`）、`ExpensesTab.tsx` 表單與明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
 
 ## 風險
 - 支出日期和發票日期不同時（先付訂金後拿發票），歸期可能和實際申報不同；畫面已註明以實際發票為準。

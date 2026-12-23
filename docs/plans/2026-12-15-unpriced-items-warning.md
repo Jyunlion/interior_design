@@ -18,4 +18,4 @@
 
 ## 技術設計
 - `DELETE /api/catalog/unpriced` → `{ deleted }`（`store.DeleteUnusedUnpricedCatalog`）。
-- 前端 `lib/items.ts` 的 `isUnpriced`／`unpricedItems`／`unpricedMessage`；`LineItemsEditor` 透過 `editorRef.revealItem(key, 'unitPrice')`（原 `revealPrice`，#246 改名）打開項目並聚焦單價；`UnpricedNotice` 放進 `ActionBar` 新的 `notice` 位置。
+- 前端 `lib/items.ts` 的 `isUnpriced`／`unpricedItems`／`unpricedMessage`；`LineItemsEditor` 透過 `editorRef.revealItem(key, 'unitPrice')`打開項目並聚焦單價；`UnpricedNotice` 放進 `ActionBar` 新的 `notice` 位置。

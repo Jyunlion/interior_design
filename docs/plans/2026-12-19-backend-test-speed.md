@@ -1,7 +1,7 @@
 # 後端測試加速
 
 - 日期：2026-12-19
-- 狀態：完成
+- 狀態：完成；測試資料庫後來改成從範本資料庫複製、CI 也分份平行跑（[faster-pr-checks](2026-12-23-faster-pr-checks.md)），下面不採用範本與 `ci.yml` 不動的決定已被取代
 - PR：https://github.com/Jyunlion/interior_design/pull/375
 
 ## 目標
@@ -31,12 +31,9 @@ CI `backend` job 的 `go test ./...` 約 4 分鐘，是最慢的必要檢查，�
 - 試過 `-parallel 8／16`，資料庫競爭反而更慢（43／59 秒），維持預設。
 - `ci.yml` 不動：`setup-go` 已預設快取模組與建置快取；`go vet ./...` 是 AGENTS.md 指定的型別檢查指令，且其編譯結果會被後續 `go test` 重用，移除省不到 50 秒，保留。
 
-## 驗證方式
-- `go test -json ./...` 改前改後都是 642 個 pass、0 fail。
-- `go test -race ./internal/httpapi/` 通過（沒有資料競爭）。
+## 量測
 - 本機（fsync 關閉）`internal/httpapi`：89.8 秒 → 36–38 秒（約 -58%）。
 - 另起 fsync 開啟的 PostgreSQL 16 叢集模擬 CI：127.8 秒 → 43.3 秒（約 -66%）。
-- `golangci-lint run ./...` 0 issues；刻意拿掉 `t.Parallel()` 時會報錯。
 
 ## 風險
 - 新測試若改動全域狀態卻忘了循序，可能偶發失敗；`paralleltest` 會逼作者明確寫 `//nolint` 理由，`-race` 可協助抓出。

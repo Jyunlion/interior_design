@@ -54,12 +54,6 @@
 - `store.CrewAssignment` 多回 `workHours`、`offDays`（排程整段）；`CrewScheduleVisit` 多回 `workHours`、`offDays`（今天起）。所有回排程的 API（`GET /api/schedule`、案件排程、明天提醒）都帶到。無新資料表或欄位。
 - 前端 `lib/schedule.ts`：`offDayOf`、`offCasesOnDay`、`workCalendarLines`；`scheduledCrewsOnDay` 改看 `offDays`。
 
-### 驗證方式
-- `domain/workdays_test.go`（週日也上工只抵銷每週日）、`httpapi/work_calendar_test.go`（兩週列表與我的行程的 `offDays`、`workHours`）、`crew_schedule_link_test.go`（我的行程欄位）；`lib/schedule.test.ts`、`SchedulePage.test.tsx`、`UpcomingCrews.test.tsx`、`CrewScheduleView.test.tsx`、`SharePage.test.tsx`。
-
-### 需要你執行或核准
-無。
-
 ## 後續：#339 加入行事曆的檔案照可施工日
 
 身為師傅，我想要加入行事曆的檔案也跳過案件不能施工的日子並寫上可施工時間，讓手機行事曆和連結一致。
@@ -81,12 +75,6 @@
 - `httpapi/calendar_work.go`：`offDayTimes`、`workCalendarDescriptionLines`；三個事件建構（`crewVisitEvent`、`crewScheduleEvent`、`crewEvent`）套用。
 - `store`：`crewCalendarScan` 多讀停工公告日（`crewStopNoticeOffColumn`）；`CrewScheduleVisit.ScheduleOffDays`（不輸出 JSON）。無新欄位或資料表。
 
-### 驗證方式
-- `ical/ical_test.go`（拆段、邊界、全部跳過、有時間事件、折行與無網域 UID）、`httpapi/calendar_work_days_test.go`（三種檔案、停工公告、週日也上工）。
-
-### 需要你執行或核准
-無。
-
 ## 後續：#342 國定假日資料到期提醒
 
 身為維護者，國定假日資料快用完時測試會提醒，並寫清楚每年更新步驟。
@@ -98,13 +86,7 @@
 
 ### 假設（重大決策）
 - 前端沒有國定假日副本（可施工日一律由後端算好回傳），所以不需要前後端比對測試；年份用小 API 取得，不在前端寫死，避免多一份要同步的資料。
-- 超過資料年時不改變計算（國定假日視為未知、不排除），只加提示。真實時鐘測試在每年 1 月 1 日起會失敗，這是刻意的提醒。
-
-### 驗證方式
-- `domain/workdays_test.go`、`httpapi/designer_holiday_coverage_test.go`、`CaseFormPage.test.tsx`。
-
-### 需要你執行或核准
-無。每年 6 月後要照 `docs/deploy.md` 補下一年資料（2028 年資料須在 2027-01-01 前補上，否則測試會失敗）。
+- 超過資料年時不改變計算（國定假日視為未知、不排除），只加提示。真實時鐘測試從每年 7 月 1 日起、還沒有明年資料時會失敗，這是刻意的提醒。
 
 ## 後續：排程進場日預設下一個可施工日（自主開發 #400）
 

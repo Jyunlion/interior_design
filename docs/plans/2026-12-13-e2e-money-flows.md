@@ -1,5 +1,7 @@
 # 端對端測試涵蓋變更單簽認與匯款回報（自主開發 #198）
 
+- 狀態：完成
+
 ## 目標
 
 在 #193 的核心流程之外，讓 Playwright 也守住兩條金流關鍵流程，並讓 CI 失敗時能下載紀錄、瀏覽器不用每次重新下載。
@@ -11,8 +13,3 @@
 - `payment-report.spec.ts`：套用 3 期分期並請第一期 24,000 → 業主連結按「我已匯款」填末五碼 → 設計師看到匯款回報、按「確認收款」帶入金額並記錄 → 帳務顯示已收款與收款紀錄 → 業主連結顯示已收款、不再有「我已匯款」。
 - 每支測試自己建案，`playwright.config.ts` 改 `fullyParallel: true`，CI 用 2 個 worker（本機預設）；CI 加 HTML reporter。
 - `ci.yml` `e2e` job：以 `package-lock.json` 的 `@playwright/test` 版本為 key 用 `actions/cache@v6` 快取 `~/.cache/ms-playwright`（命中時只裝系統套件 `install-deps`）；失敗時用 `actions/upload-artifact@v7` 上傳 `playwright-report` 與 `test-results`（保留 7 天）。
-
-## 驗證
-
-- 本機 3 支測試約 15–25 秒；`--repeat-each 6 --workers 6` 連跑多輪沒有互相干擾。
-- actionlint 1.7.12、zizmor 1.33.1 本機通過。

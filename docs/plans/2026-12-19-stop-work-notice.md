@@ -32,7 +32,7 @@
 - API（設計師）：`GET /api/stop-notices` → `StopNotice[]`（含 `cases[{caseId, name, clientName, crews[{assignmentId, trade, crewName, startsOn, endsOn}]}]`）；`POST /api/stop-notices`、`PUT /api/stop-notices/{id}`（`StopNoticeInput{title, startsOn, endsOn, message, caseIds}`）；`DELETE /api/stop-notices/{id}` → 204。
 - 分享：`shareView.stopNotices`（進度連結與師傅進場連結）、`crewScheduleView.stopNotices`（含 `caseNames`）：`[{title, startsOn, endsOn, message}]`，只回今天 ≤ 結束日且開始日 ≤ 今天＋14 天的。
 - 單案下載：`CaseRecords.stopNotices`（只有標題、日期、內容）。
-- 前端：`lib/stopNotices.ts`（草稿、驗證、狀態、業主／師傅訊息、轉傳文字）、`pages/StopNoticesPage.tsx`、`components/share/StopNoticeBanners.tsx`；`inputs.ts` 加 `stopNoticeInputFields`。
+- 前端：`lib/stopNotices.ts`（草稿、驗證、狀態、業主／師傅訊息、轉傳文字）、`pages/StopNoticesPage.tsx`、`components/share/StopNoticeBanners.tsx`；`inputs.ts` 加 `stopNoticeInput`。
 
 ## 實作差異
 - 業主進度連結查詢預算 39 → 40（多一次查公告）。

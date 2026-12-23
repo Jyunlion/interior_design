@@ -3,13 +3,13 @@
 AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參與模式會等你確認後才開始實作；全授權與自主開發模式寫完就直接開始。
 
 - 檔名格式：`YYYY-MM-DD-<簡短描述>.md`，內容用繁體中文。
-- 每份計畫開頭有「狀態」；完成後保留目標、規則、決策與設計當作紀錄，不刪除；步驟、驗證與文件整理段落在完成後拿掉（第九輪以前的原文見 commit `681cf10`，之後的見各計畫的 PR）。
+- 每份計畫開頭有「狀態」；完成後保留目標、規則、決策與設計當作紀錄，不刪除；步驟、驗證、測試清單與文件整理段落在完成後拿掉（原文見 commit `35e9ea3`，第九輪以前見 `681cf10`）。
 - 自主開發的小型需求不另寫計畫，需求、決策與 PR 記在 [../autopilot.md](../autopilot.md)。
 - 後來的需求改了規則時，直接改原計畫的那一條並連到新計畫；仍有出入時以程式碼、[README](../../README.md)、[deploy.md](../deploy.md) 與 [AGENTS.md](../../AGENTS.md) 為準。
 
 ## 索引
 
-目前所有計畫都已完成。「PR #N」是 PR 編號，單獨的「#N」是 [autopilot.md](../autopilot.md) 的自主開發需求編號；細節與決策在各計畫檔。
+目前所有計畫都已完成。「PR #N」是 PR 編號，單獨的「#N」是 [autopilot.md](../autopilot.md) 的自主開發需求編號；細節與決策在各計畫檔。依日期排列。
 
 | 計畫 | 主題 | PR 或需求 |
 |------|------|---------------|
@@ -231,6 +231,12 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-content-changes](2026-12-22-crew-content-changes.md) | 師傅看過後改了施工要求、交代或開關插座，兩邊都看得到改了哪裡 | #474 |
 | [quote-by-space](2026-12-22-quote-by-space.md) | 報價項目可標空間，業主切換依工種或依空間看小計 | #475 |
 | [designer-pages-after-new-lists](2026-12-22-designer-pages-after-new-lists.md) | 新增多張清單後首頁與案件分頁仍然快，清單備註有筆數上限 | #476 |
+| [case-page-landing](2026-12-22-case-page-landing.md) | 案件頁落在該看的地方，長清單先收合，首頁與案件頁同一套排序 | #487 |
+| [client-next-step](2026-12-22-client-next-step.md) | 業主回覆一件後接著看下一件，選完就能送出，過期報價改列「等設計師」 | #486 |
+| [simpler-home](2026-12-22-simpler-home.md) | 首頁精簡：先看今天最急的幾件，同一件事只出現一次 | #477 |
+| [shorter-progress-link](2026-12-22-shorter-progress-link.md) | 業主進度連結先列要處理的事、其餘收合，完成比例簽約後才顯示 | #478 |
+| [unsent-list-edits](2026-12-22-unsent-list-edits.md) | 清單改到一半不給業主看，完工後又改提醒補做 | #479 |
+| [simpler-case-page](2026-12-22-simpler-case-page.md) | 案件頁與收支頁按鈕減少，進度連結固定在最上面 | #480 |
 | [webkit-phone-e2e](2026-12-23-webkit-phone-e2e.md) | 關鍵連結流程用 WebKit（iPhone）測試 | #492 |
 | [appliance-sizes](2026-12-23-appliance-sizes.md) | 家電家具尺寸：業主在連結填寬深高與電壓，插座表看得到，用在圖上後又改會提醒 | #490 |
 | [quote-missing-items](2026-12-23-quote-missing-items.md) | 草稿報價提醒可能漏掉的項目、這案不需要、數量留空 | #488 |
@@ -244,12 +250,6 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-done-truth](2026-12-23-crew-done-truth.md) | 完工前後說法一致：照片原因、進場日、整案完工與請款時機 | #499 |
 | [crew-price-request](2026-12-23-crew-price-request.md) | 向師傅詢價：各自的連結填價、比較、一鍵帶進成本 | #493 |
 | [cabinet-list](2026-12-23-cabinet-list.md) | 櫃體表：業主確認、師傅照做、尺數帶進報價 | #489 |
-| [case-page-landing](2026-12-22-case-page-landing.md) | 案件頁落在該看的地方，長清單先收合，首頁與案件頁同一套排序 | #487 |
-| [client-next-step](2026-12-22-client-next-step.md) | 業主回覆一件後接著看下一件，選完就能送出，過期報價改列「等設計師」 | #486 |
-| [simpler-home](2026-12-22-simpler-home.md) | 首頁精簡：先看今天最急的幾件，同一件事只出現一次 | #477 |
-| [shorter-progress-link](2026-12-22-shorter-progress-link.md) | 業主進度連結先列要處理的事、其餘收合，完成比例簽約後才顯示 | #478 |
-| [unsent-list-edits](2026-12-22-unsent-list-edits.md) | 清單改到一半不給業主看，完工後又改提醒補做 | #479 |
-| [simpler-case-page](2026-12-22-simpler-case-page.md) | 案件頁與收支頁按鈕減少，進度連結固定在最上面 | #480 |
 | [cash-flow-agreed-costs](2026-12-23-cash-flow-agreed-costs.md) | 60 天現金流的支出改用談好的工錢與實際付款日，沒日期或不知道成本的另外列出 | #514 |
 | [client-payment-outlook](2026-12-23-client-payment-outlook.md) | 業主知道下一期大約什麼時候請款 | #506 |
 | [home-today-first](2026-12-23-home-today-first.md) | 首頁先看今天，沒存的改動不會漏傳，收支頁先看毛利 | #511 |

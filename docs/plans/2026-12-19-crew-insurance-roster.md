@@ -44,7 +44,7 @@
 - Schema（`schema.sql` 末尾）：`crew_contacts` 加 `insurance_expires_on TEXT NOT NULL DEFAULT ''`、`insurance_note TEXT NOT NULL DEFAULT ''`、`insurance_updated_at TEXT`、`insurance_updated_by TEXT NOT NULL DEFAULT ''`（`designer`／`crew`）。備份自動納入，還原測試補種子。
 - store：新檔 `crew_insurance.go`：`CrewInsuranceInput{expiresOn, note}`（日期 YYYY-MM-DD 或空白、2000～2099 年、備註 ≤ 100 字）、`CrewInsurance`、`SetCrewInsurance`（設計師）、`SetCrewInsuranceByScheduleToken`（師傅）、`CrewInsuranceByAssignment(ids)`（一次查詢，`DISTINCT ON` 取到期日最晚的聯絡人）。`CrewContact` 加 `insurance`；`CrewSchedule` 加 `insurance`（只有到期日與備註）。`CaseSummary.crewInsuranceDue` 用 `caseSummaryColumns` 子查詢，不增加查詢次數；業主進度連結的摘要清 0。
 - httpapi：`PUT /api/crew-contacts/{id}/insurance`（設計師）；`POST /api/share/{token}/insurance`（我的行程連結，`limitShareWrite`、`no-store`，回傳整個行程頁資料）。`GET /api/cases/{id}/schedule` 與 `GET /api/schedule` 每筆加 `insurance{contactId, expiresOn, note, phone}`（只在設計師 API 附上，分享頁共用的 `ListCaseSchedule` 不帶）。
-- 前端：`inputs.ts` 加 `crewInsuranceInputFields`；`lib/crewInsurance.ts`（警示判斷、狀態、名冊文字）；`CrewInsuranceCard`（師傅頁）、`CrewInsuranceForm`（我的行程）、`CrewRosterCopy`（案件排程）；`ScheduleTab`、`SchedulePage` 列上警示；`todayTasks` 新焦點 `crewInsurance`。
+- 前端：`inputs.ts` 加 `crewInsuranceInput`；`lib/crewInsurance.ts`（警示判斷、狀態、名冊文字）；`CrewInsuranceCard`（師傅頁）、`CrewInsuranceForm`（我的行程）、`CrewRosterCopy`（案件排程）；`ScheduleTab`、`SchedulePage` 列上警示；`todayTasks` 新焦點 `crewInsurance`。
 
 ## 風險
 - 師傅名稱在排程與通訊錄寫法不同又沒有電話時對不到，只會顯示「還沒記」的提示。
