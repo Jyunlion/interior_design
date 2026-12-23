@@ -106,7 +106,7 @@ test('a busy client sees the most urgent things first and everything else folded
 test('the completion percentage waits for the signature and the designer, on both pages', async ({ page, browser }) => {
   const caseName = `E2E 完成比例 ${uniqueSuffix()}`
   await logIn(page)
-  const { caseId, shareToken } = await seedSentQuote(page, caseName, items)
+  const { caseId, shareToken } = await seedSentQuote(page, caseName, ['拆除', '水電'].map((trade) => ({ ...items[0], trade, name: `${trade}工程` })))
   const crew = (trade: string, from: number, to: number) =>
     apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade, crewName: '阿明', crewPhone: '', startsOn: taipeiDaysFromToday(from), endsOn: taipeiDaysFromToday(to), note: '', sundayWork: true })
   const demolition = await crew('拆除', -3, -1)

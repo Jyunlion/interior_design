@@ -42,10 +42,13 @@ export async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: strin
   return (await response.json()) as T
 }
 
-type SeedCase = { address?: string; startOn?: string }
+export const worksEveryDay = { offWeekdays: [], workOnHolidays: true }
+
+type SeedCalendar = Partial<typeof worksEveryDay>
+type SeedCase = { address?: string; startOn?: string; calendar?: SeedCalendar }
 
 export async function seedSentQuote(page: Page, caseName: string, items: SeedItem[], seed: SeedCase = {}): Promise<{ caseId: number; shareToken: string }> {
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address: seed.address ?? '', startOn: seed.startOn ?? '' })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...(seed.calendar ?? worksEveryDay), name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address: seed.address ?? '', startOn: seed.startOn ?? '' })
   const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/quotes`)
   const lineItems = items.map((item) => ({
     trade: item.trade,
@@ -61,8 +64,8 @@ export async function seedSentQuote(page: Page, caseName: string, items: SeedIte
   return { caseId: created.id, shareToken: sent.shareToken }
 }
 
-export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[], address = ''): Promise<number> {
-  const { caseId, shareToken } = await seedSentQuote(page, caseName, items, { address })
+export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[], address = '', calendar?: SeedCalendar): Promise<number> {
+  const { caseId, shareToken } = await seedSentQuote(page, caseName, items, { address, calendar })
   await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
   return caseId
 }

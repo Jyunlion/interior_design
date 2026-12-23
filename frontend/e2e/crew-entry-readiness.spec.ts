@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -10,8 +10,8 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
   const otherCase = `E2E 進場檢查二 ${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '簡小姐' })
-  const other = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: otherCase })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName, clientName: '簡小姐' })
+  const other = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: otherCase })
   const tiler = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/schedule`, { trade: '泥作', crewName: '阿泥', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5), agreedPay: 60000 })
   await apiCall(page, 'POST', `/cases/${other.id}/schedule`, { trade: '油漆', startsOn: taipeiDaysFromToday(5), endsOn: taipeiDaysFromToday(6) })
   await apiCall(page, 'POST', `/cases/${created.id}/selections`, { location: '浴室', item: '壁磚', spec: '30x60 灰', note: '', trade: '泥作工程', photoIds: [] })
@@ -73,7 +73,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
 test('drawings tagged for a trade come first on that crew link and only hold up that crew', async ({ page, browser }) => {
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 圖面工種 ${uniqueSuffix()}`, clientName: '簡小姐' })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: `E2E 圖面工種 ${uniqueSuffix()}`, clientName: '簡小姐' })
   const electrician = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/schedule`, { trade: '水電', crewName: '阿明', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5) })
   const documentRow = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) }).first()
 

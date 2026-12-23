@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('designer records a material order that arrives after the crew, sees it on home, then marks it arrived', async ({ page }) => {
   const suffix = uniqueSuffix()
@@ -8,7 +8,7 @@ test('designer records a material order that arrives after the crew, sees it on 
   const item = `霧面灰地磚${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName })
   await apiCall(page, 'POST', `/cases/${created.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
   const section = page.getByRole('region', { name: /材料下訂/ })
 
@@ -51,7 +51,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
   const item = `系統櫃板材${suffix}`
   const failures = failedApiCalls(page)
   await logIn(page)
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName })
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName })
   const section = page.getByRole('region', { name: /材料下訂/ })
   const row = section.getByRole('listitem').filter({ hasText: item })
   const expenseRows = page.getByRole('list', { name: '支出明細' }).getByRole('listitem')
