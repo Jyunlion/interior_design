@@ -32,7 +32,8 @@ test('crew sees what the date was after the designer moves it, confirms again, f
   const row = page.locator(`#schedule-${assignment.id}`)
   await test.step('designer moves the date and gets the LINE text with both dates', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
-    await row.getByRole('button', { name: '編輯' }).click()
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '改期、編輯' }).click()
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: '儲存' }) })
     await form.getByLabel('進場日').fill(moved)
     await form.getByLabel('完成日（選填）').fill(moved)

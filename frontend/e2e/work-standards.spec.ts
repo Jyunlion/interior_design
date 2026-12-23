@@ -52,13 +52,14 @@ test('the standards of a trade are saved once, go with the visit, and later chan
 
   await test.step('a line added afterwards is marked as new', async () => {
     await page.reload()
-    await page.getByRole('button', { name: '編輯', exact: true }).click()
+    await page.getByRole('button', { name: /^更多/ }).click()
+    await page.getByRole('menuitem', { name: '改期、編輯' }).click()
     const editing = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '取消' }) }).getByRole('group', { name: '施工要求', exact: true })
     await expect(editing.getByLabel('六面防護')).not.toBeChecked()
     await editing.getByLabel('加一條這次的要求').fill('轉角收邊先問我')
     await editing.getByRole('button', { name: '加入這條要求' }).click()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
-    await expect(page.getByRole('button', { name: '編輯', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^更多/ })).toBeVisible()
     await expect(page.getByText('施工要求改了，告訴師傅')).toBeVisible()
     await clientPage.reload()
     await expect(clientPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' }).getByRole('listitem')).toHaveText(['新增「轉角收邊先問我」'])

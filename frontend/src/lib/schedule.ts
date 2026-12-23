@@ -3,7 +3,7 @@ import { coverHoldLine } from './coverHolds.ts'
 import { crewDrawingLine } from './crewDrawings.ts'
 import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
-import { payTermsOf, payTermsText } from './crewPay.ts'
+import { payMessageLine } from './crewPay.ts'
 import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
@@ -51,9 +51,9 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
   }
-  const terms = payTermsOf(assignment)
-  if (withPay && terms) {
-    lines.push(`工錢：${payTermsText(terms)}（已講好）`)
+  const payLine = withPay ? payMessageLine(assignment, Boolean(link)) : ''
+  if (payLine) {
+    lines.push(payLine)
   }
   const selectionLine = crewSelectionLine(selections)
   if (link && selectionLine) {

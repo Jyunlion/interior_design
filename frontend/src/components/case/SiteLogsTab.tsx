@@ -2,26 +2,23 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.ts'
-import { progressMessage } from '../../lib/clientMessages.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
+import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
-import ShareActions from '../ShareActions.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
 
-function SiteLogsTab({ caseData }: { caseData: Case }) {
+function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
   const [assignments, setAssignments] = useState<CrewAssignment[]>([])
   const [pendingDigests, setPendingDigests] = useState(0)
-  const [progressToken, setProgressToken] = useState('')
-  const [reportToken, setReportToken] = useState('')
   const [clientTodos, setClientTodos] = useState<ClientTodo[]>([])
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
@@ -52,39 +49,9 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
     return written ? revealWhenSettled(written) : undefined
   }, [loaded, hash])
 
-  async function handleProgressLink() {
-    try {
-      const link = await api.progressLink(caseData.id)
-      setProgressToken(link.token)
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  async function handlePrepareReport() {
-    try {
-      const link = await api.progressLink(caseData.id)
-      setReportToken(link.token)
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  async function handleRevoke() {
-    try {
-      await api.revokeShareLink(progressToken)
-      setProgressToken('')
-      setReportToken('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
   const hasProgressLogs = logs.some((log) => !log.fromIntake)
-  const linkToken = progressToken || reportToken
-  const reportUrl = linkToken ? shareUrl(linkToken) : undefined
-  const needsReportLink = clientTodos.length > 0 && !linkToken
+  const reportUrl = progressLink.token ? shareUrl(progressLink.token) : undefined
+  const needsReportLink = clientTodos.length > 0 && !progressLink.token
 
   return (
     <section className="stack">
@@ -93,23 +60,14 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
         <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/line`}>
           LINE 對話整理{pendingDigests > 0 ? `（${pendingDigests} 天待確認）` : ''}
         </Link>
-        {!progressToken && (
-          <button type="button" className="button button--secondary button--small" onClick={handleProgressLink}>
-            業主進度連結
+        {!progressLink.shown && (
+          <button type="button" className="button button--quiet button--small" onClick={() => void progressLink.show()}>
+            傳進度連結
           </button>
         )}
       </div>
-      {progressToken && (
-        <ShareActions
-          reveal
-          token={progressToken}
-          title="業主進度連結"
-          message={progressMessage(caseData)}
-          onRevoke={handleRevoke}
-        />
-      )}
       {hasProgressLogs && needsReportLink && (
-        <button type="button" className="button button--line button--block" onClick={handlePrepareReport}>
+        <button type="button" className="button button--line button--block" onClick={() => void progressLink.prepare()}>
           準備本週進度（含待您處理 {clientTodos.length} 項）
         </button>
       )}

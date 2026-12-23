@@ -5,6 +5,7 @@ import type { UninvoicedPayment } from '../api/types.ts'
 import CopyInvoiceDetails from './CopyInvoiceDetails.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+import MoneyFold from './MoneyFold.tsx'
 import { formatDate } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { installmentLabel } from '../lib/payments.ts'
@@ -91,9 +92,9 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
 
 export type UninvoicedCount = { total: number; ready: number }
 
-type Props = { onAllCount?: (count: UninvoicedCount) => void; onFilled?: (hadInvoiceInfo: boolean) => void }
+type Props = { onAllCount?: (count: UninvoicedCount) => void; onFilled?: (hadInvoiceInfo: boolean) => void; open?: boolean; onOpenChange?: (open: boolean) => void }
 
-function UninvoicedPayments({ onAllCount, onFilled }: Props) {
+function UninvoicedPayments({ onAllCount, onFilled, open, onOpenChange }: Props) {
   const [month, setMonth] = useState('')
   const [payments, setPayments] = useState<UninvoicedPayment[] | null>(null)
   const [error, setError] = useState('')
@@ -124,10 +125,13 @@ function UninvoicedPayments({ onAllCount, onFilled }: Props) {
 
   return (
     <section id="uninvoiced" className="stack" aria-label="還沒開發票">
-      <h2 className="section-title">
-        還沒開發票 {payments && payments.length > 0 && <span className="badge badge--warning">{payments.length} 筆</span>}{' '}
-        <span className="muted">收款越早越上面</span>
-      </h2>
+      <MoneyFold
+        title={month ? `${month.replace('-', '/')} 還沒開發票` : '還沒開發票'}
+        count={payments?.length ?? 0}
+        total={(payments ?? []).reduce((sum, { amount }) => sum + amount, 0)}
+        open={open}
+        onOpenChange={onOpenChange}
+      >
       <label className="field">
         <span>收款月份（不選就是全部）</span>
         <input className="input" type="month" value={month} onChange={(e) => setMonth(/^\d{4}-\d{2}$/.test(e.target.value) ? e.target.value : '')} />
@@ -143,6 +147,7 @@ function UninvoicedPayments({ onAllCount, onFilled }: Props) {
             ))}
           </ul>
         ))}
+      </MoneyFold>
     </section>
   )
 }

@@ -50,7 +50,7 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
       )}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onDone}>
-          完成
+          關閉
         </button>
         <a
           className={`button ${sent ? 'button--secondary' : 'button--line'}`}

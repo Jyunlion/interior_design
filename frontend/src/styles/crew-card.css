@@ -1,0 +1,7 @@
+.crew-card__actions > .item-menu {
+  margin-left: auto;
+}
+
+.group:has(.crew-card__actions .item-menu__list) {
+  overflow: visible;
+}

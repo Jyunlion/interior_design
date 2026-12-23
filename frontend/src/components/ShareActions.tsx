@@ -13,9 +13,10 @@ type Props = {
   after?: ReactNode
   lineLabel?: string
   reveal?: boolean
+  onClose?: () => void
 }
 
-function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', reveal = false }: Props) {
+function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, after, lineLabel = '傳到 LINE', reveal = false, onClose }: Props) {
   const [copiedMessage, setCopiedMessage] = useState('')
   const panel = useRef<HTMLDivElement>(null)
   const url = token ? shareUrl(token) : ''
@@ -55,10 +56,19 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
         )}
       </div>
       {after}
-      {onRevoke && (
-        <button type="button" className="button button--danger-text button--small" onClick={onRevoke}>
-          停用連結
-        </button>
+      {(onRevoke || onClose) && (
+        <div className="share-actions__end">
+          {onRevoke && (
+            <button type="button" className="button button--danger-text button--small" onClick={onRevoke}>
+              停用連結
+            </button>
+          )}
+          {onClose && (
+            <button type="button" className="button button--quiet button--small share-actions__close" onClick={onClose}>
+              關閉
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

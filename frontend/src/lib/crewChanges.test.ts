@@ -78,6 +78,7 @@ describe('crewNewsMessage', () => {
   })
 
   it('keeps the short text when only the date changed, and a long list readable', () => {
+    expect(crewNewsMessage({ assignment: { ...crew, agreedPay: 65000 }, before: oldDates }, 'L', true)).toContain('・工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
     expect(crewNewsMessage({ assignment: crew, before: oldDates }, 'L')).toContain('進場日期改了：原本 12/28（一），改成 12/22（二）。\n麻煩按連結重新確認：L')
     const many = Array.from({ length: 10 }, (_, index) => ({ ...outlet, id: index, kind: `插座${index}` }))
     const text = crewNewsMessage({ assignment: { ...crew, contentChange: { outlets: { before: many, after: many.map((line) => ({ ...line, quantity: 5 })) } } } }, 'L')

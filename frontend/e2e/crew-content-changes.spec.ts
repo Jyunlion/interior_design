@@ -34,7 +34,8 @@ test('changed standards, note and outlets are announced once, and stay marked un
 
   await test.step('saving a change offers one text, which also names the outlets changed later', async () => {
     await page.reload()
-    await row.getByRole('button', { name: '編輯', exact: true }).click()
+    await row.getByRole('button', { name: /^更多/ }).click()
+    await row.getByRole('menuitem', { name: '改期、編輯' }).click()
     const editing = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '取消' }) })
     const standards = editing.getByRole('group', { name: '施工要求', exact: true })
     await standards.getByRole('checkbox', { name: '先放樣再配管' }).uncheck()
@@ -47,7 +48,7 @@ test('changed standards, note and outlets are announced once, and stay marked un
     await apiCall(page, 'PUT', `/outlets/${outlets[0].id}`, { space: '客廳', kind: '雙插', quantity: 3, heightCm: 30, purpose: '電視櫃', note: '' })
     await page.reload()
     await expect(row.getByText('改了施工要求、設計師交代、開關插座，師傅還沒看過')).toBeVisible()
-    await row.getByRole('button', { name: /^LINE 告訴/ }).click()
+    await row.getByRole('button', { name: /^傳給師傅/ }).click()
     const text = decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
     for (const line of ['施工要求：新增「完工拍照給我」', '施工要求：拿掉「先放樣再配管」', '設計師交代：「先做主臥」', '數量 2 改成 3', `/s/${token}`]) {
       expect(text).toContain(line)

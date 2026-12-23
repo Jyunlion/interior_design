@@ -12,7 +12,6 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
-import NeedsLink from './NeedsLink.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
 
 function estimateSummary({ version, total, taxRate }: Estimate): string {
@@ -63,7 +62,6 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <NeedsLink caseId={caseData.id} from="quotes" />
       <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
         <span className="group__main">
           <span className="group__title">概算{estimate && <> <StatusBadge status={estimate.status} label={estimate.status === 'sent' ? '已傳給業主' : undefined} /></>}</span>
