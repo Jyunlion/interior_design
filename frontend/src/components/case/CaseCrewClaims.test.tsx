@@ -196,7 +196,7 @@ describe('CaseCrewClaims', () => {
     showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, paid: 90000, elsewhere: 5000 } })
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })
     expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 90,000還剩NT$ 48,000')
-    expect(check).toHaveTextContent('還剩的已扣掉其他還沒付的請款 NT$ 20,000。')
+    expect(check).toHaveTextContent('還剩的已扣掉先前還沒付的請款 NT$ 20,000。')
     expect(check).toHaveTextContent('這筆超過 NT$ 12,000')
     expect(check).toHaveTextContent('支出裡另外記過阿明的水電 NT$ 5,000，沒算在上面，請一起核對。')
   })

@@ -90,9 +90,9 @@ func (claim CrewClaim) Payee() string {
 	return claim.Claimant
 }
 
-const crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason,
+var crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason,
 	k.expense_id, COALESCE(e.paid, 0) = 1, e.amount, k.created_at, k.resolved_at, k.resubmitted_from,
-	EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id), ` + crewClaimPayColumns
+	EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = k.id), ` + crewClaimPayColumns("k.id")
 
 const crewClaimFrom = ` FROM crew_claims k JOIN crew_assignments a ON a.id = k.crew_assignment_id LEFT JOIN case_expenses e ON e.id = k.expense_id`
 
@@ -454,7 +454,7 @@ type CrewContactClaim struct {
 func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewContactClaim, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT cl.id, cl.case_id, c.name, cl.crew_assignment_id, a.crew_name, cl.claimant,
-		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id), a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at, `+crewClaimPayColumns+`
+		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id), a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at, `+crewClaimPayColumns("cl.id")+`
 		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
 		 JOIN crew_contacts k ON `+crewClaimMatch+`
 		 LEFT JOIN case_expenses e ON e.id = cl.expense_id

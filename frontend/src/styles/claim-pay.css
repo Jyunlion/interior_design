@@ -25,8 +25,11 @@
   font-weight: 700;
 }
 
-.claim-pay__over {
+.claim-pay p {
   margin: 0;
+}
+
+.claim-pay__over {
   font-weight: 700;
 }
 

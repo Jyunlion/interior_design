@@ -270,3 +270,21 @@ func TestMaterialsBilledToTheClientAreNotMissing(t *testing.T) {
 		t.Fatalf("client pays for the materials: %+v", wiring)
 	}
 }
+
+func TestOnlyTheClaimThatPassesTheAgreedPayIsOver(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	visit := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-14", EndsOn: "2026-12-16", AgreedPay: agreedPay(158000)})
+	token := tc.assignmentLink(visit)
+
+	first, second := tc.claimPay(token, 30000), tc.claimPay(token, 160000)
+	if within, over := tc.designerClaim(caseID, first.ID).Pay.Charged, tc.designerClaim(caseID, second.ID).Pay.Charged; within != 30000 || over != 190000 {
+		t.Fatalf("charged up to each claim = %d and %d, want 30000 and 190000", within, over)
+	}
+	tc.recordClaim(second.ID, 160000, false)
+	if charged := tc.designerClaim(caseID, first.ID).Pay.Charged; charged != 190000 {
+		t.Errorf("a claim recorded ahead of the first one is not counted: %d", charged)
+	}
+}

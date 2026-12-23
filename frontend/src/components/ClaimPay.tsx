@@ -44,7 +44,7 @@ function ClaimPay({ claim }: { claim: CheckedClaim }) {
             <Figure label="已付" amount={standing.paid} />
             <Figure label="還剩" amount={standing.left} />
           </dl>
-          {standing.unpaid > 0 && <p className="hint">還剩的已扣掉其他還沒付的請款 {unbrokenMoney(standing.unpaid)}。</p>}
+          {standing.unpaid > 0 && <p className="hint">還剩的已扣掉先前還沒付的請款 {unbrokenMoney(standing.unpaid)}。</p>}
           {standing.over > 0 && <p className="claim-pay__over text-danger">這筆超過 {unbrokenMoney(standing.over)}</p>}
         </>
       ) : (
