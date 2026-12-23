@@ -78,7 +78,7 @@ for (const width of [360, 390]) {
       await clientPage.reload()
       await after.getByRole('link', { name: '下一件：確認需求清單' }).click()
       await expect(clientPage.getByLabel('您的姓名')).toHaveValue('林美華')
-      expect(await clientPage.evaluate(() => window.scrollY)).toBe(0)
+      await expect.poll(() => clientPage.evaluate(() => window.scrollY)).toBe(0)
       await clientPage.getByRole('button', { name: /^確認這份需求清單/ }).click()
       await expect(after.getByRole('link', { name: '下一件：確認開關插座表' })).toBeVisible()
       await fitsScreen()
