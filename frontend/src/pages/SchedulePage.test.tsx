@@ -268,4 +268,67 @@ describe('SchedulePage board', () => {
     fireEvent.click(sheet.getByRole('button', { name: '其他的不用傳' }))
     expect(screen.queryByText('王宅順延，還有 1 位沒通知')).not.toBeInTheDocument()
   })
+
+  describe('at the desk', () => {
+    beforeEach(() => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1024px') })))
+
+    async function deskBar() {
+      show()
+      await screen.findByRole('list', { name: '各工地這四週的行程' })
+      await vi.waitFor(() => expect(document.querySelector('.desk-board')).not.toBeNull())
+      const bar = screen.getByRole('button', { name: /^水電，阿明/ })
+      bar.focus()
+      return bar
+    }
+
+    it('shows four weeks with the state in words', async () => {
+      const bar = await deskBar()
+      expect(bar).toHaveTextContent('水電阿明師傅已確認')
+      expect(document.querySelectorAll('[data-day]')).toHaveLength(28)
+      expect([...document.querySelectorAll('.board__month')].map((month) => month.textContent)).toEqual(['12 月', '1 月'])
+      fireEvent.click(screen.getByRole('button', { name: '後兩週 ›' }))
+      fireEvent.click(await screen.findByRole('button', { name: '回到今天' }))
+      expect(screen.queryByRole('button', { name: '回到今天' })).not.toBeInTheDocument()
+    })
+
+    it('moves a crew with the arrow keys, saying the new dates, and only saves from the panel', async () => {
+      const bar = await deskBar()
+      expect(bar).toHaveAccessibleDescription(/改日期.*Shift/)
+      fireEvent.keyDown(bar, { key: 'ArrowRight' })
+      expect(screen.getByText('改到 12/24（四）～12/26（六）・2 天，撞期：也排在林宅')).toBeInTheDocument()
+      fireEvent.keyDown(bar, { key: 'Escape' })
+      expect(screen.queryByText(/^改到/)).not.toBeInTheDocument()
+      fireEvent.keyDown(bar, { key: 'ArrowRight' })
+      fireEvent.keyDown(bar, { key: 'ArrowRight', shiftKey: true })
+      fireEvent.click(bar)
+      const panel = within(screen.getByRole('dialog', { name: '水電・阿明' }))
+      expect(panel.getByText('12/24（四）～12/28（一）')).toBeInTheDocument()
+      expect(puts).toEqual([])
+      fireEvent.click(panel.getByRole('button', { name: '少做一天' }))
+      fireEvent.click(await panel.findByRole('button', { name: '儲存新日期' }))
+      expect(await panel.findByText('✓ 已改到 12/24（四）～12/26（六）')).toBeInTheDocument()
+      expect(puts).toEqual([expect.objectContaining({ startsOn: '2026-12-24', endsOn: '2026-12-26' })])
+      expect(document.querySelector('.board__bar--proposed')).toBeNull()
+    })
+
+    it('keeps the board usable beside the panel, so another crew opens with one click', async () => {
+      const bar = await deskBar()
+      fireEvent.click(bar)
+      expect(screen.getByRole('dialog', { name: '水電・阿明' })).toHaveAttribute('aria-modal', 'false')
+      fireEvent.click(screen.getByRole('button', { name: /^木作，阿明/ }))
+      expect(screen.getByRole('dialog', { name: '木作・阿明' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: '水電・阿明' })).not.toBeInTheDocument()
+    })
+
+    it('picks several empty days with Shift and the arrow keys', async () => {
+      await deskBar()
+      const day = screen.getByRole('link', { name: '陳宅 12/23（三）排工班' })
+      day.focus()
+      fireEvent.keyDown(day, { key: 'ArrowRight', shiftKey: true })
+      fireEvent.keyDown(day, { key: 'ArrowRight', shiftKey: true })
+      expect(screen.getByText('排工班 12/23（三）～12/26（六）・3 天')).toBeInTheDocument()
+      fireEvent.keyDown(day, { key: 'ArrowRight' })
+      expect(screen.getByRole('link', { name: '陳宅 12/24（四）排工班' })).toHaveFocus()
+    })
+  })
 })

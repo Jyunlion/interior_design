@@ -185,6 +185,11 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: '逐日清單' }).click()
     await designer.check('工班行程逐日清單')
     await page.getByRole('button', { name: '看板' }).click()
+    const phone = page.viewportSize() ?? { width: 390, height: 844 }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: new RegExp(`^木作，阿木${suffix}`) }).click()
+    await designer.check('工班行程四週看板與旁邊的面板')
+    await page.setViewportSize(phone)
     await designer.open('材料庫', '/catalog/materials')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
     await designer.open('靈感圖庫', '/catalog/inspiration')

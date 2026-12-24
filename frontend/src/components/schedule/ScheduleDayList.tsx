@@ -33,7 +33,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
     return <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>
   }
   return (
-    <>
+    <div className="day-list">
       {days.map(({ day, crews, offCases, visits, arrivals }) => (
         <section key={day} className="stack" aria-label={dayLabel(day, today)}>
           <h2 className="section-title">
@@ -84,7 +84,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
           )}
         </section>
       ))}
-    </>
+    </div>
   )
 }
 
