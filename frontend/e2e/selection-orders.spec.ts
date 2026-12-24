@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
-import { answerSelections, apiCall, expectLinkText, failedApiCalls, linkText, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, expectLinkText, failedApiCalls, linkText, openClient, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('designer orders what the client confirmed in one go, and learns when the client changes a choice afterwards', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
@@ -12,7 +12,7 @@ test('designer orders what the client confirmed in one go, and learns when the c
   const failures = failedApiCalls(page)
   const { check } = accessibilityChecker(page)
   await logIn(page)
-  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', address: '台北市信義路 1 號' })
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', address: '台北市信義路 1 號', ...worksEveryDay })
   const casePath = `/cases/${caseId}`
   const add = (location: string, item: string, spec: string, trade: string, priceDelta: number | null = null) =>
     apiCall<{ id: number }>(page, 'POST', `${casePath}/selections`, { location, item, spec, note: '', trade, photoIds: [], priceDelta })
