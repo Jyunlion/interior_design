@@ -193,7 +193,7 @@ describe('SearchPage', () => {
     expect(appointment).toHaveAttribute('href', '/cases/5?tab=schedule')
     expect(appointment).toHaveTextContent('王公館・2026-12-20・業主想改時間')
     const measurement = within(screen.getByRole('region', { name: '丈量尺寸' })).getByRole('link')
-    expect(measurement).toHaveAttribute('href', '/cases/5/measurements')
+    expect(measurement).toHaveAttribute('href', `/cases/5/spaces/${encodeURIComponent('主臥')}`)
     expect(measurement).toHaveTextContent('主臥含衣櫃王公館')
   })
 

@@ -10,11 +10,11 @@ import ErrorText from './ErrorText.tsx'
 import ListImport from './ListImport.tsx'
 import SpacePicker from './SpacePicker.tsx'
 
-type Props = { cabinets: Cabinet[]; spaces: string[]; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
+type Props = { cabinets: Cabinet[]; spaces: string[]; space?: string; onAdd: (cabinets: CabinetInput[]) => Promise<boolean> }
 
-function CabinetComposer({ cabinets, spaces, onAdd }: Props) {
+function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
   const [draft, setDraft] = useState<CabinetInput>(blankCabinet(''))
-  const { space, pick, keep } = useListSpace(draft.name, spaces)
+  const { space, pick, keep } = useListSpace(draft.name, spaces, opened)
   const cabinet = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')

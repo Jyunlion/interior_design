@@ -10,11 +10,11 @@ import OutletFields from './OutletFields.tsx'
 import OutletSpec from './OutletSpec.tsx'
 import SpacePicker from './SpacePicker.tsx'
 
-type Props = { outlets: Outlet[]; spaces: string[]; onAdd: (outlets: OutletInput[]) => Promise<boolean> }
+type Props = { outlets: Outlet[]; spaces: string[]; space?: string; onAdd: (outlets: OutletInput[]) => Promise<boolean> }
 
-function OutletComposer({ outlets, spaces, onAdd }: Props) {
+function OutletComposer({ outlets, spaces, space: opened, onAdd }: Props) {
   const [draft, setDraft] = useState<OutletInput>(blankOutlet(''))
-  const { space, pick, keep } = useListSpace(draft.purpose, spaces)
+  const { space, pick, keep } = useListSpace(draft.purpose, spaces, opened)
   const outlet = { ...draft, space: space ?? '' }
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')

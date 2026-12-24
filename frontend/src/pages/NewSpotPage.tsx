@@ -6,17 +6,18 @@ import ShotReview from '../components/spots/ShotReview.tsx'
 import SpotFromPhoto from '../components/spots/SpotFromPhoto.tsx'
 import SpotLoad from '../components/spots/SpotLoad.tsx'
 import SpotNameField from '../components/spots/SpotNameField.tsx'
-import { spotNameOf, waitingShots } from '../lib/photoSpots.ts'
+import { freeName, spotNameOf, waitingShots } from '../lib/photoSpots.ts'
 import { listQuickDrafts } from '../lib/quickDrafts.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { useCamera } from '../lib/useCamera.ts'
 import { usePhotoRatio } from '../lib/usePhotoRatio.ts'
 import { useShot } from '../lib/useShot.ts'
 import { siteTabPath, useGoBack, useSpotCase } from '../lib/useSpotCase.ts'
 
-function FirstShot({ of, spots, backTo }: CaseSpots & { backTo: string }) {
+function FirstShot({ of, spots, space, backTo }: CaseSpots & { space: string; backTo: string }) {
   const camera = useCamera()
-  const [name, setName] = useState('')
   const [used] = useState(() => [...spots.map((spot) => spot.name), ...waitingShots(listQuickDrafts(), of.id).map(spotNameOf)])
+  const [name, setName] = useState(() => (space ? freeName(space, used) : ''))
   const { ask, leave } = useGoBack(backTo)
   const { shot, url, busy, error, take, discard, keep } = useShot(of)
   const ratio = usePhotoRatio(url || undefined)
@@ -39,7 +40,7 @@ function NewSpotPage() {
   const load = useSpotCase()
   const [search] = useSearchParams()
   const photoId = Number(search.get('photo')) || null
-  const backTo = siteTabPath(load.caseId)
+  const backTo = spaceBackPath(search, load.caseId) ?? siteTabPath(load.caseId)
   if (!load.value) {
     return <SpotLoad load={load} backTo={backTo} />
   }
@@ -47,7 +48,7 @@ function NewSpotPage() {
   if (existing) {
     return <Navigate to={`/cases/${load.caseId}/spots/${existing.id}`} replace />
   }
-  return photoId === null ? <FirstShot {...load.value} backTo={backTo} /> : <SpotFromPhoto {...load.value} photoId={photoId} backTo={backTo} />
+  return photoId === null ? <FirstShot {...load.value} space={search.get('space') ?? ''} backTo={backTo} /> : <SpotFromPhoto {...load.value} photoId={photoId} backTo={backTo} />
 }
 
 export default NewSpotPage

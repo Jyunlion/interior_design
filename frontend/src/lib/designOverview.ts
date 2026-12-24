@@ -7,6 +7,7 @@ import { finalHeadline, gapKind } from './finalDesign.ts'
 import { finalPath } from './listEntry.ts'
 import { materialOrderAlertCount } from './materialOrders.ts'
 import { monthDay } from './moneyLineState.ts'
+import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
 import { selectionsToOrderCount } from './todayTasks.ts'
 
@@ -147,6 +148,10 @@ export function surfacesState({ surfaceSpaces, measuredSpaces }: DesignOverview)
   return surfaceSpaces >= measuredSpaces ? done(`${surfaceSpaces} 個空間`) : started(`${surfaceSpaces}/${measuredSpaces} 個空間`)
 }
 
+export function spacesState({ measuredSpaces }: DesignOverview): RowState {
+  return measuredSpaces > 0 ? started(`${measuredSpaces} 間`) : { text: '一間一間看', mark: 'none' }
+}
+
 export function drawingsState(overview: DesignOverview): RowState {
   const open = openOf(overview, 'drawings')
   const waiting = open.filter((item) => item.sent).length
@@ -235,6 +240,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
     {
       title: '圖面與定案',
       rows: [
+        { key: 'spaces', title: '空間總覽', opens: { to: spacesPath(id) }, ...read(spacesState) },
         { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read(drawingsState) },
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
         { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },

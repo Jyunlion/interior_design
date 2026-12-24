@@ -1,6 +1,6 @@
 import { type FocusEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -33,12 +33,15 @@ import {
 import { type MeasureStop, nextStop, spaceOf } from '../lib/measureEntry.ts'
 import { keepKeyboard } from '../lib/focus.ts'
 import { keptOnPhoneText } from '../lib/saveStatus.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
+  const [params] = useSearchParams()
+  const [linkedSpace] = useState(() => params.get('space'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<MeasurementDraft[] | null>(null)
   const [savedSpaces, setSavedSpaces] = useState<Measurement[]>([])
@@ -111,8 +114,9 @@ function MeasurementsPage() {
         clearLocalMeasurements(caseId)
         showSaved(items)
       })
+      .then(() => setOpen(latest.current?.find(({ name }) => name === linkedSpace)?.key ?? null))
       .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+  }, [caseId, linkedSpace])
 
   function goTo(stop: MeasureStop) {
     const id = `${stop.key}-${stop.field}`
@@ -272,7 +276,7 @@ function MeasurementsPage() {
     <main className={picking ? 'page page--with-bar page--wide desk page--picking' : 'page page--with-bar page--wide desk'}>
       <PageHeader
         title="丈量尺寸"
-        backTo={`/cases/${caseId}?tab=design`}
+        backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=design`}
         actions={
           <Link className="button button--quiet" to={`/cases/${caseId}?tab=quotes`}>
             回報價

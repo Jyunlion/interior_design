@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import { photoSpotsApi, type SpotCase } from '../api/photoSpots.ts'
 import type { PhotoSpot } from '../api/types.ts'
@@ -16,6 +16,7 @@ import UndoNotice from '../components/UndoNotice.tsx'
 import { useRowMenu } from '../components/useRowMenu.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { nearestPlace, photoDay, spotIdOf, waitingShots } from '../lib/photoSpots.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import { viewerPhoto } from '../lib/viewerPhoto.ts'
 import { usePhotoRatio } from '../lib/usePhotoRatio.ts'
@@ -24,7 +25,7 @@ import { useSingleRun } from '../lib/useSingleRun.ts'
 import { siteTabPath, useSpotCase } from '../lib/useSpotCase.ts'
 import { useUnsavedDrafts } from '../lib/useUnsavedDrafts.ts'
 
-type ViewProps = { of: SpotCase; spots: PhotoSpot[]; spot: PhotoSpot; onChange: (spot: PhotoSpot) => void; onRemoved: () => void }
+type ViewProps = { of: SpotCase; spots: PhotoSpot[]; spot: PhotoSpot; backTo: string; onChange: (spot: PhotoSpot) => void; onRemoved: () => void }
 
 type View = 'process' | 'compare'
 
@@ -33,7 +34,7 @@ const views: { view: View; label: string }[] = [
   { view: 'compare', label: '前後' },
 ]
 
-function SpotView({ of, spots, spot, onChange, onRemoved }: ViewProps) {
+function SpotView({ of, spots, spot, backTo, onChange, onRemoved }: ViewProps) {
   const [today] = useState(todayInTaipei)
   const [view, setView] = useState<View>('process')
   const [moved, setMoved] = useState<number | null>(null)
@@ -90,7 +91,7 @@ function SpotView({ of, spots, spot, onChange, onRemoved }: ViewProps) {
 
   return (
     <main className={`page page--wide spot-page${editable ? ' page--with-bar' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
-      <PageHeader title={name} backTo={siteTabPath(of.id)} actions={editable && menu} />
+      <PageHeader title={name} backTo={backTo} actions={editable && menu} />
       {confirm}
       {renaming && (
         <SpotRename
@@ -159,7 +160,8 @@ function PhotoSpotPage() {
   const load = useSpotCase()
   const navigate = useNavigate()
   const { value, caseId, spotId, set, reload } = load
-  const backTo = siteTabPath(caseId)
+  const [params] = useSearchParams()
+  const backTo = spaceBackPath(params, caseId) ?? siteTabPath(caseId)
   useWhenRecorded(caseId, reload)
   if (!value) {
     return <SpotLoad load={load} backTo={backTo} />
@@ -179,6 +181,7 @@ function PhotoSpotPage() {
       of={value.of}
       spots={value.spots}
       spot={spot}
+      backTo={backTo}
       onChange={(changed) => set({ ...value, spots: value.spots.map((other) => (other.id === changed.id ? changed : other)) })}
       onRemoved={() => void navigate(backTo, { replace: true })}
     />

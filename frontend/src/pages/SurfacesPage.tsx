@@ -14,13 +14,19 @@ import SheetActions from '../components/sheet/SheetActions.tsx'
 import SheetBar from '../components/sheet/SheetBar.tsx'
 import SurfaceRoom from '../components/SurfaceRoom.tsx'
 import { revealPanel, scrollBehavior } from '../lib/reveal.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import { isWideScreen, useWideScreen } from '../lib/useWideScreen.ts'
-import { choiceSpec, choiceTitle, firstUnchosen, scheduleRooms, scheduleSummary, sharedSurfaceSpecs, surfaceLabels, surfaceRowKey, type SurfaceView } from '../lib/surfaces.ts'
+import { choiceSpec, choiceTitle, firstUnchosen, scheduleRooms, scheduleSummary, sharedSurfaceSpecs, surfaceKeys, surfaceLabels, surfaceRowKey, type SurfaceView } from '../lib/surfaces.ts'
 import '../styles/needs.css'
 import '../styles/surfaces.css'
+
+function linkedSurface(params: URLSearchParams): string | undefined {
+  const surface = surfaceKeys.find((key) => key === params.get('surface'))
+  return surface && surfaceRowKey({ space: params.get('room') ?? '', surface })
+}
 
 function SurfacesPage() {
   const caseId = Number(useParams().caseId)
@@ -46,11 +52,11 @@ function SurfacesPage() {
     }
   }, [caseId])
 
-  const editors = useRowEditors()
+  const editors = useRowEditors(linkedSurface(params))
   const wide = useWideScreen()
   const [opensAll] = useState(isWideScreen)
   const loaded = schedule !== null
-  const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space
+  const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space ?? (loaded ? params.get('room') : null)
   const [firstLinked, setFirstLinked] = useState<string>()
   if (linkedSpace && !firstLinked) {
     setFirstLinked(linkedSpace)
@@ -83,7 +89,7 @@ function SurfacesPage() {
     document.getElementById(`surface-${surfaceRowKey(next)}`)?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
   }
 
-  const header = <PageHeader title="面材表" backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
+  const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!schedule) {
     return (
       <main className="page">

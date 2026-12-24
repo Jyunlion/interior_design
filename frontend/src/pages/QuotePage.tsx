@@ -55,6 +55,7 @@ import { blankItem, draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { surfaceQuote } from '../lib/surfaceQuote.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
 import { draftTrades } from '../lib/priceAdjust.ts'
@@ -105,7 +106,8 @@ function QuotePage() {
 
 function QuoteScreen({ quoteId }: { quoteId: number }) {
   const navigate = useNavigate()
-  const caseHint = quoteCaseHint(useSearchParams()[0].get('case'))
+  const [params] = useSearchParams()
+  const caseHint = quoteCaseHint(params.get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const needsGate = useNeedsGate(quote?.caseId ?? 0)
@@ -555,7 +557,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     )
   }
 
-  const backTo = `/cases/${quote.caseId}?tab=quotes`
+  const backTo = spaceBackPath(params, quote.caseId) ?? `/cases/${quote.caseId}?tab=quotes`
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote, note.text)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
   const messageNeeds = [caseInfo, estimatesInfo, paymentsInfo]
