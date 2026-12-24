@@ -326,3 +326,6 @@ export const inspirationBatchInput = only<InspirationBatchInput>({ photoIds: tru
 export const inspirationTagsInput = only<InspirationTagsInput>({ ids: true, room: true, styles: true })
 export const inspirationFromPhotoInput = only<InspirationFromPhotoInput>({ room: true })
 export const inspirationPicksInput = only<InspirationPicksInput>({ ids: true })
+import type { PlanPinChangeInput, PlanPinInput } from './types.ts'
+export const planPinInput = only<PlanPinInput>({ kind: true, itemId: true, note: true, x: true, y: true })
+export const planPinChangeInput = only<PlanPinChangeInput>({ note: true, x: true, y: true })

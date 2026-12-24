@@ -1,0 +1,7 @@
+.shared-plan-button {
+  align-self: flex-start;
+}
+
+.own-drawing + .shared-plan-button {
+  margin: 0 16px 12px;
+}

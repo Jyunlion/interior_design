@@ -4,6 +4,7 @@ import type { RowEditors } from '../lib/useRowEditors.ts'
 import CabinetFields from './CabinetFields.tsx'
 import CabinetSpec from './CabinetSpec.tsx'
 import ListItemPanel from './ListItemPanel.tsx'
+import PlanSpotLink from './plan/PlanSpotLink.tsx'
 import RowEditor from './RowEditor.tsx'
 
 type Props = {
@@ -24,13 +25,16 @@ function CabinetRow({ cabinet, others, spaces, confirmed, rows, onSave, onRemove
   const requested = isRequested(cabinet)
   return (
     <li id={`item-${cabinet.id}`} className={`need${cabinet.needsReview ? ' need--review' : ''}`}>
-      <button type="button" className="cabinet-row" aria-expanded={rows.isOpen(cabinet.id)} onClick={() => rows.toggle(cabinet.id)}>
-        <CabinetSpec cabinet={cabinet} />
-        {cabinet.note && <span className="muted">備註：{cabinet.note}</span>}
-        {cabinet.clientNote && <span className="muted">業主備註：{cabinet.clientNote}</span>}
-        {cabinet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填做法和尺寸' : '業主補充的'}</span>}
-        {cabinet.needsReview && <span className="text-warning">還沒看過</span>}
-      </button>
+      <div className="plan-spot-row">
+        <button type="button" className="cabinet-row" aria-expanded={rows.isOpen(cabinet.id)} onClick={() => rows.toggle(cabinet.id)}>
+          <CabinetSpec cabinet={cabinet} />
+          {cabinet.note && <span className="muted">備註：{cabinet.note}</span>}
+          {cabinet.clientNote && <span className="muted">業主備註：{cabinet.clientNote}</span>}
+          {cabinet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填做法和尺寸' : '業主補充的'}</span>}
+          {cabinet.needsReview && <span className="text-warning">還沒看過</span>}
+        </button>
+        <PlanSpotLink kind="cabinet" id={cabinet.id} name={cabinetTitle(cabinet)} />
+      </div>
       <RowEditor rows={rows} row={cabinet.id}>
         <ListItemPanel
           start={startingDraft(cabinet)}

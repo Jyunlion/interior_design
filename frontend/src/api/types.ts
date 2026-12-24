@@ -979,6 +979,7 @@ export type ShareView = {
     canRequest: boolean
     requests: ClientRequest[]
     documents: CaseDocument[]
+    plans?: SharedPlan[]
     todos: ClientTodo[]
     doneTasks?: ClientDoneTask[]
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
@@ -1054,6 +1055,7 @@ export type ShareCrew = {
   unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   drawings: CaseDocument[]
+  plans?: SharedPlan[]
   drawingUpdates?: ShareDrawingUpdate[]
   drawingViews?: ShareDrawingView[]
   reschedule: CrewRescheduleRequest | null
@@ -4205,3 +4207,32 @@ export type InspirationBatchResult = { added: number; duplicate: number }
 export type SavedInspiration = { id: number; created: boolean }
 
 export type CaseInspirationPhoto = { photoId: number; inspirationId: number; liked: boolean; disliked: boolean }
+
+export type PlanPinKind = 'outlet' | 'cabinet' | 'selection' | 'punch' | 'photo' | 'note'
+
+export type PlanPinInput = { kind: PlanPinKind; itemId: number; note: string; x: number; y: number }
+
+export type PlanPinChangeInput = { note: string; x: number; y: number }
+
+export type PlanPin = { id: number; number: number; kind: PlanPinKind; itemId?: number; note?: string; x: number; y: number }
+
+export type PlanItem = { kind: PlanPinKind; id: number; space: string; title: string; detail?: string; caution?: string; done?: boolean; options?: number[] }
+
+export type PlanSpot = { kind: PlanPinKind; itemId: number; groupId: number; pinId: number }
+
+export type PlanDrawing = { documentId: number; groupId: number; title: string; version: number; trades?: string[]; pins: number; unchecked?: boolean }
+
+export type DrawingPlan = PlanDrawing & {
+  contentType: string
+  image: string
+  page: number
+  signed: boolean
+  marks: PlanPin[]
+  items: PlanItem[]
+  elsewhere: PlanSpot[]
+  drawings: PlanDrawing[]
+}
+
+export type PlanSpots = { drawings: PlanDrawing[]; spots: PlanSpot[]; unplaced: number }
+
+export type SharedPlan = { documentId: number; image: string; marks: PlanPin[]; items: PlanItem[] }

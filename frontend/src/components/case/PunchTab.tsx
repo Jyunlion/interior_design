@@ -7,6 +7,8 @@ import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, openItemsByTrade, punchMessage } from '../../lib/punch.ts'
+import { punchAnchor } from '../../lib/planPins.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
@@ -19,6 +21,8 @@ import OpenedForm from '../OpenedForm.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
+import PlanSpotLink from '../plan/PlanSpotLink.tsx'
+import PlanSpots from '../plan/PlanSpots.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
@@ -52,6 +56,11 @@ function PunchTab({ caseData, onChanged }: Props) {
     (todos) => setAcceptanceTodo(todos.find((todo) => todo.kind === 'acceptance') ?? null),
     () => setAcceptanceTodo(null),
   )
+
+  useEffect(() => {
+    const linked = loaded && window.location.hash.startsWith(`#${punchAnchor('')}`) ? document.getElementById(window.location.hash.slice(1)) : null
+    return linked ? revealWhenSettled(linked) : undefined
+  }, [loaded])
 
   const refresh = () => {
     void loadItems()
@@ -182,13 +191,15 @@ function PunchTab({ caseData, onChanged }: Props) {
         />
       )}
       {loaded && items.length === 0 && !adding && <p className="empty">還沒有缺失。點交時逐項記下位置、問題和照片，改好再打勾。</p>}
-      {listed.length > 0 && <ul className="group">{listed.map(row)}</ul>}
-      {settled.length > 0 && (
-        <details className="fold-list">
-          <summary>已改善 {settled.length} 項</summary>
-          <ul className="group">{settled.map(row)}</ul>
-        </details>
-      )}
+      <PlanSpots caseId={caseData.id}>
+        {listed.length > 0 && <ul className="group">{listed.map(row)}</ul>}
+        {settled.length > 0 && (
+          <details className="fold-list">
+            <summary>已改善 {settled.length} 項</summary>
+            <ul className="group">{settled.map(row)}</ul>
+          </details>
+        )}
+      </PlanSpots>
       {!caseData.acceptedAt && !linkToken && (
         <button type="button" className="button button--secondary" onClick={() => handleLink()}>
           驗收連結給業主
@@ -341,7 +352,7 @@ function PunchRow({ caseId, item, run, onTick }: RowProps) {
   }
 
   return (
-    <li className={`group__item punch-item${fixed ? ' punch-item--fixed' : ''}`}>
+    <li id={punchAnchor(item.id)} className={`group__item punch-item${fixed ? ' punch-item--fixed' : ''}`}>
       <div className="row">
         <span className="group__title">{[item.location, item.trade].filter(Boolean).join('・') || '未填位置'}</span>
         <span className={`badge ${fixed ? 'badge--paid' : reported ? 'badge--replied' : 'badge--warning'}`}>
@@ -384,6 +395,7 @@ function PunchRow({ caseId, item, run, onTick }: RowProps) {
             退回請師傅再修
           </button>
         )}
+        <PlanSpotLink kind="punch" id={item.id} name={`缺失 ${item.description}`} button />
         {menu}
       </div>
       {confirm}

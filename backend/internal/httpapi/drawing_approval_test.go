@@ -193,6 +193,7 @@ func TestDrawingApprovalReminderAfterThreeDays(t *testing.T) {
 
 type rawResponse struct {
 	StatusCode int
+	Header     http.Header
 	Body       []byte
 }
 
@@ -208,5 +209,5 @@ func (tc *testClient) raw(method, path string) rawResponse {
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, _ := io.ReadAll(response.Body)
-	return rawResponse{StatusCode: response.StatusCode, Body: body}
+	return rawResponse{StatusCode: response.StatusCode, Header: response.Header, Body: body}
 }

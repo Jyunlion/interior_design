@@ -11,6 +11,8 @@ import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
 import { dueDecisionText, groupsWithoutDay } from '../../lib/selectionDecisions.ts'
+import PlanSpotLink from '../plan/PlanSpotLink.tsx'
+import PlanSpots from '../plan/PlanSpots.tsx'
 import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, selectionAnchor, selectionEntries, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
@@ -263,17 +265,19 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       ))}
       {loaded && selections.length === 0 && adding.length === 0 && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
       {selections.length > 0 && (
-        <ul className="group">
-          {entries.map(({ key, confirmed, rows }) =>
-            confirmed ? (
-              <SettledPlace key={key} confirmed={confirmed} open={isOpen(key)} onToggle={() => setPlaceOpen(key, !isOpen(key))}>
-                {rows.map(row)}
-              </SettledPlace>
-            ) : (
-              rows.map(row)
-            ),
-          )}
-        </ul>
+        <PlanSpots caseId={caseData.id}>
+          <ul className="group">
+            {entries.map(({ key, confirmed, rows }) =>
+              confirmed ? (
+                <SettledPlace key={key} confirmed={confirmed} open={isOpen(key)} onToggle={() => setPlaceOpen(key, !isOpen(key))}>
+                  {rows.map(row)}
+                </SettledPlace>
+              ) : (
+                rows.map(row)
+              ),
+            )}
+          </ul>
+        </PlanSpots>
       )}
       {removed.length > 0 && (
         <section className="stack">
@@ -626,6 +630,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           {menu}
         </div>
       )}
+      {(confirmed || leading) && <PlanSpotLink kind="selection" id={selection.id} name={title} />}
       {confirm}
       {library.result}
     </li>

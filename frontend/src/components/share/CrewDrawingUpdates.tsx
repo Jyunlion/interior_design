@@ -1,9 +1,10 @@
 import { api, shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
-import type { DrawingVersionRef, ShareCrew, ShareDrawingUpdate } from '../../api/types.ts'
+import type { DrawingVersionRef, SharedPlan, ShareCrew, ShareDrawingUpdate } from '../../api/types.ts'
 import { previewTypes } from '../../lib/crewDrawings.ts'
 import { seenButtonLabel } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import SharedPlanButton from './SharedPlanButton.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/drawing-updates.css'
 
@@ -27,7 +28,7 @@ function VersionTile({ token, title, version, current = false }: VersionProps) {
   )
 }
 
-function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { update: ShareDrawingUpdate; main: boolean }) {
+function DrawingUpdate({ token, update, plans, main, onUpdated }: UpdateProps & { update: ShareDrawingUpdate; plans?: SharedPlan[]; main: boolean }) {
   const titleId = `drawing-update-${update.documentId}`
   return (
     <section className="drawing-update" aria-labelledby={titleId}>
@@ -48,6 +49,7 @@ function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { updat
         <VersionTile token={token} title={update.title} version={update} current />
         {update.previous && <VersionTile token={token} title={update.title} version={update.previous} />}
       </div>
+      <SharedPlanButton token={token} drawing={{ id: update.documentId, title: update.title, version: update.version }} plans={plans} />
       <ConfirmForm
         label={seenButtonLabel}
         compactName
@@ -60,8 +62,8 @@ function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { updat
   )
 }
 
-function CrewDrawingUpdates({ token, crew, main = true, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates'>; main?: boolean }) {
-  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} main={main} onUpdated={onUpdated} />)
+function CrewDrawingUpdates({ token, crew, main = true, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates' | 'plans'>; main?: boolean }) {
+  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} plans={crew.plans} main={main} onUpdated={onUpdated} />)
 }
 
 export default CrewDrawingUpdates
