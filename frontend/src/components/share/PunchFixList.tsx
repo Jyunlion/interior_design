@@ -2,13 +2,11 @@ import { useContext, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { mainPhotoOf, markOn } from '../../lib/photoMark.ts'
-import { screenUrl } from '../../lib/photoSizes.ts'
 import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
-import MarkedPhoto from '../MarkedPhoto.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import DefectPhotos from './DefectPhotos.tsx'
 import ShareFold from './ShareFold.tsx'
 
 const maxPhotos = 3
@@ -94,22 +92,6 @@ function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
         </button>
       )}
     </li>
-  )
-}
-
-function DefectPhotos({ token, item }: { token: string; item: SharePunchItem }) {
-  const marked = item.mark && mainPhotoOf(item)
-  if (!marked) {
-    return <SharePhotos token={token} photoIds={item.photoIds} alt="缺失照片" />
-  }
-  const src = sharePhotoUrl(token, marked)
-  return (
-    <>
-      <a href={src} target="_blank" rel="noreferrer">
-        <MarkedPhoto src={screenUrl(src)} alt="圈出位置的缺失照片" mark={markOn(item, marked)} />
-      </a>
-      <SharePhotos token={token} photoIds={item.photoIds.filter((id) => id !== marked)} alt="缺失照片" />
-    </>
   )
 }
 

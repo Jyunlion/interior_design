@@ -52,7 +52,7 @@ function crewListMessage(opening: string, address: string, group: TradeGroup): s
   if (address) {
     lines.push(`地址：${address}`)
   }
-  lines.push('照片都在下面的連結裡，改好請在連結上按「已改善」並拍照回報，謝謝！')
+  lines.push('照片都在下面的連結裡，改好請在連結上按「改好了，回報」並拍照，謝謝！')
   return lines.join('\n')
 }
 

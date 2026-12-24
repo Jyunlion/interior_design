@@ -41,3 +41,29 @@
     inset 0 0 0 2px var(--ink);
   pointer-events: none;
 }
+
+.defect-photo {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.stage-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+.stage-mark__photo {
+  --ratio: 1;
+
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+}

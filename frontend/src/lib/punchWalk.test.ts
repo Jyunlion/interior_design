@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PunchItem, PunchRoom } from '../api/types.ts'
 import { openGroups, punchStateOf } from './punchBoard.ts'
-import { nextRoom, notLookedAt, sentBack, toRecheck, walkRooms } from './punchWalk.ts'
+import { foundThisRound, nextRoom, notLookedAt, sentBack, toRecheck, walkRooms } from './punchWalk.ts'
 import { newQuickDraft, type QuickDraft } from './quickDrafts.ts'
 
 const now = Date.parse('2026-12-24T06:00:00Z')
@@ -14,7 +14,7 @@ describe('a walk through the rooms', () => {
   const rooms = [room('客廳', [1]), room('主臥', [2]), room('廚房', [], '2026-12-24T04:00:00Z'), room('客浴', [], '2026-12-20T04:00:00Z'), room('全室', [], null, 'whole')]
   const items = [item(1), item(2, { createdAt: '2026-12-10T05:00:00Z' })]
 
-  it('counts a room as looked at when something was found or it was cleared within a day', () => {
+  it('counts a room as looked at when something was found or it was cleared on this walk', () => {
     const seen = walkRooms({ rooms, items, drafts: [], now })
     expect(seen.map(({ name, found, clear }) => [name, found, clear])).toEqual([
       ['客廳', 1, false],
@@ -47,6 +47,15 @@ describe('a walk through the rooms', () => {
     expect(toRecheck(reported, places, [draft('recheck', { itemId: 5, what: '客廳 刮傷' })]).map(({ id }) => id)).toEqual([2, 1])
     const back = { note: '只改一半', at: '2026-12-24T05:30:00Z' }
     expect(sentBack([item(1, { recheck: back }), item(2, { recheck: back, fixReport: report }), item(3, { recheck: { note: '', at: '2026-12-20T05:30:00Z' } })], now).map(({ id }) => id)).toEqual([1])
+  })
+})
+
+describe('what belongs to this walk', () => {
+  it('leaves out what was written down before a long pause', () => {
+    const items = [item(1, { createdAt: '2026-12-24T01:00:00Z' }), item(2, { createdAt: '2026-12-24T04:30:00Z' }), item(3, { createdAt: '2026-12-24T05:50:00Z' })]
+    expect(foundThisRound(items, [], now).map(({ id }) => id)).toEqual([2, 3])
+    expect(foundThisRound([items[0]], [], now)).toEqual([])
+    expect(foundThisRound(items, [room('廚房', [], '2026-12-24T02:00:00Z')], now).map(({ id }) => id)).toEqual([1, 2, 3])
   })
 })
 

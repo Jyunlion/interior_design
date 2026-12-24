@@ -12,7 +12,7 @@ import { type OpenWalk, usePunchWalk, walkPath } from '../lib/usePunchWalk.ts'
 const thumbsShown = 4
 
 function WalkEnd({ of, rooms: stored, items, drafts }: OpenWalk) {
-  const found = foundThisRound(items)
+  const found = foundThisRound(items, stored)
   const rooms = walkRooms({ rooms: stored, items, drafts })
   const missed = notLookedAt(rooms)
   const waiting = stillSending(drafts)

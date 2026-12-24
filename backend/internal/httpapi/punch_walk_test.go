@@ -142,8 +142,11 @@ func TestRecheckPassesOrSendsBackWithAWordAndANewPhoto(t *testing.T) {
 	}
 	crew.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", dispatch.Token, after.ID), nil, http.StatusOK, nil)
 	_, body := tc.anonymous().shareGet("/api/share/" + link.Token)
-	if strings.Contains(body, "邊角還有") || strings.Contains(body, `"mark"`) || strings.Contains(body, `"recheck"`) {
+	if strings.Contains(body, "邊角還有") || strings.Contains(body, `"recheck"`) {
 		t.Fatalf("the client link shows what was said to the crew: %s", body)
+	}
+	if !strings.Contains(body, fmt.Sprintf(`"mark":{"photoId":%d`, after.ID)) {
+		t.Fatalf("the client should see where the defect is: %s", body)
 	}
 	if tc.shownPage(link.Token) == seen {
 		t.Fatal("a new photo and a fixed defect change what the client signs for")

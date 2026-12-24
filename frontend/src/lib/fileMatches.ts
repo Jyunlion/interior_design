@@ -27,7 +27,14 @@ export function categoryOfFile(fileName: string): DocumentCategory {
   return /報價|估價|發票|收據|說明書|保固/.test(fileName) ? 'other' : 'drawing'
 }
 
-export type PickedFile = { key: string; file: File; title: string; category: DocumentCategory; known?: CaseDocument; revises: boolean; skipped: boolean; note: string }
+export type PickedFile = { key: string; file: File; title: string; category: DocumentCategory; known?: CaseDocument; revises: boolean; skipped: boolean; note: string; unsure?: boolean }
+
+export function renamed(title: string, groups: DocumentGroup[]): Partial<PickedFile> {
+  const known = groups.find(({ latest }) => title.trim() !== '' && drawingNameKey(latest.title) === drawingNameKey(title))?.latest
+  return { title, known, revises: false, unsure: known !== undefined }
+}
+
+export const nameTaken = ({ known }: PickedFile) => `已經有「${known?.title}」，請先選存成新版還是新的一張`
 
 export function pickedFiles(files: File[], groups: DocumentGroup[]): PickedFile[] {
   const taken = new Set<number>()

@@ -1,10 +1,11 @@
+import type { MarkSpot } from './photoMark.ts'
 import type { ProposalItem, ProposalOption, ProposalSection } from '../api/types.ts'
 import { photoRows } from './photoRhythm.ts'
 import { captionOf, isGenericTitle } from './proposalCaptions.ts'
 import { chosenOption } from './proposals.ts'
 import { firstPhoto } from './proposalSlides.ts'
 
-export type SpreadPhoto = { item: ProposalItem; label: string; title: string; spec: string; place: string }
+export type SpreadPhoto = { item: ProposalItem; label: string; title: string; spec: string; place: string; mark?: MarkSpot }
 
 export type Spread = { section: ProposalSection; lead?: SpreadPhoto; rows: SpreadPhoto[][]; samples: SpreadPhoto[] }
 

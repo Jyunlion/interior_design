@@ -69,14 +69,18 @@ export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeet
   return `${clientGreeting(caseData)}，之前傳給您 ${formatDay(note.heldOn)}「${note.title}」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\n${link}`
 }
 
+const decisionName = ({ location, item }: OpenDecision) => [location, item].filter(Boolean).join(' ')
+
 export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string, decisions: OpenDecision[] = [], today = todayInTaipei()): string {
   const dated = datedDecisions(decisions)
   if (dated.length > 0) {
     const late = dated.filter(({ by }) => by < today)
     const dayOf = ({ by }: OpenDecision) => (by < today ? (late.length < dated.length ? '：請先選這項' : '') : `：${formatDay(by)}${late.length > 0 ? '前' : ''}`)
+    const undated = decisions.filter((decision) => !dated.includes(decision))
     return [
       `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，${late.length > 0 ? '麻煩您先選' : '麻煩在這天前決定'}：`,
-      ...dated.map((decision, index) => `${index + 1}. ${[decision.location, decision.item].filter(Boolean).join(' ')}${dayOf(decision)}`),
+      ...dated.map((decision, index) => `${index + 1}. ${decisionName(decision)}${dayOf(decision)}`),
+      ...(undated.length > 0 ? [`還有：${undated.map(decisionName).join('、')}`] : []),
       '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
       link,
     ].join('\n')

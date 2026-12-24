@@ -4,6 +4,7 @@ import { screenUrl } from '../../lib/photoSizes.ts'
 import type { SpreadPhoto } from '../../lib/proposalSpread.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import { useZoomedIn } from '../../lib/useZoomedIn.ts'
+import MarkedStagePhoto from './MarkedStagePhoto.tsx'
 import Marks from './Marks.tsx'
 import PresentPhoto from './PresentPhoto.tsx'
 import SwipeTrack from './SwipeTrack.tsx'
@@ -62,12 +63,13 @@ function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, action, onCl
       </div>
       <SwipeTrack at={at} count={photos.length} unit="張" kindOf={() => 'space'} labelOf={(place) => photos[place].label} onStep={step}>
         {(place, edges) => {
-          const { item, label, title, spec } = photos[place]
+          const { item, label, title, spec, mark } = photos[place]
           const url = photoSrc(item.photoId)
+          const src = zoomedIn && place === at ? url : screenUrl(url)
           return (
             <>
               <div className="present__stage">
-                <PresentPhoto url={url} src={zoomedIn && place === at ? url : screenUrl(url)} label={label} />
+                {mark ? <MarkedStagePhoto url={url} src={src} label={label} mark={mark} /> : <PresentPhoto url={url} src={src} label={label} />}
                 {edges}
               </div>
               {(title || spec || onMark || item.reaction) && (

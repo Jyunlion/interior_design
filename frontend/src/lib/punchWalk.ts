@@ -10,12 +10,19 @@ export type ThisVisit = { found: Record<string, number>; clear: Record<string, b
 
 type Round = { rooms: PunchRoom[]; items: PunchItem[]; drafts: QuickDraft[]; visit?: ThisVisit; extra?: string; now?: number }
 
-const roundMs = 24 * 60 * 60 * 1000
+const pauseMs = 3 * 60 * 60 * 1000
 const fewRooms = 3
 
 export const looked = ({ found, clear }: WalkRoom) => clear || found > 0
 
-const inThisRound = (at: string | null | undefined, now: number) => Boolean(at) && now - Date.parse(at ?? '') < roundMs
+function roundStart(moments: (string | null | undefined)[], now: number): number {
+  const times = moments.flatMap((at) => (at ? [Date.parse(at)] : [])).sort((a, b) => b - a)
+  return times.reduce((start, time) => (start - time < pauseMs ? Math.min(start, time) : start), now)
+}
+
+const itemMoments = (items: PunchItem[]) => items.flatMap(({ createdAt, recheck }) => [createdAt, recheck?.at])
+
+const since = (at: string | null | undefined, start: number) => Boolean(at) && Date.parse(at ?? '') >= start
 
 export function punchDrafts(drafts: QuickDraft[], caseId: number): QuickDraft[] {
   return drafts.filter(({ kind, caseId: of }) => of === caseId && (kind === 'punch' || kind === 'room' || kind === 'recheck'))
@@ -29,7 +36,8 @@ function placesToWalk(rooms: PunchRoom[], extra: string): { name: string; known:
 }
 
 export function walkRooms({ rooms, items, drafts, visit, extra = '', now = Date.now() }: Round): WalkRoom[] {
-  const recent = new Set(items.filter(({ createdAt }) => inThisRound(createdAt, now)).map(({ id }) => id))
+  const start = roundStart([...itemMoments(items), ...rooms.map(({ clearedAt }) => clearedAt)], now)
+  const recent = new Set(items.filter(({ createdAt }) => since(createdAt, start)).map(({ id }) => id))
   return placesToWalk(rooms, extra).map(({ name, known }) => {
     const stored = rooms.find((room) => room.name === name)
     const waiting = drafts.filter(({ kind, value }) => kind === 'punch' && (value as PunchItemInput | null)?.location === name).length
@@ -38,7 +46,7 @@ export function walkRooms({ rooms, items, drafts, visit, extra = '', now = Date.
       name,
       known,
       found: Math.max((stored?.itemIds.filter((id) => recent.has(id)).length ?? 0) + waiting, visit?.found[name] ?? 0),
-      clear: visit?.clear[name] ?? (checked?.value as PunchRoomInput | undefined)?.clear ?? inThisRound(stored?.clearedAt, now),
+      clear: visit?.clear[name] ?? (checked?.value as PunchRoomInput | undefined)?.clear ?? since(stored?.clearedAt, start),
     }
   })
 }
@@ -79,11 +87,13 @@ export function toRecheck(items: PunchItem[], rooms: PunchRoom[], drafts: QuickD
 }
 
 export function sentBack(items: PunchItem[], now = Date.now()): PunchItem[] {
-  return items.filter(({ status, fixReport, recheck }) => status === 'open' && !fixReport && inThisRound(recheck?.at, now))
+  const start = roundStart(itemMoments(items), now)
+  return items.filter(({ status, fixReport, recheck }) => status === 'open' && !fixReport && since(recheck?.at, start))
 }
 
-export function foundThisRound(items: PunchItem[], now = Date.now()): PunchItem[] {
-  return items.filter(({ createdAt }) => inThisRound(createdAt, now))
+export function foundThisRound(items: PunchItem[], rooms: PunchRoom[], now = Date.now()): PunchItem[] {
+  const start = roundStart([...itemMoments(items), ...rooms.map(({ clearedAt }) => clearedAt)], now)
+  return items.filter(({ createdAt }) => since(createdAt, start))
 }
 
 export function stillSending(drafts: QuickDraft[]): number {

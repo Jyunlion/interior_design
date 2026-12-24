@@ -1,6 +1,6 @@
 import type { CaseDocument } from '../../api/types.ts'
 
-type Props = { known: CaseDocument; revises: boolean; onChange: (revises: boolean) => void }
+type Props = { known: CaseDocument; revises: boolean | undefined; onChange: (revises: boolean) => void }
 
 function VersionOrNew({ known, revises, onChange }: Props) {
   const choices = [

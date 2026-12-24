@@ -1,7 +1,9 @@
 import { thumbUrl } from '../../api/client.ts'
 
-function PresentPhoto({ url, src = url, label }: { url: string; src?: string; label: string }) {
-  return <img src={src} alt={label} draggable={false} style={{ backgroundImage: `url("${thumbUrl(url)}")` }} />
+type Props = { url: string; src?: string; label: string; onRatio?: (ratio: number) => void }
+
+function PresentPhoto({ url, src = url, label, onRatio }: Props) {
+  return <img src={src} alt={label} draggable={false} style={{ backgroundImage: `url("${thumbUrl(url)}")` }} onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => naturalHeight > 0 && onRatio?.(naturalWidth / naturalHeight)} />
 }
 
 export default PresentPhoto
