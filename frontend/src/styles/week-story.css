@@ -12,7 +12,7 @@
 .week-slides {
   display: flex;
   gap: 4px;
-  margin: 0 -16px;
+  margin: 0 calc(-1 * var(--bleed));
   padding: 0;
   overflow-x: auto;
   list-style: none;
@@ -82,7 +82,7 @@
   bottom: 0;
   left: 0;
   max-width: 78%;
-  padding: 6px 14px 4px 16px;
+  padding: 6px 14px 4px var(--bleed);
   background: var(--paper);
   font-size: 0.875rem;
   line-height: 1.45;
@@ -173,8 +173,8 @@
 .week-past > ul {
   display: flex;
   gap: 8px;
-  margin: 0 -16px;
-  padding: 0 16px;
+  margin: 0 calc(-1 * var(--bleed));
+  padding: 0 var(--bleed);
   overflow-x: auto;
   list-style: none;
   scrollbar-width: none;
@@ -229,7 +229,7 @@
   font-size: 0.8125rem;
 }
 
-@media screen and (min-width: 1000px) {
+@media screen and (min-width: 1024px) {
   .week-story:not(.week-story--plain) {
     display: grid;
     grid-template-columns: 3fr 2fr;

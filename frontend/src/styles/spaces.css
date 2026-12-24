@@ -503,10 +503,10 @@
   white-space: nowrap;
 }
 
-@media screen and (min-width: 1024px) {
+@media screen and (min-width: 768px) {
   .space-list {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     margin-top: 12px;
     border: 0;
@@ -514,11 +514,8 @@
     overflow: visible;
   }
 
+  .space-list > li,
   .space-list > li + li {
-    border-top: 0;
-  }
-
-  .space-list > li {
     overflow: hidden;
     border: 1px solid var(--rule);
     border-radius: var(--radius-group);
@@ -544,15 +541,6 @@
     padding: 0 16px;
   }
 
-  .space-page.desk {
-    --desk-side: clamp(340px, 30vw, 400px);
-  }
-
-  .space-page .space-hero,
-  .space-page .paint-band {
-    margin-inline: 0;
-  }
-
   .space-page.desk > .space-lists {
     display: block;
     columns: 2;
@@ -567,8 +555,48 @@
   .space-lists .section-title {
     margin-top: 0;
   }
+}
+
+@media screen and (min-width: 1024px) {
+  .space-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .space-page.desk {
+    --desk-side: clamp(340px, 30vw, 400px);
+  }
+
+  .space-page .space-hero,
+  .space-page .paint-band {
+    margin-inline: 0;
+  }
 
   .space-page .action-bar__inner {
     justify-content: space-between;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .space-page > .desk__side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+  }
+
+  .space-page > .desk__side > :not(.space-board) {
+    grid-column: 1 / -1;
+  }
+
+  .space-page .space-hero__strip button {
+    height: 132px;
+  }
+
+  .space-page .space-board {
+    margin-top: 0;
+  }
+
+  .space-page .paint-band {
+    margin-inline: 0;
   }
 }

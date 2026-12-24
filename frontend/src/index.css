@@ -23,6 +23,7 @@
   --rail-width: 0px;
   --page-width: 640px;
   --content-width: calc(var(--page-width) - 32px);
+  --bleed: 16px;
 
   font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
   font-size: 16px;

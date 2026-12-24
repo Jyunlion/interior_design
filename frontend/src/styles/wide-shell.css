@@ -3,6 +3,26 @@
   display: contents;
 }
 
+@media screen and (min-width: 768px) {
+  .sheet[aria-modal] {
+    inset: 0 0 var(--keyboard, 0) var(--rail-width);
+    width: min(640px, 100% - var(--rail-width) - 48px);
+    height: min(720px, 84dvh);
+    max-height: calc(100dvh - var(--keyboard, 0px) - 32px);
+    margin: auto;
+    padding-block: 16px;
+    border-radius: 18px;
+  }
+
+  .sheet[aria-modal]:is(.sheet--short, .quick) {
+    height: fit-content;
+  }
+
+  .sheet[aria-modal]::before {
+    content: none;
+  }
+}
+
 @media screen and (min-width: 1024px) {
   :root:has(.side-nav) {
     --rail-width: 176px;
@@ -39,24 +59,6 @@
 
   .page .inspirations__add {
     bottom: 24px;
-  }
-
-  .sheet[aria-modal] {
-    inset: 0 0 var(--keyboard, 0) var(--rail-width);
-    width: min(640px, 100% - var(--rail-width) - 48px);
-    height: min(720px, 84dvh);
-    max-height: calc(100dvh - var(--keyboard, 0px) - 32px);
-    margin: auto;
-    padding-block: 16px;
-    border-radius: 18px;
-  }
-
-  .sheet[aria-modal]:is(.sheet--short, .quick) {
-    height: fit-content;
-  }
-
-  .sheet[aria-modal]::before {
-    content: none;
   }
 
   .page.desk {

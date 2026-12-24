@@ -6,7 +6,7 @@
 - 相關：[first-load-by-page](2026-12-24-first-load-by-page.md)、[home-today-first](2026-12-23-home-today-first.md)、[case-tabs-content-first](2026-12-24-case-tabs-content-first.md)、[quick-capture](2026-12-24-quick-capture.md)
 
 ## 目標
-回到工作室用筆電或橫放的 iPad 時，畫面用得到整個寬度，不再是中間一條手機寬的欄位。1024px 以下完全不變。
+回到工作室用筆電或橫放的 iPad 時，畫面用得到整個寬度，不再是中間一條手機寬的欄位。1024px 以下完全不變（768 到 1023px 後來另有做法，見 [upright-tablet](2026-12-24-upright-tablet.md)）。
 
 ## 規則
 寬螢幕＝`min-width: 1024px`。版面用 CSS，標記必須不同時才用 `lib/useWideScreen.ts`（測試環境預設為否；要測寬螢幕用 `test/wideScreen.ts` 的 `stubScreenWidth`）。
