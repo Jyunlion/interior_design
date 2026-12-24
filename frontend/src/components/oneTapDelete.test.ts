@@ -19,6 +19,7 @@ const offersUndoElsewhere: readonly string[] = [
   "./desk/GridRow.tsx: () => onAct('remove', key)",
   './proposal/PhotoSheet.tsx: onRemove',
   './proposal/SpaceLayout.tsx: onRemove, danger: true',
+  './weekly/WeekEditor.tsx: onRemove',
 ]
 const isTheConfirmation: readonly string[] = ['./BlankEstimateNotice.tsx: onRemove', './case/DismissReportForm.tsx: ']
 

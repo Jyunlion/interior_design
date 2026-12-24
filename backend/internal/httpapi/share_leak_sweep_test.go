@@ -802,7 +802,11 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		pairedStatus = http.StatusOK
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.pairedPhoto), pairedStatus)
-	fetch(fmt.Sprintf("%s/photos/%d", base, seed.weeklyPhoto), pairedStatus)
+	weeklyStatus := pairedStatus
+	if kind == store.ShareQuote {
+		weeklyStatus = http.StatusNotFound
+	}
+	fetch(fmt.Sprintf("%s/photos/%d", base, seed.weeklyPhoto), weeklyStatus)
 	handoffPhotoStatus := http.StatusNotFound
 	if kind == store.SharePeer || kind == store.ShareCrew {
 		handoffPhotoStatus = http.StatusOK
