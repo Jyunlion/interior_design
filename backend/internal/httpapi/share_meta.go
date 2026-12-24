@@ -23,6 +23,7 @@ type shareMeta struct {
 	kind        store.ShareKind
 	title       string
 	description string
+	color       string
 }
 
 type shareMetaLookup func(ctx context.Context, sharePath string) shareMeta
@@ -87,6 +88,9 @@ func (a *api) shareMetaFor(ctx context.Context, sharePath string) shareMeta {
 	if !ok {
 		return unknownShareMeta
 	}
+	if !shareKindsWithoutLogo[preview.Kind] && preview.Kind != store.ShareCrewStatement && preview.Kind != store.ShareCrewSchedule {
+		meta.color = preview.Color
+	}
 	if studio := strings.Join(strings.Fields(preview.StudioName), " "); studio != "" {
 		meta.title += "｜" + studio
 	}
@@ -125,6 +129,15 @@ func withShareMeta(index, tags []byte) []byte {
 	out = append(out, index[:insertAt]...)
 	out = append(out, tags...)
 	return append(out, index[insertAt:]...)
+}
+
+var indexThemeColor = regexp.MustCompile(`(<meta name="theme-color" content=")[^"]*"`)
+
+func withThemeColor(index []byte, color string) []byte {
+	if color == "" {
+		return index
+	}
+	return indexThemeColor.ReplaceAll(index, []byte("${1}"+color+`"`))
 }
 
 func requestOrigin(r *http.Request) string {

@@ -21,6 +21,7 @@ type portfolioShareView struct {
 	Kind   store.ShareKind   `json:"kind"`
 	Studio *store.Studio     `json:"studio,omitempty"`
 	Logo   *store.StudioLogo `json:"logo,omitempty"`
+	Color  string            `json:"color,omitempty"`
 	store.SharePortfolioContent
 }
 
@@ -186,7 +187,7 @@ func (a *api) servePortfolio(w http.ResponseWriter, r *http.Request, token strin
 	}
 	view := portfolioShareView{Kind: store.SharePortfolio, SharePortfolioContent: content}
 	if err == nil {
-		view.Studio, err = a.crewStudio(r.Context())
+		view.Studio, view.Color, err = a.studioWithColor(r.Context())
 	}
 	if err == nil {
 		view.Logo, err = a.store.GetStudioLogo(r.Context())

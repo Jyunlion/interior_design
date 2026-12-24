@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, fullExportUrl, latestAutoBackupUrl } from '../api/client.ts'
-import type { AutoBackupFailure, Studio } from '../api/types.ts'
+import type { AutoBackupFailure, Studio, StudioLogo } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SampleCaseButton from '../components/SampleCaseButton.tsx'
+import StudioColorField from '../components/StudioColorField.tsx'
 import StudioLogoField from '../components/StudioLogoField.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
@@ -22,6 +23,7 @@ import { leaveQuietly } from '../lib/leaving.ts'
 function StudioPage() {
   const [studio, setStudio] = useState<Studio | null>(null)
   const [saved, setSaved] = useState<Studio | null>(null)
+  const [logo, setLogo] = useState<StudioLogo | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -132,7 +134,8 @@ function StudioPage() {
               <span>工作室名稱</span>
               <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
             </label>
-            <StudioLogoField studioName={studio.name} />
+            <StudioLogoField studioName={studio.name} onLogo={setLogo} />
+            <StudioColorField color={studio.color ?? ''} studioName={studio.name} logo={logo} onChange={(color) => update({ color })} />
             <div className="grid-2">
               <label className="field">
                 <span>電話</span>

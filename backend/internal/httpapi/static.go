@@ -40,15 +40,17 @@ type staticSite struct {
 	mu           sync.Mutex
 	gzipped      map[string]gzipEntry
 	preloadIndex preloadIndexEntry
+	studioColor  studioColorLookup
+	preview      coloredPreview
 }
 
-func spaHandler(dir string, shareMetas shareMetaLookup, offlineOff bool) http.Handler {
+func spaHandler(dir string, shareMetas shareMetaLookup, studioColor studioColorLookup, offlineOff bool) http.Handler {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		slog.Error("open static dir", "dir", dir, "error", err)
 		return http.NotFoundHandler()
 	}
-	return &staticSite{root: root, shareMetas: shareMetas, offlineOff: offlineOff, gzipped: map[string]gzipEntry{}}
+	return &staticSite{root: root, shareMetas: shareMetas, studioColor: studioColor, offlineOff: offlineOff, gzipped: map[string]gzipEntry{}}
 }
 
 func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +60,10 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == offlineWorkerPath {
 		s.serveOfflineWorker(w, r)
+		return
+	}
+	if color, ok := previewColorOf(r.URL.Path); ok {
+		s.servePreview(w, r, color)
 		return
 	}
 	name, info, ok := s.resolve(r.URL.Path)

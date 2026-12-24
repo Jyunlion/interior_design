@@ -1935,3 +1935,4 @@ CREATE INDEX IF NOT EXISTS weekly_report_photos_before ON weekly_report_photos (
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS weekly_report_off BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS cases_only_one_sample ON cases (is_sample) WHERE is_sample;
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS brand_color TEXT NOT NULL DEFAULT '';

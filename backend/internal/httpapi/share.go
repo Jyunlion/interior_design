@@ -134,6 +134,7 @@ type shareView struct {
 
 	Studio     *store.Studio           `json:"studio,omitempty"`
 	Logo       *store.StudioLogo       `json:"logo,omitempty"`
+	Color      string                  `json:"color,omitempty"`
 	Contract   *shareContract          `json:"contract,omitempty"`
 	Document   *store.CaseDocument     `json:"document,omitempty"`
 	Meeting    *store.MeetingNote      `json:"meeting,omitempty"`
@@ -423,6 +424,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	view := shareView{Kind: link.Kind, Fingerprint: fingerprint, Logo: logo, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn, Sample: c.Sample}}
 	if c.AcceptedAt != nil {
 		view.Case.FinishOn = ""
+	}
+	if !shareKindsWithoutLogo[link.Kind] {
+		view.Color = studio.Color
 	}
 	issuesInvoices := studio.IssuesInvoices
 	studio = studio.ForClients()

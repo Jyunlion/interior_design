@@ -9,6 +9,7 @@ import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
+import { useStudioLook } from '../lib/useStudioLook.ts'
 
 function AgreedDesignPage() {
   const token = useParams().token ?? ''
@@ -16,6 +17,7 @@ function AgreedDesignPage() {
   const [agreed, setAgreed] = useState<Agreed | null>(null)
   const [error, setError] = useState('')
   usePageTitle(view ? ['定案內容', view.studio?.name].filter(Boolean).join('｜') : '')
+  useStudioLook(view?.color)
 
   useEffect(() => {
     Promise.all([api.getShare(token), api.getShareFinal(token)])

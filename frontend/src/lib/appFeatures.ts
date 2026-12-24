@@ -19,7 +19,7 @@ const appFeatures: AppFeature[] = [
   { name: '年度收支總表', to: '/money/year', words: '整年 收支 報表' },
   { name: '付款對象年度彙總', to: '/money/payees', words: '扣繳 勞務報酬 師傅 報稅' },
   { name: '年底結帳檢查', to: '/money/year-end', words: '年底 結帳 報稅' },
-  { name: '工作室資料', to: '/studio', words: '設定 標誌 logo 統編 匯款帳號 備份' },
+  { name: '工作室資料', to: '/studio', words: '設定 標誌 logo 主色 品牌色 顏色 統編 匯款帳號 備份' },
   { name: '保養與使用須知', to: '/studio/care-guides', words: '保養 保固 清潔 點交' },
   { name: '各工種的施工要求', to: '/studio/work-standards', words: '施工標準 工法 驗收' },
   { name: '封起來前要拍的照片', to: '/studio/photo-lists', words: '拍照清單 隱蔽工程' },

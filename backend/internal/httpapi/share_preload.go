@@ -93,7 +93,7 @@ func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, inf
 		return
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
-	serveIndexBody(w, r, withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage)))
+	serveIndexBody(w, r, withThemeColor(withShareMeta(index, meta.tags(requestOrigin(r)+previewImagePath(meta.color))), meta.color))
 }
 
 func designerPageTarget(r *http.Request) (string, string) {

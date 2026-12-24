@@ -256,6 +256,7 @@ var messages = map[string]string{
 	"logo is larger than 5 MB":                                "圖片超過 5 MB，請換小一點的圖",
 	"logo cannot be read":                                     "這張圖片讀不出來，請另存成 PNG 或 JPG 再上傳",
 	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
+	"studio color must be a six digit hex":                    "主色請填 6 碼色號，例如 #0E5E57",
 	"quote valid days must be between 7 and 90":               "報價有效天數請填 7 到 90 之間的整數",
 	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
 	"too many design fees":                                    "設計費最多 10 筆",
