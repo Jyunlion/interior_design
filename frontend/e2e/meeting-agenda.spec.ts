@@ -107,7 +107,7 @@ for (const viewport of [
       await expect(floor.getByText('✓ 當面選定')).toBeVisible()
       await expectNoSidewaysScroll(page)
       await floor.getByRole('link', { name: '去選材' }).click()
-      await expect(page.getByText('✓ 當面選定')).toBeVisible()
+      await expect(page.getByRole('button', { name: /^客廳・地板 .*✓ 當面選定$/ })).toBeVisible()
       await page.getByRole('link', { name: '返回' }).click()
       await expect(row('客廳 地板').getByRole('button', { name: '改回還沒選' })).toBeVisible()
     })

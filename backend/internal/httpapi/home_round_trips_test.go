@@ -41,10 +41,15 @@ func (tc *testClient) busyOverpaidHome() {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", tc.overpaidCase()), nil, http.StatusOK, nil)
 }
 
+func simulatedRoundTrip(attempt int) int64 {
+	return int64(simulatedDatabaseRoundTrip) * int64(attempt+1)
+}
+
 func (tc *testClient) fewestRoundTrips(counter *queryCounter, path string, budget int) int {
 	tc.t.Helper()
 	fewest := math.MaxInt
-	for range roundTripAttempts {
+	for attempt := range roundTripAttempts {
+		counter.latency.Store(simulatedRoundTrip(attempt))
 		counter.takeRoundTrips()
 		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
 		fewest = min(fewest, counter.takeRoundTrips())
