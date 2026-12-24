@@ -51,6 +51,46 @@ describe('revealField', () => {
   })
 })
 
+describe('revealField when the animation is cut short', () => {
+  function revealAt(top: number) {
+    vi.useFakeTimers()
+    stubReducedMotion(false)
+    const input = document.createElement('input')
+    document.body.append(input)
+    const scroll = vi.fn()
+    input.scrollIntoView = scroll
+    input.getBoundingClientRect = () => ({ top, bottom: top + 40 }) as DOMRect
+    revealField(input)
+    return scroll
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('jumps to a field that is still off screen', () => {
+    const scroll = revealAt(-900)
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'center', behavior: 'auto' })
+    expect(scroll).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a field that is on screen alone', () => {
+    const scroll = revealAt(300)
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not pull the page back once the user scrolls', () => {
+    const scroll = revealAt(-900)
+    window.dispatchEvent(new Event('touchstart'))
+    vi.advanceTimersByTime(1000)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('revealTabs', () => {
   afterEach(() => {
     vi.unstubAllGlobals()

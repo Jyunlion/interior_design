@@ -3,11 +3,39 @@ export function scrollBehavior(): ScrollBehavior {
   return reduced ? 'auto' : 'smooth'
 }
 
+const userScrollEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+
+const smoothScrollMs = 800
+
+function isOffScreen(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect()
+  return bottom <= 0 || top >= window.innerHeight
+}
+
+let stopLanding: () => void = () => undefined
+
+function landOn(element: HTMLElement) {
+  stopLanding()
+  element.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+  const timer = window.setTimeout(() => {
+    stop()
+    if (element.isConnected && isOffScreen(element)) {
+      element.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+    }
+  }, smoothScrollMs)
+  userScrollEvents.forEach((name) => window.addEventListener(name, stop, { passive: true }))
+  stopLanding = stop
+  function stop() {
+    window.clearTimeout(timer)
+    userScrollEvents.forEach((name) => window.removeEventListener(name, stop))
+  }
+}
+
 export function revealField(element: HTMLElement | null | undefined) {
   if (!element) {
     return
   }
-  element.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+  landOn(element)
   element.focus({ preventScroll: true })
 }
 
@@ -20,7 +48,9 @@ export function revealHeading(element: HTMLElement | null | undefined) {
 }
 
 export function revealMessage(element: HTMLElement | null | undefined) {
-  element?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+  if (element) {
+    landOn(element)
+  }
 }
 
 export function revealPanel(element: HTMLElement | null | undefined) {
@@ -37,8 +67,6 @@ export function revealTabs(anchor: HTMLElement | null | undefined, headerHeight 
   }
   anchor.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
 }
-
-const userScrollEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
 let stopFollowing: () => void = () => undefined
 
