@@ -77,10 +77,12 @@ export function selectionsReminderMessage(caseData: MessageCase, count: number, 
     const late = dated.filter(({ by }) => by < today)
     const dayOf = ({ by }: OpenDecision) => (by < today ? (late.length < dated.length ? '：請先選這項' : '') : `：${formatDay(by)}${late.length > 0 ? '前' : ''}`)
     const undated = decisions.filter((decision) => !dated.includes(decision))
+    const unnamed = count - dated.length - undated.length
+    const alsoWaiting = [undated.map(decisionName).join('、'), unnamed > 0 ? `另外 ${unnamed} 項也請一起看，連結裡都有` : ''].filter(Boolean).join('，')
     return [
       `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，${late.length > 0 ? '麻煩您先選' : '麻煩在這天前決定'}：`,
       ...dated.map((decision, index) => `${index + 1}. ${decisionName(decision)}${dayOf(decision)}`),
-      ...(undated.length > 0 ? [`還有：${undated.map(decisionName).join('、')}`] : []),
+      ...(alsoWaiting ? [`還有：${alsoWaiting}`] : []),
       '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
       link,
     ].join('\n')
