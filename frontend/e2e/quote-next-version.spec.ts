@@ -9,6 +9,9 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     { trade: '木作', name: '系統櫃', unit: '式', quantity: 1, unitPrice: 200000 },
     { trade: '油漆', name: '乳膠漆', unit: '坪', quantity: 30, unitPrice: 1000 },
   ])
+  await apiCall(page, 'PUT', `/cases/${caseId}/payments`, {
+    milestones: [{ name: '簽約', amount: 69000 }, { name: '木作完成', amount: 92000 }, { name: '完工驗收', amount: 69000 }],
+  })
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.goto(`/s/${shareToken}`)
   await clientPage.getByRole('button', { name: '先問設計師' }).click()
@@ -37,6 +40,14 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     expect(clientFailures).toHaveLength(1)
   })
 
+  await test.step('the progress link says the designer is changing the quote', async () => {
+    const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+    await clientPage.goto(`/s/${progress.token}`)
+    await expect(clientPage.getByText('目前沒有需要您處理的事。')).toBeVisible()
+    await clientPage.getByRole('link', { name: /設計師正在改報價/ }).click()
+    await expect(clientPage).toHaveURL(new RegExp(`/s/${shareToken}`))
+  })
+
   await test.step('designer sends version 2 with a message about the difference', async () => {
     const id = Number(/quotes\/(\d+)/.exec(page.url())?.[1])
     await apiCall(page, 'PUT', `/quotes/${id}`, {
@@ -46,6 +57,12 @@ test('a sent quote becomes version 2, and the link the client already has leads 
       ], terms: '', discount: 0, taxRate: 0,
     })
     await page.reload()
+    await page.getByRole('link', { name: '到帳務修改' }).click()
+    await page.getByText('調整付款節點').click()
+    await page.getByLabel('第 1 期比例').fill('20')
+    await page.getByRole('button', { name: '差額補到最後一期' }).click()
+    await page.getByRole('button', { name: '儲存節點' }).click()
+    await page.getByRole('link', { name: '回第 2 版報價' }).click()
     await page.getByRole('button', { name: '送給業主確認' }).click()
     const card = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, card.or(page.getByRole('button', { name: '照樣傳' })))
@@ -56,6 +73,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     const message = await linkText(card.getByRole('link', { name: '傳到 LINE' }))
     expect(message).toContain('第 2 版報價（取代第 1 版，請以這份為準）共 NT$ 170,000')
     expect(message).toContain('這版比上一版少 NT$ 60,000')
+    expect(message).toContain('也改了付款分期')
   })
 
   await test.step('the old link leads to version 2, which lists the changes and keeps the question', async () => {
@@ -66,6 +84,9 @@ test('a sent quote becomes version 2, and the link the client already has leads 
     await expect(clientPage.getByText('單價 NT$ 200,000 → NT$ 150,000')).toBeVisible()
     await expect(clientPage.getByText('新增 1 項')).toBeVisible()
     await expect(clientPage.getByText('移除 1 項')).toBeVisible()
+    await expect(clientPage.getByText('付款分期有調整')).toBeVisible()
+    await expect(clientPage.getByText('比例 30% → 20%')).toBeVisible()
+    await expect(clientPage.getByText('另外 1 期，金額照新總計等比例調整')).toBeVisible()
     await expect(clientPage.getByText('櫃子可以小一點嗎？')).toBeVisible()
     await clientPage.getByLabel('您的姓名').last().fill('陳小姐')
     await signOnPad(clientPage)

@@ -301,6 +301,13 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     }
   }
 
+  async function refreshVersionDiff() {
+    if (quote?.versionDiff) {
+      const latest = await api.getQuote(quoteId).catch(() => null)
+      setQuote((shown) => shown && latest ? { ...shown, versionDiff: latest.versionDiff } : shown)
+    }
+  }
+
   async function saveChanges() {
     if (quote && (await save())) {
       await refreshPayments(quote.caseId)
@@ -463,6 +470,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       const unfilled = new Set([...unpricedItems(drafts), ...itemsWithoutQuantity(drafts)].map(({ key }) => key))
       const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: unfilled.has(draft.key) ? Math.max(draftAmount(draft), 1) : draftAmount(draft) })))
       paymentsInfo.set(await api.replacePayments(caseId, splitByPercents(current.splitBase?.total ?? 0, tradeSteps.steps)))
+      await refreshVersionDiff()
       setMilestonePrompt(false)
       setError('')
       const renamed = tradeSteps.renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(tradeSteps.renamed)}。` : ''
@@ -557,7 +565,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
       <div className="held-while-sending" inert={sending.busy}>
-      {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} onWithdraw={() => void withdraw()} />}
+      {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
       {awaitingClient && explanation && <QuoteEstimateNote note={note} suggested={explanation} />}
       {awaitingClient ? (
         <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} />
@@ -575,7 +583,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           </span>
         </p>
       )}
-      {quote.status === 'sent' && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
+      {quote.status === 'sent' && !quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
       {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
       {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}

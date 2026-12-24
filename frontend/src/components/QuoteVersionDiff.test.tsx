@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { QuoteVersionDiff as Diff } from '../api/types.ts'
 import { totalDeltaText } from '../lib/quoteDiff.ts'
@@ -44,7 +44,7 @@ describe('QuoteVersionDiff', () => {
 
   it('says when nothing changed', () => {
     render(<QuoteVersionDiff diff={{ ...diff, added: [], removed: [], changed: [], discountAfter: 0, totalAfter: 1000000, totalDelta: 0 }} />)
-    expect(screen.getByText('項目、金額與條款都和上一版相同。')).toBeInTheDocument()
+    expect(screen.getByText('項目、金額、條款與付款分期都和上一版相同。')).toBeInTheDocument()
   })
 
   it('words the difference as 多 or 少', () => {
@@ -68,5 +68,41 @@ describe('QuoteVersionDiff', () => {
     expect(screen.getByText('明細 寬 240 cm → 拿掉')).toBeVisible()
     expect(screen.getByText('備註與條款有修改')).toBeVisible()
     expect(screen.queryByText(/都和上一版相同。/)).toBeNull()
+  })
+
+  it('lists replanned installments and sums up those that only followed the total', () => {
+    const installments: Diff['installments'] = {
+      changed: [
+        { before: { number: 1, name: '簽約', amount: 150000, percent: 30, after: 'quote_confirmed' }, after: { number: 1, name: '簽約', amount: 100000, percent: 20, after: 'quote_confirmed' } },
+        { before: { number: 2, name: '木作', amount: 200000, percent: 40, after: 'trade_done', trade: '木作' }, after: { number: 3, name: '木作與油漆', amount: 200000, percent: 40, after: 'accepted' }, moved: true },
+        { before: { number: 4, name: '第 4 期', amount: 50000, percent: 10 }, after: { number: 4, name: '第 4 期', amount: 50000, percent: 10, retentionMonths: 12 } },
+      ],
+      added: [{ number: 2, name: '泥作', amount: 50000, percent: 10, after: 'trade_start', trade: '泥作' }],
+      removed: [{ number: 3, name: '油漆', amount: 100000, percent: 20 }],
+      rescaled: 1,
+    }
+    render(<QuoteVersionDiff open diff={{ ...diff, installments }} />)
+    const rows = within(screen.getByText('付款分期有調整').parentElement as HTMLElement).getAllByRole('listitem').map((row) => [...row.childNodes].map((node) => node.textContent?.replaceAll('\u00a0', ' ')).join('|'))
+    expect(rows).toEqual([
+      '第 1 期 簽約|金額 NT$ 150,000 → NT$ 100,000|比例 30% → 20%',
+      '第 3 期 木作與油漆|順序 第 2 期 → 第 3 期|名稱 木作 → 木作與油漆|請款時間 木作完工後請款 → 驗收後請款',
+      '第 4 期|請款時間 沒有指定 → 保固 12 個月期滿後請款',
+      '新增 第 2 期 泥作|NT$ 50,000（10%），泥作進場後請款',
+      '取消 原第 3 期 油漆|NT$ 100,000（20%）',
+      '另外 |1| 期，金額照新總計等比例調整',
+    ])
+  })
+
+  it('needs one line when every installment only followed the total', () => {
+    render(<QuoteVersionDiff open diff={{ ...diff, installments: { added: [], removed: [], changed: [], rescaled: 3 } }} />)
+    expect(screen.getByText('付款分期 3 期，金額照新總計等比例調整')).toBeInTheDocument()
+    expect(screen.queryByText('付款分期有調整')).toBeNull()
+  })
+
+  it('does not call the versions the same when only the installments changed', () => {
+    const same = { ...diff, added: [], removed: [], changed: [], discountAfter: 0, totalAfter: 1000000, totalDelta: 0 }
+    const moved = { before: { number: 1, name: '簽約', amount: 30, percent: 30 }, after: { number: 1, name: '簽約', amount: 40, percent: 40 } }
+    render(<QuoteVersionDiff open diff={{ ...same, installments: { added: [], removed: [], changed: [moved] } }} />)
+    expect(screen.queryByText(/都和上一版相同/)).toBeNull()
   })
 })

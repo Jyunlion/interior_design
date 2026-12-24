@@ -113,4 +113,13 @@ describe('quoteDiffSummary of wording changes', () => {
     expect(quoteDiffSummary({ ...same, changed, termsChanged: true })).toBe('這版總計和上一版相同，主要調整：系統櫃品牌型號改為 德國 EGGER，也改了備註與條款')
     expect(quoteDiffSummary({ ...same, termsChanged: true })).toBe('這版總計和上一版相同，改了備註與條款')
   })
+
+  it('mentions replanned installments in a few words, but not those that only followed the total', () => {
+    const period = { number: 1, name: '簽約', amount: 30000, percent: 50 }
+    const installments = { added: [period], removed: [], changed: [], rescaled: 1 }
+    expect(quoteDiffSummary({ ...same, installments })).toBe('這版總計和上一版相同，改了付款分期')
+    expect(quoteDiffSummary({ ...same, installments, termsChanged: true })).toBe('這版總計和上一版相同，改了備註與條款、付款分期')
+    expect(quoteDiffSummary({ ...same, installments, discountAfter: 1000, totalDelta: -1000 })).toBe('這版比上一版少 NT$ 1,000，優惠折讓 NT$ 0→NT$ 1,000，也改了付款分期')
+    expect(quoteDiffSummary({ ...same, installments: { ...installments, added: [] } })).toBe('')
+  })
 })

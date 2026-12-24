@@ -34,6 +34,8 @@ type QuoteVersionDiff struct {
 	TotalAfter      int64             `json:"totalAfter"`
 	TotalDelta      int64             `json:"totalDelta"`
 	TermsChanged    bool              `json:"termsChanged,omitempty"`
+
+	Installments *QuoteInstallmentDiff `json:"installments,omitempty"`
 }
 
 type QuoteSide struct {

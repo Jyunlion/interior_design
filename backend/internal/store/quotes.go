@@ -49,6 +49,7 @@ type Quote struct {
 	ReplacesVersion int64         `json:"replacesVersion,omitempty"`
 	ReplacedIDs     []int64       `json:"replacedIds,omitempty"`
 	Newer           *QuoteVersion `json:"newer,omitempty"`
+	ReplacedToken   string        `json:"-"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
@@ -85,45 +86,92 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 }
 
 func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
-	quote, err := scanQuote(s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id))
-	if err != nil {
-		return Quote{}, notFoundIfNoRows(err)
-	}
-	caseID, version, status := quote.CaseID, quote.Version, quote.Status
-	var items []domain.LineItem
-	var previous *previousQuote
-	err = s.togetherUnlessBesideOthers(ctx,
-		readInto(&previous, func(ctx context.Context) (*previousQuote, error) { return s.previousQuote(ctx, caseID, version) }),
-		readInto(&items, func(ctx context.Context) ([]domain.LineItem, error) { return loadItems(ctx, s.db, ownerQuote, id) }),
-		func(ctx context.Context) error {
-			if status == QuoteSent || status == QuoteConfirmed {
-				quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
-			}
-			if status != QuoteSuperseded {
-				return nil
-			}
-			newer, err := s.newerQuote(ctx, caseID, version)
-			quote.Newer = newer
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			quote.SignedDesignFee, err = signedDesignFee(ctx, s.db, caseID)
-			return err
-		})
+	var quote Quote
+	var history installmentHistory
+	err := s.togetherUnlessBesideOthers(ctx,
+		readInto(&quote, func(ctx context.Context) (Quote, error) { return s.quoteRow(ctx, id) }),
+		readInto(&history, func(ctx context.Context) (installmentHistory, error) { return readInstallmentHistory(ctx, s.db, id) }))
 	if err != nil {
 		return Quote{}, err
 	}
-	quote.Items = viewItems(items)
+	var parts quoteParts
+	var installments quoteInstallmentParts
+	reads := append(s.quotePartReads(quote, &parts), history.readsWhileOpen(s.db, &installments)...)
+	if err := s.togetherUnlessBesideOthers(ctx, reads...); err != nil {
+		return Quote{}, err
+	}
+	changes, err := history.changes(installments)
+	return s.quoteWithParts(quote, parts).WithInstallmentChanges(changes), err
+}
+
+func (s *Store) QuoteWithoutInstallmentChanges(ctx context.Context, id int64) (Quote, error) {
+	quote, err := s.quoteRow(ctx, id)
+	if err != nil {
+		return Quote{}, err
+	}
+	var parts quoteParts
+	if err := s.togetherUnlessBesideOthers(ctx, s.quotePartReads(quote, &parts)...); err != nil {
+		return Quote{}, err
+	}
+	return s.quoteWithParts(quote, parts), nil
+}
+
+func (q Quote) WithInstallmentChanges(changes *domain.QuoteInstallmentDiff) Quote {
+	if q.VersionDiff != nil {
+		diff := *q.VersionDiff
+		diff.Installments = changes
+		q.VersionDiff = &diff
+	}
+	return q
+}
+
+func (s *Store) quoteRow(ctx context.Context, id int64) (Quote, error) {
+	quote, err := scanQuote(s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id))
+	return quote, notFoundIfNoRows(err)
+}
+
+type quoteParts struct {
+	previous   *previousQuote
+	items      []domain.LineItem
+	shareToken string
+	newer      *QuoteVersion
+	designFee  *SignedDesignFee
+}
+
+func (s *Store) quotePartReads(quote Quote, parts *quoteParts) []func(context.Context) error {
+	return []func(context.Context) error{
+		readInto(&parts.previous, func(ctx context.Context) (*previousQuote, error) {
+			return s.previousQuote(ctx, quote.CaseID, quote.Version)
+		}),
+		readInto(&parts.items, func(ctx context.Context) ([]domain.LineItem, error) {
+			return loadItems(ctx, s.db, ownerQuote, quote.ID)
+		}),
+		func(ctx context.Context) (err error) {
+			switch quote.Status {
+			case QuoteSent, QuoteConfirmed:
+				parts.shareToken = activeShareToken(ctx, s.db, ShareQuote, quote.ID)
+			case QuoteSuperseded:
+				parts.newer, err = s.newerQuote(ctx, quote.CaseID, quote.Version)
+			}
+			return err
+		},
+		readInto(&parts.designFee, func(ctx context.Context) (*SignedDesignFee, error) { return signedDesignFee(ctx, s.db, quote.CaseID) }),
+	}
+}
+
+func (s *Store) quoteWithParts(quote Quote, parts quoteParts) Quote {
+	quote.ShareToken, quote.Newer, quote.SignedDesignFee = parts.shareToken, parts.newer, parts.designFee
+	quote.Items = viewItems(parts.items)
 	quote.Expired = quote.ExpiredOn(s.today())
-	if previous != nil {
-		diff := domain.DiffQuotes(previous.side, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate, Terms: quote.Terms})
+	if previous := parts.previous; previous != nil {
+		diff := domain.DiffQuotes(previous.side, domain.QuoteSide{Version: quote.Version, Items: parts.items, Discount: quote.Discount, DesignCredit: quote.DesignCredit, TaxRate: quote.TaxRate, Terms: quote.Terms})
 		quote.VersionDiff = &diff
 		if len(previous.replacedIDs) > 0 {
 			quote.ReplacesVersion, quote.ReplacedIDs = previous.side.Version, previous.replacedIDs
 		}
 	}
 	quote.DesignCreditOutdated = quote.Status != QuoteConfirmed && quote.SignedDesignFee != nil && quote.designCreditStale(quote.SignedDesignFee.Credit)
-	return quote, nil
+	return quote
 }
 
 type previousQuote struct {
@@ -193,6 +241,9 @@ func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote],
 		quotes[i].Expired = quotes[i].ExpiredOn(today)
 		if quotes[i].Status == QuoteSent || quotes[i].Status == QuoteConfirmed {
 			quotes[i].ShareToken = tokens[quotes[i].ID]
+		}
+		if quotes[i].Status == QuoteSuperseded {
+			quotes[i].ReplacedToken = tokens[quotes[i].ID]
 		}
 	}
 	return groupByCase(quotes, func(quote Quote) int64 { return quote.CaseID }), nil
@@ -465,6 +516,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 			return err
 		}
 		if err := ensureLinkSeen(ctx, tx, ShareQuote, id, by.Seen); err != nil {
+			return err
+		}
+		if err := keepInstallmentChanges(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := applyQuoteRevisionToPayments(ctx, tx, caseID, id); err != nil {

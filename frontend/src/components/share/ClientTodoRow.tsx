@@ -31,7 +31,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
         {due && (
           <span className={todo.overdue ? 'client-todos__passed' : 'muted'}>{due}</span>
         )}
-        {!todo.token && !anchors[todo.kind] && <span className="muted">請向設計師索取連結</span>}
+        {!todo.token && !anchors[todo.kind] && !todo.revising && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
         {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}

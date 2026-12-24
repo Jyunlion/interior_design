@@ -113,8 +113,11 @@ describe('QuotePage design credit', () => {
     serve({ ...credited, status: 'sent', shareToken: 'tok', designCreditOutdated: true, signedDesignFee: { agreementId: 5, version: 2, total: 105000, unpaid: 0, credit: 20000 } })
     renderPage()
     const notice = await screen.findByText(/業主簽了新版設計委託單，折抵改為 NT\$ 20,000/)
-    expect(notice.parentElement).toHaveTextContent('收回來改')
+    expect(within(notice.parentElement as HTMLElement).getByRole('button', { name: '改成第 2 版' })).toBeEnabled()
+    expect(screen.getAllByRole('button', { name: '改成第 2 版' })).toHaveLength(1)
     expect(await screen.findAllByRole('link', { name: '傳到 LINE' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
+    await waitFor(() => expect(posts).toEqual(['/api/quotes/4/next-version']))
   })
 
   it('explains why the total went up when the new agreement drops the credit', async () => {

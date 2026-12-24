@@ -29,6 +29,7 @@ const designStageLabels: Record<Exclude<ClientDesignStage, 'signed'>, string> = 
   proposal: '確認設計提案',
   detailing: '細部設計與選材',
   quote: '確認報價',
+  revising: '調整報價',
 }
 
 function plannedStart({ startsOn, firstEntryOn }: ProgressStage): string {

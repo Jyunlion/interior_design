@@ -1697,3 +1697,4 @@ ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS asked_user_agent TEXT NOT 
 ALTER TABLE case_estimates ADD COLUMN IF NOT EXISTS given_at TEXT DEFAULT '';
 ALTER TABLE case_estimates ALTER COLUMN given_at DROP DEFAULT;
 UPDATE case_estimates SET given_at = sent_at WHERE given_at = '';
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS installment_changes TEXT NOT NULL DEFAULT '';

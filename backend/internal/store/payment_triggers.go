@@ -194,9 +194,13 @@ func (s *Store) CaseMilestoneTriggers(ctx context.Context, caseID int64) (Milest
 	return milestoneTriggers(ctx, s.db, s.today(), []int64{caseID})
 }
 
+func (shown *MilestoneTrigger) follows(current MilestoneTrigger) bool {
+	return shown == nil || (shown.Kind == current.Kind && shown.Trade == current.Trade)
+}
+
 func (t MilestoneTriggers) AttachTo(milestones []PaymentMilestone) []PaymentMilestone {
 	for i := range milestones {
-		if entry, ok := t[milestones[i].ID]; ok {
+		if entry, ok := t[milestones[i].ID]; ok && milestones[i].Trigger.follows(entry.Trigger) {
 			trigger := entry.Trigger
 			milestones[i].Trigger = &trigger
 		}
