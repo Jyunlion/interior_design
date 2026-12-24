@@ -2,6 +2,8 @@ import { type CSSProperties, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { photoUrl } from '../../api/client.ts'
 import type { CaseSpaces } from '../../api/types.ts'
+import { hasBoardPieces } from '../../lib/boardPieces.ts'
+import { caseBoardPath } from '../../lib/boardPaths.ts'
 import { boardPhotos, sitePhotos } from '../../lib/spacePhotos.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { addPath, spacePath, spacesPath } from '../../lib/spacePaths.ts'
@@ -9,6 +11,7 @@ import { otherNames, settledText, type SpacePart, type SpaceView } from '../../l
 import { useSwipe } from '../../lib/useSwipe.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
 import ActionBar from '../ActionBar.tsx'
+import BoardLink from '../board/BoardLink.tsx'
 import PageHeader from '../PageHeader.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
 import { partLabels } from './partLabels.ts'
@@ -41,7 +44,7 @@ function SpaceRoom({ caseId, found, view, previous, next, onAdded }: Props) {
   return (
     <>
       <main className={`page page--with-bar page--wide desk space-page${swiping ? ' space-page--swiping' : ''}`} style={{ '--swipe': `${offset ?? 0}px` } as CSSProperties} {...(wide ? noHandlers : handlers)}>
-        <PageHeader title={sheet.name} backTo={spacesPath(caseId)} />
+        <PageHeader title={sheet.name} backTo={spacesPath(caseId)} actions={hasBoardPieces({ choices: found.choices, spaces: [sheet] }) && <BoardLink to={caseBoardPath(caseId, sheet.name)} />} />
         <p className="sheet-case">{[found.caseName, alias].filter(Boolean).join('・')}</p>
         <div className="desk__side">
           {board.length > 0 ? <SpaceHero photos={board} onOpen={setShown} /> : size}

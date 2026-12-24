@@ -23,7 +23,7 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/BeforeAfterCompare.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/board/BoardPieces.tsx', 'components/money/MoneyTools.tsx', 'components/ReportYearSelect.tsx', 'components/quick/QuickCaseBar.tsx', 'components/spots/CameraView.tsx', 'components/spots/TimeTape.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx',
 ]
 

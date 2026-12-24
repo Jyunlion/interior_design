@@ -17,8 +17,10 @@ import { draftGroups, openItemsAt, openPriceNote, optionLabels, placeKey, select
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { selectionsBoardPath } from '../../lib/boardPaths.ts'
 import { differs, useGuardedClose, useGuardedSend, useKeepTyping, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
+import BoardLink from '../board/BoardLink.tsx'
 import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -204,6 +206,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
         <span>
           選材 {drafts > 0 && <span className="muted">{drafts} 項待業主確認</span>}
         </span>
+        {selections.some(({ photoIds }) => photoIds.length > 0) && <BoardLink to={selectionsBoardPath(caseData.id)} />}
       </h2>
       {untraded.size > 0 && (
         <p className="notice notice--warning" role="status">

@@ -34,8 +34,10 @@
   margin: 0;
 }
 
-.layout-top > .button {
+.layout-top__acts {
+  display: flex;
   flex: none;
+  gap: 8px;
 }
 
 .client-brief > summary {
