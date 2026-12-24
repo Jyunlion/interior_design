@@ -1871,3 +1871,4 @@ CREATE TABLE IF NOT EXISTS portfolio_links (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS portfolio_links_everyone ON portfolio_links (for_everyone) WHERE for_everyone AND disabled_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS portfolio_links_intake ON portfolio_links (intake_id) WHERE intake_id IS NOT NULL AND disabled_at IS NULL;
+ALTER TABLE client_feedback ADD COLUMN IF NOT EXISTS consent_finish_photos BOOLEAN NOT NULL DEFAULT FALSE;

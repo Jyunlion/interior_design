@@ -3,6 +3,8 @@ import { thumbUrl } from '../../api/client.ts'
 import { maxSpaceLength, spaceChips } from '../../lib/beforeAfter.ts'
 import { coverOf, type DraftPhoto, moved, photoKey, refUrl, type WorkDraft } from '../../lib/portfolioDraft.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
+import { type UndoableRemoval, useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
+import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/inspirations.css'
 
 type Props = {
@@ -19,9 +21,9 @@ function photoName(photo: DraftPhoto, index: number, isCover: boolean): string {
   return [`照片 ${index + 1}`, photoMark(photo, isCover), photo.before && '有改造前'].filter(Boolean).join('，')
 }
 
-type SheetProps = Props & { index: number; onMoved: (index: number) => void; onClose: () => void }
+type SheetProps = Props & { removal: UndoableRemoval<DraftPhoto>; index: number; onMoved: (index: number) => void; onClose: () => void }
 
-function PhotoSheet({ draft, index, onChange, onMoved, onClose }: SheetProps) {
+function PhotoSheet({ draft, index, removal, onChange, onMoved, onClose }: SheetProps) {
   const closeButton = useDialogKeys<HTMLButtonElement>({ Escape: onClose })
   const { photos } = draft
   const photo = photos[index]
@@ -73,7 +75,7 @@ function PhotoSheet({ draft, index, onChange, onMoved, onClose }: SheetProps) {
           type="button"
           className="button button--danger-text"
           onClick={() => {
-            onChange({ photos: photos.filter((other) => other !== photo) })
+            removal.remove(photo, `第 ${index + 1} 張照片`)
             onClose()
           }}
         >
@@ -85,7 +87,8 @@ function PhotoSheet({ draft, index, onChange, onMoved, onClose }: SheetProps) {
 }
 
 function WorkPhotos(props: Props) {
-  const { draft, onAdd } = props
+  const { draft, onAdd, onChange } = props
+  const removal = useUndoableRemoval(draft.photos, (photos) => onChange({ photos }))
   const [opened, setOpened] = useState<number | null>(null)
   const cover = coverOf(draft)
   return (
@@ -106,7 +109,8 @@ function WorkPhotos(props: Props) {
           </button>
         </li>
       </ul>
-      {opened !== null && draft.photos[opened] && <PhotoSheet {...props} index={opened} onMoved={setOpened} onClose={() => setOpened(null)} />}
+      <UndoNotice removal={removal} />
+      {opened !== null && draft.photos[opened] && <PhotoSheet {...props} removal={removal} index={opened} onMoved={setOpened} onClose={() => setOpened(null)} />}
     </>
   )
 }

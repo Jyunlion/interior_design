@@ -84,7 +84,7 @@ func (s *Store) portfolioCaseConsent(ctx context.Context, caseID int64) (Portfol
 	var agreedAt, withdrawnAt, feedbackAt sql.NullString
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE(w.agreed_by, ''), COALESCE(w.agreed_on, ''), COALESCE(w.agreed_how, ''), w.agreed_at, w.withdrawn_at,
-		        f.updated_at, COALESCE(f.consent_photos, FALSE), COALESCE(f.display_name, '')
+		        `+feedbackDecidedAt+`, COALESCE(f.consent_photos, FALSE), COALESCE(f.display_name, '')
 		 FROM cases c LEFT JOIN client_feedback f ON f.case_id = c.id
 		 LEFT JOIN LATERAL (SELECT * FROM portfolio_works p WHERE p.source_case_id = c.id ORDER BY p.id DESC LIMIT 1) w ON TRUE WHERE c.id = ?`, caseID).
 		Scan(&records.agreed.AgreedBy, &records.agreed.AgreedOn, &records.agreed.AgreedHow, &agreedAt, &withdrawnAt, &feedbackAt, &records.feedbackYes, &records.feedbackBy)
