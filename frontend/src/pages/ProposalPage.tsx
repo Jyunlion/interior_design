@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
 import type { Proposal } from '../api/types.ts'
@@ -22,6 +22,7 @@ import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { chosenOptionName, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
@@ -58,6 +59,7 @@ function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: 
 function ProposalPage() {
   const proposalId = Number(useParams().proposalId)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [loaded, setLoaded] = useState<Proposal | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -98,7 +100,7 @@ function ProposalPage() {
     )
   }
 
-  const backTo = `/cases/${proposal.caseId}?tab=proposals`
+  const backTo = spaceBackPath(params, proposal.caseId) ?? `/cases/${proposal.caseId}?tab=proposals`
   const backToList = () => leaveQuietly(() => navigate(backTo, { replace: true }))
   const title = `設計提案（第 ${proposal.version} 版）`
 

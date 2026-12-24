@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { agendaApi, api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
@@ -62,8 +62,9 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const [selections, setSelections] = useState<Selection[]>([])
   const [phase, setPhase] = useState<Needed['phase']>('loading')
   const loaded = phase === 'ready'
-  const [added, setAdded] = useState<SelectionInput[]>([])
-  const rows = useRowEditors()
+  const [params] = useSearchParams()
+  const [added, setAdded] = useState<SelectionInput[]>(() => (params.has('add') ? [{ ...emptyInput, location: params.get('add') ?? '' }] : []))
+  const rows = useRowEditors(added[0] && addKey(added[0]))
   const adding = added.filter((input) => rows.isOpen(addKey(input)))
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')

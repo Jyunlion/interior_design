@@ -8,11 +8,11 @@ import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 import SpacePicker from './SpacePicker.tsx'
 
-type Props = { needs: Need[]; spaces: string[]; onAdd: (needs: NeedInput[]) => Promise<boolean> }
+type Props = { needs: Need[]; spaces: string[]; space?: string; onAdd: (needs: NeedInput[]) => Promise<boolean> }
 
-function NeedComposer({ needs, spaces, onAdd }: Props) {
+function NeedComposer({ needs, spaces, space: opened, onAdd }: Props) {
   const [draft, setDraft] = useState<NeedInput>(blankNeed)
-  const { space, pick, keep } = useListSpace(draft.text, spaces)
+  const { space, pick, keep } = useListSpace(draft.text, spaces, opened)
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

@@ -43,11 +43,11 @@ describe('design overview', () => {
     expect(groups.map(({ title, rows }) => [title, ...rows.map((row) => row.title)])).toEqual([
       ['見面與約定', '第一次見面要問的', '會議紀錄', '設計委託', '設計時程'],
       ['需求與提案', '需求清單', '丈量尺寸', '設計提案'],
-      ['圖面與定案', '圖面', '選材', '面材表', '開關插座表', '櫃體表', '定案總覽'],
+      ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '開關插座表', '櫃體表', '定案總覽'],
     ])
     expect(groups.flatMap(({ rows }) => rows.map(({ opens }) => Object.values(opens)[0]))).toEqual([
       '/cases/7/first-meeting', 'meetings', 'design-agreement', 'design-steps', '/cases/7/needs', '/cases/7/measurements', 'proposals',
-      'documents', 'selections', '/cases/7/surfaces', '/cases/7/outlets', '/cases/7/cabinets', '/cases/7/final',
+      '/cases/7/spaces', 'documents', 'selections', '/cases/7/surfaces', '/cases/7/outlets', '/cases/7/cabinets', '/cases/7/final',
     ])
   })
 
@@ -97,7 +97,7 @@ describe('design overview', () => {
     expect(states({ meetings: 2 }).meetings).toBe('done:2 份紀錄')
     expect(states({ steps: { total: 5, finished: 2, nextName: '平面配置', nextOn: '2026-12-23' } }).steps).toBe('act:12/23 平面配置，過了')
     expect(states({ steps: { total: 5, finished: 5 } }).steps).toBe('done:5 步都完成')
-    expect(states({ measuredSpaces: 7, surfaceSpaces: 3 })).toMatchObject({ measurements: 'done:7 個空間', surfaces: 'started:3/7 個空間' })
+    expect(states({ measuredSpaces: 7, surfaceSpaces: 3 })).toMatchObject({ measurements: 'done:7 個空間', surfaces: 'started:3/7 個空間', spaces: 'started:7 間' })
     expect(states({ measuredSpaces: 7 }, {}, true).measurements).toBe('act:這支手機有沒儲存的')
   })
 })

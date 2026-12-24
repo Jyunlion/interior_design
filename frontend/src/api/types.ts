@@ -4462,3 +4462,49 @@ export type MeetingSize = { id: number; name: string; size: string }
 type MeetingLists = { needs: NeedLine[]; outlets: OutletLine[]; cabinets: CabinetLine[]; sizes: MeetingSize[] }
 
 export type MeetingChanges = { startedAt: string; before: MeetingLists; after: MeetingLists; proposals: { title: string; option: string }[] }
+
+export type SpaceKind = 'room' | 'whole' | 'unplaced'
+
+export type SpaceChoice = SurfaceChoice & { photoIds: number[] }
+
+export type SpaceBoard = {
+  proposalId: number
+  title: string
+  option: string
+  decided: boolean
+  name: string
+  description: string
+  colors: ProposalColor[]
+  items: ProposalItem[]
+}
+
+export type SpaceQuoteLine = { trade: string; name: string; unit: string; quantityMilli: number; unitPrice: number; brandModel: string; amount: number }
+
+export type SpaceSitePhoto = { id: number; takenOn: string; summary: string }
+
+export type SpaceSheet = {
+  name: string
+  kind: SpaceKind
+  names: string[]
+  rooms: Measurement[]
+  boards: SpaceBoard[]
+  needs: Need[]
+  surfaces: SurfaceFinish[]
+  choices: number[]
+  cabinets: Cabinet[]
+  outlets: Outlet[]
+  items: ClientItem[]
+  quoteLines: SpaceQuoteLine[]
+  subtotal: number
+  punches: PunchItem[]
+  spots: PhotoSpot[]
+  sitePhotos: SpaceSitePhoto[]
+}
+
+export type CaseSpaces = {
+  caseName: string
+  archived: boolean
+  quote: { id: number; version: number; status: QuoteStatus; changes: number } | null
+  choices: SpaceChoice[]
+  spaces: SpaceSheet[]
+}

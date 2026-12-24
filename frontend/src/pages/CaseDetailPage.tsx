@@ -35,6 +35,7 @@ import { caseTabParam, caseTabs, moneyViews, quoteViews, resolveCaseTab, siteVie
 import { caseDots } from '../lib/caseTabDots.ts'
 import { visibleDesignStage } from '../lib/designStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { spaceBackPath } from '../lib/spacePaths.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
@@ -87,7 +88,8 @@ function CaseDetailPage() {
   const opened = (state as Partial<CaseView> | null)?.whole
   const wide = useWideScreen()
   const fromAgenda = searchParams.get('via') === 'agenda'
-  const tabParams = (tab: string) => ({ tab, ...(fromAgenda && { via: 'agenda' }) })
+  const space = searchParams.get('space')
+  const tabParams = (tab: string) => ({ tab, ...(fromAgenda && { via: 'agenda' }), ...(space && tab === shownTab && { space }) })
   const contentFirst = !wide && shownTab !== '' && !opened && !sectionInHash(hash)
   const wasContentFirst = useRef(contentFirst)
   const wholeCase = useRef<HTMLDivElement>(null)
@@ -164,7 +166,8 @@ function CaseDetailPage() {
   const today = todayInTaipei()
   const dots = caseDots(alerts, today)
   const urgent = urgentAlerts(alerts, today).length
-  const backTo = fromAgenda ? agendaRecordPath(caseId) : caseData.archivedAt ? '/?archived=true' : '/'
+  const spaceSheet = spaceBackPath(searchParams, caseId)
+  const backTo = fromAgenda ? agendaRecordPath(caseId) : spaceSheet ? spaceSheet : caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)
   return (
     <main className="page page--with-bar page--wide desk">
@@ -250,7 +253,7 @@ function CaseDetailPage() {
           <Suspense key={tab === 'design' ? designView : tab} fallback={tabLoading}>
             {tab === 'design' && (
               <>
-                {designView !== 'design' && <DesignViewHead view={designView} onBack={backToOverview} />}
+                {designView !== 'design' && <DesignViewHead view={designView} back={space && spaceSheet ? { label: space, to: spaceSheet } : undefined} onBack={backToOverview} />}
                 {designView === 'design' && <DesignOverview caseData={caseData} onShowTab={openDesignView} onChanged={setCaseData} />}
                 {designView === 'meetings' && <MeetingsTab caseData={caseData} onChanged={reload} />}
                 {designView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}

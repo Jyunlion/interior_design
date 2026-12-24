@@ -5,6 +5,7 @@ import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
 import { isNeedStatus, needStatusLabel } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
+import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
 
@@ -37,7 +38,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   surface: '面材表',
 }
 
-const quoteStatusLabels: Record<string, string> = {
+export const quoteStatusLabels: Record<string, string> = {
   draft: '草稿',
   sent: '等待業主確認',
   confirmed: '業主已確認',
@@ -144,7 +145,7 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'appointment':
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':
-      return `/cases/${hit.caseId}/measurements`
+      return spacePath(hit.caseId, hit.title)
     case 'need':
       return `${listPath('needs', hit.caseId)}?item=${hit.id}`
     case 'outlet':

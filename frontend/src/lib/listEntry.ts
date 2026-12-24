@@ -1,6 +1,7 @@
 import { designViews, siteViews, type DesignView, type SiteView } from './caseTabs.ts'
 import { agendaRecordPath } from './agendaPath.ts'
 import { type ListKind, listPath } from './clientList.ts'
+import { spaceBackPath } from './spacePaths.ts'
 
 export type ListEntry = DesignView | SiteView
 
@@ -25,6 +26,10 @@ export function listFromFinal(kind: ListKind, caseId: number, from: ListEntry): 
 export function listBackPath(params: URLSearchParams, caseId: number): string {
   if (params.get('via') === 'agenda') {
     return agendaRecordPath(caseId)
+  }
+  const space = spaceBackPath(params, caseId)
+  if (space) {
+    return space
   }
   const from = finalEntry(params)
   return params.get('via') === 'final' ? finalPath(caseId, from) : `/cases/${caseId}?tab=${from}`
