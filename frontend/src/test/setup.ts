@@ -40,6 +40,7 @@ afterEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
   document.title = ''
+  window.history.replaceState(null, '')
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
 })
