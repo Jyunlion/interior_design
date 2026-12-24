@@ -47,6 +47,10 @@ func newTestClientWithStore(t *testing.T, dataStore *store.Store) *testClient {
 	return tc
 }
 
+func (tc *testClient) useProductionPool() {
+	tc.store.LimitConnections(store.MaxConns)
+}
+
 func (tc *testClient) anonymous() *testClient {
 	return &testClient{t: tc.t, server: tc.server, client: &http.Client{}, store: tc.store, clock: tc.clock}
 }

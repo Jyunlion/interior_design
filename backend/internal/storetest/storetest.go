@@ -14,7 +14,10 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const databaseURLEnv = "TEST_DATABASE_URL"
+const (
+	databaseURLEnv = "TEST_DATABASE_URL"
+	connsPerTest   = 2
+)
 
 func Open(t *testing.T) *store.Store {
 	t.Helper()
@@ -27,10 +30,11 @@ func Open(t *testing.T) *store.Store {
 
 func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 	t.Helper()
-	dataStore, err := store.Open(context.Background(), clonedDatabaseURL(t), photos)
+	dataStore, err := store.OpenMigrated(clonedDatabaseURL(t), photos)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
+	dataStore.LimitConnections(connsPerTest)
 	t.Cleanup(func() { _ = dataStore.Close() })
 	return dataStore
 }

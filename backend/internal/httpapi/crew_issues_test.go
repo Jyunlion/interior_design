@@ -221,6 +221,7 @@ func TestCrewIssueConversionsCreateOneRecordOnDoubleTap(t *testing.T) {
 	t.Parallel()
 	env := newCrewIssueEnv(t)
 	issue := env.report(store.CrewIssueInput{Name: "阿明", Description: "浴室牆內\n有漏水"})
+	env.useProductionPool()
 	for _, action := range []string{"todo", "change-order"} {
 		var taps sync.WaitGroup
 		for range 4 {

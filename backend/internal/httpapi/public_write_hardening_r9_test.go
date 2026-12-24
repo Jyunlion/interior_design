@@ -37,6 +37,7 @@ func (tc *testClient) writeStatus(write shareWrite) int {
 }
 
 func (tc *testClient) statusesAtOnce(writes ...shareWrite) []int {
+	tc.useProductionPool()
 	statuses := make([]int, len(writes))
 	var sending sync.WaitGroup
 	for i, write := range writes {

@@ -111,6 +111,7 @@ func TestOrderingSelectionsTwiceCreatesThemOnce(t *testing.T) {
 	sc.order(http.StatusNotFound, orderOf(999999))
 	input := store.SelectionOrdersInput{Orders: []store.SelectionOrderInput{{SelectionID: tile.ID, Vendor: " 大同建材 ", Note: "客浴、40 箱"}}, CrewSupplied: []int64{paint.ID}}
 
+	sc.useProductionPool()
 	var taps sync.WaitGroup
 	for range 4 {
 		taps.Go(func() { sc.order(http.StatusCreated, input) })
