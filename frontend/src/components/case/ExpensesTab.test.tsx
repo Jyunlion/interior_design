@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render as renderPlain, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -7,6 +8,10 @@ import type { Case, Expense } from '../../api/types.ts'
 import { makeProfit, makeTrade } from '../../test/caseProfit.ts'
 import ExpensesTab from './ExpensesTab.tsx'
 import { findRowMenu, openRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
+
+function render(tab: ReactElement) {
+  return renderPlain(tab, { wrapper: MemoryRouter })
+}
 
 const caseData = { id: 7, name: '陳宅', summary: { contractTotal: 300000, paidTotal: 90000 } } as Case
 
@@ -98,11 +103,12 @@ describe('ExpensesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
 
     await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 180,000'))
-    expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
     expect(within(figures).getByText('其中還沒付')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '標記已付：冠軍建材 NT$ 60,000' })).toBeInTheDocument()
     expect(screen.getByText(/12\/4 付款/)).toBeTruthy()
-    expect(screen.getByRole('img', { name: '阿明 收據 1' }).closest('a')).toHaveAttribute('href', '/api/photos/5')
+    fireEvent.click(screen.getByRole('button', { name: /^看收據：阿明/ }))
+    const receipt = await screen.findByRole('dialog')
+    expect(within(receipt).getByRole('img')).toHaveAttribute('src', expect.stringMatching(/^\/api\/photos\/5\?/))
   })
 
   it('suggests the matching contact for a near-miss payee and saves it as an alias', async () => {
@@ -181,39 +187,90 @@ describe('ExpensesTab', () => {
     expect(bodies[1]).toMatchObject({ paid: false, paidOn: '', expectedPayOn: '2026-12-10' })
   })
 
-  it('offers a LINE payment notice after marking one expense paid', async () => {
-    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
-    let body: unknown = null
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).endsWith('/crew-contacts')) {
-          return Promise.resolve(jsonResponse([]))
-        }
-        if (init?.method === 'PUT') {
-          body = JSON.parse(String(init.body))
-          expense = { ...expense, paid: true, paidOn: '2026-12-02' }
-          return Promise.resolve(jsonResponse(expense))
-        }
-        return Promise.resolve(jsonResponse([expense]))
-      }),
-    )
+  describe('paying from the list', () => {
+    function stubPaying() {
+      let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '2026-12-20', invoiceNo: '', advanceId: null, createdAt: '' }
+      const bodies: Partial<Expense>[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.method === 'PUT') {
+            const body = JSON.parse(String(init.body))
+            bodies.push(body)
+            expense = { ...expense, ...body }
+            return Promise.resolve(jsonResponse(expense))
+          }
+          return Promise.resolve(jsonResponse(String(input).endsWith('/expenses') ? [expense] : []))
+        }),
+      )
+      return bodies
+    }
+
+    const payButton = { name: '標記已付：阿明 NT$ 30,000' }
+
+    it('pays today in one tap and takes it back with undo', async () => {
+      const bodies = stubPaying()
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', payButton))
+      const notice = await screen.findByRole('complementary', { name: '剛付的款' })
+      expect(bodies[0]).toMatchObject({ paid: true, paidOn: todayInTaipei() })
+      await waitFor(() => expect(screen.queryByRole('button', payButton)).toBeNull())
+      fireEvent.click(within(notice).getByRole('button', { name: '復原付款：阿明 NT$ 30,000' }))
+      expect(await screen.findByRole('button', payButton)).toBeInTheDocument()
+      expect(bodies[1]).toMatchObject({ paid: false, paidOn: '', expectedPayOn: '2026-12-20' })
+      expect(screen.queryByRole('complementary', { name: '剛付的款' })).toBeNull()
+    })
+
+    it('pays on another day from the menu and then offers the LINE notice', async () => {
+      const bodies = stubPaying()
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+      await findRowMenu('阿明')
+      pickFromRowMenu('選付款日')
+      const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
+      expect(paidOn.value).toBe(todayInTaipei())
+      expect(paidOn.max).toBe(todayInTaipei())
+      fireEvent.click(screen.getByRole('button', { name: '取消' }))
+      expect(screen.queryByLabelText(/^付款日/)).toBeNull()
+      pickFromRowMenu('選付款日')
+      fireEvent.change(screen.getByLabelText(/付款日/), { target: { value: '2026-12-02' } })
+      fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
+      fireEvent.click(await screen.findByRole('button', { name: '通知對方：阿明 NT$ 30,000' }))
+      const line = await screen.findByRole('link', { name: '傳到 LINE' })
+      expect(bodies[0]).toMatchObject({ paid: true, paidOn: '2026-12-02' })
+      expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
+      expect(screen.queryByRole('complementary', { name: '剛付的款' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '先不用' }))
+      expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
+    })
+  })
+
+  it('lists unpaid ones first, then paid ones by month, and filters by trade, payee and unpaid', async () => {
+    const paid = (id: number, spentOn: string, payee: string, trade: string, amount: number): Expense => ({ id, caseId: 7, spentOn, payee, trade, amount, note: '', paid: true, paidOn: spentOn, photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' })
+    const list = [
+      { ...paid(1, '2026-12-05', '阿明', '水電', 40000), paid: false, paidOn: '' },
+      paid(2, '2026-12-03', '冠軍建材', '', 18000),
+      paid(3, '2026-12-01', '阿明', '水電', 30000),
+      paid(4, '2026-11-20', '阿土', '泥作', 50000),
+      paid(5, '2026-11-10', '阿土', '泥作', 20000),
+      paid(6, '2026-10-30', '小陳', '拆除', 25000),
+    ]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/expenses') ? list : []))))
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '標記已付' }))
-    const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
-    expect(paidOn.value).toBe(todayInTaipei())
-    expect(paidOn.max).toBe(todayInTaipei())
-    fireEvent.click(screen.getByRole('button', { name: '取消' }))
-    expect(screen.queryByLabelText(/^付款日/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '標記已付' }))
-    fireEvent.change(screen.getByLabelText(/付款日/), { target: { value: '2026-12-02' } })
-    fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
-    const line = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(body).toMatchObject({ paid: true, paidOn: '2026-12-02' })
-    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
-    await waitFor(() => expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: '先不用' }))
-    expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
+    const section = await screen.findByRole('region', { name: '支出明細' })
+    const heads = () => within(section).getAllByRole('heading', { level: 3 }).map((head) => head.textContent?.replaceAll('\u00a0', ' '))
+    expect(heads()).toEqual(['還沒付 1 筆NT$ 40,000', '2026 年 12 月 2 筆NT$ 48,000', '2026 年 11 月 2 筆NT$ 70,000', '2026 年 10 月 1 筆NT$ 25,000'])
+    expect(within(section).queryByRole('list', { name: '支出明細：2026 年 11 月' })).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: /^2026 年 11 月/ }))
+    expect(within(within(section).getByRole('list', { name: '支出明細：2026 年 11 月' })).getAllByRole('listitem')).toHaveLength(2)
+
+    fireEvent.change(screen.getByLabelText('依工種看'), { target: { value: '水電' } })
+    expect(within(section).getByRole('status')).toHaveTextContent('2 筆，共 NT$ 70,000')
+    fireEvent.click(screen.getByRole('button', { name: '未付 1' }))
+    expect(within(section).getByRole('status')).toHaveTextContent('1 筆，共 NT$ 40,000')
+    fireEvent.click(screen.getByRole('button', { name: '看全部' }))
+    expect(heads()).toHaveLength(4)
+    fireEvent.change(screen.getByLabelText('依對象看'), { target: { value: '阿土' } })
+    expect(heads()).toEqual(['2026 年 11 月 2 筆NT$ 70,000'])
   })
 
   it('opens the form filled in from the crew schedule', async () => {
@@ -294,7 +351,7 @@ describe('ExpensesTab', () => {
     )
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
-    render(
+    renderPlain(
       <MemoryRouter initialEntries={['/cases/7?tab=expenses#cost-variance']}>
         <ExpensesTab caseData={{ ...caseData, acceptedAt: null, archivedAt: '2026-12-12T00:00:00Z' } as Case} onChanged={() => undefined} />
       </MemoryRouter>,
@@ -325,7 +382,7 @@ describe('ExpensesTab', () => {
         return Promise.resolve(jsonResponse(url.endsWith('/profit') ? { ...profit, completed } : url.endsWith('/expenses') ? spent : []))
       })
     const tab = (shown: Partial<Case>) =>
-      render(
+      renderPlain(
         <MemoryRouter>
           <ExpensesTab caseData={{ ...caseData, ...shown } as Case} onChanged={() => undefined} />
         </MemoryRouter>,
@@ -360,7 +417,7 @@ describe('ExpensesTab', () => {
         return Promise.resolve(jsonResponse(String(input).endsWith('/expenses') ? [labour, fridge, tiles] : []))
       }),
     )
-    render(
+    renderPlain(
       <MemoryRouter>
         <ExpensesTab caseData={caseData} onChanged={() => undefined} />
       </MemoryRouter>,
@@ -368,8 +425,7 @@ describe('ExpensesTab', () => {
     const figures = await screen.findByLabelText('收支')
     await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 120,000'))
     expect(within(figures).getByText('代墊款（不算成本）').nextSibling).toHaveTextContent('NT$ 50,000')
-    expect(screen.getByRole('status')).toHaveTextContent('還有 1 筆代墊款 NT$ 32,000 沒向業主請款')
-    expect(screen.getByRole('link', { name: '到「業主請款」請款' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(screen.getByRole('link', { name: /^代墊款 1 筆 NT\$\s32,000 還沒向業主請款/ })).toHaveAttribute('href', '/cases/7?tab=payments')
     expect(screen.getByText('代墊・未請款')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^更多：/ })).toHaveLength(3)
     expect(within(openRowMenu({ about: '冠軍建材' })).queryByRole('menuitem', { name: '刪除' })).toBeNull()

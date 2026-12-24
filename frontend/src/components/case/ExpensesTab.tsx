@@ -2,13 +2,12 @@ import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, grossMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
-import { foldRows } from '../../lib/foldRows.ts'
 import { netReceived } from '../../lib/settlement.ts'
 import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -20,7 +19,6 @@ import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
-import MoreRows from '../MoreRows.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import PayeeMatchHint from '../PayeeMatchHint.tsx'
@@ -35,20 +33,18 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
-import PhotoLinks from '../PhotoLinks.tsx'
+import PhotoViewer from '../present/PhotoViewer.tsx'
+import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
+import { viewerPhoto } from '../../lib/viewerPhoto.ts'
+import ExpenseList from './ExpenseList.tsx'
+import { sumExpenses } from '../../lib/expenseList.ts'
+import PaidNotice from './PaidNotice.tsx'
+import '../../styles/case-money.css'
 import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
-
-const paidShown = 8
-
-function unpaidFirst(expenses: Expense[]): Expense[] {
-  const due = ({ expectedPayOn }: Expense) => expectedPayOn || '9999'
-  const unpaid = expenses.filter(({ paid }) => !paid).sort((a, b) => due(a).localeCompare(due(b)))
-  return [...unpaid, ...expenses.filter(({ paid }) => paid)]
-}
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -60,7 +56,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const contactsInfo = useLoaded('crew-contacts', api.listCrewContacts)
   const contacts = contactsInfo.value ?? []
   const [error, setError] = useState('')
-  const [showAll, setShowAll] = useState(false)
+  const [justPaid, setJustPaid] = useState<{ expense: Expense; paidOn: string } | null>(null)
+  const [notice, setNotice] = useState<PaidBatch | null>(null)
+  const viewing = usePhotoViewing()
   const savedRow = useSavedRow(
     'expense',
     expenses.map(({ id }) => id),
@@ -106,6 +104,23 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     }
   }
 
+  async function pay(expense: Expense, paidOn: string): Promise<boolean> {
+    const paid = await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn }))
+    if (paid) {
+      setNotice(null)
+      setJustPaid({ expense, paidOn })
+    }
+    return paid
+  }
+
+  async function undoPay(expense: Expense): Promise<boolean> {
+    const undone = await run(() => api.updateExpense(expense.id, expense))
+    if (undone) {
+      setJustPaid(null)
+    }
+    return undone
+  }
+
   const { contractTotal } = caseData.summary
   const paidTotal = netReceived(caseData.summary)
   const refunded = caseData.summary.refundedTotal ?? 0
@@ -123,72 +138,84 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     contacts,
     onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
-  const ordered = unpaidFirst(expenses)
-  const folded = foldRows(ordered, Math.max(paidShown, expenses.filter(({ paid }) => !paid).length))
-  const allShown = showAll || ordered.slice(folded.first.length).some(({ id }) => savedRow.textOf(id))
+  const receipts = expenses.flatMap((expense) => expense.photoIds.map((id, index) => viewerPhoto(id, receiptName(expense, index), `${expense.payee} ${formatMoney(expense.amount)}`)))
+  const viewed = receipts.findIndex(({ item }) => item.photoId === viewing.viewed)
   const trades = completed && profit && costs.length > 0 ? profitTrades(profit) : []
+
+  const figures = (
+    <dl className="figure-list" aria-label="收支">
+      <div>
+        <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
+        <dd>
+          <Money amount={contractTotal} />
+          {contractTax > 0 && (
+            <span className="muted">
+              {' '}
+              毛利以未稅 <Money amount={contractTotal - contractTax} /> 計算
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
+        <dd>
+          <Money amount={paidTotal} />
+        </dd>
+      </div>
+      {(caseData.summary.designPaidTotal ?? 0) > 0 && (
+        <div>
+          <dt>另收設計費</dt>
+          <dd>
+            <Money amount={caseData.summary.designPaidTotal ?? 0} />
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>支出合計</dt>
+        <dd>
+          <Money amount={expenseTotal} />
+        </dd>
+      </div>
+      {unpaidTotal > 0 && (
+        <div>
+          <dt>其中還沒付</dt>
+          <dd>
+            <Money amount={unpaidTotal} />
+          </dd>
+        </div>
+      )}
+      {advances.total > 0 && (
+        <div>
+          <dt>代墊款（不算成本）</dt>
+          <dd>
+            <Money amount={advances.total} />
+          </dd>
+        </div>
+      )}
+      {completed && <FinishedMargins revenue={contractTotal - contractTax} spent={expenseTotal} profit={profit} />}
+    </dl>
+  )
 
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
-      {profit && !completed && <CaseProfit caseId={caseData.id} profit={profit} onSeen={seen} />}
-      <dl className="figure-list" aria-label="收支">
-        <div>
-          <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
-          <dd>
-            <Money amount={contractTotal} />
-            {contractTax > 0 && (
-              <span className="muted">
-                {' '}
-                毛利以未稅 <Money amount={contractTotal - contractTax} /> 計算
-              </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
-          <dd>
-            <Money amount={paidTotal} />
-          </dd>
-        </div>
-        {(caseData.summary.designPaidTotal ?? 0) > 0 && (
-          <div>
-            <dt>另收設計費</dt>
-            <dd>
-              <Money amount={caseData.summary.designPaidTotal ?? 0} />
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>支出合計</dt>
-          <dd>
-            <Money amount={expenseTotal} />
-          </dd>
-        </div>
-        {unpaidTotal > 0 && (
-          <div>
-            <dt>其中還沒付</dt>
-            <dd>
-              <Money amount={unpaidTotal} />
-            </dd>
-          </div>
-        )}
-        {advances.total > 0 && (
-          <div>
-            <dt>代墊款（不算成本）</dt>
-            <dd>
-              <Money amount={advances.total} />
-            </dd>
-          </div>
-        )}
-        {completed && <FinishedMargins revenue={contractTotal - contractTax} spent={expenseTotal} profit={profit} />}
-      </dl>
+      {profit && !completed ? (
+        <CaseProfit caseId={caseData.id} profit={profit} spending={{ spent: expenseTotal, unpaidCost: sumExpenses(costs.filter(({ paid }) => !paid)), unpaid: unpaidTotal }} onSeen={seen}>
+          {figures}
+        </CaseProfit>
+      ) : (
+        figures
+      )}
       {completed && profit && <UnrecordedCosts profit={profit} />}
       {advances.unbilled > 0 && (
-        <p className="notice notice--warning" role="status">
-          還有 {advances.unbilledCount} 筆代墊款 <Money amount={advances.unbilled} /> 沒向業主請款。{' '}
-          <Link to={`/cases/${caseData.id}?tab=payments`}>到「業主請款」請款</Link>
-        </p>
+        <Link className="money-reminder" to={`/cases/${caseData.id}?tab=payments`}>
+          <span>
+            代墊款 {advances.unbilledCount} 筆 <Money amount={advances.unbilled} /> 還沒向業主請款
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </Link>
       )}
       {adding && (
         <OpenedForm label="記一筆支出">
@@ -210,42 +237,29 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       )}
       {trades.length > 0 && <TradeCostVariance trades={trades} />}
       {loaded && expenses.length === 0 && !adding && <p className="empty">還沒有支出紀錄。付工班款、材料款時順手記一筆，完工就知道賺多少。</p>}
+      {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知`} doneLabel="先不用" onDone={() => setNotice(null)} />}
       {expenses.length > 0 && (
-        <>
-          <h2 className="section-title">
-            <span>
-              支出明細 <span className="muted">{expenses.length} 筆，只有你看得到</span>
-            </span>
-          </h2>
-          <ul className="group" aria-label="支出明細">
-            {(allShown ? ordered : folded.first).map((expense) => (
-              <ExpenseRow key={expense.id} anchor={savedRow.anchorOf(expense.id)} savedText={savedRow.textOf(expense.id)} caseData={caseData} expense={expense} payees={payeeChoices} run={run} />
-            ))}
-            <MoreRows hidden={folded.hidden} open={allShown} unit="筆" onToggle={() => setShowAll(!allShown)} />
-          </ul>
-        </>
+        <ExpenseList
+          expenses={expenses}
+          isSaved={(id) => savedRow.textOf(id) !== ''}
+          renderRow={(expense) => (
+            <ExpenseRow key={expense.id} anchor={savedRow.anchorOf(expense.id)} savedText={savedRow.textOf(expense.id)} caseId={caseData.id} expense={expense} payees={payeeChoices} run={run} onPay={(paidOn) => pay(expense, paidOn)} onView={viewing.open} />
+          )}
+        />
       )}
-      {payees.length > 1 && (
-        <details className="fold-list">
-          <summary>
-            <h2 className="fold-list__title">依對象小計</h2>
-            <span className="muted">{payees.length} 位</span>
-          </summary>
-          <ul className="group">
-            {payees.map((p) => (
-              <li key={p.payee} className="group__link">
-                <span className="group__main">
-                  <span className="group__title">{p.payee}</span>
-                  <span className="muted">{p.count} 筆</span>
-                </span>
-                <span className="group__aside">
-                  <Money amount={p.total} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
+      {justPaid && (
+        <PaidNotice
+          key={justPaid.expense.id}
+          {...justPaid}
+          onUndo={() => undoPay(justPaid.expense)}
+          onNotify={() => {
+            setNotice(paidBatchOf([expensePayable(caseData.name, justPaid.expense)], justPaid.paidOn))
+            setJustPaid(null)
+          }}
+          onClose={() => setJustPaid(null)}
+        />
       )}
+      {viewed >= 0 && <PhotoViewer photos={receipts} start={viewed} photoSrc={photoUrl} onClose={viewing.close} />}
       {!adding && (
         <ActionBar>
           <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
@@ -610,31 +624,35 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   )
 }
 
-type RowProps = { caseData: Case; expense: Expense; payees: PayeeChoices; run: Run; anchor: string; savedText: string }
+function receiptName({ payee }: Expense, index: number): string {
+  return `${payee} 收據 ${index + 1}`
+}
 
-function ExpenseRow({ caseData, expense, payees, run, anchor, savedText }: RowProps) {
+type RowProps = { caseId: number; expense: Expense; payees: PayeeChoices; run: Run; anchor: string; savedText: string; onPay: (paidOn: string) => Promise<boolean>; onView: (photoId: number) => void }
+
+function ExpenseRow({ caseId, expense, payees, run, anchor, savedText, onPay, onView }: RowProps) {
   const [editing, setEditing] = useState(false)
-  const [notice, setNotice] = useState<PaidBatch | null>(null)
   const [paidOn, setPaidOn] = useState<string | null>(null)
-  const caseId = caseData.id
+  const [paying, setPaying] = useState(false)
+  const subject = `${expense.payee} ${formatMoney(expense.amount)}`
   const { menu, confirm } = useRowMenu({
-    subject: `${expense.payee} ${formatMoney(expense.amount)}`,
-    bare: expense.paid,
-    actions: [{ label: '編輯', onSelect: () => setEditing(true) }],
+    subject,
+    bare: true,
+    actions: [...(expense.paid ? [] : [{ label: '選付款日', onSelect: () => setPaidOn(todayInTaipei()) }]), { label: '編輯', onSelect: () => setEditing(true) }],
     remove:
       expense.advanceId === null
         ? {
-            label: `${expense.payee} ${formatMoney(expense.amount)}`,
+            label: subject,
             consequence: '如果是從師傅請款記進來的，那筆請款會變回待處理。',
             onDelete: deleteThenReload(run, () => api.deleteExpense(expense.id)),
           }
         : undefined,
   })
 
-  async function markPaid(on: string) {
-    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn: on }))) {
-      setPaidOn(null)
-      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], on))
+  async function pay(on: string) {
+    setPaying(true)
+    if (!(await onPay(on))) {
+      setPaying(false)
     }
   }
 
@@ -660,36 +678,38 @@ function ExpenseRow({ caseData, expense, payees, run, anchor, savedText }: RowPr
     )
   }
 
+  const [receipt] = expense.photoIds
   return (
-    <li id={anchor} className="group__item saved-row">
+    <li id={anchor} className="group__item saved-row expense-row">
       <SavedLine text={savedText} />
-      <div className="card-head">
-        <span className="group__title">
-          {[expense.payee, expense.trade].filter(Boolean).join('・')}
-          {!expense.paid && (
-            <>
-              {' '}
-              <span className="badge badge--warning">未付</span>
-            </>
-          )}
-          {expense.reimbursable && (
-            <>
-              {' '}
-              <span className="badge">{expense.advanceId !== null ? '代墊・已請款' : '代墊・未請款'}</span>
-            </>
+      <div className="expense-row__line">
+        <span className="expense-row__main">
+          <span className="group__title">{[expense.payee, expense.trade].filter(Boolean).join('・')}</span>
+          {expense.note && <span className="expense-row__note">{expense.note}</span>}
+          <span className="muted">
+            {formatNearDate(expense.spentOn)}
+            {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatNearDate(expense.paidOn)} 付款`}
+            {!expense.paid && expense.expectedPayOn && `，預計 ${formatNearDate(expense.expectedPayOn)} 付款`}
+            {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
+          </span>
+          {expense.reimbursable && <span className="muted">{expense.advanceId !== null ? '代墊・已請款' : '代墊・未請款'}</span>}
+        </span>
+        {receipt !== undefined && (
+          <button type="button" className="expense-row__receipt" aria-label={`看收據：${subject}`} onClick={() => onView(receipt)}>
+            <img src={thumbUrl(photoUrl(receipt))} alt="" loading="lazy" />
+            {expense.photoIds.length > 1 && <span aria-hidden="true">{expense.photoIds.length} 張</span>}
+          </button>
+        )}
+        <span className="expense-row__aside">
+          <Money amount={expense.amount} />
+          {!expense.paid && paidOn === null && (
+            <button type="button" className="button button--secondary button--small" aria-label={`標記已付：${subject}`} disabled={paying} onClick={() => void pay(todayInTaipei())}>
+              標記已付
+            </button>
           )}
         </span>
-        <Money amount={expense.amount} />
-        {expense.paid && menu}
+        {menu}
       </div>
-      <span className="muted">
-        {formatNearDate(expense.spentOn)}
-        {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatNearDate(expense.paidOn)} 付款`}
-        {!expense.paid && expense.expectedPayOn && `，預計 ${formatNearDate(expense.expectedPayOn)} 付款`}
-        {expense.note && `，${expense.note}`}
-        {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
-      </span>
-      <PhotoLinks ids={expense.photoIds} srcFor={photoUrl} alt={(index) => `${expense.payee} 收據 ${index + 1}`} />
       {!expense.paid && paidOn !== null && (
         <div className="stack">
           <PaidOnField value={paidOn} onChange={setPaidOn} />
@@ -697,22 +717,13 @@ function ExpenseRow({ caseData, expense, payees, run, anchor, savedText }: RowPr
             <button type="button" className="button button--secondary" onClick={() => setPaidOn(null)}>
               取消
             </button>
-            <button type="button" className="button button--primary" disabled={!validPaidOn(paidOn)} onClick={() => markPaid(paidOn)}>
+            <button type="button" className="button button--primary" disabled={paying || !validPaidOn(paidOn)} onClick={() => void pay(paidOn)}>
               確定已付
             </button>
           </div>
         </div>
       )}
-      {!expense.paid && paidOn === null && (
-        <div className="card-foot">
-          <button type="button" className="button button--secondary button--small" onClick={() => setPaidOn(todayInTaipei())}>
-            標記已付
-          </button>
-          {menu}
-        </div>
-      )}
       {confirm}
-      {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知讓師傅知道`} doneLabel="先不用" onDone={() => setNotice(null)} />}
     </li>
   )
 }

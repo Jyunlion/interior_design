@@ -180,7 +180,7 @@ describe('a change shown without asking for the list again', () => {
     show(<PaymentsTab caseData={caseData} onChanged={nothing} />)
     const toggle = await screen.findByRole('checkbox', { name: /大約什麼時候請款/ })
     const arrive = server.delayNext(list)
-    fireEvent.click(screen.getByRole('button', { name: /^請款這期/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^請款：/ }))
     await waitFor(() => expect(server.sent('GET', '/cases/7/payments')).toHaveLength(2))
     fireEvent.click(toggle)
     await waitFor(() => expect(toggle).not.toBeChecked())
