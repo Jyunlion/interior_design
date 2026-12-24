@@ -1703,7 +1703,7 @@ details > summary {
   margin: 0;
 }
 
-.client-todos .group {
+.client-todos--urgent .group {
   border-left: 4px solid var(--tape);
 }
 

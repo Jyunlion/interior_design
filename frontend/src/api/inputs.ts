@@ -353,3 +353,5 @@ export const photoSpotPhotoInput = only<PhotoSpotPhotoInput>({ photoId: true })
 import type { AgendaMinutesInput, SelectionInPersonInput } from './types.ts'
 export const agendaMinutesInput = only<AgendaMinutesInput>({ changes: true })
 export const selectionInPersonInput = only<SelectionInPersonInput>({ chosen: true })
+import type { ClientCoverInput } from './types.ts'
+export const clientCoverInput = only<ClientCoverInput>({ title: true, words: true, captionPhotoId: true, caption: true })

@@ -63,6 +63,7 @@ test('designer plans the design steps, the client follows them until constructio
     await page.getByRole('button', { name: '傳設計時程給業主' }).click()
     const line = page.getByRole('link', { name: '傳到 LINE' })
     await expectLinkText(line, '設計日期有調整')
+    await clientPage.getByRole('heading', { name: '有 2 件想請您處理' }).click()
     await clientPage.getByRole('region', { name: '日期有調整' }).getByRole('button', { name: '知道了' }).click()
     await expect(clientPage.getByText('已告訴設計師您知道了，謝謝。')).toBeVisible()
     await page.reload()

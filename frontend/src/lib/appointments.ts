@@ -35,18 +35,20 @@ export function appointmentReplyState({ reply, agreed }: { reply: Pick<Appointme
 
 export function appointmentMessage(
   caseData: Pick<Case, 'name' | 'clientName' | 'address'>,
-  appointment: AppointmentInput & { reply?: AppointmentReply | null },
+  appointment: AppointmentInput & { id?: number; reply?: AppointmentReply | null },
   link: string,
 ): string {
   const place = appointment.place || caseData.address.trim()
+  const asksForReply = link !== '' && !appointment.reply && !appointment.agreed
+  const landing = asksForReply && appointment.id ? `${link}#client-todo-appointment-${appointment.id}` : link
   const lines = [
     `${clientGreeting(caseData)}，提醒您「${caseData.name}」有一個需要您親自到場的行程：`,
     `日期：${appointmentWhen(appointment)}`,
     `事項：${appointment.title}`,
     place && `地點：${place}`,
     appointment.note && `備註：${appointment.note}`,
-    link && `所有到場行程與施工進度都在這裡：\n${link}`,
-    link && !appointment.reply && !appointment.agreed && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
+    link && `所有到場行程與施工進度都在這裡：\n${landing}`,
+    asksForReply && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
   ]
   return lines.filter(Boolean).join('\n')
 }

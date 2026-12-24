@@ -18,10 +18,66 @@
   color: var(--muted);
 }
 
+.client-photo {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
 .client-photo > figcaption {
-  min-height: 1.75rem;
-  padding-top: 6px;
+  display: grid;
+  gap: 4px;
+  padding: 0 12px 12px 0;
+}
+
+.client-photo > figcaption > * {
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+
+.client-photo__plate {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -1.75rem;
+}
+
+.client-photo__plate > strong {
+  margin-left: -12px;
+  padding: 6px 16px 0 12px;
+  background: var(--paper);
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.client-photo__plate > span {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin-right: -12px;
+  padding: 4px 12px;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+.client-photo__none + figcaption .client-photo__plate {
+  margin-top: 8px;
+}
+
+.client-photo__saved {
+  min-height: 1.5rem;
+  margin: 0;
   font-size: 0.875rem;
+}
+
+.client-photo__suggest {
+  align-self: flex-start;
+}
+
+.client-photo__heading {
+  margin: 8px 0 0;
+  font-size: 1rem;
 }
 
 .client-photo__group {

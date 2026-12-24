@@ -20,9 +20,10 @@ const (
 )
 
 type ClientPhoto struct {
-	ID     int64             `json:"id"`
-	Source ClientPhotoSource `json:"source"`
-	Label  string            `json:"label"`
+	ID      int64             `json:"id"`
+	Source  ClientPhotoSource `json:"source"`
+	Label   string            `json:"label"`
+	Caption string            `json:"caption,omitempty"`
 }
 
 type ClientPhotoDrawingChoice struct {
@@ -32,10 +33,14 @@ type ClientPhotoDrawingChoice struct {
 }
 
 type ClientPhotoChoices struct {
-	Mode     CaseCoverMode              `json:"mode"`
-	Shown    *ClientPhoto               `json:"shown"`
-	Photos   []ClientPhoto              `json:"photos"`
-	Drawings []ClientPhotoDrawingChoice `json:"drawings"`
+	Mode       CaseCoverMode              `json:"mode"`
+	Shown      *ClientPhoto               `json:"shown"`
+	Photos     []ClientPhoto              `json:"photos"`
+	Drawings   []ClientPhotoDrawingChoice `json:"drawings"`
+	Title      string                     `json:"title"`
+	Words      string                     `json:"words"`
+	CaseName   string                     `json:"caseName"`
+	ClientName string                     `json:"clientName"`
 }
 
 type ClientPhotoInput struct {
@@ -81,7 +86,9 @@ const clientPhotoRows = `
 	FROM photos p JOIN site_logs l ON l.id = p.site_log_id
 	WHERE p.case_id = one.id AND l.concealed_work = 0 AND NOT l.from_intake AND l.stop_reason = '' AND NOT ` + inProposal + ` AND ` + coverWorthy
 
-const shownClientPhoto = `SELECT shown.id, shown.source, shown.label FROM cases one, LATERAL (` + clientPhotoRows + `) shown
+const clientCaption = `CASE WHEN %[1]s.source = '` + string(ClientPhotoScheme) + `' THEN '' ELSE (SELECT client_caption FROM photos WHERE id = %[1]s.id) END AS caption`
+
+var shownClientPhoto = `SELECT shown.id, shown.source, shown.label, ` + fmt.Sprintf(clientCaption, "shown") + ` FROM cases one, LATERAL (` + clientPhotoRows + `) shown
 	WHERE one.id = ? AND COALESCE(one.client_photo_id, -1) <> 0
 	  AND (shown.id = one.client_photo_id OR shown.source IN ('` + string(ClientPhotoScheme) + `', '` + string(ClientPhotoFinished) + `'))
 	ORDER BY shown.id = COALESCE(one.client_photo_id, 0) DESC,
@@ -91,7 +98,7 @@ const shownClientPhoto = `SELECT shown.id, shown.source, shown.label FROM cases 
 
 func scanClientPhoto(row rowScanner) (ClientPhoto, error) {
 	var photo ClientPhoto
-	err := row.Scan(&photo.ID, &photo.Source, &photo.Label)
+	err := row.Scan(&photo.ID, &photo.Source, &photo.Label, &photo.Caption)
 	return photo, err
 }
 
@@ -113,10 +120,11 @@ func (s *Store) ClientPhotoVisible(ctx context.Context, caseID, photoID int64) b
 
 func (s *Store) ClientPhotoChoices(ctx context.Context, caseID int64) (ClientPhotoChoices, error) {
 	var picked sql.NullInt64
-	if err := s.db.QueryRowContext(ctx, `SELECT client_photo_id FROM cases WHERE id = ?`, caseID).Scan(&picked); err != nil {
+	choices := ClientPhotoChoices{Mode: CoverAuto, Photos: []ClientPhoto{}, Drawings: []ClientPhotoDrawingChoice{}}
+	if err := s.db.QueryRowContext(ctx, `SELECT client_photo_id, client_title, client_words, name, client_name FROM cases WHERE id = ?`, caseID).
+		Scan(&picked, &choices.Title, &choices.Words, &choices.CaseName, &choices.ClientName); err != nil {
 		return ClientPhotoChoices{}, notFoundIfNoRows(err)
 	}
-	choices := ClientPhotoChoices{Mode: CoverAuto, Photos: []ClientPhoto{}, Drawings: []ClientPhotoDrawingChoice{}}
 	if picked.Valid && picked.Int64 == noCover {
 		choices.Mode = CoverNone
 	}
@@ -129,7 +137,7 @@ func (s *Store) ClientPhotoChoices(ctx context.Context, caseID int64) (ClientPho
 	}
 	listed := map[int64]bool{}
 	err = eachRow(ctx, s.db, "photos to show the client",
-		`SELECT choice.id, choice.source, choice.label FROM cases one, LATERAL (`+clientPhotoRows+`) choice
+		`SELECT choice.id, choice.source, choice.label, `+fmt.Sprintf(clientCaption, "choice")+` FROM cases one, LATERAL (`+clientPhotoRows+`) choice
 		 WHERE one.id = ? ORDER BY choice.source_rank, choice.place, choice.id`, []any{caseID},
 		func(row rowScanner) error {
 			photo, err := scanClientPhoto(row)

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseCover from '../CaseCover.tsx'
+import UnsavedEdits from '../UnsavedEdits.tsx'
 import CoverSheet from './CoverSheet.tsx'
 
 const saved = { id: 7, coverPhotoId: 12 }
@@ -51,7 +52,7 @@ describe('what the client sees', () => {
 
   it('has its own choice, shows the result, and never touches the case cover', async () => {
     const scheme = { id: 5, source: 'scheme', label: '純白' }
-    const choices = { mode: 'auto', shown: scheme, photos: [scheme, { id: 8, source: 'site', label: '2026-12-20' }], drawings: [{ documentId: 3, title: '客廳 3D', preview: 'original' }] }
+    const choices = { mode: 'auto', shown: scheme, photos: [scheme, { id: 8, source: 'site', label: '2026-12-20' }], drawings: [{ documentId: 3, title: '客廳 3D', preview: 'original' }], title: '', words: '', caseName: '信義住宅', clientName: '王先生' }
     const picked = { ...choices, mode: 'picked', shown: { id: 30, source: 'drawing', label: '客廳 3D' } }
     const sent: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,9 +66,45 @@ describe('what the client sees', () => {
     expect(await screen.findByRole('button', { name: '選定的方案 1：您選的「純白」', pressed: true })).toBeInTheDocument()
     expect(screen.queryByText('只有你看得到，業主的連結不會出現。')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '客廳 3D' }))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ 已更新 客廳 3D'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ 已更新'))
+    expect(screen.getByRole('figure', { name: '業主打開時的樣子' })).toHaveTextContent('信義住宅客廳 3D')
     expect(sent).toEqual([{ url: '/api/cases/7/client-photo', body: { documentId: 3 } }])
     expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('previews the title, the sentence and the caption while typing, saves them, and asks before dropping them', async () => {
+    const site = { id: 8, source: 'site', label: '2026-12-20' }
+    const choices = { mode: 'auto', shown: site, photos: [site], drawings: [], title: '', words: '', caseName: '信義住宅', clientName: '王先生' }
+    const sent: { url: string; body: Record<string, unknown> }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method !== 'PUT') {
+        return Promise.resolve(new Response(JSON.stringify(choices), { headers: { 'Content-Type': 'application/json' } }))
+      }
+      const body = JSON.parse(String(init.body))
+      sent.push({ url: String(input), body })
+      return Promise.resolve(new Response(JSON.stringify({ ...choices, title: body.title, words: body.words, shown: { ...site, caption: body.caption } }), { headers: { 'Content-Type': 'application/json' } }))
+    }))
+    const onClose = vi.fn()
+    render(
+      <UnsavedEdits>
+        <CoverSheet caseId={7} start="client" onClose={onClose} onSaved={() => undefined} />
+      </UnsavedEdits>,
+    )
+    const page = await screen.findByRole('figure', { name: '業主打開時的樣子' })
+    expect(page).toHaveTextContent('信義住宅12/20（日）的工地')
+    fireEvent.click(screen.getByRole('button', { name: '用「王先生的家」' }))
+    fireEvent.change(screen.getByLabelText('想對業主說的一句話（選填）'), { target: { value: '廚房快好了' } })
+    fireEvent.change(screen.getByLabelText('照片說明（選填）'), { target: { value: '您家的廚房' } })
+    expect(page).toHaveTextContent('王先生的家您家的廚房廚房快好了')
+    expect(sent).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '留下' }))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '儲存文字' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ 已更新'))
+    expect(sent).toEqual([{ url: '/api/cases/7/client-cover', body: { title: '王先生的家', words: '廚房快好了', captionPhotoId: 8, caption: '您家的廚房' } }])
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })
 

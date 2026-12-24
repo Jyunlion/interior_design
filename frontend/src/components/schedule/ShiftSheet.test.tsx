@@ -26,12 +26,13 @@ const plan: CrewShiftPlan = {
   later: [electrician, carpenter, painter],
   appointments: [{ id: 5, title: '看木作', startsOn: '2026-12-29', startsAt: '14:00', now: { trade: '木作', startsOn: '2026-12-30', endsOn: '2026-12-30', working: false } }],
   deliveries: [{ id: 6, item: '板材', vendor: '永新', expectedOn: '2026-12-24', daysEarly: 4, now: { trade: '木作', startsOn: '2026-12-30', endsOn: '2026-12-30', working: false } }],
+  workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-29', reason: '大樓停電' }] },
   finishOn: '2027-01-05',
   lastEndsOn: '2027-01-06',
 }
 
 function shiftedVisit({ id, trade, crewName, from, to }: CrewShiftVisit) {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName, ...to, note: '', confirmedAt: null, doneAt: null, reschedule: null, shareToken: id === 3 ? '' : `t${id}`, movedFrom: from, dateChange: from }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName, ...to, note: '', confirmedAt: null, doneAt: null, reschedule: null, shareToken: id === 3 ? '' : `t${id}`, movedFrom: from, dateChange: id === 3 ? dates('2026-12-31') : from }
 }
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -93,6 +94,15 @@ describe('ShiftSheet', () => {
         if (url.endsWith('/schedule/3/link')) {
           return json({ token: 'fresh3', work: { items: [] } })
         }
+        if (url.endsWith('/cases/1/progress-link')) {
+          return json({ token: 'home1' })
+        }
+        if (url.endsWith('/cases/1/client-todos')) {
+          return json([])
+        }
+        if (url.endsWith('/cases/1')) {
+          return json({ id: 1, name: '王宅', clientName: '王先生', finishOn: plan.finishOn, workCalendar: plan.workCalendar })
+        }
         if (url.endsWith('/cases/1/schedule')) {
           return json([plan.moved, carpenter, painter].map(shiftedVisit))
         }
@@ -132,7 +142,9 @@ describe('ShiftSheet', () => {
     expect(applied).toEqual([{ startsOn: '2026-12-28', endsOn: '2026-12-28', picked: [3], version: 'v2', finishOn: '', finishReason: '', visit: null }])
     expect(onShifted).toHaveBeenCalledOnce()
     expect(onChanged).toHaveBeenCalledOnce()
-    expect(screen.queryByText('業主', { exact: true })).not.toBeInTheDocument()
+    const list = within(screen.getByRole('region', { name: '通知名單' }))
+    expect(list.getByText('完工日可能會晚，先說一聲比較好')).toBeInTheDocument()
+    expect(list.getByText('還有 2 位沒傳')).toBeInTheDocument()
   })
 
   it('changes the finish date only with a reason, and then the client is on the list', async () => {
@@ -208,5 +220,35 @@ describe('ShiftSheet', () => {
     expect(undone).toEqual([{ key: 'k1' }])
     expect(keptShiftNotices(1)).toEqual([])
     expect(onChanged).toHaveBeenCalledTimes(2)
+  })
+
+  it('says why dates jump, and explains an older date in the message to a crew', async () => {
+    show()
+    const after = within(await screen.findByRole('region', { name: '後面的' }))
+    expect(after.getAllByText(/中間跳過/).map((why) => why.textContent)).toEqual(['中間跳過大樓停電 12/29'])
+    fireEvent.click(screen.getByRole('button', { name: '改 3 組的日期' }))
+    const list = within(await screen.findByRole('region', { name: '通知名單' }))
+    expect(list.getAllByText(/是師傅上次看的/).map((note) => note.textContent)).toEqual(['訊息寫原本 12/31，是師傅上次看的'])
+  })
+
+  it('offers the client a message the designer can change, without counting it as left', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '改 3 組的日期' }))
+    const list = within(await screen.findByRole('region', { name: '通知名單' }))
+    expect(list.getByText('還有 3 位沒傳')).toBeInTheDocument()
+    fireEvent.click(list.getByRole('button', { name: '寫好訊息給業主' }))
+    const message = await list.findByLabelText('給業主的訊息')
+    expect((message as HTMLTextAreaElement).value).toContain('原本約 12/29（二） 14:00 的「看木作」要改時間')
+    expect((message as HTMLTextAreaElement).value).toMatch(/\/s\/home1$/)
+    fireEvent.change(message, { target: { value: '王先生您好，晚兩天' } })
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '留下' }))
+    const link = list.getByRole('link', { name: '傳 LINE給業主' })
+    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('王先生您好，晚兩天')
+    fireEvent.click(link)
+    expect(list.getByText('還有 3 位沒傳')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

@@ -135,8 +135,8 @@ export const sharedSignerInputId = 'signer-name'
 
 export const SharedSignerFieldContext = createContext<SignerField | null>(null)
 
-function useLocalSignerField(memory: SignerMemory, shared: boolean): SignerField {
-  const [draft, setDraft] = useState<string | null>(memory.initial ? null : '')
+function useLocalSignerField(memory: SignerMemory, shared: boolean, suggested = ''): SignerField {
+  const [draft, setDraft] = useState<string | null>(memory.initial ? null : cleanName(suggested))
   const [remembered, setRemembered] = useState('')
   const known = remembered || memory.initial
   return {
@@ -160,9 +160,9 @@ export function useSharedSignerFieldState(memory: SignerMemory): SignerField {
   return useLocalSignerField(memory, true)
 }
 
-export function useClientSignerFieldState(knownName: string): SignerField {
+export function useClientSignerFieldState(knownName: string, suggested: string): SignerField {
   const memory = useContext(SignerNameContext)
-  return useLocalSignerField({ ...memory, initial: memory.initial || cleanName(knownName) }, false)
+  return useLocalSignerField({ ...memory, initial: memory.initial || cleanName(knownName) }, false, suggested)
 }
 
 export function useSignerField(): SignerField {

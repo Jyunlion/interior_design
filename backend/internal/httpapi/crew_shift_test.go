@@ -301,3 +301,37 @@ func TestShiftKeepsASundayStartTickedInTheSameEdit(t *testing.T) {
 		t.Fatalf("visit = %+v", visit)
 	}
 }
+
+func TestClientHearsOfAShiftForTwoWeeksUnlessItIsUndone(t *testing.T) {
+	t.Parallel()
+	f := newShiftFixture(t)
+	var link shareLinkResponse
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", f.caseID), nil, http.StatusOK, &link)
+	shiftedOn := func() string { return f.tc.anonymous().shareView(link.Token).Progress.ShiftedOn }
+	if got := shiftedOn(); got != "" {
+		t.Fatalf("before any shift: %q", got)
+	}
+	plan := f.preview("")
+	if plan.WorkCalendar.OffReason("2026-12-25") == "" {
+		t.Fatalf("the preview has no calendar: %+v", plan.WorkCalendar)
+	}
+	move := f.input(plan.Version, f.wood, f.paint, f.cleaning)
+	f.shift(move, http.StatusOK, nil)
+	today := shiftedOn()
+	if today == "" {
+		t.Fatal("the client page does not know about the shift")
+	}
+	f.undo(plan.Version, http.StatusNoContent)
+	if got := shiftedOn(); got != "" {
+		t.Fatalf("after undoing: %q", got)
+	}
+	f.shift(move, http.StatusOK, nil)
+	*f.tc.clock = f.tc.clock.AddDate(0, 0, 14)
+	if got := shiftedOn(); got != today {
+		t.Fatalf("after 14 days: %q, want %q", got, today)
+	}
+	*f.tc.clock = f.tc.clock.AddDate(0, 0, 1)
+	if got := shiftedOn(); got != "" {
+		t.Fatalf("after 15 days: %q", got)
+	}
+}

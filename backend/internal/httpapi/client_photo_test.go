@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -155,4 +156,59 @@ func TestARenderFromTheDrawingsCanOpenTheClientPage(t *testing.T) {
 	p.do(http.MethodDelete, fmt.Sprintf("/api/documents/%d", render), nil, http.StatusNoContent, nil)
 	p.expect(store.ClientPhoto{}, "after the drawing was deleted")
 	p.opens(first.Shown.ID, http.StatusNotFound, "after the drawing was deleted")
+}
+
+func (p clientPhotoPage) write(input store.ClientCoverInput, status int) store.ClientPhotoChoices {
+	p.t.Helper()
+	var choices store.ClientPhotoChoices
+	var out any
+	if status == http.StatusOK {
+		out = &choices
+	}
+	p.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/client-cover", p.caseID), input, status, out)
+	return choices
+}
+
+func TestDesignerWritesTheTitleWordsAndCaptionTheClientSees(t *testing.T) {
+	t.Parallel()
+	p := newClientPhotoPage(t)
+	if view := p.anonymous().shareView(p.token); view.Progress.Title != "" || view.Progress.Words != "" || view.Case.Name != "王宅" {
+		t.Fatalf("before anything was written: %q %q", view.Progress.Title, view.Progress.Words)
+	}
+	uploaded, other := p.uploadPhoto(p.caseID).ID, p.uploadPhoto(p.caseID).ID
+	p.pick(map[string]any{"photoId": uploaded}, http.StatusOK)
+	saved := p.write(store.ClientCoverInput{Title: " 王先生的家 ", Words: "春天\n就能搬進來", CaptionPhotoID: uploaded, Caption: "選磚那天"}, http.StatusOK)
+	if saved.Title != "王先生的家" || saved.Words != "春天 就能搬進來" || saved.CaseName != "王宅" || saved.Shown.Caption != "選磚那天" {
+		t.Fatalf("saved %+v, photo %+v", saved, saved.Shown)
+	}
+	view := p.anonymous().shareView(p.token)
+	if view.Progress.Title != "王先生的家" || view.Progress.Words != "春天 就能搬進來" || view.Case.Name != "王宅" {
+		t.Fatalf("client sees %q %q on case %q", view.Progress.Title, view.Progress.Words, view.Case.Name)
+	}
+	captioned := store.ClientPhoto{ID: uploaded, Source: store.ClientPhotoUpload, Caption: "選磚那天"}
+	p.expect(captioned, "with a caption")
+
+	p.pick(map[string]any{"photoId": other}, http.StatusOK)
+	p.expect(store.ClientPhoto{ID: other, Source: store.ClientPhotoUpload}, "another photo does not take the caption")
+	p.write(store.ClientCoverInput{CaptionPhotoID: uploaded, Caption: "不是現在這張"}, http.StatusBadRequest)
+	p.pick(map[string]any{"photoId": uploaded}, http.StatusOK)
+	p.expect(captioned, "the caption stays with its photo")
+	if view := p.anonymous().shareView(p.token); view.Progress.Title != "王先生的家" {
+		t.Fatalf("a refused save changed the title to %q", view.Progress.Title)
+	}
+
+	p.write(store.ClientCoverInput{Title: strings.Repeat("家", 31)}, http.StatusBadRequest)
+	p.anonymous().do(http.MethodPut, fmt.Sprintf("/api/cases/%d/client-cover", p.caseID), store.ClientCoverInput{}, http.StatusUnauthorized, nil)
+	p.do(http.MethodPut, "/api/cases/999999/client-cover", store.ClientCoverInput{}, http.StatusNotFound, nil)
+}
+
+func TestAChosenSchemeKeepsSayingItIsAScheme(t *testing.T) {
+	t.Parallel()
+	p := newClientPhotoPage(t)
+	white := p.uploadPhoto(p.caseID).ID
+	p.pick(map[string]any{"photoId": white}, http.StatusOK)
+	p.write(store.ClientCoverInput{CaptionPhotoID: white, Caption: "完工照"}, http.StatusOK)
+	p.chooseOption(p.sentProposal(p.caseID, proposalInput(proposalOption("純白", white))), 0)
+	p.expect(store.ClientPhoto{ID: white, Source: store.ClientPhotoScheme, Label: "純白"}, "after the client chose it")
+	p.write(store.ClientCoverInput{CaptionPhotoID: white, Caption: "完工照"}, http.StatusBadRequest)
 }

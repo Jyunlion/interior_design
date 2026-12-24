@@ -1,6 +1,13 @@
+import { useEffect, useRef } from 'react'
 import { maxSignerNameLength, type SignerField } from '../../lib/signerName.ts'
 
-function SignerNameField({ field, id }: { field: SignerField; id?: string }) {
+function SignerNameField({ field, focused = false }: { field: SignerField; focused?: boolean }) {
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focused) {
+      input.current?.focus()
+    }
+  }, [focused])
   if (field.shared) {
     return null
   }
@@ -17,7 +24,7 @@ function SignerNameField({ field, id }: { field: SignerField; id?: string }) {
   return (
     <label className="field">
       <span>您的姓名</span>
-      <input id={id} className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
+      <input ref={input} className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
     </label>
   )
 }

@@ -104,7 +104,7 @@ export function endAfterWorkingDays(calendar: WorkCalendar | undefined, start: s
   return day
 }
 
-function isWeekdayReason(reason: string): boolean {
+export function isWeekdayReason(reason: string): boolean {
   return reason.length === 2 && reason.startsWith('週') && weekdayLabels.includes(reason[1])
 }
 

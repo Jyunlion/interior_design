@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientTodo, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
-import { clientTodoDueText, clientTodoEntries, foldedEntryKeys, stepsLeft, todosHeading, waitingForDesigner } from './clientTodoList.ts'
-import { foldedText } from './foldedTodos.ts'
+import { clientTodoDueText, clientTodoEntries, stepsLeft, waitingForDesigner } from './clientTodoList.ts'
 
 const today = '2026-12-22'
 const change = { stepId: 1, name: '施工圖', from: '2026-12-20', dueOn: '2026-12-28' }
@@ -66,20 +65,6 @@ describe('waitingForDesigner', () => {
   })
 })
 
-describe('todosHeading', () => {
-  const heading = (todos: ClientTodo[]) => {
-    const entries = clientTodoEntries(todos, [], [], today)
-    return todosHeading(entries, foldedEntryKeys(entries), today)
-  }
-
-  it('says the rest can wait only when none of it is due within a week', () => {
-    const undated = Array.from({ length: 6 }, (_, index) => todo({ token: `d${index}` }))
-    expect(heading(undated)).toBe('先處理這 2 件，其他不急')
-    expect(heading(undated.map((entry) => ({ ...entry, kind: 'payment', dueOn: '2026-12-24' })))).toBe('先處理這 2 件')
-    expect(heading(undated.slice(0, 3))).toBe('待您處理')
-  })
-})
-
 describe('nextStep', () => {
   const left = (...todos: ClientTodo[]) => ({ todos, appointments: [], designDateChanges: [] })
 
@@ -108,38 +93,18 @@ describe('nextStep', () => {
   })
 })
 
-describe('foldedEntryKeys', () => {
-  const dated = (count: number) => Array.from({ length: count }, (_, index) => todo({ kind: 'payment', token: `p${index}`, dueOn: `2026-12-2${index}` }))
-
-  it('shows up to three, and two plus a count beyond that', () => {
-    expect(foldedEntryKeys(clientTodoEntries(dated(3), [], [], today)).size).toBe(0)
-    expect([...foldedEntryKeys(clientTodoEntries(dated(5), [], [], today))]).toEqual(['payment-p1', 'payment-p3', 'payment-p4'])
-  })
-
-  it('never folds a selection whose decision day was changed, because opening the page counts as having seen it', () => {
-    const changed = todo({ kind: 'selections', token: 's', decisions: [{ location: '', item: '磁磚', by: '2027-02-01', changedFrom: '2027-01-20' }] })
-    expect([...foldedEntryKeys(clientTodoEntries([changed, ...dated(4)], [], [], today))]).toEqual(['payment-p1', 'payment-p3'])
-  })
-
-  it('says how many of the folded ones have a date, and which comes first', () => {
-    const text = (todos: ClientTodo[]) => {
-      const entries = clientTodoEntries(todos, [], [], today)
-      return foldedText(entries, foldedEntryKeys(entries), today)
-    }
-    const undated = Array.from({ length: 3 }, (_, index) => todo({ token: `d${index}` }))
-    expect(text([...undated, todo({ token: 'x' })])).toBe('還有 2 件')
-    expect(text([...undated, ...dated(4)])).toBe('還有 5 件，2 件有期限：1 件日期已過，最近 12/23（三）')
-    expect(text(['a', 'b', 'c', 'd'].map((token) => todo({ kind: 'payment', token, dueOn: '2026-12-20' })))).toBe('還有 2 件，2 件有期限：2 件日期已過')
-  })
-})
-
 describe('clientTodoDueText', () => {
-  it('says a date has passed without calling it overdue', () => {
+  it('asks again without the old date once it has passed, except for a payment', () => {
     const passed = { dueOn: '2026-12-16', overdue: true }
-    expect(clientTodoDueText(todo({ kind: 'payment', ...passed }))).toBe('付款期限 12/16（三），日期已過')
-    expect(clientTodoDueText(todo({ kind: 'change_order', ...passed }))).toBe('回覆期限 12/16（三），日期已過')
-    expect(clientTodoDueText(todo({ kind: 'client_item', ...passed }))).toBe('請於 12/16（三）前送到工地，日期已過')
-    expect(clientTodoDueText(todo({ kind: 'task', ...passed }))).toBe('請於 12/16（三）前完成，日期已過')
+    expect(clientTodoDueText(todo({ kind: 'payment', ...passed }))).toBe('付款期限 12/16（三），付過了請回報')
+    expect(clientTodoDueText(todo({ kind: 'change_order', ...passed }))).toBe('請儘快回覆，工地才能接著做')
+    expect(clientTodoDueText(todo({ kind: 'client_item', ...passed }))).toBe('請儘快送到工地')
+    expect(clientTodoDueText(todo({ kind: 'task', ...passed }))).toBe('請儘快完成，有困難請跟設計師說')
+  })
+
+  it('names the earlier payment date only when it moved closer', () => {
+    expect(clientTodoDueText(todo({ kind: 'payment', dueOn: '2026-12-20', dueChangedFrom: '2026-12-28' }))).toBe('付款期限 12/20（日），原訂 12/28（一）')
+    expect(clientTodoDueText(todo({ kind: 'payment', dueOn: '2026-12-28', dueChangedFrom: '2026-12-20' }))).toBe('付款期限 12/28（一）')
   })
 
   it('tells the client what to do about an expired quote or agreement', () => {

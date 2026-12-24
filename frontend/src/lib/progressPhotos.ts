@@ -15,7 +15,10 @@ export function latestSitePhotos(logs: SiteLog[]): SitePhoto[] {
   return photosOf(logs.filter((log) => !log.concealedWork && !log.stopReason)).slice(0, stripLength)
 }
 
-export function clientPhotoCaption({ source, label }: ClientPhoto): string {
+export function clientPhotoCaption({ source, label, caption }: ClientPhoto): string {
+  if (caption) {
+    return caption
+  }
   switch (source) {
     case 'scheme':
       return label ? `您選的「${label}」` : '您選的方案'

@@ -94,7 +94,7 @@ func (p *CrewShiftPlan) sharedDays(visit CrewShiftVisit, other CrewAssignment) [
 	days := []string{}
 	for _, day := range domain.OffDaysInRange(max(visit.To.StartsOn, other.StartsOn), min(visit.To.EndsOn, other.EndsOn), "") {
 		theirsOff := slices.ContainsFunc(other.OffDays, func(off domain.OffDay) bool { return off.Date == day.Date })
-		if !theirsOff && p.calendar.ForCrew(visit.sundayWork).OffReason(day.Date) == "" {
+		if !theirsOff && p.WorkCalendar.ForCrew(visit.SundayWork).OffReason(day.Date) == "" {
 			days = append(days, day.Date)
 		}
 	}
@@ -186,6 +186,6 @@ func (p *CrewShiftPlan) arrivesTooEarly(order MaterialOrder) (ShiftedTrade, int,
 	if first.StartsOn <= order.CrewStartsOn || first.StartsOn <= order.ExpectedOn {
 		return ShiftedTrade{}, 0, false
 	}
-	early := p.calendar.WorkingDaysBetween(order.ExpectedOn, shiftDate(first.StartsOn, -1))
+	early := p.WorkCalendar.WorkingDaysBetween(order.ExpectedOn, shiftDate(first.StartsOn, -1))
 	return ShiftedTrade{Trade: order.Trade, StartsOn: first.StartsOn, EndsOn: first.EndsOn}, early, early > maxDaysDeliveredEarly
 }

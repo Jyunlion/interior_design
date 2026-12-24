@@ -282,7 +282,7 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })
 
-  it('shows the amount due once when 待您處理 already links the milestone', async () => {
+  it('links a bill once, from the amount due, and leaves it out of 待您處理', async () => {
     const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
     const progress: NonNullable<ShareView['progress']> = {
       siteLogs: [],
@@ -305,7 +305,7 @@ describe('SharePage', () => {
       },
       money: {
         contractReady: true,
-        construction: { lines: [{ name: '第 2 期', amount: 144740, status: 'requested', dueOn: '2026-12-18', token: 'pay-2' }], total: 500000, paid: 0, remaining: 500000 },
+        construction: { lines: [{ name: '第 2 期', amount: 144740, status: 'requested', dueOn: '2099-12-18', token: 'pay-2' }], total: 500000, paid: 0, remaining: 500000 },
         retentionHeld: 0,
         designFees: empty,
         advances: empty,
@@ -322,17 +322,17 @@ describe('SharePage', () => {
       repairs: [],
       canRequest: false,
       requests: [],
-      todos: [{ kind: 'payment', title: '第 2 期', amount: 144740, dueOn: '2026-12-18', overdue: false, token: 'pay-2' }],
+      todos: [{ kind: 'payment', title: '第 2 期', amount: 144740, dueOn: '2099-12-18', overdue: false, token: 'pay-2' }],
       warranty: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'progress', case: sentView.case, progress }))))
     renderShare()
 
-    const todos = await screen.findByRole('region', { name: /待您處理/ })
-    expect(within(todos).getByRole('link')).toHaveAttribute('href', '/s/pay-2')
+    expect(await screen.findByRole('link', { name: /這次要付/ })).toHaveAttribute('href', '/s/pay-2')
+    expect(screen.queryByRole('region', { name: '待您處理' })).toBeNull()
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(due.querySelector('.money-due__amount')).toHaveTextContent('144,740')
-    expect(within(due).getByText('請在 2026/12/18 前付款')).toBeInTheDocument()
+    expect(within(due).getByText('請在 2099/12/18 前付款')).toBeInTheDocument()
     expect(within(due).queryByRole('link')).not.toBeInTheDocument()
   })
 

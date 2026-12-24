@@ -13,8 +13,8 @@ type Props = { start: ShiftStart; today: string; opener: RefObject<HTMLElement |
 
 function ShiftSheet({ start, today, opener, onChanged, onClose }: Props) {
   const [notice, setNotice] = useState('notice' in start ? start.notice : null)
-  const finishCard = useRef<HTMLElement>(null)
-  const close = useGuardedClose(finishCard, onClose)
+  const typing = useRef<HTMLElement>(null)
+  const close = useGuardedClose(typing, onClose)
 
   function shifted(saved: ShiftNotice) {
     setNotice(saved)
@@ -26,7 +26,7 @@ function ShiftSheet({ start, today, opener, onChanged, onClose }: Props) {
 
   return (
     <VisitSheet key={notice ? 'notify' : 'plan'} title={notice ? '通知新日期' : '後面的一起順延'} opener={opener} onClose={close} tall>
-      {notice ? <ShiftNotify notice={notice} today={today} onChanged={onChanged} onClose={onClose} /> : 'target' in start && <ShiftPlan target={start.target} today={today} finishCard={finishCard} onShifted={shifted} />}
+      {notice ? <ShiftNotify notice={notice} today={today} typing={typing} onChanged={onChanged} onClose={onClose} /> : 'target' in start && <ShiftPlan target={start.target} today={today} typing={typing} onShifted={shifted} />}
     </VisitSheet>
   )
 }

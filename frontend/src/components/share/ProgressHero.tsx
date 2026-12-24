@@ -6,13 +6,15 @@ import { clientPhotoCaption } from '../../lib/progressPhotos.ts'
 import ShareTopBar from './ShareTopBar.tsx'
 import '../../styles/progress-hero.css'
 
-export type ProgressMasthead = { caseName: string; address: string; period: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
+export type ProgressMasthead = { caseName: string; title?: string; words?: string; address: string; period: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
 
 type Props = { token: string; masthead: ProgressMasthead; photo?: ClientPhoto; onOpen: (photoId: number) => void; children?: ReactNode }
 
 function ProgressHero({ token, masthead, photo, onOpen, children }: Props) {
   const [broken, setBroken] = useState(false)
-  const { caseName, address, period, studioName, logo, titleRef } = masthead
+  const { caseName, words, address, period, studioName, logo, titleRef } = masthead
+  const title = masthead.title || caseName
+  const place = address && !title.includes(address) ? address : ''
   const shown = broken ? undefined : photo
   const caption = shown && clientPhotoCaption(shown)
   const url = shown && sharePhotoUrl(token, shown.id)
@@ -27,13 +29,14 @@ function ProgressHero({ token, masthead, photo, onOpen, children }: Props) {
       <div className="progress-hero__plate">
         <div className="progress-hero__name">
           <h1 ref={titleRef} tabIndex={-1}>
-            {caseName}
+            {title}
           </h1>
           {caption && <p className="progress-hero__caption">{caption}</p>}
         </div>
-        {((address && !caseName.includes(address)) || period) && (
+        {words && <p className="progress-hero__words">{words}</p>}
+        {(place || period) && (
           <p className="progress-hero__small">
-            {address && !caseName.includes(address) && <span>{address}</span>}
+            {place && <span>{place}</span>}
             {period && <span>{period}</span>}
           </p>
         )}

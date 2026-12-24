@@ -274,7 +274,8 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
               studio={view.studio}
               finishOn={view.case.finishOn}
               calendar={view.case.workCalendar}
-              masthead={{ caseName: view.case.name, address: view.case.address, period, studioName: view.studio?.name, logo: view.logo, titleRef: title }}
+              clientName={view.case.clientName}
+              masthead={{ caseName: view.case.name, title: view.progress.title, words: view.progress.words, address: view.case.address, period, studioName: view.studio?.name, logo: view.logo, titleRef: title }}
               onUpdated={setView}
             >
               {notices}
