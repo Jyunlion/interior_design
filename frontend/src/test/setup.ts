@@ -45,6 +45,8 @@ afterEach(async () => {
 })
 
 afterAll(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
   globalThis.setTimeout = realSetTimeout
   vi.useRealTimers = realUseRealTimers
 })
