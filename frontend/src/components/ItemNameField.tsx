@@ -2,6 +2,7 @@ import { useEffect, useState, type InputHTMLAttributes, type KeyboardEvent, type
 import type { CatalogItem } from '../api/types.ts'
 import { api } from '../api/client.ts'
 import { catalogSuggestions, suggestionQuery } from '../lib/catalogSuggestions.ts'
+import { isComposing } from '../lib/keyPress.ts'
 import CatalogPrice from './CatalogPrice.tsx'
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   errorProps: InputHTMLAttributes<HTMLInputElement>
   onChange: (name: string) => void
   onPick: (item: CatalogItem) => void
+  tableLabel?: string
 }
 
 function mergeById(first: CatalogItem[], second: CatalogItem[]): CatalogItem[] {
@@ -20,7 +22,7 @@ function mergeById(first: CatalogItem[], second: CatalogItem[]): CatalogItem[] {
   return [...first, ...second.filter((item) => !seen.has(item.id))]
 }
 
-function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, onChange, onPick }: Props) {
+function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, onChange, onPick, tableLabel }: Props) {
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState<string | null>(value)
   const [active, setActive] = useState(-1)
@@ -59,6 +61,13 @@ function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, o
     onChange(name)
   }
 
+  function leave() {
+    setFocused(false)
+    if (tableLabel) {
+      setDismissed(value)
+    }
+  }
+
   function pick(item: CatalogItem) {
     setDismissed(item.name)
     setActive(-1)
@@ -66,7 +75,7 @@ function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, o
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (!open) {
+    if (!open || isComposing(event.nativeEvent)) {
       return
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -93,13 +102,13 @@ function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, o
 
   return (
     <div className="name-suggest">
-      <label className="field">
-        <span>項目名稱</span>
+      <label className={tableLabel ? undefined : 'field'}>
+        <span className={tableLabel ? 'visually-hidden' : undefined}>{tableLabel ?? '項目名稱'}</span>
         <input
           ref={inputRef}
-          className="input"
+          className={tableLabel ? 'grid-cell' : 'input'}
           value={value}
-          placeholder="例：客廳造型天花板"
+          placeholder={tableLabel ? undefined : '例：客廳造型天花板'}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}
@@ -108,7 +117,7 @@ function ItemNameField({ itemKey, value, trade, catalog, inputRef, errorProps, o
           autoComplete="off"
           {...errorProps}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={leave}
           onKeyDown={keyDown}
           onChange={(e) => change(e.target.value)}
         />

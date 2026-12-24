@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CatalogItem, Measurement } from '../api/types.ts'
 import { grossMargin, withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
-import { draftMargin, isUnpriced, itemProblem, lacksQuantity, type DraftItem, type ItemField } from '../lib/items.ts'
+import { fieldIssue } from '../lib/itemIssues.ts'
+import { draftMargin, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
@@ -32,24 +33,6 @@ type Props = {
   footer: ReactNode
   onUpdate: (patch: Partial<DraftItem>) => void
   onPickCatalog: (picked: CatalogItem) => void
-}
-
-const fieldHints: Record<ItemField, string> = {
-  name: '請填項目名稱；不需要這一項，按「⋯」刪除',
-  unit: '請填單位',
-  quantity: '數量要大於 0，最多三位小數',
-  unitPrice: '單價要是整數元，免費贈送請填 0',
-  unitCost: '成本單價要是整數元，不確定可以留空',
-}
-
-function fieldIssue(item: DraftItem, field: ItemField): string {
-  if (field === 'unitPrice' && isUnpriced(item)) {
-    return '送出前要填單價，免費贈送請填 0'
-  }
-  if (field === 'quantity' && lacksQuantity(item)) {
-    return '請填這案的數量'
-  }
-  return itemProblem(item)?.field === field ? fieldHints[field] : ''
 }
 
 function extrasSummary(item: DraftItem): string {
