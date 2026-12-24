@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, fillItemTrade, logIn, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, expectNoSidewaysScroll, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 import { brokenNumbers, collidingText } from './unbroken.ts'
 
@@ -15,21 +15,21 @@ test('items get a room while quoting and the client reads the same total by room
   await page.goto(`/quotes/${quote.id}`)
   const rooms = page.getByRole('group', { name: '選空間' })
   await page.getByLabel('項目名稱').fill(`書櫃${suffix}`)
-  await page.getByRole('textbox', { name: '工種' }).fill('木作')
+  await fillItemTrade(page, '木作')
   await rooms.getByRole('button', { name: '書房' }).click()
   await page.getByLabel('單價（元）').fill('30000')
   await page.getByRole('button', { name: '完成這一項' }).click()
 
-  await page.getByRole('button', { name: '新增空白項目' }).click()
+  await addBlankItem(page)
   await expect(rooms.getByRole('button', { name: '書房' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('項目名稱').fill(`書房照明${suffix}`)
-  await page.getByRole('textbox', { name: '工種' }).fill('水電')
+  await fillItemTrade(page, '水電')
   await page.getByLabel('單價（元）').fill('4500')
   await page.getByRole('button', { name: '完成這一項' }).click()
 
-  await page.getByRole('button', { name: '新增空白項目' }).click()
+  await addBlankItem(page)
   await page.getByLabel('項目名稱').fill(`乳膠漆${suffix}`)
-  await page.getByRole('textbox', { name: '工種' }).fill('油漆')
+  await fillItemTrade(page, '油漆')
   await page.getByRole('button', { name: '帶入丈量' }).click()
   await page.getByRole('group', { name: '帶入丈量' }).getByRole('button', { name: /^地坪/ }).first().click()
   await expect(rooms.getByRole('button', { name: '主臥' })).toHaveAttribute('aria-pressed', 'true')
@@ -37,10 +37,10 @@ test('items get a room while quoting and the client reads the same total by room
   await page.getByLabel('單價（元）').fill('1200')
   await page.getByRole('button', { name: '完成這一項' }).click()
 
-  await page.getByRole('button', { name: '新增空白項目' }).click()
+  await addBlankItem(page)
   await rooms.getByRole('button', { name: '全室／未分' }).click()
   await page.getByLabel('項目名稱').fill(`細清${suffix}`)
-  await page.getByRole('textbox', { name: '工種' }).fill('清潔')
+  await fillItemTrade(page, '清潔')
   await page.getByLabel('單價（元）').fill('9000')
   await page.getByRole('button', { name: '完成這一項' }).click()
   await page.getByLabel(/優惠折讓/).fill('500')
@@ -57,7 +57,7 @@ test('items get a room while quoting and the client reads the same total by room
   await clientPage.goto(`/s/${shareToken}`)
   const table = clientPage.locator('.items-table')
   const headings = table.locator('.items-table__group')
-  await expect(headings).toHaveText([/一、木作工程\s*NT\$ 30,000/, /二、水電工程\s*NT\$ 4,500/, /三、油漆工程\s*NT\$ 12,000/, /四、清潔工程\s*NT\$ 9,000/])
+  await expect(headings).toHaveText([/一、水電工程\s*NT\$ 4,500/, /二、木作工程\s*NT\$ 30,000/, /三、油漆工程\s*NT\$ 12,000/, /四、清潔工程\s*NT\$ 9,000/])
   await clientPage.getByRole('button', { name: '依空間' }).click()
   await expect(headings).toHaveText([/一、書房\s*NT\$ 34,500/, /二、主臥\s*NT\$ 12,000/, /三、全室／未分\s*NT\$ 9,000/])
   await expect(table.locator('tfoot tr')).toHaveText([/小計\s*NT\$ 55,500/, /優惠折讓\s*-NT\$ 500/, /合計\s*NT\$ 55,000/])

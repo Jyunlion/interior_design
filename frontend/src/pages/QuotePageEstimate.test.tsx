@@ -92,7 +92,7 @@ describe('QuotePage estimate comparison', () => {
     expect(bar.getByText('LINE 訊息會附上和概算不同的說明')).toBeInTheDocument()
     fireEvent.click(bar.getByRole('button', { name: '看說明' }))
     expect(field.closest('[tabindex]')).toHaveFocus()
-    expect(lineText()).toHaveLength(2)
+    expect(lineText()).toHaveLength(1)
     lineText().forEach((text) => expect(text).toContain(`。\n${suggested}\n請點連結看明細`))
 
     fireEvent.change(field, { target: { value: '多了冷氣，電話跟您說明' } })

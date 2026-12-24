@@ -9,7 +9,7 @@
 
 ## 設計
 - 帶入丈量（報價、變更單共用 `MeasurementPicker`）：單位「坪」且空間有天花高時，選項為「地坪 X 坪」與「牆面 Y 坪」；牆面坪 = 牆面 cm² ÷ 33058，四捨五入到一位小數（`measurementMetrics.wallPingTenths`）。地坪排第一個；原本的「坪數」標籤改為「地坪」。
-- 空白項：`appendReplacingBlanks`（`lib/items.ts`）由「加入套組」與「從項目庫加入」共用，沿用 `isUntouchedBlank` 判斷。送出驗證只列真正缺的欄位：「第 N 項缺名稱」「第 N 項缺單位」「第 N 項缺名稱與單位」。
+- 空白項：`insertInSiteOrder`（`lib/items.ts`）由所有加入來源共用，沿用 `isUntouchedBlank` 判斷。送出驗證只列真正缺的欄位：「第 N 項缺名稱」「第 N 項缺單位」「第 N 項缺名稱與單位」。
 - 首頁案件卡：`caseCardPath` — 有請款逾期就開 `?tab=payments`，其餘維持開案件預設分頁。
 - 明天業主到場列：`/api/day-reminders` 的 `appointments` 多帶 `clientPhone`（設計師專用端點），列上顯示「撥打」`tel:` 連結，跟師傅列一樣。
 

@@ -40,6 +40,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
+import WaitingQuestions from '../components/WaitingQuestions.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
@@ -55,6 +56,7 @@ import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDra
 import { cabinetQuote } from '../lib/cabinetQuote.ts'
 import { surfaceQuote } from '../lib/surfaceQuote.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
+import { draftTrades } from '../lib/priceAdjust.ts'
 import { useListedForQuote } from '../lib/useListedForQuote.ts'
 import { useMissingItems } from '../lib/useMissingItems.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
@@ -152,6 +154,13 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const outletsListed = useListedForQuote(outletQuote, draftCaseId)
   const cabinetsListed = useListedForQuote(cabinetQuote, draftCaseId)
   const surfacesListed = useListedForQuote(surfaceQuote, draftCaseId)
+  const lists = [
+    { list: outletQuote, listed: outletsListed },
+    { list: cabinetQuote, listed: cabinetsListed },
+    { list: surfaceQuote, listed: surfacesListed },
+  ]
+  const [waitingQuestions, setWaitingQuestions] = useState(0)
+  const [adjusting, setAdjusting] = useState(false)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts)
 
   useEffect(() => {
@@ -575,7 +584,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         </div>
       )}
       {awaitingClient ? (
-        <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} />
+        <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} sentFromBar />
       ) : (
         <p className="row">
           <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
@@ -590,7 +599,6 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           </span>
         </p>
       )}
-      {quote.status === 'sent' && !quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
       {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
       {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
@@ -611,8 +619,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           onError={setError}
         />
       )}
+      {quote.status === 'sent' && !quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
       <ErrorText message={error || caseInfo.error} reveal />
-      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} />
+      <WaitingQuestions count={waitingQuestions} />
       {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
       {areaCheck && areaCheckCount > 0 && (
         <div className="notice notice--action notice--warning" role="status">
@@ -622,16 +631,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           </button>
         </div>
       )}
-      {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
       {quote.status === 'draft' && (
-        <QuotePriceAdjust
-          drafts={drafts}
-          onChange={changeItems}
-        />
+        <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
       )}
-      {quote.status === 'draft' && <ListQuoteNotice list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />}
-      {quote.status === 'draft' && <ListQuoteNotice list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />}
-      {quote.status === 'draft' && <ListQuoteNotice list={surfaceQuote} listed={surfacesListed} items={drafts} onChange={changeItems} />}
+      {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
       {pricesFirst && crewPrices}
       {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
       {quote.status === 'draft' ? (
@@ -644,21 +647,24 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           spaces={spaces}
           needSpaces={needSpaces}
           addsFromMeasurements
-          imports={
-            <>
-              <ListQuoteImport list={outletQuote} listed={outletsListed} items={drafts} onChange={changeItems} />
-              <ListQuoteImport list={cabinetQuote} listed={cabinetsListed} items={drafts} onChange={changeItems} />
-              <ListQuoteImport list={surfaceQuote} listed={surfacesListed} items={drafts} onChange={changeItems} />
-            </>
-          }
+          caseId={quote.caseId}
+          lists={lists}
+          menu={draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []}
           onChange={changeItems}
         />
       ) : (
         <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
       )}
       {quote.status === 'draft' && (
-        <MissingItems missing={missingItems} items={drafts} onChange={changeItems} onFillQuantity={(key) => editor.current?.revealItem(key, 'quantity')} />
+        <>
+          {lists.map(({ list, listed }) => (
+            <ListQuoteImport key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />
+          ))}
+          <MissingItems missing={missingItems} items={drafts} onChange={changeItems} onFillQuantity={(key) => editor.current?.revealItem(key, 'quantity')} />
+        </>
       )}
+      <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} onWaiting={setWaitingQuestions} />
+      {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
       <QuoteBudget
         budget={caseData?.budget}
         budgetText={caseData?.budgetQuote?.budgetText}

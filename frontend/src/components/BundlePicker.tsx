@@ -5,16 +5,20 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 
 type Props = {
+  known: QuoteBundle[] | null
   onPick: (bundle: QuoteBundle, expanded: QuoteBundleItems) => void
   onClose: () => void
 }
 
-function BundlePicker({ onPick, onClose }: Props) {
-  const [bundles, setBundles] = useState<QuoteBundle[] | null>(null)
+function BundlePicker({ known, onPick, onClose }: Props) {
+  const [bundles, setBundles] = useState<QuoteBundle[] | null>(known)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (known) {
+      return
+    }
     api
       .listQuoteBundles()
       .then(setBundles)
@@ -22,7 +26,7 @@ function BundlePicker({ onPick, onClose }: Props) {
         setBundles([])
         setError(errorMessage(failure))
       })
-  }, [])
+  }, [known])
 
   async function pick(bundle: QuoteBundle) {
     setBusyId(bundle.id)
@@ -47,7 +51,7 @@ function BundlePicker({ onPick, onClose }: Props) {
         <p className="hint">同名同規格的項目用項目庫最新的單價。</p>
         <ErrorText message={error} />
         {bundles !== null && bundles.length === 0 && !error && (
-          <p className="empty">還沒有套組。在報價裡選好常一起出現的項目，按「存成套組」就能下次一次加入。</p>
+          <p className="empty">還沒有套組。在報價裡選好常一起出現的項目，從項目右上的「⋯」存成套組就能下次一次加入。</p>
         )}
         {bundles && bundles.length > 0 && (
           <ul className="group">

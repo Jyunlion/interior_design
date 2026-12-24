@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn } from './designer.ts'
+import { logIn, openAddItems } from './designer.ts'
 import { apiCall, designAgreementInput, estimateInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -143,9 +143,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByText('師傅報價', { exact: true }).click()
     await page.getByRole('button', { name: '再問別的工種' }).click()
     await designer.check('報價編輯的師傅報價與詢價表單')
-    await page.getByRole('button', { name: '從項目庫加入' }).click()
-    await expect(page.getByRole('dialog', { name: '從項目庫加入' })).toBeVisible()
-    await designer.check('報價編輯的項目庫面板')
+    await openAddItems(page)
+    await designer.check('報價編輯的加項目面板')
     await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
     await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
     await designer.open('丈量', `/cases/${caseId}/measurements`)

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { addBlankItem, logIn } from './designer.ts'
 import { failedApiCalls, uniqueSuffix } from './journey.ts'
 
 test('adding a blank item reuses the untouched first row, and a restored draft opens no row until saving stops at the unnamed one', async ({ page }) => {
@@ -11,13 +11,13 @@ test('adding a blank item reuses the untouched first row, and a restored draft o
   await page.goto(`/quotes/${quote.id}`)
   await expect(page.getByLabel('項目名稱')).toBeVisible()
   await page.getByLabel(/備註與條款/).fill('付款三期')
-  await page.getByRole('button', { name: '新增空白項目' }).click()
+  await addBlankItem(page)
   await expect(page.locator('.item-row')).toHaveCount(1)
   await expect(page.getByLabel('項目名稱')).toBeFocused()
   await page.getByLabel('單價（元）').fill('800')
   await page.getByRole('button', { name: /收起/ }).click()
   await expect(page.getByRole('button', { name: /第 1 項（未命名）.*點開編輯/ })).toHaveAttribute('aria-expanded', 'false')
-  await page.getByRole('button', { name: '新增空白項目' }).click()
+  await addBlankItem(page)
   await expect(page.locator('.item-row')).toHaveCount(2)
   await page.getByLabel('項目名稱').fill('客廳造型天花板')
   await page.getByLabel('單價（元）').fill('6500')

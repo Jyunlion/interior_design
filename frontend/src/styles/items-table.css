@@ -1,0 +1,47 @@
+@media screen and (max-width: 480px) {
+  html:not(.share-large) .items-table,
+  html:not(.share-large) .items-table :is(tbody, tfoot) {
+    display: block;
+  }
+
+  html:not(.share-large) .items-table thead {
+    display: none;
+  }
+
+  html:not(.share-large) .items-table :is(tbody, tfoot) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  html:not(.share-large) .items-table :is(tbody, tfoot) :is(th, td) {
+    padding: 0;
+    border-bottom: none;
+  }
+
+  html:not(.share-large) .items-table tbody tr:not(.items-table__group) > td:nth-last-child(2) {
+    grid-area: 2 / 1;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  html:not(.share-large) .items-table tbody tr:not(.items-table__group) > td:last-child {
+    grid-area: 1 / 2;
+  }
+
+  html:not(.share-large) .items-table .items-table__group {
+    background: var(--paper);
+  }
+
+  html:not(.share-large) .items-table .items-table__sub {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  html:not(.share-large) .items-table tfoot tr:last-child {
+    border-bottom: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, insertInSiteOrder, isOrderedByTrade, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
+import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, followsSiteOrder, insertInSiteOrder, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -48,14 +48,6 @@ describe('items', () => {
     expect(toLineItems([{ ...blankItem(), unitCost: '800' }]).invalid?.field).toBe('name')
   })
 
-  it('drops untouched blank items when appending', () => {
-    const blank = blankItem('木作')
-    const typed = { ...blankItem(), note: '待確認' }
-    const named = { ...blankItem(), name: '油漆' }
-    const added = { ...blankItem(), name: '天花板' }
-    expect(appendReplacingBlanks([blank, typed, named], [added])).toEqual([typed, named, added])
-  })
-
   it('restores deduction flag from saved items', () => {
     const [draft] = toDraftItems([
       { trade: '木作', name: '取消書櫃', unit: '式', quantityMilli: -1000, unitPrice: 30000, brandModel: '', note: '' },
@@ -96,15 +88,15 @@ describe('groupByTrade', () => {
   it('reorders items so each trade is together, keeping order within a trade', () => {
     const items = [{ trade: '拆除', n: 1 }, { trade: '木作', n: 2 }, { trade: '拆除', n: 3 }, { trade: '', n: 4 }]
     expect(orderByTrade(items).map((i) => i.n)).toEqual([1, 3, 2, 4])
-    expect(isOrderedByTrade(items)).toBe(false)
-    expect(isOrderedByTrade(orderByTrade(items))).toBe(true)
+    expect(followsSiteOrder(items)).toBe(true)
+    expect(followsSiteOrder(orderByTrade(items))).toBe(true)
   })
 
   it('orders trades by site construction order, matching trade keywords', () => {
     const trades = ['清潔', '系統櫃', '油漆工程', '水電工程', '木作', '防水', '泥作', '保護', '拆除工程', '燈具', '電器']
     const items = trades.map((trade, n) => ({ trade, n }))
     expect(orderByTrade(items).map((i) => i.trade)).toEqual(['保護', '拆除工程', '水電工程', '泥作', '防水', '木作', '油漆工程', '系統櫃', '燈具', '電器', '清潔'])
-    expect(isOrderedByTrade([{ trade: '水電' }, { trade: '拆除' }])).toBe(false)
+    expect(followsSiteOrder([{ trade: '水電' }, { trade: '拆除' }])).toBe(false)
   })
 
   it('puts unknown trades before 清潔 in their first-appearance order', () => {

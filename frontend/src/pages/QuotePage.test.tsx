@@ -325,16 +325,16 @@ describe('QuotePage awaiting client confirmation', () => {
     return posts
   }
 
-  it('puts the LINE share first and shows whether the client opened the link', async () => {
+  it('sends the link from the action bar and shows whether the client opened the link', async () => {
     stubSent([{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T05:00:00Z', lastOpenedAt: '2026-12-10T05:00:00Z', openCount: 2 }])
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
     expect(card).toHaveTextContent('等待業主確認')
     await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
-    await waitFor(() => expect(screen.getAllByRole('link', { name: '傳到 LINE' })).toHaveLength(2))
-    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
-    expect(lineLinks[1].closest('.action-bar')).not.toBeNull()
-    expect(decodeURIComponent(lineLinks[1].getAttribute('href') ?? '')).toContain('/s/tok123')
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(line.closest('.action-bar')).not.toBeNull()
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok123')
+    expect(within(card).getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', expect.stringContaining('/s/tok123'))
     expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '收回來改' }).closest('.action-bar')).toBeNull()
   })
@@ -937,8 +937,7 @@ describe('QuotePage version diff', () => {
       }),
     )
     renderPage()
-    const card = await screen.findByRole('region', { name: '業主連結' })
-    const text = decodeURIComponent((await within(card).findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+    const text = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
     expect(text).toContain(
       '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
     )

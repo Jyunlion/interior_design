@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openAddItems } from './designer.ts'
 import { apiCall, chooseMore, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Listed = { outlets: { id: number; space: string; kind: string }[] }
@@ -34,13 +34,15 @@ test('outlet totals become quote lines, and a later change to the list is offere
     await expect(page.getByText('12 處 × NT$ 900')).toBeVisible()
     await expect(page.getByText('含：客廳 8 處、主臥 4 處')).toBeVisible()
     await expect(page.getByText('合計 NT$ 21,300')).toBeVisible()
-    await expect(page.getByText('表上還有沒加進報價的：網路 1 處')).toBeVisible()
+    await expect(page.getByText('開關插座表還有沒加進報價的：網路 1 處')).toBeVisible()
   })
 
   await test.step('adding again finds nothing to duplicate', async () => {
-    await page.getByRole('button', { name: '從開關插座表加入' }).click()
+    const adding = await openAddItems(page)
+    await adding.getByRole('button', { name: /^開關插座表/ }).click()
     await expect(sheet.getByText(`已經在報價裡：雙插 12 處、${circuitKind} 3 迴`)).toBeVisible()
     await sheet.getByRole('button', { name: '關閉', exact: true }).click()
+    await adding.getByRole('button', { name: '關閉', exact: true }).click()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
     await expect(page.getByText(/^已儲存/)).toBeVisible()
   })

@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, logIn, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
 
 async function fillOpenItem(page: Page, name: string, unitPrice: string) {
@@ -22,7 +22,7 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await page.getByLabel('原因說明').fill('更換給水管，主臥線板取消')
     await fillOpenItem(page, '更換老舊給水管', '12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
-    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await addBlankItem(page)
     await fillOpenItem(page, '取消主臥線板', '3000')
     await page.getByRole('button', { name: '減項', exact: true }).click()
     await page.getByRole('button', { name: '完成這一項' }).click()

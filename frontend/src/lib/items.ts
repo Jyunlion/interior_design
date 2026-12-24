@@ -124,14 +124,16 @@ export function itemProblem(draft: DraftItem): ItemProblem | null {
 export type ConversionResult = { items: LineItem[]; error: string; invalid?: { key: string; field: ItemField } }
 
 export function toLineItems(drafts: DraftItem[]): ConversionResult {
-  const items: LineItem[] = []
-  for (const [index, draft] of drafts.entries()) {
-    if (isUntouchedBlank(draft)) {
-      continue
-    }
-    const problem = itemProblem(draft)
+  for (const [index, draft] of clientOrder(drafts).entries()) {
+    const problem = isUntouchedBlank(draft) ? null : itemProblem(draft)
     if (problem) {
       return { items: [], error: `第 ${index + 1} 項${problem.message}`, invalid: { key: draft.key, field: problem.field } }
+    }
+  }
+  const items: LineItem[] = []
+  for (const draft of drafts) {
+    if (isUntouchedBlank(draft)) {
+      continue
     }
     const unitCost = draft.unitCost?.trim() ? (parseMoney(draft.unitCost) ?? 0) : 0
     const quantity = parseQuantity(draft.quantity) ?? 0
@@ -161,13 +163,8 @@ export function draftAmount(draft: DraftItem): number {
   return lineAmount(draft.deduction ? -quantity : quantity, unitPrice)
 }
 
-
 export function isUntouchedBlank(item: DraftItem): boolean {
   return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim() && !item.unitCost?.trim()
-}
-
-export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): DraftItem[] {
-  return [...items.filter((item) => !isUntouchedBlank(item)), ...added]
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
@@ -208,8 +205,22 @@ export function tradeHeading(trade: string): string {
   return trade.endsWith('工程') ? trade : `${trade}工程`
 }
 
+export const noTrade = '其他'
+
 function tradeKey(trade: string): string {
-  return trade.trim() || '其他'
+  return trade.trim() || noTrade
+}
+
+export function sectionOf(item: { trade: string }): string {
+  return tradeKey(item.trade)
+}
+
+export function sectionsOf(items: { trade: string }[]): string[] {
+  return [...new Set(items.map(sectionOf))]
+}
+
+export function clientOrder<T extends { trade: string }>(items: T[]): T[] {
+  return sectionsOf(items).flatMap((section) => items.filter((item) => sectionOf(item) === section))
 }
 
 const siteOrder: string[][] = [
@@ -234,7 +245,7 @@ export function siteStage(trade: string): number {
 }
 
 export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
-  const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
+  const trades = sectionsOf(items)
   const ordered = trades.map((trade, index) => ({ trade, index, stage: siteStage(trade) })).sort((a, b) => a.stage - b.stage || a.index - b.index)
   return ordered.flatMap(({ trade }) => items.filter((item) => tradeKey(item.trade) === trade))
 }
@@ -245,7 +256,7 @@ function siteOrderIndex(items: DraftItem[], added: DraftItem): number {
   if (lastOfTrade >= 0) {
     return lastOfTrade + 1
   }
-  const sections = [...new Set(items.map((item) => tradeKey(item.trade)))]
+  const sections = sectionsOf(items)
   const sameWork = sections.findLastIndex((section) => sameTrade(section, trade))
   const before = sameWork >= 0 ? sameWork : sections.findLastIndex((section) => siteStage(section) <= siteStage(trade))
   const next = sections[before + 1]
@@ -259,8 +270,9 @@ export function insertInSiteOrder(items: DraftItem[], added: DraftItem[]): Draft
   )
 }
 
-export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
-  return orderByTrade(items).every((item, index) => item === items[index])
+export function followsSiteOrder(items: { trade: string }[]): boolean {
+  const sections = sectionsOf(items)
+  return sectionsOf(orderByTrade(items)).every((section, index) => section === sections[index])
 }
 
 export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[] }
@@ -287,7 +299,6 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   return { revenue, cost, missingCost: missingTrades.length, missingTrades }
 }
 
-
 export function isUnpriced(item: DraftItem): boolean {
   return !item.unitPrice.trim() && !isUntouchedBlank(item)
 }
@@ -299,7 +310,7 @@ export function lacksQuantity(item: DraftItem): boolean {
 export type UnpricedEntry = { key: string; label: string }
 
 function entriesOf(drafts: DraftItem[], unfilled: (item: DraftItem) => boolean): UnpricedEntry[] {
-  return drafts.flatMap((item, index) => (unfilled(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
+  return clientOrder(drafts).flatMap((item, index) => (unfilled(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
 }
 
 export function unpricedItems(drafts: DraftItem[]): UnpricedEntry[] {

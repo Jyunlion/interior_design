@@ -315,7 +315,8 @@ describe('ChangeOrderPage new order draft', () => {
 
     await screen.findByDisplayValue('主臥加一組插座')
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/change-order-billing-preview'))).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加項目' }))
+    fireEvent.click(screen.getByRole('button', { name: '空白項目' }))
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '插座' } })
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '1500' } })
 
@@ -413,8 +414,8 @@ describe('ChangeOrderPage new order draft', () => {
     expect(document.querySelectorAll('.item-row__summary[aria-expanded="true"]')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: /給水管/ }))
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-    expect(await screen.findByText('第 3 項缺名稱')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /第 3 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByText('第 2 項缺名稱')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /第 2 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByLabelText('項目名稱')).toHaveFocus()
     expect(bodies).toEqual([])
 
@@ -888,7 +889,8 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(send).toBeDisabled()
     expect(send).toHaveAccessibleDescription('還沒有項目，加了才能送給業主')
     expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加項目' }))
+    fireEvent.click(screen.getByRole('button', { name: '空白項目' }))
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '搬運' } })
     expect(send).toBeEnabled()
     expect(screen.queryByText('還沒有項目，加了才能送給業主')).toBeNull()

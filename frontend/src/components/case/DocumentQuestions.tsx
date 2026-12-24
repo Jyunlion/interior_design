@@ -14,11 +14,14 @@ type Props = {
   replacedIds?: number[]
   versions?: { id: number; version: number }[]
   onChanged?: () => void
+  onWaiting?: (count: number) => void
 }
+
+const questionsAnchor = 'document-questions'
 
 const noneReplaced: number[] = []
 
-function DocumentQuestions({ caseId, clientName = '', kind, documentId, replacedIds = noneReplaced, versions = [], onChanged }: Props) {
+function DocumentQuestions({ caseId, clientName = '', kind, documentId, replacedIds = noneReplaced, versions = [], onChanged, onWaiting }: Props) {
   const askedOn = documentId ? [documentId, ...replacedIds].join() : ''
   const [questions, setQuestions] = useState<ClientRequest[]>([])
   const [shownIds, setShownIds] = useState<number[]>([])
@@ -32,6 +35,7 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
       const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
       const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
       setQuestions(asked)
+      onWaiting?.(waiting.length)
       setShownIds((shown) => [...new Set([...shown, ...waiting])])
     },
     (failure) => setError(errorMessage(failure)),
@@ -43,7 +47,7 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
   }
   const answered = shown.every((question) => question.status !== 'received')
   return (
-    <section className="stack" aria-label="業主簽名前的提問">
+    <section id={questionsAnchor} className="stack" aria-label="業主簽名前的提問">
       <h2>
         業主簽名前的提問{answered && <span className="muted">（已回覆）</span>}
       </h2>

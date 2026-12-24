@@ -115,7 +115,7 @@ describe('QuotePage design credit', () => {
     const notice = await screen.findByText(/業主簽了新版設計委託單，折抵改為 NT\$ 20,000/)
     expect(within(notice.parentElement as HTMLElement).getByRole('button', { name: '改成第 2 版' })).toBeEnabled()
     expect(screen.getAllByRole('button', { name: '改成第 2 版' })).toHaveLength(1)
-    expect(await screen.findAllByRole('link', { name: '傳到 LINE' })).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '改成第 2 版' }))
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/next-version']))
   })

@@ -23,8 +23,8 @@ test('typing a change order item name suggests the library item and fills its un
   await expect(name).toHaveValue(itemName)
   await expect(page.getByRole('textbox', { name: '單位', exact: true })).toHaveValue('處')
   await expect(page.getByLabel('單價（元）')).toHaveValue('1500')
-  await expect(page.getByRole('textbox', { name: '工種', exact: true })).toHaveValue('水電')
-  await expect(page.getByLabel('品牌／型號／規格')).toHaveValue('Panasonic 星光')
+  await expect(page.getByRole('group', { name: '換工種' }).getByRole('button', { name: '水電', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^更多（規格/ })).toContainText('規格：Panasonic 星光・成本 NT$ 800')
   expect(failures).toEqual([])
 })
 

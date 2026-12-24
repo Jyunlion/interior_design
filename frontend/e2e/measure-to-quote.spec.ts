@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openAddItems, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 async function addRoom(page: Page, name: string, [length, width, height]: [string, string, string]) {
@@ -46,7 +46,7 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   await expect(page.getByText('已儲存 2 個空間')).toBeVisible()
 
   await page.goto(`/quotes/${quote.id}`)
-  await page.getByRole('button', { name: '從丈量一次加入多項' }).click()
+  await (await openAddItems(page)).getByRole('button', { name: '丈量' }).click()
   const sheet = page.getByRole('dialog', { name: '從丈量加入項目' })
   await sheet.getByRole('searchbox', { name: '搜尋項目' }).fill(suffix)
   await sheet.getByRole('checkbox', { name: new RegExp(ceilingName) }).check()
@@ -56,22 +56,24 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   await sheet.getByRole('checkbox', { name: new RegExp(skirtingName) }).check()
   await sheet.getByRole('button', { name: '加入 3 項' }).click()
 
-  await expect(sheet).toHaveCount(0)
+  const adding = page.getByRole('dialog', { name: '加項目' })
+  await expect(adding.getByText('已從丈量加入 3 項。')).toBeVisible()
+  await adding.getByRole('button', { name: '完成（3）' }).click()
   await expect(page.getByText('11 坪 × NT$ 3,800')).toBeVisible()
   await expect(page.getByText('27.3 坪 × NT$ 1,200')).toBeVisible()
   const skirting = page.getByRole('button', { name: new RegExp(skirtingName) })
-  await expect(skirting).toContainText('未定價')
-  await skirting.click()
+  await expect(skirting).toHaveAttribute('aria-expanded', 'true')
   await page.getByLabel('單價（元）').fill('150')
   await page.getByRole('button', { name: '完成這一項' }).click()
 
-  await page.getByRole('button', { name: '從丈量一次加入多項' }).click()
+  await (await openAddItems(page)).getByRole('button', { name: '丈量' }).click()
   await sheet.getByRole('searchbox', { name: '搜尋項目' }).fill(suffix)
   await sheet.getByRole('button', { name: /^客廳/ }).click()
   await sheet.getByRole('checkbox', { name: new RegExp(ceilingName) }).check()
   await expect(sheet.getByText('報價已有：11 坪')).toBeVisible()
   await sheet.getByRole('button', { name: '不加' }).click()
   await sheet.getByRole('button', { name: '關閉', exact: true }).click()
+  await adding.getByRole('button', { name: '關閉', exact: true }).click()
   await expect(page.getByText('11 坪 × NT$ 3,800')).toBeVisible()
 
   await page.getByRole('button', { name: '儲存', exact: true }).click()
@@ -82,7 +84,7 @@ test('a finished site measurement becomes quote items for every room', async ({ 
   const sentResponse = page.waitForResponse((response) => response.url().endsWith(`/quotes/${quote.id}/send`))
   await milestoneSkip.click()
   const { shareToken } = (await (await sentResponse).json()) as { shareToken: string }
-  await expect(page.getByRole('button', { name: '從丈量一次加入多項' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '＋ 加項目' })).toHaveCount(0)
 
   const { client, clientPage } = await openClient(browser)
   await clientPage.goto(`/s/${shareToken}`)
@@ -114,12 +116,13 @@ test('measurements typed but not saved survive leaving the page, and 地壁 item
   await expect(page.getByText('已儲存 2 個空間')).toBeVisible()
 
   await page.goto(`/quotes/${quote.id}`)
-  await page.getByRole('button', { name: '從丈量一次加入多項' }).click()
+  await (await openAddItems(page)).getByRole('button', { name: '丈量' }).click()
   const sheet = page.getByRole('dialog', { name: '從丈量加入項目' })
   await sheet.getByRole('searchbox', { name: '搜尋項目' }).fill(suffix)
   await sheet.getByRole('checkbox', { name: new RegExp(tileName) }).check()
   await expect(sheet.getByRole('button', { name: '地坪＋牆面' })).toHaveAttribute('aria-pressed', 'true')
   await expect(sheet.getByText('浴室：7.4 坪')).toBeVisible()
   await sheet.getByRole('button', { name: '加入 1 項' }).click()
+  await page.getByRole('button', { name: '完成（1）' }).click()
   await expect(page.getByText('7.4 坪 × NT$ 5,000')).toBeVisible()
 })

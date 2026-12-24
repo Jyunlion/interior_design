@@ -83,7 +83,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
       await page.getByRole('button', { name: '照樣傳' }).click()
     }
     await expect(card).toContainText('業主還沒開啟連結')
-    const message = await linkText(card.getByRole('link', { name: '傳到 LINE' }))
+    const message = await linkText(page.getByRole('link', { name: '傳到 LINE' }))
     expect(message).toContain('第 2 版報價（取代第 1 版，請以這份為準）共 NT$ 170,000')
     expect(message).toContain('這版比上一版少 NT$ 60,000')
     expect(message).toContain('也改了付款分期')
