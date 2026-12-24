@@ -89,7 +89,7 @@ function FeedbackForm({ token, initial, submitLabel, onUpdated, onCancel }: Upda
       </label>
       <label className="checkbox">
         <input type="checkbox" checked={input.consentPhotos} onChange={(event) => setInput({ ...input, consentPhotos: event.target.checked })} />
-        <span>同意設計師使用前後對照照片（不含地址與姓名）作為作品</span>
+        <span>同意設計師公開完工照片與前後對照照片（不含地址與姓名）作為作品</span>
       </label>
       <label className="checkbox">
         <input type="checkbox" checked={input.consentQuote} onChange={(event) => setInput({ ...input, consentQuote: event.target.checked })} />
@@ -123,7 +123,7 @@ function SubmittedFeedback({ feedback, onEdit }: { feedback: ShareFeedback; onEd
       {feedback.comment && <p className="pre-wrap">{feedback.comment}</p>}
       {feedback.displayName && <p className="muted">稱呼：{feedback.displayName}</p>}
       <p className="muted">
-        前後對照照片：{consentText(feedback.consentPhotos)}・引用回饋文字：{consentText(feedback.consentQuote)}
+        公開作品照片：{consentText(feedback.consentPhotos)}・引用回饋文字：{consentText(feedback.consentQuote)}
       </p>
       {feedback.editable ? (
         <>

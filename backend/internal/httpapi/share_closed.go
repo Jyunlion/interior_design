@@ -15,6 +15,7 @@ var closedDocumentNames = map[store.ShareKind]string{
 	store.ShareQuote:       "報價",
 	store.ShareChangeOrder: "變更單",
 	store.ShareMeeting:     "會議紀錄",
+	store.SharePortfolio:   "作品集",
 
 	store.ShareConstructionContract: "工程合約書",
 }

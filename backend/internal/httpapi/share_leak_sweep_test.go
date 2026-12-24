@@ -191,6 +191,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareCrewPrice:       {visible: []leakCanary{canaryPriceNote, canaryCrewAQuoted, canarySelection}, shownKeys: []string{"crewPrice", "material"}, deniedKeys: []string{"quotes", "result", "crewContactId", "materials", "selectionId", "replacedIds", "priceDelta", "clientComment", "confirmedBy"}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.ShareClientIntake:    {allowedKeys: []string{"budget", "budgetText"}},
+	store.SharePortfolio:       {allowedKeys: []string{"styles"}, tokenKinds: []store.ShareKind{store.ShareClientIntake}, shownKeys: []string{"works", "items", "intakeToken", "district"}, deniedKeys: []string{"caseId", "caseName", "consent", "casePhotoId", "inspirationId"}},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
@@ -231,6 +232,7 @@ type leakSweepSeed struct {
 	reworkPhoto         int64
 	proposalPhoto       int64
 	inspirationPhoto    int64
+	portfolioPhoto      int64
 	selectionPhoto      int64
 	otherSelectionPhoto int64
 	draftSelectionPhoto int64
@@ -666,7 +668,19 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.tokens[otherFirstLink] = store.ShareCrew
 	seed.tokens[tc.assignmentLink(otherLater)] = store.ShareCrew
 	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: value(canaryOtherNotice), StartsOn: "2026-12-05", EndsOn: "2026-12-08", Message: value(canaryOtherNotice), CaseIDs: []int64{other}}, http.StatusCreated, nil)
+	tc.seedPortfolio(caseID, value, seed)
 	return seed
+}
+
+func (tc *testClient) seedPortfolio(caseID int64, value func(leakCanary) string, seed *leakSweepSeed) {
+	tc.t.Helper()
+	work := tc.newWork(caseID, workInput("北歐小宅", tc.logDecodablePhoto(caseID, "2026-12-02")))
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/portfolio/works/%d/consent", work.ID), nil, http.StatusOK, nil)
+	work = tc.publishWork(work.ID, store.PortfolioAgreementInput{AgreedBy: value(canaryClientName), AgreedOn: "2026-12-01", AgreedHow: "line"}, http.StatusOK)
+	seed.portfolioPhoto = work.CoverPhotoID
+	var sent store.PortfolioLink
+	tc.do(http.MethodPost, "/api/portfolio/sends", store.PortfolioSendInput{Label: value(canaryIntakeNote)}, http.StatusOK, &sent)
+	seed.link(store.SharePortfolio, sent.Token)
 }
 
 func (tc *testClient) seedCrewPrices(caseID, contactA, contactB int64, seed *leakSweepSeed) {
@@ -789,6 +803,12 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.proposalPhoto), proposalPhotoStatus)
 	fetch(fmt.Sprintf("/api/inspiration-photos/%d", seed.inspirationPhoto), http.StatusUnauthorized)
+	portfolioPhotoStatus := http.StatusNotFound
+	if kind == store.SharePortfolio {
+		portfolioPhotoStatus = http.StatusOK
+	}
+	fetch(fmt.Sprintf("%s/portfolio-photos/%d", base, seed.portfolioPhoto), portfolioPhotoStatus)
+	fetch(fmt.Sprintf("/api/portfolio/photos/%d", seed.portfolioPhoto), http.StatusUnauthorized)
 	todoPhotoStatus := http.StatusNotFound
 	if kind == store.SharePeer || kind == store.ShareProgress {
 		todoPhotoStatus = http.StatusOK

@@ -104,19 +104,24 @@ func makeThumbnail(source io.Reader, photoSize PhotoSize) ([]byte, error) {
 	if max(bounds.Dx(), bounds.Dy()) <= photoSize.maxEdge {
 		return nil, fmt.Errorf("%w: photo is already small", ErrNoThumbnail)
 	}
+	return encodeFitted(img, data, photoSize)
+}
+
+func encodeFitted(img image.Image, data []byte, photoSize PhotoSize) ([]byte, error) {
+	bounds := img.Bounds()
 	width, height := photoSize.fit(bounds.Dx(), bounds.Dy())
-	thumb := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.Draw(thumb, thumb.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.CatmullRom.Scale(thumb, thumb.Bounds(), img, bounds, draw.Over, nil)
+	fitted := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(fitted, fitted.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.CatmullRom.Scale(fitted, fitted.Bounds(), img, bounds, draw.Over, nil)
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, applyOrientation(thumb, jpegOrientation(data)), &jpeg.Options{Quality: photoSize.quality}); err != nil {
+	if err := jpeg.Encode(&out, applyOrientation(fitted, jpegOrientation(data)), &jpeg.Options{Quality: photoSize.quality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)
 	}
 	return out.Bytes(), nil
 }
 
 func (size PhotoSize) fit(width, height int) (int, int) {
-	longest := max(width, height)
+	longest := max(width, height, size.maxEdge)
 	return max(1, width*size.maxEdge/longest), max(1, height*size.maxEdge/longest)
 }
 

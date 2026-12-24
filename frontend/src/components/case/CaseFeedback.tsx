@@ -15,7 +15,7 @@ type Props = { caseData: Case }
 export function ConsentBadges({ feedback }: { feedback: Pick<ClientFeedback, 'consentPhotos' | 'consentQuote'> }) {
   return (
     <span className="feedback-badges">
-      <span className={`badge ${feedback.consentPhotos ? 'badge--confirmed' : ''}`}>前後對照照片：{feedback.consentPhotos ? '同意' : '未同意'}</span>
+      <span className={`badge ${feedback.consentPhotos ? 'badge--confirmed' : ''}`}>公開作品照片：{feedback.consentPhotos ? '同意' : '未同意'}</span>
       <span className={`badge ${feedback.consentQuote ? 'badge--confirmed' : ''}`}>引用回饋文字：{feedback.consentQuote ? '同意' : '未同意'}</span>
     </span>
   )

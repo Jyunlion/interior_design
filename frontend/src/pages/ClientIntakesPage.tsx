@@ -71,6 +71,12 @@ function ClientIntakesPage() {
     }
   }, [loads])
 
+  const sendPortfolio = (
+    <Link className="button button--secondary" to="/catalog/portfolio?send=new" state={{ fromHere: true }}>
+      傳作品集
+    </Link>
+  )
+
   const empty = board !== null && board.leads.length === 0
   const refresh = () => setLoads((count) => count + 1)
 
@@ -85,10 +91,14 @@ function ClientIntakesPage() {
       {creating || empty ? (
         <CreateIntake onCreated={showCreated} onClose={creating ? () => setCreating(false) : undefined} />
       ) : (
-        <button type="button" className="button button--secondary button--block" onClick={() => setCreating(true)}>
-          傳需求調查給新客
-        </button>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setCreating(true)}>
+            傳需求調查給新客
+          </button>
+          {sendPortfolio}
+        </div>
       )}
+      {empty && !creating && sendPortfolio}
       <ErrorText message={error} />
       {!board && !error && <p className="muted">載入中…</p>}
       {empty && <p className="empty">目前沒有洽談中的客人。</p>}

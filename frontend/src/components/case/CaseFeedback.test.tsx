@@ -112,7 +112,7 @@ describe('CaseFeedback', () => {
     const card = await screen.findByRole('region', { name: '業主回饋' })
     expect(within(card).getByText('工班很準時')).toBeInTheDocument()
     expect(within(card).getByText('稱呼：未填稱呼')).toBeInTheDocument()
-    expect(within(card).getByText('前後對照照片：同意')).toHaveClass('badge--confirmed')
+    expect(within(card).getByText('公開作品照片：同意')).toHaveClass('badge--confirmed')
     expect(within(card).getByText('引用回饋文字：未同意')).not.toHaveClass('badge--confirmed')
     expect(within(card).getByText(/12\/11 送出，(2026\/)?12\/12 修改；業主可修改到 12\/18（五）/)).toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: 'LINE 請業主留回饋' })).not.toBeInTheDocument()

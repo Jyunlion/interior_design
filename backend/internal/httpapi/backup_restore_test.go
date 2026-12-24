@@ -357,6 +357,11 @@ func seedEveryBackupTable(tc *testClient) {
 		tc.t.Fatal("seed needs a quote with an area check")
 	}
 
+	portfolioCase := tc.newCase("作品來源")
+	work := tc.newWork(portfolioCase, workInput("北歐小宅", tc.logDecodablePhoto(portfolioCase, "2026-11-20")))
+	tc.publishWork(work.ID, store.PortfolioAgreementInput{AgreedBy: "業主", AgreedOn: "2026-11-21", AgreedHow: "line"}, http.StatusOK)
+	tc.do(http.MethodPost, "/api/portfolio/sends", store.PortfolioSendInput{Label: "看作品的新客"}, http.StatusOK, nil)
+
 	overpaid := tc.overpaidCase()
 	firstRefund := tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 3000, Method: store.PaymentMethodTransfer, Note: "退溢收", AccountLast5: "12345"}, http.StatusCreated)
 	tc.do(http.MethodPatch, fmt.Sprintf("/api/refunds/%d", firstRefund.ID), store.ClientRefundInvoiceInput{CreditNoteNo: "CN-0001", OriginalInvoiceNo: "ab12345678"}, http.StatusOK, nil)
@@ -529,6 +534,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["inspirations"], "note", "電視牆收邊") || !anyRowHas(t, tables["photos"], "inspiration_id") || !anyRowContains(t, tables["first_meeting_photos"], "reaction", "like") {
 		t.Fatal("seed data must include a library photo that is linked to a case photo")
+	}
+	if !anyRowHas(t, tables["portfolio_works"], "published_at") || !anyRowContains(t, tables["portfolio_works"], "agreed_how", "line") ||
+		!anyRowIsTrue(t, tables["portfolio_photos"], "is_cover") || !anyRowHas(t, tables["portfolio_links"], "intake_id") {
+		t.Fatal("seed data must include a published portfolio work sent to a prospect")
 	}
 	if !anyRowHas(t, tables["material_selections"], "proposal_item_id") {
 		t.Fatal("seed data must include a selection made from a design proposal")

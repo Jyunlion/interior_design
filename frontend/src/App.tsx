@@ -58,9 +58,10 @@ const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage.tsx'))
 const MaterialPage = lazyPage(() => import('./pages/MaterialPage.tsx'))
 const InspirationsPage = lazyPage(() => import('./pages/InspirationsPage.tsx'))
 const InspirationAddPage = lazyPage(() => import('./pages/InspirationAddPage.tsx'))
+const PortfolioPages = lazyPage(() => import('./pages/PortfolioPages.tsx'))
 const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, CabinetsPage, SurfacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage, InspirationsPage, InspirationAddPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, CabinetsPage, SurfacesPage, FinalDesignPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages]
 
 function preloadDesignerPages() {
   for (const page of [CaseDetailPage, CaseListPage, QuickCaptureSheet, ...lazyCaseTabs, ...designerPages]) {
@@ -115,6 +116,7 @@ function App() {
             <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
             <Route path="/catalog/inspiration" element={<InspirationsPage />} />
             <Route path="/catalog/inspiration/new" element={<InspirationAddPage />} />
+            <Route path="/catalog/portfolio/*" element={<PortfolioPages />} />
             <Route path="/money" element={<ReceivablesPage />} />
             <Route path="/money/report" element={<MonthlyReportPage />} />
             <Route path="/money/tax" element={<TaxPeriodPage />} />

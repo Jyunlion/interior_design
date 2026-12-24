@@ -209,6 +209,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerMaterialOrders(mux)
 	a.registerMaterials(mux)
 	a.registerInspirations(mux)
+	a.registerPortfolio(mux)
 	a.registerClientFeedback(mux)
 	a.registerHandover(mux)
 	a.registerInvoiceInfo(mux)

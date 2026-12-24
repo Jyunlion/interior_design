@@ -1,7 +1,7 @@
-import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../../api/types.ts'
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, PortfolioShare, ShareView } from '../../api/types.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 
-export type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare
+export type AnyShare = ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | PortfolioShare
 
 export const QuoteView = lazyPage(() => import('./QuoteView.tsx'))
 export const ChangeOrderView = lazyPage(() => import('./ChangeOrderView.tsx'))
@@ -28,6 +28,7 @@ export const SettlementView = lazyPage(() => import('./SettlementView.tsx'))
 export const CrewScheduleView = lazyPage(() => import('./CrewScheduleView.tsx'))
 export const CrewStatementPage = lazyPage(() => import('./CrewStatementPage.tsx'))
 export const ClientIntakeView = lazyPage(() => import('./ClientIntakeView.tsx'))
+export const PortfolioView = lazyPage(() => import('./PortfolioView.tsx'))
 
 const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   quote: QuoteView,
@@ -55,6 +56,7 @@ const viewOfKind: Record<AnyShare['kind'], { preload: () => Promise<void> }> = {
   crew_schedule: CrewScheduleView,
   crew_statement: CrewStatementPage,
   client_intake: ClientIntakeView,
+  portfolio: PortfolioView,
 }
 
 export async function withViewLoaded<T extends AnyShare>(share: T): Promise<T> {

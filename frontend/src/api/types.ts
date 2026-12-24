@@ -4349,3 +4349,69 @@ export type ClientPhotoChoices = {
   photos: ClientPhoto[]
   drawings: { documentId: number; title: string; preview: string }[]
 }
+
+export type PortfolioPhotoRef = { id: number; casePhotoId: number; inspirationId: number }
+
+export type PortfolioItemInput = { photo: PortfolioPhotoRef; before: PortfolioPhotoRef | null; space: string; cover: boolean }
+
+export type PortfolioWorkInput = { title: string; styles: string[]; areaPing: number; district: string; story: string; items: PortfolioItemInput[] }
+
+export type PortfolioWorkCreateInput = PortfolioWorkInput & { caseId: number }
+
+export type PortfolioAgreedHow = 'line' | 'in_person' | 'phone' | 'written'
+
+export type PortfolioAgreementInput = { agreedBy: string; agreedOn: string; agreedHow: PortfolioAgreedHow | '' }
+
+export type PortfolioOrderInput = { workIds: number[] }
+
+export type PortfolioSendInput = { intakeId: number; label: string; workIds: number[] }
+
+export type PortfolioConsent = { state: 'agreed' | 'unknown' | 'declined' | 'withdrawn'; by?: string; on?: string; how?: PortfolioAgreedHow | 'feedback' | '' }
+
+export type PortfolioItem = { photoId: number; beforePhotoId?: number; space: string; casePhotoId?: number; beforeCasePhotoId?: number; inspirationId?: number }
+
+export type PortfolioWork = {
+  id: number
+  title: string
+  styles: string[]
+  areaPing: number
+  district: string
+  story: string
+  caseId?: number
+  caseName?: string
+  coverPhotoId: number
+  items: PortfolioItem[]
+  consent: PortfolioConsent
+  published: boolean
+  visible: boolean
+  updatedAt: string
+}
+
+export type PortfolioLink = { id: number; token: string; intakeId?: number; name?: string; workIds: number[]; updatedAt: string; lastOpenedAt: string | null; openCount: number }
+
+export type Portfolio = { works: PortfolioWork[]; limit: number; photoLimit: number; link: PortfolioLink | null; sends: PortfolioLink[] }
+
+export type PortfolioSource = {
+  caseId: number
+  caseName: string
+  consent: PortfolioConsent
+  areaPing: number
+  district: string
+  photos: PairablePhoto[]
+  suggested: { casePhotoId: number; beforeCasePhotoId?: number; space: string }[]
+  works: { id: number; title: string; visible: boolean }[]
+  worth: boolean
+}
+
+export type SharedPortfolioWork = {
+  id: number
+  title: string
+  styles: string[]
+  areaPing?: number
+  district?: string
+  story?: string
+  coverPhotoId: number
+  items: { photoId: number; beforePhotoId?: number; space?: string }[]
+}
+
+export type PortfolioShare = { kind: 'portfolio'; studio?: Studio; logo?: StudioLogo; works: SharedPortfolioWork[]; intakeToken?: string }

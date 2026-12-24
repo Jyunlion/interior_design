@@ -41,7 +41,7 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await expect(card.getByText(/4 星・/)).toBeVisible()
     await card.getByLabel('想對我們說的話（選填）').fill(comment)
     await card.getByLabel('引用時怎麼稱呼您（選填）').fill('簡小姐')
-    await card.getByRole('checkbox', { name: /同意設計師使用前後對照照片/ }).check()
+    await card.getByRole('checkbox', { name: /同意設計師公開完工照片/ }).check()
     await expect(card.getByRole('checkbox', { name: /同意引用我的回饋文字/ })).not.toBeChecked()
     await submit.click()
     await expect(card.getByText('謝謝您的回饋！')).toBeVisible()
@@ -56,7 +56,7 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await expect(card.getByLabel('4 星')).toBeVisible()
     await expect(card.getByText(comment)).toBeVisible()
     await expect(card.getByText('稱呼：簡小姐')).toBeVisible()
-    await expect(card.getByText('前後對照照片：同意')).toBeVisible()
+    await expect(card.getByText('公開作品照片：同意')).toBeVisible()
     await expect(card.getByText('引用回饋文字：未同意')).toBeVisible()
   })
 
@@ -65,7 +65,7 @@ test('client leaves completion feedback after acceptance and the designer sees t
     const row = page.getByRole('listitem').filter({ hasText: caseName })
     await expect(row.getByLabel('4 星')).toBeVisible()
     await expect(row.getByText(comment)).toBeVisible()
-    await expect(row.getByText('前後對照照片：同意')).toBeVisible()
+    await expect(row.getByText('公開作品照片：同意')).toBeVisible()
     await expect(row.getByText('引用回饋文字：未同意')).toBeVisible()
   })
 

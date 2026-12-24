@@ -165,7 +165,9 @@ func (s *Store) ClosedShareLink(ctx context.Context, token string) (ClosedShareL
 		 FROM share_links l WHERE l.token = ? AND l.revoked_at IS NOT NULL
 		 UNION ALL
 		 SELECT ?, false, false, false, false FROM client_intakes WHERE token = ? AND disabled_at IS NOT NULL
-		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token).
+		 UNION ALL
+		 SELECT ?, false, false, false, false FROM portfolio_links WHERE token = ? AND disabled_at IS NOT NULL
+		 LIMIT 1`, revokedWithdrawn, string(ShareQuote), string(SharePayment), token, string(ShareClientIntake), token, string(SharePortfolio), token).
 		Scan(&link.Kind, &link.Withdrawn, &link.Resent, &link.Changed, &link.Requested)
 	return link, notFoundIfNoRows(err)
 }
