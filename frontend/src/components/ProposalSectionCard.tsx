@@ -84,6 +84,7 @@ function ProposalSectionCard({ caseId, section, kept, first, onChange, onMoveUp,
                 onClick={() => setOpenPhoto(openPhoto === item.photoId ? null : item.photoId)}
               >
                 <img src={thumbUrl(photoUrl(item.photoId))} alt="" loading="lazy" />
+                {item.reaction && <span className={`proposal-thumb__mark proposal-thumb__mark--${item.reaction}`}>{item.reaction === 'like' ? '當面喜歡' : '當面不要'}</span>}
                 <span className="proposal-thumb__label">{item.title || '加說明'}</span>
               </button>
             </li>

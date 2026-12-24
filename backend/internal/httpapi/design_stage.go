@@ -177,7 +177,7 @@ func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sour
 		if asked := lastProposalWith(sources.Proposals, store.ProposalAsked); asked != nil {
 			return stageStep{State: stepAsked, TargetID: asked.LatestID}
 		}
-		waiting := lastProposalWith(sources.Proposals, store.ProposalSent) != nil
+		waiting := slices.ContainsFunc(sources.Proposals, store.ProposalBrief.AwaitsClient)
 		return documentStep(!waiting && len(sources.Proposals) > 0, waiting, facts.DraftProposalID != 0, facts.DraftProposalID)
 	case store.StageChoices:
 		return stageStep{State: choicesStepState(sources)}

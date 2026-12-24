@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, photoUrl, thumbUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { formatShortDateTime } from '../lib/format.ts'
-import { chosenOptionName, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
+import { chosenOptionName, decidedInPerson, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
 import '../styles/proposal-previous-reply.css'
 import ErrorText from './ErrorText.tsx'
 
@@ -30,6 +30,20 @@ function ReplyPhotos({ label, photos }: { label: string; photos: RepliedPhoto[] 
   )
 }
 
+function ReplyAnswer({ reply }: { reply: Proposal }) {
+  if (reply.askedAt) {
+    return <strong>都不要，想再調整</strong>
+  }
+  if (!reply.confirmedAt && !reply.inPersonAt) {
+    return <strong>當面標了照片，還沒選方案</strong>
+  }
+  return (
+    <>
+      {decidedInPerson(reply) && '當面'}選了「<strong>{chosenOptionName(reply)}</strong>」
+    </>
+  )
+}
+
 function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
   const [reply, setReply] = useState<Proposal | null>(null)
   const [failed, setFailed] = useState(false)
@@ -52,7 +66,7 @@ function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
     <details className="card previous-reply" open>
       <summary>業主對第 {reply.version} 版的回覆</summary>
       <p>
-        {reply.askedAt ? <strong>都不要，想再調整</strong> : <>選了「<strong>{chosenOptionName(reply)}</strong>」</>} <span className="muted">{formatShortDateTime(repliedAt(reply) ?? reply.updatedAt)}</span>
+        <ReplyAnswer reply={reply} /> <span className="muted">{formatShortDateTime(repliedAt(reply) ?? reply.inPersonAt ?? reply.updatedAt)}</span>
       </p>
       {reply.comment && <p className="pre-wrap">留言：{reply.comment}</p>}
       <ReplyPhotos label="不要" photos={repliedPhotos(reply.options, 'dislike')} />

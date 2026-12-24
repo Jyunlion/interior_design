@@ -86,9 +86,9 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await openHomeFold(page, '業主與師傅最近的回覆')
     await expect(page.getByRole('link').filter({ hasText: caseName }).filter({ hasText: '設計提案' }).first()).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=proposals`)
-    await page.getByRole('link', { name: /設計提案（第 1 版）/ }).click()
+    await page.getByRole('link', { name: /^設計提案（第 1 版）/ }).click()
     await expect(page.getByText('業主留言：窗簾想要亞麻')).toBeVisible()
-    await expect(page.getByText(/喜歡 1 張、不要 1 張/)).toBeVisible()
+    await expect(page.getByText(/照片喜歡 1 張、不要 1 張/)).toBeVisible()
     await expect(page.getByLabel('提案名稱')).toHaveCount(0)
   })
 
@@ -219,5 +219,64 @@ test('designer sends a design proposal, the client picks an option, and that ver
 
   await client.close()
   expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
+
+test('designer presents a draft face to face, records marks and a choice, and the client link still asks', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 簡報 ${suffix}`, clientName: '何小姐', clientPhone: '', address: '', startOn: '' })
+  const sections = (hex: string) => [{ name: '客廳', description: '採光留給沙發區', colors: [{ name: '主色', hex }], items: [] }]
+  const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/proposals`, {
+    title: '客廳風格', designerNote: '毛利抓三成', options: [{ name: '木質', description: '', sections: sections('#c8a27a') }, { name: '純白', description: '', sections: sections('#f3eee4') }],
+  })
+  await page.goto(`/proposals/${id}`)
+  await page.locator('input[type="file"]').first().setInputFiles(await drawnPhotos(page, 2))
+  await expect(page.getByRole('button', { name: /^客廳照片 2/ })).toBeVisible()
+  await page.getByRole('button', { name: '簡報給業主看' }).click()
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const place = page.getByRole('status')
+  await page.getByRole('button', { name: '開始看' }).click()
+  await expect(place).toHaveText('2／6')
+  await expect(page.getByText('毛利抓三成')).toHaveCount(0)
+  await page.getByRole('group', { name: '木質客廳照片 1' }).getByRole('button', { name: '喜歡' }).click()
+
+  await page.mouse.move(300, 300)
+  await page.mouse.down()
+  await page.mouse.move(90, 304, { steps: 6 })
+  await page.mouse.up()
+  await expect(place).toHaveText('3／6')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('list', { name: '客廳比較' })).toBeVisible()
+
+  for (const size of [{ width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    const [first, second] = await page.getByRole('list', { name: '客廳比較' }).locator('> li').evaluateAll((sides) => sides.map((side) => side.getBoundingClientRect().toJSON() as DOMRect))
+    expect(first.width).toBeGreaterThan(100)
+    expect(second.right).toBeLessThanOrEqual(size.width)
+    expect(second.bottom).toBeLessThanOrEqual(size.height)
+  }
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: '選這個：純白' }).click()
+  await page.getByRole('button', { name: '確定選定' }).click()
+  await expect(page.getByText('當面選定', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '結束簡報' }).last().click()
+
+  await expect(page.getByRole('region', { name: '當面選定' })).toContainText('當面選了「純白」，照片喜歡 1 張')
+  await page.goto(`/cases/${caseId}?tab=proposals`)
+  await expect(page.getByText('當面選定', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '簡報給業主看：客廳風格（第 1 版）' })).toBeVisible()
+
+  const { shareToken } = (await (await page.request.get(`/api/proposals/${id}`)).json()) as { shareToken: string }
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await clientPage.goto(`/s/${shareToken}`)
+  await expect(clientPage.getByRole('button', { name: '送出我的選擇' })).toBeVisible()
+  await expect(clientPage.getByText('當面')).toHaveCount(0)
+  await expect(clientPage.getByRole('radio', { name: '純白' })).not.toBeChecked()
+  await client.close()
+  expect(failures).toEqual([])
   expect(clientFailures).toEqual([])
 })

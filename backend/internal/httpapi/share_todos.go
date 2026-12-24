@@ -119,7 +119,7 @@ func (a *api) todayInTaipei() string {
 func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	todos := []clientTodo{}
 	for _, proposal := range proposals {
-		if proposal.Status == store.ProposalSent {
+		if proposal.AwaitsClient() {
 			todos = append(todos, clientTodo{Kind: todoProposal, Title: proposalLabel(proposal), Token: proposal.ShareToken,
 				targetID: proposal.ID, since: proposal.SentAt, remindedAt: proposal.LastRemindedAt, remindCount: proposal.RemindCount})
 		}

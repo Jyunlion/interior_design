@@ -9,7 +9,7 @@
 
 設計師把參考照片、材質說明與配色整理成一頁，用 LINE 傳給業主挑方向，風格定了再報價。
 
-不做：AI 生圖、3D。修改次數與委託單對照見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)，轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)，從靈感圖庫挑照片見 [inspiration-library](2026-12-24-inspiration-library.md)。
+不做：AI 生圖、3D。修改次數與委託單對照見 [design-fee-clarity](2026-12-22-design-fee-clarity.md)，轉成選材與材料庫帶入見 [proposal-to-selections](2026-12-22-proposal-to-selections.md)，從靈感圖庫挑照片見 [inspiration-library](2026-12-24-inspiration-library.md)，當面簡報與當面選定見 [proposal-present-mode](2026-12-24-proposal-present-mode.md)。
 
 ## 畫面
 
@@ -22,7 +22,7 @@
 3. 送出後鎖定，重複送出會被拒絕。
 4. 內部備註不出現在任何分享連結；業主只能讀這份提案裡的照片。
 5. 未回覆的已送出提案可刪除（連結失效）；已回覆的不可刪除。
-6. 未回覆且沒有較新送出版本的提案，列入「等業主處理」與「LINE 提醒業主」。
+6. 未回覆、沒有當面選定且沒有較新送出版本的提案，列入「等業主處理」與「LINE 提醒業主」。
 
 ## 重大決策（已照建議處理）
 

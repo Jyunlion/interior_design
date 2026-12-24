@@ -238,4 +238,48 @@ describe('ProposalPage', () => {
     expect(needs).not.toHaveAttribute('open')
     expect(needs).toHaveTextContent('不喜歡的風格：工業風')
   })
+
+  it('says a scheme was picked face to face and lets the designer take that back', async () => {
+    const chosen: Proposal = { ...draft, status: 'sent', shareToken: 'tok', inPersonAt: '2026-12-21T01:00:00Z', options: [{ ...draft.options[0], chosenInPerson: true }] }
+    serve(chosen)
+    renderPage()
+    const notice = within(await screen.findByRole('region', { name: '當面選定' }))
+    expect(notice.getByText(/業主還沒從連結確認/)).toBeInTheDocument()
+    expect(screen.queryByText(/回覆$/)).toBeNull()
+    expect(screen.getAllByRole('region', { name: '轉成選材' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '刪除這一版' })).toBeNull()
+    serve({ ...chosen, inPersonAt: undefined, options: draft.options })
+    fireEvent.click(notice.getByRole('button', { name: '改回還沒選' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(calls.find((call) => call.url.endsWith('/in-person-choice'))?.body).toEqual({ optionId: 0 })
+    expect(screen.queryByRole('region', { name: '轉成選材' })).toBeNull()
+  })
+
+  it('compares the schemes space by space and opens one of them', async () => {
+    const [option] = draft.options
+    const photos = [1, 2, 3].map((id): ProposalItem => ({ id, photoId: id, title: '參考圖', spec: '', reaction: id === 1 ? 'like' : '', reactionInPerson: id === 1 }))
+    const other = { ...option, id: 7, name: '方案 B', sections: [{ ...option.sections[0], id: 8, items: photos }] }
+    serve({ ...draft, status: 'sent', shareToken: 'tok', options: [option, other] })
+    renderPage()
+    const living = within(await screen.findByRole('region', { name: '客廳比較' }))
+    expect(living.getAllByRole('button')).toHaveLength(2)
+    expect(screen.getByText('簡報時當面標了喜歡 1 張')).toBeInTheDocument()
+    fireEvent.click(living.getByRole('button', { name: /方案 B.*喜歡 1 張/ }))
+    expect(screen.getByRole('region', { name: '方案 B' })).toHaveTextContent('參考圖 3 張')
+    expect(screen.queryByText('參考圖')).toBeNull()
+    expect(screen.getByText('喜歡（當面）')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '簡報給業主看' })).toHaveAttribute('href', '/proposals/5/present')
+  })
+
+  it('keeps marks made face to face while the draft is edited', async () => {
+    const section = draft.options[0].sections[0]
+    serve({ ...draft, options: [{ ...draft.options[0], sections: [{ ...section, items: [{ ...section.items[0], reaction: 'like', reactionInPerson: true }] }] }] })
+    renderPage()
+    expect(await screen.findByText('當面喜歡')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('提案名稱'), { target: { value: '改名' } })
+    fireEvent.click(screen.getByRole('button', { name: '複製成新方案' }))
+    fireEvent.click(screen.getByRole('button', { name: '簡報給業主看' }))
+    await waitFor(() => expect(updates()).toHaveLength(1))
+    expect(updates()[0].body?.options.map(({ sections }) => sections[0].items[0])).toEqual([{ photoId: 30, title: '', spec: '', reaction: 'like' }, { photoId: 30, title: '', spec: '' }])
+  })
 })

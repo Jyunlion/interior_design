@@ -1,37 +1,55 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../api/client.ts'
+import { api, errorMessage } from '../api/client.ts'
+import { inPersonApi } from '../api/inPerson.ts'
 import type { Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseNeeds from '../components/CaseNeeds.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import KeepPhoto, { KeepPhotoNotice } from '../components/KeepPhoto.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import ProposalBoard from '../components/ProposalBoard.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
+import ProposalOverview from '../components/ProposalOverview.tsx'
 import ProposalRevisionNotice from '../components/ProposalRevisionNotice.tsx'
 import ProposalPreviousReply from '../components/ProposalPreviousReply.tsx'
 import ProposalSelections from '../components/ProposalSelections.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime } from '../lib/format.ts'
+import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { chosenOptionName, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
-import { roomOfSpace } from '../lib/roomOfSpace.ts'
+import { chosenOptionName, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
+import { presentPath } from '../lib/proposalSlides.ts'
 import { messageWithLink } from '../lib/share.ts'
-import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 
-function SentProposalBoard({ proposal: { caseId, options } }: { proposal: Proposal }) {
-  const kept = useKeptPhotos(caseId)
+function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: (proposal: Proposal) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const marked = reactionSummary(proposal.options)
+
+  async function undo() {
+    setBusy(true)
+    try {
+      onUndone(await inPersonApi.choose(proposal.id, { optionId: 0 }))
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
   return (
-    <>
-      <ProposalBoard options={options} photoSrc={photoUrl} photoAction={(photoId, label, space) => <KeepPhoto kept={kept} photoId={photoId} label={label} room={roomOfSpace(space)} />} />
-      <KeepPhotoNotice kept={kept} photoIds={options.flatMap(({ sections }) => sections).flatMap(({ items }) => items.map(({ photoId }) => photoId))} />
-    </>
+    <section className="notice notice--done stack" aria-label="當面選定">
+      <p>
+        當面選了「<strong>{chosenOptionName(proposal)}</strong>」{marked && `，照片${marked}`}
+      </p>
+      <p className="muted">{formatNearDateTime(proposal.inPersonAt ?? null)} 你在簡報時記的，業主還沒從連結確認</p>
+      <button type="button" className="button button--quiet button--small in-person-undo" disabled={busy} onClick={() => void undo()}>
+        改回還沒選
+      </button>
+      <ErrorText message={error} />
+    </section>
   )
 }
 
@@ -107,6 +125,7 @@ function ProposalPage() {
   const newerId = proposal.latestId && proposal.latestId !== proposal.id ? proposal.latestId : 0
   const asked = proposal.status === 'asked'
   const awaiting = proposal.status === 'sent' && !proposal.superseded && Boolean(proposal.shareToken)
+  const inPerson = awaiting && decidedInPerson(proposal)
   const message = proposalMessage(caseData ?? { name: '', clientName: '' }, proposal)
   const marked = reactionSummary(proposal.options)
 
@@ -130,9 +149,11 @@ function ProposalPage() {
   return (
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
       <PageHeader title={title} backTo={backTo} />
-      {awaiting ? (
+      {inPerson && <InPersonNotice proposal={proposal} onUndone={setLoaded} />}
+      {awaiting && !inPerson && (
         <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('proposal', proposal.id))} />
-      ) : (
+      )}
+      {!awaiting && (
         <p className="row">
           <StatusBadge status={proposal.status} label={proposal.status === 'sent' ? '已換新版' : undefined} />
           <span className="muted">{repliedAt(proposal) ? `${proposal.confirmedBy || proposal.askedBy} 於 ${formatDateTime(repliedAt(proposal))} 回覆` : '業主沒有回覆這一版'}</span>
@@ -147,7 +168,8 @@ function ProposalPage() {
           {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
         </div>
       )}
-      {proposal.status === 'confirmed' && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
+      {awaiting && !inPerson && marked && <p>簡報時當面標了{marked}</p>}
+      {(proposal.status === 'confirmed' || inPerson) && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
       {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
       <ErrorText message={error || caseInfo.error} />
       {newerId > 0 && (
@@ -155,10 +177,17 @@ function ProposalPage() {
           這份有較新的版本，去看最新版
         </Link>
       )}
-      <h2>{proposal.title}</h2>
+      <div className="row proposal-title">
+        <h2>{proposal.title}</h2>
+        {!proposal.superseded && (
+          <Link className="button button--secondary button--small" to={presentPath(proposal.id)}>
+            簡報給業主看
+          </Link>
+        )}
+      </div>
       {proposal.designerNote && <p className="hint pre-wrap">內部備註（業主看不到）：{proposal.designerNote}</p>}
-      <SentProposalBoard proposal={proposal} />
-      {proposal.status === 'sent' && !newerId && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
+      <ProposalOverview key={`overview-${proposal.id}`} proposal={proposal} />
+      {proposal.status === 'sent' && !newerId && !inPerson && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (
         <ActionBar>
           <button type="button" className={`button ${asked ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => void revise()}>

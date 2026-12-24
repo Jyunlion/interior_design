@@ -256,12 +256,12 @@ func (s *Store) designFacts(ctx context.Context, caseID int64) (designFacts, err
 		`SELECT `+constructionStarted("c")+`, COALESCE((SELECT CAST(json_agg(`+crewEntryDayOf("ka")+`) AS TEXT) FROM crew_assignments ka WHERE ka.case_id = c.id AND ka.starts_on <= ?), '[]'), c.accepted_at IS NOT NULL,
 		   EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
 		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.sent_at IS NOT NULL),
-		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND p.status = ? AND p.version > 1
+		   EXISTS (SELECT 1 FROM design_proposals p WHERE p.case_id = c.id AND (p.status = ? OR p.status = ? AND p.in_person_at IS NOT NULL) AND p.version > 1
 		     AND NOT EXISTS (SELECT 1 FROM design_proposals newer WHERE newer.group_id = p.group_id AND newer.version > p.version)),
 		   EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = c.id AND q.status = ?),
 		   COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ?)
 		 FROM cases c WHERE c.id = ?`,
-		today, today, ProposalConfirmed, QuoteConfirmed, today, today, caseID).
+		today, today, ProposalConfirmed, ProposalSent, QuoteConfirmed, today, today, caseID).
 		Scan(&facts.started, &entryDays, &facts.accepted, &facts.measured, &facts.proposalSent, &facts.revisionChosen, &facts.quoteConfirmed, &facts.measureOn)
 	if err != nil {
 		return facts, notFoundIfNoRows(err)

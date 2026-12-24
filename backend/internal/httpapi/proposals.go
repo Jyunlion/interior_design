@@ -20,6 +20,8 @@ func (a *api) registerProposals(mux *http.ServeMux) {
 		"POST /api/proposals/{id}/send":                                 a.proposalAction(a.store.SendProposal),
 		"POST /api/proposals/{id}/revise":                               a.proposalAction(a.store.ReviseProposal),
 		"POST /api/proposals/{id}/reminded":                             a.proposalAction(a.store.RecordProposalReminder),
+		"POST /api/proposals/{id}/in-person-mark":                       a.markProposalInPerson,
+		"POST /api/proposals/{id}/in-person-choice":                     a.chooseProposalInPerson,
 		"GET /api/proposals/{id}/selections":                            a.listProposalSelections,
 		"POST /api/proposals/{id}/selections":                           a.createProposalSelections,
 		"POST /api/proposal-items/{id}/material":                        a.saveProposalItemAsMaterial,
@@ -86,6 +88,32 @@ func (a *api) deleteProposal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) markProposalInPerson(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ProposalInPersonMarkInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	proposal, err := a.store.MarkProposalInPerson(r.Context(), id, input)
+	respond(w, http.StatusOK, proposal, err)
+}
+
+func (a *api) chooseProposalInPerson(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ProposalInPersonChoiceInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	proposal, err := a.store.ChooseProposalInPerson(r.Context(), id, input)
+	respond(w, http.StatusOK, proposal, err)
 }
 
 func (a *api) listProposalSelections(w http.ResponseWriter, r *http.Request) {

@@ -64,7 +64,7 @@ export function copiedOption(source: DraftOption, options: DraftOption[]): Draft
       ...section,
       key: nextKey(),
       colors: section.colors.map((color) => ({ ...color })),
-      items: section.items.map((item) => ({ ...item })),
+      items: section.items.map(({ photoId, title, spec }) => ({ photoId, title, spec })),
     })),
   }
 }
@@ -86,7 +86,7 @@ export function toProposalDraft(proposal: Proposal): ProposalDraft {
         name: section.name,
         description: section.description,
         colors: section.colors,
-        items: section.items.map(({ photoId, title, spec }) => ({ photoId, title, spec })),
+        items: section.items.map(({ photoId, title, spec, reaction }) => ({ photoId, title, spec, ...(reaction && { reaction }) })),
       })),
     })),
   }
@@ -128,6 +128,10 @@ export function previewOptions(draft: ProposalDraft): ProposalOption[] {
   }))
 }
 
+export const reactionLabels: Record<ProposalReaction, string> = { like: '喜歡', dislike: '不要' }
+
+export const reactions: ProposalReaction[] = ['like', 'dislike']
+
 export function reactionSummary(options: ProposalOption[]): string {
   const reactions = options.flatMap((option) => option.sections.flatMap((section) => section.items.map((item) => item.reaction)))
   const liked = reactions.filter((reaction) => reaction === 'like').length
@@ -167,7 +171,7 @@ export function changeComment(reasons: string[], comment: string): string {
 }
 
 export function previousReply(proposals: Proposal[], draft: Pick<Proposal, 'groupId' | 'version'>): Proposal | null {
-  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && repliedAt(other))
+  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && (repliedAt(other) || hasInPersonNotes(other)))
   return replied.toSorted((a, b) => b.version - a.version)[0] ?? null
 }
 
@@ -175,15 +179,30 @@ export function proposalOptionAnchor(option: Pick<ProposalOption, 'id'>): string
   return `proposal-option-${option.id}`
 }
 
+export function chosenOption(options: ProposalOption[]): ProposalOption | undefined {
+  return options.find((option) => option.chosen) ?? options.find((option) => option.chosenInPerson)
+}
+
+export function decidedInPerson({ status, inPersonAt }: Pick<Proposal, 'status' | 'inPersonAt'>): boolean {
+  return status === 'sent' && Boolean(inPersonAt)
+}
+
+export function hasInPersonNotes({ inPersonAt, options }: Pick<Proposal, 'inPersonAt' | 'options'>): boolean {
+  return Boolean(inPersonAt) || options.some(({ sections }) => sections.some(({ items }) => items.some(({ reactionInPerson }) => reactionInPerson)))
+}
+
 export function chosenOptionName(proposal: Pick<Proposal, 'options'>): string {
-  return proposal.options.find((option) => option.chosen)?.name ?? ''
+  return chosenOption(proposal.options)?.name ?? ''
 }
 
 export function revisionCountText({ number, included }: ProposalRevision): string {
   return `第 ${number} 次修改，委託單${included > 0 ? `包含 ${included} 次` : '不含修改'}`
 }
 
-export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 'title' | 'version' | 'options' | 'revision'>): string {
+export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 'title' | 'version' | 'options' | 'revision' | 'status' | 'inPersonAt'>): string {
+  if (decidedInPerson(proposal)) {
+    return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}，當面看的時候選了「${chosenOptionName(proposal)}」，請點連結再確認一次：`
+  }
   const count = proposal.options.length
   const revised = `${proposal.version > 1 ? '更新好了' : '整理好了'}${proposal.revision ? `（${revisionCountText(proposal.revision)}）` : ''}`
   const ask = count > 1 ? `有 ${count} 個方案，請點連結看看，選一個喜歡的方向` : '請點連結看看這個方向合不合您的喜好'

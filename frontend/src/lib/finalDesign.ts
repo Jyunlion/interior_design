@@ -111,7 +111,10 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
 
 export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
 
-function settledBy(kind: FinalKind, { by, at }: Pick<FinalRecord, 'by' | 'at'>): string {
+function settledBy(kind: FinalKind, { by, at, inPerson }: Pick<FinalRecord, 'by' | 'at' | 'inPerson'>): string {
+  if (inPerson) {
+    return [at && formatShortDate(at), '當面選定'].filter(Boolean).join(' ')
+  }
   const name = kind === 'sizes' ? { client: '業主', designer: '設計師' }[by] ?? by : by
   return [name, at && formatShortDate(at), settledWords[kind]].filter(Boolean).join(' ')
 }
