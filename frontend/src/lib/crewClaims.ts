@@ -3,6 +3,7 @@ import { laborPayDue } from './crewLabor.ts'
 import { crewPayRemaining } from './crewPay.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { countedPay } from './payBalance.ts'
 
 export const crewClaimsAnchor = 'crew-claims'
 
@@ -109,7 +110,7 @@ export function openReturnedClaims<T extends { status: ShareCrewClaimStatus; res
 
 export function crewClaimable(crew: { pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): number {
   if (crew.labor) {
-    return laborPayDue(crew.labor.dayRate, crew.labor.days, crew.labor.claimed).due
+    return laborPayDue(crew.labor.dayRate, crew.labor.days, countedPay(crew.labor)).due
   }
   return crew.pay ? crewPayRemaining(crew.pay) : 0
 }

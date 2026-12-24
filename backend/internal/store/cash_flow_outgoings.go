@@ -35,6 +35,7 @@ type MissingCost struct {
 }
 
 type payVisit struct {
+	caseID      int64
 	trade       string
 	crewName    string
 	entersOn    string
@@ -42,7 +43,33 @@ type payVisit struct {
 	workingDays int
 	doneOn      string
 	terms       domain.WorkOrderTerms
+	split       domain.CrewPaySplit
 	claimDueOn  string
+	acceptance  expectedAcceptance
+}
+
+type expectedAcceptance struct {
+	acceptedOn string
+	finishOn   string
+	lastWorkOn string
+}
+
+func (v payVisit) sharesLeft(crew domain.CrewOutgoing) (shares []domain.CrewPayShare, understood bool) {
+	if domain.CrewPayDueBy(v.split.Stages, domain.CrewPayAtAcceptance) == crew.Agreed {
+		return v.split.SharesAfter(crew.Agreed - crew.AgreedLeft), true
+	}
+	return v.terms.CrewPayShares(crew.Agreed, crew.AgreedLeft)
+}
+
+func (v payVisit) paidOn(at domain.CrewPayMoment, today string) string {
+	switch at {
+	case domain.CrewPayAtEntry:
+		return v.entersOn
+	case domain.CrewPayAtAcceptance:
+		return domain.ExpectedAcceptanceOn(v.acceptance.acceptedOn, v.acceptance.finishOn, v.acceptance.lastWorkOn, today)
+	default:
+		return v.finishedOn()
+	}
 }
 
 func (v payVisit) finishedOn() string {
@@ -106,17 +133,13 @@ func (t tradePayments) agreedItems() []CashFlowItem {
 	for _, crew := range t.outgoing.Crews {
 		visit := t.visits[crew.AssignmentID]
 		items = append(items, t.itemsOn(visit.claimDueOn, CashFlowItem{Kind: CashFlowCrewClaim, Label: visit.label(), Amount: crew.Claimed})...)
-		shares, understood := visit.terms.CrewPayShares(crew.Agreed, crew.AgreedLeft)
+		shares, understood := visit.sharesLeft(crew)
 		for _, share := range shares {
 			item := CashFlowItem{Kind: CashFlowCrewAgreed, Label: visit.label(), Amount: share.Amount, PayAt: share.At}
 			if !understood {
 				item.PaymentNote = visit.terms.PaymentNote
 			}
-			payOn := visit.finishedOn()
-			if share.At == domain.CrewPayAtEntry {
-				payOn = visit.entersOn
-			}
-			items = append(items, t.itemsOn(payOn, item)...)
+			items = append(items, t.itemsOn(visit.paidOn(share.At, dateString(t.window.today)), item)...)
 		}
 	}
 	return items
@@ -204,29 +227,53 @@ func (t tradePayments) allVisitsBeyondWindow() bool {
 	return len(t.outgoing.Crews) > 0
 }
 
-const firstWorkOrderTerms = `COALESCE((SELECT w.terms FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND w.series = 0
-	ORDER BY w.confirmed_at IS NULL, w.version DESC LIMIT 1), '{}')`
+const workOrderPayments = `COALESCE((SELECT CAST(json_agg(json_build_object('series', w.series, 'total', w.total, 'confirmed', w.confirmed_at IS NOT NULL,
+		'payment', t.terms->'payment', 'payStages', t.terms->'payStages', 'paymentNote', t.terms->'paymentNote') ORDER BY w.confirmed_at IS NOT NULL, w.version) AS TEXT)
+	FROM crew_work_orders w CROSS JOIN LATERAL (SELECT CAST(w.terms AS JSON) AS terms) t WHERE w.crew_assignment_id = a.id), '[]')`
+
+type workOrderPayment struct {
+	Series    int   `json:"series"`
+	Total     int64 `json:"total"`
+	Confirmed bool  `json:"confirmed"`
+	domain.WorkOrderTerms
+}
+
+func (v *payVisit) setWorkOrders(raw string) error {
+	var orders []workOrderPayment
+	if err := json.Unmarshal([]byte(raw), &orders); err != nil {
+		return fmt.Errorf("decode work order payments: %w", err)
+	}
+	states := make([]domain.WorkOrderState, len(orders))
+	for i, order := range orders {
+		states[i] = domain.WorkOrderState{Series: order.Series, Total: order.Total, Confirmed: order.Confirmed, Payment: order.Payment, PayStages: order.PayStages}
+		if order.Series == 0 {
+			v.terms = order.WorkOrderTerms
+		}
+	}
+	v.split = domain.AgreedPaySplit(states)
+	return nil
+}
 
 func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
-	visits := map[int64]payVisit{}
+	visits, lastWorkOn := map[int64]payVisit{}, map[int64]string{}
 	err := eachRow(ctx, s.db, "crew visits to pay",
-		`SELECT a.id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at,
-		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, `+firstWorkOrderTerms+`,
-		        (SELECT MIN(k.created_at) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = ?)
+		`SELECT a.id, a.case_id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.sunday_work, a.done_at,
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, `+workOrderPayments+`,
+		        (SELECT MIN(k.created_at) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status = ?), c.accepted_at, c.finish_on
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id WHERE c.archived_at IS NULL`, []any{CrewClaimPending},
 		func(row rowScanner) error {
 			var id int64
 			var visit payVisit
-			var startsOn, endsOn, rawTerms string
+			var startsOn, endsOn, rawOrders string
 			var sundayWork bool
-			var doneAt, claimedAt sql.NullString
+			var doneAt, claimedAt, acceptedAt sql.NullString
 			var calendar crewCalendarScan
-			if err := row.Scan(&id, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt,
-				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &rawTerms, &claimedAt); err != nil {
+			if err := row.Scan(&id, &visit.caseID, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt,
+				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &rawOrders, &claimedAt, &acceptedAt, &visit.acceptance.finishOn); err != nil {
 				return err
 			}
-			if err := json.Unmarshal([]byte(rawTerms), &visit.terms); err != nil {
-				return fmt.Errorf("decode work order terms: %w", err)
+			if err := visit.setWorkOrders(rawOrders); err != nil {
+				return err
 			}
 			workCalendar := calendar.workCalendar()
 			visit.trade = strings.TrimSpace(visit.trade)
@@ -234,9 +281,15 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			visit.leavesOn = workCalendar.CrewLeavesOn(startsOn, endsOn, sundayWork)
 			visit.workingDays = workCalendar.CrewWorkingDaysBetween(startsOn, endsOn, sundayWork)
 			visit.doneOn, visit.claimDueOn = daysAfter(doneAt, 0), daysAfter(claimedAt, crewClaimPayDueDays)
+			visit.acceptance.acceptedOn = daysAfter(acceptedAt, 0)
+			lastWorkOn[visit.caseID] = max(lastWorkOn[visit.caseID], visit.finishedOn())
 			visits[id] = visit
 			return nil
 		})
+	for id, visit := range visits {
+		visit.acceptance.lastWorkOn = lastWorkOn[visit.caseID]
+		visits[id] = visit
+	}
 	return visits, err
 }
 

@@ -8,6 +8,9 @@ describe('crewPay', () => {
   it('shows agreed, claimed and what is left to claim', () => {
     expect(crewPayLine({ agreed: 65000, claimed: 30000 })).toBe('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')
     expect(crewPayRemaining({ agreed: 65000, claimed: 70000 })).toBe(0)
+    expect(crewPayLine({ agreed: 65000, claimed: 25000, direct: 5000 })).toBe('議定 NT$ 65,000、已請 NT$ 25,000、設計師另外記 NT$ 5,000、還可請 NT$ 35,000')
+    expect(designerPayLine(65000, 25000, 5000)).toEqual({ text: '議定工錢 NT$ 65,000・師傅已請 NT$ 25,000・另外記 NT$ 5,000・還可請 NT$ 35,000', over: false })
+    expect(designerPayLine(65000, 65000, 5000).over).toBe(true)
   })
 
   it('warns only when a claim is above what is left', () => {

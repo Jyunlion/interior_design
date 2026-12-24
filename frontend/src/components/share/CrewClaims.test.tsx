@@ -308,6 +308,13 @@ describe('CrewClaims pay stages', () => {
     await vi.waitFor(() => expect(amounts).toEqual([15000]))
   })
 
+  it('counts what the designer recorded and says so on the claim', () => {
+    const recorded: ShareCrewClaim = { ...claim, amount: 19500, recordedAmount: 14500, status: 'recorded' }
+    openForm('2026-12-15', { pay: { ...staged, claimed: 14500 }, claims: [recorded] })
+    expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('5000')
+    expect(screen.getByText('設計師核對後記 NT$ 14,500')).toBeInTheDocument()
+  })
+
   it('warns before the entry day and still sends', async () => {
     const amounts = openForm('2026-12-10', { pay: staged })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))

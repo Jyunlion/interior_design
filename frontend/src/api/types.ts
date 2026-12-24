@@ -1113,6 +1113,7 @@ export type CrewSelectionCount = { confirmed: number; waiting: number; unsigned?
 export type ShareCrewLabor = {
   dayRate: number
   claimed: number
+  direct?: number
   days: ShareCrewLaborDay[]
   ack?: CrewPayAck | null
 }
@@ -1122,6 +1123,7 @@ export type ShareCrewLaborDay = { workOn: string; workers: number; note: string 
 export type ShareCrewPay = {
   agreed: number
   claimed: number
+  direct?: number
   ack?: CrewPayAck | null
   stages?: CrewPayStage[]
   splitUnknown?: boolean
@@ -1437,6 +1439,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   doneChange?: CrewDoneChange
   claimedPay: number
   chargedPay?: number
+  directPay?: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
   workHours?: string
@@ -2064,7 +2067,7 @@ export type CashFlowItem = {
   label: string
   amount: number
   expectedPay?: boolean
-  payAt?: 'entry' | 'finish'
+  payAt?: CrewPayMoment
   paymentNote?: string
 }
 
@@ -2497,6 +2500,7 @@ export type CrewClaimPay = {
   dayRate: number | null
   workerDays: number
   charged: number
+  direct?: number
   paid: number
   elsewhere: number
   stages?: CrewPayStage[]
@@ -2516,9 +2520,10 @@ export type ShareCrewClaim = {
   photoIds: number[]
   resubmitted: boolean
   resubmission: boolean
+  recordedAmount?: number
 }
 
-export type CrewClaim = Omit<ShareCrewClaim, 'status' | 'resubmission'> & {
+export type CrewClaim = Omit<ShareCrewClaim, 'status' | 'resubmission' | 'recordedAmount'> & {
   caseId: number
   crewAssignmentId: number
   trade: string

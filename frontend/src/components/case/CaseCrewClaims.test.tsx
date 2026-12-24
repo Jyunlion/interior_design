@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewClaim } from '../../api/types.ts'
+import type { CrewClaim, CrewPayStage } from '../../api/types.ts'
 import { MemoryRouter } from 'react-router'
 import { todayInTaipei } from '../../lib/format.ts'
 import CaseCrewClaims from './CaseCrewClaims.tsx'
@@ -202,9 +202,20 @@ describe('CaseCrewClaims', () => {
     showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, paid: 90000, elsewhere: 5000 } })
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })
     expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 90,000還剩NT$ 48,000')
-    expect(check).toHaveTextContent('還剩的已扣掉先前還沒付的請款 NT$ 20,000。')
+    expect(check).toHaveTextContent('還剩的已扣掉先前還沒付的 NT$ 20,000。')
     expect(check).toHaveTextContent('這筆超過 NT$ 12,000')
     expect(check).toHaveTextContent('支出裡另外記過阿明的水電 NT$ 5,000，沒算在上面，請一起核對。')
+  })
+
+  it('counts pay recorded for this visit outside the claims', async () => {
+    const stages: CrewPayStage[] = [{ at: 'entry', percent: 30, amount: 47400 }, { at: 'finish', percent: 70, amount: 110600 }]
+    showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 102400, direct: 5000, paid: 47400, elsewhere: 0, stages } })
+    const check = await screen.findByRole('group', { name: '和議定工錢核對' })
+    expect(check).toHaveTextContent('議定NT$ 158,000已付NT$ 47,400還剩NT$ 110,600')
+    expect(check).toHaveTextContent('支出裡另外記的阿明的水電 NT$ 5,000 已算在裡面。')
+    expect(check).toHaveTextContent('這筆是完工 70%（NT$ 110,600）')
+    expect(check).not.toHaveTextContent('沒算在上面')
+    expect(check).not.toHaveTextContent('先前還沒付')
   })
 
   it('says when no pay was agreed and still records', async () => {
