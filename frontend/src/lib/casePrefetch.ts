@@ -1,4 +1,6 @@
 import { api, cabinetsApi, designStepsApi, estimatesApi, outletsApi, prefetch, surfacesApi } from '../api/client.ts'
+import { keptPhotosApi } from '../api/keptPhotos.ts'
+import { plansApi } from '../api/plans.ts'
 import { resolveCaseTab, type CaseTabState, type DesignView } from './caseTabs.ts'
 
 function designRequests(caseId: number, view: DesignView): void {
@@ -20,10 +22,12 @@ function designRequests(caseId: number, view: DesignView): void {
     api.listClientItems(caseId)
     api.listSelectionOrders(caseId)
     api.listMaterialOrders(caseId)
+    plansApi.spots(caseId)
   } else if (view === 'documents') {
     api.listDocuments(caseId)
     api.listDrawingReviews(caseId)
     api.listDrawingViews(caseId)
+    plansApi.spots(caseId)
     api.listLinkOpens(caseId)
   } else {
     api.designOverview(caseId)
@@ -69,9 +73,12 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
     api.listLineDays(caseId)
+    keptPhotosApi.listOfCase(caseId)
     api.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
+    plansApi.spots(caseId)
+    keptPhotosApi.listOfCase(caseId)
     api.listRepairs(caseId)
     api.concealedPhotos(caseId)
     api.listBeforeAfter(caseId)

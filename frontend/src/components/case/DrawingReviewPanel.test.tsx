@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseDocument, DrawingReview } from '../../api/types.ts'
 import DocumentsTab from './DocumentsTab.tsx'
@@ -51,7 +52,7 @@ describe('DrawingReviewPanel', () => {
   it('explains what is sent, reviews a drawing and turns picked items into todos and LINE text', async () => {
     const posts = stubApi()
     const onTodosAdded = vi.fn()
-    render(<DocumentsTab caseData={caseData} onTodosAdded={onTodosAdded} />)
+    render(<DocumentsTab caseData={caseData} onTodosAdded={onTodosAdded} />, { wrapper: MemoryRouter })
 
     const start = await screen.findAllByRole('button', { name: 'AI 檢查這張圖' })
     expect(start).toHaveLength(1)
@@ -79,14 +80,14 @@ describe('DrawingReviewPanel', () => {
 
   it('stays hidden when no Claude key is configured', async () => {
     stubApi({ enabled: false })
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
     await screen.findByRole('link', { name: '平面圖' })
     expect(screen.queryByRole('button', { name: 'AI 檢查這張圖' })).not.toBeInTheDocument()
   })
 
   it('shows a saved review and keeps it when a new check fails', async () => {
     stubApi({ reviews: [review], reviewReply: { status: 502, body: { error: 'review_failed', message: 'Claude API 額度用完了' } } })
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
     expect(await screen.findByText(/AI 檢查結果（2 項）/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '重新檢查', hidden: true }))
     fireEvent.click(screen.getByRole('button', { name: '送出檢查' }))
@@ -97,7 +98,7 @@ describe('DrawingReviewPanel', () => {
 
   it('warns against resending when the connection drops', async () => {
     stubApi({ reviewReply: 'offline' })
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
     fireEvent.click(await screen.findByRole('button', { name: 'AI 檢查這張圖' }))
     fireEvent.click(screen.getByRole('button', { name: '送出檢查' }))
     expect(await screen.findByText(/先不要重送/)).toBeInTheDocument()
