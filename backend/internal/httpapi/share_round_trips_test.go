@@ -21,7 +21,8 @@ var firstOpenRoundTripBudgets = map[store.ShareKind]int{
 func (p shareProbe) fewestFirstOpenRoundTrips(client *testClient, token string, budget int) int {
 	p.tc.t.Helper()
 	fewest := math.MaxInt
-	for range roundTripAttempts {
+	for attempt := range roundTripAttempts {
+		p.counter.latency.Store(simulatedRoundTrip(attempt))
 		*p.tc.clock = p.tc.clock.Add(max(shareCacheTTL, store.LinkVisitWindow))
 		p.counter.takeRoundTrips()
 		if opened := p.get(client, token); opened.status != http.StatusOK || opened.queries == 0 {
