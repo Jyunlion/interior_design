@@ -1,0 +1,46 @@
+.desk-note:empty {
+  display: none;
+}
+
+.desk-note {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-width: 0;
+}
+
+.desk-note > .notice {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.desk-note > .notice .button {
+  min-height: 32px;
+  margin: 0;
+  padding-inline: 8px;
+}
+
+.desk-note:not(:empty) + .quote-bar__main {
+  display: none;
+}
+
+.desk-note__actions {
+  display: flex;
+  flex: none;
+}
+
+.action-bar__total + .desk-note {
+  margin-left: 16px;
+}
+
+.action-bar:has(.desk-note:not(:empty)) > .action-bar__unpriced {
+  display: none;
+}

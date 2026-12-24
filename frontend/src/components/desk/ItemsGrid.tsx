@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { CatalogItem, Measurement } from '../../api/types.ts'
 import {
   addRowTo,
   afterEnter,
   amountText,
+  cellAfterTab,
   cellPatch,
   cellText,
   gridFieldNames,
@@ -12,17 +14,19 @@ import {
   moveToTrade,
   renameSection,
   rowBeside,
+  settledPatch,
   shiftRow,
-  tidyCell,
   type GridField,
   type GridPlace,
 } from '../../lib/itemGrid.ts'
-import { gridAction } from '../../lib/gridKeys.ts'
+import { gridAction, historyAction, isSaveKey, tabStep } from '../../lib/gridKeys.ts'
 import type { ItemGroup } from '../../lib/itemGroups.ts'
+import { changedPlace, goBack, goForward, record, startHistory } from '../../lib/itemHistory.ts'
 import { blankItem, draftAmount, insertInSiteOrder, sectionOf, type DraftItem, type ItemField } from '../../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../../lib/itemSpaces.ts'
 import { addPasted, belowHeader, fillCells, hasOwnTrade, isSure, parseTable, pasteBase, pasteTarget, pasteUndo, readLines, readSetup, type PasteBase, type PasteSetup, type PasteUndo } from '../../lib/pasteItems.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
+import { revealField } from '../../lib/reveal.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import MeasurementPicker from '../MeasurementPicker.tsx'
 import GridRow, { type RowAct } from './GridRow.tsx'
@@ -31,7 +35,7 @@ import PasteSheet from './PasteSheet.tsx'
 import TradeSheet from './TradeSheet.tsx'
 import '../../styles/items-grid.css'
 
-export type CellRequest = GridPlace & { seq: number; alert: ItemField | null }
+export type CellRequest = GridPlace & { seq: number; alerts: Record<string, ItemField> }
 
 export type ItemsGridProps = {
   items: DraftItem[]
@@ -54,6 +58,9 @@ export type ItemsGridProps = {
   onDuplicate: (item: DraftItem) => void
   onRemove: (item: DraftItem) => void
   onWorkOn: (key: string) => void
+  onStuck: (key: string, offset: 1 | -1) => void
+  onTravel: () => void
+  onDiscount?: () => void
 }
 
 type TradeTarget = { row: DraftItem } | { section: string } | 'new'
@@ -109,7 +116,7 @@ function MeasureSheet({ item, spaces, onPick, onClose }: { item: DraftItem; spac
   )
 }
 
-function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spaces, allowDeduction, needsCheck, landed, request, tools, empty, onChange, onPasted, onPickCatalog, onDuplicate, onRemove, onWorkOn }: ItemsGridProps) {
+function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spaces, allowDeduction, needsCheck, landed, request, tools, empty, onChange, onPasted, onPickCatalog, onDuplicate, onRemove, onWorkOn, onStuck, onTravel, onDiscount }: ItemsGridProps) {
   const id = useId()
   const [showCost, setShowCost] = useState(false)
   const [costAskedBy, setCostAskedBy] = useState(0)
@@ -123,6 +130,10 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
   const wanted = useRef<GridPlace | null>(null)
   const answered = useRef(0)
   const atFocus = useRef<(GridPlace & { text: string }) | null>(null)
+  const history = useRef(startHistory(items))
+  const step = useRef('')
+  const visit = useRef(0)
+  const leaving = useRef(false)
   const dragged = useRef<string | null>(null)
   const dropRow = useRef<HTMLElement | null>(null)
 
@@ -145,8 +156,18 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
       return
     }
     answered.current = request.seq
-    focusCell(request)
+    if (request.key in request.alerts) {
+      revealField(cellInput(request))
+      cellInput(request)?.select()
+    } else {
+      focusCell(request)
+    }
   }, [request])
+
+  useEffect(() => {
+    history.current = record(history.current, items, step.current)
+    step.current = ''
+  }, [items])
 
   useEffect(() => {
     if (wanted.current) {
@@ -155,8 +176,12 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     }
   })
 
-  function focusCell({ key, field }: GridPlace) {
-    const input = root.current?.querySelector<HTMLInputElement>(`[data-row="${key}"] [data-field="${field}"] input`)
+  function cellInput({ key, field }: GridPlace): HTMLInputElement | null {
+    return root.current?.querySelector<HTMLInputElement>(`[data-row="${key}"] [data-field="${field}"] input`) ?? null
+  }
+
+  function focusCell(place: GridPlace) {
+    const input = cellInput(place)
     input?.focus()
     input?.select()
   }
@@ -173,6 +198,40 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
   }
 
   const update = useLatestCallback((key: string, patch: Partial<DraftItem>) => onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item))))
+
+  const typeInto = useLatestCallback((key: string, patch: Partial<DraftItem>) => {
+    step.current = `${key}:${visit.current}`
+    update(key, patch)
+  })
+
+  const travel = useLatestCallback((event: globalThis.KeyboardEvent) => {
+    const action = historyAction(event)
+    const target = event.target as HTMLElement
+    const typesElsewhere = target.matches?.('input, textarea, select') && !placeOf(target)
+    if (!action || typesElsewhere || !root.current || root.current.closest('[inert]') || document.querySelector('[aria-modal="true"]')) {
+      return
+    }
+    event.preventDefault()
+    const from = history.current.shown
+    const next = action === 'undo' ? goBack(history.current) : goForward(history.current)
+    if (!next) {
+      return
+    }
+    history.current = next
+    visit.current += 1
+    const place = changedPlace(from, next.shown)
+    const item = next.shown.find(({ key }) => key === place?.key)
+    wanted.current = place
+    atFocus.current = place && item ? { ...place, text: cellText(item, place.field) } : null
+    onChange(next.shown)
+    onTravel()
+  })
+
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => travel(event)
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [travel])
 
   const pickCatalog = useLatestCallback((key: string, picked: CatalogItem) => {
     const item = items.find((candidate) => candidate.key === key)
@@ -200,13 +259,51 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     actions[what]()
   })
 
+  const goToDiscount = useLatestCallback(() => onDiscount?.())
+
   function addRow(section: string) {
     const added = addRowTo(items, section)
     change(added.items, { key: added.key, field: 'name' })
   }
 
+  function settle(at: GridPlace) {
+    const item = items.find(({ key }) => key === at.key)
+    const patch = item && settledPatch(item, at.field, allowDeduction)
+    if (patch) {
+      typeInto(at.key, patch)
+    }
+  }
+
+  function tabFrom(event: KeyboardEvent, at: GridPlace, offset: 1 | -1) {
+    if (leaving.current) {
+      const outside = offset === 1 ? 'tfoot button' : `tbody:has([data-row="${at.key}"]) .items-grid__trade-name`
+      event.preventDefault()
+      root.current?.querySelector<HTMLElement>(outside)?.focus()
+      return
+    }
+    const target = cellAfterTab(rows, fields, at, offset)
+    if (target) {
+      event.preventDefault()
+      if ('key' in target) {
+        focusCell(target)
+      } else {
+        addRow(target.addTo)
+      }
+    }
+  }
+
   function press(event: KeyboardEvent) {
     const at = placeOf(event.target)
+    const tab = at && tabStep(event.nativeEvent)
+    if (at && isSaveKey(event.nativeEvent)) {
+      flushSync(() => settle(at))
+      return
+    }
+    if (tab) {
+      tabFrom(event, at, tab)
+      return
+    }
+    leaving.current &&= event.key === 'Shift'
     const action = event.defaultPrevented || !at ? null : gridAction(event.nativeEvent)
     if (!at || !action) {
       return
@@ -216,7 +313,9 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
       const item = items.find(({ key }) => key === at.key)
       if (before && item && before.key === at.key && before.field === at.field && cellText(item, at.field) !== before.text) {
         event.preventDefault()
-        update(at.key, cellPatch(at.field, before.text, allowDeduction))
+        typeInto(at.key, cellPatch(at.field, before.text, allowDeduction))
+      } else {
+        leaving.current = true
       }
       return
     }
@@ -224,7 +323,12 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     if (action === 'menu') {
       ;(event.target as HTMLElement).closest('tr')?.querySelector<HTMLElement>('.item-menu__trigger')?.click()
     } else if (action === 'moveUp' || action === 'moveDown') {
-      change(shiftRow(items, at.key, action === 'moveUp' ? -1 : 1), at)
+      const offset = action === 'moveUp' ? -1 : 1
+      const moved = shiftRow(items, at.key, offset)
+      change(moved, at)
+      if (moved === items) {
+        onStuck(at.key, offset)
+      }
     } else if (action === 'next') {
       const target = afterEnter(rows, at.key)
       if (target && 'key' in target) {
@@ -244,6 +348,8 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     const at = placeOf(event.target)
     const item = at && items.find(({ key }) => key === at.key)
     if (item) {
+      visit.current += 1
+      leaving.current = false
       atFocus.current = { ...at, text: cellText(item, at.field) }
       onWorkOn(at.key)
     }
@@ -251,14 +357,8 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
 
   function leaveCell(event: FocusEvent) {
     const at = placeOf(event.target)
-    const item = at && items.find(({ key }) => key === at.key)
-    if (!item) {
-      return
-    }
-    const text = cellText(item, at.field)
-    const tidy = tidyCell(at.field, text)
-    if (tidy !== text && at.field !== 'name') {
-      update(at.key, cellPatch(at.field, tidy, allowDeduction))
+    if (at) {
+      settle(at)
     }
   }
 
@@ -373,6 +473,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
           <table
             className={showCost ? 'items-grid items-grid--cost' : 'items-grid'}
             aria-label="項目表"
+            aria-describedby={`${id}-keys`}
             onKeyDown={press}
             onFocus={enterCell}
             onBlur={leaveCell}
@@ -459,10 +560,11 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                     measured={spaces.length > 0}
                     flagged={needsCheck?.(item) ?? false}
                     landed={landed.includes(item.key)}
-                    alerted={request?.key === item.key ? request.alert : null}
-                    onUpdate={update}
+                    alerted={request?.alerts[item.key] ?? null}
+                    onUpdate={typeInto}
                     onPickCatalog={pickCatalog}
                     onAct={act}
+                    onDiscount={onDiscount && goToDiscount}
                   />
                 ))}
               </tbody>
@@ -488,9 +590,20 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
           </table>
         </div>
       )}
-      <p className="items-desk__keys">
+      <p id={`${id}-keys`} className="items-desk__keys">
         <span>
           <kbd>Enter</kbd> 下一列
+        </span>
+        <span>
+          <kbd>Ctrl</kbd>
+          <kbd>Z</kbd> 復原
+        </span>
+        <span>
+          <kbd>Ctrl</kbd>
+          <kbd>S</kbd> 儲存
+        </span>
+        <span>
+          <kbd>=6000*2</kbd> 直接算
         </span>
         <span>
           <kbd>Alt</kbd>
@@ -500,6 +613,10 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
         <span>
           <kbd>Shift</kbd>
           <kbd>F10</kbd> 更多動作
+        </span>
+        <span>
+          <kbd>Esc</kbd>
+          <kbd>Tab</kbd> 離開表格
         </span>
         <span>可直接貼上 Excel 的表格</span>
       </p>

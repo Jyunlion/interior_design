@@ -1,19 +1,19 @@
-import { type ReactNode, useId, useState } from 'react'
-import type { UnpricedEntry } from '../lib/items.ts'
+import { type ReactNode, type Ref, useId, useState } from 'react'
+import type { WrongCell } from '../lib/itemIssues.ts'
 import { shortSaveStatus, type SaveState, saveStatusText } from '../lib/saveStatus.ts'
 import type { MissingItemsState } from '../lib/useMissingItems.ts'
 import '../styles/quote-bar.css'
 
 type Props = {
-  unpriced: UnpricedEntry[]
-  withoutQuantity: UnpricedEntry[]
+  wrong: WrongCell[]
   missing: MissingItemsState
   notice: string
   save: { state: SaveState; dirty: boolean; stashedAt: Date | null }
-  onJump: (key: string, field: 'unitPrice' | 'quantity') => void
+  onJump: (cells: WrongCell[]) => void
+  noteRef?: Ref<HTMLDivElement>
 }
 
-function QuoteBarStatus({ unpriced, withoutQuantity, missing, notice, save, onJump }: Props) {
+function QuoteBarStatus({ wrong, missing, notice, save, onJump, noteRef }: Props) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const failed = save.state.phase === 'failed'
@@ -33,9 +33,14 @@ function QuoteBarStatus({ unpriced, withoutQuantity, missing, notice, save, onJu
     )
   }
 
+  const unpriced = wrong.filter(({ text }) => text === '未填單價')
+  const withoutQuantity = wrong.filter(({ text }) => text === '未填數量')
+  const unread = wrong.length > unpriced.length + withoutQuantity.length
+
   const hints = [
-    unpriced.length > 0 && hint('unpriced', `還有 ${unpriced.length} 項未填單價`, '去填', () => onJump(unpriced[0].key, 'unitPrice')),
-    withoutQuantity.length > 0 && hint('quantity', `還有 ${withoutQuantity.length} 項未填數量`, '去填', () => onJump(withoutQuantity[0].key, 'quantity')),
+    unread && hint('wrong', `還有 ${wrong.length} 格要改`, '去改', () => onJump(wrong)),
+    !unread && unpriced.length > 0 && hint('unpriced', `還有 ${unpriced.length} 項未填單價`, '去填', () => onJump(unpriced)),
+    !unread && withoutQuantity.length > 0 && hint('quantity', `還有 ${withoutQuantity.length} 項未填數量`, '去填', () => onJump(withoutQuantity)),
     !missing.seen && missing.needed.length > 0 && hint('missing', missing.main.length > 0 ? missing.title : '還有常報的細項', '看一下', missing.open),
   ].filter(Boolean)
 
@@ -54,6 +59,7 @@ function QuoteBarStatus({ unpriced, withoutQuantity, missing, notice, save, onJu
         </p>
       )}
       <div className="quote-bar__row">
+        <div ref={noteRef} className="desk-note" />
         <div className="quote-bar__main">
           <span role="status" className={notice && !open ? 'quote-bar__notice' : 'visually-hidden'}>
             {!open && notice}

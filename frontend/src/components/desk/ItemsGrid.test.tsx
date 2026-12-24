@@ -7,6 +7,7 @@ import LineItemsEditor, { type LineItemsEditorHandle } from '../LineItemsEditor.
 const catalog = [{ id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '星光', unitCost: 800, useCount: 5 }]
 
 let shown: DraftItem[] = []
+const openDiscount = vi.fn()
 
 function Harness({ initial, allowDeduction = false }: { initial: DraftItem[]; allowDeduction?: boolean }) {
   const [items, setItems] = useState(initial)
@@ -17,7 +18,7 @@ function Harness({ initial, allowDeduction = false }: { initial: DraftItem[]; al
   }
   return (
     <>
-      <LineItemsEditor editorRef={editor} items={items} onChange={change} allowDeduction={allowDeduction} />
+      <LineItemsEditor editorRef={editor} items={items} onChange={change} allowDeduction={allowDeduction} onDiscount={allowDeduction ? undefined : openDiscount} />
       <button type="button" onClick={() => editor.current?.revealItem(items[1].key, 'unitCost')}>
         看成本
       </button>
@@ -173,6 +174,135 @@ describe('the item table on a wide screen', () => {
     expect(names()).toEqual(['木作:櫃體', '水電:插座', '水電:櫃體'])
     fireEvent.click(screen.getByRole('button', { name: '復原「天花板」' }))
     expect(names()).toEqual(['木作:櫃體', '木作:天花板', '水電:插座', '水電:櫃體'])
+  })
+
+  it('never gives pasted rows the space of the row above', async () => {
+    await open([named('木作', '天花板', { space: '主浴' })])
+    fireEvent.click(screen.getByRole('button', { name: '在木作加一列' }))
+    expect(cell(2, '空間')).toHaveValue('主浴')
+    act(() => cell(2, '項目').focus())
+    pasteText('項目\t數量\t單位\t單價\n窗簾盒\t20\t尺\t350\n層板\t2\t組\t1,200')
+    expect(shown.map(({ name, space }) => [name, space ?? ''])).toEqual([
+      ['天花板', '主浴'],
+      ['窗簾盒', ''],
+      ['層板', ''],
+    ])
+  })
+
+  it('keeps the notice of a paste up to date and drops it once nothing is wrong', async () => {
+    openDiscount.mockClear()
+    await open([named('木作', '天花板')])
+    focus(1, '項目')
+    pasteText('項目\t數量\t單位\t單價\n窗簾盒\t約20\t尺\t350\n舊櫃折抵\t1\t式\t-5,000')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '加入 2 項' }))
+    const notice = () => screen.queryByText(/^已貼上 2 項/)
+    expect(notice()).toHaveTextContent('已貼上 2 項，1 格看不懂、1 格不收負數')
+    expect(cell(3, '單價')).toHaveAccessibleDescription(/單價不收負數 折抵請填優惠折讓/)
+    focus(2, '數量')
+    type('20')
+    expect(notice()).toHaveTextContent(/^已貼上 2 項，1 格不收負數$/)
+    fireEvent.click(within(notice()?.parentElement as HTMLElement).getByRole('button', { name: '折抵請填優惠折讓 ›' }))
+    expect(openDiscount).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(cell(3, '項目').closest('tr') as HTMLElement).getByRole('button', { name: '折抵請填優惠折讓 ›' }))
+    expect(openDiscount).toHaveBeenCalledTimes(2)
+    pickFromRow(3, '刪除')
+    expect(notice()).toBeNull()
+  })
+
+  it('goes through the rows with Tab, starts a new row at the end and lets go after Escape', async () => {
+    await open([named('木作', '天花板'), named('水電', '插座')])
+    focus(1, '單價')
+    press('Tab')
+    expect(cell(2, '項目')).toHaveFocus()
+    press('Tab', { shiftKey: true })
+    expect(cell(1, '單價')).toHaveFocus()
+    focus(2, '單價')
+    press('Tab')
+    expect(cell(3, '項目')).toHaveFocus()
+    expect(names()).toEqual(['木作:天花板', '水電:插座', '水電:'])
+    focus(1, '數量')
+    press('Escape')
+    press('Tab')
+    expect(screen.getByRole('button', { name: '＋ 加工種' })).toHaveFocus()
+    focus(2, '數量')
+    press('Escape')
+    press('Shift', { shiftKey: true })
+    press('Tab', { shiftKey: true })
+    expect(screen.getByRole('button', { name: '水電，改工種' })).toHaveFocus()
+    focus(1, '數量')
+    type('9')
+    press('Escape')
+    press('Tab')
+    expect(cell(1, '單位')).toHaveFocus()
+  })
+
+  it('takes back edits, removals, moves and pastes with Ctrl+Z, and does them again', async () => {
+    await open([named('木作', '天花板'), named('木作', '櫃體')])
+    focus(1, '單價')
+    type('2')
+    type('2500')
+    press('Enter')
+    press('ArrowUp', { altKey: true })
+    expect(names()).toEqual(['木作:櫃體', '木作:天花板'])
+    pickFromRow(1, '刪除')
+    focus(1, '項目')
+    pasteText('項目\t數量\t單位\t單價\n窗簾盒\t20\t尺\t350')
+    expect(names()).toEqual(['木作:天花板', '木作:窗簾盒'])
+    press('z', { ctrlKey: true })
+    expect(names()).toEqual(['木作:天花板'])
+    expect(screen.queryByText(/^已貼上/)).toBeNull()
+    press('z', { ctrlKey: true })
+    expect(names()).toEqual(['木作:櫃體', '木作:天花板'])
+    expect(screen.queryByRole('button', { name: '復原「櫃體」' })).toBeNull()
+    press('z', { ctrlKey: true })
+    expect(names()).toEqual(['木作:天花板', '木作:櫃體'])
+    expect(shown[0].unitPrice).toBe('2500')
+    press('z', { metaKey: true })
+    expect(shown[0].unitPrice).toBe('1000')
+    expect(cell(1, '單價')).toHaveFocus()
+    press('z', { ctrlKey: true })
+    expect(shown[0].unitPrice).toBe('1000')
+    press('Z', { ctrlKey: true, shiftKey: true })
+    expect(shown[0].unitPrice).toBe('2500')
+    press('y', { ctrlKey: true })
+    expect(names()).toEqual(['木作:櫃體', '木作:天花板'])
+  })
+
+  it('computes a sum in the quantity and price cells when leaving them', async () => {
+    await open([named('木作', '天花板')])
+    focus(1, '數量')
+    type('=3.6*2.7')
+    press('Tab')
+    expect(shown[0].quantity).toBe('9.72')
+    focus(1, '單價')
+    type('=1200*3+500')
+    expect(cell(1, '單價')).not.toHaveAttribute('aria-invalid')
+    press('Enter')
+    expect(shown[0].unitPrice).toBe('4100')
+    focus(1, '單價')
+    type('=1200*')
+    press('Enter')
+    expect(shown[0].unitPrice).toBe('=1200*')
+    expect(cell(1, '單價')).toHaveAccessibleDescription(/算式看不懂/)
+  })
+
+  it('says why a row does not move past its trade and offers to move the whole trade', async () => {
+    await open([named('木作', '天花板'), named('水電', '插座'), named('水電', '開關')])
+    focus(2, '項目')
+    press('ArrowUp', { altKey: true })
+    expect(names()).toEqual(['木作:天花板', '水電:插座', '水電:開關'])
+    expect(screen.getByText('已是水電第一項')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '移動整個工種' }))
+    expect(screen.getByRole('dialog', { name: '工種順序' })).toBeInTheDocument()
+  })
+
+  it('turns a negative price into a deduction on change orders', async () => {
+    await open([named('木作', '天花板')], true)
+    focus(1, '單價')
+    type('-5000')
+    press('Enter')
+    expect(shown[0]).toMatchObject({ deduction: true, unitPrice: '5000', quantity: '1' })
+    expect(cell(1, '單價')).not.toHaveAttribute('aria-invalid')
   })
 
   it('names a new trade and starts its first row', async () => {

@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import type { CatalogItem } from '../../api/types.ts'
 import { amountText, cellIssue, cellPatch, cellText, checkedFields, gridFieldNames, isCheckedField, type GridField } from '../../lib/itemGrid.ts'
-import { fieldIssue } from '../../lib/itemIssues.ts'
+import { discountHint, fieldIssue, isNegative } from '../../lib/itemIssues.ts'
 import { draftAmount, isUnpriced, lacksQuantity, listDetailOf, listDetailText, type DraftItem, type ItemField } from '../../lib/items.ts'
 import { maxItemSpace } from '../../lib/itemSpaces.ts'
 import ItemActionsMenu, { type ItemAction } from '../ItemActionsMenu.tsx'
@@ -30,18 +30,20 @@ type Props = {
   onUpdate: (key: string, patch: Partial<DraftItem>) => void
   onPickCatalog: (key: string, picked: CatalogItem) => void
   onAct: (act: RowAct, key: string) => void
+  onDiscount?: () => void
 }
 
 const noProps = {}
 const noRef = () => undefined
 
-function GridRow({ item, id, position, first, last, fields, catalog, units, rooms, allowDeduction, measured, flagged, landed, alerted, onUpdate, onPickCatalog, onAct }: Props) {
+function GridRow({ item, id, position, first, last, fields, catalog, units, rooms, allowDeduction, measured, flagged, landed, alerted, onUpdate, onPickCatalog, onAct, onDiscount }: Props) {
   const { key } = item
-  const issues = checkedFields.map((field) => ({ field, text: cellIssue(item, field) })).filter(({ text }) => text)
-  const alertText = alerted ? fieldIssue(item, alerted) : ''
+  const issues = checkedFields.map((field) => ({ field, text: cellIssue(item, field, allowDeduction) })).filter(({ text }) => text)
+  const alertText = alerted ? fieldIssue(item, alerted, allowDeduction) : ''
   const detail = listDetailOf(item)
   const notesId = `${id}-notes`
   const messages = [...new Set([alertText, ...issues.map(({ text }) => text)].filter(Boolean))]
+  const toDiscount = isNegative(item, 'unitPrice') || isNegative(item, 'quantity') ? onDiscount : undefined
   const actions: ItemAction[] = [
     { label: '上移', disabled: first, onSelect: () => onAct('up', key) },
     { label: '下移', disabled: last, onSelect: () => onAct('down', key) },
@@ -119,9 +121,14 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
           {detail && <span className="items-grid__detail">{listDetailText(detail)}</span>}
           {messages.map((text) => (
             <span key={text} className={text === alertText ? 'items-grid__issue items-grid__issue--shown' : 'items-grid__issue'}>
-              {text}
+              {toDiscount ? text.replace(`，${discountHint}`, '') : text}
             </span>
           ))}
+          {toDiscount && (
+            <button type="button" className={alertText ? 'items-grid__issue items-grid__issue--shown items-grid__fix' : 'items-grid__issue items-grid__fix'} onClick={toDiscount}>
+              {discountHint} ›
+            </button>
+          )}
         </div>
       )}
     </td>

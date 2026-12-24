@@ -38,12 +38,15 @@ import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { selectionPath, selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
 import { messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { useSaveKey } from '../lib/useSaveKey.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
@@ -107,6 +110,8 @@ function ChangeOrderPage() {
   const saving = useSingleRun()
   const [sending, setSending] = useState(false)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const wide = useWideScreen()
+  const [deskNote, setDeskNote] = useState<HTMLElement | null>(null)
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
   const needSpaces = useNeedSpaces(caseId, editable)
@@ -180,38 +185,30 @@ function ChangeOrderPage() {
     }
   }, [caseId])
 
-  function blockUnpriced(): boolean {
-    const unpriced = unpricedItems(drafts)
-    if (unpriced.length === 0) {
+  function blockWrong(items = drafts): boolean {
+    const wrong = wrongCells(items)
+    if (wrong.length === 0) {
       return false
     }
-    setError(unpricedMessage(unpriced))
-    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
+    setError(wrongCellsMessage(items, wrong))
+    editor.current?.revealCells(wrong)
     return true
   }
 
   function buildInput(typed = { drafts, reason }): ChangeOrderInput | null {
+    if (blockWrong(typed.drafts)) {
+      return null
+    }
     const days = extraDays.trim() === '' ? 0 : Number(extraDays)
     if (!Number.isInteger(days) || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
-      return null
-    }
-    if (blockUnpriced()) {
-      return null
-    }
-    const { items, error: conversionError, invalid } = toLineItems(typed.drafts)
-    if (conversionError) {
-      setError(conversionError)
-      if (invalid) {
-        editor.current?.revealItem(invalid.key, invalid.field)
-      }
       return null
     }
     if (!title.trim()) {
       setError('請填寫變更單標題')
       return null
     }
-    return { title: title.trim(), reason: typed.reason.trim(), items, photoIds, extraDays: days, replyDays }
+    return { title: title.trim(), reason: typed.reason.trim(), items: toLineItems(typed.drafts).items, photoIds, extraDays: days, replyDays }
   }
 
   async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
@@ -258,6 +255,19 @@ function ChangeOrderPage() {
       return null
     }
   }
+
+  function saveByKey() {
+    const wrong = wrongCells(drafts).length
+    if (wrong > 0) {
+      setNotice(`還有 ${wrong} 格要改，還沒儲存`)
+    } else if (order && typed === opened) {
+      setNotice('已儲存')
+    } else if (photosPending === 0 && !saving.busy) {
+      void saving.run(save)
+    }
+  }
+
+  useSaveKey(editable, saveByKey)
 
   async function saveBeforeLeaving(): Promise<boolean> {
     if (photosPending > 0) {
@@ -461,7 +471,7 @@ function ChangeOrderPage() {
             <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
           </label>
           {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} allowDeduction spaces={spaces} needSpaces={needSpaces} />
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
@@ -560,20 +570,21 @@ function ChangeOrderPage() {
               還沒有項目，加了才能送給業主
             </p>
           ) : (
-            editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+            editable && <UnpricedNotice wrong={wrongCells(drafts)} onJump={(cells) => editor.current?.revealCells(cells)} />
           )
         }>
         <span className="action-bar__total">
           {(editable ? taxRate : (order?.taxRate ?? 0)) > 0 ? '淨額（含稅）' : '淨額'}
           <Money amount={total} />
         </span>
+        {wide && <div ref={setDeskNote} className="desk-note" />}
         {editable && (
           <>
             <button type="button" className="button button--secondary" disabled={photosPending > 0 || saving.busy} onClick={() => void saving.run(save)}>
               儲存
             </button>
             <button type="button" className="button button--primary" disabled={noLines || photosPending > 0 || handling || saving.busy} aria-busy={handling} aria-describedby={noLines ? 'no-lines' : undefined}
-              onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}
+              onClick={() => buildInput() && studioGate.guard(guardUnits)}
             >
               {handling ? '處理中…' : '送給業主簽認'}
             </button>
