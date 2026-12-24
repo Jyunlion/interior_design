@@ -272,7 +272,7 @@ function CaseHandover({ caseData }: Props) {
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
         </>
       ) : (
-        <p className="hint">列出要交給業主的鑰匙、遙控器、保固書與剩料，業主逐項勾選並簽名；簽收後就不能再改。另見<Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>與<Link to="/care-guides">保養須知</Link>。</p>
+        <p className="hint">列出要交給業主的鑰匙、遙控器、保固書與剩料，業主逐項勾選並簽名；簽收後就不能再改。另見<Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>與<Link to="/studio/care-guides">保養須知</Link>。</p>
       )}
       {!locked && data.token && data.items.length > 0 && (
         <p className={pending > 0 && data.sharedAt ? 'muted' : 'text-warning'}>
