@@ -1,10 +1,9 @@
-import type { Case, CaseClientTodo, CrewAssignment, OpenDecision } from '../api/types.ts'
+import type { Case, CaseClientTodo, CrewAssignment, OpenDecision, ShiftNotice } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { finishMoveText } from './finishNotice.ts'
 import { formatDay } from './schedule.ts'
 import { scheduleBeyondFinish } from './scheduleChart.ts'
 import { selectionTitle } from './selections.ts'
-import type { ShiftNotice } from './shiftNotices.ts'
 
 type NewsCase = Pick<Case, 'name' | 'clientName' | 'workCalendar' | 'finishOn'>
 

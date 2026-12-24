@@ -4379,6 +4379,7 @@ export type CrewShiftInput = {
   version: string
   finishOn: string
   finishReason: string
+  reason: string
   visit: CrewAssignmentInput | null
 }
 
@@ -4386,7 +4387,20 @@ export type CrewShiftUndoInput = { key: string }
 
 export type ShiftedCrewVisit = CrewAssignment & { shareToken: string; movedFrom: CrewDates }
 
-export type CrewShiftResult = { key: string; visits: ShiftedCrewVisit[]; finishChange: FinishChange | null }
+export type ShiftNotice = {
+  caseId: number
+  caseName: string
+  key: string
+  visits: ShiftedCrewVisit[]
+  finishChange: FinishChange | null
+  appointments: ShiftedAppointment[]
+  deliveries: ShiftedDelivery[]
+  sent: string[]
+  reason: string
+  late?: boolean
+}
+
+export type ShiftNoticeInput = { key: string; sent: string; done: boolean }
 
 export type FirstMeetingPhoto = { inspirationId: number; reaction: ProposalReaction }
 

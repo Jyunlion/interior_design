@@ -368,7 +368,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
@@ -419,7 +419,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts') || url.includes('/schedule?from=')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices') || url.includes('/schedule?from=')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(saved.length > 0 ? [moved] : [pending]))
@@ -455,7 +455,7 @@ describe('ScheduleTab', () => {
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        if (url.endsWith('/crew-contacts')) {
+        if (url.endsWith('/crew-contacts') || url.endsWith('/shift-notices')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
@@ -1246,6 +1246,7 @@ describe('ScheduleTab', () => {
     const carpenter = { ...base, id: 2, trade: '木作', crewName: '阿華', startsOn: '2099-12-18', endsOn: '2099-12-19' }
     const planned = { id: 1, trade: '泥作', crewName: '阿明', from: { startsOn: '2099-12-14', endsOn: '2099-12-16' }, to: { startsOn: '2099-12-14', endsOn: '2099-12-18' }, confirmed: false, alongside: false, asked: false, picked: true, clashes: [], overlaps: [] }
     const plan = { version: 'v1', caseId: 7, caseName: '陳宅', workdays: 2, moved: planned, later: [], appointments: [], deliveries: [], finishOn: '', lastEndsOn: '2099-12-18' }
+    const notice = { caseId: 7, caseName: '陳宅', key: 'k', visits: [{ ...tiler, endsOn: '2099-12-18', shareToken: 'abc', movedFrom: planned.from }], finishChange: null, appointments: [], deliveries: [], sent: [], reason: '' }
     const previews: string[] = []
     const posted: unknown[] = []
     vi.stubGlobal(
@@ -1255,12 +1256,12 @@ describe('ScheduleTab', () => {
         if (url.includes('/schedule/1/shift')) {
           if (init?.method === 'POST') {
             posted.push(JSON.parse(String(init.body)))
-            return Promise.resolve(jsonResponse({ key: 'k', visits: [{ ...tiler, endsOn: '2099-12-18', shareToken: 'abc', movedFrom: { startsOn: tiler.startsOn, endsOn: tiler.endsOn } }], finishChange: null }))
+            return Promise.resolve(jsonResponse(notice))
           }
           previews.push(url.split('?')[1])
           return Promise.resolve(jsonResponse(plan))
         }
-        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [tiler, carpenter] : []))
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [tiler, carpenter] : url.endsWith('/7/shift-notices') && posted.length > 0 ? [notice] : []))
       }),
     )
     render(

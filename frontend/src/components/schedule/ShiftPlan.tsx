@@ -1,12 +1,11 @@
 import { type ReactNode, type RefObject, useState } from 'react'
 import { ApiError, errorMessage } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { CrewShiftPlan, CrewShiftVisit, WorkCalendar } from '../../api/types.ts'
+import type { CrewShiftPlan, CrewShiftVisit, ShiftNotice, WorkCalendar } from '../../api/types.ts'
 import { shortRange } from '../../lib/crewDateChange.ts'
 import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { daysText } from '../../lib/scheduleBoard.ts'
 import { formatDay, formatDayRange } from '../../lib/schedule.ts'
-import { keepShiftNotice, type ShiftNotice } from '../../lib/shiftNotices.ts'
 import { shiftReason, shiftWords } from '../../lib/shiftWords.ts'
 import { skippedText } from '../../lib/skippedDays.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -70,17 +69,16 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, 
     setSaving(true)
     setError('')
     try {
-      const result = await crewShiftApi.apply(visit.id, {
+      const notice = await crewShiftApi.apply(visit.id, {
         startsOn: dates.startsOn,
         endsOn: dates.endsOn || dates.startsOn,
         picked: chosen,
         version: current.version,
         finishOn: moving ? finishOn : '',
         finishReason: moving?.reason.trim() ?? '',
+        reason: usualReason(current),
         visit: edited ?? null,
       })
-      const notice = { ...result, caseId: current.caseId, caseName: current.caseName, savedAt: Date.now(), appointments: current.appointments, deliveries: current.deliveries, sent: [], reason: usualReason(current), ...(current.finishOn && { late: late && !moving }) }
-      keepShiftNotice(notice)
       onShifted(notice)
     } catch (failure) {
       setError(errorMessage(failure))

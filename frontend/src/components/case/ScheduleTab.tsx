@@ -22,7 +22,7 @@ import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payU
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
-import { keptShiftNotices } from '../../lib/shiftNotices.ts'
+import { shiftNoticesFailed, unfinishedNotices } from '../../lib/shiftNotices.ts'
 import { DraftBatches, DraftSheet } from '../schedule/lazyDraft.ts'
 import { ShiftSheet } from '../schedule/lazyShift.ts'
 import SiteReminders from '../schedule/SiteReminders.tsx'
@@ -126,7 +126,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
   const [shifting, setShifting] = useState<ShiftStart | null>(null)
-  const [untold, setUntold] = useState(() => keptShiftNotices(caseData.id))
+  const untold = useLoaded(`shift-notices:${caseData.id}`, () => crewShiftApi.notices(caseData.id))
   const shiftOpener = useRef<HTMLElement | null>(null)
   const [drafting, setDrafting] = useState(false)
   const [newDraft, setNewDraft] = useState('')
@@ -231,11 +231,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   function closeShift() {
     setShifting(null)
-    setUntold(keptShiftNotices(caseData.id))
   }
 
   function datesShifted() {
     refresh()
+    untold.reload()
     onChanged?.()
   }
 
@@ -261,7 +261,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const arrivedAt = `${arrival}${hash}`
   const linkedFinished = finished.some(({ id }) => linksToVisit(hash, id) || id === orderVisitId)
   const showsFinished = linkedFinished && finishedChoice?.visit !== arrivedAt ? true : (finishedChoice?.open ?? false)
-  const reminders = siteReminders({ caseData, visits: assignments ?? [], notices: untold, unlisted, today })
+  const reminders = siteReminders({ caseData, visits: assignments ?? [], notices: unfinishedNotices(untold.value), unlisted, today })
   const showsForm = adding || startWith !== undefined
   const canDraft = assignments !== null && !caseData.acceptedAt && Boolean(caseData.unscheduledTrades?.length)
   const draftFirst = canDraft && assignments.length === 0
@@ -290,6 +290,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   return (
     <section className="stack">
       <h2 className="visually-hidden">工班排程</h2>
+      {untold.phase === 'failed' && <LoadRetryNotice text={shiftNoticesFailed} onRetry={untold.reload} />}
       <SiteReminders
         caseData={caseData}
         assignments={assignments}
@@ -446,7 +447,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       )}
       {shifting && (
         <Suspense fallback={null}>
-          <ShiftSheet start={shifting} today={today} opener={shiftOpener} onChanged={datesShifted} onClose={closeShift} />
+          <ShiftSheet start={shifting} today={today} opener={shiftOpener} onChanged={datesShifted} onTold={untold.reload} onClose={closeShift} />
         </Suspense>
       )}
     </section>

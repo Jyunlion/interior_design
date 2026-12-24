@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CaseCrewAssignment, FinishChange, ShiftedCrewVisit } from '../api/types.ts'
+import { describe, expect, it } from 'vitest'
+import type { CaseCrewAssignment, FinishChange, ShiftedCrewVisit, ShiftNotice } from '../api/types.ts'
 import { appointmentName, canShiftLater, crewsToTell, deliveryNowText, tradeNowText, withCurrentVisits, workdaysLater } from './crewShift.ts'
 import { crewShiftMessage } from './shiftMessages.ts'
-import { clientKey, forgetShiftNotice, keepShiftNotice, keptShiftNotices, leftToTell, type ShiftNotice } from './shiftNotices.ts'
+import { clientKey, leftToTell, unfinishedNotices } from './shiftNotices.ts'
 
 const today = '2026-12-21'
 const calendar = { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] }
@@ -73,14 +73,9 @@ describe('who to tell', () => {
   })
 })
 
-describe('kept notices', () => {
+describe('who is left to tell', () => {
   const change = { toOn: '2027-01-10' } as FinishChange
-  const notice = (caseId: number, patch: Partial<ShiftNotice> = {}): ShiftNotice => ({ caseId, caseName: '王宅', key: 'k', savedAt: Date.now(), visits: [shifted(1, '泥作', '阿明', '2026-12-24')], finishChange: null, appointments: [], deliveries: [], sent: [], ...patch })
-
-  afterEach(() => {
-    localStorage.clear()
-    vi.useRealTimers()
-  })
+  const notice = (caseId: number, patch: Partial<ShiftNotice> = {}): ShiftNotice => ({ caseId, caseName: '王宅', key: 'k', visits: [shifted(1, '泥作', '阿明', '2026-12-24')], finishChange: null, appointments: [], deliveries: [], sent: [], reason: '', ...patch })
 
   it('counts the client only when the finish date changed', () => {
     expect(leftToTell(notice(1))).toBe(1)
@@ -88,22 +83,9 @@ describe('kept notices', () => {
     expect(leftToTell(notice(1, { finishChange: change, sent: ['crew-阿明', clientKey] }))).toBe(0)
   })
 
-  it('come back per case until told, dismissed or a week old', () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
-    keepShiftNotice(notice(1))
-    keepShiftNotice(notice(12))
-    keepShiftNotice(notice(3, { sent: ['crew-阿明'] }))
-    expect(keptShiftNotices().map(({ caseId }) => caseId).sort()).toEqual([1, 12])
-    expect(keptShiftNotices(1).map(({ caseId }) => caseId)).toEqual([1])
-    forgetShiftNotice(1)
-    expect(keptShiftNotices(1)).toEqual([])
-    vi.setSystemTime(new Date('2026-12-28T03:00:00Z'))
-    expect(keptShiftNotices()).toEqual([])
-  })
-
-  it('ignores a broken entry', () => {
-    localStorage.setItem('crewShift:9', '{"visits":1}')
-    expect(keptShiftNotices()).toEqual([])
+  it('lists only the cases with someone left to tell', () => {
+    const told = [notice(1), notice(2, { sent: ['crew-阿明'] }), notice(3, { visits: [] }), notice(4, { visits: [], finishChange: change })]
+    expect(unfinishedNotices(told).map(({ caseId }) => caseId)).toEqual([1, 4])
+    expect(unfinishedNotices(null)).toEqual([])
   })
 })

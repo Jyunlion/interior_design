@@ -189,7 +189,7 @@ func TestShiftMovesEveryPickedVisitTogetherAndTellsTheCrews(t *testing.T) {
 	}
 
 	input.FinishReason = "泥作多 2 個工作天"
-	var result store.CrewShiftResult
+	var result store.ShiftNotice
 	f.shift(input, http.StatusOK, &result)
 	if f.dates() != shiftedDates {
 		t.Fatalf("dates = %s", f.dates())
@@ -229,7 +229,7 @@ func TestShiftSavesTheRestOfTheEditedVisitWithTheNewDates(t *testing.T) {
 	f := newShiftFixture(t)
 	input := f.input(f.preview("").Version, f.wood, f.paint, f.cleaning)
 	input.Visit = &store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿土", CrewPhone: "0912", StartsOn: "2026-12-07", EndsOn: "2026-12-11", Note: "加做壁癌"}
-	var result store.CrewShiftResult
+	var result store.ShiftNotice
 	f.shift(input, http.StatusOK, &result)
 	if visit := f.visit(f.tiles); visit.Note != "加做壁癌" || visit.CrewPhone != "0912" || f.dates() != shiftedDates {
 		t.Fatalf("visit = %+v, dates = %s", visit, f.dates())
@@ -247,7 +247,7 @@ func TestUndoPutsBackDatesConfirmationsAndTheFinishDate(t *testing.T) {
 	f.crewConfirms(f.paint, "阿彩")
 	input := f.input(f.preview("").Version, f.wood, f.paint, f.cleaning)
 	input.FinishOn, input.FinishReason = "2026-12-18", "泥作多 2 個工作天"
-	var result store.CrewShiftResult
+	var result store.ShiftNotice
 	f.shift(input, http.StatusOK, &result)
 	f.tc.anonymous().do(http.MethodGet, "/api/share/"+f.tc.assignmentLink(f.paint), nil, http.StatusOK, nil)
 
@@ -275,7 +275,7 @@ func TestUndoPutsBackDatesConfirmationsAndTheFinishDate(t *testing.T) {
 func TestUndoIsRefusedAfterAnotherChange(t *testing.T) {
 	t.Parallel()
 	f := newShiftFixture(t)
-	var result store.CrewShiftResult
+	var result store.ShiftNotice
 	f.shift(f.input(f.preview("").Version, f.wood, f.paint, f.cleaning), http.StatusOK, &result)
 	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", f.cleaning), store.CrewAssignmentInput{Trade: "清潔", CrewName: "阿潔", StartsOn: "2026-12-19"}, http.StatusOK, nil)
 	before := f.dates()
@@ -333,5 +333,90 @@ func TestClientHearsOfAShiftForTwoWeeksUnlessItIsUndone(t *testing.T) {
 	*f.tc.clock = f.tc.clock.AddDate(0, 0, 1)
 	if got := shiftedOn(); got != "" {
 		t.Fatalf("after 15 days: %q", got)
+	}
+}
+
+func (f shiftFixture) notices(path string) []store.ShiftNotice {
+	f.tc.t.Helper()
+	var notices []store.ShiftNotice
+	f.tc.do(http.MethodGet, path, nil, http.StatusOK, &notices)
+	return notices
+}
+
+func TestShiftNoticeStaysOnEveryDeviceUntilEveryoneIsTold(t *testing.T) {
+	t.Parallel()
+	f := newShiftFixture(t)
+	const everywhere = "/api/shift-notices"
+	ofCase, update := fmt.Sprintf("/api/cases/%d/shift-notices", f.caseID), fmt.Sprintf("/api/cases/%d/shift-notice", f.caseID)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", f.caseID), store.AppointmentInput{StartsOn: "2026-12-11", StartsAt: "10:00", Title: "看木作"}, http.StatusCreated, nil)
+	if got := f.notices(everywhere); len(got) != 0 {
+		t.Fatalf("before any shift = %+v", got)
+	}
+	input := f.input(f.preview("").Version, f.wood, f.paint, f.cleaning)
+	input.Reason = strings.Repeat("晚", 501)
+	f.shift(input, http.StatusBadRequest, nil)
+	input.Reason = "泥作晚 2 個工作天"
+	var shifted store.ShiftNotice
+	f.shift(input, http.StatusOK, &shifted)
+	if shifted.CaseName != "林宅" || shifted.Reason != input.Reason || shifted.Late == nil || !*shifted.Late || len(shifted.Appointments) != 1 || len(shifted.Sent) != 0 {
+		t.Fatalf("shifted = %+v", shifted)
+	}
+
+	f.tc.do(http.MethodPost, update, store.ShiftNoticeInput{Key: shifted.Key}, http.StatusBadRequest, nil)
+	f.tc.do(http.MethodPost, update, store.ShiftNoticeInput{Key: "another", Done: true}, http.StatusNoContent, nil)
+	for _, who := range []string{"crew-阿土", "crew-阿華", "crew-阿土"} {
+		f.tc.do(http.MethodPost, update, store.ShiftNoticeInput{Key: shifted.Key, Sent: who}, http.StatusNoContent, nil)
+	}
+	f.crewConfirms(f.paint, "阿彩")
+	f.tc.do(http.MethodPost, "/api/share/"+f.tc.assignmentLink(f.tiles)+"/done", store.CrewDoneInput{Name: "阿土"}, http.StatusOK, nil)
+	for _, path := range []string{everywhere, ofCase} {
+		got := f.notices(path)
+		if len(got) != 1 || !slices.Equal(got[0].Sent, []string{"crew-阿土", "crew-阿華"}) || len(got[0].Visits) != 3 {
+			t.Fatalf("%s = %+v", path, got)
+		}
+		wood, paint := got[0].Visits[0], got[0].Visits[1]
+		if wood.ID != f.wood || wood.StartsOn != "2026-12-12" || wood.MovedFrom.StartsOn != "2026-12-10" || paint.ConfirmedAt == nil || paint.ShareToken == "" {
+			t.Fatalf("%s visits = %+v", path, got[0].Visits)
+		}
+	}
+	if got := f.notices(fmt.Sprintf("/api/cases/%d/shift-notices", f.otherID)); len(got) != 0 {
+		t.Fatalf("another case = %+v", got)
+	}
+
+	f.tc.do(http.MethodPost, update, store.ShiftNoticeInput{Key: shifted.Key, Done: true}, http.StatusNoContent, nil)
+	if got := f.notices(everywhere); len(got) != 0 {
+		t.Fatalf("after telling everyone = %+v", got)
+	}
+}
+
+func TestShiftNoticeEndsWithTheUndoAnArchivedCaseOrAWeek(t *testing.T) {
+	t.Parallel()
+	f := newShiftFixture(t)
+	const everywhere = "/api/shift-notices"
+	input := f.input(f.preview("").Version, f.wood, f.paint, f.cleaning)
+	input.FinishOn, input.FinishReason = "2026-12-18", "泥作多 2 個工作天"
+	f.shift(input, http.StatusOK, nil)
+	got := f.notices(everywhere)
+	if len(got) != 1 || got[0].FinishChange == nil || got[0].FinishChange.ToOn != "2026-12-18" || got[0].Late == nil || *got[0].Late {
+		t.Fatalf("notices = %+v", got)
+	}
+	f.undo(input.Version, http.StatusNoContent)
+	if got := f.notices(everywhere); len(got) != 0 {
+		t.Fatalf("after undoing = %+v", got)
+	}
+
+	f.shift(input, http.StatusOK, nil)
+	*f.tc.clock = f.tc.clock.AddDate(0, 0, 6)
+	if got := f.notices(everywhere); len(got) != 1 {
+		t.Fatalf("after six days = %+v", got)
+	}
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", f.caseID), nil, http.StatusOK, nil)
+	if got := f.notices(everywhere); len(got) != 0 {
+		t.Fatalf("archived = %+v", got)
+	}
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/unarchive", f.caseID), nil, http.StatusOK, nil)
+	*f.tc.clock = f.tc.clock.AddDate(0, 0, 1)
+	if got := f.notices(everywhere); len(got) != 0 {
+		t.Fatalf("after a week = %+v", got)
 	}
 }

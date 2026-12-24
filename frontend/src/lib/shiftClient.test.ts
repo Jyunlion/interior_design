@@ -61,7 +61,7 @@ describe('the message to the client', () => {
   it('names the new finish date, the visit to arrange again and the next choice', () => {
     const finishChange = { fromOn: '2027-03-12', toOn: '2027-03-15', reason: '泥作多做兩天' } as FinishChange
     const appointment = { id: 1, title: '看木作', startsOn: '2027-02-03', startsAt: '14:00', now: { trade: '木作', startsOn: '2027-02-11', endsOn: '2027-02-20', working: false } }
-    const message = shiftClientMessage(news({ notice: { finishChange, appointments: [appointment] }, todos: [{ kind: 'selections', decisions: [{ location: '客浴', item: '地磚', by: '2027-01-28' }] }] }))
+    const message = shiftClientMessage(news({ notice: { finishChange, appointments: [appointment], reason: '' }, todos: [{ kind: 'selections', decisions: [{ location: '客浴', item: '地磚', by: '2027-01-28' }] }] }))
     expect(message).toContain('調整：泥作多做兩天。\n預計完工從 2027/3/12 改到 2027/3/15（晚 2 個工作天）。')
     expect(message).toContain('原本約 2/3（三） 14:00 的「看木作」要改時間，我再跟您約。\n麻煩您在 1/28（四）前選好「客浴・地磚」，才來得及訂貨。')
     expect(message).not.toContain('不用另外做什麼')
@@ -71,7 +71,7 @@ describe('the message to the client', () => {
   it('does not promise a finish date the schedule no longer meets', () => {
     const caseData = { ...news().caseData, finishOn: '2027-02-15' }
     expect(shiftClientMessage(news({ caseData }))).toContain('目前排到 2/20（六），比預計完工日 2/15（一）晚，完工日我確認後再跟您說。')
-    expect(shiftClientMessage(news({ caseData: { ...caseData, finishOn: '' }, notice: { finishChange: null, appointments: [] } }))).toBe('王先生您好，「信義住宅」的工班日期有調整。\n您這邊不用另外做什麼。\n新的日期都在這裡：')
+    expect(shiftClientMessage(news({ caseData: { ...caseData, finishOn: '' }, notice: { finishChange: null, appointments: [], reason: '' } }))).toBe('王先生您好，「信義住宅」的工班日期有調整。\n您這邊不用另外做什麼。\n新的日期都在這裡：')
   })
 
   it('sums the client up in the list, also for a notice kept before this existed', () => {
