@@ -20,6 +20,7 @@ type PlanItem struct {
 	Caution string      `json:"caution,omitempty"`
 	Done    bool        `json:"done,omitempty"`
 	Options []int64     `json:"options,omitempty"`
+	PhotoID int64       `json:"photoId,omitempty"`
 }
 
 type PlanDrawing struct {
@@ -42,6 +43,7 @@ type DrawingPlan struct {
 	Items       []PlanItem    `json:"items"`
 	Elsewhere   []PlanSpot    `json:"elsewhere"`
 	Drawings    []PlanDrawing `json:"drawings"`
+	Viewers     []PlanViewer  `json:"viewers"`
 }
 
 type PlanSpot struct {
@@ -181,9 +183,13 @@ func (s *Store) readPlanSources(caseID int64, sources *planSources) []func(conte
 
 func (s *Store) punchItemsForPlan(ctx context.Context, caseID int64) ([]PunchItem, error) {
 	items := []PunchItem{}
-	err := eachRow(ctx, s.db, "punch items for plan", `SELECT `+punchItemColumns+` FROM punch_items WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, []any{caseID, PunchOpen},
+	err := eachRow(ctx, s.db, "punch items for plan", `SELECT `+punchItemColumns+`, (SELECT MIN(p.id) FROM photos p WHERE p.punch_item_id = punch_items.id) FROM punch_items WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, []any{caseID, PunchOpen},
 		func(row rowScanner) error {
-			item, err := scanPunchItem(row)
+			var photoID sql.NullInt64
+			item, err := scanPunchItem(row, &photoID)
+			if photoID.Valid {
+				item.PhotoIDs = []int64{photoID.Int64}
+			}
 			items = append(items, item)
 			return err
 		})
@@ -218,7 +224,11 @@ func (sources planSources) items(caseID int64) ([]PlanItem, map[selectionPlace]i
 	selections, firstOf := selectionPlanItems(sources.selections.of(caseID))
 	items = append(items, selections...)
 	for _, punch := range sources.punch {
-		items = append(items, punchPlanItem(punch.ID, punch.Location, punch.Description, punch.Trade, punch.Status == PunchFixed))
+		item := punchPlanItem(punch.ID, punch.Location, punch.Description, punch.Trade, punch.Status == PunchFixed)
+		if len(punch.PhotoIDs) > 0 {
+			item.PhotoID = punch.PhotoIDs[0]
+		}
+		items = append(items, item)
 	}
 	return append(items, sources.photos...), firstOf
 }
@@ -245,7 +255,9 @@ func planDrawings(documents []CaseDocument, pins []PlanPin) []PlanDrawing {
 
 func (s *Store) DrawingPlan(ctx context.Context, caseID, groupID int64) (DrawingPlan, error) {
 	var sources planSources
-	reads := append(s.readPlanSources(caseID, &sources), readOf(&sources.photos, caseID, s.sitePhotosForPlan))
+	var viewers planViewerReads
+	reads := append(s.readPlanSources(caseID, &sources), readOf(&sources.photos, caseID, s.sitePhotosForPlan),
+		readOf(&viewers.crews, caseID, s.crewsSeeingPins), readOf(&viewers.client, caseID, s.ClientPlanContent))
 	if err := s.concurrently(ctx, reads...); err != nil {
 		return DrawingPlan{}, err
 	}
@@ -257,7 +269,10 @@ func (s *Store) DrawingPlan(ctx context.Context, caseID, groupID int64) (Drawing
 	document := sources.documents[slices.IndexFunc(sources.documents, func(document CaseDocument) bool { return document.ID == drawings[index].DocumentID })]
 	items, firstOf := sources.items(caseID)
 	plan := DrawingPlan{PlanDrawing: drawings[index], ContentType: document.ContentType, Image: document.planImage(), Page: planPageOf(document, sources.documents),
-		Signed: document.Approval != nil && document.Approval.ConfirmedAt != nil, Marks: []PlanPin{}, Items: items, Elsewhere: []PlanSpot{}, Drawings: drawings}
+		Signed: document.Approval != nil && document.Approval.ConfirmedAt != nil, Marks: []PlanPin{}, Items: items, Elsewhere: []PlanSpot{}, Drawings: drawings, Viewers: []PlanViewer{}}
+	if !plan.Unchecked {
+		plan.Viewers = viewers.of(document, sources.selections.of(caseID))
+	}
 	for _, pin := range sources.pins {
 		pin = pin.onFirstOption(firstOf)
 		if pin.groupID == groupID {
@@ -343,6 +358,7 @@ func sharedPlans(documents []CaseDocument, pins []PlanPin, itemOf func(PlanPin) 
 			}
 			item.ID = pin.ItemID
 			pin.Note = ""
+			pin.Number = len(plan.Marks) + 1
 			plan.Marks = append(plan.Marks, pin)
 			if key := (planItemKey{kind: item.Kind, id: item.ID}); !listed[key] {
 				listed[key] = true

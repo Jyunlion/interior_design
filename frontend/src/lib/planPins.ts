@@ -1,16 +1,6 @@
-import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind, PlanSpots } from '../api/types.ts'
+import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind, PlanSpots, PlanViewer } from '../api/types.ts'
+import { kindLabel, planKinds } from './planKinds.ts'
 import { selectionPath } from './selections.ts'
-
-export const planKinds: { kind: PlanPinKind; label: string }[] = [
-  { kind: 'outlet', label: '插座' },
-  { kind: 'cabinet', label: '櫃體' },
-  { kind: 'selection', label: '選材' },
-  { kind: 'punch', label: '缺失' },
-  { kind: 'photo', label: '照片' },
-  { kind: 'note', label: '備註' },
-]
-
-export const kindLabel = (kind: PlanPinKind) => planKinds.find((known) => known.kind === kind)?.label ?? ''
 
 export const signedWithoutPins = '簽名確認的是圖面，不含圖釘。'
 
@@ -83,4 +73,22 @@ export function spotLink(caseId: number, { drawings, spots }: PlanSpots, item: P
   const alike = (groupId: number) => spots.filter((other) => other.kind === item.kind && other.groupId === groupId).length
   const [best] = [...drawings].sort((a, b) => alike(b.groupId) - alike(a.groupId) || b.pins - a.pins)
   return best ? { to: pinsPath(caseId, best.groupId, `?item=${itemKey(item)}`), placed: false } : null
+}
+
+export const viewerName = ({ trade }: Pick<PlanViewer, 'trade'>) => trade || '業主'
+
+export function marksFor(marks: PlanPin[], viewer?: PlanViewer): PlanPin[] {
+  return viewer ? marks.filter(({ id }) => viewer.pinIds.includes(id)).map((mark) => ({ ...mark, number: viewer.pinIds.indexOf(mark.id) + 1 })) : marks
+}
+
+export function numbersElsewhere({ id, number }: PlanPin, viewers: PlanViewer[] = []): string {
+  return viewers
+    .map((viewer) => ({ name: viewerName(viewer), theirs: viewer.pinIds.indexOf(id) + 1 }))
+    .filter(({ theirs }) => theirs > 0 && theirs !== number)
+    .map(({ name, theirs }) => `${name}看到的是 ${theirs} 號`)
+    .join('・')
+}
+
+export function viewersCountingDifferently(marks: PlanPin[], viewers: PlanViewer[] = []): PlanViewer[] {
+  return viewers.filter((viewer) => marks.some(({ id, number }) => viewer.pinIds.includes(id) && viewer.pinIds.indexOf(id) + 1 !== number))
 }

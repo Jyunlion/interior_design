@@ -263,7 +263,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     ),
     reschedule: <CrewReschedule {...page} />,
     drawingUpdates: <CrewDrawingUpdates {...page} main={focus === 'drawing'} />,
-    contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} onUpdated={onUpdated} />,
+    contentUpdate: crew.contentUpdate && focus !== 'rework' && <CrewContentUpdate token={token} update={crew.contentUpdate} plans={crew.plans} drawings={crew.drawings} onUpdated={onUpdated} />,
     pay: crew.workOrders?.length ? <CrewWorkOrders {...page} main={focus === 'pay'} answered={answeredOrders} onAnswered={(id) => setAnsweredOrders((before) => [...before, id])} /> : <CrewPayAck {...page} main={focus === 'pay'} />,
     go: going && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={focus === 'labor'} />,

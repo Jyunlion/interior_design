@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { errorMessage } from '../api/client.ts'
+import { api, errorMessage } from '../api/client.ts'
 import { planImageUrl, plansApi } from '../api/plans.ts'
-import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind } from '../api/types.ts'
+import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind, PunchItemInput } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PlacingBar from '../components/plan/PlacingBar.tsx'
 import PlanImageSetup from '../components/plan/PlanImageSetup.tsx'
@@ -14,7 +14,7 @@ import PlanRows, { PlanRowDetail } from '../components/plan/PlanRows.tsx'
 import PlanSheet from '../components/plan/PlanSheet.tsx'
 import PlanStage, { type PlanStageHandle } from '../components/plan/PlanStage.tsx'
 import { drawingAnchor } from '../lib/drawingUpdates.ts'
-import { itemKey, itemName, nextUnplaced, pinsPath, type PlanEntry, planEntries, signedWithoutPins, unplacedItems } from '../lib/planPins.ts'
+import { itemKey, itemName, marksFor, nextUnplaced, numbersElsewhere, pinsPath, type PlanEntry, planEntries, signedWithoutPins, unplacedItems, viewerName, viewersCountingDifferently } from '../lib/planPins.ts'
 import type { Point } from '../lib/planView.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/plan.css'
@@ -56,6 +56,8 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
   const [error, setError] = useState('')
   const stage = useRef<PlanStageHandle>(null)
   const opened = useRef(false)
+  const changedDocument = useRef(0)
+  const [viewing, setViewing] = useState('')
 
   const { load } = useFreshLoad(
     groupId,
@@ -75,13 +77,35 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
     return () => document.documentElement.classList.remove('plan-open')
   }, [])
 
-  const entries = useMemo(() => (plan ? planEntries(plan.marks, plan.items) : []), [plan])
+  useEffect(() => {
+    const finish = () => {
+      if (changedDocument.current) {
+        plansApi.finish(changedDocument.current)
+        changedDocument.current = 0
+      }
+    }
+    const finishWhenHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        finish()
+      }
+    }
+    document.addEventListener('visibilitychange', finishWhenHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', finishWhenHidden)
+      finish()
+    }
+  }, [])
+
+  const viewer = plan?.viewers?.find((candidate) => viewerName(candidate) === viewing)
+  const marks = useMemo(() => marksFor(plan?.marks ?? [], viewer), [plan, viewer])
+  const entries = useMemo(() => (plan ? planEntries(marks, plan.items) : []), [plan, marks])
   const backTo = `/cases/${caseId}?tab=documents#${drawingAnchor(groupId)}`
 
   async function run(change: () => Promise<DrawingPlan>, then: (changed: DrawingPlan) => Step): Promise<boolean> {
     setBusy(true)
     try {
       const changed = await change()
+      changedDocument.current = changed.documentId
       setPlan(changed)
       setStep(then(changed))
       setError('')
@@ -122,6 +146,22 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
     )
   }
 
+  async function addDefect(point: Point, input: PunchItemInput): Promise<boolean> {
+    try {
+      const { id } = await api.createPunchItem(caseId, input)
+      await add(point, { kind: 'punch', id })
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  function startPlacing(item?: PlanItem) {
+    setViewing('')
+    setStep({ name: 'place', item })
+  }
+
   const open = (pins: PlanPin[]) => setStep(pins.length === 1 ? { name: 'card', pinId: pins[0].id } : { name: 'list', pinIds: pins.map(({ id }) => id) })
 
   function openEntry({ pin }: PlanEntry) {
@@ -133,7 +173,8 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
   const settingUp = plan.image === '' || step.name === 'page'
   const unplaced = unplacedItems(plan)
   const placing = step.name === 'place' || step.name === 'move'
-  const shownMarks = plan.marks.filter((mark) => !hidden.includes(mark.kind) && !(step.name === 'move' && step.pin.id === mark.id))
+  const countingDifferently = viewersCountingDifferently(plan.marks, plan.viewers)
+  const shownMarks = marks.filter((mark) => !hidden.includes(mark.kind) && !(step.name === 'move' && step.pin.id === mark.id))
   const point = placing ? step.point : undefined
   const draftKind = step.name === 'move' ? step.pin.kind : step.name === 'place' ? step.item?.kind : undefined
   const setPoint = (next: Point) => setStep((current) => (current.name === 'place' || current.name === 'move' ? { ...current, point: next } : current))
@@ -159,12 +200,20 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
         <span className="badge">第 {plan.version} 版</span>
       </header>
       {plan.signed && plan.marks.length > 0 && !settingUp && <p className="plan-signed">{signedWithoutPins}</p>}
-      {!settingUp && <PlanLayers marks={plan.marks} hidden={hidden} onToggle={(kind) => setHidden((kinds) => (kinds.includes(kind) ? kinds.filter((other) => other !== kind) : [...kinds, kind]))} />}
+      {!settingUp && <PlanLayers marks={marks} hidden={hidden} onToggle={(kind) => setHidden((kinds) => (kinds.includes(kind) ? kinds.filter((other) => other !== kind) : [...kinds, kind]))} />}
       {plan.unchecked && !settingUp && !placing && (
         <div className="notice notice--warning plan-check">
           <p>圖面換過了，看一下 {plan.marks.length} 個圖釘還對不對。核對前師傅和業主看不到圖釘。</p>
           <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => void run(() => plansApi.markChecked(plan.documentId), () => browsing)}>
             位置都對
+          </button>
+        </div>
+      )}
+      {viewer && !settingUp && (
+        <div className="plan-as" role="status">
+          <span>{viewerName(viewer)}看到的圖和號碼</span>
+          <button type="button" className="button button--quiet button--small" onClick={() => setViewing('')}>
+            回到我的
           </button>
         </div>
       )}
@@ -201,7 +250,7 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
               <button type="button" className="button button--secondary" onClick={() => setStep({ name: 'list' })}>
                 清單{unplaced.length > 0 && `・還沒標 ${unplaced.length}`}
               </button>
-              <button type="button" className="button button--primary" onClick={() => setStep({ name: 'place' })}>
+              <button type="button" className="button button--primary" onClick={() => startPlacing()}>
                 標位置
               </button>
             </div>
@@ -213,29 +262,41 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
               entry={entries.find(({ pin }) => pin.id === step.pinId)}
               added={step.added}
               next={step.added ? nextUnplaced(plan, entries.find(({ pin }) => pin.id === step.pinId)?.pin.kind ?? 'note') : undefined}
+              elsewhere={plan.marks.filter(({ id }) => !viewer && id === step.pinId).map((pin) => numbersElsewhere(pin, plan.viewers)).join('')}
               busy={busy}
               onClose={() => setStep(browsing)}
               onMove={(pin) => setStep({ name: 'move', pin, point: { x: pin.x, y: pin.y } })}
               onNote={(pin, note) => run(() => plansApi.change(pin.id, { note, x: pin.x, y: pin.y }), () => ({ name: 'card', pinId: pin.id }))}
               onRemove={async (pin) => {
-                setPlan(await plansApi.remove(pin.id))
+                const changed = await plansApi.remove(pin.id)
+                changedDocument.current = changed.documentId
+                setPlan(changed)
                 setStep(browsing)
               }}
-              onNext={(item) => setStep({ name: 'place', item })}
-              onAnother={() => setStep({ name: 'place' })}
+              onNext={startPlacing}
+              onAnother={() => startPlacing()}
             />
           )}
           {step.name === 'list' && (
-            <PlanSheet label="圖釘清單" onClose={() => setStep(browsing)} heading={<h2>{step.pinIds ? `這裡有 ${step.pinIds.length} 個` : `圖上的（${plan.marks.length}）`}</h2>}>
+            <PlanSheet label="圖釘清單" onClose={() => setStep(browsing)} heading={<h2>{step.pinIds ? `這裡有 ${step.pinIds.length} 個` : `圖上的（${marks.length}）`}</h2>}>
+              {!step.pinIds && countingDifferently.length > 0 && (
+                <div className="plan-kinds" role="group" aria-label="照誰看到的號碼">
+                  {['', ...countingDifferently.map(viewerName)].map((name) => (
+                    <button key={name} type="button" className="plan-layer plan-layer--word" aria-pressed={viewing === name} onClick={() => setViewing(name)}>
+                      {name ? `${name}看到的` : '我的號碼'}
+                    </button>
+                  ))}
+                </div>
+              )}
               <PlanRows entries={entries.filter(({ pin }) => !step.pinIds || step.pinIds.includes(pin.id))} onOpen={openEntry} />
               {!step.pinIds && plan.marks.length === 0 && <p className="muted">還沒有圖釘。</p>}
-              {!step.pinIds && unplaced.length > 0 && (
+              {!step.pinIds && !viewer && unplaced.length > 0 && (
                 <>
                   <h2>還沒標（{unplaced.length}）</h2>
                   <ul className="plan-rows">
                     {unplaced.map((item) => (
                       <li key={itemKey(item)}>
-                        <button type="button" className="plan-row" onClick={() => setStep({ name: 'place', item })}>
+                        <button type="button" className="plan-row" onClick={() => startPlacing(item)}>
                           <PlanMark kind={item.kind} />
                           <span className="plan-row__text">
                             <span className="plan-row__title">{item.title}</span>
@@ -258,12 +319,14 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
           {step.name === 'place' && !step.item && step.point && (
             <PlanSheet label="這裡是什麼" heading={<h2>這裡是什麼？</h2>} closeLabel="取消" onClose={() => setStep(browsing)}>
               <PlanPicker
+                caseId={caseId}
                 plan={plan}
                 kind={chosenKind}
                 busy={busy}
                 onKind={setLastKind}
                 onItem={(item) => step.point && void add(step.point, item)}
                 onNote={async (note) => Boolean(step.point && (await add(step.point, { kind: 'note', id: 0 }, note)))}
+                onDefect={async (input) => Boolean(step.point && (await addDefect(step.point, input)))}
               />
             </PlanSheet>
           )}

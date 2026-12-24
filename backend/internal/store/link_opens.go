@@ -20,6 +20,7 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	now := s.Now()
 	stamp := formatTime(now)
 	var opened int
+	var shownBefore string
 	var kind ShareKind
 	var targetID, caseID int64
 	err := s.db.QueryRowContext(ctx,
@@ -31,11 +32,19 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 		   RETURNING kind, target_id, case_id
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
+		 ), shown_before AS (
+		   SELECT v.shown FROM opened JOIN crew_content_views v ON v.crew_assignment_id = opened.target_id WHERE opened.kind = ? AND v.shown <> ''
 		 ), content_shown AS (`+recordCrewContentShown+`)
-		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(target_id), 0), COALESCE(MAX(case_id), 0) FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened, &kind, &targetID, &caseID)
+		 SELECT COUNT(*), COALESCE(MAX(kind), ''), COALESCE(MAX(target_id), 0), COALESCE(MAX(case_id), 0),
+		   CASE WHEN EXISTS (SELECT 1 FROM content_shown) THEN COALESCE((SELECT shown FROM shown_before), '') ELSE '' END FROM opened`,
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew, ShareCrew).Scan(&opened, &kind, &targetID, &caseID, &shownBefore)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
+	}
+	if shownBefore != "" {
+		if err := s.noteCrewSawChanges(ctx, targetID, shownBefore, stamp); err != nil {
+			return true, err
+		}
 	}
 	if opened > 0 {
 		if err := recordEstimateGiven(ctx, s.db, kind, targetID, stamp); err != nil {

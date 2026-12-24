@@ -142,12 +142,21 @@ func (s *Store) changePlan(ctx context.Context, documentID int64, change func(*T
 	return s.DrawingPlan(ctx, drawing.caseID, drawing.groupID)
 }
 
+func (s *Store) changePins(ctx context.Context, documentID int64, change func(*Tx, planDrawing) error) (DrawingPlan, error) {
+	return s.changePlan(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
+		if err := holdCrewPins(ctx, tx, drawing.caseID, drawing.groupID); err != nil {
+			return err
+		}
+		return change(tx, drawing)
+	})
+}
+
 func (s *Store) AddPlanPin(ctx context.Context, documentID int64, input PlanPinInput) (DrawingPlan, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return DrawingPlan{}, err
 	}
-	return s.changePlan(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
+	return s.changePins(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
 		var count, number int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(number), 0) + 1 FROM plan_pins WHERE drawing_group_id = ?`, drawing.groupID).Scan(&count, &number); err != nil {
 			return fmt.Errorf("number plan pin: %w", err)
@@ -186,7 +195,7 @@ func (s *Store) changePin(ctx context.Context, pinID int64, change func(*Tx) (sq
 	if err != nil {
 		return DrawingPlan{}, err
 	}
-	return s.changePlan(ctx, documentID, func(tx *Tx, _ planDrawing) error {
+	return s.changePins(ctx, documentID, func(tx *Tx, _ planDrawing) error {
 		result, err := change(tx)
 		if err != nil {
 			return fmt.Errorf("change plan pin: %w", err)
@@ -222,11 +231,11 @@ func (s *Store) DeletePlanPin(ctx context.Context, pinID int64) (DrawingPlan, er
 }
 
 func (s *Store) MarkPlanPinsChecked(ctx context.Context, documentID int64) (DrawingPlan, error) {
-	return s.changePlan(ctx, documentID, func(tx *Tx, _ planDrawing) error {
+	return s.changePlan(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET pins_unchecked = FALSE WHERE id = ?`, documentID); err != nil {
 			return fmt.Errorf("mark plan pins checked: %w", err)
 		}
-		return nil
+		return releaseCrewPins(ctx, tx, drawing.groupID)
 	})
 }
 
@@ -254,7 +263,7 @@ func (s *Store) SavePlanImage(ctx context.Context, documentID int64, page int, c
 		return DrawingPlan{}, fmt.Errorf("store plan image: %w", err)
 	}
 	unused := fileName
-	plan, err := s.changePlan(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
+	plan, err := s.changePins(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
 		var replaced string
 		if err := tx.QueryRowContext(ctx, `SELECT plan_file FROM case_documents WHERE id = ?`, documentID).Scan(&replaced); err != nil {
 			return fmt.Errorf("find plan image: %w", err)
@@ -333,6 +342,10 @@ func deletePinsOfRemovedDrawing(ctx context.Context, tx *Tx, groupID int64) erro
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM plan_pins WHERE drawing_group_id = ? AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = ?)`, groupID, groupID); err != nil {
 		return fmt.Errorf("delete pins of drawing: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM plan_pin_holds WHERE drawing_group_id = ? AND NOT EXISTS (SELECT 1 FROM case_documents d WHERE d.group_id = ?)`, groupID, groupID); err != nil {
+		return fmt.Errorf("delete held pins of drawing: %w", err)
 	}
 	return nil
 }

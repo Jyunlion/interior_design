@@ -16,6 +16,7 @@ type Props = {
   label: string
   marks: PlanPin[]
   selected?: number
+  fresh?: number[]
   draft?: PlanDraft
   onDraft?: (point: Point) => void
   onPoint?: (point: Point) => void
@@ -28,7 +29,6 @@ const clusterReach = 26
 const pinReach = 30
 const draftReach = 44
 const headHeight = 18
-const zoomButtons: Size = { width: 84, height: 170 }
 const closeUpZoom = 2.5
 const nudge = 0.004
 const panStep = 60
@@ -57,7 +57,7 @@ function useStageSize(stage: { current: HTMLDivElement | null }): { size: Size; 
   return sizes
 }
 
-function PlanStage({ ref, src, label, marks, selected, draft, onDraft, onPoint, onPins, onEmpty }: Props) {
+function PlanStage({ ref, src, label, marks, selected, fresh = [], draft, onDraft, onPoint, onPins, onEmpty }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const { size, tallest } = useStageSize(stage)
   const [image, setImage] = useState<Size>(none)
@@ -92,8 +92,7 @@ function PlanStage({ ref, src, label, marks, selected, draft, onDraft, onPoint, 
   function reveal(point: Point) {
     const at = onScreen(point, latestView.current, fit)
     const edge = 48
-    const underButtons = at.x > size.width - zoomButtons.width && at.y > size.height - zoomButtons.height
-    if (at.x < edge || at.y < edge + headHeight || at.x > size.width - edge || at.y > size.height - edge / 2 || underButtons) {
+    if (at.x < edge || at.y < edge + headHeight || at.x > size.width - edge || at.y > size.height - edge / 2) {
       show(centredOn(point, latestView.current.zoom, size, fit))
     }
   }
@@ -212,65 +211,67 @@ function PlanStage({ ref, src, label, marks, selected, draft, onDraft, onPoint, 
   const plan = { width: fit.width * shown.zoom, height: fit.height * shown.zoom }
   const draftAt = draft && onScreen(draft.point, shown, fit)
   return (
-    <div className={`plan-stage${shown.zoom < 1.6 ? ' plan-stage--far' : ''}`}>
-      <div ref={stage} className="plan-stage__surface" role="application" aria-label={label} tabIndex={0} onKeyDown={handleKey} {...gestures}>
-        <img
-          className="plan-stage__image"
-          src={src}
-          alt=""
-          draggable={false}
-          style={{ width: plan.width, height: plan.height, transform: `translate(${shown.x}px, ${shown.y}px)` }}
-          onLoad={handleLoad}
-          onError={() => setFailed(true)}
-        />
-        {ready &&
-          groups.map(({ at, members }) => (
-            <span
-              key={members[0].id}
-              className={`plan-pin${members.length > 1 ? ' plan-pin--many' : ''}${members[0].id === selected ? ' plan-pin--selected' : ''}`}
-              data-pin={members.map(({ number }) => number).join(' ')}
-              style={{ left: at.x, top: at.y }}
-            >
-              {members.length > 1 ? `${members.length} 個` : <PlanMark kind={members[0].kind} number={members[0].number} stem />}
+    <>
+      <div className={`plan-stage${shown.zoom < 1.6 ? ' plan-stage--far' : ''}`}>
+        <div ref={stage} className="plan-stage__surface" role="application" aria-label={label} tabIndex={0} onKeyDown={handleKey} {...gestures}>
+          <img
+            className="plan-stage__image"
+            src={src}
+            alt=""
+            draggable={false}
+            style={{ width: plan.width, height: plan.height, transform: `translate(${shown.x}px, ${shown.y}px)` }}
+            onLoad={handleLoad}
+            onError={() => setFailed(true)}
+          />
+          {ready &&
+            groups.map(({ at, members }) => (
+              <span
+                key={members[0].id}
+                className={`plan-pin${members.length > 1 ? ' plan-pin--many' : ''}${members[0].id === selected ? ' plan-pin--selected' : ''}${members.some(({ id }) => fresh.includes(id)) ? ' plan-pin--fresh' : ''}`}
+                data-pin={members.map(({ number }) => number).join(' ')}
+                style={{ left: at.x, top: at.y }}
+              >
+                {members.length > 1 ? `${members.length} 個` : <PlanMark kind={members[0].kind} number={members[0].number} stem />}
+              </span>
+            ))}
+          {ready && draftAt && (
+            <span className="plan-pin plan-pin--draft" data-pin="new" style={{ left: draftAt.x, top: draftAt.y }}>
+              <PlanMark kind={draft.kind ?? 'new'} stem />
             </span>
-          ))}
-        {ready && draftAt && (
-          <span className="plan-pin plan-pin--draft" data-pin="new" style={{ left: draftAt.x, top: draftAt.y }}>
-            <PlanMark kind={draft.kind ?? 'new'} stem />
+          )}
+        </div>
+        {!ready && !failed && <p className="plan-stage__state">圖面載入中…</p>}
+        {failed && (
+          <p className="plan-stage__state" role="alert">
+            圖面打不開，請檢查網路再試。
+          </p>
+        )}
+        {dragging && draft && draftAt && (
+          <span className={`plan-loupe${draftAt.x < size.width / 2 ? ' plan-loupe--right' : ''}`} aria-hidden="true">
+            <img
+              src={src}
+              alt=""
+              style={{
+                width: plan.width * loupeZoom,
+                height: plan.height * loupeZoom,
+                transform: `translate(${loupeSize / 2 - draft.point.x * plan.width * loupeZoom}px, ${loupeSize / 2 - draft.point.y * plan.height * loupeZoom}px)`,
+              }}
+            />
           </span>
         )}
       </div>
-      {!ready && !failed && <p className="plan-stage__state">圖面載入中…</p>}
-      {failed && (
-        <p className="plan-stage__state" role="alert">
-          圖面打不開，請檢查網路再試。
-        </p>
-      )}
-      {dragging && draft && draftAt && (
-        <span className={`plan-loupe${draftAt.x < size.width / 2 ? ' plan-loupe--right' : ''}`} aria-hidden="true">
-          <img
-            src={src}
-            alt=""
-            style={{
-              width: plan.width * loupeZoom,
-              height: plan.height * loupeZoom,
-              transform: `translate(${loupeSize / 2 - draft.point.x * plan.width * loupeZoom}px, ${loupeSize / 2 - draft.point.y * plan.height * loupeZoom}px)`,
-            }}
-          />
-        </span>
-      )}
       <div className="plan-zoom" role="group" aria-label="縮放">
-        <button type="button" aria-label="放大" disabled={!ready || shown.zoom >= most} onClick={() => zoomBy(1.6)}>
-          ＋
-        </button>
         <button type="button" aria-label="縮小" disabled={!ready || shown.zoom <= 1} onClick={() => zoomBy(1 / 1.6)}>
           －
         </button>
         <button type="button" className="plan-zoom__all" disabled={!ready || shown.zoom <= 1} onClick={() => show(wholePlan)}>
           全圖
         </button>
+        <button type="button" aria-label="放大" disabled={!ready || shown.zoom >= most} onClick={() => zoomBy(1.6)}>
+          ＋
+        </button>
       </div>
-    </div>
+    </>
   )
 }
 

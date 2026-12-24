@@ -6,13 +6,13 @@ const image = { width: 2000, height: 1000 }
 const fit = fitted(stage, image)
 
 describe('the plan on the screen', () => {
-  it('shows the whole drawing at first, in the middle of the screen', () => {
-    expect(fit).toEqual({ width: 400, height: 200 })
-    expect(clamped({ zoom: 1, x: 50, y: 0 }, stage, fit)).toEqual({ zoom: 1, x: 0, y: 200 })
+  it('shows the whole drawing at first, with room around it for the pins at its edges', () => {
+    expect(fit).toEqual({ width: 364, height: 182 })
+    expect(clamped({ zoom: 1, x: 50, y: 0 }, stage, fit)).toEqual({ zoom: 1, x: 18, y: 226 })
   })
 
-  it('never lets the drawing leave the screen while panning', () => {
-    expect(clamped({ zoom: 4, x: 90, y: -900 }, stage, fit)).toEqual({ zoom: 4, x: 0, y: -200 })
+  it('never lets the drawing leave the screen while panning, beyond that room', () => {
+    expect(clamped({ zoom: 4, x: 90, y: -900 }, stage, fit)).toEqual({ zoom: 4, x: 18, y: -134 })
   })
 
   it('keeps the spot under the fingers in place while zooming', () => {
@@ -29,7 +29,7 @@ describe('the plan on the screen', () => {
   })
 
   it('zooms a large drawing further than a small one', () => {
-    expect(maxZoom(fit, { width: 3400, height: 1700 })).toBeCloseTo(12.75)
+    expect(maxZoom(fit, { width: 3400, height: 1700 })).toBe(14)
     expect(maxZoom(fit, { width: 500, height: 250 })).toBe(4)
   })
 })
@@ -48,7 +48,7 @@ describe('pins that overlap', () => {
 
   it('come apart at the zoom where the closest two no longer overlap', () => {
     const points = [{ x: 0.1, y: 0.1 }, { x: 0.125, y: 0.1 }]
-    expect(spreadZoom(points, fit, 26)).toBeCloseTo(2.99)
+    expect(spreadZoom(points, fit, 26)).toBeCloseTo(3.286)
     expect(spreadZoom([points[0], points[0]], fit, 26)).toBe(Infinity)
   })
 })

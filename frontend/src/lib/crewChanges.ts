@@ -8,6 +8,7 @@ import { payMessageLine } from './crewPay.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
 import { outletChanges } from './outlets.ts'
+import { pinChangeLines } from './pinChanges.ts'
 
 export const changesSeenLabel = '知道改了哪裡'
 
@@ -68,14 +69,15 @@ function wholeList<T>({ before, after }: BeforeAfter<T[]>, unit: string, each: (
   return after.length === 0 && before.length > listedOneByOne ? [`${before.length} ${unit}全部拿掉`] : each()
 }
 
-export function changeSections({ standards, note, outlets, cabinets }: CrewContentChange): ChangeSection[] {
+export function changeSections({ standards, note, outlets, cabinets, pins = [] }: CrewContentChange): ChangeSection[] {
   const lines: Record<CrewContentSection, string[]> = {
     standards: standards ? wholeList(standards, '條', () => standardChanges(standards)) : [],
     note: note ? [noteChange(note)] : [],
     outlets: outlets ? wholeList<CrewOutletLine>(outlets, '項', () => outletChanges(outlets.before, outlets.after)) : [],
     cabinets: cabinets ? wholeList<CrewCabinetLine>(cabinets, '座', () => cabinetChanges(cabinets.before, cabinets.after), cabinetMakeup(cabinets.after)) : [],
+    pins: pinChangeLines(pins),
   }
-  return (['standards', 'note', 'outlets', 'cabinets'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
+  return (['standards', 'note', 'outlets', 'cabinets', 'pins'] as const).filter((key) => lines[key].length > 0).map((key) => ({ key, name: contentSectionNames[key], lines: lines[key] }))
 }
 
 type Watched = Pick<CaseCrewAssignment, 'dateChange' | 'datesSeenAt' | 'startsOn' | 'endsOn' | 'contentChange' | 'drawingUpdates'>
@@ -116,8 +118,12 @@ function shortened(text: string): string {
   return letters.length > messageNoteLength ? `${letters.slice(0, messageNoteLength).join('')}…」` : letters.join('')
 }
 
+function sectionLine({ key, name }: Pick<ChangeSection, 'key' | 'name'>, line: string): string {
+  return `${name}：${key === 'pins' ? line : shortened(line)}`
+}
+
 function contentLines(change: CrewContentChange): string[] {
-  return changeSections(change).flatMap(({ key, name, lines }) => (key === 'note' && change.note?.after ? [`${name}：${shortened(`「${change.note.after}」`)}`] : lines.map((line) => `${name}：${shortened(line)}`)))
+  return changeSections(change).flatMap((section) => (section.key === 'note' && change.note?.after ? [sectionLine(section, `「${change.note.after}」`)] : section.lines.map((line) => sectionLine(section, line))))
 }
 
 export function changesBeyondNote(change: CrewContentChange, note: string): ChangeSection[] {
@@ -125,7 +131,7 @@ export function changesBeyondNote(change: CrewContentChange, note: string): Chan
   const unmentioned = ({ note: instruction, ...rest }: CrewContentChange): CrewContentChange =>
     instruction && contentLines({ note: instruction }).every((line) => written.includes(line)) ? rest : { ...rest, note: instruction }
   return changeSections(unmentioned(change))
-    .map((section) => ({ ...section, lines: section.lines.filter((line) => !written.includes(`${section.name}：${shortened(line)}`)) }))
+    .map((section) => ({ ...section, lines: section.lines.filter((line) => !written.includes(sectionLine(section, line))) }))
     .filter(({ lines }) => lines.length > 0)
 }
 
@@ -169,7 +175,7 @@ export function crewNewsMessage({ assignment, before }: Pick<CrewNews, 'assignme
     `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}有修改，麻煩看一下：`,
     ...[...listed, ...(payLine ? [payLine] : [])].map((line) => `・${line}`),
     ...(drawingUpdates.length > 0 ? ['手機裡存的舊圖請不要再照著做。'] : []),
-    ...(contentChange?.outlets ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
+    ...(contentChange?.outlets || contentChange?.pins?.some(({ kind }) => kind === 'outlet') ? ['開關插座要等業主確認後再開槽，有沒有確認請看連結。'] : []),
     ...(contentChange?.cabinets ? ['已經照舊尺寸下料的櫃子請先停下來，跟我對過再繼續。'] : []),
     ...(holdLine ? [holdLine] : []),
     `${before ? '麻煩按連結看最新的內容，並重新確認進場' : '請按連結看最新的內容'}：${link}`,

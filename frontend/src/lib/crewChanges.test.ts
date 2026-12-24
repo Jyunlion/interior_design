@@ -36,6 +36,18 @@ describe('changeSections', () => {
   })
 })
 
+describe('places changed on a drawing', () => {
+  const pins: CrewContentChange['pins'] = [{ change: 'added', pinId: 4, kind: 'outlet', number: 4, space: '客廳', title: '雙插', groupId: 1, documentId: 2, drawing: '平面配置圖' }]
+
+  it('are part of what the designer tells the crew', () => {
+    const assignment = { ...crew, contentChange: { pins } }
+    expect(unseenChangeText(assignment)).toBe('改了圖上位置，師傅還沒看過')
+    const message = crewNewsMessage({ assignment }, 'https://x.test/s/a')
+    expect(message).toContain('・圖上位置：平面配置圖新增 1 個插座位置：4 號 客廳 雙插')
+    expect(message).toContain('開關插座要等業主確認後再開槽')
+  })
+})
+
 describe('unseenChangeText', () => {
   it('names everything the crew has not seen in one line', () => {
     expect(unseenChangeText({ ...crew, contentChange: { standards, outlets } })).toBe('改了施工要求、開關插座，師傅還沒看過')

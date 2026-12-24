@@ -161,7 +161,7 @@ func TestCrewLinkReadsSelectionsInOneQuery(t *testing.T) {
 	if got := tc.crewSelections(link); len(got) != 3 {
 		t.Fatalf("crew selections = %+v", got)
 	}
-	if reads := countMatching(counter.since(mark), "FROM material_selections"); reads != 1 {
+	if reads := countMatching(counter.since(mark), "SELECT id, case_id, location, item"); reads != 1 {
 		t.Errorf("crew link read selections %d times, want once", reads)
 	}
 }

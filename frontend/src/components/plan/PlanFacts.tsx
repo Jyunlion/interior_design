@@ -1,8 +1,8 @@
 import type { PlanEntry } from '../../lib/planPins.ts'
-import { kindLabel } from '../../lib/planPins.ts'
+import { kindLabel } from '../../lib/planKinds.ts'
 import PlanMark from './PlanMark.tsx'
 
-function PlanFacts({ pin, item }: PlanEntry) {
+function PlanFacts({ pin, item, elsewhere = '' }: PlanEntry & { elsewhere?: string }) {
   return (
     <div className="plan-facts">
       <PlanMark kind={pin.kind} number={pin.number} />
@@ -13,6 +13,7 @@ function PlanFacts({ pin, item }: PlanEntry) {
         </h2>
         <p className="muted">{[kindLabel(pin.kind), item.space].filter(Boolean).join('・')}</p>
         {item.detail && <p>{item.detail}</p>}
+        {elsewhere && <p className="muted">{elsewhere}</p>}
         {item.caution && <p className="notice notice--warning">{item.caution}</p>}
       </div>
     </div>

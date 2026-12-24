@@ -442,7 +442,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["crew_photo_items"], "missing_answer", "已經貼磚") || !anyRowHas(t, tables["crew_photo_items"], "missing_asked_at") || !anyRowHas(t, tables["cases"], "construction_finished_at") {
 		t.Fatal("seed data must include a missing photo answer the designer turned down and a case whose construction was declared finished")
 	}
-	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "outlets": [], "standards": ["防水做兩底三度"]}`) {
+	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "pins": [], "outlets": [], "standards": ["防水做兩底三度"]}`) {
 		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {

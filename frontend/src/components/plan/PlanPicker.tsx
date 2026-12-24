@@ -1,17 +1,21 @@
 import { useRef, useState } from 'react'
 import { photoUrl, thumbUrl } from '../../api/client.ts'
-import type { DrawingPlan, PlanItem, PlanPinKind } from '../../api/types.ts'
-import { type Choice, choicesOf, itemName, planKinds } from '../../lib/planPins.ts'
+import type { DrawingPlan, PlanItem, PlanPinKind, PunchItemInput } from '../../api/types.ts'
+import { planKinds } from '../../lib/planKinds.ts'
+import { type Choice, choicesOf, itemName } from '../../lib/planPins.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import PunchForm from '../case/PunchForm.tsx'
 import PlanMark from './PlanMark.tsx'
 
 type Props = {
+  caseId: number
   plan: DrawingPlan
   kind: PlanPinKind
   busy: boolean
   onKind: (kind: PlanPinKind) => void
   onItem: (item: PlanItem) => void
   onNote: (note: string) => Promise<boolean>
+  onDefect: (input: PunchItemInput) => Promise<boolean>
 }
 
 const emptyKinds: Record<PlanPinKind, string> = {
@@ -55,8 +59,41 @@ export function NoteForm({ initial = '', busy, label, onSave }: { initial?: stri
   )
 }
 
-function PlanPicker({ plan, kind, busy, onKind, onItem, onNote }: Props) {
+function ChoicePicture({ item }: { item: PlanItem }) {
+  if (item.kind === 'photo') {
+    return <img src={thumbUrl(photoUrl(item.id))} alt="" loading="lazy" />
+  }
+  if (item.kind !== 'punch') {
+    return null
+  }
+  return item.photoId ? (
+    <img className="plan-row__photo" src={thumbUrl(photoUrl(item.photoId))} alt="" loading="lazy" />
+  ) : (
+    <span className="plan-row__photo" aria-hidden="true">
+      <PlanMark kind="punch" />
+    </span>
+  )
+}
+
+function PlanPicker({ caseId, plan, kind, busy, onKind, onItem, onNote, onDefect }: Props) {
+  const [recording, setRecording] = useState(false)
   const choices = choicesOf(plan, kind)
+  if (recording) {
+    return (
+      <PunchForm
+        caseId={caseId}
+        submitLabel="記下並標在這裡"
+        onCancel={() => setRecording(false)}
+        onSubmit={async (input) => {
+          const recorded = await onDefect(input)
+          if (recorded) {
+            setRecording(false)
+          }
+          return recorded
+        }}
+      />
+    )
+  }
   return (
     <>
       <div className="plan-kinds" role="group" aria-label="種類">
@@ -67,6 +104,11 @@ function PlanPicker({ plan, kind, busy, onKind, onItem, onNote }: Props) {
           </button>
         ))}
       </div>
+      {kind === 'punch' && (
+        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => setRecording(true)}>
+          ＋ 記新缺失
+        </button>
+      )}
       {kind === 'note' ? (
         <NoteForm busy={busy} label="標上備註" onSave={onNote} />
       ) : (
@@ -74,7 +116,7 @@ function PlanPicker({ plan, kind, busy, onKind, onItem, onNote }: Props) {
           {choices.map((choice) => (
             <li key={choice.item.id}>
               <button type="button" className="plan-row" disabled={busy} onClick={() => onItem(choice.item)}>
-                {kind === 'photo' && <img src={thumbUrl(photoUrl(choice.item.id))} alt="" loading="lazy" />}
+                <ChoicePicture item={choice.item} />
                 <span className="plan-row__text">
                   <span className="plan-row__title">{kind === 'photo' ? choice.item.title : itemName(choice.item)}</span>
                   {choice.item.detail && <span className="muted">{choice.item.detail}</span>}

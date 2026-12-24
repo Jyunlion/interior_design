@@ -126,7 +126,61 @@ test('designer pins outlets on the drawing, checks them after a new version, and
     await expect(viewer).toHaveCount(0)
   })
 
+  await test.step('a pin added later is news for the electrician once the designer leaves the drawing', async () => {
+    await page.goto(`/cases/${caseId}/drawings/${drawing.groupId}/pins`)
+    await page.getByRole('button', { name: '清單・還沒標 1' }).click()
+    await page.getByRole('region', { name: '圖釘清單' }).getByRole('button', { name: /單插/ }).click()
+    await page.getByRole('button', { name: '放在畫面中間' }).click()
+    await page.getByRole('button', { name: '標在這裡' }).click()
+    await expect(page.getByRole('region', { name: '3 號圖釘' })).toContainText('水電看到的是 2 號')
+    await page.getByRole('button', { name: '關閉' }).click()
+    await page.getByRole('link', { name: '返回' }).click()
+    await expect(page.getByText(/圖上新增 1 個插座$/)).toBeVisible()
+    await clientPage.reload()
+    await expect(clientPage.getByText(/水電配置圖新增 2 個插座位置：1 號 客廳 雙插.*2 號 廚房 單插/)).toBeVisible()
+    await clientPage.getByRole('button', { name: /在圖上看改了哪裡/ }).click()
+    await expect(clientPage.getByRole('region', { name: '圖釘清單' })).toContainText('改過的 2 個')
+    await clientPage.keyboard.press('Escape')
+    await clientPage.keyboard.press('Escape')
+    await clientPage.getByRole('button', { name: '知道改了哪裡' }).click()
+    await expect(clientPage.getByText(/新增 2 個插座位置/)).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByText('還有 1 組師傅沒看過新版')).toBeVisible()
+    await expect(page.getByText(/圖上新增/)).toHaveCount(0)
+  })
+
   expect(failures).toEqual([])
+})
+
+test('a defect found on the drawing is recorded and placed there, and the zoom buttons never cover a pin', async ({ page }) => {
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: `E2E 圖上缺失 ${uniqueSuffix()}`, clientName: '林小姐' })
+  const drawing = await upload(page, caseId, { name: 'plan.png', mimeType: 'image/png', buffer: await planPicture(page) }, { title: '平面配置圖' })
+  await apiCall(page, 'POST', `/documents/${drawing.id}/pins`, { kind: 'note', itemId: 0, note: '右下角', x: 1, y: 1 })
+  await page.goto(`/cases/${caseId}/drawings/${drawing.groupId}/pins`)
+  await page.getByRole('button', { name: '標位置' }).click()
+  await page.getByRole('button', { name: '放在畫面中間' }).click()
+  await page.getByRole('button', { name: '缺失', exact: true }).click()
+  await page.getByRole('button', { name: '＋ 記新缺失' }).click()
+  await page.getByLabel('缺失說明').fill('牆面刮痕')
+  await page.getByRole('button', { name: '記下並標在這裡' }).click()
+  await expect(page.getByRole('region', { name: '2 號圖釘' })).toContainText('牆面刮痕')
+  await page.getByRole('button', { name: '關閉' }).click()
+
+  const overlap = () =>
+    page.evaluate(() => {
+      const zoom = document.querySelector('.plan-zoom')?.getBoundingClientRect()
+      const stage = document.querySelector('.plan-stage')?.getBoundingClientRect()
+      const pin = document.querySelector('[data-pin="1"]')?.getBoundingClientRect()
+      return !zoom || !stage || !pin || (zoom.height > 0 && pin.bottom > zoom.top) || pin.right > stage.right || pin.bottom > stage.bottom
+    })
+  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+    await page.setViewportSize(size)
+    await page.getByRole('button', { name: /^清單/ }).click()
+    await expect.poll(overlap).toBe(false)
+    await page.getByRole('button', { name: '關閉' }).click()
+    await expect.poll(overlap).toBe(false)
+  }
 })
 
 test('a page of a PDF drawing becomes the plan', async ({ page }) => {
