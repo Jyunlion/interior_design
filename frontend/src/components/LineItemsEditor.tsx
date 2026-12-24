@@ -231,12 +231,15 @@ function LineItemsEditor({
 
   function close() {
     const next = settled()
+    const row = root.current?.querySelector('.item-row--open')
     commit(next)
     setOpenKey(null)
     setInherited(null)
     if (next !== items && openItem) {
       land([openItem.key], next, `已移到${sectionOf(openItem)}`)
+      return
     }
+    requestAnimationFrame(() => row?.scrollIntoView?.({ block: 'nearest' }))
   }
 
   function land(keys: string[], next: DraftItem[], message: string) {
