@@ -2,13 +2,25 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-const logDateLayout = "2006-01-02"
+const (
+	logDateLayout       = "2006-01-02"
+	maxLogCrews         = 20
+	maxLogCrewRunes     = 60
+	maxLogCaptionRunes  = 100
+	photoOnlySummary    = "現場照片"
+	logPhotosInOrder    = "log_position, id"
+	logCaptionsByPhoto  = `COALESCE((SELECT CAST(json_object_agg(p.id, p.log_caption) AS TEXT) FROM photos p WHERE p.site_log_id = site_logs.id AND p.log_caption <> ''), '')`
+	reorderedLogPhotos  = `UPDATE photos SET log_position = ? WHERE id = ?`
+	recaptionedLogPhoto = `UPDATE photos SET log_caption = ? WHERE id = ?`
+)
 
 type SiteLogInput struct {
 	LogDate       string  `json:"logDate"`
@@ -16,6 +28,9 @@ type SiteLogInput struct {
 	ConcealedWork bool    `json:"concealedWork"`
 	PhotoIDs      []int64 `json:"photoIds"`
 	StopReason    string  `json:"stopReason"`
+
+	Crews    []string         `json:"crews,omitempty"`
+	Captions map[int64]string `json:"captions,omitempty"`
 
 	fromIntake bool
 }
@@ -30,6 +45,9 @@ type SiteLog struct {
 	StopReason    string    `json:"stopReason"`
 	FromIntake    bool      `json:"fromIntake,omitempty"`
 	CreatedAt     time.Time `json:"createdAt"`
+
+	Crews    []string         `json:"crews,omitzero"`
+	Captions map[int64]string `json:"captions,omitempty"`
 }
 
 func (input SiteLogInput) normalized() (SiteLogInput, error) {
@@ -44,13 +62,67 @@ func (input SiteLogInput) normalized() (SiteLogInput, error) {
 	if input.Summary == "" && input.StopReason != "" {
 		input.Summary = "今日停工（" + label + "）"
 	}
+	if input.Summary == "" && len(input.PhotoIDs) > 0 {
+		input.Summary = photoOnlySummary
+	}
 	if input.Summary == "" {
 		return input, fmt.Errorf("%w: summary is required", ErrInvalid)
 	}
 	if input.ConcealedWork && len(input.PhotoIDs) == 0 {
 		return input, fmt.Errorf("%w: concealed work needs at least one photo", ErrInvalid)
 	}
-	return input, nil
+	var err error
+	if input.Crews, err = tidyCrews(input.Crews); err != nil {
+		return input, err
+	}
+	input.Captions, err = captionsOf(input.PhotoIDs, input.Captions)
+	return input, err
+}
+
+func tidyCrews(crews []string) ([]string, error) {
+	if crews == nil {
+		return nil, nil
+	}
+	tidy := []string{}
+	for _, crew := range crews {
+		crew = strings.Join(strings.Fields(crew), " ")
+		if utf8.RuneCountInString(crew) > maxLogCrewRunes {
+			return nil, fmt.Errorf("%w: crew name is too long", ErrInvalid)
+		}
+		if crew != "" && !slices.Contains(tidy, crew) {
+			tidy = append(tidy, crew)
+		}
+	}
+	if len(tidy) > maxLogCrews {
+		return nil, fmt.Errorf("%w: too many crews in one log", ErrInvalid)
+	}
+	return tidy, nil
+}
+
+func captionsOf(photoIDs []int64, captions map[int64]string) (map[int64]string, error) {
+	if captions == nil {
+		return nil, nil
+	}
+	kept := map[int64]string{}
+	for _, id := range photoIDs {
+		caption := strings.Join(strings.Fields(captions[id]), " ")
+		if utf8.RuneCountInString(caption) > maxLogCaptionRunes {
+			return nil, fmt.Errorf("%w: photo caption is too long", ErrInvalid)
+		}
+		kept[id] = caption
+	}
+	return kept, nil
+}
+
+func crewsText(crews []string) (string, error) {
+	if crews == nil {
+		return "", nil
+	}
+	text, err := json.Marshal(crews)
+	if err != nil {
+		return "", fmt.Errorf("encode log crews: %w", err)
+	}
+	return string(text), nil
 }
 
 func (s *Store) CreateSiteLog(ctx context.Context, caseID int64, input SiteLogInput) (SiteLog, error) {
@@ -74,28 +146,59 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 		return 0, err
 	}
+	crews, err := crewsText(input.Crews)
+	if err != nil {
+		return 0, err
+	}
 	now := s.timestamp()
 	var id int64
-	err := tx.QueryRowContext(ctx,
-		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, now).Scan(&id)
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, crews, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, crews, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert site log: %w", err)
 	}
-	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
+	if err := attachLogPhotos(ctx, tx, caseID, id, input, 1); err != nil {
 		return 0, err
 	}
 	return id, touchCase(ctx, tx, caseID, now)
 }
 
-const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at`
+func attachLogPhotos(ctx context.Context, tx *Tx, caseID, logID int64, input SiteLogInput, from int) error {
+	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, logID); err != nil {
+		return err
+	}
+	for i, photoID := range input.PhotoIDs {
+		if _, err := tx.ExecContext(ctx, reorderedLogPhotos, from+i, photoID); err != nil {
+			return fmt.Errorf("order log photos: %w", err)
+		}
+		if caption, given := input.Captions[photoID]; given {
+			if _, err := tx.ExecContext(ctx, recaptionedLogPhoto, caption, photoID); err != nil {
+				return fmt.Errorf("caption log photo: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at, crews, ` + logCaptionsByPhoto
 
 func scanSiteLog(row interface{ Scan(...any) error }) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
-	var createdAt string
-	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt); err != nil {
+	var createdAt, crews, captions string
+	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt, &crews, &captions); err != nil {
 		return SiteLog{}, err
+	}
+	if crews != "" {
+		if err := json.Unmarshal([]byte(crews), &log.Crews); err != nil {
+			return SiteLog{}, fmt.Errorf("decode log crews: %w", err)
+		}
+	}
+	if captions != "" {
+		if err := json.Unmarshal([]byte(captions), &log.Captions); err != nil {
+			return SiteLog{}, fmt.Errorf("decode log captions: %w", err)
+		}
 	}
 	log.ConcealedWork = concealed == 1
 	log.CreatedAt = mustParseTime(createdAt)
@@ -120,7 +223,11 @@ func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, erro
 
 func (s *Store) ListProgressSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {
 	logs, err := s.ListSiteLogs(ctx, caseID)
-	return slices.DeleteFunc(logs, func(log SiteLog) bool { return log.FromIntake }), err
+	shown := slices.DeleteFunc(logs, func(log SiteLog) bool { return log.FromIntake })
+	for i := range shown {
+		shown[i].Crews = nil
+	}
+	return shown, err
 }
 
 func (s *Store) listSiteLogs(ctx context.Context, scope caseScope) (byCase[SiteLog], error) {
@@ -165,10 +272,15 @@ func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput)
 			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, id); err != nil {
 			return fmt.Errorf("update site log: %w", err)
 		}
+		if input.Crews != nil {
+			if err := setLogCrews(ctx, tx, id, input.Crews); err != nil {
+				return err
+			}
+		}
 		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
+		if err := attachLogPhotos(ctx, tx, caseID, id, input, 1); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
@@ -177,6 +289,17 @@ func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput)
 		return SiteLog{}, err
 	}
 	return s.loadSiteLog(ctx, id)
+}
+
+func setLogCrews(ctx context.Context, tx *Tx, id int64, crews []string) error {
+	text, err := crewsText(crews)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE site_logs SET crews = ? WHERE id = ?`, text, id); err != nil {
+		return fmt.Errorf("set log crews: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) DeleteSiteLog(ctx context.Context, id int64) error {

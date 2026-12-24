@@ -126,6 +126,7 @@ describe('CaseDetailPage', () => {
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: /工地/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
     fireEvent.click(await screen.findByRole('button', { name: '傳進度連結' }))
     expect(await screen.findByRole('link', { name: '傳到 LINE' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /進度連結/ })).toBeNull()
@@ -140,6 +141,9 @@ describe('CaseDetailPage', () => {
         </Routes>
       </MemoryRouter>,
     )
+    if (view === 'logs') {
+      fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
+    }
     expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
   })
 

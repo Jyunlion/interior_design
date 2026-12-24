@@ -9,7 +9,7 @@ import SiteLogsTab from './SiteLogsTab.tsx'
 const caseData = { id: 7, name: '王宅', clientName: '王先生', summary: {} } as Case
 
 function LogsTab() {
-  return <SiteLogsTab caseData={caseData} progressLink={useProgressLink(caseData.id)} />
+  return <SiteLogsTab caseData={caseData} progressLink={useProgressLink(caseData.id)} onShowTab={() => undefined} />
 }
 
 function Asked() {
@@ -28,12 +28,12 @@ describe('SiteLogsTab', () => {
     const summary = { weeklyReport: { lastSentOn: '2026-12-17', opened: true } } as Case['summary']
     render(
       <MemoryRouter>
-        <SiteLogsTab caseData={{ ...caseData, summary }} progressLink={{ token: '', shown: false, error: '' } as never} />
+        <SiteLogsTab caseData={{ ...caseData, summary }} progressLink={{ token: '', shown: false, error: '' } as never} onShowTab={() => undefined} />
       </MemoryRouter>,
     )
     const link = await screen.findByRole('link', { name: /^準備本週進度/ })
     expect(link).toHaveAttribute('href', '/cases/7/weekly')
-    expect(link).toHaveTextContent('上次 12/17（四）傳，業主看過了')
+    expect(screen.getByText('本週進度上次 12/17（四）傳，業主看過了')).toBeInTheDocument()
   })
 
   it('marks intake photos as not part of the progress', async () => {
@@ -95,6 +95,8 @@ describe('SiteLogsTab', () => {
         <LogsTab />
       </MemoryRouter>,
     )
+    await screen.findByText('泥作打底')
+    fireEvent.click(screen.getByRole('button', { name: /^更多/ }))
     const link = await screen.findByRole('link', { name: '下載全部照片（zip）' })
     expect(link).toHaveAttribute('href', `/api/cases/${caseData.id}/photos.zip`)
   })
@@ -113,11 +115,59 @@ describe('SiteLogsTab', () => {
         <LogsTab />
       </MemoryRouter>,
     )
-    expect(await screen.findByText('2026/12/20')).toBeTruthy()
+    expect(await screen.findByText('12/20（日）')).toBeTruthy()
     expect(screen.getByText('停工：缺料')).toBeTruthy()
     expect(screen.queryByText('今日停工（缺料）')).toBeNull()
     expect(screen.getByText('今日停工（天候），颱風')).toBeTruthy()
     expect(screen.queryByText('2026-12-20')).toBeNull()
   })
-})
 
+  const sample = { caseId: 7, concealedWork: false, photoIds: [], createdAt: '' }
+
+  function openDiary(logs: unknown[], more: Record<string, unknown> = {}, path = '/cases/7?tab=logs') {
+    const answer = (url: string) => (url.endsWith('/site-logs') ? logs : (Object.entries(more).find(([part]) => url.endsWith(part))?.[1] ?? []))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(answer(String(input))))))
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <LogsTab />
+      </MemoryRouter>,
+    )
+  }
+
+  it('tells per day who was there and whether the client sees it, and shows many photos after a press', async () => {
+    const logs = [
+      { ...sample, id: 2, logDate: '2026-12-21', summary: '現場照片', photoIds: [1, 2, 3, 4, 5, 6], crews: ['木作（阿木）2 人'], captions: { 1: '窗邊' } },
+      { ...sample, id: 1, logDate: '2026-12-20', summary: '放樣' },
+    ]
+    const schedule = [{ id: 3, trade: '泥作', crewName: '', laborDays: [{ workOn: '2026-12-20', workers: 3 }] }]
+    openDiary(logs, { '/schedule': schedule, '/appointments': { appointments: [], progressToken: 'tok' } })
+    expect(await screen.findByText('在場：木作（阿木）2 人')).toBeInTheDocument()
+    expect(await screen.findByText('在場：泥作3 人')).toBeInTheDocument()
+    expect(await screen.findAllByText('業主看得到')).toHaveLength(2)
+    expect(screen.queryByText('現場照片')).toBeNull()
+    expect(screen.getByText('窗邊')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: '2026-12-21 施工照片' })).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: '＋2，看 2026-12-21 全部 6 張' }))
+    expect(screen.getAllByRole('img', { name: '2026-12-21 施工照片' })).toHaveLength(6)
+  })
+
+  it('keeps earlier months folded, and search, a date or a link opens the right one', async () => {
+    const logs = Array.from({ length: 24 }, (_, index) => ({ ...sample, id: 24 - index, logDate: index < 12 ? `2026-12-${24 - index}` : `2026-11-${30 - index}`, summary: index === 21 ? '拆除清運' : `第 ${24 - index} 篇` }))
+    openDiary(logs)
+    expect(await screen.findByText('第 24 篇')).toBeInTheDocument()
+    expect(screen.queryByText('第 12 篇')).toBeNull()
+    fireEvent.change(screen.getByLabelText('跳到日期'), { target: { value: '2026-11-25' } })
+    expect(screen.getByText('第 12 篇')).toBeInTheDocument()
+    expect(screen.getByText('11/25（三）沒有日誌，停在 11/18（三）')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^2026 年 11 月/ }))
+    expect(screen.queryByText('第 12 篇')).toBeNull()
+    fireEvent.change(screen.getByLabelText('找日誌'), { target: { value: '拆除' } })
+    expect(screen.getByText('找到 1 篇')).toBeInTheDocument()
+    expect(screen.getByText('拆除清運')).toBeInTheDocument()
+  })
+
+  it('opens the month of the log a link points to', async () => {
+    openDiary([{ ...sample, id: 2, logDate: '2026-12-01', summary: '木作' }, { ...sample, id: 1, logDate: '2026-10-01', summary: '拆除' }], {}, '/cases/7?tab=logs#site-log-1')
+    expect(await screen.findByText('拆除')).toBeInTheDocument()
+  })
+})

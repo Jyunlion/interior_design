@@ -2,19 +2,22 @@ import DeleteConfirm from './DeleteConfirm.tsx'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { SiteLogPhrase } from '../api/types.ts'
-import { groupPhrases, pickTrade, tradeLabel } from '../lib/phrases.ts'
+import { groupPhrases, pickTrade, tradeLabel, tradesToday } from '../lib/phrases.ts'
+import { sameTrade } from '../lib/tradeKey.ts'
 import ErrorText from './ErrorText.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
 type Props = {
   preferredTrades: string[]
   onPick: (phrase: string) => void
+  onTrade?: (trade: string) => void
 }
 
-function PhrasePicker({ preferredTrades, onPick }: Props) {
+function PhrasePicker({ preferredTrades, onPick, onTrade }: Props) {
   const [phrases, setPhrases] = useState<SiteLogPhrase[] | null>(null)
   const [chosenTrade, setChosenTrade] = useState<string | null>(null)
   const [managing, setManaging] = useState(false)
+  const [everyTrade, setEveryTrade] = useState(false)
   const [newTrade, setNewTrade] = useState('')
   const [newPhrase, setNewPhrase] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,6 +39,10 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
   const groups = groupPhrases(phrases)
   const trade = pickTrade(groups, chosenTrade, preferredTrades)
   const shown = groups.find((group) => group.trade === trade)?.phrases ?? []
+  const today = tradesToday(groups, preferredTrades)
+  const fewer = today.length > 0 && !everyTrade && !managing
+  const tabs = fewer ? groups.filter((group) => today.includes(group) || group.trade === trade) : groups
+  const onSite = fewer || today.some((group) => group.trade === trade) ? preferredTrades.find((name) => sameTrade(name, trade ?? '')) : undefined
 
   function startManaging() {
     setManaging(true)
@@ -88,7 +95,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
       </div>
       {groups.length > 0 && (
         <div className="phrases__trades" role="group" aria-label="常用句工種">
-          {groups.map((group) => (
+          {tabs.map((group) => (
             <button
               key={group.trade}
               type="button"
@@ -102,11 +109,21 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
               {tradeLabel(group.trade)}
             </button>
           ))}
+          {fewer && tabs.length < groups.length && (
+            <button type="button" className="chip-link" onClick={() => setEveryTrade(true)}>
+              其他工種
+            </button>
+          )}
         </div>
       )}
       {groups.length === 0 && !managing && <p className="hint">還沒有常用句，按「管理」新增，例如「水電配管完成」。</p>}
-      {shown.length > 0 && (
+      {(shown.length > 0 || (onSite && onTrade && !managing)) && (
         <div className="chip-row">
+          {onSite && onTrade && !managing && (
+            <button type="button" className="chip-link" onClick={() => onTrade(onSite)}>
+              ＋ {onSite}：
+            </button>
+          )}
           {shown.map((phrase) =>
             managing ? (
               <button

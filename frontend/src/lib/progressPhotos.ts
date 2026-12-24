@@ -5,10 +5,10 @@ import { formatDay } from './schedule.ts'
 
 const stripLength = 10
 
-export type SitePhoto = { id: number; day: string }
+export type SitePhoto = { id: number; day: string; caption?: string }
 
 function photosOf(logs: SiteLog[]): SitePhoto[] {
-  return logs.flatMap((log) => log.photoIds.map((id) => ({ id, day: log.logDate })))
+  return logs.flatMap((log) => log.photoIds.map((id) => ({ id, day: log.logDate, caption: log.captions?.[id] })))
 }
 
 export function latestSitePhotos(logs: SiteLog[], shownAbove: ReadonlySet<number> = new Set()): SitePhoto[] {
@@ -46,7 +46,7 @@ function storyPhotos({ photoId, takenOn, beforePhotoId, beforeTakenOn = '', capt
 export function progressPhotos(home: ClientPhoto | undefined, logs: SiteLog[], stories: WeeklyReport[] = []): SpreadPhoto[] {
   const told = stories.flatMap((story) => story.photos.flatMap(storyPhotos)).filter(({ id }, index, all) => id !== home?.id && all.findIndex((other) => other.id === id) === index)
   const site = photosOf(logs).filter(({ id }) => id !== home?.id && !told.some((other) => other.id === id))
-  return [...(home ? [viewable(home.id, clientPhotoCaption(home) || '您的新家')] : []), ...told.map(({ id, day, caption }) => viewable(id, [formatDay(day), caption].filter(Boolean).join(' '))), ...site.map(({ id, day }) => viewable(id, `${formatDay(day)}工地`))]
+  return [...(home ? [viewable(home.id, clientPhotoCaption(home) || '您的新家')] : []), ...told.map(({ id, day, caption }) => viewable(id, [formatDay(day), caption].filter(Boolean).join(' '))), ...site.map(({ id, day, caption }) => viewable(id, [`${formatDay(day)}工地`, caption].filter(Boolean).join(' ')))]
 }
 
 export function designLines(steps: ShareDesignStep[], today: string): { now: string; next: string } | null {

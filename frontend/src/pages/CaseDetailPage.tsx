@@ -4,8 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
-import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
-import { DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
+import { DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseBar from '../components/case/CaseBar.tsx'
@@ -305,8 +304,8 @@ function CaseDetailPage() {
             {tab === 'site' && (
               <>
                 <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
-                <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />
-                {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
+                {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} onShowTab={showTab} />}
+                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />}
                 {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
               </>
             )}

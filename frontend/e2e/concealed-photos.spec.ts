@@ -109,6 +109,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
   await test.step('the photos are grouped by item, and the client sees them only once they are in a log', async () => {
     const photosSeen = async () => (await (await page.request.get(`/api/share/${progress.token}`)).json()).progress.siteLogs.flatMap((log: { photoIds: number[] }) => log.photoIds)
     await page.goto(`/cases/${caseId}?tab=logs`)
+    await page.getByRole('button', { name: /^更多/ }).last().click()
     await page.getByText('隱蔽工程照片', { exact: false }).first().click()
     await expect(page.getByRole('region', { name: '防水・防水層與轉角' }).getByRole('img')).toHaveCount(1)
     await expect(page.getByRole('link', { name: '下載全部照片（zip）' })).toBeVisible()

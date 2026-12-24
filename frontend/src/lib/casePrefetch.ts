@@ -73,6 +73,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
+    api.listCaseAppointments(caseId)
     api.listLineDays(caseId)
     photoSpotsApi.list(caseId)
     keptPhotosApi.listOfCase(caseId)

@@ -110,6 +110,14 @@ export async function deletePendingPhoto(id: number): Promise<void> {
   })
 }
 
+export async function movePendingPhotos(from: string, to: string): Promise<number> {
+  return withStores('readwrite', 0, async (meta) => {
+    const mine = ((await request(meta.getAll())) as PhotoMeta[]).filter(({ scope }) => scope === from)
+    await Promise.all(mine.map((photo) => request(meta.put({ ...photo, scope: to }))))
+    return mine.length
+  })
+}
+
 export async function clearPendingPhotos(scope: string): Promise<void> {
   await withStores('readwrite', undefined, async (meta, data) => {
     const all = (await request(meta.getAll())) as PhotoMeta[]

@@ -639,7 +639,11 @@ export type SiteLog = {
   stopReason?: StopReason | ''
   fromIntake?: boolean
   createdAt: string
+  crews?: string[]
+  captions?: PhotoCaptions
 }
+
+export type PhotoCaptions = Record<number, string>
 
 export type SiteLogInput = {
   logDate: string
@@ -647,6 +651,8 @@ export type SiteLogInput = {
   concealedWork: boolean
   photoIds: number[]
   stopReason?: StopReason | ''
+  crews?: string[]
+  captions?: PhotoCaptions
 }
 
 export type StopReason = 'weather' | 'client_change' | 'material' | 'other'

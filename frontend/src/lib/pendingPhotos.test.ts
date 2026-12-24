@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearPendingPhotos, deletePendingPhoto, loadPendingPhotos, pendingPhotoLimits, savePendingPhoto } from './pendingPhotos.ts'
+import { clearPendingPhotos, deletePendingPhoto, loadPendingPhotos, movePendingPhotos, pendingPhotoLimits, savePendingPhoto } from './pendingPhotos.ts'
 
 const day = 24 * 60 * 60 * 1000
 const now = Date.parse('2026-12-11T00:00:00Z')
@@ -34,6 +34,17 @@ describe('pending photo storage', () => {
 
     await clearPendingPhotos('siteLog:3')
     expect(await loadPendingPhotos('siteLog:3', now)).toEqual([])
+    expect(await loadPendingPhotos('siteLog:4', now)).toHaveLength(1)
+  })
+
+  it('moves the photos of one form to another without touching the rest', async () => {
+    await savePendingPhoto('siteLog:3', 'a.jpg', photo('a.jpg'), now)
+    await savePendingPhoto('siteLog:4', 'c.jpg', photo('c.jpg'), now)
+
+    expect(await movePendingPhotos('siteLog:3', 'quick:1')).toBe(1)
+
+    expect(await loadPendingPhotos('siteLog:3', now)).toEqual([])
+    expect((await loadPendingPhotos('quick:1', now)).map(({ name }) => name)).toEqual(['a.jpg'])
     expect(await loadPendingPhotos('siteLog:4', now)).toHaveLength(1)
   })
 

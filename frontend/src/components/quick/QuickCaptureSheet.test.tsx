@@ -140,7 +140,7 @@ describe('quick capture', () => {
     openPage({ id: 1, name: '大安陳宅' })
     await openSheet()
     await takePhotos('a.gif')
-    await screen.findByAltText('已上傳照片')
+    await screen.findByAltText('照片 1')
     press(/換案件/)
     fireEvent.click(within(screen.getByRole('list', { name: '選案件' })).getByRole('button', { name: '信義林宅' }))
     press('存到 信義林宅')

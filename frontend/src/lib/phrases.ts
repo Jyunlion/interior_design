@@ -38,6 +38,10 @@ export function pickTrade(groups: PhraseGroup[], current: string | null, preferr
   return groups[0]?.trade ?? null
 }
 
+export function tradesToday(groups: PhraseGroup[], preferred: string[]): PhraseGroup[] {
+  return groups.filter((group) => preferred.some((trade) => sameTrade(group.trade, trade)))
+}
+
 export function appendPhrase(summary: string, phrase: string): string {
   const trimmed = summary.trimEnd()
   if (!trimmed) {

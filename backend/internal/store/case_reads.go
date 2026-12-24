@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -72,7 +73,7 @@ func casePhotoOwnersQuery() string {
 	for i, owner := range casePhotoOwners {
 		columns[i] = photoOwnerColumns[owner]
 	}
-	return `SELECT id, ` + strings.Join(columns, ", ") + ` FROM photos WHERE case_id = ? AND COALESCE(` + strings.Join(columns, ", ") + `) IS NOT NULL ORDER BY id`
+	return `SELECT id, log_position, ` + strings.Join(columns, ", ") + ` FROM photos WHERE case_id = ? AND COALESCE(` + strings.Join(columns, ", ") + `) IS NOT NULL ORDER BY id`
 }
 
 func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner) (map[int64][]int64, error) {
@@ -83,18 +84,21 @@ func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner)
 		for _, owner := range casePhotoOwners {
 			photos[owner] = map[int64][]int64{}
 		}
+		placed := map[int64]int{}
 		err := eachRow(ctx, q, "case photo owners", casePhotoOwnersQuery(), []any{r.caseID},
 			func(row rowScanner) error {
 				var id int64
+				var position int
 				owners := make([]*int64, len(casePhotoOwners))
-				targets := make([]any, 0, len(casePhotoOwners)+1)
-				targets = append(targets, &id)
+				targets := make([]any, 0, len(casePhotoOwners)+2)
+				targets = append(targets, &id, &position)
 				for i := range owners {
 					targets = append(targets, &owners[i])
 				}
 				if err := row.Scan(targets...); err != nil {
 					return err
 				}
+				placed[id] = position
 				for i, ownerID := range owners {
 					if ownerID != nil {
 						photos[casePhotoOwners[i]][*ownerID] = append(photos[casePhotoOwners[i]][*ownerID], id)
@@ -104,6 +108,9 @@ func (r *caseReads) photoIDsOf(ctx context.Context, q queryer, owner photoOwner)
 			})
 		if err != nil {
 			return nil, err
+		}
+		for _, ids := range photos[photoOwnerSiteLog] {
+			slices.SortStableFunc(ids, func(a, b int64) int { return placed[a] - placed[b] })
 		}
 		r.photos = photos
 	}

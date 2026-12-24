@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { listQuickDrafts } from '../lib/quickDrafts.ts'
+import { rememberSignedIn } from '../lib/sessionHint.ts'
+import { stubLocks } from '../test/locks.ts'
 import SiteLogFormPage from './SiteLogFormPage.tsx'
 
 const log = { id: 5, caseId: 7, logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], createdAt: '' }
@@ -33,7 +36,7 @@ describe('SiteLogFormPage editing', () => {
       const url = String(input)
       if (init?.method === 'PUT') {
         expect(url).toContain('/api/site-logs/5')
-        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [], stopReason: '' })
+        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [], stopReason: '', captions: {} })
         return Promise.resolve(jsonResponse(log))
       }
       return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
@@ -149,7 +152,7 @@ describe('SiteLogFormPage new log draft', () => {
     expect(screen.getByLabelText('今日施工內容')).toHaveValue('水電：管線已試壓')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
-    expect(bodies[0]).toMatchObject({ logDate: '2026-12-08', summary: '水電：管線已試壓', photoIds: [41, 42] })
+    expect(bodies[0]).toMatchObject({ siteLog: { logDate: '2026-12-08', summary: '水電：管線已試壓', photoIds: [41, 42], crews: ['水電（阿明）'] } })
     localStorage.clear()
   })
 })
@@ -166,11 +169,18 @@ describe('SiteLogFormPage crew prefill', () => {
     laborDays: [{ workOn: '2026-12-08', workers: 2, note: '', reportedBy: '', reportedAt: '', correctedAt: null }],
   }
 
+  let posted: unknown[] = []
+
   function renderPrefill(workCalendar: unknown) {
+    posted = []
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => {
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({ id: 6, addedToLog: false, changed: false }))
+        }
         if (url.endsWith('/schedule')) {
           return Promise.resolve(jsonResponse([crew]))
         }
@@ -187,19 +197,25 @@ describe('SiteLogFormPage crew prefill', () => {
     fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
   }
 
-  it('appends crew lines with headcount and can be edited', async () => {
+  it('fills in who is there, lets it be corrected and saves it apart from the text', async () => {
     renderPrefill({ offWeekdays: [], offDates: [] })
+    const crewChip = await screen.findByRole('button', { name: '木作（阿木）2 人' })
+    expect(crewChip).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '＋ 其他人' }))
+    fireEvent.change(screen.getByLabelText('其他在場的人'), { target: { value: '冷氣 1 人' } })
+    fireEvent.keyDown(screen.getByLabelText('其他在場的人'), { key: 'Enter' })
+    fireEvent.click(crewChip)
+    expect(crewChip).toHaveAttribute('aria-pressed', 'false')
     fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '開工' } })
-    fireEvent.click(await screen.findByRole('button', { name: '帶入今天在場的工班' }))
-    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
-    fireEvent.click(screen.getByRole('button', { name: '帶入今天在場的工班' }))
-    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ siteLog: { summary: '開工', crews: ['冷氣 1 人'] } })
   })
 
   it('shows the off day hint instead of the button on a non-working day', async () => {
     renderPrefill({ offWeekdays: [], offDates: [{ date: '2026-12-08', reason: '颱風假' }] })
-    await screen.findByText('今天是不施工日（颱風假）')
-    expect(screen.queryByRole('button', { name: '帶入今天在場的工班' })).toBeNull()
+    await screen.findByText('這天是不施工日（颱風假）')
+    expect(screen.queryByRole('button', { name: /^木作/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -285,7 +301,7 @@ describe('SiteLogFormPage phrases', () => {
     expect(screen.getByRole('button', { name: '天候（下雨／颱風）' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
-    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather', captions: {} }])
   })
 
   it('warns without blocking when a crew reported workers on the stopped day', async () => {
@@ -317,6 +333,65 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
-    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather', captions: {} }])
+  })
+})
+
+describe('SiteLogFormPage photos and connection', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  const withPhotos = { ...log, summary: '現場照片', photoIds: [3, 4, 5], captions: { 4: '給水管' } }
+
+  it('reorders, captions, removes and brings back photos before saving', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(withPhotos))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [withPhotos] : []))
+      }),
+    )
+    renderEditPage()
+    expect(await screen.findByLabelText('照片 2 的說明')).toHaveValue('給水管')
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: '照片 2 往前移' }))
+    fireEvent.change(screen.getByLabelText('照片 3 的說明'), { target: { value: '插座' } })
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 2' }))
+    expect(screen.getAllByRole('img', { name: /^照片/ })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '復原「照片 2」' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText(/^案件頁/)
+    expect(bodies[0]).toMatchObject({ summary: '', photoIds: [4, 3, 5], captions: { 4: '給水管', 5: '插座' } })
+  })
+
+  it('hands a log written without a connection to the queue of the quick notes', async () => {
+    const unlock = stubLocks()
+    rememberSignedIn(true)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId" element={<CasePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    expect(await screen.findByText('先拍張照，或寫一句今天做了什麼')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '地下室放樣' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁 ?tab=logs')
+    expect(listQuickDrafts()).toMatchObject([{ kind: 'log', caseId: 7, refused: '', value: { summary: '地下室放樣', stopReason: '' } }])
+    expect(listQuickDrafts()[0].pressed).not.toBeNull()
+    expect(localStorage.getItem('siteLogDraft:7')).toBeNull()
+    unlock()
   })
 })
