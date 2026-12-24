@@ -17,6 +17,7 @@ type Props = {
   drafts: DraftItem[]
   editable: boolean
   contacts: CrewContact[]
+  onContactAdded: (contact: CrewContact) => void
   onLoaded: (prices: CaseCrewPrices) => void
   onReload: () => void
   onChange: (drafts: DraftItem[]) => void
@@ -24,7 +25,7 @@ type Props = {
 
 type Used = { before: DraftItem[]; after: DraftItem[]; quote: CrewPriceQuote; replaced?: CrewPriceQuote; text: string }
 
-function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onLoaded, onReload, onChange }: Props) {
+function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onContactAdded, onLoaded, onReload, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [used, setUsed] = useState<Used | null>(null)
@@ -151,7 +152,7 @@ function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, co
       </ul>
       {more && (
         <div className="stack">
-          <CrewChoices contacts={contacts} trade={request.trade} asked={request.quotes.map((quote) => quote.crewContactId)} chosen={more} onChange={setMore} />
+          <CrewChoices contacts={contacts} trade={request.trade} asked={request.quotes.map((quote) => quote.crewContactId)} chosen={more} onChange={setMore} onAdded={onContactAdded} />
           <div className="button-row button-row--split">
             <button type="button" className="button button--secondary button--small" onClick={() => setMore(null)}>
               取消

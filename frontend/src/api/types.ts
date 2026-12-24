@@ -3407,7 +3407,7 @@ export type Proposal = {
 
 export type ProposalRevision = { number: number; included: number; billed?: number; extra?: ExtraRevision }
 
-export type ShareProposal = Proposal & { latestVersion: number; latestToken?: string }
+export type ShareProposal = Proposal & { latestVersion: number; latestToken?: string; since?: ProposalSince }
 
 export type ShareAgreedProposal = { id: number; title: string; confirmedAt: string; token: string }
 
@@ -4144,4 +4144,18 @@ export type TransferBatchDismissal = {
   report: DismissedTransferReport
   names: string[]
   shareToken: string
+}
+
+export type ProposalSince = {
+  version: number
+  answeredAt?: string
+  option?: string
+  comment?: string
+  disliked?: number
+  addedPhotos?: number
+  removedPhotos?: number
+  addedColors?: ProposalColor[]
+  removedColors?: ProposalColor[]
+  addedOptions?: string[]
+  removedOptions?: string[]
 }

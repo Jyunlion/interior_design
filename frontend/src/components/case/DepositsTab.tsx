@@ -32,9 +32,9 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   )
 
   const run: Run = async (action) => {
+    setError('')
     try {
       await action()
-      setError('')
       load()
       onChanged()
       return true
@@ -48,7 +48,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       <p className="hint">裝修保證金、房東押金等完工後要拿回來的錢，不算支出、不影響毛利。</p>
       {deposits.length > 0 && (
         <dl className="figure-list" aria-label="押金">

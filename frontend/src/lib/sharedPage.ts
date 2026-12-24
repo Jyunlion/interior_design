@@ -14,6 +14,11 @@ export function seenContent(fingerprint?: string): string[] {
   return fingerprint ? [fingerprint] : []
 }
 
+export function takesNoAnswer({ quote, quoteRevision, proposal, designAgreement, constructionContract, drawingApproval }: ShareView): boolean {
+  const replaced = [proposal, designAgreement, constructionContract, drawingApproval].some((document) => document?.superseded)
+  return Boolean(replaced || quoteRevision || quote?.designCreditOutdated || quote?.expired || designAgreement?.expired || constructionContract?.quoteOutdated)
+}
+
 export function useSeenContent(): string[] {
   return seenContent(useContext(SharedPageContext).fingerprint)
 }

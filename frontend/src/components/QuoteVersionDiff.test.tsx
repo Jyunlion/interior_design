@@ -85,9 +85,9 @@ describe('QuoteVersionDiff', () => {
     const rows = within(screen.getByText('付款分期有調整').parentElement as HTMLElement).getAllByRole('listitem').map((row) => [...row.childNodes].map((node) => node.textContent?.replaceAll('\u00a0', ' ')).join('|'))
     expect(rows).toEqual([
       '第 1 期 簽約|金額 NT$ 150,000 → NT$ 100,000|比例 30% → 20%',
+      '新增 第 2 期 泥作|NT$ 50,000（10%），泥作進場後請款',
       '第 3 期 木作與油漆|順序 第 2 期 → 第 3 期|名稱 木作 → 木作與油漆|請款時間 木作完工後請款 → 驗收後請款',
       '第 4 期|請款時間 沒有指定 → 保固 12 個月期滿後請款',
-      '新增 第 2 期 泥作|NT$ 50,000（10%），泥作進場後請款',
       '取消 原第 3 期 油漆|NT$ 100,000（20%）',
       '另外 |1| 期，金額照新總計等比例調整',
     ])

@@ -41,6 +41,8 @@ export function billingReadyLabel(milestone: PaymentMilestone): string {
 
 export const billingDueAnchor = 'billing-due'
 
+export const milestoneSplitAnchor = 'milestone-split'
+
 export function billingDuePath(caseId: number): string {
   return `/cases/${caseId}?tab=payments#${billingDueAnchor}`
 }

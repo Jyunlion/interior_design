@@ -97,6 +97,59 @@ describe('PaymentsTab milestone editor', () => {
     )
   })
 
+  describe('replanning', () => {
+    const three = [{ name: '簽約', amount: 30000, percentMilli: 30000 }, { name: '中期', amount: 40000, percentMilli: 40000 }, { name: '完工', amount: 30000, percentMilli: 30000 }]
+    const puts: unknown[] = []
+
+    beforeEach(() => {
+      puts.length = 0
+      vi.stubGlobal('scrollBy', vi.fn())
+      vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          puts.push(JSON.parse(String(init.body)))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: three, designFees: [], advances: [], unbilledAdvances: [] }))
+      }))
+    })
+
+    const names = () => screen.getAllByLabelText(/^第 \d 期名稱$/).map((input) => (input as HTMLInputElement).value)
+
+    it('says at the button which installment is unfinished and puts the cursor there every time', async () => {
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '新增一期' }))
+      const name = screen.getByLabelText('第 4 期名稱')
+      expect(name).toHaveFocus()
+      for (const _ of [1, 2]) {
+        name.blur()
+        fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+        await vi.waitFor(() => expect(name).toHaveFocus())
+        expect(name).toHaveAccessibleDescription('請填期別名稱')
+        expect(screen.getByText('還沒儲存，第 4 期沒有名稱').nextElementSibling).toBe(await screen.findByRole('button', { name: '儲存節點' }))
+      }
+      fireEvent.change(name, { target: { value: '尾款' } })
+      expect(screen.queryByText('還沒儲存，第 4 期沒有名稱')).toBeNull()
+      fireEvent.change(screen.getByLabelText('第 2 期金額'), { target: { value: '四萬' } })
+      fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+      await vi.waitFor(() => expect(screen.getByLabelText('第 2 期金額')).toHaveFocus())
+      expect(screen.getByText('還沒儲存，第 2 期的金額不對')).toBeInTheDocument()
+      expect(puts).toEqual([])
+    })
+
+    it('adds an installment in between and moves one up without losing names or percentages', async () => {
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '在第 1 期後面加一期' }))
+      expect(names()).toEqual(['簽約', '', '中期', '完工'])
+      expect(screen.getByLabelText('第 2 期名稱')).toHaveFocus()
+      fireEvent.change(screen.getByLabelText('第 2 期名稱'), { target: { value: '拆除' } })
+      fireEvent.change(screen.getByLabelText('第 2 期比例'), { target: { value: '10' } })
+      fireEvent.change(screen.getByLabelText('第 4 期比例'), { target: { value: '20' } })
+      expect(screen.queryByRole('button', { name: '第 1 期往上移' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '第 3 期往上移' }))
+      fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+      await vi.waitFor(() => expect(puts).toEqual([{ milestones: [three[0], three[1], { name: '拆除', amount: 10000, percentMilli: 10000 }, { ...three[2], amount: 20000, percentMilli: 20000 }] }]))
+    })
+  })
+
   it('applies a preset split, takes a percentage and warns when the quote terms differ', async () => {
     let saved: unknown = null
     vi.stubGlobal(
@@ -746,6 +799,36 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(await screen.findByRole('button', { name: '請款這期：丈量費' }))
     await vi.waitFor(() => expect(posts(calls)).toEqual(['POST /api/payments/33/request']))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the reason a payment was not recorded inside its form', async () => {
+    stubMilestones([{ ...base, id: 1, name: '簽約', status: 'requested', requestedAt: '2026-12-01T00:00:00Z' }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^記錄收款/ }))
+    const form = screen.getByRole('group', { name: '簽約收款' })
+    fireEvent.change(within(form).getByLabelText(/^金額/), { target: { value: '0' } })
+    fireEvent.click(within(form).getByRole('button', { name: '確認收款' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('收款金額要大於 0')
+  })
+
+  it('opens the installments and scrolls to them when sent from the quote', async () => {
+    const seen: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function scroll(this: Element) {
+      seen.push(this.id)
+    }
+    try {
+      stubMilestones([{ ...base, id: 1, name: '簽約' }], () => null)
+      renderPlain(
+        <MemoryRouter initialEntries={['/cases/4?tab=payments#milestone-split']}>
+          <PaymentsTab caseData={caseData} onChanged={() => undefined} />
+        </MemoryRouter>,
+      )
+      expect((await screen.findByText('調整付款節點')).closest('details')).toHaveAttribute('open')
+      await vi.waitFor(() => expect(seen).toEqual(['milestone-split']))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('scrolls to what is due when opened from a reminder', async () => {

@@ -11,13 +11,13 @@ type Props = { gate: NeedsGate; caseId: number; document: string; from: 'proposa
 
 function NeedsGateNotice({ gate, caseId, document, from, onSend }: Props) {
   const element = useRef<HTMLDivElement>(null)
-  const { shown, open } = gate
+  const { shown, asked, open } = gate
 
   useEffect(() => {
     if (shown) {
       revealMessage(element.current)
     }
-  }, [shown])
+  }, [shown, asked])
 
   function send() {
     gate.close()

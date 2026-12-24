@@ -92,6 +92,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
     return <ErrorText message={error} />
   }
 
+  const contactAdded = (contact: CrewContact) => setContacts((current) => [...current, contact])
   const canAsk = editable && askableTrades(drafts).length > 0
   const askButton = canAsk && (
     <button type="button" className={`button ${hasRequests ? 'button--block button--quiet' : compact ? 'button--secondary button--small' : 'button--block button--secondary'}`} onClick={() => onAskingChange(true)}>
@@ -106,6 +107,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
         contacts={contacts}
         location={prices.location}
         materials={prices.materials}
+        onContactAdded={contactAdded}
         onClose={() => onAskingChange(false)}
         onAsk={async (input) => {
           showChanged(await crewPricesApi.ask(caseId, input))
@@ -134,7 +136,7 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
       {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onLoaded={showChanged} onReload={reload} onChange={onChange} />
+        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} />
       ))}
       {form || askButton}
     </details>

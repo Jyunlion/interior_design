@@ -140,6 +140,8 @@ type shareProposal struct {
 	store.Proposal
 	LatestVersion int    `json:"latestVersion"`
 	LatestToken   string `json:"latestToken,omitempty"`
+
+	Since *store.ProposalSince `json:"since,omitempty"`
 }
 
 func (a *api) buildShareProposal(ctx context.Context, link store.ShareLink) (*shareProposal, error) {
@@ -154,8 +156,12 @@ func (a *api) buildShareProposal(ctx context.Context, link store.ShareLink) (*sh
 			return nil, err
 		}
 		view.LatestVersion, view.LatestToken = latest.Version, latest.ShareToken
+		return view, nil
 	}
-	return view, nil
+	if proposal.Status == store.ProposalSent {
+		view.Since, err = a.store.ProposalSinceLastAnswer(ctx, proposal)
+	}
+	return view, err
 }
 
 func (a *api) replyShareProposal(w http.ResponseWriter, r *http.Request) {

@@ -11,6 +11,7 @@ import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 import NextStep from './NextStep.tsx'
+import ProposalSinceNote from './ProposalSinceNote.tsx'
 import ProposalChoice, { type ProposalAnswer, type ProposalField } from './ProposalChoice.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/selections.css'
@@ -117,6 +118,7 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
         </div>
       )}
       {(proposal.confirmedAt || proposal.askedAt) && <NextStep />}
+      {answering && proposal.since && <ProposalSinceNote since={proposal.since} />}
       {answering && options.length > 1 && (
         <>
           <p>共 {options.length} 個方案，看完後在最下面回覆。</p>

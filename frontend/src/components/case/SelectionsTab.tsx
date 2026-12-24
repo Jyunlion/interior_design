@@ -113,9 +113,9 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   }, [saved, revealedAnchor])
 
   const run: Run = async (action) => {
+    setError('')
     try {
       await action()
-      setError('')
       load()
       onChanged?.()
       return true
@@ -193,7 +193,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       <SurfacesLink caseId={caseData.id} from="selections" />
       <p className="hint">
         {'同一位置、同一項目新增兩筆以上，業主會從中挑一個。'}

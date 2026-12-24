@@ -137,6 +137,8 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const typed = useRef(0)
   const sending = useSingleRun()
   const revising = useSingleRun()
+  const [sendTaps, setSendTaps] = useState(0)
+  const noteBox = useRef<HTMLDivElement>(null)
   const [takenBack, setTakenBack] = useState(false)
   const [askingPrices, setAskingPrices] = useState(false)
   const [itemsKept, setItemsKept] = useState(false)
@@ -392,6 +394,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const checkThenSend = useWhenLoaded(checks, () => (allLoaded(studioGate.needs) ? studioGate.guard(guardNeeds) : guardNeeds()))
 
   function requestSend() {
+    setSendTaps((taps) => taps + 1)
     if (!blockUnpriced() && !blockWithoutQuantity()) {
       checkThenSend.start()
     }
@@ -566,7 +569,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
       <div className="held-while-sending" inert={sending.busy}>
       {(quote.status === 'sent' || quote.status === 'confirmed') && <SentDesignCreditNote quote={quote} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
-      {awaitingClient && explanation && <QuoteEstimateNote note={note} suggested={explanation} />}
+      {awaitingClient && explanation && (
+        <div ref={noteBox} tabIndex={-1}>
+          <QuoteEstimateNote note={note} suggested={explanation} />
+        </div>
+      )}
       {awaitingClient ? (
         <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} />
       ) : (
@@ -754,30 +761,30 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
       </div>
       {quote.status === 'draft' && checkThenSend.failed && (
-        <LoadRetryNotice text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
+        <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
       )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardEstimate} />}
       {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
-        <EstimateGateNotice comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
+        <EstimateGateNotice key={sendTaps} comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
       )}
       {quote.status === 'draft' && creditPrompt && (
-        <DesignCreditGateNotice agreed={agreedDesignCredit(quote)} onApply={() => changeCredit(true)} onSkip={sendWithoutCredit} />
+        <DesignCreditGateNotice key={sendTaps} agreed={agreedDesignCredit(quote)} onApply={() => changeCredit(true)} onSkip={sendWithoutCredit} />
       )}
       {quote.status === 'draft' && unitGuard.failed && (
-        <LoadRetryNotice text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />
+        <LoadRetryNotice key={sendTaps} text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />
       )}
       {quote.status === 'draft' && unitGuard.catalog && (
-        <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
+        <DefaultUnitNotice key={sendTaps} drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
       )}
       {quote.status === 'draft' && milestonePrompt && milestones?.length === 0 && (
-        <MilestoneGateNotice onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
+        <MilestoneGateNotice key={sendTaps} onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
       )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
         status={quote.status === 'draft' ? undefined : notice}
         notice={
-          quote.status === 'draft' && (
+          quote.status === 'draft' ? (
             <QuoteBarStatus
               unpriced={unpriced}
               withoutQuantity={withoutQuantity}
@@ -786,6 +793,17 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               save={{ state: saveState, dirty, stashedAt }}
               onJump={(key, field) => editor.current?.revealItem(key, field)}
             />
+          ) : (
+            awaitingClient &&
+            explanation &&
+            note.text.trim() && (
+              <div className="estimate-note__bar">
+                <span>LINE 訊息會附上和概算不同的說明</span>
+                <button type="button" className="button button--quiet button--small" onClick={() => revealField(noteBox.current)}>
+                  看說明
+                </button>
+              </div>
+            )
           )
         }
       >

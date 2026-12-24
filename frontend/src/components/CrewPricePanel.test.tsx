@@ -75,6 +75,26 @@ describe('CrewPricePanel', () => {
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('/s/token-1')
   })
 
+  it('adds a crew to the contacts without leaving the request and picks them', async () => {
+    list.mockResolvedValue(prices())
+    const create = vi.spyOn(api, 'createCrewContact').mockRejectedValueOnce(new ApiError(409, 'conflict', '通訊錄已經有阿土')).mockResolvedValueOnce({ id: 9, name: '阿土師', trades: ['水電'], phone: '' } as unknown as CrewContact)
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '向師傅詢價' }))
+    fireEvent.change(screen.getByLabelText('工地位置'), { target: { value: '信義區' } })
+    fireEvent.click(await screen.findByRole('button', { name: '新增師傅到通訊錄' }))
+    const form = within(screen.getByRole('form', { name: '新增師傅' }))
+    expect(form.getByLabelText('工種')).toHaveValue('水電')
+    fireEvent.change(form.getByLabelText('師傅'), { target: { value: '阿土' } })
+    fireEvent.click(form.getByRole('button', { name: '加入並選取' }))
+    expect(await form.findByText('通訊錄已經有阿土')).toBeInTheDocument()
+    fireEvent.change(form.getByLabelText('師傅'), { target: { value: '阿土師' } })
+    fireEvent.click(form.getByRole('button', { name: '加入並選取' }))
+    expect(await screen.findByRole('checkbox', { name: /阿土師/ })).toBeChecked()
+    expect(create).toHaveBeenLastCalledWith({ name: '阿土師', trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
+    expect(screen.getByRole('button', { name: '產生 1 個連結' })).toBeEnabled()
+    expect(screen.getByLabelText('工地位置')).toHaveValue('信義區')
+  })
+
   it('compares, puts the chosen price into the cost and undoes it', async () => {
     list.mockResolvedValue(prices(quote(1, '阿明', 450), quote(2, '阿土', 400)))
     use.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false, used: true }), quote(2, '阿土', 400, { unseen: false })))

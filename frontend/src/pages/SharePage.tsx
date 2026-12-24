@@ -45,7 +45,7 @@ import StudioFooter from '../components/StudioFooter.tsx'
 import { ProgressVisitContext, useArrival, visitFromState } from '../lib/progressVisit.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
 import { planRange } from '../lib/plannedDates.ts'
-import { SharedPageContext } from '../lib/sharedPage.ts'
+import { SharedPageContext, takesNoAnswer } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 import '../styles/next-step.css'
@@ -263,7 +263,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
           </header>
           {visit.token && !visit.here && <BackToProgress token={visit.token} className="back-to-progress" label="‹ 回進度頁" />}
-          <ContentChangedNotice />
+          <ContentChangedNotice closed={takesNoAnswer(view)} />
           <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
           {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} revision={view.quoteRevision} priorEstimate={view.priorEstimate} onUpdated={setView} />}
           {view.kind === 'change_order' && view.changeOrder && (

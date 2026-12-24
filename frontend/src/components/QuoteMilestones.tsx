@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone } from '../api/types.ts'
+import { milestoneSplitAnchor } from '../lib/billingTrigger.ts'
 import { agreedBreakdowns } from '../lib/moneyLineState.ts'
 import { formatMoney, wholeAmounts } from '../lib/format.ts'
 import { splitPresets, type SplitPreset } from '../lib/milestoneSplit.ts'
@@ -23,7 +24,7 @@ function QuoteMilestones({ caseId, milestones, isRevision, quoteGap, pendingChan
     <section className="card stack" aria-labelledby="quote-milestones-title">
       <div className="row">
         <h2 id="quote-milestones-title">付款分期</h2>
-        <Link className="button button--secondary button--small" to={`/cases/${caseId}?tab=payments`}>
+        <Link className="button button--secondary button--small" to={`/cases/${caseId}?tab=payments#${milestoneSplitAnchor}`}>
           {milestones.length > 0 ? '到帳務修改' : '到帳務自訂'}
         </Link>
       </div>
