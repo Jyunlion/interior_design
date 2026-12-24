@@ -130,7 +130,7 @@ func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64,
 		writeStoreError(w, err)
 		return
 	}
-	writePhoto(w, reader, size, photo.ContentType, photoFileName(id, photo.ContentType))
+	writePhoto(w, r, reader, size, photo.ContentType, photoFileName(id, photo.ContentType))
 }
 
 func intakeLinkGone(w http.ResponseWriter) {

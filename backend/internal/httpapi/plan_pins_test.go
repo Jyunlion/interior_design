@@ -9,10 +9,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Jyunlion/interior_design/backend/internal/photometa/photometatest"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const planPNG = "\x89PNG\r\n\x1a\nplan"
+var planPNG = string(photometatest.PlainPNG(4, 3))
 
 func (tc *testClient) savePlanImage(documentID int64, page int, contentType, body string, wantStatus int) store.DrawingPlan {
 	tc.t.Helper()
