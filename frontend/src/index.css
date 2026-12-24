@@ -3398,50 +3398,6 @@ html {
   border-radius: var(--radius-group);
 }
 
-.measure-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  min-width: 0;
-}
-
-.measure-card__head {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 8px;
-}
-
-.measure-card__sizes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.measure-card__sizes .input {
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.measure-card__metrics {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.measure-names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.measure-names .chip-link {
-  min-width: 56px;
-  min-height: 44px;
-  justify-content: center;
-}
-
 .measure-pick {
   display: flex;
   flex-wrap: wrap;
@@ -5323,29 +5279,6 @@ html.share-large .items-table tfoot tr {
   .proposal-photos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-.measure-openings {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.measure-opening {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 8px;
-}
-
-.measure-opening .input {
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.measure-opening .button {
-  min-height: 48px;
-  padding: 0 4px;
 }
 
 .measure-pick__option {

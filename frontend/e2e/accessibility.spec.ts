@@ -108,6 +108,8 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('櫃體表', `/cases/${caseId}/cabinets`)
     await page.getByRole('button', { name: /鞋櫃/ }).click()
     await designer.check('櫃體表展開一座')
+    await page.getByRole('button', { name: '更多：櫃體表' }).click()
+    await designer.check('櫃體表的更多選單')
   })
 
   await test.step('finish schedule', async () => {
@@ -147,6 +149,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
     await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
     await designer.open('丈量', `/cases/${caseId}/measurements`)
+    await page.getByRole('button', { name: /^客廳/ }).click()
+    await page.getByRole('button', { name: '＋ 加空間' }).click()
+    await designer.check('丈量展開一個空間')
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
     await designer.open('項目庫', '/catalog')

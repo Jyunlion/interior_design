@@ -30,15 +30,15 @@ export function ClientListStatus({ list, summary, asked = [], changes, editedHin
     <section className="stack" aria-label="確認狀態">
       <p className="row need-status">
         <StatusBadge status={status} label={label} />
-        <span className="muted">{summary}</span>
+        {status === 'sent' && <span className="muted">{openedLabel(opened)}</span>}
+        {!list.awaiting && latest && (
+          <span className="muted">
+            第 {latest.version} 版，{latest.confirmedBy} 於 {formatNearDateTime(latest.confirmedAt)} 確認
+          </span>
+        )}
       </p>
-      {status === 'sent' && <p className="muted">{openedLabel(opened)}</p>}
+      {summary && <p className="muted">{summary}</p>}
       {list.ask && !list.ask.answered && <AskedNotice ask={list.ask} asked={asked} />}
-      {!list.awaiting && latest && (
-        <p className="muted">
-          第 {latest.version} 版，{latest.confirmedBy} 於 {formatNearDateTime(latest.confirmedAt)} 確認
-        </p>
-      )}
       {changes.length > 0 && (
         <div className="notice notice--warning need-notice">
           <p>{editedSinceSent(list) ? '業主的連結還是上次傳的內容，這些修改還沒傳：' : `第 ${latest?.version} 版確認後有修改，要再請業主確認：`}</p>

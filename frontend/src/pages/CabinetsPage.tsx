@@ -15,6 +15,7 @@ import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
 import { cabinetChanges, cabinetInputOf, cabinetsMessage, cabinetsNotListed, cabinetsReminderMessage, cabinetsSummary, cabinetTitle, isRequested } from '../lib/cabinets.ts'
+import { cabinetGaps, sharedCabinetSpecs } from '../lib/sheetSummaries.ts'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 
@@ -43,6 +44,9 @@ function CabinetsPage() {
         empty="把家裡每一座櫃子的尺寸、板材和五金列出來，傳給業主確認一次。木作、系統櫃和廚具師傅會在自己的連結看到確認過的表，報價也能直接帶入尺數。"
         itemsOf={(list) => list.cabinets}
         summary={cabinetsSummary}
+        gaps={cabinetGaps}
+        countOf={(cabinets) => `${cabinets.length} 座`}
+        shared={sharedCabinetSpecs}
         wording={{ title: cabinetTitle, noteOf: (line) => line.clientNote }}
         changesSince={cabinetChanges}
         message={cabinetsMessage}
@@ -60,12 +64,12 @@ function CabinetsPage() {
               keyOf={(cabinet) => `${cabinet.space}-${cabinet.name}`}
               line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
               onAdd={add(run)}
+              main={list.cabinets.length === 0}
             />
           </>
         )}
         composer={(list, run) => <CabinetComposer cabinets={list.cabinets} spaces={spacesOf(list)} onAdd={add(run)} />}
         addLabel="加櫃子"
-        foldsComposer
         editedHint="師傅的連結還是上次業主確認的版本，並先寫「設計師正在修改，先不要下料」，等業主確認新版才換。"
         row={(cabinet, list, controls, run) => (
           <CabinetRow
@@ -86,7 +90,7 @@ function CabinetsPage() {
           waiting &&
           others.length === 0 &&
           !crewNews.news && (
-            <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
+            <button type="button" className="button button--primary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
               告訴師傅改了
             </button>
           )

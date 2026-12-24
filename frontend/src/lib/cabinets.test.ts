@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CabinetInput } from '../api/types.ts'
 import { cabinetPresetsFor } from './cabinetPresets.ts'
 import { blankCabinet, cabinetChanges, cabinetPending, cabinetsMessage, cabinetsNotListed, cabinetsSummary, formByHeight, sizeText } from './cabinets.ts'
+import { cabinetGaps } from './sheetSummaries.ts'
 
 const cabinet = (change: Partial<CabinetInput> = {}): CabinetInput => ({ ...blankCabinet('玄關'), name: '鞋櫃', widthCm: 120, depthCm: 40, ...change })
 
@@ -40,7 +41,9 @@ describe('cabinet lists', () => {
   })
 
   it('sums up kinds, open sizes and client wishes', () => {
-    expect(cabinetsSummary([cabinet(), cabinet({ name: '下櫃', kind: '廚具', widthCm: null }), cabinet({ name: '行李櫃', kind: '業主想加', form: '' })])).toBe('共 3 座：系統櫃 1、廚具 1，1 座尺寸未定，1 座業主想加的還沒填規格')
+    const listed = [cabinet(), cabinet({ name: '下櫃', kind: '廚具', widthCm: null }), cabinet({ name: '行李櫃', kind: '業主想加', form: '' })].map((one, index) => ({ ...one, id: index + 1 }))
+    expect(cabinetsSummary(listed)).toBe('共 3 座：系統櫃 1、廚具 1')
+    expect(cabinetGaps(listed)).toEqual([{ text: '1 座業主想加的還沒填規格', ids: [3] }, { text: '1 座尺寸未定', ids: [2] }])
   })
 
   it('says what changed on each cabinet', () => {

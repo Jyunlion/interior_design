@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, chooseMore, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const living = { name: '客廳', lengthCm: 500, widthCm: 400, heightCm: 280, note: '', openings: [{ kind: 'door', widthCm: 90, heightCm: 210, count: 1 }] }
 const bedroom = { name: '主臥', lengthCm: 400, widthCm: 300, heightCm: 280, note: '', openings: [] }
@@ -74,7 +74,7 @@ test('the finish schedule goes from measurements and selections to the quote, an
 
   await test.step('areas with waste go into a quote, and a later change is offered as an update', async () => {
     await page.reload()
-    await page.getByRole('button', { name: '開報價並加入數量' }).click()
+    await chooseMore(page, '面材表', '開報價並加入數量')
     const sheet = page.getByRole('dialog', { name: '從面材表加入' })
     await expect(sheet.getByLabel('全室 木地板（地板）數量')).toHaveValue('10.6')
     for (const name of ['全室 木地板（地板）', '客廳 電視牆（牆面）', `${paint}（牆面）`]) {

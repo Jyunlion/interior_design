@@ -1,14 +1,14 @@
 import UndoNotice from './UndoNotice.tsx'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
-import type { Ref } from 'react'
+import type { FocusEventHandler, KeyboardEventHandler, Ref } from 'react'
 import { maxOpenings, openingLabels, type MeasurementField, type OpeningDraft, type OpeningKind } from '../lib/measurements.ts'
 
-type InputBinding = { ref: Ref<HTMLInputElement>; 'aria-invalid': boolean | undefined }
+export type InputBinding = { ref: Ref<HTMLInputElement>; enterKeyHint: 'next'; onFocus: FocusEventHandler<HTMLInputElement>; onKeyDown: KeyboardEventHandler<HTMLInputElement>; 'aria-invalid': boolean | undefined }
 
 type Props = {
   spaceName: string
   openings: OpeningDraft[]
-  bind: (key: string, field: MeasurementField) => InputBinding
+  bind: (key: string, field: MeasurementField | 'note') => InputBinding
   onAdd: (kind: OpeningKind) => void
   onChange: (key: string, patch: Partial<OpeningDraft>) => void
   onReplace: (openings: OpeningDraft[]) => void

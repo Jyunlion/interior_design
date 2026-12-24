@@ -7,7 +7,7 @@ const keepsTyping = /\buse(?:UnsavedEdit|KeepTyping)(?:<\w+>)?\(/
 
 const theParentHoldsTheValue: readonly string[] = [
   'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/FirstMeetingCard.tsx', 'components/FirstMeetingReview.tsx', 'components/InspirationNoteFields.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemNameField.tsx',
-  'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
+  'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MeasurementRow.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
   'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/ProposalSectionCard.tsx', 'components/SelectionPriceField.tsx',
   'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
 ]
@@ -15,7 +15,7 @@ const theParentHoldsTheValue: readonly string[] = [
 const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
-  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/quick/QuickLogForm.tsx', 'pages/CashFlowPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/QuotePage.tsx',
+  'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/quick/QuickLogForm.tsx', 'pages/CashFlowPage.tsx', 'pages/QuotePage.tsx',
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [

@@ -1,40 +1,40 @@
-import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { type FocusEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
-import MeasurementOpenings from '../components/MeasurementOpenings.tsx'
 import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import MeasurementConflict from '../components/MeasurementConflict.tsx'
+import MeasurementRow from '../components/MeasurementRow.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
+import SpaceNamePicks from '../components/SpaceNamePicks.tsx'
+import UndoNotice from '../components/UndoNotice.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
 import {
   draftMeasurement,
-  formatTenths,
   matchesSaved,
   measurementDrafts,
-  measurementMetrics,
+  type MeasurementDraft,
+  type MeasurementField,
   measurementsBasis,
-  metricsText,
   newOpening,
   nextMeasurement,
   nextSpaceName,
-  openingsProblem,
-  parseMeasurements,
-  spaceNames,
-  totalPingTenths,
-  typedHeight,
-  type MeasurementDraft,
-  type MeasurementField,
   type OpeningDraft,
   type OpeningKind,
+  parseMeasurements,
+  totalPingTenths,
 } from '../lib/measurements.ts'
-import { saveStatusText } from '../lib/saveStatus.ts'
+import { type MeasureStop, nextStop, spaceOf } from '../lib/measureEntry.ts'
+import { keepKeyboard } from '../lib/focus.ts'
+import { keptOnPhoneText } from '../lib/saveStatus.ts'
+import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 
 function MeasurementsPage() {
   const caseId = Number(useParams().caseId)
@@ -50,6 +50,12 @@ function MeasurementsPage() {
   const [error, setError] = useState('')
   const [invalid, setInvalid] = useState<{ key: string; field: MeasurementField } | null>(null)
   const [status, setStatus] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  const [last, setLast] = useState<MeasureStop | null>(null)
+  const [adding, setAdding] = useState(false)
+  const landing = useRef<'start' | 'nearest'>('nearest')
+  const bar = useRef<HTMLDivElement>(null)
+  useKeyboardInset(bar)
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const focusNext = useRef<string | null>(null)
 
@@ -106,9 +112,51 @@ function MeasurementsPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
-  function bind(key: string, field: MeasurementField) {
+  function goTo(stop: MeasureStop) {
+    const id = `${stop.key}-${stop.field}`
+    const place = drafts && spaceOf(drafts, stop.key)?.key
+    if (place && place !== open) {
+      landing.current = 'start'
+      focusNext.current = id
+      flushSync(() => setOpen(place))
+    } else {
+      inputs.current.get(id)?.focus()
+    }
+  }
+
+  function goNext(from: MeasureStop | null) {
+    const next = drafts && open ? nextStop(drafts, open, from) : null
+    if (next) {
+      setAdding(false)
+      goTo(next)
+    } else {
+      setAdding(true)
+    }
+  }
+
+  function toggle(key: string) {
+    landing.current = 'nearest'
+    setLast(null)
+    setAdding(false)
+    setOpen(open === key ? null : key)
+  }
+
+  function bind(key: string, field: MeasureStop['field']) {
     const id = `${key}-${field}`
     return {
+      enterKeyHint: 'next' as const,
+      onFocus: (event: FocusEvent<HTMLInputElement>) => {
+        setLast({ key, field })
+        if (event.target.inputMode === 'numeric') {
+          event.target.select()
+        }
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          goNext({ key, field })
+        }
+      },
       ref: (element: HTMLInputElement | null) => {
         if (element) {
           inputs.current.set(id, element)
@@ -133,6 +181,12 @@ function MeasurementsPage() {
   }
 
   const removal = useUndoableRemoval(drafts ?? [], change)
+
+  useEffect(() => {
+    if (open) {
+      document.getElementById(`space-${open}`)?.scrollIntoView?.({ block: landing.current, behavior: 'auto' })
+    }
+  }, [open])
 
   function update(key: string, patch: Partial<MeasurementDraft>) {
     if (!drafts) {
@@ -164,6 +218,9 @@ function MeasurementsPage() {
     }
     const draft = nextMeasurement(drafts, base ? nextSpaceName(drafts, base) : '')
     focusNext.current = `${draft.key}-${base ? 'length' : 'name'}`
+    landing.current = 'start'
+    setAdding(false)
+    setOpen(draft.key)
     change([...drafts, draft])
   }
 
@@ -176,7 +233,7 @@ function MeasurementsPage() {
     if ('error' in parsed) {
       setError(parsed.error)
       setInvalid({ key: parsed.key, field: parsed.field })
-      inputs.current.get(`${parsed.key}-${parsed.field}`)?.focus()
+      goTo(parsed)
       return
     }
     setBusy(true)
@@ -201,10 +258,24 @@ function MeasurementsPage() {
   const saved = (drafts ?? []).map(draftMeasurement).filter((m) => m !== null)
   const total = totalPingTenths(saved)
 
+  const editing = drafts?.some(({ key }) => key === open) ? open : null
+  const upcoming = drafts && editing ? nextStop(drafts, editing, last) : null
+  const staysHere = drafts !== null && upcoming !== null && spaceOf(drafts, upcoming.key)?.key === editing
+  const picking = drafts !== null && (adding || drafts.length === 0)
+  const used = new Set(drafts?.map(({ name }) => name.trim()))
+
   return (
-    <main className="page page--with-bar">
-      <PageHeader title="丈量尺寸" backTo={`/cases/${caseId}?tab=design`} />
-      {caseData && <p className="muted">{caseData.name}</p>}
+    <main className={picking ? 'page page--with-bar page--picking' : 'page page--with-bar'}>
+      <PageHeader
+        title="丈量尺寸"
+        backTo={`/cases/${caseId}?tab=design`}
+        actions={
+          <Link className="button button--quiet" to={`/cases/${caseId}?tab=quotes`}>
+            回報價
+          </Link>
+        }
+      />
+      {caseData && <p className="sheet-case">{caseData.name}</p>}
       {conflict && (
         <MeasurementConflict saved={savedSpaces} local={conflict} onUseLocal={() => continueUnsaved(conflict)} onUseSaved={discardUnsaved} />
       )}
@@ -215,89 +286,50 @@ function MeasurementsPage() {
             <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長，報價時直接帶入數量。不規則的空間可以拆成幾個長方形。</p>
           ) : (
             <>
-              <p className="hint">
-                共 {saved.length} 個空間，地坪合計 {formatTenths(total)} 坪
-              </p>
-              {caseData && <MeasuredCaseArea caseData={caseData} totalTenths={total} onUpdated={setCaseData} />}
+              {caseData && <MeasuredCaseArea caseData={caseData} totalTenths={total} count={saved.length} onUpdated={setCaseData} />}
+              <ul className="group measure-rows">
+                {drafts.map((draft) => (
+                  <MeasurementRow
+                    key={draft.key}
+                    draft={draft}
+                    open={draft.key === editing}
+                    error={invalid && spaceOf([draft], invalid.key) ? error : ''}
+                    bind={bind}
+                    onToggle={() => toggle(draft.key)}
+                    onUpdate={(patch) => update(draft.key, patch)}
+                    onAddOpening={(kind) => addOpening(draft, kind)}
+                    onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
+                    removal={removal}
+                  />
+                ))}
+              </ul>
             </>
           )}
-          {drafts.map((draft) => {
-            const valid = draftMeasurement(draft)
-            const openingWarning = valid ? openingsProblem(valid) : ''
-            return (
-              <fieldset key={draft.key} className="card measure-card">
-                <legend className="visually-hidden">{draft.name || '未命名空間'}</legend>
-                <div className="measure-card__head">
-                  <label className="field">
-                    <span>空間</span>
-                    <input className="input" value={draft.name} maxLength={20} placeholder="例：客廳" {...bind(draft.key, 'name')} onChange={(e) => update(draft.key, { name: e.target.value })} />
-                  </label>
-                  <button
-                    type="button"
-                    className="button button--danger-text button--small"
-                    aria-label={`刪除${draft.name || '這個空間'}`}
-                    onClick={() => removal.remove(draft, draft.name.trim() || (draft.length || draft.width || typedHeight(draft) ? '沒有名稱的空間' : ''))}
-                  >
-                    刪除
-                  </button>
-                </div>
-                <div className="measure-card__sizes">
-                  <label className="field">
-                    <span>長 cm</span>
-                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.length} {...bind(draft.key, 'length')} onChange={(e) => update(draft.key, { length: e.target.value })} />
-                  </label>
-                  <label className="field">
-                    <span>寬 cm</span>
-                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.width} {...bind(draft.key, 'width')} onChange={(e) => update(draft.key, { width: e.target.value })} />
-                  </label>
-                  <label className="field">
-                    <span>天花高 cm</span>
-                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.height} placeholder="選填" {...bind(draft.key, 'height')} onChange={(e) => update(draft.key, { height: e.target.value, heightFrom: undefined })} />
-                  </label>
-                </div>
-                {draft.heightFrom && <p className="hint">天花高沿用{draft.heightFrom}</p>}
-                <MeasurementOpenings
-                  spaceName={draft.name || '這個空間'}
-                  openings={draft.openings}
-                  bind={bind}
-                  onAdd={(kind) => addOpening(draft, kind)}
-                  onChange={(key, patch) => updateOpening(draft, key, patch)}
-                  onReplace={(openings) => update(draft.key, { openings })}
-                />
-                <p className={valid ? 'measure-card__metrics' : 'hint'} aria-live="polite">
-                  {valid ? metricsText(measurementMetrics(valid)) : '填長、寬就會算出坪數與周長'}
-                </p>
-                {openingWarning && <p className="hint text-warning">{openingWarning}</p>}
-                <label className="field">
-                  <span>備註（選填）</span>
-                  <input className="input" value={draft.note} maxLength={100} placeholder="例：含走道、扣柱子" onChange={(e) => update(draft.key, { note: e.target.value })} />
-                </label>
-              </fieldset>
-            )
-          })}
-          <div className="stack">
-            <strong>新增空間</strong>
-            <div className="measure-names" role="group" aria-label="新增空間">
-              {spaceNames.map((name) => (
-                <button key={name} type="button" className="chip-link" onClick={() => add(name)}>
-                  {name}
+          <UndoNotice removal={removal} reveal />
+          <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
+          {!invalid && <ErrorText message={error} reveal />}
+          <div ref={bar} className="measure-bar">
+            <ActionBar
+              status={dirty && !busy ? keptOnPhoneText(stashedAt) : status}
+              notice={picking && <SpaceNamePicks used={used} onPick={add} />}
+            >
+              {(dirty || busy) && (
+                <button className={`button ${editing ? 'button--secondary' : 'button--primary'}`} type="submit" disabled={busy || !dirty}>
+                  儲存丈量
                 </button>
-              ))}
-              <button type="button" className="chip-link" onClick={() => add('')}>
-                其他
-              </button>
-            </div>
-            <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
+              )}
+              {drafts.length > 0 && (
+                <button type="button" className={`button ${editing || dirty || busy ? 'button--secondary' : 'button--primary'}`} aria-expanded={picking} onClick={() => setAdding(!adding)}>
+                  ＋ 加空間
+                </button>
+              )}
+              {editing && (
+                <button type="button" className="button button--primary" onMouseDown={keepKeyboard} onClick={() => goNext(last)}>
+                  {staysHere ? '下一格' : '下一個空間'}
+                </button>
+              )}
+            </ActionBar>
           </div>
-          <ErrorText message={error} reveal />
-          <ActionBar status={dirty && !busy ? saveStatusText({ phase: 'idle' }, true, stashedAt) : status}>
-            <Link className="button button--secondary" to={`/cases/${caseId}?tab=quotes`}>
-              回報價
-            </Link>
-            <button className="button button--primary" type="submit" disabled={busy || !dirty}>
-              儲存丈量
-            </button>
-          </ActionBar>
         </form>
       )}
       {!drafts && <ErrorText message={error} />}

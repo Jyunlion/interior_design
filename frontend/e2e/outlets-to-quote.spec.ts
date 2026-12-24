@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, chooseMore, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 type Listed = { outlets: { id: number; space: string; kind: string }[] }
 
@@ -20,7 +20,7 @@ test('outlet totals become quote lines, and a later change to the list is offere
 
   await test.step('the outlet list opens a quote with a preview of the totals', async () => {
     await page.goto(`/cases/${caseId}/outlets`)
-    await page.getByRole('button', { name: '開報價並加入數量' }).click()
+    await chooseMore(page, '開關插座表', '開報價並加入數量')
     await expect(sheet.getByText('客廳 8、主臥 4')).toBeVisible()
     await expect(sheet.getByRole('checkbox', { name: new RegExp(`${circuitKind} 3 迴`) })).toBeChecked()
     await expect(sheet.getByLabel(`${circuitKind}單價`)).toHaveValue('3500')

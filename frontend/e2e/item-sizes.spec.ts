@@ -41,7 +41,9 @@ test('client fills appliance sizes one by one and the designer uses them for the
     await sizes.getByRole('button', { name: '標記 1 項已用在圖上' }).click()
     await expect(sizes.getByText('✓ 已用在圖上')).toBeVisible()
     await page.goto(`/cases/${caseId}/outlets`)
-    await expect(page.getByRole('region', { name: '家電家具尺寸' }).getByText('68.5×70×180 cm・110V')).toBeVisible()
+    const reference = page.getByRole('region', { name: '家電家具尺寸' })
+    await reference.getByText(/家電家具尺寸/).click()
+    await expect(reference.getByText('68.5×70×180 cm・110V')).toBeVisible()
   })
 
   await test.step('a later change by the client is flagged', async () => {

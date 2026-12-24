@@ -113,12 +113,6 @@ export function outletsTotalText(lines: CountedOutlet[]): string {
   return total > 0 ? `共 ${total} 個：${countOutlets(lines).map(({ kind, count }) => `${kind} ${count}`).join('、')}` : ''
 }
 
-export function outletsSummary(lines: CountedOutlet[]): string {
-  const total = outletsTotalText(lines)
-  const requested = lines.filter(({ kind }) => kind === requestedKind).length
-  return [total, requested > 0 && `${total && '另有 '}${requested} 項業主想加的還沒填規格`].filter(Boolean).join('，')
-}
-
 function centimeters(heightCm: number | null): string {
   return heightCm === null ? '未定' : ` ${heightCm} cm `
 }

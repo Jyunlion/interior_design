@@ -170,3 +170,8 @@ export async function expectLinkText(link: Locator, text: string) {
 export async function expectNoSidewaysScroll(page: Page, about?: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), about).toBeLessThanOrEqual(0)
 }
+
+export async function chooseMore(page: Page, sheet: string, action: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: `更多：${sheet}` }).click()
+  await page.getByRole('menuitem', { name: action }).click()
+}

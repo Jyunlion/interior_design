@@ -15,6 +15,10 @@ export function saveStatusText(state: SaveState, dirty: boolean, stashedAt: Date
   return state.phase === 'saved' ? `已儲存 ${clock.format(state.at)}，沒有未儲存的變更` : '沒有未儲存的變更'
 }
 
+export function keptOnPhoneText(stashedAt: Date | null): string {
+  return stashedAt ? `還沒存（已自動暫存在這支手機 ${clock.format(stashedAt)}）` : '還沒存'
+}
+
 export function shortSaveStatus(state: SaveState, dirty: boolean): string {
   if (state.phase === 'saving') {
     return '儲存中…'

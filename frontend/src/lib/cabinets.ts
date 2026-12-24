@@ -1,6 +1,7 @@
 import type { CabinetAdditionInput, CabinetForm, CabinetInput, CabinetKind } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import type { Spec } from './sharedSpecs.ts'
 import type { SizeRule } from './sizeCheck.ts'
 import { sameTrade } from './tradeKey.ts'
 
@@ -60,7 +61,7 @@ export function makingText({ kind, form }: Pick<CabinetInput, 'kind' | 'form'>):
   return [kind, form].filter(Boolean).join('・')
 }
 
-export function cabinetDetails({ door, board, hardware, interior }: Pick<CabinetInput, 'door' | 'board' | 'hardware' | 'interior'>): { label: string; text: string }[] {
+export function cabinetDetails({ door, board, hardware, interior }: Pick<CabinetInput, 'door' | 'board' | 'hardware' | 'interior'>): Spec[] {
   return [
     { label: '門板', text: door },
     { label: '板材', text: board },
@@ -122,9 +123,7 @@ export function cabinetTotals(cabinets: Pick<CabinetInput, 'kind'>[]): string {
 
 export function cabinetsSummary(cabinets: CabinetInput[]): string {
   const totals = cabinetTotals(cabinets)
-  const requested = cabinets.filter(isRequested).length
-  const unsized = cabinets.filter((cabinet) => !isRequested(cabinet) && sizeMissing(cabinet)).length
-  return [`共 ${cabinets.length} 座${totals && `：${totals}`}`, unsized > 0 && `${unsized} 座尺寸未定`, requested > 0 && `${requested} 座業主想加的還沒填規格`].filter(Boolean).join('，')
+  return `共 ${cabinets.length} 座${totals && `：${totals}`}`
 }
 
 function textChange(label: string, before: string, after: string): string {

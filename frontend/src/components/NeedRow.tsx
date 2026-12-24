@@ -7,7 +7,7 @@ import type { RowEditors } from '../lib/useRowEditors.ts'
 import ErrorText from './ErrorText.tsx'
 import NeedFields from './NeedFields.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
-import RowEditor from './RowEditor.tsx'
+import SheetRow from './sheet/SheetRow.tsx'
 
 type Props = {
   need: Need
@@ -169,29 +169,29 @@ function NeedRow(props: Props) {
   }
 
   return (
-    <li id={`item-${need.id}`} className={`need${need.needsReview ? ' need--review' : ''}`}>
-      <div className="need__head">
-        <button type="button" className="need__main" aria-expanded={rows.isOpen(need.id)} onClick={() => rows.toggle(need.id)}>
-          <span className={`need__text${need.status === 'skipped' ? ' need__text--skipped' : ''}`}>{need.text}</span>
-          <span className="need__meta">
-            <NeedPriorityBadge priority={need.priority} />
-            {need.addedByClient && <span className="muted">業主補充的</span>}
-            {need.needsReview && <span className="text-warning">還沒看過</span>}
-          </span>
-          {need.clientNote && <span className="muted">業主備註：{need.clientNote}</span>}
-          {need.status === 'skipped' && <span className="muted">這次不做：{need.skipReason}</span>}
-        </button>
-        {need.status !== 'skipped' && need.priority !== 'fact' && (
-          <label className="need__check">
+    <SheetRow
+      id={need.id}
+      rows={rows}
+      needsReview={need.needsReview}
+      editor={<NeedPanel {...props} />}
+      lead={
+        need.status !== 'skipped' && need.priority !== 'fact' ? (
+          <label className="sheet-check">
             <input type="checkbox" checked={planned} disabled={busy} aria-label={`已排進設計：${needTitle(need)}`} onChange={() => void toggle()} />
-            <span aria-hidden="true">{planned ? '已排進' : '排進設計'}</span>
           </label>
-        )}
-      </div>
-      <RowEditor rows={rows} row={need.id}>
-        <NeedPanel {...props} />
-      </RowEditor>
-    </li>
+        ) : (
+          <span className="sheet-check" />
+        )
+      }
+    >
+      <span className="sheet-row__line">
+        <span className={need.status === 'skipped' ? 'sheet-row__what muted' : 'sheet-row__what sheet-row__title'}>{need.text}</span>
+        <NeedPriorityBadge priority={need.priority} />
+      </span>
+      {need.addedByClient && <span className="sheet-row__note">業主補充的</span>}
+      {need.clientNote && <span className="sheet-row__note">業主備註：{need.clientNote}</span>}
+      {need.status === 'skipped' && <span className="sheet-row__note">這次不做：{need.skipReason}</span>}
+    </SheetRow>
   )
 }
 

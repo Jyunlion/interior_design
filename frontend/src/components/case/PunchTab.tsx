@@ -395,7 +395,7 @@ function PunchRow({ caseId, item, run, onTick }: RowProps) {
             退回請師傅再修
           </button>
         )}
-        <PlanSpotLink kind="punch" id={item.id} name={`缺失 ${item.description}`} button />
+        <PlanSpotLink kind="punch" id={item.id} name={`缺失 ${item.description}`} look="button" />
         {menu}
       </div>
       {confirm}

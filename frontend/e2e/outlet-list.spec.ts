@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, chooseMore, expectLinkText, failedApiCalls, markSent, openClient, openFold, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type OutletList = { outlets: { id: number; purpose: string; kind: string }[] }
 
@@ -39,7 +39,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await composer.getByLabel('用途或位置').press('Enter')
     await expect(composer.getByText('已加入：孝親房：單插（床頭） ×2')).toBeVisible()
     await expect(composer.getByLabel('用途或位置')).toBeFocused()
-    await page.getByRole('button', { name: '從過去案件帶入' }).click()
+    await chooseMore(page, '開關插座表', '從過去案件帶入')
     await page.getByRole('button', { name: new RegExp(pastName) }).click()
     await page.getByRole('checkbox', { name: /吸塵器/ }).uncheck()
     await page.getByRole('button', { name: '加入 1 項' }).click()

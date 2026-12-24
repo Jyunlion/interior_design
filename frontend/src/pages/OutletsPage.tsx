@@ -16,7 +16,8 @@ import { useListCrews } from '../components/useListCrews.ts'
 import { spaceChoices, waitsForChange } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { outletQuote } from '../lib/outletQuote.ts'
-import { countOutlets, notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
+import { countOutlets, notListed, outletChanges, outletCount, outletsMessage, outletSpecText, outletsReminderMessage, outletsTotalText, outletTitle, requestedKind } from '../lib/outlets.ts'
+import { outletGaps, sharedOutletSpecs } from '../lib/sheetSummaries.ts'
 import '../styles/outlets.css'
 
 async function outletsOf(caseId: number): Promise<OutletInput[]> {
@@ -43,7 +44,10 @@ function OutletsPage() {
         calls={outletsApi}
         empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
         itemsOf={(list) => list.outlets}
-        summary={outletsSummary}
+        summary={outletsTotalText}
+        gaps={outletGaps}
+        countOf={(outlets) => (outletCount(outlets) > 0 ? `${outletCount(outlets)} 個` : '')}
+        shared={sharedOutletSpecs}
         wording={{ title: outletTitle, noteOf: (line) => line.clientNote }}
         changesSince={outletChanges}
         message={outletsMessage}
@@ -61,12 +65,12 @@ function OutletsPage() {
               keyOf={(outlet) => `${outlet.space}-${outletSpecText(outlet)}`}
               line={(outlet) => <OutletSpec outlet={outlet} />}
               onAdd={add(run)}
+              main={list.outlets.length === 0}
             />
           </>
         )}
         composer={(list, run) => <OutletComposer outlets={list.outlets} spaces={spacesOf(list)} onAdd={add(run)} />}
         addLabel="加開關或插座"
-        foldsComposer
         editedHint="水電的連結會先寫「設計師正在修改，先不要開槽配線」，等業主確認新版才拿掉。"
         row={(outlet, list, controls, run) => (
           <OutletRow
@@ -87,7 +91,7 @@ function OutletsPage() {
           waiting &&
           others.length === 0 &&
           !crewNews.news && (
-            <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
+            <button type="button" className="button button--primary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
               告訴水電改了
             </button>
           )

@@ -50,8 +50,8 @@ describe('SurfacesPage', () => {
     showPage({ ...measured, finishes: [finish(1, '客廳', 'floor', { selectionId: 1, wastePercent: 10 }), finish(2, '客廳', 'wall', { material: '得利 A123' }), finish(3, '客廳', 'wall', { part: '主牆', widthCm: 300, heightCm: 280, selectionId: 2 })] })
     expect(await screen.findByText('2 個空間・沒量 1・沒選 6・業主還沒確認 1')).toBeInTheDocument()
     expect(roomOf('客廳')).toHaveTextContent('沒選 2・業主還沒確認 1')
-    expect(within(roomOf('客廳')).getByRole('button', { name: /^地板/ })).toHaveTextContent('地板業主已確認全室 木地板 橡木6.0 坪（20.0 m²），加損耗 10% 是 6.7 坪')
-    expect(within(roomOf('客廳')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('主牆業主還沒確認客廳 電視牆 3 款讓業主選2.5 坪（8.4 m²）')
+    expect(within(roomOf('客廳')).getByRole('button', { name: /^地板/ })).toHaveTextContent('地板 全室 木地板 橡木 業主已確認6.0 坪（20.0 m²），加損耗 10% 是 6.7 坪')
+    expect(within(roomOf('客廳')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('主牆 客廳 電視牆 3 款讓業主選 業主還沒確認2.5 坪（8.4 m²）')
     expect(within(roomOf('主臥')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('沒填天花高')
   })
 
@@ -108,6 +108,15 @@ describe('SurfacesPage', () => {
     expect(wall.queryByLabelText('哪一塊')).toBeNull()
     fireEvent.click(wall.getByRole('button', { name: /復原/ }))
     expect(wall.getByLabelText('哪一塊')).toHaveValue('主牆')
+  })
+
+  it('states a shared material once and opens the next surface without one', async () => {
+    const floors = ['客廳', '主臥'].map((space, index) => finish(index + 1, space, 'floor', { selectionId: 1 }))
+    showPage({ rooms: [living, bedroom], choices: [wood], finishes: floors })
+    expect(await screen.findByRole('region', { name: '共用面材' })).toHaveTextContent('地板 全室 木地板 橡木')
+    fireEvent.click(await screen.findByRole('button', { name: '選下一面：客廳 牆面' }))
+    expect(roomOf('客廳')).toHaveAttribute('open')
+    expect(screen.getByRole('form', { name: '客廳牆面' })).toBeInTheDocument()
   })
 
   it('previews what it read from the selections and leaves out the unticked', async () => {

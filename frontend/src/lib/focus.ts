@@ -11,3 +11,7 @@ export function focusRegion(region: HTMLElement | null | undefined) {
   }
   region.focus({ preventScroll: true })
 }
+
+export function keepKeyboard(event: { preventDefault: () => void }): void {
+  event.preventDefault()
+}
