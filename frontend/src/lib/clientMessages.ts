@@ -1,7 +1,7 @@
 import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { changeOrderOverpaidText } from './changeOrderBilling.ts'
 import { formatMoney, formatShortDate } from './format.ts'
-import { quoteDiffSummary } from './quoteDiff.ts'
+import { quoteDiffSummary, totalDeltaText } from './quoteDiff.ts'
 import { formatDay } from './schedule.ts'
 
 export type MessageCase = Pick<Case, 'name' | 'clientName'>
@@ -27,16 +27,17 @@ export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[],
 
 export function quoteMessage(
   caseData: MessageCase,
-  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax' | 'resentAt' | 'designCredit'>>,
+  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax' | 'resentAt' | 'designCredit' | 'replacesVersion'>>,
   note = '',
 ): string {
   const taxNote = quote.tax ? `（含 5% 營業稅 ${formatMoney(quote.tax)}）` : ''
   const creditNote = quote.designCredit ? `，已折抵設計費 ${formatMoney(quote.designCredit)}` : ''
   const validity = quote.validUntil ? `，報價有效至 ${formatDay(quote.validUntil)}` : ''
-  const updated = quote.resentAt ? `（${formatShortDate(quote.resentAt)} 更新，請以這份為準）` : ''
+  const marks = [quote.replacesVersion && `取代第 ${quote.replacesVersion} 版`, quote.resentAt && `${formatShortDate(quote.resentAt)} 更新`].filter(Boolean)
+  const updated = marks.length > 0 ? `（${marks.join('，')}，請以這份為準）` : ''
   const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價${updated}共 ${formatMoney(quote.total)}${taxNote}${creditNote}${validity}`
   const ask = '請點連結看明細，確認無誤後按「我確認」：'
-  const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) : ''
+  const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) || (quote.replacesVersion ? `這版${totalDeltaText(quote.versionDiff.totalDelta)}` : '') : ''
   const details = [changes && `${changes}。`, note.trim()].filter(Boolean)
   return details.length > 0 ? [`${head}。`, ...details, ask].join('\n') : `${head}，${ask}`
 }

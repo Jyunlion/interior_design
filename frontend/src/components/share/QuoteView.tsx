@@ -3,6 +3,7 @@ import type { Quote, ShareInstallments, ShareView } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import StatusBadge from '../StatusBadge.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
 import QuoteVersionDiff from '../QuoteVersionDiff.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
@@ -13,6 +14,7 @@ import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
+import QuoteRevisionNotice from './QuoteRevisionNotice.tsx'
 import PriorEstimateNote from './PriorEstimateNote.tsx'
 import { itemTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
@@ -27,10 +29,11 @@ type QuoteViewProps = UpdateProps & {
   startOn?: string
   designFee?: ShareView['separateDesignFee']
   questions?: ShareView['questions']
+  revision?: ShareView['quoteRevision']
   priorEstimate?: ShareView['priorEstimate']
 }
 
-function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions, priorEstimate }: QuoteViewProps) {
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions, revision, priorEstimate }: QuoteViewProps) {
   const confirm = useShareConfirm(token)
   const credited = quote.designCreditApplied ?? false
   return (
@@ -39,8 +42,9 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
         <span>
           第 {quote.version} 版・{quote.resentAt ? '更新日期' : '報價日期'} {formatDate(quote.resentAt ?? quote.sentAt ?? quote.createdAt)}
         </span>
-        <ClientStatusBadge status={quote.status} />
+        {revision && !revision.latestVersion ? <StatusBadge status="superseded" label="修改中" /> : <ClientStatusBadge status={quote.status} />}
       </p>
+      {revision && <QuoteRevisionNotice version={quote.version} revision={revision} />}
       {quote.status === 'sent' && quote.resentAt && <p className="notice">設計師已在 {formatDate(quote.resentAt)} 更新這份報價，請以這裡的內容和金額為準。</p>}
       {quote.status === 'sent' && quote.validUntil && (
         <p className={quote.expired ? 'notice notice--warning' : 'muted'}>
@@ -51,7 +55,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
       {quote.status === 'sent' && quote.designCreditOutdated && (
         <p className="notice notice--warning">設計委託單已換新版，折抵金額和這份報價不同，請等設計師更新報價後再簽。</p>
       )}
-      {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
+      {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} open={quote.status === 'sent' && !readOnly} />}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
       <PlainTerms texts={quote.items.flatMap(itemTexts)} />
       {priorEstimate && <PriorEstimateNote estimate={priorEstimate} quoteTaxRate={quote.taxRate ?? 0} />}

@@ -84,6 +84,16 @@ describe('quoteMessage with a previous version', () => {
     )
   })
 
+  it('says which version it replaces and the total difference', () => {
+    expect(quoteMessage(wang, { version: 2, total: 500000, versionDiff, replacesVersion: 1 })).toBe(
+      '王先生您好，「王宅」第 2 版報價（取代第 1 版，請以這份為準）共 NT$ 500,000。\n這版比上一版多 NT$ 15,000，主要調整：新增 系統櫃。\n請點連結看明細，確認無誤後按「我確認」：',
+    )
+    const same = { ...versionDiff, added: [], totalBefore: 500000, totalDelta: 0 }
+    const text = quoteMessage(wang, { version: 2, total: 500000, versionDiff: same, replacesVersion: 1, resentAt: '2026-12-22T03:00:00Z' })
+    expect(text).toContain('第 2 版報價（取代第 1 版，12/22 更新，請以這份為準）')
+    expect(text).toContain('這版總計和上一版相同。')
+  })
+
   it('keeps the usual text when nothing changed', () => {
     const same = { ...versionDiff, added: [], totalBefore: 500000, totalDelta: 0 }
     expect(quoteMessage(wang, { version: 2, total: 500000, versionDiff: same })).toBe(

@@ -302,7 +302,7 @@ export type CatalogItem = CatalogInput & {
   useCount: number
 }
 
-export type QuoteStatus = 'draft' | 'sent' | 'confirmed'
+export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'superseded'
 
 export type Quote = {
   id: number
@@ -329,6 +329,9 @@ export type Quote = {
   remindCount?: number
   versionDiff?: QuoteVersionDiff
   resentAt?: string
+  replacesVersion?: number
+  replacedIds?: number[]
+  newer?: { id: number; version: number; status: QuoteStatus }
   designCredit?: number
   designCreditApplied?: boolean
   designCreditOutdated?: boolean
@@ -345,6 +348,9 @@ export type QuoteDiffItem = {
   quantityMilli: number
   unitPrice: number
   amount: number
+  brandModel?: string
+  note?: string
+  listDetail?: string
 }
 
 export type QuoteVersionDiff = {
@@ -361,6 +367,7 @@ export type QuoteVersionDiff = {
   totalBefore: number
   totalAfter: number
   totalDelta: number
+  termsChanged?: boolean
 }
 
 export type QuoteAreaCheck = {
@@ -1003,6 +1010,7 @@ export type ShareView = {
   needs?: ClientNeeds
   outlets?: ClientOutlets
   cabinets?: ClientCabinets
+  quoteRevision?: { latestVersion?: number; latestSigned?: boolean; latestToken?: string }
   separateDesignFee?: { version: number; total: number; credit?: number; unpaid?: number }
   questions?: ShareQuestions
   crew?: ShareCrew
@@ -3634,6 +3642,7 @@ export type ClientList<L> = {
   seen: string
   confirmed: ListConfirmation<L> | null
   ask?: ListAsk<L>
+  previous?: L[]
 }
 
 export type NeedConfirmation = ListConfirmation<NeedLine>

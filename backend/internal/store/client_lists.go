@@ -107,6 +107,7 @@ type clientListView[L any] struct {
 	Seen      string               `json:"seen"`
 	Confirmed *ListConfirmation[L] `json:"confirmed"`
 	Ask       *ListAsk[L]          `json:"ask,omitempty"`
+	Previous  []L                  `json:"previous,omitempty"`
 }
 
 type clientListState[I clientListItem[L], L clientListLine[L]] struct {
@@ -114,6 +115,7 @@ type clientListState[I clientListItem[L], L clientListLine[L]] struct {
 	confirmed *ListConfirmation[L]
 	sent      []L
 	everSent  bool
+	replaced  []L
 	ask       *ListAsk[L]
 }
 
@@ -198,7 +200,14 @@ func contentHash(content string) string {
 }
 
 func (state clientListState[I, L]) clientView() clientListView[L] {
-	return clientListView[L]{Lines: state.shown(), Awaiting: state.awaiting(), Drafting: state.unsent(), Seen: state.fingerprint(), Confirmed: state.confirmed, Ask: state.ask}
+	return clientListView[L]{Lines: state.shown(), Awaiting: state.awaiting(), Drafting: state.unsent(), Seen: state.fingerprint(), Confirmed: state.confirmed, Ask: state.ask, Previous: state.beforeAnyAnswer(state.replaced)}
+}
+
+func (state clientListState[I, L]) beforeAnyAnswer(lines []L) []L {
+	if state.confirmed != nil || state.ask != nil {
+		return nil
+	}
+	return lines
 }
 
 func (state clientListState[I, L]) preview() clientListView[L] {
@@ -206,7 +215,7 @@ func (state clientListState[I, L]) preview() clientListView[L] {
 		return state.clientView()
 	}
 	draft := state.draft()
-	return clientListView[L]{Lines: draft, Awaiting: state.needsConfirming(draft), Unsent: true, Drafting: true, Seen: state.fingerprintOf(draft), Confirmed: state.confirmed, Ask: state.ask.onceAnswered()}
+	return clientListView[L]{Lines: draft, Awaiting: state.needsConfirming(draft), Unsent: true, Drafting: true, Seen: state.fingerprintOf(draft), Confirmed: state.confirmed, Ask: state.ask.onceAnswered(), Previous: state.beforeAnyAnswer(state.sent)}
 }
 
 func (state clientListState[I, L]) designerView() (awaiting bool, sentLines []L) {
@@ -264,10 +273,15 @@ func (list clientList[I, L]) load(ctx context.Context, q queryer, caseID int64) 
 }
 
 func (list clientList[I, L]) loadSent(ctx context.Context, q queryer, caseID int64, state *clientListState[I, L]) error {
-	return eachRow(ctx, q, list.states, `SELECT COALESCE(sent_lines, ''), `+unsettledAsk(list.share, "st.case_id")+` FROM `+list.states+` st WHERE case_id = ?`, []any{caseID}, func(row rowScanner) error {
-		var lines, ask string
-		if err := row.Scan(&lines, &ask); err != nil {
+	return eachRow(ctx, q, list.states, `SELECT COALESCE(sent_lines, ''), seen_lines, `+unsettledAsk(list.share, "st.case_id")+` FROM `+list.states+` st WHERE case_id = ?`, []any{caseID}, func(row rowScanner) error {
+		var lines, seen, ask string
+		if err := row.Scan(&lines, &seen, &ask); err != nil {
 			return err
+		}
+		if seen != "" {
+			if err := json.Unmarshal([]byte(seen), &state.replaced); err != nil {
+				return fmt.Errorf("decode replaced list: %w", err)
+			}
 		}
 		if err := state.readAsk(ask); err != nil {
 			return err

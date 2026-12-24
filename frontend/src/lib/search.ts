@@ -40,6 +40,7 @@ const quoteStatusLabels: Record<string, string> = {
   draft: '草稿',
   sent: '等待業主確認',
   confirmed: '業主已確認',
+  superseded: '已換新版',
 }
 
 const agreementStatusLabels: Record<string, string> = {

@@ -442,7 +442,7 @@ func (s *Store) DeleteEstimate(ctx context.Context, id int64) error {
 
 func (s *Store) QuoteReachedClient(ctx context.Context, caseID int64) (bool, error) {
 	var reached bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM quotes WHERE case_id = ? AND status IN (?, ?))`, caseID, QuoteSent, QuoteConfirmed).Scan(&reached)
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM quotes WHERE case_id = ? AND status IN (?, ?, ?))`, caseID, QuoteSent, QuoteConfirmed, QuoteSuperseded).Scan(&reached)
 	if err != nil {
 		return false, fmt.Errorf("find a quote the client has seen: %w", err)
 	}

@@ -116,6 +116,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/quotes/{id}/send":                       a.sendQuote,
 		"GET /api/quotes/{id}/quote.xlsx":                  a.exportQuoteXLSX,
 		"POST /api/quotes/{id}/withdraw":                   a.withdrawQuote,
+		"POST /api/quotes/{id}/next-version":               a.reviseQuote,
+		"DELETE /api/quotes/{id}":                          a.dropQuoteRevision,
 		"PUT /api/quotes/{id}/valid-until":                 a.setQuoteValidUntil,
 		"POST /api/quotes/{id}/reminded":                   a.recordQuoteReminder,
 		"DELETE /api/quotes/{id}/area-check":               a.dismissQuoteAreaCheck,
@@ -473,6 +475,24 @@ func (a *api) setQuoteValidUntil(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.SetQuoteValidUntil(r.Context(), id, input)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) reviseQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.ReviseQuote(r.Context(), id)
+	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) dropQuoteRevision(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.DropQuoteRevision(r.Context(), id)
 	respond(w, http.StatusOK, quote, err)
 }
 
