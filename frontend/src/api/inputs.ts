@@ -277,11 +277,11 @@ import type { UnneededItemsInput } from './types.ts'
 export const unneededItemsInput = only<UnneededItemsInput>({ keys: true, unneeded: true })
 
 import type { CrewLinePriceInput, CrewPriceAskInput, CrewPriceCrewsInput, CrewPriceLineInput, CrewPriceQuantitiesInput, CrewPriceQuantity, CrewPriceReplyInput, CrewPriceSeen, CrewPriceSeenInput, CrewPriceUseInput } from './types.ts'
-const crewPriceLineInput = only<CrewPriceLineInput>({ name: true, spec: true, space: true, unit: true, quantityMilli: true })
+const crewPriceLineInput = only<CrewPriceLineInput>({ name: true, spec: true, space: true, unit: true, quantityMilli: true, selectionId: true })
 const crewPriceAskFields = only<CrewPriceAskInput>({ trade: true, location: true, note: true, lines: true, crewContactIds: true })
 export const crewPriceAskInput = (input: CrewPriceAskInput) => crewPriceAskFields({ ...input, lines: input.lines.map(crewPriceLineInput) })
 export const crewPriceCrewsInput = only<CrewPriceCrewsInput>({ crewContactIds: true })
-const crewPriceQuantity = only<CrewPriceQuantity>({ id: true, unit: true, quantityMilli: true })
+const crewPriceQuantity = only<CrewPriceQuantity>({ id: true, unit: true, quantityMilli: true, selectionId: true })
 const crewPriceQuantitiesFields = only<CrewPriceQuantitiesInput>({ lines: true })
 export const crewPriceQuantitiesInput = (input: CrewPriceQuantitiesInput) => crewPriceQuantitiesFields({ lines: input.lines.map(crewPriceQuantity) })
 const crewPriceSeen = only<CrewPriceSeen>({ id: true, revision: true })
@@ -291,10 +291,11 @@ export const crewPriceUseInput = only<CrewPriceUseInput>({ revision: true, used:
 const crewLinePriceInput = only<CrewLinePriceInput>({ lineId: true, unitPrice: true, declined: true })
 const crewPriceReplyFields = only<CrewPriceReplyInput>({ mode: true, lines: true, lumpSum: true, withMaterials: true, validUntil: true, remark: true, submit: true, seen: true })
 export const crewPriceReplyInput = (input: CrewPriceReplyInput) => crewPriceReplyFields({ ...input, lines: input.lines.map(crewLinePriceInput) })
-import type { CrewWorkOrderInput, CrewWorkOrderObjectionInput, CrewWorkOrderSkipInput, WorkOrderConfirmInput, WorkOrderLine } from './types.ts'
+import type { CrewWorkOrderInput, CrewWorkOrderObjectionInput, CrewWorkOrderSkipInput, WorkOrderConfirmInput, WorkOrderLine, WorkOrderStage } from './types.ts'
 const workOrderLineInput = only<WorkOrderLine>({ name: true, space: true, unit: true, quantityMilli: true, unitPrice: true, sourceKey: true, changeOrderNumber: true })
-const crewWorkOrderFields = only<CrewWorkOrderInput>({ extra: true, basedOn: true, mode: true, lines: true, lumpSum: true, withMaterials: true, startsOn: true, endsOn: true, payment: true, paymentNote: true, note: true })
-export const crewWorkOrderInput = (input: CrewWorkOrderInput) => crewWorkOrderFields({ ...input, lines: input.lines.map(workOrderLineInput) })
+const workOrderStageInput = only<WorkOrderStage>({ at: true, percent: true })
+const crewWorkOrderFields = only<CrewWorkOrderInput>({ extra: true, basedOn: true, mode: true, lines: true, lumpSum: true, withMaterials: true, startsOn: true, endsOn: true, payment: true, payStages: true, paymentNote: true, note: true })
+export const crewWorkOrderInput = (input: CrewWorkOrderInput) => crewWorkOrderFields({ ...input, lines: input.lines.map(workOrderLineInput), payStages: input.payStages?.map(workOrderStageInput) })
 export const crewWorkOrderSkipInput = only<CrewWorkOrderSkipInput>({ sourceKeys: true })
 export const crewWorkOrderObjectionInput = only<CrewWorkOrderObjectionInput>({ name: true, reason: true })
 export const workOrderConfirmInput = only<WorkOrderConfirmInput>({ name: true })

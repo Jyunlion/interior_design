@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { askMessage, lineTitle, quantityChangeMessage, quantityText, type RankedQuote } from '../lib/crewPrices.ts'
+import { askMessage, changedWords, changeMessage, lineTitle, type PricedOld, quantityText, type RankedQuote } from '../lib/crewPrices.ts'
 import { formatMoney, formatShortDate, formatShortDateTime } from '../lib/format.ts'
 import { newWorkOrderPath } from '../lib/workOrders.ts'
 import Money from './Money.tsx'
@@ -12,7 +12,7 @@ type Props = {
   caseId: number
   request: CrewPriceRequest
   ranked: RankedQuote
-  quantityChanged: boolean
+  changed: PricedOld | null
   busy: boolean
   onUse?: () => void
   onStopLink: () => void
@@ -51,6 +51,8 @@ function QuotedLines({ request, quote }: { request: CrewPriceRequest; quote: Cre
                 {lineTitle(line)}
                 <span className="muted">　{quantityText(line.quantityMilli, line.unit)}</span>
                 {priced?.quantityChanged && <span className="text-warning">　報價時是 {quantityText(priced.pricedQuantityMilli, priced.pricedUnit)}</span>}
+                {line.material && <span className="crew-price-quote__material muted">{line.material}</span>}
+                {priced?.materialChanged && <span className="crew-price-quote__material text-warning">報價時是 {priced.pricedMaterial || '沒有帶材料'}</span>}
               </span>
               {priced?.state === 'priced' ? (
                 <span className="crew-price-quote__amount">
@@ -68,7 +70,7 @@ function QuotedLines({ request, quote }: { request: CrewPriceRequest; quote: Cre
   )
 }
 
-function CrewPriceQuoteCard({ caseId, request, ranked, quantityChanged, busy, onUse, onStopLink, onRenewLink, onShared }: Props) {
+function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onStopLink, onRenewLink, onShared }: Props) {
   const { quote, expired } = ranked
   const { answer, result } = quote
   const [sharing, setSharing] = useState(false)
@@ -100,7 +102,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, quantityChanged, busy, on
             {[answer.withMaterials ? '含料' : '不含料', answer.mode === 'lump' ? '報總價' : '報單價', answer.validUntil && (expired ? `${formatShortDate(answer.validUntil)} 已過期` : `${formatShortDate(answer.validUntil)} 前有效`), quote.submittedAt && `${formatShortDateTime(quote.submittedAt)} 送出`].filter(Boolean).join('・')}
           </p>
           {incomplete && <p className="text-warning">少 {result.unpriced} 項沒有價錢，總價不能直接比。</p>}
-          {result.outdated && <p className="text-warning">這個總價是照舊的數量報的。</p>}
+          {result.outdated && <p className="text-warning">這個{answer.mode === 'lump' ? '總價' : '價錢'}是照舊的{changedWords({ quantity: answer.mode === 'lump' && changed?.quantity === true, material: changed?.material === true })}報的。</p>}
           {quote.changedAfterUse && (
             <p className="text-warning">
               帶入成本時是 {formatMoney(quote.usedTotal)}，師傅後來改成 {formatMoney(result.total)}，成本還是舊的。
@@ -135,7 +137,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, quantityChanged, busy, on
         <ShareActions
           token={quote.shareToken}
           title={`只給${quote.crewName}的連結`}
-          message={quantityChanged ? quantityChangeMessage(request, quote.crewName, result !== null) : askMessage(request, quote.crewName)}
+          message={changed ? changeMessage(request, quote.crewName, result !== null, changed) : askMessage(request, quote.crewName)}
           previewLabel="預覽師傅畫面"
           onShared={() => void recordSent()}
           onRevoke={onStopLink}

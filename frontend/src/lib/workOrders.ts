@@ -1,7 +1,8 @@
-import type { CrewAssignment, CrewPriceMode, CrewWorkOrder, CrewWorkOrderDraft, CrewWorkOrderInput, ShareWorkOrder, ShareWorkOrderTerms, WorkOrderLine, WorkOrderPayment } from '../api/types.ts'
+import type { CrewAssignment, CrewPriceMode, CrewWorkOrder, CrewWorkOrderDraft, CrewWorkOrderInput, ShareWorkOrder, ShareWorkOrderTerms, CrewPayMoment, WorkOrderLine, WorkOrderPayment, WorkOrderStage } from '../api/types.ts'
 import { lineTitle, quantityText } from './crewPrices.ts'
 import { formatMoney, formatQuantity, formatShortDateTime, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { payMoments, stagesText } from './payStages.ts'
 
 type Series = Pick<CrewWorkOrder, 'series'>
 
@@ -50,9 +51,12 @@ export function orderDatesText({ startsOn, endsOn }: { startsOn: string; endsOn:
   return startsOn === endsOn ? monthDay(startsOn) : `${monthDay(startsOn)}–${monthDay(endsOn)}`
 }
 
-export function paymentText({ payment, paymentNote }: { payment: WorkOrderPayment; paymentNote: string }): string {
+type PaymentTerms = { payment: WorkOrderPayment; paymentNote: string; payStages?: WorkOrderStage[] }
+
+export function paymentText({ payment, paymentNote, payStages = [] }: PaymentTerms): string {
   if (payment === 'installments') {
-    return `分次付：${paymentNote}`
+    const stages = stagesText(payStages)
+    return `分次付：${stages && paymentNote ? `${stages}（${paymentNote}）` : stages || paymentNote}`
   }
   return payment === 'on_finish' ? '完工一次付' : ''
 }
@@ -88,8 +92,36 @@ export type WorkOrderForm = {
   startsOn: string
   endsOn: string
   payment: WorkOrderPayment
+  percents: StagePercents
   paymentNote: string
   note: string
+}
+
+export type StagePercents = Record<CrewPayMoment, string>
+
+export function stagePercents(stages: WorkOrderStage[] = []): StagePercents {
+  const percents: StagePercents = { entry: '', finish: '', acceptance: '' }
+  for (const { at, percent } of stages) {
+    percents[at] = String(percent)
+  }
+  return percents
+}
+
+function filledPercents(percents: StagePercents): { at: CrewPayMoment; text: string }[] {
+  return payMoments.map(({ at }) => ({ at, text: percents[at].trim() })).filter(({ text }) => text !== '' && text !== '0')
+}
+
+export function percentTotal(percents: StagePercents): number {
+  return filledPercents(percents).reduce((sum, { text }) => sum + (parseMoney(text) ?? 0), 0)
+}
+
+function percentsProblem(percents: StagePercents): string {
+  const filled = filledPercents(percents)
+  if (filled.some(({ text }) => !((parseMoney(text) ?? 0) > 0))) {
+    return '每期請填 1 到 100 的整數'
+  }
+  const total = percentTotal(percents)
+  return filled.length > 0 && total !== 100 ? `各期加起來要 100%，現在是 ${total}%` : ''
 }
 
 let nextKey = 0
@@ -122,7 +154,7 @@ function moneyText(amount: number): string {
 }
 
 export function draftForm(draft: CrewWorkOrderDraft): WorkOrderForm {
-  const { mode, startsOn, endsOn, payment, paymentNote, note } = draft
+  const { mode, startsOn, endsOn, payment, payStages, paymentNote, note } = draft
   return {
     extra: false,
     basedOn: 0,
@@ -133,13 +165,14 @@ export function draftForm(draft: CrewWorkOrderDraft): WorkOrderForm {
     startsOn,
     endsOn,
     payment,
+    percents: stagePercents(payStages),
     paymentNote,
     note,
   }
 }
 
 export function editForm(order: CrewWorkOrder, added: WorkOrderLine[] = []): WorkOrderForm {
-  const { mode, withMaterials, startsOn, endsOn, payment, paymentNote, note } = order
+  const { mode, withMaterials, startsOn, endsOn, payment, payStages, paymentNote, note } = order
   return {
     extra: order.series > 0,
     basedOn: order.id,
@@ -150,6 +183,7 @@ export function editForm(order: CrewWorkOrder, added: WorkOrderLine[] = []): Wor
     startsOn,
     endsOn,
     payment,
+    percents: stagePercents(payStages),
     paymentNote,
     note,
   }
@@ -166,6 +200,7 @@ export function extraForm(base: Pick<CrewWorkOrder, 'withMaterials' | 'startsOn'
     startsOn: base.startsOn,
     endsOn: base.endsOn,
     payment: '',
+    percents: stagePercents(),
     paymentNote: '',
     note: '',
   }
@@ -220,7 +255,14 @@ export function formProblem(form: WorkOrderForm): FormProblem | null {
   if (!form.startsOn !== !form.endsOn || form.endsOn < form.startsOn) {
     return { message: '完成日不能早於進場日，或兩個都留空' }
   }
-  return form.payment === 'installments' && !form.paymentNote.trim() ? { message: '請寫分幾次、怎麼付' } : null
+  if (form.payment !== 'installments') {
+    return null
+  }
+  const message = percentsProblem(form.percents)
+  if (message) {
+    return { message }
+  }
+  return filledPercents(form.percents).length === 0 && !form.paymentNote.trim() ? { message: '請填各期幾 %，或寫怎麼付' } : null
 }
 
 export function orderInput(form: WorkOrderForm): CrewWorkOrderInput {
@@ -243,6 +285,7 @@ export function orderInput(form: WorkOrderForm): CrewWorkOrderInput {
     startsOn: form.startsOn,
     endsOn: form.endsOn,
     payment: form.payment,
+    ...(form.payment === 'installments' && filledPercents(form.percents).length > 0 ? { payStages: filledPercents(form.percents).map(({ at, text }) => ({ at, percent: parseMoney(text) ?? 0 })) } : {}),
     paymentNote: form.payment === 'installments' ? form.paymentNote.trim() : '',
     note: form.note.trim(),
   }

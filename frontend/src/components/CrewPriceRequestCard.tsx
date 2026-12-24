@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, crewPricesApi, errorMessage } from '../api/client.ts'
-import type { CaseCrewPrices, CrewContact, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
-import { appliedText, applyCrewPrice, changedQuantities, draftsOfLines, lineTitle, pricedOldQuantity, quantityText, rankQuotes } from '../lib/crewPrices.ts'
+import type { CaseCrewPrices, CrewContact, CrewPriceMaterial, CrewPriceQuote, CrewPriceRequest } from '../api/types.ts'
+import { changedMaterials, updatedLines } from '../lib/crewPriceMaterials.ts'
+import { appliedText, applyCrewPrice, changedQuantities, changedWords, draftsOfLines, lineTitle, pricedOldContent, quantityText, rankQuotes } from '../lib/crewPrices.ts'
 import { formatShortDate, todayInTaipei } from '../lib/format.ts'
 import type { DraftItem } from '../lib/items.ts'
 import CrewChoices from './CrewChoices.tsx'
@@ -12,6 +13,7 @@ import ErrorText from './ErrorText.tsx'
 type Props = {
   caseId: number
   request: CrewPriceRequest
+  materials: CrewPriceMaterial[] | undefined
   drafts: DraftItem[]
   editable: boolean
   contacts: CrewContact[]
@@ -22,7 +24,7 @@ type Props = {
 
 type Used = { before: DraftItem[]; after: DraftItem[]; quote: CrewPriceQuote; replaced?: CrewPriceQuote; text: string }
 
-function CrewPriceRequestCard({ caseId, request, drafts, editable, contacts, onLoaded, onReload, onChange }: Props) {
+function CrewPriceRequestCard({ caseId, request, materials, drafts, editable, contacts, onLoaded, onReload, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [used, setUsed] = useState<Used | null>(null)
@@ -30,9 +32,12 @@ function CrewPriceRequestCard({ caseId, request, drafts, editable, contacts, onL
   const [deleting, setDeleting] = useState(false)
   const { quotes, mixedMaterials } = rankQuotes(request.quotes, todayInTaipei())
   const changed = editable ? changedQuantities(request, drafts) : []
+  const reselected = changedMaterials(request, materials)
+  const updates = updatedLines(request, changed, reselected)
   const matched = editable ? draftsOfLines(request, drafts) : null
   const gone = matched ? request.lines.filter((line) => !matched.has(line.id)) : []
-  const crewsToTell = request.quotes.filter((quote) => pricedOldQuantity(request, quote))
+  const told = request.quotes.map((quote) => ({ quote, changed: pricedOldContent(request, quote) })).filter((entry) => changedWords(entry.changed) !== '')
+  const toldWords = changedWords({ quantity: told.some((entry) => entry.changed.quantity), material: told.some((entry) => entry.changed.material) })
 
   async function run(action: () => Promise<CaseCrewPrices | void>): Promise<boolean> {
     setBusy(true)
@@ -88,21 +93,35 @@ function CrewPriceRequestCard({ caseId, request, drafts, editable, contacts, onL
           {request.lines.length} 項・{formatShortDate(request.createdAt)} 問的
         </span>
       </h3>
-      {changed.length > 0 && (
+      {updates.length > 0 && (
         <div className="notice notice--warning stack">
-          <p>
-            問過之後數量有改，師傅看到的還是舊的：
-            {changed.map((quantity) => {
-              const line = request.lines.find(({ id }) => id === quantity.id)
-              return line ? `${lineTitle(line)} ${quantityText(line.quantityMilli, line.unit)} → ${quantityText(quantity.quantityMilli, quantity.unit)}` : ''
-            }).join('、')}
-          </p>
-          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void run(() => crewPricesApi.updateQuantities(request.id, changed))}>
-            更新師傅看到的數量
+          {changed.length > 0 && (
+            <p>
+              問過之後數量有改，師傅看到的還是舊的：
+              {changed.map((quantity) => {
+                const line = request.lines.find(({ id }) => id === quantity.id)
+                return line ? `${lineTitle(line)} ${quantityText(line.quantityMilli, line.unit)} → ${quantityText(quantity.quantityMilli, quantity.unit)}` : ''
+              }).join('、')}
+            </p>
+          )}
+          {reselected.length > 0 && (
+            <>
+              <p>業主選的材料有改，師傅看到的還是舊的：</p>
+              <ul className="crew-price-request__changes">
+                {reselected.map(({ line, before, after }) => (
+                  <li key={line.id}>
+                    {lineTitle(line)}：{before || '沒有帶材料'} → {after || '還沒選定'}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void run(() => crewPricesApi.updateQuantities(request.id, updates))}>
+            更新師傅看到的{changedWords({ quantity: changed.length > 0, material: reselected.length > 0 })}
           </button>
         </div>
       )}
-      {changed.length === 0 && crewsToTell.length > 0 && <p className="hint">數量更新過，師傅的連結已經是新的，會標出原本的數量。記得把連結再傳給{crewsToTell.map((quote) => quote.crewName).join('、')}說一聲。</p>}
+      {updates.length === 0 && told.length > 0 && <p className="hint">{toldWords}更新過，師傅的連結已經是新的，會標出原本的{toldWords}。記得把連結再傳給{told.map(({ quote }) => quote.crewName).join('、')}說一聲。</p>}
       {gone.length > 0 && <p className="hint">報價裡找不到這幾項（改名或刪了），不會帶入：{gone.map(lineTitle).join('、')}</p>}
       {mixedMaterials && <p className="notice notice--warning">有人含料、有人不含料，總價不能直接比。</p>}
       {used && used.after === drafts && (
@@ -121,7 +140,7 @@ function CrewPriceRequestCard({ caseId, request, drafts, editable, contacts, onL
             caseId={caseId}
             request={request}
             ranked={ranked}
-            quantityChanged={crewsToTell.includes(ranked.quote)}
+            changed={told.find(({ quote }) => quote === ranked.quote)?.changed ?? null}
             busy={busy}
             onUse={editable ? () => void use(ranked.quote) : undefined}
             onStopLink={() => void run(() => api.revokeShareLink(ranked.quote.shareToken))}

@@ -4,7 +4,8 @@ import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
-import { formatDateTime, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
+import { formatDateTime, todayInTaipei, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
+import { claimableOnceDone, claimStagesLine, earlyClaimReason, suggestedClaim } from '../../lib/claimStages.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
@@ -75,11 +76,18 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [early, setEarly] = useState('')
   const reloadWhenChanged = useReloadWhenChanged()
   const correcting = from?.status === 'pending'
   const defaultDescription = defaultClaimDescription(crew)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
   const overAgreed = wholeAmounts(claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount)))
+  const stagesLine = claimStagesLine(crew.pay?.stages, crew.pay?.claimed ?? 0, parseClaimAmount(amount))
+
+  function changeAmount(text: string) {
+    setAmount(text)
+    setEarly('')
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -95,6 +103,12 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
     }
     if (!name.trim()) {
       setError(missingNameError(signer))
+      return
+    }
+    setError('')
+    const reason = correcting && parsed === from.amount ? '' : earlyClaimReason(crew, parsed, todayInTaipei())
+    if (reason && reason !== early) {
+      setEarly(reason)
       return
     }
     setBusy(true)
@@ -115,9 +129,10 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       {from && <p className="hint">原本的單據照片可以保留或換掉。</p>}
       <label className="field">
         <span>這次要請多少（NT$）</span>
-        <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
+        <input className="input" inputMode="numeric" value={amount} onChange={(e) => changeAmount(e.target.value)} placeholder="例：36000" />
       </label>
       <MoneyReading text={amount} />
+      {stagesLine && <p className="hint">{stagesLine}</p>}
       {crew.pay && <p className="hint">{wholeAmounts(crewPayLine(crew.pay))}</p>}
       {crew.labor && <p className="hint">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
       {overAgreed && (
@@ -151,34 +166,52 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       />
       <SignerNameField field={signer} />
       <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onClose}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
-          {correcting ? '送出修改' : '送給設計師核對'}
-        </button>
-      </div>
+      {early ? (
+        <div className="notice notice--warning stack" role="alertdialog" aria-label="還沒到請款的時候">
+          <p>{early}</p>
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" disabled={busy} onClick={() => setEarly('')}>
+              先不送
+            </button>
+            <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+              還是要送
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+            {correcting ? '送出修改' : '送給設計師核對'}
+          </button>
+        </div>
+      )}
     </form>
   )
 }
 
+function claimableLabel(crew: ShareCrew): string {
+  return (crew.pay?.stages?.length ?? 0) > 1 ? '這期可請' : '還可請'
+}
+
 export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & { crew: ShareCrew; onDismiss: () => void }) {
   const [filling, setFilling] = useState(false)
-  const claimable = crewClaimable(crew)
+  const claimable = claimableOnceDone(crew)
   if (crew.unfinished.length > 0 || claimable <= 0) {
     return null
   }
   if (filling) {
     return (
       <section className="notice stack claim-offer" aria-label="完工順便請款">
-        <ClaimForm token={token} crew={crew} initialAmount={claimable} onUpdated={onUpdated} onClose={onDismiss} />
+        <ClaimForm token={token} crew={crew} initialAmount={suggestedClaim(crew, todayInTaipei())} onUpdated={onUpdated} onClose={onDismiss} />
       </section>
     )
   }
   return (
     <section className="notice stack claim-offer no-print" aria-label="完工順便請款">
-      <strong>要一起請款嗎？還可請 {unbrokenMoney(claimable)}</strong>
+      <strong>要一起請款嗎？{claimableLabel(crew)} {unbrokenMoney(claimable)}</strong>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onDismiss}>
           先不用
@@ -193,17 +226,17 @@ export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & 
 
 export function ClaimNow({ token, crew, onUpdated, main = true }: UpdateProps & { crew: ShareCrew; main?: boolean }) {
   const [filling, setFilling] = useState(false)
-  const claimable = crewClaimable(crew)
+  const claimable = claimableOnceDone(crew)
   if (filling) {
     return (
       <section className="notice stack" aria-label="現在請款">
-        <ClaimForm token={token} crew={crew} initialAmount={claimable} onUpdated={onUpdated} onClose={() => setFilling(false)} />
+        <ClaimForm token={token} crew={crew} initialAmount={suggestedClaim(crew, todayInTaipei())} onUpdated={onUpdated} onClose={() => setFilling(false)} />
       </section>
     )
   }
   return (
     <button type="button" className={`button ${main ? 'button--primary' : 'button--secondary'} button--large button--block no-print`} onClick={() => setFilling(true)}>
-      請款，還可請 {unbrokenMoney(claimable)}
+      請款，{claimableLabel(crew)} {unbrokenMoney(claimable)}
     </button>
   )
 }
@@ -256,7 +289,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       {crew.pay && <p className="notice">{wholeAmounts(crewPayLine(crew.pay))}</p>}
       {crew.labor && <p className="notice">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
       {open ? (
-        <ClaimForm token={token} crew={crew} initialAmount={crewClaimable(crew)} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+        <ClaimForm token={token} crew={crew} initialAmount={suggestedClaim(crew, todayInTaipei())} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報請款

@@ -192,6 +192,12 @@ describe('CaseCrewClaims', () => {
     expect(screen.getByText('記成支出 NT$ 158,000')).toBeInTheDocument()
   })
 
+  it('says which pay stage the claim belongs to', async () => {
+    const stages = [{ at: 'entry' as const, percent: 30, amount: 47400 }, { at: 'finish' as const, percent: 70, amount: 110600 }]
+    showOne({ ...tooMuch, amount: 110600, pay: { ...tooMuch.pay!, charged: 158000, paid: 47400, stages } })
+    expect(await screen.findByRole('group', { name: '和議定工錢核對' })).toHaveTextContent('這筆是完工 70%（NT$ 110,600）')
+  })
+
   it('subtracts what was already charged and mentions pay recorded elsewhere', async () => {
     showOne({ ...tooMuch, amount: 60000, pay: { agreed: 158000, dayRate: null, workerDays: 0, charged: 170000, paid: 90000, elsewhere: 5000 } })
     const check = await screen.findByRole('group', { name: '和議定工錢核對' })

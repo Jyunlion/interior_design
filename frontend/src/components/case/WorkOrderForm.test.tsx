@@ -6,7 +6,7 @@ import WorkOrderForm from './WorkOrderForm.tsx'
 const line = (name: string, unitPrice: string) => ({ ...blankLine(), name, quantity: '2', price: unitPrice })
 
 it('brings back a line removed by mistake, with the amounts typed on it', () => {
-  const initial: Form = { extra: false, basedOn: 0, mode: 'unit', lines: [line('配管', '1000'), line('配線', '500')], lumpSum: '', withMaterials: null, startsOn: '', endsOn: '', payment: '', paymentNote: '', note: '' }
+  const initial: Form = { extra: false, basedOn: 0, mode: 'unit', lines: [line('配管', '1000'), line('配線', '500')], lumpSum: '', withMaterials: null, startsOn: '', endsOn: '', payment: '', percents: { entry: '', finish: '', acceptance: '' }, paymentNote: '', note: '' }
   render(<WorkOrderForm initial={initial} who="阿明" confirmed={false} onSave={vi.fn()} onCancel={vi.fn()} />)
   const lines = () => within(screen.getAllByRole('list')[0]).getAllByRole('listitem').length
   expect(screen.getByText('合計').parentElement).toHaveTextContent(/3,000/)
