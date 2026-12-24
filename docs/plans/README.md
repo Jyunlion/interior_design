@@ -268,3 +268,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [faster-db-tests](2026-12-24-faster-db-tests.md) | 資料庫測試不重套 schema、減少連線 | #525 |
 | [crew-stage-pay-accuracy](2026-12-24-crew-stage-pay-accuracy.md) | 師傅請款以設計師實際記的金額計算、確定屬於這趟的支出先扣；驗收後那期排在預計驗收日 | #526 |
 | [quote-revision-installment-diff](2026-12-24-quote-revision-installment-diff.md) | 改版比較列出付款分期、改版期間進度連結寫明等設計師、折抵過期改成下一版 | #527 |
+| [construction-contract](2026-12-24-construction-contract.md) | 工程合約書：從簽回的報價帶出，審閱期後業主手寫簽名 | #529 |
+| [round10-speed-and-upgrade](2026-12-24-round10-speed-and-upgrade.md) | 第十輪速度比較與修正、升級與退回測試結果 | #530 |
