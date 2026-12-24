@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense, Payable } from '../api/types.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { expectedMargin, acceptedCaseMargins, acceptedCaseTotals, costVariance, duePayableText, duePayables, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
@@ -38,7 +38,7 @@ describe('grossMargin', () => {
 
   it('works out estimated and actual margins for accepted cases and their totals', () => {
     const accepted = (caseId: number, estimatedCost: number, expenseTotal: number, missingCostItems = 0) => ({ caseId, caseName: '', acceptedOn: '2026-11-10', contractTotal: 100000, estimatedCost, missingCostItems, expenseTotal })
-    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40 }, actual: { amount: 30000, percent: 30 }, overCost: true })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40, atMost: false }, actual: { amount: 30000, percent: 30 }, overCost: true })
     expect(acceptedCaseMargins(accepted(1, 60000, 70000, 1)).overCost).toBe(false)
     expect(acceptedCaseMargins(accepted(1, 0, 70000)).estimate).toBeNull()
     expect(acceptedCaseTotals([accepted(1, 60000, 50000), accepted(2, 70000, 80000)])).toMatchObject({ contractTotal: 200000, estimatedCost: 130000, expenseTotal: 130000, estimate: { amount: 70000, percent: 35 }, overCost: false, uncostedCases: 0 })
@@ -179,5 +179,18 @@ describe('duePayables', () => {
   it('says how long ago a crew claim without expected pay date was recorded', () => {
     expect(duePayableText(claimPayable(1, '2026-12-05', '2026-12-12'), '2026-12-15')).toBe('師傅請款記帳已 10 天、還沒付')
     expect(duePayableText({ ...claimPayable(1, '2026-12-05', '2026-12-20'), expectedPayOn: '2026-12-20' }, '2026-12-20')).toBe('預計 12/20、就是今天')
+  })
+})
+
+describe('expectedMargin', () => {
+  it('marks the margin as at most when some costs are unknown', () => {
+    expect(expectedMargin(100000, 60000, false)).toEqual({ amount: 40000, percent: 40, atMost: false })
+    expect(expectedMargin(100000, 60000, true)).toEqual({ amount: 40000, percent: 40, atMost: true })
+  })
+
+  it('gives no margin without known costs, or when only savings are known', () => {
+    expect(expectedMargin(100000, 0, true)).toBeNull()
+    expect(expectedMargin(100000, -20000, true)).toBeNull()
+    expect(expectedMargin(-3000, -2000, false)).toEqual({ amount: -1000, percent: null, atMost: false })
   })
 })

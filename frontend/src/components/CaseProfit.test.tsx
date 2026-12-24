@@ -49,7 +49,7 @@ describe('CaseProfit', () => {
     expect(summary()).toHaveTextContent('預估毛利 NT$ 60,000（15.8%）')
     expect(summary()).toHaveTextContent('低於目標 20%')
     expect(summary()).toHaveTextContent('水電超出預算 NT$ 50,000')
-    expect(summary()).toHaveTextContent('簽約時預估 NT$ 90,000（30%），現在少 NT$ 30,000')
+    expect(summary()).toHaveTextContent('簽約時報價毛利 NT$ 90,000（30%），現在少 NT$ 30,000')
     expect(fold().open).toBe(false)
   })
 
@@ -63,7 +63,7 @@ describe('CaseProfit', () => {
       '水電至少 NT$ 170,000已記支出 NT$ 90,000、師傅請款待核對 NT$ 20,000、談好還沒請款 NT$ 60,000；報價成本 NT$ 120,000超出預算 NT$ 50,000其中 NT$ 5,000 不是付給談好的師傅，另外加上去材料費還沒記齊：1 筆訂料沒記金額',
       '木作NT$ 150,000先用報價成本 NT$ 150,000；目前已記支出 NT$ 30,000',
     ])
-    expect(screen.getByRole('region', { name: '和簽約時比', hidden: true })).toHaveTextContent('簽約時預估毛利NT$ 90,000變更單帶來的毛利NT$ 20,000成本比預估多-NT$ 50,000現在預估毛利NT$ 60,000')
+    expect(screen.getByRole('region', { name: '和簽約時比', hidden: true })).toHaveTextContent('簽約時報價毛利NT$ 90,000變更單帶來的毛利NT$ 20,000成本比預估多-NT$ 50,000現在預估毛利NT$ 60,000')
   })
 
   it('never gives one precise number while a trade has no known cost', () => {

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
-import { committedCost, committedText, expectedMargin, marginFigure, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
-import { caseProfitAnchor } from '../lib/expenses.ts'
+import { committedCost, committedText, marginFigure, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
+import { caseProfitAnchor, expectedMargin, quotedMarginName } from '../lib/expenses.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import '../styles/money-fold.css'
@@ -165,7 +165,7 @@ function Comparison({ profit }: { profit: Profit }) {
 function SigningSteps({ since, profit }: { since: SinceSigning; profit: number }) {
   return (
     <dl className="case-profit__figures">
-      <Figure label="簽約時預估毛利" amount={since.signed.amount} />
+      <Figure label={`簽約時${quotedMarginName}`} amount={since.signed.amount} />
       {since.changes !== 0 && <Figure label="變更單帶來的毛利" amount={since.changes} />}
       {since.costs !== 0 && <Figure label={since.costs < 0 ? '成本比預估多' : '成本比預估少'} amount={since.costs} />}
       <Figure label="現在預估毛利" amount={profit} total />

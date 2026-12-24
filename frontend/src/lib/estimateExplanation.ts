@@ -8,9 +8,16 @@ function nameList(names: string[]): string {
   return names.length > namesShown ? `${shown}等 ${names.length} 項` : shown
 }
 
-function totalSentence({ amount, range, over, under, taxIncluded, taxDiffers }: EstimateComparison, credited: boolean): string {
-  const basis = [taxDiffers ? '兩邊都用未稅比' : taxIncluded ? '含稅' : '未稅', credited && '還沒扣設計費折抵'].filter(Boolean).join('、')
-  const compared = `這份報價 ${formatMoney(amount)}（${basis}），比先前概算的`
+function comparedAmount({ amount, taxIncluded, taxDiffers }: EstimateComparison, credited: boolean): string {
+  if (credited) {
+    return `設計費折抵前${taxDiffers ? '、兩邊都用未稅比' : ''}，`
+  }
+  return `這份報價 ${formatMoney(amount)}（${taxDiffers ? '兩邊都用未稅比' : taxIncluded ? '含稅' : '未稅'}），`
+}
+
+function totalSentence(comparison: EstimateComparison, credited: boolean): string {
+  const { range, over, under } = comparison
+  const compared = `${comparedAmount(comparison, credited)}比先前概算的`
   if (over > 0) {
     return `${compared}最高 ${formatMoney(range.high)} 多 ${formatMoney(over)}。`
   }

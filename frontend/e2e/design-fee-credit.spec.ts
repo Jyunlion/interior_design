@@ -51,6 +51,10 @@ test('the agreed design fee credit goes from the agreement to the quote, install
     await expect(page.locator('.action-bar__total')).toContainText('NT$ 997,500')
     await page.getByRole('button', { name: '送給業主確認' }).click()
     await expect(page.getByText('已產生確認連結，傳給業主即可')).toBeVisible()
+    const line = (await page.getByRole('link', { name: '傳到 LINE' }).first().getAttribute('href')) ?? ''
+    const message = new URL(line).searchParams.get('text') ?? decodeURIComponent(line)
+    expect(message).toContain('總計 NT$ 997,500（含 5% 營業稅 NT$ 47,500）')
+    expect(message).toContain('這個總計已扣掉設計費折抵 NT$ 50,000，不用再另外扣。')
   })
 
   await test.step('client sees the credit on its own line and signs', async () => {

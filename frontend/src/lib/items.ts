@@ -263,12 +263,12 @@ export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boole
   return orderByTrade(items).every((item, index) => item === items[index])
 }
 
-export type DraftMargin = { revenue: number; cost: number; percent: number | null; missingCost: number }
+export type DraftMargin = { revenue: number; cost: number; missingCost: number; missingTrades: string[] }
 
 export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   let revenue = 0
   let cost = 0
-  let missingCost = 0
+  const missingTrades: string[] = []
   for (const draft of drafts) {
     const quantity = parseQuantity(draft.quantity) ?? 0
     const signed = draft.deduction ? -quantity : quantity
@@ -277,15 +277,14 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
     const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : null
     if (unitCost === null || unitCost === 0) {
       if (amount > 0) {
-        missingCost += 1
+        missingTrades.push(draft.trade)
       }
       continue
     }
     cost += lineAmount(signed, unitCost)
   }
   revenue -= discount
-  const percent = revenue > 0 && cost > 0 ? Math.round(((revenue - cost) / revenue) * 1000) / 10 : null
-  return { revenue, cost, percent, missingCost }
+  return { revenue, cost, missingCost: missingTrades.length, missingTrades }
 }
 
 
