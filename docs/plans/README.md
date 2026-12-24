@@ -296,3 +296,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [progress-page-hero](2026-12-24-progress-page-hero.md) | 業主進度頁先看到新家 | #553 |
 | [shift-later-trades](2026-12-24-shift-later-trades.md) | 一個工種延後，後面的一起順延並逐位通知；看板顯示材料到貨 | #555 |
 | [style-chat-with-photos](2026-12-24-style-chat-with-photos.md) | 第一次見面和業主一起看照片挑風格 | #554 |
+| [desk-crew-board](2026-12-24-desk-crew-board.md) | 電腦上的四週工班看板，拖曳改日期後先預覽再存 | #559 |
+| [desk-layout](2026-12-24-desk-layout.md) | 電腦與橫放 iPad 的左側導覽、首頁與案件頁分兩欄 | #557 |
+| [desk-quote-table](2026-12-24-desk-quote-table.md) | 電腦上用表格做報價：鍵盤填寫、貼上 Excel、成本預設隱藏 | #558 |
+| [same-angle-photos](2026-12-24-same-angle-photos.md) | 同角度定點拍照、過程與一鍵前後對照 | #561 |
+| [share-photo-metadata](2026-12-24-share-photo-metadata.md) | 分享連結的照片去掉拍攝地點等中繼資料 | #560 |
