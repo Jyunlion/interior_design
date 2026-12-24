@@ -9,16 +9,19 @@ const largeFavourites = 4
 
 const markLabels: Record<PhotoMark, string> = { liked: '業主喜歡', disliked: '業主不要', placed: '已在這區' }
 
-type Props = {
-  photos: Inspiration[]
+type BoardPhoto = Pick<Inspiration, 'id' | 'room' | 'styles'> & { favourite?: boolean }
+
+type Props<T extends BoardPhoto> = {
+  photos: T[]
+  label?: string
   selected?: number[]
   marks?: Map<number, PhotoMark>
-  onTap: (photo: Inspiration) => void
+  onTap: (photo: T) => void
 }
 
-function InspirationBoard({ photos, selected, marks, onTap }: Props) {
+function InspirationBoard<T extends BoardPhoto>({ photos, label = '靈感照片', selected, marks, onTap }: Props<T>) {
   return (
-    <ul className="inspiration-board" aria-label="靈感照片">
+    <ul className="inspiration-board" aria-label={label}>
       {photos.map((photo, index) => {
         const mark = marks?.get(photo.id)
         const order = selected ? selected.indexOf(photo.id) + 1 : 0

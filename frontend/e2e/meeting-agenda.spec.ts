@@ -1,7 +1,7 @@
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openHome } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, drawnPhotos, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -185,6 +185,73 @@ test('a new case leads from booking the first meeting to the questions, and the 
     await page.getByRole('link', { name: '看需求清單' }).click()
     await expect(page.getByRole('region', { name: '浴室', exact: true })).toContainText('浴室裝扶手')
     await expect(page.getByRole('region', { name: '廚房', exact: true })).toContainText('要中島')
+  })
+
+  await test.step('they look at library photos together, and what the client likes becomes style needs', async () => {
+    const tags = [
+      { room: 'living', styles: ['cream'] },
+      { room: 'kitchen', styles: ['industrial'] },
+      { room: 'bath', styles: ['cream'] },
+      { room: 'study', styles: ['industrial'] },
+      { room: 'master', styles: ['nordic'] },
+      { room: 'entry', styles: [] },
+    ]
+    const own: number[] = []
+    for (const [index, photo] of (await drawnPhotos(page, tags.length)).entries()) {
+      const uploaded = await page.request.post('/api/inspiration-photos', { multipart: { photo } })
+      const { id } = (await uploaded.json()) as { id: number }
+      await apiCall(page, 'POST', '/inspirations', { photoIds: [id], ...tags[index], note: '', source: '' })
+      own.push(id)
+    }
+    await page.route('**/api/inspirations', async (route) => {
+      const response = await route.fetch()
+      const library = (await response.json()) as { photos: { id: number }[]; limit: number }
+      await route.fulfill({ response, json: { ...library, photos: library.photos.filter(({ id }) => own.includes(id)) } })
+    })
+    const place = page.getByRole('status').filter({ hasText: '／' })
+    const answers = page.getByRole('group', { name: '這張喜歡嗎' })
+    const stylesInDeck = async () => {
+      const src = (await page.getByRole('img', { name: /^第 \d 張/ }).getAttribute('src')) ?? ''
+      return tags[own.indexOf(Number(/inspiration-photos\/(\d+)/.exec(src)?.[1]))].styles
+    }
+    await page.goto(`/cases/${caseId}/first-meeting`)
+    await page.getByRole('link', { name: /^一起看照片/ }).click()
+    await accessibilityChecker(page).check('挑要一起看的照片')
+    await page.getByRole('button', { name: '開始看 6 張' }).click()
+    await expect(place).toHaveText('1／6')
+    await accessibilityChecker(page).check('一起看照片')
+    for (let at = 1; at <= tags.length; at++) {
+      await expect(place).toHaveText(`${at}／6`)
+      await expect(answers.getByRole('button', { name: '略過' })).toBeEnabled()
+      const [style] = await stylesInDeck()
+      if (style === 'cream') {
+        await page.mouse.move(120, 380)
+        await page.mouse.down()
+        await page.mouse.move(290, 384, { steps: 5 })
+        await page.mouse.up()
+      } else {
+        await answers.getByRole('button', { name: style === 'industrial' ? '不喜歡' : '略過', exact: true }).click()
+      }
+      if (at === 3) {
+        await expect(place).toHaveText('4／6')
+        await answers.getByRole('button', { name: '回上一張' }).click()
+        await expect(place).toHaveText('3／6')
+        await page.reload()
+        await expect(place).toHaveText('3／6')
+        const again = await stylesInDeck()
+        await answers.getByRole('button', { name: { cream: '喜歡', industrial: '不喜歡' }[again[0]] ?? '略過', exact: true }).click()
+      }
+    }
+    await expect(page.getByRole('heading', { name: '喜歡 2 張' })).toBeVisible()
+    await expect(page.getByRole('group', { name: '奶油風' }).getByRole('button', { name: '喜歡', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('group', { name: '工業風' }).getByRole('button', { name: '不喜歡' })).toHaveAttribute('aria-pressed', 'true')
+    await expectNoSidewaysScroll(page)
+    await accessibilityChecker(page).check('一起看照片的結果')
+    await page.getByRole('button', { name: /^存到「/ }).click()
+    await expect(page.getByRole('status')).toContainText('業主喜歡奶油風；不喜歡工業風')
+    await page.getByRole('link', { name: '看需求清單' }).click()
+    await expect(page.getByText('喜歡的風格：奶油風')).toBeVisible()
+    await expect(page.getByText('不要的風格：工業風')).toBeVisible()
   })
   expect(failures).toEqual([])
 })

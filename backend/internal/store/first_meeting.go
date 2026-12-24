@@ -97,6 +97,7 @@ type FirstMeeting struct {
 	Needs        []Need                 `json:"needs"`
 	Rooms        []string               `json:"rooms"`
 	Intake       *FirstMeetingIntake    `json:"intake"`
+	Photos       []FirstMeetingPhoto    `json:"photos"`
 	Done         bool                   `json:"done"`
 }
 
@@ -225,6 +226,10 @@ func (s *Store) CaseFirstMeeting(ctx context.Context, caseID int64) (FirstMeetin
 		},
 		func(ctx context.Context) (err error) {
 			meeting.Rooms, err = s.measuredRooms(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			meeting.Photos, err = s.listFirstMeetingPhotos(ctx, caseID)
 			return err
 		})
 	if err != nil {

@@ -7,6 +7,8 @@ type Reach = Record<'entry' | 'share' | 'home' | 'case', Set<string>>
 const chunkNames = ['core', 'shared', 'designer', 'home', 'case'] as const
 type ChunkName = (typeof chunkNames)[number]
 
+const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
+
 function sourceId(path: string): string {
   return resolve(import.meta.dirname, 'src', path).replaceAll('\\', '/')
 }
@@ -49,7 +51,7 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
 
 export function firstLoadGroups() {
   let reach: Reach | undefined
-  return chunkNames.map((name, index) => ({
+  const firstLoads = chunkNames.map((name, index) => ({
     name: (id: string, graph: ModuleGraph) => {
       reach ??= {
         entry: reachableFrom(graph, 'main.tsx'),
@@ -60,6 +62,7 @@ export function firstLoadGroups() {
       return chunkOf(id, reach) === name ? name : null
     },
     debugName: name,
-    priority: chunkNames.length - index,
+    priority: chunkNames.length - index + 1,
   }))
+  return [...firstLoads, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
 }

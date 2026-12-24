@@ -1,28 +1,8 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { apiCall, drawnPhotos, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-
-async function drawnPhotos(page: Page, count: number) {
-  const drawn = await page.evaluate((amount) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 64
-    canvas.height = 48
-    const pen = canvas.getContext('2d') as CanvasRenderingContext2D
-    return Array.from({ length: amount }, () => {
-      for (let x = 0; x < 8; x++) {
-        for (let y = 0; y < 6; y++) {
-          pen.fillStyle = `hsl(${Math.random() * 360} 60% 60%)`
-          pen.fillRect(x * 8, y * 8, 8, 8)
-        }
-      }
-      return canvas.toDataURL('image/png').split(',')[1]
-    })
-  }, count)
-  return drawn.map((base64, index) => ({ name: `reference-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }))
-}
 
 test('designer sends a design proposal, the client picks an option, and that version is locked', async ({ page, browser }) => {
   const caseName = `E2E 何宅提案 ${uniqueSuffix()}`

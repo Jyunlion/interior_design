@@ -13,7 +13,7 @@ type Props = {
 const searchAbove = 6
 const shortcutsShown = 2
 
-function CasePicker({ cases, chosen, onChoose }: Pick<Props, 'cases' | 'chosen' | 'onChoose'>) {
+export function CasePicker({ cases, chosen, onChoose }: Pick<Props, 'cases' | 'onChoose'> & Partial<Pick<Props, 'chosen'>>) {
   const [query, setQuery] = useState('')
   const wanted = query.trim().toLowerCase()
   const shown = cases.filter((c) => c.name.toLowerCase().includes(wanted))

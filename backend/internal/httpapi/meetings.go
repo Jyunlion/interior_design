@@ -24,6 +24,7 @@ func (a *api) registerMeetings(mux *http.ServeMux) {
 		"GET /api/cases/{id}/first-meeting":         listAction(a.store.CaseFirstMeeting),
 		"PUT /api/cases/{id}/first-meeting/answers": listInput(a.store.SaveFirstMeetingAnswer),
 		"POST /api/cases/{id}/first-meeting/apply":  listInput(a.store.ApplyFirstMeeting),
+		"POST /api/cases/{id}/first-meeting/photos": listInput(a.store.SaveFirstMeetingPhotos),
 		"POST /api/first-meeting-questions":         a.addFirstMeetingQuestion,
 		"PUT /api/first-meeting-questions/{id}":     listInput(a.store.RetireFirstMeetingQuestion),
 	}

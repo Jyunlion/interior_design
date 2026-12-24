@@ -28,6 +28,15 @@ function withAnswerInKey(need: NeedInput): NeedInput {
   return oneAnswerTopics.includes(topicOf(need.sourceKey)) ? { ...need, sourceKey: `${need.sourceKey}=${need.text}`.slice(0, 200) } : need
 }
 
+export function styleNeeds(stylesLiked: string[], stylesDisliked: string[]): NeedInput[] {
+  return lifestyleNeeds({ ...emptyLifestyle, stylesLiked, stylesDisliked }, 'meeting').map(withAnswerInKey)
+}
+
+export function styleQuestionOf({ sourceKey }: Pick<NeedInput, 'sourceKey'>): 'stylesLiked' | 'stylesDisliked' | null {
+  const topic = topicOf(sourceKey)
+  return topic === 'stylesLiked' || topic === 'stylesDisliked' ? topic : null
+}
+
 function pickedNeeds(answer: FirstMeetingAnswer | undefined, options: IntakeOption[], need: (option: IntakeOption) => NeedInput): NeedInput[] {
   return hasAnswer(answer) ? options.filter(({ key, label }) => answer.picked.includes(key) && !answer.note.includes(label)).map(need) : []
 }

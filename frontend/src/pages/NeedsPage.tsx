@@ -11,7 +11,7 @@ import NeedRow from '../components/NeedRow.tsx'
 import NeedsLeftOutNotice from '../components/NeedsLeftOutNotice.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
 import SheetActionItem from '../components/sheet/SheetActionItem.tsx'
-import { firstMeetingPath } from '../lib/agendaPath.ts'
+import { firstMeetingPath, stylePhotosPath } from '../lib/agendaPath.ts'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
@@ -55,6 +55,7 @@ function NeedsPage() {
           ) : (
             <SheetActionItem label="第一次見面要問的" order={4} onSelect={() => navigate(`${firstMeetingPath(caseId)}?from=needs`)} />
           )}
+          <SheetActionItem label="一起看照片挑風格" order={5} onSelect={() => navigate(stylePhotosPath(caseId, 'needs'))} />
           <ListImport
             name="從需求調查帶入"
             openLabel="從需求調查帶入"

@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import { FirstMeetingCard, FirstMeetingRow } from '../components/FirstMeetingCard.tsx'
 import FirstMeetingReview from '../components/FirstMeetingReview.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import StylePhotosLink from '../components/StylePhotosLink.tsx'
 import { agendaPath } from '../lib/agendaPath.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
 import { blankAnswer, isSettled, knownAnswer, maxMeetingQuestion, type MeetingQuestion, meetingQuestions, startingAnswer } from '../lib/firstMeeting.ts'
@@ -16,6 +17,7 @@ import { needSuggestions } from '../lib/needSuggestions.ts'
 import { needsPath } from '../lib/needs.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useFirstMeeting } from '../lib/useFirstMeeting.ts'
+import StylePhotosPage from './StylePhotosPage.tsx'
 import '../styles/first-meeting.css'
 import '../styles/meeting-agenda.css'
 
@@ -75,7 +77,7 @@ function byTopic(questions: MeetingQuestion[]): { topic: string; questions: Meet
   return topics.map((topic) => ({ topic, questions: questions.filter((question) => question.topic === topic) }))
 }
 
-function FirstMeetingPage() {
+function MeetingQuestions() {
   const caseId = Number(useParams().caseId)
   const [params, setParams] = useSearchParams()
   const { meeting, answers, error, busy, saveState, answer, flush, addQuestion, retireQuestion, apply } = useFirstMeeting(caseId)
@@ -202,6 +204,7 @@ function FirstMeetingPage() {
       <PageHeader title="第一次見面要問的" backTo={backPath(params, caseId)} />
       <p className="muted">{meeting.case.name}・只有你看得到</p>
       <ErrorText message={error} />
+      <StylePhotosLink caseId={caseId} seen={meeting.photos} />
       {byTopic(questions).map(({ topic, questions: asked }) => (
         <section key={topic} className="stack" aria-label={topic}>
           <h2 className="section-title">{topic}</h2>
@@ -227,6 +230,10 @@ function FirstMeetingPage() {
       </ActionBar>
     </main>
   )
+}
+
+function FirstMeetingPage() {
+  return useParams().view === 'photos' ? <StylePhotosPage /> : <MeetingQuestions />
 }
 
 export default FirstMeetingPage

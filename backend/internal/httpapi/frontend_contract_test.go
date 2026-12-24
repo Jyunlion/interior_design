@@ -221,6 +221,8 @@ var frontendInputTypes = map[string]any{
 	"FirstMeetingQuestionInput":   store.FirstMeetingQuestionInput{},
 	"FirstMeetingRetireInput":     store.FirstMeetingRetireInput{},
 	"FirstMeetingApplyInput":      store.FirstMeetingApplyInput{},
+	"FirstMeetingPhoto":           store.FirstMeetingPhoto{},
+	"FirstMeetingPhotosInput":     store.FirstMeetingPhotosInput{},
 }
 
 var (

@@ -5,7 +5,7 @@ import type { FirstMeeting, FirstMeetingAnswer } from '../api/types.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import FirstMeetingPage from './FirstMeetingPage.tsx'
 
-const blank: FirstMeeting = { case: { name: '林宅', budget: 0, areaPing: 0, startOn: '', finishOn: '', siteRules: '' }, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, done: false }
+const blank: FirstMeeting = { case: { name: '林宅', budget: 0, areaPing: 0, startOn: '', finishOn: '', siteRules: '' }, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, photos: [], done: false }
 
 type Call = { method: string; path: string; body: Record<string, unknown> }
 

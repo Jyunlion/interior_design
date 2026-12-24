@@ -1812,3 +1812,11 @@ CREATE TABLE IF NOT EXISTS crew_shifts (
     before TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS first_meeting_photos (
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    inspiration_id BIGINT NOT NULL REFERENCES inspirations(id) ON DELETE CASCADE,
+    reaction TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, inspiration_id)
+);
+CREATE INDEX IF NOT EXISTS first_meeting_photos_inspiration ON first_meeting_photos (inspiration_id);
