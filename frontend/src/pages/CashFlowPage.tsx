@@ -25,6 +25,8 @@ import {
   type WeekBalance,
 } from '../lib/cashFlow.ts'
 import { moneyExample } from '../lib/format.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
+import '../styles/cash-flow-desk.css'
 
 const forecastDays = 60
 
@@ -146,6 +148,7 @@ function CashFlowPage() {
   const [flow, setFlow] = useState<CashFlow | null>(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<CashFlowMode>('all')
+  const wide = useWideScreen()
   const [openingText, setOpeningText] = useState(loadOpeningBalance)
   const parsedOpening = openingBalanceOf(openingText)
   const opening = parsedOpening ?? openingBalanceOf(loadOpeningBalance()) ?? 0
@@ -167,70 +170,74 @@ function CashFlowPage() {
   }
 
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar page--wide desk">
       <PageHeader title="現金流預估" backTo="/money" />
       <ErrorText message={error} />
       {flow && (
         <>
-          <p className="hint">
-            未來 {forecastDays} 天（{weekLabel({ start: flow.today, end: flow.until })}）
-          </p>
-          <label className="field">
-            <span>目前帳上現金（選填）</span>
-            <input
-              className="input"
-              inputMode="numeric"
-              placeholder="不填就從 0 起算"
-              value={openingText}
-              onChange={(e) => changeOpening(e.target.value)}
-            />
-          </label>
-          <MoneyReading text={openingText} explained />
-          <ErrorText message={parsedOpening === null ? moneyExample : ''} />
-          <p className="hint">只存在這支手機。</p>
-          <div className="segmented segmented--4" role="group" aria-label="估計金額">
-            {modes.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                className={`segmented__option${mode === m.key ? ' segmented__option--active' : ''}`}
-                aria-pressed={mode === m.key}
-                onClick={() => setMode(m.key)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <HelpFold topic="確定與估計怎麼算">
-            <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。支出和案件「預估毛利」用同一份工種成本。
-          </HelpFold>
-          <section className="figures" aria-label="60 天合計">
-            <div className="figure">
-              <span className="figure__label">預計收入</span>
-              <Money className="figure__value" amount={flow.confirmedIn + (mode === 'all' ? flow.estimatedIn : 0)} />
-              <span className="muted">
-                確定 <Money amount={flow.confirmedIn} />
-              </span>
-            </div>
-            <div className="figure">
-              <span className="figure__label">預計支出</span>
-              <Money className="figure__value" amount={flow.confirmedOut + (mode === 'all' ? flow.estimatedOut : 0)} />
-              <span className="muted">
-                確定 <Money amount={flow.confirmedOut} />
-              </span>
-            </div>
-          </section>
-          <Outlook rows={rows} opening={opening} incomplete={mode === 'all' && flow.undatedOut.length + flow.missingCosts.length > 0} />
-          <CashFlowGaps undated={flow.undatedOut} missing={flow.missingCosts} />
-          {rows.map((row, index) => (
-            <WeekCard key={row.week.start} row={row} current={index === 0} mode={mode} />
-          ))}
-          {flow.unscheduledCount > 0 && (
+          <div className="desk__side">
             <p className="hint">
-              另有 {flow.unscheduledCount} 筆還沒請款的款項（<Money amount={flow.unscheduledAmount} />
-              ）沒有日期可推算，沒列入；在案件填「預計開工」與「預計完工」就會依工期估計。
+              未來 {forecastDays} 天（{weekLabel({ start: flow.today, end: flow.until })}）
             </p>
-          )}
+            <label className="field">
+              <span>目前帳上現金（選填）</span>
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder="不填就從 0 起算"
+                value={openingText}
+                onChange={(e) => changeOpening(e.target.value)}
+              />
+            </label>
+            <MoneyReading text={openingText} explained />
+            <ErrorText message={parsedOpening === null ? moneyExample : ''} />
+            <p className="hint">{wide ? '只存在這台裝置。' : '只存在這支手機。'}</p>
+            <div className="segmented segmented--4" role="group" aria-label="估計金額">
+              {modes.map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  className={`segmented__option${mode === m.key ? ' segmented__option--active' : ''}`}
+                  aria-pressed={mode === m.key}
+                  onClick={() => setMode(m.key)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <HelpFold topic="確定與估計怎麼算">
+              <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：還沒請款的期款、師傅請款待核對、談好還沒請款的工錢；還沒談好的照報價成本估。支出和案件「預估毛利」用同一份工種成本。
+            </HelpFold>
+            <section className="figures" aria-label="60 天合計">
+              <div className="figure">
+                <span className="figure__label">預計收入</span>
+                <Money className="figure__value" amount={flow.confirmedIn + (mode === 'all' ? flow.estimatedIn : 0)} />
+                <span className="muted">
+                  確定 <Money amount={flow.confirmedIn} />
+                </span>
+              </div>
+              <div className="figure">
+                <span className="figure__label">預計支出</span>
+                <Money className="figure__value" amount={flow.confirmedOut + (mode === 'all' ? flow.estimatedOut : 0)} />
+                <span className="muted">
+                  確定 <Money amount={flow.confirmedOut} />
+                </span>
+              </div>
+            </section>
+            <Outlook rows={rows} opening={opening} incomplete={mode === 'all' && flow.undatedOut.length + flow.missingCosts.length > 0} />
+            <CashFlowGaps undated={flow.undatedOut} missing={flow.missingCosts} />
+          </div>
+          <div className="desk__main cash-weeks">
+            {rows.map((row, index) => (
+              <WeekCard key={row.week.start} row={row} current={index === 0} mode={mode} />
+            ))}
+            {flow.unscheduledCount > 0 && (
+              <p className="hint">
+                另有 {flow.unscheduledCount} 筆還沒請款的款項（<Money amount={flow.unscheduledAmount} />
+                ）沒有日期可推算，沒列入；在案件填「預計開工」與「預計完工」就會依工期估計。
+              </p>
+            )}
+          </div>
         </>
       )}
       <AppNav />

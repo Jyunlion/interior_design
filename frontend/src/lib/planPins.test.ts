@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanItem, PlanPin, PlanSpots } from '../api/types.ts'
-import { choicesOf, entryLabel, itemName, itemPath, kindCounts, marksFor, numbersElsewhere, planEntries, spotLink, unplacedItems, viewersCountingDifferently } from './planPins.ts'
+import { choicesOf, drawingWithMost, entryLabel, itemName, itemPath, kindCounts, marksFor, numbersElsewhere, planEntries, spotLink, unplacedItems, viewersCountingDifferently } from './planPins.ts'
 
 const items: PlanItem[] = [
   { kind: 'outlet', id: 1, space: '客廳', title: '雙插 ×2' },
@@ -45,6 +45,13 @@ describe('from an item to its place', () => {
     expect(spotLink(6, spots, { kind: 'outlet', id: 2 })).toEqual({ to: '/cases/6/drawings/4/pins?item=outlet-2', placed: false })
     expect(spotLink(6, spots, { kind: 'cabinet', id: 1 })).toEqual({ to: '/cases/6/drawings/3/pins?item=cabinet-1', placed: false })
     expect(spotLink(6, { ...spots, drawings: [], spots: [] }, { kind: 'cabinet', id: 1 })).toBeNull()
+  })
+
+  it('shows beside a sheet the drawing with most of its pins, or none', () => {
+    const drawing = (groupId: number, pins: number) => ({ documentId: groupId, groupId, title: '', version: 1, pins })
+    const spot = (kind: 'outlet' | 'punch', groupId: number, pinId: number) => ({ kind, itemId: pinId, groupId, pinId })
+    const found = { drawings: [drawing(3, 9), drawing(4, 2)], spots: [spot('outlet', 3, 1), spot('outlet', 4, 2), spot('outlet', 4, 3), spot('punch', 3, 4)] }
+    expect([drawingWithMost(found, 'outlet'), drawingWithMost(found, 'punch'), drawingWithMost(found, 'cabinet')]).toEqual([4, 3, undefined])
   })
 
   it('goes back from the pin to the item', () => {

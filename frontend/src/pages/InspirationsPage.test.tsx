@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inspiration, serveJson } from '../test/inspirations.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import InspirationAddPage from './InspirationAddPage.tsx'
 import InspirationsPage from './InspirationsPage.tsx'
 
@@ -144,5 +145,40 @@ describe('InspirationsPage', () => {
     open('/catalog/inspiration/new')
     fireEvent.click(screen.getByRole('button', { name: '存到圖庫' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('請先選照片')
+  })
+})
+
+describe('InspirationsPage on a laptop', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('scrollTo', vi.fn())
+    vi.stubGlobal('scrollBy', vi.fn())
+    stubScreenWidth(1280)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows a photo beside the board, moves with the arrows and closes with Esc', async () => {
+    serve()
+    open()
+    const first = await screen.findByRole('button', { name: '照片 1，客廳、北歐' })
+    fireEvent.click(first)
+    const panel = () => within(screen.getByRole('region', { name: /照片/ }))
+    expect(panel().getByText('電視牆收邊')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    expect(panel().queryByText('電視牆收邊')).toBeNull()
+    expect(screen.getByRole('button', { name: '照片 2，浴室、奶油風' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: '放大' })).toBeNull()
+  })
+
+  it('enlarges the photo to the whole screen and comes back beside the board', async () => {
+    serve()
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: '照片 1，客廳、北歐' }))
+    fireEvent.click(screen.getByRole('button', { name: '放大' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: '放大' })).toBeInTheDocument()
   })
 })

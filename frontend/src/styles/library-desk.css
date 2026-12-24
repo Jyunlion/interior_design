@@ -1,0 +1,204 @@
+@media screen and (min-width: 1024px) {
+  .page--wide.inspirations {
+    row-gap: 8px;
+  }
+
+  .page.inspirations.desk {
+    --desk-side: clamp(400px, 37vw, 520px);
+  }
+
+  .page--wide.inspirations .chip-strip {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+
+  .page--wide .inspiration-filters {
+    max-width: 960px;
+  }
+
+  .page--wide.inspirations .inspirations__count .button {
+    margin-right: 0;
+  }
+
+  .inspirations__add-here {
+    cursor: pointer;
+  }
+
+  .inspirations__add-here:focus-within {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .page--wide.inspirations .inspiration-board {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 4px;
+    margin: 0;
+    padding-bottom: 24px;
+  }
+
+  .page.inspirations.desk .inspiration-board {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  }
+
+  .page--wide.inspirations .inspiration-board__large {
+    grid-column: span 2;
+  }
+
+  .inspiration-tile[data-tile] {
+    scroll-margin: calc(var(--header-height) + 8px) 0 16px;
+  }
+
+  .inspiration-tile[aria-current] {
+    z-index: 1;
+    outline: 4px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .photo-beside {
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-group);
+    background: var(--surface);
+  }
+
+  .photo-beside > .inspiration-viewer__stage {
+    height: clamp(280px, 100dvh - var(--header-height) - 260px, 620px);
+  }
+
+  .photo-beside:has(form) > .inspiration-viewer__stage {
+    height: 240px;
+  }
+
+  .photo-beside > .inspiration-viewer__panel {
+    padding-bottom: 16px;
+  }
+
+  .photo-beside .photo-beside__enlarge {
+    right: auto;
+    left: 10px;
+  }
+
+  .photo-beside .inspiration-viewer__save {
+    margin-bottom: -16px;
+    background: var(--surface);
+  }
+
+  .page.materials.desk {
+    --desk-side: clamp(384px, 34vw, 440px);
+  }
+
+  .page--wide .material-find {
+    display: flex;
+    gap: 8px;
+  }
+
+  .page--wide .material-find > .button {
+    flex: none;
+  }
+
+  .page--wide .material-find > .input {
+    flex: 0 1 480px;
+    margin-right: auto;
+  }
+
+  .page--wide .material-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: 20px 16px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .page--wide .material-list > li {
+    border: 0;
+  }
+
+  .page--wide .material-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 0;
+    border-radius: var(--radius-control);
+    scroll-margin: calc(var(--header-height) + 12px) 0 16px;
+  }
+
+  .page--wide .material-row:active {
+    background: none;
+  }
+
+  .page--wide .material-row > .material-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-control);
+  }
+
+  .page--wide .material-row > .material-thumb--blank {
+    border: 1px solid var(--rule);
+  }
+
+  .page--wide .material-row > .chevron {
+    display: none;
+  }
+
+  .material-row[aria-current] {
+    outline: 3px solid var(--primary);
+    outline-offset: 5px;
+  }
+
+  .material-beside {
+    position: relative;
+    padding: 16px 16px 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-group);
+    background: var(--surface);
+  }
+
+  .material-beside__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: -8px -8px 8px 0;
+  }
+
+  .material-beside__head > h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .material-beside .action-bar__inner > .button {
+    max-width: none;
+  }
+
+  .material-beside .action-bar {
+    position: sticky;
+    bottom: -12px;
+    margin: 0 -16px;
+    padding: 10px 16px 12px;
+    border-radius: 0 0 var(--radius-group) var(--radius-group);
+  }
+
+  .page.materials.desk .material-beside .action-bar {
+    padding-inline: 16px;
+  }
+
+  .page.materials.desk > .desk__side {
+    max-height: calc(100dvh - var(--header-height));
+  }
+
+  .page.materials.desk {
+    padding-bottom: 24px;
+  }
+}
+
+@media screen and (max-width: 1023px) {
+  .materials--opened > :is(.library-switch, .desk__main, .app-nav),
+  .materials--opened .material-beside__head {
+    display: none;
+  }
+}

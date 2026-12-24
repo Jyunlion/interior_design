@@ -1,0 +1,45 @@
+.desk__side:has(> .sheet-plan) > * {
+  flex-shrink: 0;
+}
+
+.desk__side > .sheet-plan {
+  display: flex;
+  flex: 0 1 520px;
+  flex-direction: column;
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.sheet-plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.sheet-plan__head h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-plan__head a {
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.sheet-plan__view {
+  min-height: 0;
+}
+
+.sheet-plan .plan-zoom {
+  border-bottom: 0;
+}

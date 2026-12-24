@@ -6,6 +6,7 @@ import { duePayables, duePayableText, payableMessage, payablesByPayee, validPaid
 import { formatNearDate, formatMoney, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import Money from './Money.tsx'
 import MoneyFold from './MoneyFold.tsx'
 import MoreRows from './MoreRows.tsx'
@@ -81,7 +82,9 @@ function PayableRow({ payable, today, onlyOne, onPaid }: { payable: Payable; tod
   )
 }
 
-function PayeeFold({ dues, due, contacts, today, open, onOpenChange, onPaid }: { dues: PayeeDues; due: Payable[]; contacts: CrewContact[] | null; today: string; open: boolean; onOpenChange: (open: boolean) => void; onPaid: MarkPaid }) {
+type PayeeFoldProps = { dues: PayeeDues; due: Payable[]; contacts: CrewContact[] | null; today: string; open: boolean; sendsFirst: boolean; onOpenChange: (open: boolean) => void; onPaid: MarkPaid }
+
+function PayeeFold({ dues, due, contacts, today, open, sendsFirst, onOpenChange, onPaid }: PayeeFoldProps) {
   const [confirming, setConfirming] = useState(false)
   const trades = [...new Set(dues.items.map((item) => item.trade).filter(Boolean))]
   return (
@@ -112,7 +115,7 @@ function PayeeFold({ dues, due, contacts, today, open, onOpenChange, onPaid }: {
             <ConfirmPaid items={dues.items} onPaid={onPaid} onCancel={() => setConfirming(false)} />
           ) : (
             <div className="button-row">
-              <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
+              <a className={`button ${sendsFirst ? 'button--line' : 'button--secondary'} button--small`} href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
                 傳對帳明細給{dues.payee}
               </a>
               <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(true)}>
@@ -128,7 +131,11 @@ function PayeeFold({ dues, due, contacts, today, open, onOpenChange, onPaid }: {
 
 type Props = { payables: Payable[]; contacts: CrewContact[] | null; today: string; arrived: boolean; onPaid: MarkPaid }
 
+const payeesFirst = 3
+const payeesFirstOnDesk = 6
+
 function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
+  const wide = useWideScreen()
   const due = duePayables(payables, today)
   const dueOf = (payee: string) => due.filter((item) => item.payee === payee)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -136,8 +143,9 @@ function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
   const firstDue = (payee: string) => due.findIndex((item) => item.payee === payee)
   const payees = payablesByPayee(payables)
   const duePayees = payees.filter(({ payee }) => firstDue(payee) >= 0).sort((a, b) => firstDue(a.payee) - firstDue(b.payee))
-  const { first: firstDuePayees, hidden: hiddenDue } = arrived ? { first: duePayees, hidden: 0 } : foldRows(duePayees, 3)
+  const { first: firstDuePayees, hidden: hiddenDue } = arrived ? { first: duePayees, hidden: 0 } : foldRows(duePayees, wide ? payeesFirstOnDesk : payeesFirst)
   const laterPayees = payees.filter((dues) => !duePayees.includes(dues))
+  const payeesShown = [...duePayees, ...laterPayees]
   const fold = (dues: PayeeDues) => (
     <PayeeFold
       key={dues.payee}
@@ -145,7 +153,8 @@ function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
       due={dueOf(dues.payee)}
       contacts={contacts}
       today={today}
-      open={toggled[dues.payee] ?? (arrived && dueOf(dues.payee).length > 0)}
+      open={toggled[dues.payee] ?? ((arrived || wide) && dueOf(dues.payee).length > 0)}
+      sendsFirst={!wide || dues === payeesShown[0]}
       onOpenChange={(open) => setToggled((current) => ({ ...current, [dues.payee]: open }))}
       onPaid={onPaid}
     />
@@ -162,7 +171,7 @@ function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
             </span>
           </h2>
           <ul className="group money-act">
-            {(laterShown ? [...duePayees, ...laterPayees] : firstDuePayees).map(fold)}
+            {(laterShown ? payeesShown : firstDuePayees).map(fold)}
             <MoreRows hidden={hiddenDue + laterPayees.length} open={laterShown} onToggle={() => setLaterShown(!laterShown)} unit={hiddenDue > 0 ? '位' : '位還沒到付款日'} />
           </ul>
         </>

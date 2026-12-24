@@ -35,7 +35,7 @@ const nothingDependsOnThese: readonly string[] = [
   'pages/ChangeOrderPage.tsx: listMeasurements',
   'pages/ChangeOrderPage.tsx: listSelectionTakeBacks',
   'pages/ChangeOrderPage.tsx: listSelections',
-  'pages/MaterialPage.tsx: list',
+  'components/MaterialEditor.tsx: list',
   'pages/QuotePage.tsx: getQuote',
   'pages/QuotePage.tsx: listMeasurements',
   'pages/QuotePage.tsx: listPayments',

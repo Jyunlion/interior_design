@@ -53,3 +53,14 @@
   align-items: center;
   gap: 4px 12px;
 }
+
+.material-find {
+  display: contents;
+}
+
+@media screen and (min-width: 1024px) {
+  .page--wide > .library-switch {
+    width: 608px;
+    margin-top: 12px;
+  }
+}

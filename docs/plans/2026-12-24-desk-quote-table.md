@@ -53,7 +53,7 @@
 ## 技術設計
 - 表格與手機編輯器共用 `LineItemsEditor` 的同一份 `items`／`onChange`，加項目、套組、復原、跳到缺漏都是同一段程式；本機暫存、儲存與版本檢查仍在頁面。
 - `components/desk/ItemsGrid.tsx` 只在寬螢幕才下載（`useItemsGrid`），下載失敗就用手機版編輯器。
-- 純函式：`lib/itemGrid.ts`（按鍵、換列、整理數字、排序）、`lib/pasteItems.ts`（解析、認欄位、加入、覆蓋、復原）。
+- 純函式：`lib/gridKeys.ts`（按鍵）、`lib/itemGrid.ts`（換列、整理數字、排序）、`lib/pasteItems.ts`（解析、認欄位、加入、覆蓋、復原）。
 - 每列 `memo`。60 項的報價，正式版打一個字到畫面更新：中位數 17–19 ms，最慢 36 ms；CPU 降為四分之一時中位數 46–58 ms。
 
 ## 風險

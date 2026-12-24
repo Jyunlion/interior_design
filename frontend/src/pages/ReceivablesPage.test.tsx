@@ -8,6 +8,7 @@ import type { CrewContact, ReceivablesOverview, StopNotice } from '../api/types.
 import ReceivablesPage from './ReceivablesPage.tsx'
 import { completeStudio } from '../test/studio.ts'
 import { heldServer } from '../test/heldServer.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
@@ -563,6 +564,31 @@ describe('ReceivablesPage', () => {
     }
   })
 
+  it('lists every payee past the pay date open on a laptop, with one green LINE button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    stubScreenWidth(1280)
+    const payable = { ...overview.payables[0], expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }
+    const later = { ...payable, expenseId: 12, payee: '老李', expectedPayOn: '2026-12-30', dueOn: '2026-12-30' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, payables: [payable, { ...payable, expenseId: 11, payee: '阿華' }, later] })),
+    )
+    try {
+      render(
+        <MemoryRouter>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const payables = await screen.findByRole('region', { name: '該付的錢' })
+      const folds = within(payables).getAllByRole('group')
+      expect(folds.map((fold) => [fold.querySelector('strong')?.textContent, fold.hasAttribute('open')])).toEqual([['阿明', true], ['阿華', true]])
+      expect(within(payables).queryByRole('link', { name: /傳對帳明細給老李/ })).toBeNull()
+      expect(payables.querySelectorAll('.button--line')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('marks a single due payable paid from its row', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
     const payable = overview.payables[0]
@@ -926,5 +952,23 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ receiptNo: 'CD-87654321' })
+  })
+
+  it('goes from one invoice number to the next on a laptop, with Enter and with the arrows', async () => {
+    stubScreenWidth(1280)
+    const fetchMock = stubMoney(true, '/money#uninvoiced')
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    const first = await within(section).findByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
+    const second = within(section).getByRole('textbox', { name: '林宅・設計費 發票號碼' })
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(second).toHaveFocus()
+    fireEvent.keyDown(second, { key: 'ArrowUp' })
+    expect(first).toHaveFocus()
+    fireEvent.change(first, { target: { value: 'AB-12345678' } })
+    fireEvent.submit(first.closest('form') ?? first)
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    expect(second).toHaveFocus()
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
   })
 })

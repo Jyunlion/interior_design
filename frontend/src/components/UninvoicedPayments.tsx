@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { UninvoicedPayment } from '../api/types.ts'
@@ -11,6 +11,8 @@ import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { installmentLabel } from '../lib/payments.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
 import { installmentPath } from '../lib/billingTrigger.ts'
+import { gridAction } from '../lib/gridKeys.ts'
+import { isWideScreen } from '../lib/useWideScreen.ts'
 import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
@@ -116,7 +118,24 @@ function UninvoicedPayments({ open, onOpenChange }: Props) {
   }, [month])
 
   function filled(payment: UninvoicedPayment) {
+    if (isWideScreen()) {
+      invoiceInputs()[(payments ?? []).findIndex(({ paymentId }) => paymentId === payment.paymentId) + 1]?.focus()
+    }
     setPayments((list) => list && list.filter((p) => p.paymentId !== payment.paymentId))
+  }
+
+  function invoiceInputs(): HTMLInputElement[] {
+    return [...(section.current?.querySelectorAll<HTMLInputElement>('.uninvoiced-fill .input') ?? [])]
+  }
+
+  function moveByKey(event: KeyboardEvent<HTMLElement>) {
+    const action = isWideScreen() ? gridAction(event.nativeEvent) : null
+    const inputs = invoiceInputs()
+    const at = inputs.findIndex((input) => input === event.target)
+    if (at >= 0 && (action === 'up' || action === 'down')) {
+      event.preventDefault()
+      inputs[at + (action === 'up' ? -1 : 1)]?.focus()
+    }
   }
 
   const ready = (payments ?? []).filter(({ invoiceInfo }) => invoiceInfo).length
@@ -124,7 +143,7 @@ function UninvoicedPayments({ open, onOpenChange }: Props) {
     return null
   }
   return (
-    <section ref={section} id="uninvoiced" className="stack" aria-label="還沒開發票">
+    <section ref={section} id="uninvoiced" className="stack" aria-label="還沒開發票" onKeyDown={moveByKey}>
       <MoneyFold
         title={month ? `${month.replace('-', '/')} 還沒開發票` : '還沒開發票'}
         count={payments?.length ?? 0}

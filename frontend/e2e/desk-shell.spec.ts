@@ -1,8 +1,8 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
 import { expect, test } from './fixtures.ts'
-import { apiCall, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test.use({ viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: 'reduce' } })
 
@@ -68,4 +68,105 @@ test('on a laptop the navigation stays beside the page, and the case summary sta
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
   })
+})
+
+async function picture(page: Page, background: string, text = ''): Promise<Buffer> {
+  const maker = await page.context().newPage()
+  await maker.setViewportSize({ width: 800, height: 600 })
+  await maker.setContent(`<body style="margin:0;background:${background}">${text}`)
+  const image = await maker.screenshot()
+  await maker.close()
+  return image
+}
+
+test('on a laptop the designer prices items in a table, moves through photos with the arrows and finds an outlet on the drawing', async ({ page }) => {
+  await logIn(page)
+  const suffix = uniqueSuffix()
+  const failures = failedApiCalls(page)
+  const accessibility = accessibilityChecker(page)
+  const items = ['甲', '乙'].map((name) => `${name}${suffix}`)
+  for (const name of items) {
+    await apiCall(page, 'POST', '/catalog', { trade: `工種${suffix}`, name, unit: '式', unitPrice: 1000, brandModel: '', unitCost: 700 })
+  }
+
+  await test.step('two prices are typed one under the other, and cost stays hidden until asked for', async () => {
+    await accessibility.open('寬螢幕報價項目庫', '/catalog')
+    await page.getByRole('button', { name: new RegExp(`^工種${suffix}`) }).click()
+    const table = page.getByRole('table', { name: '報價項目' })
+    await expect(table.getByRole('row')).toHaveCount(3)
+    await expect(table.getByRole('columnheader', { name: '成本單價' })).toHaveCount(0)
+    const prices = table.getByRole('textbox', { name: /，單價$/ })
+    await prices.first().fill('1200')
+    await page.keyboard.press('Enter')
+    await expect(prices.nth(1)).toBeFocused()
+    await page.keyboard.type('1300')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(/^✓ 已儲存/)).toBeVisible()
+    await page.reload()
+    await page.getByLabel('搜尋項目庫').fill(suffix)
+    await expect(prices).toHaveCount(2)
+    expect((await prices.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).sort()).toEqual(['1,200', '1,300'])
+    await expectNoSidewaysScroll(page)
+  })
+
+  await test.step('photos open beside the board and the arrows follow the rows on screen', async () => {
+    const photoIds: number[] = []
+    for (const colour of ['#a33', '#3a3', '#33a', '#aa3', '#3aa']) {
+      const uploaded = await page.request.post('/api/inspiration-photos', { multipart: { photo: { name: 'look.png', mimeType: 'image/png', buffer: await picture(page, colour, suffix) } } })
+      photoIds.push(((await uploaded.json()) as { id: number }).id)
+    }
+    await apiCall(page, 'POST', '/inspirations', { photoIds, room: 'kitchen', styles: [], note: suffix, source: '' })
+    await page.goto('/catalog/inspiration')
+    await page.getByRole('button', { name: '搜尋', exact: true }).click()
+    await page.getByLabel('搜尋靈感圖庫').fill(suffix)
+    const tiles = page.getByRole('button', { name: /^照片 \d/ })
+    await expect(tiles).toHaveCount(5)
+    await tiles.first().click()
+    const beside = page.getByRole('button', { name: '放大' })
+    await expect(beside).toBeVisible()
+    const first = await edges(tiles.first())
+    expect(first.right).toBeLessThan((await edges(beside)).left)
+    await page.keyboard.press('ArrowDown')
+    const current = page.locator('[data-tile][aria-current="true"]')
+    await expect(tiles.first()).not.toHaveAttribute('aria-current', 'true')
+    expect((await edges(current)).top).toBeGreaterThanOrEqual(first.bottom)
+    await accessibility.check('寬螢幕靈感圖庫')
+    await page.keyboard.press('Escape')
+    await expect(beside).toHaveCount(0)
+  })
+
+  await test.step('a pin on the drawing opens its row in the list', async () => {
+    const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: `E2E 圖邊清單 ${suffix}` })
+    const line = { quantity: 1, heightCm: 30, note: '' }
+    const { outlets } = await apiCall<{ outlets: { id: number }[] }>(page, 'POST', `/cases/${caseId}/outlets`, { outlets: [{ ...line, space: '客廳', kind: '雙插', purpose: '電視櫃' }, { ...line, space: '廚房', kind: '單插', purpose: '冰箱' }] })
+    const drawing = await page.request.post(`/api/cases/${caseId}/documents`, { multipart: { file: { name: 'plan.png', mimeType: 'image/png', buffer: await picture(page, '#fff') }, category: 'drawing', note: '', clientVisible: 'true', title: '水電配置圖', trades: '水電' } })
+    const { id: documentId } = (await drawing.json()) as { id: number }
+    await apiCall(page, 'POST', `/documents/${documentId}/pins`, { kind: 'outlet', itemId: outlets[1].id, note: '', x: 0.5, y: 0.5 })
+    await accessibility.open('寬螢幕開關插座表', `/cases/${caseId}/outlets`)
+    const plan = page.getByRole('region', { name: '水電配置圖上的位置' })
+    await plan.locator('[data-pin="1"]').scrollIntoViewIfNeeded()
+    const pin = await edges(plan.locator('[data-pin="1"]'))
+    const row = page.locator(`#item-${outlets[1].id}`)
+    expect(pin.right).toBeLessThan((await edges(row)).left)
+    await page.mouse.click((pin.left + pin.right) / 2, pin.top + 10)
+    await expect(row.getByRole('button', { expanded: true }).first()).toBeVisible()
+  })
+
+  const { id: materialId } = await apiCall<{ id: number }>(page, 'POST', '/materials', { trade: '泥作', name: `地磚${suffix}`, spec: '', vendor: '', vendorContact: '', price: 1800, unit: '坪', note: '', photoIds: [], leadDays: 0 })
+  await accessibility.open('寬螢幕材料庫', `/catalog/materials/${materialId}`)
+  await expect(page.getByRole('region', { name: `地磚${suffix}` })).toBeVisible()
+  await test.step('a material half edited beside the grid is not lost by opening another one', async () => {
+    const other = `壁磚${suffix}`
+    await apiCall(page, 'POST', '/materials', { trade: '泥作', name: other, spec: '', vendor: '', vendorContact: '', price: 900, unit: '坪', note: '', photoIds: [], leadDays: 0 })
+    await page.reload()
+    await page.getByLabel('參考價（NT$，選填）').fill('2000')
+    await page.getByRole('link', { name: new RegExp(other) }).click()
+    await page.getByRole('alertdialog', { name: '還沒儲存' }).getByRole('button', { name: '儲存後離開' }).click()
+    await expect(page.getByRole('region', { name: other })).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(`地磚${suffix}.*2,000`) })).toBeVisible()
+  })
+
+  await accessibility.open('寬螢幕收支', '/money')
+  await accessibility.open('寬螢幕現金流', '/money/cash-flow')
+  expect(failures).toEqual([])
 })

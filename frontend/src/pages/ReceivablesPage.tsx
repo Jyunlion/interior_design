@@ -29,8 +29,10 @@ import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { clientRefundsPath } from '../lib/settlement.ts'
 import { overpaymentsAnchor } from '../lib/todayTasks.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/money-page.css'
+import '../styles/money-desk.css'
 
 function StillToCome({ overview }: { overview: ReceivablesOverview }) {
   return (
@@ -205,6 +207,7 @@ function CollectedThisMonth({ month, total, collections, byMethod }: CollectedPr
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [error, setError] = useState('')
+  const wide = useWideScreen()
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const studioInfo = useLoaded('studio', async () => {
@@ -280,41 +283,52 @@ function ReceivablesPage() {
     }
   }
 
+  const alreadyMoved = overview && (
+    <>
+      <CollectedThisMonth month={overview.month} total={overview.collectedThisMonth} collections={overview.collections} byMethod={overview.collectedByMethod ?? []} />
+      {overview.recentlyPaid.length > 0 && (
+        <section className="stack" aria-label="最近已付">
+          <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={overview.recentlyPaid.reduce((sum, { amount }) => sum + amount, 0)} hint="30 天內付的，可傳付款通知。">
+            <RecentPayouts paid={overview.recentlyPaid} />
+          </MoneyFold>
+        </section>
+      )}
+    </>
+  )
+
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar page--wide desk desk--right">
       <PageHeader title="收支" />
       <ErrorText message={error} />
       {overview && (
         <>
-          {nothingDue && <p className="empty">今天沒有要收、要付的錢。</p>}
-          {(rows.length > 0 || notices.length > 0) && <MoneyToCollect rows={rows} notices={notices} today={today} studio={studioInfo} onReminded={recordReminder} onChanged={load} />}
-          {justPaid && (
-            <section className="stack" aria-label="付款通知">
-              <PaymentNotice
-                batch={justPaid}
-                title={`已標記付給${justPaid.payee}，傳付款通知讓師傅知道`}
-                doneLabel="先不用"
-                onDone={() => setJustPaid(null)}
-              />
-            </section>
-          )}
-          {overview.payables.length > 0 && <PayablesList payables={overview.payables} contacts={contacts} today={today} arrived={hash === '#payables'} onPaid={markPaid} />}
-          {overpayments && overpayments.items.length > 0 && <OverpaymentsSection open={overpayments} />}
-          {studio?.issuesInvoices && <UninvoicedPayments open={uninvoicedOpen} onOpenChange={setUninvoicedOpen} />}
-          {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
-          {waiting.length > 0 && <WaitingForClients waiting={waiting} />}
-          <MonthResult months={overview.months} refundedThisMonth={overview.collections.some((c) => c.refundId)} />
-          <StillToCome overview={overview} />
-          {overview.margins.length > 0 && <CaseMargins margins={overview.margins} />}
-          <CollectedThisMonth month={overview.month} total={overview.collectedThisMonth} collections={overview.collections} byMethod={overview.collectedByMethod ?? []} />
-          {overview.recentlyPaid.length > 0 && (
-            <section className="stack" aria-label="最近已付">
-              <MoneyFold title="最近已付" count={overview.recentlyPaid.length} total={overview.recentlyPaid.reduce((sum, { amount }) => sum + amount, 0)} hint="30 天內付的，可傳付款通知。">
-                <RecentPayouts paid={overview.recentlyPaid} />
-              </MoneyFold>
-            </section>
-          )}
-          <MoneyTools currentMonth={overview.month} issuesInvoices={studio?.issuesInvoices ?? false} />
+          <div className="desk__main money-desk">
+            {nothingDue && <p className="empty">今天沒有要收、要付的錢。</p>}
+            {(rows.length > 0 || notices.length > 0) && <MoneyToCollect rows={rows} notices={notices} today={today} studio={studioInfo} onReminded={recordReminder} onChanged={load} />}
+            {justPaid && (
+              <section className="stack" aria-label="付款通知">
+                <PaymentNotice
+                  batch={justPaid}
+                  title={`已標記付給${justPaid.payee}，傳付款通知讓師傅知道`}
+                  doneLabel="先不用"
+                  onDone={() => setJustPaid(null)}
+                />
+              </section>
+            )}
+            {overview.payables.length > 0 && <PayablesList payables={overview.payables} contacts={contacts} today={today} arrived={hash === '#payables'} onPaid={markPaid} />}
+            {overpayments && overpayments.items.length > 0 && <OverpaymentsSection open={overpayments} />}
+            {studio?.issuesInvoices && <UninvoicedPayments open={uninvoicedOpen} onOpenChange={setUninvoicedOpen} />}
+            {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
+            {waiting.length > 0 && <WaitingForClients waiting={waiting} />}
+            {wide && alreadyMoved}
+          </div>
+          <div className="desk__side">
+            <MonthResult months={overview.months} refundedThisMonth={overview.collections.some((c) => c.refundId)} />
+            <StillToCome overview={overview} />
+            {overview.margins.length > 0 && <CaseMargins margins={overview.margins} />}
+            {!wide && alreadyMoved}
+            <MoneyTools currentMonth={overview.month} issuesInvoices={studio?.issuesInvoices ?? false} />
+          </div>
         </>
       )}
       <AppNav />
