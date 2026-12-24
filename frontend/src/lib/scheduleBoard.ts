@@ -1,4 +1,4 @@
-import type { Appointment, ScheduledCrew, ScheduleSite, WorkCalendar } from '../api/types.ts'
+import type { Appointment, OpenMaterialOrder, ScheduledCrew, ScheduleSite, WorkCalendar } from '../api/types.ts'
 import { proposedEnd } from './crewReschedule.ts'
 import { addDays, doneOnDay, formatDayRange, offDayOf, scheduledCrewsOnDay } from './schedule.ts'
 import { addWorkingDays, crewCalendar, datesBetween, offReason } from './workCalendar.ts'
@@ -11,7 +11,9 @@ export type BoardVisit = Placed & { crew: ScheduledCrew; days: ('work' | 'off' |
 
 export type BoardMeeting = Placed & { appointment: Appointment }
 
-export type BoardRow = { caseId: number; name: string; days: BoardDay[]; visits: BoardVisit[]; meetings: BoardMeeting[]; lanes: number }
+export type BoardDelivery = Placed & { orders: OpenMaterialOrder[] }
+
+export type BoardRow = { caseId: number; name: string; days: BoardDay[]; visits: BoardVisit[]; meetings: BoardMeeting[]; deliveries: BoardDelivery[]; lanes: number }
 
 export type Clash = { who: string; crews: ScheduledCrew[]; days: string[] }
 
@@ -104,27 +106,30 @@ function placed<T extends { start: number; span: number }>(items: T[]): (T & { l
   })
 }
 
-type BoardInput = { from: string; today: string; days: number; sites: ScheduleSite[]; crews: ScheduledCrew[]; appointments: Appointment[]; clashes: Clash[] }
+type BoardInput = { from: string; today: string; days: number; sites: ScheduleSite[]; crews: ScheduledCrew[]; appointments: Appointment[]; deliveries?: OpenMaterialOrder[]; clashes: Clash[] }
 
 export function boardDates(from: string, days: number): string[] {
   return Array.from({ length: days }, (_, index) => addDays(from, index))
 }
 
-export function boardRows({ from, today, days, sites, crews, appointments, clashes }: BoardInput): BoardRow[] {
+export function boardRows({ from, today, days, sites, crews, appointments, deliveries = [], clashes }: BoardInput): BoardRow[] {
   const dates = boardDates(from, days)
   const newClient = (appointment: Appointment) => Boolean(appointment.intakeId)
   const names = new Map<number, string>()
   sites.forEach((site) => names.set(site.caseId, site.caseName))
   crews.forEach((crew) => names.set(crew.caseId, crew.caseName))
   appointments.filter((appointment) => !newClient(appointment)).forEach((appointment) => names.set(appointment.caseId, appointment.caseName))
+  deliveries.filter((order) => dates.includes(order.expectedOn)).forEach((order) => names.set(order.caseId, order.caseName))
 
   function row(caseId: number, name: string, meetings: Appointment[]): BoardRow {
     const calendar = sites.find((site) => site.caseId === caseId)?.workCalendar
     const visits = crews.filter((crew) => crew.caseId === caseId).flatMap((crew) => visitDays(crew, dates, clashes) ?? [])
+    const arrivals = dates.map((day) => deliveries.filter((order) => order.caseId === caseId && order.expectedOn === day))
     const items = placed(
       [
-        ...visits.map((visit) => ({ visit, appointment: null, start: visit.start, span: visit.span })),
-        ...meetings.map((appointment) => ({ visit: null, appointment, start: dates.indexOf(appointment.startsOn), span: 1 })).filter(({ start }) => start >= 0),
+        ...visits.map((visit) => ({ visit, appointment: null, orders: null, start: visit.start, span: visit.span })),
+        ...meetings.map((appointment) => ({ visit: null, appointment, orders: null, start: dates.indexOf(appointment.startsOn), span: 1 })).filter(({ start }) => start >= 0),
+        ...arrivals.map((orders, start) => ({ visit: null, appointment: null, orders, start, span: 1 })).filter(({ orders }) => orders.length > 0),
       ].sort((a, b) => a.start - b.start || b.span - a.span),
     )
     return {
@@ -132,6 +137,7 @@ export function boardRows({ from, today, days, sites, crews, appointments, clash
       name,
       visits: items.flatMap(({ visit, lane }) => (visit ? { ...visit, lane } : [])),
       meetings: items.flatMap(({ appointment, start, span, lane }) => (appointment ? { appointment, start, span, lane } : [])),
+      deliveries: items.flatMap(({ orders, start, span, lane }) => (orders ? { orders, start, span, lane } : [])),
       lanes: Math.max(1, ...items.map(({ lane }) => lane + 1)),
       days: dates.map((date, index) => {
         const off = offReason(calendar, date) || (visits.map((visit) => offDayOf(visit.crew, date)?.reason).find(Boolean) ?? '')
@@ -170,6 +176,16 @@ export function movedDates(crew: ScheduledCrew, siteCalendar: WorkCalendar | und
   const calendar = crewCalendar(siteCalendar, crew.sundayWork)
   const startsOn = days > 0 ? addWorkingDays(calendar, crew.startsOn, days) : earlierWorkingDay(calendar, crew.startsOn, -days)
   return { startsOn, endsOn: proposedEnd({ ...crew, workCalendar: siteCalendar }, startsOn, '') }
+}
+
+export function canExtend(crew: ScheduledCrew, today: string): boolean {
+  return crew.doneAt === null && crew.reschedule === null && crew.startsOn < today && crew.endsOn >= today
+}
+
+export function extendedDates(crew: ScheduledCrew, siteCalendar: WorkCalendar | undefined, days: number): VisitDates {
+  const calendar = crewCalendar(siteCalendar, crew.sundayWork)
+  const endsOn = days > 0 ? addWorkingDays(calendar, crew.endsOn, days) : days < 0 ? earlierWorkingDay(calendar, crew.endsOn, -days) : crew.endsOn
+  return { startsOn: crew.startsOn, endsOn }
 }
 
 function earlierWorkingDay(calendar: WorkCalendar | undefined, from: string, days: number): string {

@@ -4279,3 +4279,54 @@ export type CrewPinChange = {
   documentId: number
   drawing: string
 }
+
+export type CrewShiftClash = { caseId: number; caseName: string; days: string[] }
+
+export type CrewShiftVisit = {
+  id: number
+  trade: string
+  crewName: string
+  from: CrewDates
+  to: CrewDates
+  confirmed: boolean
+  alongside: boolean
+  asked: boolean
+  picked: boolean
+  clashes: CrewShiftClash[]
+  overlaps: string[]
+}
+
+export type ShiftedTrade = { trade: string; startsOn: string; endsOn: string; working: boolean }
+
+export type ShiftedAppointment = { id: number; title: string; startsOn: string; startsAt: string; now: ShiftedTrade }
+
+export type ShiftedDelivery = { id: number; item: string; vendor: string; expectedOn: string; daysEarly: number; now: ShiftedTrade }
+
+export type CrewShiftPlan = {
+  version: string
+  caseId: number
+  caseName: string
+  workdays: number
+  moved: CrewShiftVisit
+  later: CrewShiftVisit[]
+  appointments: ShiftedAppointment[]
+  deliveries: ShiftedDelivery[]
+  finishOn: string
+  lastEndsOn: string
+}
+
+export type CrewShiftInput = {
+  startsOn: string
+  endsOn: string
+  picked: number[]
+  version: string
+  finishOn: string
+  finishReason: string
+  visit: CrewAssignmentInput | null
+}
+
+export type CrewShiftUndoInput = { key: string }
+
+export type ShiftedCrewVisit = CrewAssignment & { shareToken: string; movedFrom: CrewDates }
+
+export type CrewShiftResult = { key: string; visits: ShiftedCrewVisit[]; finishChange: FinishChange | null }

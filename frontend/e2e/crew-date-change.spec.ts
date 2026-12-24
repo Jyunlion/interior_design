@@ -129,3 +129,60 @@ test('designer moves a visit on the two-week board and the crew sees the new dat
   await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}`, exact: false }).click()
   await expect(page.getByRole('group', { name: '排工班' }).getByLabel('進場日')).toHaveValue(moved)
 })
+
+test('designer shifts every later trade from the board, takes it back, and tells each crew the second time', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const day = (count: number) => taipeiDaysFromToday(count)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `順延${suffix}`, ...worksEveryDay })
+  const book = (trade: string, crewName: string, startsOn: string, endsOn: string) =>
+    apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade, crewName, crewPhone: '', startsOn, endsOn, note: '', sundayWork: true, agreedPay: null, dayRate: null })
+  await book('泥作', `阿土${suffix}`, day(1), day(2))
+  const carpenter = await book('木作', `阿華${suffix}`, day(3), day(5))
+  await book('油漆', `阿漆${suffix}`, day(6), day(7))
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${carpenter.id}/link`)
+  const { client, clientPage } = await openClient(browser)
+  await clientPage.goto(`/s/${token}`)
+  await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
+  await expect(clientPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
+
+  async function shiftByOneDay() {
+    await page.getByRole('button', { name: new RegExp(`^泥作，阿土${suffix}`) }).click()
+    await page.getByRole('dialog', { name: `泥作・阿土${suffix}` }).getByRole('button', { name: '延後一天' }).click()
+    await page.getByRole('button', { name: '後面的一起順延' }).click()
+    const sheet = page.getByRole('dialog', { name: '後面的一起順延' })
+    await expect(sheet.getByRole('checkbox', { name: `木作・阿華${suffix}` })).toBeChecked()
+    await expect(sheet.getByRole('region', { name: '後面的' })).toContainText(monthDay(day(4)))
+    await expect(sheet.getByRole('button', { name: '改 3 組的日期' })).toBeInViewport({ ratio: 1 })
+    await sheet.getByRole('button', { name: '改 3 組的日期' }).click()
+  }
+
+  const notify = page.getByRole('dialog', { name: '通知新日期' })
+  await page.goto('/schedule')
+
+  await test.step('undo brings the dates and the confirmation back', async () => {
+    await shiftByOneDay()
+    await notify.getByRole('button', { name: '復原' }).click()
+    await expect(notify.getByText('✓ 已復原，日期都改回來了')).toBeVisible()
+    await clientPage.reload()
+    await expect(clientPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
+    await notify.getByRole('button', { name: '好', exact: true }).click()
+  })
+
+  await test.step('the crew sees old and new dates, and the list knows who is left', async () => {
+    await shiftByOneDay()
+    await expect(notify.getByText('還有 3 位沒傳')).toBeVisible()
+    await expectLinkText(notify.getByRole('link', { name: `傳 LINE給阿華${suffix}` }), `改成 ${monthDay(day(4))}`)
+    await clientPage.reload()
+    await expect(clientPage.getByText('日期改了：')).toContainText(`改成 ${monthDay(day(4))}`)
+    await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await expect(clientPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
+    await notify.getByRole('button', { name: '關閉' }).click()
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByRole('button', { name: `繼續通知：順延${suffix}` }).click()
+    await expect(notify.getByText('✓ 師傅已確認')).toBeVisible()
+    await expect(notify.getByText('還有 2 位沒傳')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+  })
+  await client.close()
+})

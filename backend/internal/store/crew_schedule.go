@@ -392,38 +392,41 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	if err != nil {
 		return CrewAssignment{}, err
 	}
-	err = s.inTx(ctx, func(tx *Tx) error {
-		dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
-		if err := s.keepShownStart(ctx, tx, id, input.StartsOn); err != nil {
-			return err
-		}
-		if input, err = s.startOverForReplacedCrew(ctx, tx, id, input); err != nil {
-			return err
-		}
-		if err := ensurePayLeftToWorkOrder(ctx, tx, id, input.AgreedPay, input.DayRate); err != nil {
-			return err
-		}
-		if err := moveCrewDates(ctx, tx, id, dates, s.timestamp()); err != nil {
-			return err
-		}
-		var caseID int64
-		err := tx.QueryRowContext(ctx,
-			`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?, work_standards = COALESCE(?, work_standards),
-		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
-		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
-		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
-		 WHERE id = ? RETURNING case_id`,
-			input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards),
-			input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id).Scan(&caseID)
-		if err != nil {
-			return notFoundIfNoRows(err)
-		}
-		return s.saveCrewPhotoItems(ctx, tx, caseID, id, input.PhotoList)
-	})
+	err = s.inTx(ctx, func(tx *Tx) error { return s.saveCrewAssignment(ctx, tx, id, input) })
 	if err != nil {
 		return CrewAssignment{}, err
 	}
 	return s.GetCrewAssignment(ctx, id)
+}
+
+func (s *Store) saveCrewAssignment(ctx context.Context, tx *Tx, id int64, input CrewAssignmentInput) error {
+	dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
+	err := s.keepShownStart(ctx, tx, id, input.StartsOn)
+	if err != nil {
+		return err
+	}
+	if input, err = s.startOverForReplacedCrew(ctx, tx, id, input); err != nil {
+		return err
+	}
+	if err := ensurePayLeftToWorkOrder(ctx, tx, id, input.AgreedPay, input.DayRate); err != nil {
+		return err
+	}
+	if err := moveCrewDates(ctx, tx, id, dates, s.timestamp()); err != nil {
+		return err
+	}
+	var caseID int64
+	err = tx.QueryRowContext(ctx,
+		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?, work_standards = COALESCE(?, work_standards),
+		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
+		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
+		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
+		 WHERE id = ? RETURNING case_id`,
+		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards),
+		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id).Scan(&caseID)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	return s.saveCrewPhotoItems(ctx, tx, caseID, id, input.PhotoList)
 }
 
 type CrewAgreedPayInput struct {

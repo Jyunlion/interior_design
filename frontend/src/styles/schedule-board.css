@@ -348,3 +348,18 @@
 .visit-move .button-row--split .button {
   min-width: 0;
 }
+
+.board__bar--delivery {
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.board__bar--delivery .board__label {
+  width: 100%;
+  padding: 0 2px;
+}
+
+.board__bar--late {
+  border-color: var(--danger);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Appointment, ScheduledCrew } from '../api/types.ts'
-import { boardDates, boardRows, canMove, crewClashes, daysText, movedDates } from './scheduleBoard.ts'
+import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../api/types.ts'
+import { boardDates, boardRows, canExtend, canMove, crewClashes, daysText, extendedDates, movedDates } from './scheduleBoard.ts'
 
 const today = '2026-12-21'
 const dates = boardDates(today, 14)
@@ -84,5 +84,36 @@ describe('movedDates', () => {
     expect(canMove(crew(1, 1, '2026-12-20', '2026-12-23'), today)).toBe(false)
     expect(canMove(crew(1, 1, today, today, { doneAt: '2026-12-21T03:00:00Z' }), today)).toBe(false)
     expect(canMove(crew(1, 1, today, today, { reschedule }), today)).toBe(false)
+  })
+})
+
+describe('deliveries on the board', () => {
+  const order = (id: number, caseId: number, expectedOn: string) => ({ id, caseId, caseName: `案${caseId}`, item: `材料${id}`, expectedOn, warnings: [] }) as unknown as OpenMaterialOrder
+
+  it('puts what arrives the same day at one site in one mark beside the crews, and ignores other days', () => {
+    const crews = [crew(1, 1, '2026-12-22', '2026-12-24')]
+    const deliveries = [order(1, 1, '2026-12-23'), order(2, 1, '2026-12-23'), order(3, 1, '2027-02-01'), order(4, 2, '2026-12-28'), order(5, 3, '')]
+    const rows = boardRows({ from: today, today, days: 14, sites: [], crews, appointments: [], deliveries, clashes: [] })
+    expect(rows.map(({ name, lanes, deliveries: arrivals }) => [name, lanes, arrivals.map(({ start, lane, orders }) => [start, lane, orders.map(({ id }) => id)])])).toEqual([
+      ['案1', 2, [[2, 1, [1, 2]]]],
+      ['案2', 1, [[7, 0, [4]]]],
+    ])
+  })
+})
+
+describe('a visit under way', () => {
+  it('only changes its last day, over the days the site rests', () => {
+    const under = crew(1, 1, '2026-12-19', '2026-12-24')
+    expect(canExtend(under, today)).toBe(true)
+    expect(canMove(under, today)).toBe(false)
+    expect(extendedDates(under, calendar, 1)).toEqual({ startsOn: '2026-12-19', endsOn: '2026-12-26' })
+    expect(extendedDates(under, calendar, 2)).toEqual({ startsOn: '2026-12-19', endsOn: '2026-12-28' })
+    expect(extendedDates(under, calendar, -1)).toEqual({ startsOn: '2026-12-19', endsOn: '2026-12-23' })
+  })
+
+  it('is not extended once done, or while the crew waits for an answer about new dates', () => {
+    expect(canExtend(crew(1, 1, '2026-12-19', '2026-12-24', { doneAt: '2026-12-20T02:00:00Z' }), today)).toBe(false)
+    expect(canExtend(crew(1, 1, '2026-12-19', '2026-12-24', { reschedule: { startsOn: '2026-12-22', endsOn: '2026-12-24' } as ScheduledCrew['reschedule'] }), today)).toBe(false)
+    expect(canExtend(crew(1, 1, '2026-12-15', '2026-12-18'), today)).toBe(false)
   })
 })

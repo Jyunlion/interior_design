@@ -1,31 +1,38 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
+import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
 import { type CrewNews, crewNewsMessage, crewNewsTitle, newsAfterSaving } from '../../lib/crewChanges.ts'
 import { sameDates } from '../../lib/crewDateChange.ts'
 import { rescheduleConflictNotice } from '../../lib/crews.ts'
-import { movedDates, type VisitDates } from '../../lib/scheduleBoard.ts'
+import { canExtend, extendedDates, movedDates, type VisitDates } from '../../lib/scheduleBoard.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
+import { useSettledLoad } from '../../lib/useSettledLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import LookupNote from '../LookupNote.tsx'
 import ShareActions from '../ShareActions.tsx'
 
-type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void }
+type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void }
 
 type Moved = { dates: VisitDates; news: CrewNews | null }
 
 const maxDays = 60
 
-function MoveVisit({ crew, calendar, today, onMoved }: Props) {
+function MoveVisit({ crew, calendar, today, onMoved, onShift }: Props) {
   const [days, setDays] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [moved, setMoved] = useState<Moved | null>(null)
-  const dates = movedDates(crew, calendar, days)
+  const extending = canExtend(crew, today)
+  const datesAfter = (count: number) => (extending ? extendedDates : movedDates)(crew, calendar, count)
+  const dates = datesAfter(days)
+  const tooEarly = extending ? datesAfter(days - 1).endsOn < today : datesAfter(days - 1).startsOn < today
   const changed = days !== 0
   const conflicts = useBookingConflicts({ crewName: changed ? crew.crewName : '', ...dates, sundayWork: crew.sundayWork }, calendar, crew.id)
+  const siblings = useSettledLoad(days > 0 ? `later-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
+  const shiftable = (days > 0 && siblings.phase === 'failed') || canShiftLater(siblings.value ?? [], crew, dates, calendar, today)
 
   async function save() {
     setBusy(true)
@@ -65,11 +72,11 @@ function MoveVisit({ crew, calendar, today, onMoved }: Props) {
   return (
     <div className="visit-move stack" role="group" aria-label="改日期">
       <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary button--small" disabled={busy || days <= -maxDays || movedDates(crew, calendar, days - 1).startsOn < today} onClick={() => setDays(days - 1)}>
-          提早一天
+        <button type="button" className="button button--secondary button--small" disabled={busy || days <= -maxDays || tooEarly} onClick={() => setDays(days - 1)}>
+          {extending ? '少做一天' : '提早一天'}
         </button>
         <button type="button" className="button button--secondary button--small" disabled={busy || days >= maxDays} onClick={() => setDays(days + 1)}>
-          延後一天
+          {extending ? '多做一天' : '延後一天'}
         </button>
       </div>
       {changed && (
@@ -87,6 +94,11 @@ function MoveVisit({ crew, calendar, today, onMoved }: Props) {
           <button type="button" className="button button--primary button--block" disabled={busy || conflicts.phase === 'loading'} aria-busy={busy || conflicts.phase === 'loading'} onClick={() => void save()}>
             {busy || conflicts.phase === 'loading' ? '處理中…' : '儲存新日期'}
           </button>
+          {shiftable && (
+            <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => onShift({ visit: crew, dates })}>
+              後面的一起順延
+            </button>
+          )}
         </>
       )}
       <ErrorText message={error} />

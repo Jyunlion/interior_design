@@ -1,15 +1,16 @@
 import { Link } from 'react-router'
 import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
+import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 import { telHref } from '../../lib/crews.ts'
-import { canMove, type Clash, clashSites, daysText } from '../../lib/scheduleBoard.ts'
+import { canExtend, canMove, type Clash, clashSites, daysText } from '../../lib/scheduleBoard.ts'
 import { formatDayRange, schedulePath } from '../../lib/schedule.ts'
 import { rangeOffDaysText, crewCalendar, workingDaysHint } from '../../lib/workCalendar.ts'
 import MoveVisit from './MoveVisit.tsx'
 
-type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void }
+type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; clashes: Clash[]; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void }
 
-function CrewVisitDetails({ crew, calendar, clashes, today, onMoved }: Props) {
+function CrewVisitDetails({ crew, calendar, clashes, today, onMoved, onShift }: Props) {
   const crewDays = crewCalendar(calendar, crew.sundayWork)
   const insurance = assignmentInsuranceWarning(crew, today)
   return (
@@ -36,7 +37,7 @@ function CrewVisitDetails({ crew, calendar, clashes, today, onMoved }: Props) {
       ))}
       {insurance?.level === 'danger' && <p className="text-danger">{insurance.text}</p>}
       {crew.note && <p className="pre-wrap">{crew.note}</p>}
-      {canMove(crew, today) && <MoveVisit crew={crew} calendar={calendar} today={today} onMoved={onMoved} />}
+      {(canMove(crew, today) || canExtend(crew, today)) && <MoveVisit crew={crew} calendar={calendar} today={today} onMoved={onMoved} onShift={onShift} />}
       <div className="button-row button-row--split">
         {crew.crewPhone && (
           <a className="button button--secondary" href={telHref(crew.crewPhone)} aria-label={`撥打給${crew.crewName || crew.trade}`}>
