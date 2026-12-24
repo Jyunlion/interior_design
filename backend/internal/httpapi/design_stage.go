@@ -103,14 +103,19 @@ func (step stageStep) openForDesigner() bool {
 	return step.State == stepTodo || step.State == stepDraft
 }
 
+func (step stageStep) asksNewProposal() bool {
+	return step.Key == store.StageProposal && step.State == stepAsked
+}
+
 func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) store.DesignStageStep {
 	for _, comesFirst := range []func(stageStep) bool{
 		func(step stageStep) bool { return step.On != "" && step.On <= tomorrow },
+		stageStep.asksNewProposal,
 		func(step stageStep) bool { return step.State == stepDraft },
 		func(stageStep) bool { return true },
 	} {
 		i := slices.IndexFunc(stage.Steps, func(step stageStep) bool {
-			return step.openForDesigner() && step.Key != store.StageSign && comesFirst(step)
+			return (step.openForDesigner() || step.asksNewProposal()) && step.Key != store.StageSign && comesFirst(step)
 		})
 		if i < 0 {
 			continue
@@ -142,7 +147,10 @@ func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sour
 	case store.StageNeeds:
 		return stageStep{State: listStepState(sources.NeedsShare)}
 	case store.StageProposal:
-		waiting := slices.ContainsFunc(sources.Proposals, func(brief store.ProposalBrief) bool { return brief.Status == store.ProposalSent })
+		if asked := lastProposalWith(sources.Proposals, store.ProposalAsked); asked != nil {
+			return stageStep{State: stepAsked, TargetID: asked.LatestID}
+		}
+		waiting := lastProposalWith(sources.Proposals, store.ProposalSent) != nil
 		return documentStep(!waiting && len(sources.Proposals) > 0, waiting, facts.DraftProposalID != 0, facts.DraftProposalID)
 	case store.StageChoices:
 		return stageStep{State: choicesStepState(sources)}
@@ -246,7 +254,7 @@ func (stage designStage) forClient() clientDesignStage {
 		return clientSigned
 	case reached(store.StageSign):
 		return clientQuote
-	case stage.step(store.StageProposal).State == stepWaiting:
+	case slices.Contains([]stageStepState{stepWaiting, stepAsked}, stage.step(store.StageProposal).State):
 		return clientProposal
 	case done(store.StageProposal) || reached(store.StageChoices):
 		return clientDetailing

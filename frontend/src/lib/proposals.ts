@@ -156,8 +156,27 @@ export function repliedPhotos(options: ProposalOption[], reaction: ProposalReact
   )
 }
 
+export function repliedAt({ confirmedAt, askedAt }: Pick<Proposal, 'confirmedAt' | 'askedAt'>): string | null {
+  return confirmedAt ?? askedAt
+}
+
+export const noneFits = -1
+
+export const noneFitsLabel = '都不要，想再調整'
+
+export const askAgainLabel = '還要再調整'
+
+export const changeReasons = ['整體風格', '顏色', '材質', '家具', '收納'] as const
+
+export const maxReplyComment = 900
+
+export function changeComment(reasons: string[], comment: string): string {
+  const picked = changeReasons.filter((reason) => reasons.includes(reason))
+  return [picked.length > 0 && `想調整：${picked.join('、')}`, comment.trim()].filter(Boolean).join('\n')
+}
+
 export function previousReply(proposals: Proposal[], draft: Pick<Proposal, 'groupId' | 'version'>): Proposal | null {
-  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && other.confirmedAt)
+  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && repliedAt(other))
   return replied.toSorted((a, b) => b.version - a.version)[0] ?? null
 }
 
@@ -177,7 +196,7 @@ export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 
   const count = proposal.options.length
   const revised = `${proposal.version > 1 ? '更新好了' : '整理好了'}${proposal.revision ? `（${revisionCountText(proposal.revision)}）` : ''}`
   const ask = count > 1 ? `有 ${count} 個方案，請點連結看看，選一個喜歡的方向` : '請點連結看看這個方向合不合您的喜好'
-  return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}${revised}，${ask}，照片也可以直接標喜歡或不要：`
+  return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}${revised}，${ask}，照片也可以直接標喜歡或不要；都不合適，在連結裡選「${count > 1 ? noneFitsLabel : askAgainLabel}」就好：`
 }
 
 export function newestVersions(proposals: Proposal[]): { latest: Proposal; older: Proposal[] }[] {

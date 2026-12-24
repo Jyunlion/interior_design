@@ -3,15 +3,15 @@ import { api, sharePhotoUrl } from '../../api/client.ts'
 import type { ProposalReaction, ShareProposal } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { clearLocalProposalReply, loadLocalProposalReply, saveLocalProposalReply } from '../../lib/localDrafts.ts'
-import { chosenOptionName, proposalOptionAnchor, reactionSummary, revisionCountText } from '../../lib/proposals.ts'
+import { changeComment, chosenOptionName, noneFits, proposalOptionAnchor, reactionSummary, revisionCountText } from '../../lib/proposals.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
-import ErrorText from '../ErrorText.tsx'
 import ProposalBoard from '../ProposalBoard.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 import NextStep from './NextStep.tsx'
+import ProposalChoice, { type ProposalAnswer, type ProposalField } from './ProposalChoice.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/selections.css'
 
@@ -22,23 +22,24 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
   const answering = proposal.status === 'sent' && !superseded
   const [saved] = useState(() => (answering ? loadLocalProposalReply(token) : null))
   const [marks, setMarks] = useState<Record<string, ProposalReaction>>(saved?.marks ?? {})
-  const [optionId, setOptionId] = useState(options.length === 1 ? options[0].id : (saved?.optionId ?? 0))
-  const [comment, setComment] = useState(saved?.comment ?? '')
-  const optionField = useFieldError<'option'>()
+  const [answer, setAnswer] = useState<ProposalAnswer>({ optionId: saved?.optionId ?? 0, reasons: saved?.reasons ?? [], comment: saved?.comment ?? '' })
+  const { optionId } = answer
+  const asking = optionId === noneFits
+  const field = useFieldError<ProposalField>()
   const [submitted, setSubmitted] = useState(false)
-  const answer = useRef<HTMLDivElement>(null)
+  const result = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (submitted) {
-      revealMessage(answer.current)
+      revealMessage(result.current)
     }
   }, [submitted])
 
   useEffect(() => {
     if (answering) {
-      saveLocalProposalReply(token, { optionId, comment, marks })
+      saveLocalProposalReply(token, { ...answer, marks })
     }
-  }, [answering, token, optionId, comment, marks])
+  }, [answering, token, answer, marks])
 
   function mark(itemId: number, reaction: ProposalReaction) {
     setMarks((current) => {
@@ -47,19 +48,24 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
     })
   }
 
-  function optionPicked(): boolean {
-    if (options.some((option) => option.id === optionId)) {
-      return true
+  function answered(): boolean {
+    if (!asking && !options.some((option) => option.id === optionId)) {
+      field.fail('option', options.length > 1 ? '請選一個方案' : '請選一個')
+      return false
     }
-    optionField.fail('option', '請選一個方案')
-    return false
+    if (asking && !changeComment(answer.reasons, answer.comment) && !Object.values(marks).includes('dislike')) {
+      field.fail('change', '請點一個想調整的地方，或寫幾個字')
+      return false
+    }
+    return true
   }
 
   async function reply(name: string) {
     const view = await api.replyProposal(token, {
       name,
-      optionId,
-      comment: comment.trim(),
+      optionId: asking ? 0 : optionId,
+      asksChange: asking,
+      comment: asking ? changeComment(answer.reasons, answer.comment) : answer.comment.trim(),
       reactions: Object.entries(marks).map(([itemId, reaction]) => ({ itemId: Number(itemId), reaction })),
     })
     clearLocalProposalReply(token)
@@ -91,17 +97,29 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
         </div>
       )}
       {proposal.confirmedAt && (
-        <div ref={answer} className="notice notice--done stack" role="status">
+        <div ref={result} className="notice notice--done stack" role="status">
           <p>
             {proposal.confirmedBy} 已於 {formatDateTime(proposal.confirmedAt)} 選了「{chosen}」
           </p>
           {proposal.comment && <p className="pre-wrap">留言：{proposal.comment}</p>}
         </div>
       )}
-      {proposal.confirmedAt && <NextStep />}
+      {proposal.askedAt && (
+        <div ref={result} className="notice notice--warning stack" role="status">
+          <p>
+            <strong>已請設計師修改，還沒選方案</strong>
+          </p>
+          {proposal.comment && <p className="pre-wrap">您寫的：{proposal.comment}</p>}
+          {!superseded && <p>改好會再傳新的一版給您選。</p>}
+          <p className="muted">
+            {proposal.askedBy} 於 {formatDateTime(proposal.askedAt)} 送出
+          </p>
+        </div>
+      )}
+      {(proposal.confirmedAt || proposal.askedAt) && <NextStep />}
       {answering && options.length > 1 && (
         <>
-          <p>共 {options.length} 個方案，看完後在最下面選一個。</p>
+          <p>共 {options.length} 個方案，看完後在最下面回覆。</p>
           <nav className="chip-row proposal-nav no-print" aria-label="跳到方案">
             {options.map((option) => (
               <FoldLink key={option.id} className="chip-link" to={proposalOptionAnchor(option)}>
@@ -114,39 +132,11 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
       <ProposalBoard options={options} photoSrc={(id) => sharePhotoUrl(token, id)} marks={marks} onMark={answering ? mark : undefined} chosenLabel="您選這個" />
       {answering && (
         <div className="stack no-print">
-          <div className="card stack">
-            {options.length > 1 && (
-              <fieldset className="selection-choice stack" {...optionField.control('option')} tabIndex={-1}>
-                <legend className="group__title">您喜歡哪一個方案？</legend>
-                {options.map((option) => (
-                  <label key={option.id} className={`selection-option${optionId === option.id ? ' selection-option--picked' : ''}`}>
-                    <span className="checkbox">
-                      <input
-                        type="radio"
-                        name="proposal-option"
-                        checked={optionId === option.id}
-                        onChange={() => {
-                          setOptionId(option.id)
-                          optionField.clear('option')
-                        }}
-                      />
-                      <strong>{option.name}</strong>
-                    </span>
-                  </label>
-                ))}
-                <ErrorText message={optionField.message('option')} id={optionField.errorId('option')} />
-              </fieldset>
-            )}
-            {marked && <p className="muted">照片：{marked}</p>}
-            <label className="field">
-              <span>想跟設計師說的話（選填）</span>
-              <textarea className="input" rows={3} maxLength={1000} value={comment} placeholder="例：沙發想再淺一點，不要太多黑色" onChange={(e) => setComment(e.target.value)} />
-            </label>
-          </div>
+          <ProposalChoice options={options} answer={answer} marked={marked} field={field} onChange={(change) => setAnswer((current) => ({ ...current, ...change }))} />
           <ConfirmForm
-            label="送出我的選擇"
-            hint="送出後就不能再改；之後想調整，設計師會傳新版給您。"
-            precheck={optionPicked}
+            label={asking ? '送出，請設計師修改' : '送出我的選擇'}
+            hint={asking ? '設計師改好會再傳新的一版給您選。' : '送出後就不能再改；之後想調整，設計師會傳新版給您。'}
+            precheck={answered}
             onConfirm={reply}
             onUpdated={onUpdated}
           />

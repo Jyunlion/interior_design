@@ -1,7 +1,6 @@
 import type { AgreedDesign, AgreedDocument, AgreedSelection, AgreedSpace, CabinetLine, ClientTodo, ClientTodoKind, FinalKind, OutletLine, ShareView } from '../api/types.ts'
 import { isRequested, sizeMissing } from './cabinets.ts'
-import { clientTodoActions } from './clientTodoActions.ts'
-import { clientTodoSubject, isExpired } from './clientTodoList.ts'
+import { clientTodoSubject, clientTodoTitle, isExpired } from './clientTodoList.ts'
 import { formatDate } from './format.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 
@@ -15,7 +14,7 @@ type Placed<T> = { space: string; line: T }
 
 const undecidedKinds: ReadonlySet<ClientTodoKind> = new Set(['selections', 'proposal', 'quote', 'change_order', 'needs', 'outlets', 'cabinets', 'drawing', 'item_sizes'])
 
-const todoKindOf: Partial<Record<FinalKind, ClientTodoKind>> = { quote: 'quote', needs: 'needs', outlets: 'outlets', cabinets: 'cabinets', drawings: 'drawing' }
+const todoKindOf: Partial<Record<FinalKind, ClientTodoKind>> = { quote: 'quote', needs: 'needs', outlets: 'outlets', cabinets: 'cabinets', drawings: 'drawing', proposal: 'proposal' }
 
 function placed<T>(spaces: AgreedSpace[], lines: (space: AgreedSpace) => T[]): Placed<T>[] {
   return spaces.flatMap((space) => lines(space).map((line) => ({ space: space.space, line })))
@@ -39,7 +38,12 @@ function selectionSettled({ priceOpen, reopened }: AgreedSelection): boolean {
 
 function todoOf(document: AgreedDocument, todos: ClientTodo[]): ClientTodo | undefined {
   const kind = todoKindOf[document.kind]
-  return todos.find((todo) => todo.kind === kind && (kind !== 'drawing' || todo.title.replace(/ 第 \d+ 版$/, '') === document.title))
+  const sameKind = todos.filter((todo) => todo.kind === kind)
+  const nameOf = (todo: ClientTodo) => todo.title.replace(/ 第 \d+ 版$/, '')
+  if (kind === 'drawing') {
+    return sameKind.find((todo) => nameOf(todo) === document.title)
+  }
+  return sameKind.find((todo) => document.title.endsWith(nameOf(todo))) ?? sameKind[0]
 }
 
 function revisedPart(document: AgreedDocument, todo: ClientTodo | undefined): OpenPart {
@@ -90,9 +94,9 @@ function unfinishedPart(key: 'outlets' | 'cabinets', title: string, names: strin
 function todoPart(todo: ClientTodo): OpenPart {
   return {
     key: `${todo.kind}-${todo.token ?? todo.id ?? todo.title}`,
-    title: clientTodoActions[todo.kind],
+    title: clientTodoTitle(todo),
     names: clientTodoSubject(todo),
-    note: isExpired(todo) ? '已經過了有效期限，請設計師更新後再簽。' : '',
+    note: todo.asked ? '改好會再請您確認。' : isExpired(todo) ? '已經過了有效期限，請設計師更新後再簽。' : '',
     token: todo.token,
     onProgress: !todo.token,
   }

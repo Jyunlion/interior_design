@@ -27,6 +27,7 @@ const (
 	leadAgreementSent   leadStep = "agreement_sent"
 	leadAgreementSigned leadStep = "agreement_signed"
 	leadProposalSent    leadStep = "proposal_sent"
+	leadProposalAsked   leadStep = "proposal_asked"
 	leadProposalChosen  leadStep = "proposal_chosen"
 	leadQuoteSent       leadStep = "quote_sent"
 )
@@ -53,6 +54,7 @@ const (
 	leadStartProposal  leadActionKind = "start_proposal"
 	leadEditProposal   leadActionKind = "edit_proposal"
 	leadOpenProposal   leadActionKind = "open_proposal"
+	leadReviseProposal leadActionKind = "revise_proposal"
 	leadStartQuote     leadActionKind = "start_quote"
 	leadEditQuote      leadActionKind = "edit_quote"
 	leadOpenQuote      leadActionKind = "open_quote"
@@ -261,6 +263,9 @@ func caseLeadStep(c store.CaseLead, day time.Time) (leadStep, *clientTodo) {
 	if sent := lastTodo(proposalTodos(c.Proposals)); sent != nil {
 		return leadProposalSent, sent
 	}
+	if lastProposalWith(c.Proposals, store.ProposalAsked) != nil {
+		return leadProposalAsked, nil
+	}
 	if len(c.Proposals) > 0 {
 		return leadProposalChosen, nil
 	}
@@ -293,6 +298,12 @@ func lastTodo(todos []clientTodo) *clientTodo {
 }
 
 func designerLeadAction(c store.CaseLead, step leadStep) leadAction {
+	if asked := lastProposalWith(c.Proposals, store.ProposalAsked); step == leadProposalAsked && asked != nil {
+		if asked.LatestID != asked.ID {
+			return leadAction{Kind: leadEditProposal, TargetID: asked.LatestID}
+		}
+		return leadAction{Kind: leadReviseProposal, TargetID: asked.ID}
+	}
 	if c.OpenQuote != nil {
 		return leadAction{Kind: leadEditQuote, TargetID: c.OpenQuote.ID}
 	}

@@ -13,7 +13,7 @@ import type { UpdateProps } from './updateProps.ts'
 const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   storage: 'cabinet',
   name: '櫃體表',
-  intro: '家裡要做的每一座櫃子都在這裡。請對照要收的東西，看尺寸夠不夠、門板和五金是不是您要的，沒問題就按最下面的確認；有要改的，先寫備註，再按「先不要做，請設計師修改」。',
+  intro: '家裡要做的每一座櫃子都在這裡。請對照要收的東西，看尺寸夠不夠、門板和五金是不是您要的，沒問題就按最下面的確認；有要改的，先寫備註，再按「這份還要改，請設計師修改」。',
   hint: '確認後，師傅會照這張表下料；下料以後要改尺寸就得重做。這不是報價單，費用以報價單為準。',
   onHold: '改好之前，師傅不會照這份做。',
   title: cabinetTitle,

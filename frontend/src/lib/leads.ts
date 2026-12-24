@@ -19,6 +19,7 @@ export const leadStepLabels: Record<LeadStep, string> = {
   agreement_sent: '設計委託單等簽',
   agreement_signed: '設計委託單已簽',
   proposal_sent: '提案等回覆',
+  proposal_asked: '業主請你修改提案',
   proposal_chosen: '提案已選定',
   quote_sent: '報價等確認',
 }
@@ -40,6 +41,7 @@ const actionLabels: Record<LeadActionKind, string> = {
   start_proposal: '做設計提案',
   edit_proposal: '完成設計提案',
   open_proposal: '看設計提案',
+  revise_proposal: '改設計提案',
   start_quote: '開始報價',
   edit_quote: '完成報價單',
   open_quote: '看報價單',
@@ -80,6 +82,7 @@ function leadScreen(lead: Lead): string {
       return `/cases/${lead.id}?tab=proposals`
     case 'edit_proposal':
     case 'open_proposal':
+    case 'revise_proposal':
       return `/proposals/${targetId}`
     case 'edit_quote':
     case 'open_quote':

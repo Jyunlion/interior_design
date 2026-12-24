@@ -17,7 +17,7 @@ import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { chosenOptionName, proposalMessage, reactionSummary } from '../lib/proposals.ts'
+import { chosenOptionName, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
 import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
@@ -92,6 +92,7 @@ function ProposalPage() {
   }
 
   const newerId = proposal.latestId && proposal.latestId !== proposal.id ? proposal.latestId : 0
+  const asked = proposal.status === 'asked'
   const awaiting = proposal.status === 'sent' && !proposal.superseded && Boolean(proposal.shareToken)
   const message = proposalMessage(caseData ?? { name: '', clientName: '' }, proposal)
   const marked = reactionSummary(proposal.options)
@@ -121,13 +122,14 @@ function ProposalPage() {
       ) : (
         <p className="row">
           <StatusBadge status={proposal.status} label={proposal.status === 'sent' ? '已換新版' : undefined} />
-          <span className="muted">{proposal.confirmedAt ? `${proposal.confirmedBy} 於 ${formatDateTime(proposal.confirmedAt)} 回覆` : '業主沒有回覆這一版'}</span>
+          <span className="muted">{repliedAt(proposal) ? `${proposal.confirmedBy || proposal.askedBy} 於 ${formatDateTime(repliedAt(proposal))} 回覆` : '業主沒有回覆這一版'}</span>
         </p>
       )}
-      {proposal.confirmedAt && (
-        <div className="notice notice--done stack">
+      {repliedAt(proposal) && (
+        <div className={`notice ${asked ? 'notice--warning' : 'notice--done'} stack`}>
           <p>
-            業主選了「<strong>{chosenOptionName(proposal)}</strong>」{marked && `，照片${marked}`}
+            {asked ? <strong>業主都不要，想再調整</strong> : <>業主選了「<strong>{chosenOptionName(proposal)}</strong>」</>}
+            {marked && `，照片${marked}`}
           </p>
           {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
         </div>
@@ -146,7 +148,7 @@ function ProposalPage() {
       {proposal.status === 'sent' && !newerId && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (
         <ActionBar>
-          <button type="button" className="button button--secondary" disabled={busy} onClick={() => void revise()}>
+          <button type="button" className={`button ${asked ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => void revise()}>
             改成第 {proposal.version + 1} 版
           </button>
           {awaiting && (

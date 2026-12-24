@@ -16,6 +16,9 @@ function statusLine(proposal: Proposal, findOpen: FindOpen): string {
     const parts = [`${proposal.confirmedBy} 選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatDateTime(proposal.confirmedAt)]
     return parts.filter(Boolean).join('・')
   }
+  if (proposal.status === 'asked') {
+    return [`${proposal.askedBy} 想再調整`, reactionSummary(proposal.options), formatDateTime(proposal.askedAt)].filter(Boolean).join('・')
+  }
   return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatDate(proposal.updatedAt)} 修改`
 }
 

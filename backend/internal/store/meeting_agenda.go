@@ -17,7 +17,6 @@ type AgendaKind string
 const (
 	AgendaNeed            AgendaKind = "need"
 	AgendaRequest         AgendaKind = "request"
-	AgendaProposal        AgendaKind = "proposal"
 	AgendaDesignAgreement AgendaKind = "design_agreement"
 	AgendaPromise         AgendaKind = "promise"
 	AgendaOwn             AgendaKind = "own"
@@ -347,11 +346,6 @@ func (sources agendaSources) requestLines() []AgendaLine {
 
 func (sources agendaSources) documentLines() []AgendaLine {
 	lines := []AgendaLine{}
-	for _, proposal := range sources.Proposals {
-		if proposal.Status == ProposalSent {
-			lines = append(lines, AgendaLine{Key: agendaKey(string(AgendaProposal), proposal.ID), Kind: AgendaProposal, ID: proposal.ID, Title: "設計提案 " + proposal.Title, ForClient: true})
-		}
-	}
 	for _, agreement := range sources.DesignAgreements {
 		if agreement.Status == DesignAgreementSent {
 			lines = append(lines, AgendaLine{Key: agendaKey(string(AgendaDesignAgreement), agreement.ID), Kind: AgendaDesignAgreement, ID: agreement.ID,
@@ -416,7 +410,7 @@ func (thing openThing) agendaLine() AgendaLine {
 	gap.Names = slices.Clone(gap.Names)
 	line := AgendaLine{Key: string(thing.kind), Kind: AgendaKind(thing.kind), ID: gap.ID, Gap: &gap, ForClient: true}
 	switch thing.kind {
-	case FinalQuote:
+	case FinalQuote, FinalProposal:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), gap.Names[0], gap.Sent
 	case FinalChangeOrders:
 		line.Key, line.Title, line.ForClient = agendaKey(line.Key, gap.ID), "變更單 "+gap.Names[0], gap.Sent

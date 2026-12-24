@@ -108,6 +108,49 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(clientPage.getByRole('button', { name: '送出我的選擇' })).toBeVisible()
   })
 
+  const secondPath = new URL(clientPage.url()).pathname
+
+  await test.step('client wants none of the options and taps what to change', async () => {
+    await clientPage.getByRole('group', { name: '布沙發' }).first().getByRole('button', { name: '不要' }).click()
+    await clientPage.getByRole('radio', { name: '都不要，想再調整' }).check()
+    await clientPage.getByRole('button', { name: '顏色' }).click()
+    await clientPage.getByLabel('您的姓名').fill('何小姐')
+    await clientPage.getByRole('button', { name: '送出，請設計師修改' }).click()
+    await expect(clientPage.getByRole('status').filter({ hasText: '已請設計師修改，還沒選方案' })).toBeInViewport()
+    await expect(clientPage.getByText('您寫的：想調整：顏色')).toBeVisible()
+  })
+
+  await test.step('designer sees it as unfinished and starts from the reply', async () => {
+    await page.goto(`/cases/${caseId}/final`)
+    await expect(page.getByText('業主請你修改設計提案 第 2 版')).toBeVisible()
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('link', { name: /業主請你修改設計提案/ }).click()
+    await expect(page.getByText('業主都不要，想再調整')).toBeVisible()
+    await expect(page.getByRole('region', { name: '轉成選材' })).toHaveCount(0)
+    await page.getByRole('button', { name: '改成第 3 版' }).click()
+    await expect(page.getByText('業主對第 2 版的回覆')).toBeVisible()
+    await expect(page.getByText('留言：想調整：顏色')).toBeVisible()
+    await expect(page.getByRole('list', { name: '不要' }).getByRole('img', { name: '布沙發' })).toBeVisible()
+    await page.getByRole('button', { name: '傳給業主' }).click()
+    await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
+  })
+
+  await test.step('client picks from the new version and both sides list the choice as final', async () => {
+    await clientPage.goto(secondPath)
+    await clientPage.getByRole('link', { name: '看第 3 版' }).click()
+    await clientPage.getByRole('radio', { name: '方案 A', exact: true }).check()
+    await clientPage.getByRole('button', { name: '送出我的選擇' }).click()
+    await expect(clientPage.getByText(/何小姐 已於 .+選了「方案 A」/)).toBeInViewport()
+    await page.goto(`/cases/${caseId}/final`)
+    const settled = page.getByRole('link').filter({ hasText: '設計提案 第 3 版' })
+    await expect(settled).toContainText(/方案 A・何小姐 .+選定/)
+    const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+    await clientPage.goto(`/s/${token}/final`)
+    await clientPage.getByText('確認過的文件').click()
+    await expect(clientPage.getByText('設計提案 第 3 版')).toBeVisible()
+    await expect(clientPage.getByText(/何小姐 .+ 選定/)).toBeVisible()
+  })
+
   await client.close()
   expect(designerFailures).toEqual([])
   expect(clientFailures).toEqual([])

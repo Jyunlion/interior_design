@@ -177,7 +177,7 @@ export function clearLocalChangeOrder(caseId: number): void {
   clear(changeOrderKey(caseId))
 }
 
-export type LocalProposalReply = { optionId: number; comment: string; marks: Record<string, ProposalReaction> }
+export type LocalProposalReply = { optionId: number; reasons?: string[]; comment: string; marks: Record<string, ProposalReaction> }
 
 function proposalReplyKey(token: string): string {
   return `proposalReply:${token}`

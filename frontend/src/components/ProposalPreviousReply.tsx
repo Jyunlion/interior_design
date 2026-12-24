@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, photoUrl, thumbUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { formatShortDateTime } from '../lib/format.ts'
-import { chosenOptionName, previousReply, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
+import { chosenOptionName, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
 import '../styles/proposal-previous-reply.css'
 import ErrorText from './ErrorText.tsx'
 
@@ -52,7 +52,7 @@ function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
     <details className="card previous-reply" open>
       <summary>業主對第 {reply.version} 版的回覆</summary>
       <p>
-        選了「<strong>{chosenOptionName(reply)}</strong>」 <span className="muted">{formatShortDateTime(reply.confirmedAt ?? reply.updatedAt)}</span>
+        {reply.askedAt ? <strong>都不要，想再調整</strong> : <>選了「<strong>{chosenOptionName(reply)}</strong>」</>} <span className="muted">{formatShortDateTime(repliedAt(reply) ?? reply.updatedAt)}</span>
       </p>
       {reply.comment && <p className="pre-wrap">留言：{reply.comment}</p>}
       <ReplyPhotos label="不要" photos={repliedPhotos(reply.options, 'dislike')} />

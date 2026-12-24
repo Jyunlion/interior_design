@@ -86,6 +86,13 @@ function documentTitle({ title, version }: AgreedDocument): string {
   return version ? `${title} 第 ${version} 版` : title
 }
 
+function agreedWord({ kind }: AgreedDocument): string {
+  if (kind === 'proposal') {
+    return '選定'
+  }
+  return kind === 'drawings' || kind === 'change_orders' ? '簽名' : '確認'
+}
+
 function DocumentLine({ token, document }: { token: string; document: AgreedDocument }) {
   const title = documentTitle(document)
   return (
@@ -97,8 +104,9 @@ function DocumentLine({ token, document }: { token: string; document: AgreedDocu
       ) : (
         <span className="group__title">{title}</span>
       )}
+      {document.detail && <span>{document.detail}</span>}
       <span className="muted">
-        {document.by} {formatDate(document.at)} {document.kind === 'drawings' || document.kind === 'change_orders' ? '簽名' : '確認'}
+        {document.by} {formatDate(document.at)} {agreedWord(document)}
       </span>
     </>
   )

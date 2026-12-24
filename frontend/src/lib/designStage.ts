@@ -44,7 +44,7 @@ const stateTexts: Record<DesignStageStepState, string> = {
   todo: '還沒開始',
   draft: '還沒傳給業主',
   unsent: '還沒傳給業主',
-  asked: '業主要你修改',
+  asked: '業主請你修改',
   waiting: '等業主回覆',
   done: '完成',
   passed: '略過',
@@ -87,6 +87,9 @@ export function designStepTarget(caseId: number, step: DesignStageStep): DesignS
 }
 
 export function nextStepText(step: DesignStageStep, intakeAnswered = false): string {
+  if (step.key === 'proposal' && step.state === 'asked') {
+    return '照業主的意見改設計提案'
+  }
   if (step.on) {
     const day = `${monthDay(step.on)} ${designStageStepNames[step.key]}`
     return step.key === 'meet' ? `${day}，${intakeAnswered ? '問卷要追問' : '挑要談的'}` : day

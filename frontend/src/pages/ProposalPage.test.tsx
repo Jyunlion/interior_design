@@ -6,7 +6,7 @@ import ProposalPage from './ProposalPage.tsx'
 
 const draft: Proposal = {
   id: 5, caseId: 1, groupId: 5, version: 1, latestId: 5, title: '設計提案', designerNote: '預算偏緊', status: 'draft', createdAt: '2026-12-20T01:00:00Z', updatedAt: '2026-12-20T01:00:00Z',
-  sentAt: null, confirmedAt: null, confirmedBy: '', comment: '', superseded: false,
+  sentAt: null, confirmedAt: null, confirmedBy: '', askedAt: null, askedBy: '', comment: '', superseded: false,
   options: [{ id: 1, name: '方案 A', description: '', chosen: false, sections: [{ id: 2, name: '客廳', description: '', colors: [], items: [{ id: 3, photoId: 30, title: '', spec: '', reaction: '' }] }] }],
 }
 
@@ -122,6 +122,17 @@ describe('ProposalPage', () => {
     expect(await screen.findByText('業主留言：沙發再淺一點')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '改成第 2 版' })).toBeInTheDocument()
     expect(screen.queryByLabelText('提案名稱')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '刪除這一版' })).not.toBeInTheDocument()
+  })
+
+  it('puts a new version first when the client wanted none of the options', async () => {
+    serve({ ...draft, status: 'asked', askedAt: '2026-12-21T01:00:00Z', askedBy: '林小姐', comment: '想調整：顏色' })
+    renderPage()
+    expect(await screen.findByText('業主都不要，想再調整')).toBeInTheDocument()
+    expect(screen.getByText('業主請你修改')).toBeInTheDocument()
+    expect(screen.getByText('業主留言：想調整：顏色')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '改成第 2 版' })).toHaveClass('button--primary')
+    expect(screen.queryByRole('region', { name: '轉成選材' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '刪除這一版' })).not.toBeInTheDocument()
   })
 
