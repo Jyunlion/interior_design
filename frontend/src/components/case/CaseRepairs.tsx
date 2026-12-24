@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, RepairRequest } from '../../api/types.ts'
 import { formatDate } from '../../lib/format.ts'
 import { repairCrewMessage } from '../../lib/repairs.ts'
 import { lineShareUrl } from '../../lib/share.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
@@ -14,14 +15,7 @@ function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
 
-  const load = useCallback(() => {
-    api
-      .listRepairs(caseData.id)
-      .then(setRepairs)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(caseData.id, () => api.listRepairs(caseData.id), setRepairs, (failure) => setError(errorMessage(failure)))
 
   async function toggle(repair: RepairRequest) {
     try {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
@@ -16,6 +16,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import '../../styles/meeting-note.css'
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
@@ -25,17 +26,15 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listMeetings(caseData.id)
-      .then((result) => {
-        setNotes(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(
+    caseData.id,
+    () => api.listMeetings(caseData.id),
+    (result) => {
+      setNotes(result)
+      setLoaded(true)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   useEffect(() => {
     const written = loaded && hash.startsWith(`#${meetingAnchor('')}`) ? document.getElementById(hash.slice(1)) : null

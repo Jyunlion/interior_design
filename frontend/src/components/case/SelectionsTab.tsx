@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
@@ -37,6 +37,7 @@ import SurfacesLink from './SurfacesLink.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 import '../../styles/selections.css'
 
@@ -68,33 +69,36 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const [saved, setSaved] = useState<Saved | null>(null)
   const [openedPlaces, setOpenedPlaces] = useState<Record<string, boolean>>({})
 
-  const load = useCallback(() => {
-    api
-      .listSelections(caseData.id)
-      .then((result) => {
-        setSelections(result)
-        setPhase('ready')
-      })
-      .catch((failure) => {
-        setPhase((current) => (current === 'ready' ? current : 'failed'))
-        setError(errorMessage(failure))
-      })
-    api
-      .listSelectionTakeBacks(caseData.id)
-      .then(setTakeBacks)
-      .catch(() => setTakeBacks([]))
-    api
-      .clientTodos(caseData.id)
-      .then((todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null))
-      .catch(() => setWaiting(null))
-  }, [caseData.id])
+  const { load: loadSelections } = useFreshLoad(
+    caseData.id,
+    () => api.listSelections(caseData.id),
+    (result) => {
+      setSelections(result)
+      setPhase('ready')
+    },
+    (failure) => {
+      setPhase((current) => (current === 'ready' ? current : 'failed'))
+      setError(errorMessage(failure))
+    },
+  )
+  const { load: loadTakeBacks } = useFreshLoad(caseData.id, () => api.listSelectionTakeBacks(caseData.id), setTakeBacks, () => setTakeBacks([]))
+  const { load: loadWaiting, changed: waitingChanged } = useFreshLoad(
+    caseData.id,
+    () => api.clientTodos(caseData.id),
+    (todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null),
+    () => setWaiting(null),
+  )
 
-  useEffect(load, [load])
+  function load() {
+    void loadSelections()
+    void loadTakeBacks()
+    void loadWaiting()
+  }
 
-  const reload = useCallback(() => {
+  function reload() {
     setPhase('loading')
     load()
-  }, [load])
+  }
   const tradeNeeds: Needed[] = [{ phase, reload }, scheduleInfo]
 
   const { hash } = useLocation()
@@ -147,6 +151,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     try {
       const reminder = await api.recordSelectionsReminder(caseData.id)
       setWaiting((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
+      waitingChanged()
       setError('')
       onChanged?.()
     } catch (failure) {

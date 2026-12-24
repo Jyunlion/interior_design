@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
@@ -10,7 +10,7 @@ import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, openItemsByTrade, punchMessage } from '../../lib/punch.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
-import { useLatestRequest } from '../../lib/useLatestRequest.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -29,29 +29,25 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [error, setError] = useState('')
   const [acceptanceTodo, setAcceptanceTodo] = useState<CaseClientTodo | null>(null)
 
-  const startRequest = useLatestRequest()
-
-  const load = useCallback(() => {
-    const isLatest = startRequest()
-    api
-      .listPunchItems(caseData.id)
-      .then((result) => {
-        if (isLatest()) {
-          setItems(result)
-          setLoaded(true)
-        }
-      })
-      .catch((failure) => isLatest() && setError(errorMessage(failure)))
-    api
-      .clientTodos(caseData.id)
-      .then((todos) => isLatest() && setAcceptanceTodo(todos.find((todo) => todo.kind === 'acceptance') ?? null))
-      .catch(() => isLatest() && setAcceptanceTodo(null))
-  }, [caseData.id, startRequest])
-
-  useEffect(load, [load])
+  const { load: loadItems } = useFreshLoad(
+    caseData.id,
+    () => api.listPunchItems(caseData.id),
+    (result) => {
+      setItems(result)
+      setLoaded(true)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
+  const { load: loadAcceptance, changed: acceptanceChanged } = useFreshLoad(
+    caseData.id,
+    () => api.clientTodos(caseData.id),
+    (todos) => setAcceptanceTodo(todos.find((todo) => todo.kind === 'acceptance') ?? null),
+    () => setAcceptanceTodo(null),
+  )
 
   const refresh = () => {
-    load()
+    void loadItems()
+    void loadAcceptance()
     onChanged()
   }
 
@@ -79,6 +75,7 @@ function PunchTab({ caseData, onChanged }: Props) {
     try {
       const reminder = await api.recordAcceptanceReminder(caseData.id)
       setAcceptanceTodo((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
+      acceptanceChanged()
       setError('')
       onChanged()
     } catch (failure) {

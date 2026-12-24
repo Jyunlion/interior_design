@@ -304,7 +304,7 @@ function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     return sharedGet<T>(path)
   }
   sharedGets.clear()
-  return send<T>(method, path, body)
+  return send<T>(method, path, body).finally(() => sharedGets.clear())
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {

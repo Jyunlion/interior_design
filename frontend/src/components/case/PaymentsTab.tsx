@@ -1,7 +1,7 @@
 import MoneyField from '../MoneyField.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { flushSync } from 'react-dom'
@@ -42,6 +42,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { netReceived, refundedNote } from '../../lib/settlement.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import PaymentDueEditor from '../PaymentDueEditor.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
@@ -130,25 +131,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   }
 
   const splitTyped = payments !== null && splitChanged(drafts, splitOf(payments))
-  const showLoaded = useLatestCallback((result: Payments) => {
+  function showLoaded(result: Payments) {
     setPayments(result)
     if (!splitTyped) {
       setDrafts(toDrafts(splitOf(result)))
     }
-  })
+  }
 
-  const load = useCallback(
-    () =>
-      api
-        .listPayments(caseData.id)
-        .then(showLoaded)
-        .catch((failure) => setError(errorMessage(failure))),
-    [caseData.id, showLoaded],
-  )
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const { load, changed } = useFreshLoad(caseData.id, () => api.listPayments(caseData.id), showLoaded, (failure) => setError(errorMessage(failure)))
 
   const today = todayInTaipei()
   const milestones = payments?.milestones ?? []
@@ -184,6 +174,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     setSavingOutlook(true)
     try {
       setPayments(await api.setPaymentOutlook(caseData.id, !shown))
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -211,6 +202,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       const result = await api.replacePayments(caseData.id, inputs)
       setPayments(result)
       setDrafts(toDrafts(result.milestones))
+      changed()
       setError('')
       onChanged()
       return true

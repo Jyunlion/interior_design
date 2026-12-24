@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewClaim } from '../../api/types.ts'
 import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
@@ -24,6 +24,7 @@ import PaidOnField from '../PaidOnField.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 
 const maxReason = 200
@@ -274,17 +275,17 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim>>(new Map())
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listCrewClaims(caseId)
-      .then((loaded) => {
-        setClaims(loaded)
-        setResolved(new Map())
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+  const { load } = useFreshLoad(
+    `${caseId}:${open}`,
+    () => api.listCrewClaims(caseId),
+    (loaded) => {
+      const stillPending = new Set(loaded.filter((claim) => claim.status === 'pending').map((claim) => claim.id))
+      setClaims(loaded)
+      setResolved((current) => new Map([...current].filter(([id]) => stillPending.has(id))))
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
-  useEffect(load, [load, open])
   useEffect(
     () => onAlerts?.(crewClaimsAnchor, crewClaimAlerts(claims.filter((claim) => claim.status === 'pending' && !resolved.has(claim.id)))),
     [claims, resolved, onAlerts],
@@ -303,7 +304,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
     onChanged?.()
   }
   const changed = () => {
-    load()
+    void load()
     onChanged?.()
   }
   const conflicted = (message: string) => {

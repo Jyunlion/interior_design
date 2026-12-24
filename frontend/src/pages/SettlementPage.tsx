@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import type { Case, SettlementOverview } from '../api/types.ts'
@@ -15,6 +15,7 @@ import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
 import { shareUrl } from '../lib/share.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 function SettlementStatus({ caseId, overview }: { caseId: number; overview: SettlementOverview }) {
   const latest = overview.latest
@@ -60,31 +61,16 @@ function SettlementPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(() => {
-    Promise.all([api.getCase(caseId), api.getSettlement(caseId)])
-      .then(([loadedCase, loaded]) => {
-        setCaseData(loadedCase)
-        setOverview(loaded)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load])
-
-  const reloadSettlement = useCallback(
-    () =>
-      api
-        .getSettlement(caseId)
-        .then(setOverview)
-        .catch((failure) => setError(errorMessage(failure))),
-    [caseId],
-  )
+  const showFailure = (failure: unknown) => setError(errorMessage(failure))
+  useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, showFailure)
+  const { load: reloadSettlement, changed } = useFreshLoad(caseId, () => api.getSettlement(caseId), setOverview, showFailure)
 
   async function issue() {
     setBusy(true)
     try {
       const record = await api.issueSettlement(caseId)
       setOverview((current) => current && { ...current, latest: record })
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -97,6 +83,7 @@ function SettlementPage() {
     try {
       const record = await api.recordSettlementReminder(id)
       setOverview((current) => current && { ...current, latest: record })
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
