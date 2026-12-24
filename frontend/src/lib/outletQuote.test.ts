@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
 import { draftAmount, duplicateItem, toDraftItems, toLineItems, type DraftItem } from './items.ts'
 import { applyChanges, applyPlans, changeOrderFor, changesSince, keepQuoted, missingFrom, planFor, planProblem, planSummary, withoutCatalog, type ListCount, type QuoteChange, type QuotePlan, type QuoteSetting } from './listQuote.ts'
-import { catalogOptions, changeText, countOutlets, countText, outletQuote, spacesText } from './outletQuote.ts'
+import { catalogOptions, changeText, countText, outletQuote, spacesText } from './outletQuote.ts'
+import { countOutlets } from './outlets.ts'
 
 const outletChanges = (items: DraftItem[], listed: ListCount[]) => changesSince(outletQuote, items, listed)
 const applyOutletChanges = (items: DraftItem[], changes: QuoteChange[]) => applyChanges(outletQuote, items, changes)

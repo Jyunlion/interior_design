@@ -3507,6 +3507,7 @@ export type DesignSchedule = {
   signed: boolean
   progressToken: string
   agreedEnd?: AgreedDesignEnd
+  promisedDays?: number
 }
 
 export type AgreedDesignEnd = {

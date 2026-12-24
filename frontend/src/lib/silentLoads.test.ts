@@ -18,6 +18,7 @@ const nothingDependsOnThese: readonly string[] = [
   'components/case/CaseFinishChanges.tsx: listFinishChanges',
   'components/case/CaseStopDays.tsx: listCaseSchedule',
   'components/case/DocumentsTab.tsx: listCaseSchedule',
+  'components/case/MeasuredSpacePicks.tsx: listMeasurements',
   'components/case/PunchTab.tsx: clientTodos',
   'components/case/QuotesTab.tsx: list',
   'components/case/QuotesTab.tsx: listMeasurements',

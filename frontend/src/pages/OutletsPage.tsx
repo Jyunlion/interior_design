@@ -14,8 +14,8 @@ import OutletVersion from '../components/OutletVersion.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { spaceChoices, waitsForChange } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
-import { countOutlets, outletQuote } from '../lib/outletQuote.ts'
-import { notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
+import { outletQuote } from '../lib/outletQuote.ts'
+import { countOutlets, notListed, outletChanges, outletsMessage, outletSpecText, outletsReminderMessage, outletsSummary, outletTitle, requestedKind } from '../lib/outlets.ts'
 import '../styles/outlets.css'
 
 async function outletsOf(caseId: number): Promise<OutletInput[]> {
