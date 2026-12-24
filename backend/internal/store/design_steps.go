@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -101,7 +100,8 @@ type DesignSchedule struct {
 	Signed        bool         `json:"signed"`
 	ProgressToken string       `json:"progressToken"`
 
-	AgreedEnd *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
+	AgreedEnd    *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
+	PromisedDays int                     `json:"promisedDays,omitempty"`
 }
 
 type DatedDesignStep struct {
@@ -312,27 +312,40 @@ func (facts designFacts) withProgress(step DesignStep) DesignStep {
 	return step
 }
 
-func (s *Store) agreedDesignEnd(ctx context.Context, caseID int64) (*domain.AgreedDesignEnd, error) {
-	var agreed domain.DesignDaysTerms
+type designPromise struct {
+	agreed *domain.AgreedDesignEnd
+	days   int
+}
+
+func (promise designPromise) endFrom(startOn string) string {
+	if promise.agreed != nil && promise.agreed.EndOn > startOn {
+		return promise.agreed.EndOn
+	}
+	return domain.DesignEndAfter(startOn, promise.days)
+}
+
+func designPromiseOf(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, caseID int64) (designPromise, error) {
+	var signed domain.DesignDaysTerms
+	var promise designPromise
 	var signedAt, firstSignedAt, firstFeeAt sql.NullString
-	err := s.db.QueryRowContext(ctx,
-		`SELECT da.expected_days, da.terms, da.confirmed_at,
-		   (SELECT MIN(f.confirmed_at) FROM design_agreements f WHERE f.case_id = da.case_id AND f.status = da.status),
-		   (SELECT MIN(m.paid_at) FROM payment_milestones m WHERE m.case_id = da.case_id AND m.design_agreement_id IS NOT NULL)
-		 FROM design_agreements da WHERE da.case_id = ? AND da.status = ? ORDER BY da.version DESC LIMIT 1`, caseID, DesignAgreementConfirmed).
-		Scan(&agreed.Days, &agreed.Terms, &signedAt, &firstSignedAt, &firstFeeAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+	err := q.QueryRowContext(ctx,
+		`SELECT COALESCE(da.expected_days, 0), COALESCE(da.terms, ''), da.confirmed_at,
+		   (SELECT MIN(f.confirmed_at) FROM design_agreements f WHERE f.case_id = c.id AND f.status = da.status),
+		   (SELECT MIN(m.paid_at) FROM payment_milestones m WHERE m.case_id = c.id AND m.design_agreement_id IS NOT NULL),
+		   COALESCE((SELECT open.expected_days FROM design_agreements open WHERE open.case_id = c.id AND open.status = ? ORDER BY open.version DESC LIMIT 1), 0)
+		 FROM cases c LEFT JOIN LATERAL (SELECT * FROM design_agreements a WHERE a.case_id = c.id AND a.status = ? ORDER BY a.version DESC LIMIT 1) da ON true
+		 WHERE c.id = ?`, DesignAgreementSent, DesignAgreementConfirmed, caseID).
+		Scan(&signed.Days, &signed.Terms, &signedAt, &firstSignedAt, &firstFeeAt, &promise.days)
 	if err != nil {
-		return nil, fmt.Errorf("read agreed design days: %w", err)
+		return promise, notFoundIfNoRows(err)
 	}
-	agreed.SignedOn, agreed.FirstSignedOn, agreed.FirstFeeOn = taipeiDate(parseTime(signedAt)), taipeiDate(parseTime(firstSignedAt)), taipeiDate(parseTime(firstFeeAt))
-	end, ok := domain.AgreedDesignEndOf(agreed)
-	if !ok {
-		return nil, nil
+	signed.SignedOn, signed.FirstSignedOn, signed.FirstFeeOn = taipeiDate(parseTime(signedAt)), taipeiDate(parseTime(firstSignedAt)), taipeiDate(parseTime(firstFeeAt))
+	if end, ok := domain.AgreedDesignEndOf(signed); ok {
+		promise.agreed, promise.days = &end, end.Days
 	}
-	return &end, nil
+	return promise, nil
 }
 
 func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedule, error) {
@@ -348,8 +361,9 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 			schedule.Steps = steps.of(caseID)
 			return err
 		},
-		func(ctx context.Context) (err error) {
-			schedule.AgreedEnd, err = s.agreedDesignEnd(ctx, caseID)
+		func(ctx context.Context) error {
+			promise, err := designPromiseOf(ctx, s.db, caseID)
+			schedule.AgreedEnd, schedule.PromisedDays = promise.agreed, promise.days
 			return err
 		},
 		func(ctx context.Context) error {
@@ -431,7 +445,11 @@ func (s *Store) StartDesignSteps(ctx context.Context, caseID int64, input Design
 		if err != nil {
 			return err
 		}
-		planned, err := domain.DefaultDesignSteps(calendar, input.StartOn)
+		promise, err := designPromiseOf(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		planned, err := domain.DefaultDesignSteps(calendar, input.StartOn, promise.endFrom(input.StartOn))
 		if err != nil {
 			return fmt.Errorf("plan design steps: %w", err)
 		}

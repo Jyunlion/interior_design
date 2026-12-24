@@ -30,7 +30,7 @@ type Props = { caseData: Case; onChanged?: () => void }
 
 type RunSteps = (action: () => Promise<DesignSchedule>, row?: RowKey) => Promise<boolean>
 
-function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; busy: boolean; onStart: (startOn: string) => void }) {
+function StartForm({ startOn: suggested, promisedDays, busy, onStart }: { startOn: string; promisedDays?: number; busy: boolean; onStart: (startOn: string) => void }) {
   const [startOn, setStartOn] = useState(suggested)
   const { form } = useKeepTyping({ value: startOn, what: '設計時程的開始日期' })
 
@@ -41,7 +41,7 @@ function StartForm({ startOn: suggested, busy, onStart }: { startOn: string; bus
 
   return (
     <form ref={form} className="card design-start" onSubmit={submit}>
-      <p>從丈量到簽約共 6 步，日期照這個案子的工作日往後排，排好再逐步微調。業主在進度連結看得到，就不用一直問「圖什麼時候好」。</p>
+      <p>從丈量到簽約共 6 步，{promisedDays ? `設計照委託單寫的 ${promisedDays} 天排` : '日期照這個案子的工作日往後排'}，排好再逐步微調。業主在進度連結看得到，就不用一直問「圖什麼時候好」。</p>
       <label className="field">
         開始日期（丈量日）
         <input className="input" type="date" value={startOn} required onChange={(e) => setStartOn(e.target.value)} />
@@ -271,7 +271,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
           </button>
         </div>
       )}
-      {steps.length === 0 && <StartForm startOn={schedule.startOn} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
+      {steps.length === 0 && <StartForm startOn={schedule.startOn} promisedDays={schedule.promisedDays} busy={busy} onStart={(startOn) => void run(() => designStepsApi.start(caseId, startOn))} />}
       {steps.length > 0 && (schedule.started || schedule.signed) && <p className="notice">{startedText(accepted, schedule.started, openCount)}</p>}
       {!accepted && <AgreedEndNote schedule={schedule} />}
       {suggested.length > 0 && <SuggestedDone steps={suggested} busy={busy} onConfirm={() => void run(() => designStepsApi.setDone(caseId, suggested.map((step) => step.id), true))} />}

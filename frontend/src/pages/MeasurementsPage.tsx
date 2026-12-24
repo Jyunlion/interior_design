@@ -14,7 +14,6 @@ import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
 import {
-  blankMeasurement,
   draftMeasurement,
   formatTenths,
   matchesSaved,
@@ -23,11 +22,13 @@ import {
   measurementsBasis,
   metricsText,
   newOpening,
+  nextMeasurement,
   nextSpaceName,
   openingsProblem,
   parseMeasurements,
   spaceNames,
   totalPingTenths,
+  typedHeight,
   type MeasurementDraft,
   type MeasurementField,
   type OpeningDraft,
@@ -161,7 +162,7 @@ function MeasurementsPage() {
     if (!drafts) {
       return
     }
-    const draft = blankMeasurement(base ? nextSpaceName(drafts, base) : '')
+    const draft = nextMeasurement(drafts, base ? nextSpaceName(drafts, base) : '')
     focusNext.current = `${draft.key}-${base ? 'length' : 'name'}`
     change([...drafts, draft])
   }
@@ -235,7 +236,7 @@ function MeasurementsPage() {
                     type="button"
                     className="button button--danger-text button--small"
                     aria-label={`刪除${draft.name || '這個空間'}`}
-                    onClick={() => removal.remove(draft, draft.name.trim() || (draft.length || draft.width || draft.height ? '沒有名稱的空間' : ''))}
+                    onClick={() => removal.remove(draft, draft.name.trim() || (draft.length || draft.width || typedHeight(draft) ? '沒有名稱的空間' : ''))}
                   >
                     刪除
                   </button>
@@ -251,9 +252,10 @@ function MeasurementsPage() {
                   </label>
                   <label className="field">
                     <span>天花高 cm</span>
-                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.height} placeholder="選填" {...bind(draft.key, 'height')} onChange={(e) => update(draft.key, { height: e.target.value })} />
+                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.height} placeholder="選填" {...bind(draft.key, 'height')} onChange={(e) => update(draft.key, { height: e.target.value, heightFrom: undefined })} />
                   </label>
                 </div>
+                {draft.heightFrom && <p className="hint">天花高沿用{draft.heightFrom}</p>}
                 <MeasurementOpenings
                   spaceName={draft.name || '這個空間'}
                   openings={draft.openings}

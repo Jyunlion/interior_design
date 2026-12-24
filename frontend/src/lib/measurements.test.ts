@@ -5,6 +5,7 @@ import {
   measurementMetrics,
   metricsText,
   newOpening,
+  nextMeasurement,
   nextSpaceName,
   openingsProblem,
   parseMeasurements,
@@ -139,5 +140,20 @@ describe('sumMeasurements', () => {
     const sum = sumMeasurements([living, small], 'wall')
     expect(sum).toEqual({ tenths: 521, parts: [{ name: '客廳', tenths: 521 }], withoutHeight: ['儲藏室'] })
     expect(withoutHeightText(sum)).toBe('儲藏室沒填天花高，沒算進去')
+  })
+})
+
+describe('nextMeasurement', () => {
+  const typed = (name: string, height: string) => ({ ...blankMeasurement(name), height })
+
+  it('takes the nearest height that was filled in and names where it came from', () => {
+    expect(nextMeasurement([typed('客廳', '285'), typed('陽台', '')], '主臥')).toMatchObject({ height: '285', heightFrom: '客廳' })
+    expect(nextMeasurement([typed('', '260')], '主臥')).toMatchObject({ height: '260', heightFrom: '上一個空間' })
+    expect(nextMeasurement([typed('客廳', '約 285')], '主臥').height).toBe('')
+  })
+
+  it('does not count a carried height as something the designer filled in', () => {
+    const living = { ...blankMeasurement('客廳'), length: '500', width: '400', height: '285' }
+    expect(parseMeasurements([living, nextMeasurement([living], '')])).toMatchObject({ items: [{ name: '客廳' }] })
   })
 })

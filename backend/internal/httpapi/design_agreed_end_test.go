@@ -85,3 +85,55 @@ func TestAgreedDesignEndFollowsTheTermsOnceTheFirstFeeIsPaid(t *testing.T) {
 		t.Fatalf("client progress view: %s", raw)
 	}
 }
+
+func (tc *testClient) startedDesignDates(caseID int64, startOn string) []string {
+	tc.t.Helper()
+	var schedule store.DesignSchedule
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps/defaults", caseID), store.DesignStepsStartInput{StartOn: startOn}, http.StatusCreated, &schedule)
+	dates := []string{}
+	for _, step := range schedule.Steps {
+		dates = append(dates, step.DueOn)
+	}
+	return dates
+}
+
+func TestDefaultDesignStepsTakeTheDaysOfTheAgreement(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	drawingsOn := func(name, startOn string, prepare func(caseID int64)) (string, int) {
+		t.Helper()
+		var c store.Case
+		tc.do(http.MethodPost, "/api/cases", map[string]any{"name": name, "offWeekdays": []int{}, "workOnHolidays": true}, http.StatusCreated, &c)
+		caseID := c.ID
+		prepare(caseID)
+		promised := tc.designSchedule(caseID).PromisedDays
+		return tc.startedDesignDates(caseID, startOn)[4], promised
+	}
+	send := func(days int64) func(int64) {
+		return func(caseID int64) { tc.sentAgreement(caseID, agreementInput(expectedDays(days))) }
+	}
+	sign := func(days int64) func(int64) {
+		return func(caseID int64) {
+			tc.signAgreement(tc.sentAgreement(caseID, agreementInput(expectedDays(days))).ShareToken, http.StatusOK)
+		}
+	}
+	cases := []struct {
+		name, startOn string
+		prepare       func(int64)
+		drawings      string
+		promised      int
+	}{
+		{"沒有委託單", "2026-12-05", func(int64) {}, "2026-12-27", 0},
+		{"委託單草稿", "2026-12-05", func(caseID int64) { tc.startAgreement(caseID) }, "2026-12-27", 0},
+		{"等業主簽", "2026-12-05", send(45), "2027-01-19", 45},
+		{"已簽", "2026-12-05", sign(45), "2027-01-15", 45},
+		{"沒寫天數", "2026-12-05", sign(0), "2026-12-27", 0},
+		{"預計完成日過了", "2027-02-01", sign(45), "2027-03-18", 45},
+	}
+	for _, tt := range cases {
+		if drawings, promised := drawingsOn(tt.name, tt.startOn, tt.prepare); drawings != tt.drawings || promised != tt.promised {
+			t.Errorf("%s: drawings on %s with %d days, want %s with %d", tt.name, drawings, promised, tt.drawings, tt.promised)
+		}
+	}
+}

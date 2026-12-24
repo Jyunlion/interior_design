@@ -119,6 +119,21 @@ describe('MeasurementsPage', () => {
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ items: [{ ...room, openings }] })
   })
 
+  it('carries the ceiling height over from the last room and says where it came from', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? [{ id: 1, name: '客廳', lengthCm: 500, widthCm: 400, heightCm: 285, note: '' }] : { id: 7, name: '王宅', areaPing: 30 }))))
+    renderPage()
+    const add = within(await screen.findByRole('group', { name: '新增空間' }))
+    fireEvent.click(add.getByRole('button', { name: '主臥' }))
+    const heights = () => screen.getAllByLabelText('天花高 cm')
+    expect(heights()[1]).toHaveValue('285')
+    expect(screen.getByText('天花高沿用客廳')).toBeInTheDocument()
+    fireEvent.change(heights()[1], { target: { value: '240' } })
+    expect(screen.queryByText('天花高沿用客廳')).toBeNull()
+    fireEvent.click(add.getByRole('button', { name: '浴室' }))
+    expect(heights()[2]).toHaveValue('240')
+    expect(screen.getByText('天花高沿用主臥')).toBeInTheDocument()
+  })
+
   it('stops on a missing width and marks the field', async () => {
     vi.stubGlobal(
       'fetch',

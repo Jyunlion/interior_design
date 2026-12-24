@@ -1,6 +1,7 @@
 import type { OutletAdditionInput, OutletInput } from '../api/types.ts'
 import { foldText, listChanges, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
+import type { ListCount } from './listQuote.ts'
 import type { SizeRule } from './sizeCheck.ts'
 
 export const maxOutletKind = 20
@@ -78,21 +79,41 @@ export function outletPending({ kind, checking }: { kind: string; checking?: boo
   return Boolean(checking) || kind === requestedKind
 }
 
-function outletTotals(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
-  const totals = new Map<string, number>()
-  for (const { kind, quantity } of lines.filter((line) => line.kind !== requestedKind)) {
-    totals.set(kind, (totals.get(kind) ?? 0) + quantity)
+type CountedOutlet = Pick<OutletInput, 'space' | 'kind' | 'quantity'>
+
+export function outletUnit(kind: string): string {
+  return kind.includes('迴路') ? '迴' : '處'
+}
+
+function kindOrder(kind: string): number {
+  const index = outletKinds.findIndex((known) => foldText(known.kind) === foldText(kind))
+  return index < 0 ? outletKinds.length : index
+}
+
+export function countOutlets(outlets: CountedOutlet[]): ListCount[] {
+  const counts = new Map<string, ListCount>()
+  for (const { space, kind, quantity } of outlets) {
+    if (kind === requestedKind) {
+      continue
+    }
+    const counted = counts.get(foldText(kind)) ?? { kind, unit: outletUnit(kind), count: 0, spaces: [] }
+    const known = counted.spaces.find((entry) => entry.space === space)
+    const spaces = known ? counted.spaces.map((entry) => (entry === known ? { space, count: entry.count + quantity } : entry)) : [...counted.spaces, { space, count: quantity }]
+    counts.set(foldText(kind), { ...counted, count: counted.count + quantity, spaces })
   }
-  return [...totals].map(([kind, quantity]) => `${kind} ${quantity}`).join('、')
+  return [...counts.values()].sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind))
 }
 
-export function outletsTotalText(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
-  const listed = lines.filter(({ kind }) => kind !== requestedKind)
-  const count = listed.reduce((sum, { quantity }) => sum + quantity, 0)
-  return count > 0 ? `共 ${count} 個：${outletTotals(listed)}` : ''
+export function outletCount(lines: CountedOutlet[]): number {
+  return countOutlets(lines).reduce((sum, { count }) => sum + count, 0)
 }
 
-export function outletsSummary(lines: Pick<OutletInput, 'kind' | 'quantity'>[]): string {
+export function outletsTotalText(lines: CountedOutlet[]): string {
+  const total = outletCount(lines)
+  return total > 0 ? `共 ${total} 個：${countOutlets(lines).map(({ kind, count }) => `${kind} ${count}`).join('、')}` : ''
+}
+
+export function outletsSummary(lines: CountedOutlet[]): string {
   const total = outletsTotalText(lines)
   const requested = lines.filter(({ kind }) => kind === requestedKind).length
   return [total, requested > 0 && `${total && '另有 '}${requested} 項業主想加的還沒填規格`].filter(Boolean).join('，')
