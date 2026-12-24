@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, openInstallment } from './designer.ts'
 import { apiCall, designAgreementInput, drawnSignature, expectNoSidewaysScroll, failedApiCalls, openInLine, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number }[] }
@@ -66,6 +66,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
 
       await expectOnlySend(page, feeSend)
       await expectStoppedAt(page, '設計費（簽約）')
+      await openInstallment(page, '工程款（木作完工）')
       await expect(page.getByRole('link', { name: '再傳一次：工程款（木作完工） NT$ 475,833' })).toHaveClass(/button--secondary/)
 
       await page.reload()

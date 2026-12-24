@@ -15,6 +15,7 @@ import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
+import '../../styles/case-money.css'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -56,24 +57,16 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
-      {loaded && deposits.length === 0 && <p className="hint">裝修保證金、房東押金等完工後要拿回來的錢，不算支出、不影響毛利。</p>}
       {deposits.length > 0 && (
-        <dl className="figure-list" aria-label="押金">
-          <div>
-            <dt>押金待退</dt>
-            <dd>
-              <Money amount={totals.outstanding} />
-            </dd>
-          </div>
+        <p className="payment-story deposit-total" role="group" aria-label="押金">
+          <span>{totals.outstandingCount > 0 ? '還沒拿回' : '都拿回了'}</span>
+          <Money className="payment-story__received" amount={totals.outstanding} />
           {totals.withheld > 0 && (
-            <div>
-              <dt>退還時被扣</dt>
-              <dd>
-                <Money amount={totals.withheld} />
-              </dd>
-            </div>
+            <span className="muted">
+              退還時被扣 <Money amount={totals.withheld} />
+            </span>
           )}
-        </dl>
+        </p>
       )}
       {caseData.acceptedAt && totals.missingRefundDateCount > 0 && (
         <p className="notice notice--warning">已驗收，{totals.missingRefundDateCount} 筆押金還沒填預計退還日，補上才會提醒你去要。</p>
@@ -92,10 +85,10 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           />
         </OpenedForm>
       )}
-      {loaded && deposits.length === 0 && !adding && <p className="empty">還沒有押金。付了管委會裝修保證金時記一筆，填預計退還日，到期沒退會在首頁提醒你。</p>}
+      {loaded && deposits.length === 0 && !adding && <p className="empty">還沒有押金。裝修保證金記在這裡，到期沒退會提醒你。</p>}
       {deposits.length > 0 && (
         <ul className="group">
-          {deposits.map((deposit) => (
+          {[...deposits].sort((a, b) => Number(Boolean(a.refundedOn)) - Number(Boolean(b.refundedOn))).map((deposit) => (
             <DepositRow key={deposit.id} anchor={savedRow.anchorOf(deposit.id)} savedText={savedRow.textOf(deposit.id)} caseId={caseData.id} deposit={deposit} run={run} />
           ))}
         </ul>
@@ -127,7 +120,7 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
   const hasFoot = !refunding && !expensing && (!deposit.refundedOn || (canExpense && !showOffer))
   const { menu, confirm } = useRowMenu({
     subject: `${deposit.payee} ${formatMoney(deposit.amount)}`,
-    bare: !hasFoot,
+    bare: true,
     actions: [
       ...(deposit.refundedOn ? [{ label: '取消已退', onSelect: () => void run(() => api.undoDepositRefund(deposit.id)) }] : []),
       { label: '編輯', onSelect: () => setEditing(true) },
@@ -164,48 +157,40 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
   }
 
   return (
-    <li id={anchor} className="group__item saved-row">
+    <li id={anchor} className="group__item saved-row expense-row">
       <SavedLine text={savedText} />
-      <div className="card-head">
-        <span className="group__title">
-          {deposit.payee}
-          {deposit.overdue && (
-            <>
-              {' '}
-              <span className="badge badge--overdue">到期未退</span>
-            </>
-          )}
+      <div className="expense-row__line">
+        <span className="expense-row__main">
+          <span className="group__title">{deposit.payee}</span>
+          {deposit.note && <span className="expense-row__note">{deposit.note}</span>}
+          <span className="muted">
+            {formatNearDate(deposit.paidOn)} 付
+            {deposit.expectedRefundOn && !deposit.refundedOn && `，預計 ${formatNearDate(deposit.expectedRefundOn)} 退`}
+          </span>
+          {deposit.overdue && <strong className="text-danger">到期未退</strong>}
           {deposit.refundedOn && (
-            <>
-              {' '}
-              <span className="badge badge--paid">已退</span>
-            </>
+            <span>
+              {formatNearDate(deposit.refundedOn)} 退回 <Money amount={deposit.refundedAmount} />
+              {withheld > 0 && (
+                <>
+                  ，被扣 <Money amount={withheld} />
+                </>
+              )}
+            </span>
+          )}
+          {deposit.expenseId !== null && <span className="muted">已記成支出</span>}
+        </span>
+        <span className="expense-row__aside">
+          <Money amount={deposit.amount} />
+          {deposit.refundedOn && <span className="badge badge--paid">已退</span>}
+          {hasFoot && (
+            <button type="button" className="button button--secondary button--small" onClick={canExpense ? startExpense : () => setRefunding(true)}>
+              {canExpense ? '記成支出' : '標記已退'}
+            </button>
           )}
         </span>
-        <Money amount={deposit.amount} />
-        {!hasFoot && !refunding && !expensing && menu}
+        {!refunding && !expensing && menu}
       </div>
-      <span className="muted">
-        {formatNearDate(deposit.paidOn)} 付
-        {deposit.expectedRefundOn && !deposit.refundedOn && `，預計 ${formatNearDate(deposit.expectedRefundOn)} 退`}
-        {deposit.note && `，${deposit.note}`}
-      </span>
-      {deposit.refundedOn && (
-        <p>
-          {formatNearDate(deposit.refundedOn)} 退回 <Money amount={deposit.refundedAmount} />
-          {withheld > 0 && (
-            <>
-              ，被扣 <Money amount={withheld} />
-            </>
-          )}
-          {deposit.expenseId !== null && (
-            <>
-              {' '}
-              <span className="badge">已記成支出</span>
-            </>
-          )}
-        </p>
-      )}
       {expensing && (
         <>
           <p className="hint">會算進這案的成本與毛利。</p>
@@ -250,20 +235,6 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
               不用
             </button>
           </div>
-        </div>
-      )}
-      {hasFoot && (
-        <div className="card-foot">
-          {canExpense ? (
-            <button type="button" className="button button--secondary button--small" onClick={startExpense}>
-              記成支出
-            </button>
-          ) : (
-            <button type="button" className="button button--secondary button--small" onClick={() => setRefunding(true)}>
-              標記已退
-            </button>
-          )}
-          {menu}
         </div>
       )}
       {confirm}

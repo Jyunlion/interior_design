@@ -11,7 +11,7 @@ const onSeen = vi.fn()
 function show(profit: Profit, path = '/cases/7?tab=expenses') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <CaseProfit caseId={7} profit={profit} onSeen={onSeen} />
+      <CaseProfit caseId={7} profit={profit} spending={{ spent: 60000, unpaidCost: 0, unpaid: 0 }} onSeen={onSeen} />
     </MemoryRouter>,
   )
 }

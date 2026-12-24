@@ -3,13 +3,13 @@ import UndoNotice from '../UndoNotice.tsx'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingDueAnchor, milestoneSplitAnchor, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, installmentAnchor, metConditionText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
-import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -32,7 +32,6 @@ import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
-import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
 import { useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -44,14 +43,13 @@ import { useSingleRun } from '../../lib/useSingleRun.ts'
 import { useStudioGate } from '../../lib/useStudioGate.ts'
 import { useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
-import StatusBadge from '../StatusBadge.tsx'
-import TapeMeasure from '../TapeMeasure.tsx'
-import { netReceived, refundedNote } from '../../lib/settlement.ts'
+import { stageToOpen } from '../../lib/paymentStory.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import PaymentDueEditor from '../PaymentDueEditor.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
+import PaymentStory from './PaymentStory.tsx'
 import InstallmentFoldHead from './InstallmentFoldHead.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
 import TransferBatches from './TransferBatches.tsx'
@@ -182,13 +180,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingReady = [...billingReadyMilestones(payments?.designFees ?? []), ...(beforeConfirm ? [] : billingReadyMilestones(milestones))]
   const confirmingEarly = allPayments.find((m) => m.id === confirmingEarlyId && m.status === 'pending')
   const firstDueId = billingReady[0]?.id ?? 0
-  const nextId = beforeConfirm ? undefined : nextInstallment(allPayments, billingReady)?.id
+  const next = beforeConfirm ? undefined : nextInstallment(allPayments, billingReady)
   const outlook = payments?.outlook
   const hasOutlook = outlook !== undefined && (outlook.hidden || Object.keys(outlook.estimates).length > 0)
   const hasDue = billingReady.length > 0
   const inBarId = combinedOpen || confirmingEarly ? undefined : justBilled?.id
   const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || findOpen('payment', id) !== undefined, today)
   const awaitingPayment = unpaidRequested(milestones)
+  const openId = stageToOpen({ justRequested, ready: billingReady, unsentId, next, stages: [...milestones, ...(payments?.designFees ?? []), ...(payments?.advances ?? [])] })?.id
+  const owedInBar = owed !== undefined && owed.id !== passedOwedId
+  const actingInBar = combinedOpen || confirmingEarly || justBilled ? undefined : owedInBar ? owed.id : billingReady.length === 1 ? billingReady[0].id : undefined
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
   const baseLabel = beforeConfirm ? '報價' : '合約'
@@ -348,6 +349,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       request: inBarId === id ? 'elsewhere' : active === id ? 'primary' : 'secondary',
       reply: activeSend?.kind === 'reply' && activeSend.id === id ? 'primary' : 'secondary',
       justRequested: justRequested?.id === id,
+      opens: openId === id,
+      actsInBar: actingInBar === id,
       onReply: () => setActiveSend({ kind: 'reply', id }),
       onSent: () => markSent(id),
     }
@@ -488,7 +491,6 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       onRequest={requestOrAsk}
       sendingOf={sendingOf}
       due={billingReady}
-      nextId={nextId}
       onChanged={refresh}
       onError={setError}
     />
@@ -511,25 +513,57 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           />
         </div>
       )}
-      {!feesLast && designFees}
-      {payments && (
-        <div ref={plannedDues} className="row">
-          <h2>工程款</h2>
-          {caseData.summary.confirmedQuoteTotal > 0 && (
-            <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/settlement`}>
-              結算單
-            </Link>
-          )}
-        </div>
-      )}
+      {payments && <PaymentStory caseData={caseData} payments={payments} confirmed={!beforeConfirm} ready={billingReady} next={next ?? [...(beforeConfirm ? [] : milestones), ...payments.designFees].find(({ status }) => status === 'pending')} today={today} />}
       {allPayments.some(({ paidAmount }) => paidAmount > 0) && <LookupNote need={invoices} failed="工作室設定沒載入，看不到「複製開發票資料」。" />}
       {awaitingPayment.length >= 2 && (
         <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} onRecorded={refresh} onOpenChange={(open) => setActiveSend(open ? { kind: 'reminder' } : null)} lineTone={toneOf('reminder')} />
       )}
-      {milestones.length > 0 && !beforeConfirm && (
-        <TapeMeasure total={caseData.summary.contractTotal} filled={netReceived(caseData.summary)} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
+      {payments && (
+        <div ref={plannedDues} className="group stages">
+          {!feesLast && designFees}
+          {(milestones.length > 0 || caseData.summary.confirmedQuoteTotal > 0) && (
+            <section className="stages__part" aria-label="工程款">
+              <div className="stages__head">
+                <h2>工程款</h2>
+                {caseData.summary.confirmedQuoteTotal > 0 && (
+                  <Link className="button button--quiet button--small" to={`/cases/${caseData.id}/settlement`}>
+                    結算單
+                  </Link>
+                )}
+              </div>
+              {milestones.length > 0 && (
+              <ol ref={timeline} className="timeline">
+                  {milestones.map((milestone, index) => (
+                    <MilestoneRow
+                      key={milestone.id}
+                      caseData={caseData}
+                      milestone={milestone}
+                      share={shares[index]}
+                      estimatedOn={outlook?.estimates[milestone.id]}
+                      opened={findOpen('payment', milestone.id)}
+                      onChanged={refresh}
+                      onError={setError}
+                      onRetention={(months) => api.setRetention(milestone.id, months)}
+                      onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
+                      triggerTrades={payments?.triggerTrades ?? []}
+                      requesting={locked}
+                      sending={sendingOf(milestone)}
+                      onRequest={beforeConfirm ? undefined : () => requestOrAsk(milestone)}
+                      due={billingReady.includes(milestone)}
+                      unpaidBefore={billingReady.includes(milestone) ? earlierUnpaidText(milestones, milestone.id) : ''}
+                      plannedDue={billingReady.includes(milestone) || milestone.id === confirmingEarlyId ? planDue(milestone.id) : undefined}
+                      rowRef={milestone.id === owed?.id ? owedRow : undefined}
+                      owedBefore={owedIndex >= 0 && owedIndex < index ? owed : undefined}
+                      offsetHint={overpaymentOffsetHint(milestone, milestones.slice(index + 1))}
+                    />
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+          {feesLast && designFees}
+        </div>
       )}
-      {milestones.length > 0 && !beforeConfirm && (caseData.summary.refundedTotal ?? 0) > 0 && <p className="muted">{refundedNote(caseData.summary.refundedTotal ?? 0)}</p>}
       {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
@@ -660,45 +694,6 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           )}
         </details>
       )}
-      {milestones.length > 0 && (
-        <ol ref={timeline} className="group timeline">
-          {milestones.map((milestone, index) => (
-            <MilestoneRow
-              key={milestone.id}
-              caseData={caseData}
-              milestone={milestone}
-              share={shares[index]}
-              estimatedOn={outlook?.estimates[milestone.id]}
-              opened={findOpen('payment', milestone.id)}
-              onChanged={refresh}
-              onError={setError}
-              onRetention={(months) => api.setRetention(milestone.id, months)}
-              onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
-              triggerTrades={payments?.triggerTrades ?? []}
-              requesting={locked}
-              sending={sendingOf(milestone)}
-              onRequest={beforeConfirm ? undefined : () => requestOrAsk(milestone)}
-              due={billingReady.includes(milestone)}
-              next={milestone.id === nextId}
-              unpaidBefore={billingReady.includes(milestone) ? earlierUnpaidText(milestones, milestone.id) : ''}
-              plannedDue={billingReady.includes(milestone) || milestone.id === confirmingEarlyId ? planDue(milestone.id) : undefined}
-              rowRef={milestone.id === owed?.id ? owedRow : undefined}
-              owedBefore={owedIndex >= 0 && owedIndex < index ? owed : undefined}
-              offsetHint={overpaymentOffsetHint(milestone, milestones.slice(index + 1))}
-            />
-          ))}
-        </ol>
-      )}
-      {hasOutlook && (
-        <div>
-          <label className="checkbox">
-            <input type="checkbox" checked={!outlook.hidden} disabled={savingOutlook} onChange={(e) => void showEstimates(e.target.checked)} />
-            讓業主看到「大約什麼時候請款」
-          </label>
-          <p className="hint">依排程與工期推算，業主連結只寫到上旬、中旬、下旬。</p>
-        </div>
-      )}
-      {!beforeConfirm && combinedBillingWaitText(milestones) !== '' && <p className="hint">{combinedBillingWaitText(milestones)}</p>}
       {payments && (payments.advances.length > 0 || payments.unbilledAdvances.length > 0) && (
         <Advances
           caseData={caseData}
@@ -713,12 +708,39 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           onError={setError}
         />
       )}
-      {feesLast && designFees}
-      {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期；追減從最後幾期扣除。</p>}
       {milestones.length > 0 && unbilled !== 0 && (
         <p className="notice notice--warning" role="status">
           付款節點合計 {formatMoney(milestoneTotal)}，與合約金額差 {formatMoney(unbilled)}，請與業主確認差額怎麼處理。
         </p>
+      )}
+      {payments && allPayments.length > 0 && (
+        <details className="fold-list">
+          <summary>請款說明與設定</summary>
+          <div className="payment-rules">
+            {hasOutlook && (
+              <>
+                <label className="checkbox">
+                  <input type="checkbox" checked={!outlook.hidden} disabled={savingOutlook} onChange={(e) => void showEstimates(e.target.checked)} />
+                  讓業主看到「大約什麼時候請款」
+                </label>
+                <p className="hint">依排程與工期推算，業主連結只寫到上旬、中旬、下旬。</p>
+              </>
+            )}
+            {!beforeConfirm && combinedBillingWaitText(milestones) !== '' && <p className="hint">{combinedBillingWaitText(milestones)}</p>}
+            {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期；追減從最後幾期扣除。</p>}
+            {payments.designFees.some((fee) => fee.designAgreementId && fee.status === 'pending') && (
+              <p className="hint">
+                委託單的各期不能在這裡刪除或改金額；要改請到<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>改成新版，業主簽名後，還沒請款的各期會換成新版的。
+              </p>
+            )}
+            {payments.extraRevision && (
+              <p className="hint">
+                委託單包含 {payments.extraRevision.includedRevisions} 次修改，超過的每次加收 {formatMoney(payments.extraRevision.amount)}{payments.extraRevision.tax > 0 && `（含 5% 營業稅 ${formatMoney(payments.extraRevision.tax)}）`}。
+              </p>
+            )}
+            {(payments.advances.length > 0 || payments.unbilledAdvances.length > 0) && <p className="hint">代墊的家電、自選材料不算進合約金額與毛利。</p>}
+          </div>
+        </details>
       )}
       <StudioGateNotice gate={studioGate} />
       {combinedOpen ? null : confirmingEarly ? (
@@ -746,7 +768,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             </span>
           </a>
         </ActionBar>
-      ) : owed && owed.id !== passedOwedId ? (
+      ) : owedInBar ? (
         <ActionBar status={`${installmentLabel(owed)} 尚差 ${formatMoney(paymentShortfall(owed))}`} statusTone="due">
           <NextDueButton due={billingReady} disabled={locked} onClick={moveOnToNext} />
           <button type="button" className="button button--primary" aria-label={`${owedActionLabel(owed)}：${installmentLabel(owed)}`} onClick={() => owedRow.current?.openPayment()}>
@@ -844,7 +866,6 @@ type DesignFeesProps = {
   findOpen: FindOpen
   requesting: boolean
   due: PaymentMilestone[]
-  nextId?: number
   planDue: (id: number) => PlannedDue
   onRequest: (milestone: PaymentMilestone) => void
   sendingOf: (milestone: PaymentMilestone) => RowSending
@@ -854,7 +875,7 @@ type DesignFeesProps = {
 
 const designFeeNames = ['丈量費', '設計費訂金', '設計費第二期', '設計費尾款']
 
-function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, nextId, planDue, onRequest, sendingOf, onChanged, onError }: DesignFeesProps) {
+function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, planDue, onRequest, sendingOf, onChanged, onError }: DesignFeesProps) {
   const [adding, setAdding] = useState(false)
   const [addingRevision, setAddingRevision] = useState(false)
   const [addedRevision, setAddedRevision] = useState('')
@@ -906,13 +927,13 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
   const { form, submit } = useKeepTyping({ value: adding && (amount.trim() !== '' || name !== suggestion), saved: false, what: name.trim() || '設計費', save: store })
 
   return (
-    <>
-      <div className="row">
+    <section className="stages__part" aria-label="設計費與丈量費">
+      <div className="stages__head">
         <h2>設計費與丈量費</h2>
         {!adding && (
           <button
             type="button"
-            className="button button--secondary button--small"
+            className="button button--quiet button--small"
             onClick={() => {
               setName(suggestion)
               setAdding(true)
@@ -922,9 +943,9 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
           </button>
         )}
       </div>
-      {fees.length === 0 && !adding && <p className="hint">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
+      {fees.length === 0 && !adding && <p className="hint stages__body">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
       {adding && (
-        <form ref={form} className="card stack" onSubmit={submit}>
+        <form ref={form} className="stages__body stack" onSubmit={submit}>
           <div className="grid-2">
             <label className="field">
               <span>名稱</span>
@@ -950,7 +971,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
         </form>
       )}
       {fees.length > 0 && (
-        <ol className="group timeline">
+        <ol className="timeline">
           {fees.map((fee) => (
             <MilestoneRow
               key={fee.id}
@@ -963,26 +984,17 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
               sending={sendingOf(fee)}
               onRequest={() => onRequest(fee)}
               due={due.includes(fee)}
-              next={fee.id === nextId}
               plannedDue={fee.id === nextFee?.id || due.includes(fee) ? planDue(fee.id) : undefined}
               onDelete={fee.designAgreementId ? undefined : deleteThenReload(run, () => api.deleteDesignFee(fee.id))}
             />
           ))}
         </ol>
       )}
-      {fees.some((fee) => fee.designAgreementId && fee.status === 'pending') && (
-        <p className="hint">
-          委託單的各期不能在這裡刪除或改金額；要改請到<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>改成新版，業主簽名後，還沒請款的各期會換成新版的。
-        </p>
-      )}
       {extraRevision && (
-        <div className="stack">
-          <button type="button" className="button button--secondary button--block" disabled={addingRevision} onClick={() => void addRevision(extraRevision)}>
-            加收一次修改 {formatMoney(extraRevision.amount)}
+        <div className="stages__body stack">
+          <button type="button" className="button button--quiet button--small" disabled={addingRevision} onClick={() => void addRevision(extraRevision)}>
+            ＋ 加收一次修改 {formatMoney(extraRevision.amount)}
           </button>
-          <p className="hint">
-            委託單包含 {extraRevision.includedRevisions} 次修改，超過的每次加收這個金額{extraRevision.tax > 0 && `（含 5% 營業稅 ${formatMoney(extraRevision.tax)}）`}。
-          </p>
           {addedRevision && (
             <p className="muted" role="status">
               已加「{addedRevision}」，可以請款了；加錯可以刪除。
@@ -990,7 +1002,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
           )}
         </div>
       )}
-    </>
+    </section>
   )
 }
 
@@ -1050,8 +1062,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
 
   return (
     <section className="stack" aria-label="代墊款">
-      <h2>代墊款</h2>
-      <p className="hint">代墊的家電、自選材料不算進合約金額與毛利。</p>
+      <h2 className="section-title">代墊款</h2>
       {unbilled.length > 0 && (
         <div ref={form} className="card stack">
           <strong>還沒請款的代墊（{unbilled.length} 筆）</strong>
@@ -1108,6 +1119,8 @@ type RowSending = {
   request: SendTone | 'elsewhere'
   reply: SendTone
   justRequested: boolean
+  opens: boolean
+  actsInBar: boolean
   onReply: () => void
   onSent: () => void
 }
@@ -1124,7 +1137,6 @@ type RowProps = {
   requesting?: boolean
   onRequest?: () => void
   due?: boolean
-  next?: boolean
   unpaidBefore?: string
   onDelete?: () => Promise<void>
   onRetention?: (months: number) => Promise<unknown>
@@ -1339,7 +1351,7 @@ function requestLinkTitle({ status }: PaymentMilestone, tone: RowSending['reques
   return status === 'overdue' ? '提醒付款連結' : '請款通知連結'
 }
 
-function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, requesting = false, onRequest, due = false, next = false, unpaidBefore = '', onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
+function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, requesting = false, onRequest, due = false, unpaidBefore = '', onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -1510,10 +1522,8 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   }
 
   const settled = milestone.status === 'paid'
-  const later = milestone.status === 'pending' && !due && earlyRequestText(milestone, todayInTaipei()) !== ''
-  const foldable = settled || later
   const linked = useLocation().hash === `#${installmentAnchor(milestone.id)}`
-  const opensItself = !foldable || next || linked
+  const opensItself = sending.opens || linked
   const [open, setOpen] = useState(opensItself)
   const [openedItself, setOpenedItself] = useState(opensItself)
   if (opensItself !== openedItself) {
@@ -1538,11 +1548,38 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const reports = milestone.status === 'paid' ? [] : (milestone.transferReports ?? [])
 
   const today = todayInTaipei()
+  const asked = milestone.status !== 'pending'
+  const facts = [
+    share,
+    milestone.paidAt && payments.length === 0 && `${formatNearDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`,
+    !milestone.paidAt && milestone.requestedAt && `${formatNearDate(milestone.requestedAt)} 請款`,
+    !milestone.requestedAt && milestone.withdrawnAt && `${formatNearDate(milestone.withdrawnAt)} 撤回請款`,
+    !asked && !due && estimatedOn && `${roughTime(estimatedOn, today)}請款`,
+    due && (!onTrigger || milestone.retentionDue) && metConditionText(milestone),
+    asked && milestone.trigger?.kind && `請款時機：${triggerName(milestone.trigger)}`,
+    asked && (milestone.retentionMonths ?? 0) > 0 && `保留款（驗收後 ${milestone.retentionMonths} 個月）`,
+    awaiting && openedLabel(opened),
+    awaiting && milestone.lastRemindedAt && remindedText(milestone),
+    settled && (milestone.shareToken || receiptToken) && receiptOpenedLabel(opened, milestone),
+  ].filter((fact): fact is string => Boolean(fact))
   const early = owedBefore !== undefined && milestone.status === 'pending'
+
+  const pending = milestone.status === 'pending'
+  const { menu, confirm } = useRowMenu({
+    subject: installmentLabel(milestone),
+    actions: [
+      ...(canTrigger && !milestone.trigger?.kind ? [{ label: '設定請款時機', onSelect: () => setEditingTrigger(true) }] : []),
+      ...(onRetention && pending && !milestone.retentionMonths ? [{ label: '設為保留款', onSelect: () => setEditingRetention(true) }] : []),
+      ...(received && shortfall > 0 ? [{ label: '差額折讓／不再收', onSelect: () => setConfirmingWaive(true) }] : []),
+      ...(awaiting && !received && reports.length === 0 ? [{ label: '撤回請款', danger: true, onSelect: () => setConfirmingWithdraw(true) }] : []),
+    ],
+    remove: onDelete && pending ? { label: `${installmentLabel(milestone)} ${formatMoney(milestone.amount)}`, onDelete } : undefined,
+  })
 
   useImperativeHandle(rowRef, () => ({
     openPayment() {
       flushSync(() => {
+        setOpen(true)
         if (!paying) {
           setConfirmingWaive(false)
           if (reports.length > 0 && !sharesTransfer(reports[0])) {
@@ -1562,35 +1599,24 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
 
   return (
     <li ref={row} id={installmentAnchor(milestone.id)} className={`timeline__step timeline__step--${milestone.status}${due || reports.length > 0 ? ' timeline__step--due' : ''}`}>
-      {foldable && (
-        <InstallmentFoldHead
-          milestone={milestone}
-          open={open}
-          note={settled ? '' : onRequest || !share ? whenBillableText(milestone, estimatedOn, today) : `${share}・${whenBillableText(milestone, estimatedOn, today)}`}
-          missingInvoice={issuesInvoices && payments.some((payment) => !payment.receiptNo && !payment.invoiceNotNeeded)}
-          onToggle={() => (open ? close() : setOpen(true))}
-        />
-      )}
+      <InstallmentFoldHead
+        milestone={milestone}
+        open={open}
+        due={due}
+        today={today}
+        note={onRequest || !share ? whenBillableText(milestone, estimatedOn, today) : `${share}・${whenBillableText(milestone, estimatedOn, today)}`}
+        missingInvoice={issuesInvoices && payments.some((payment) => !payment.receiptNo && !payment.invoiceNotNeeded)}
+        onToggle={() => (open ? close() : setOpen(true))}
+      />
       {open && (
         <div className="group__item">
-          {!foldable && (
-            <div className="row">
-              <span className="group__title">{installmentLabel(milestone)}</span>
-              <Money amount={milestone.amount} />
-            </div>
+          {facts.length > 0 && (
+            <p className="stage-facts">
+              {facts.map((fact) => (
+                <span key={fact}>{fact}</span>
+              ))}
+            </p>
           )}
-          {share && <span className="muted">{share}</span>}
-          <div className="row">
-            {due ? <span className="badge badge--attention">可以請款</span> : <StatusBadge status={milestone.status} />}
-            <span className="muted">
-              {milestone.paidAt
-                ? `${formatNearDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
-                : milestone.requestedAt
-                  ? `${formatNearDate(milestone.requestedAt)} 請款`
-                  : [milestone.withdrawnAt && `${formatNearDate(milestone.withdrawnAt)} 撤回請款`, estimatedOn && `${roughTime(estimatedOn, today)}請款`].filter(Boolean).join('・')}
-            </span>
-          </div>
-          {due && (!onTrigger || milestone.retentionDue) && metConditionText(milestone) && <span className="muted">{metConditionText(milestone)}</span>}
           {unpaidBefore && <small className="billing-ready__unpaid">{unpaidBefore}</small>}
           {balanceText && <span className={milestone.status === 'paid' ? 'muted' : 'text-warning'}>{balanceText}</span>}
           {offsetHint && <p className="hint">{offsetHint}</p>}
@@ -1707,8 +1733,6 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
               onError={onError}
             />
           )}
-          {milestone.status !== 'pending' && milestone.trigger && milestone.trigger.kind !== '' && <span className="muted">請款時機：{triggerName(milestone.trigger)}</span>}
-          {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
           {awaiting && milestone.dueOn && !paying && (
             <PaymentDueEditor
               name={installmentLabel(milestone)}
@@ -1729,9 +1753,6 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
               }}
             />
           )}
-          {awaiting && <span className="muted">{openedLabel(opened)}</span>}
-          {awaiting && milestone.lastRemindedAt && <span className="muted">{remindedText(milestone)}</span>}
-          {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
           {received && !editingReceipt && (
             <div className="row">
               <span className="muted">{milestone.receiptNo ? `發票／收據 ${milestone.receiptNo}` : '還沒填發票／收據號碼'}</span>
@@ -1766,47 +1787,28 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           {received && receiptToken && (
             <ShareActions reveal token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" lineTone={sending.reply} lineLabel={`傳收據到 LINE：${installmentLabel(milestone)} ${formatMoney(latestPayment(milestone)?.amount ?? milestone.paidAmount)}`} />
           )}
-          {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
-            <div className="button-row">
-              {onRequest && milestone.status === 'pending' && (
+          {!settled && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
+            <div className="card-foot">
+              {onRequest && milestone.status === 'pending' && !sending.actsInBar && (
                 <button type="button" className="button button--secondary button--small" aria-label={`請款這期：${installmentLabel(milestone)}`} disabled={requesting} aria-busy={sending.checking} onClick={onRequest}>
                   {sending.checking ? '處理中…' : '請款這期'}
                 </button>
               )}
-              {reports.length === 0 ? (
-                <button type="button" className={`button ${early ? 'button--quiet' : 'button--secondary'} button--small`} onClick={() => startPaying()}>
-                  {received ? '記錄後續收款' : early ? '這期提前收款' : '記錄收款'}
-                </button>
-              ) : (
+              {reports.length > 0 ? (
                 <button type="button" className="button button--quiet button--small" onClick={() => startPaying()}>
                   其他金額或方式
                 </button>
+              ) : (
+                !(received && sending.actsInBar) && (
+                  <button type="button" className={`button ${early ? 'button--quiet' : 'button--secondary'} button--small`} onClick={() => startPaying()}>
+                    {received ? '記錄後續收款' : early ? '這期提前收款' : '記錄收款'}
+                  </button>
+                )
               )}
-              {received && shortfall > 0 && (
-                <button type="button" className="button button--quiet button--small" onClick={() => setConfirmingWaive(true)}>
-                  差額折讓／不再收
-                </button>
-              )}
-              {canTrigger && !milestone.trigger?.kind && (
-                <button type="button" className="button button--quiet button--small" onClick={() => setEditingTrigger(true)}>
-                  設定請款時機
-                </button>
-              )}
-              {onRetention && milestone.status === 'pending' && !milestone.retentionMonths && (
-                <button type="button" className="button button--quiet button--small" onClick={() => setEditingRetention(true)}>
-                  設為保留款
-                </button>
-              )}
-              {onDelete && milestone.status === 'pending' && (
-                <ProposalDelete label={`${installmentLabel(milestone)} ${formatMoney(milestone.amount)}`} action="刪除" onDelete={onDelete} />
-              )}
-              {awaiting && !received && reports.length === 0 && (
-                <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingWithdraw(true)}>
-                  撤回請款
-                </button>
-              )}
+              {menu}
             </div>
           )}
+          {confirm}
           {confirmingWaive && (
             <div className="stack">
               <p className="notice notice--warning">差額 {formatMoney(shortfall)} 不再向業主收取，這一期會結清並記為折讓。</p>

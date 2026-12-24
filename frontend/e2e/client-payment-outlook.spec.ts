@@ -51,6 +51,7 @@ test('the client sees roughly when the next period is billed until the designer 
 
   await page.goto(`/cases/${caseId}?tab=payments`)
   await expect(page.getByRole('listitem').filter({ hasText: '工程款（木作完工）' })).toContainText(`大約 ${roughMonth(movedTo)}`)
+  await page.getByText('請款說明與設定').click()
   const toggle = page.getByRole('checkbox', { name: '讓業主看到「大約什麼時候請款」' })
   await toggle.click()
   await expect(toggle).not.toBeChecked()

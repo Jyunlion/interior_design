@@ -54,7 +54,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
   const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { ...worksEveryDay, name: caseName })
   const section = page.getByRole('region', { name: /材料下訂/ })
   const row = section.getByRole('listitem').filter({ hasText: item })
-  const expenseRows = page.getByRole('list', { name: '支出明細' }).getByRole('listitem')
+  const expenseRows = page.getByRole('list', { name: /^支出明細/ }).getByRole('listitem')
 
   await test.step('add an order and mark it arrived', async () => {
     await page.goto(`/cases/${created.id}?tab=selections`)

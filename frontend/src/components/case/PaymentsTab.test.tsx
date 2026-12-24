@@ -6,9 +6,14 @@ import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptN
 import { skipGate } from '../../lib/studioProfile.ts'
 import { MemoryRouter } from 'react-router'
 import PaymentsTab from './PaymentsTab.tsx'
+import { findRowMenu, openRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 function render(tab: ReactElement) {
   return renderPlain(tab, { wrapper: MemoryRouter })
+}
+
+async function openStage(name: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name, expanded: false }))
 }
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
@@ -45,12 +50,14 @@ describe('PaymentsTab milestone editor', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     expect(await screen.findByText(/委託單的各期不能在這裡刪除或改金額/)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '刪除' })).toHaveLength(1)
-    expect(screen.getByText('委託單包含 2 次修改，超過的每次加收這個金額（含 5% 營業稅 NT$ 150）。')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '加收一次修改 NT$ 3,150' }))
+    expect(within(openRowMenu({ about: '丈量費' })).getByRole('menuitem', { name: '刪除' })).toBeInTheDocument()
+    await openStage(/^設計簽約/)
+    expect(screen.queryByRole('button', { name: '更多：設計簽約' })).toBeNull()
+    expect(screen.getByText('委託單包含 2 次修改，超過的每次加收 NT$ 3,150（含 5% 營業稅 NT$ 150）。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加收一次修改 NT$ 3,150' }))
     expect(await screen.findByText(/已加「超過次數的修改費（第 1 次）」/)).toBeInTheDocument()
-    await vi.waitFor(() => expect(screen.getAllByRole('button', { name: '刪除' })).toHaveLength(2))
-    fireEvent.click(screen.getByRole('button', { name: '加收一次修改 NT$ 3,150' }))
+    expect(await screen.findByRole('button', { name: /^超過次數的修改費（第 1 次）/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '＋ 加收一次修改 NT$ 3,150' }))
     expect(await screen.findByText(/已加「超過次數的修改費（第 2 次）」/)).toBeInTheDocument()
     expect(posts).toEqual([1, 2].map((n) => ['/api/cases/4/design-fees/extra-revision', { number: n }]))
   })
@@ -517,7 +524,8 @@ describe('PaymentsTab milestone editor', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '設為保留款' }))
+    await findRowMenu('保固金')
+    pickFromRowMenu('設為保留款')
     fireEvent.change(screen.getByLabelText('驗收後幾個月可以請這筆保留款'), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: '設為保留款' }))
     expect(await screen.findByText('保留款，驗收後 6 個月可請款')).toBeInTheDocument()
@@ -555,7 +563,8 @@ describe('PaymentsTab milestone editor', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '設定請款時機' }))
+    await findRowMenu('木作完成')
+    pickFromRowMenu('設定請款時機')
     const select = screen.getByLabelText('什麼時候可以請這期')
     expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['不設定，自己決定', '水電進場', '水電完工', '木作進場', '木作完工', '驗收完成'])
     fireEvent.change(select, { target: { value: 'trade_start:木作' } })
@@ -606,7 +615,7 @@ describe('PaymentsTab milestone editor', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     expect(await screen.findByText('保留款，驗收後 12 個月可請款')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '設定請款時機' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^更多：/ })).toBeNull()
   })
 
   it('shows when an accepted case can request its retention', async () => {
@@ -878,7 +887,9 @@ describe('PaymentsTab payment requests', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     const paidHead = await screen.findByRole('button', { name: /^簽約款12\/2 已收款NT\$.30,000$/, expanded: false })
     const laterHead = screen.getByRole('button', { name: /^油漆完工款油漆完工後可請NT\$.30,000$/, expanded: false })
-    expect(screen.getAllByRole('button', { name: /^請款這期/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['請款這期：開工款'])
+    expect(screen.getByRole('button', { name: /^開工款可以請款/, expanded: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^請款：開工款/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^請款這期/ })).toBeNull()
     fireEvent.click(paidHead)
     expect(screen.getByRole('list', { name: '收款紀錄' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^簽約款/, expanded: true }))
@@ -1050,14 +1061,15 @@ describe('PaymentsTab payment requests', () => {
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '撤回請款' }))
+    await findRowMenu('開工款')
+    pickFromRowMenu('撤回請款')
     expect(screen.getByText('撤回後業主的請款連結會失效，打開時顯示「此請款已撤回」。')).toBeInTheDocument()
     expect(calls.some((call) => call.startsWith('POST'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     expect(await screen.findByText(/^(2026\/)?12\/11 撤回請款$/)).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/21/withdraw')
     expect(screen.queryByText('請款通知連結')).toBeNull()
-    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+    expect(within(openRowMenu({ about: '開工款' })).queryByRole('menuitem', { name: '撤回請款' })).toBeNull()
   })
 
   it('shows when an overdue milestone was last reminded', async () => {
@@ -1101,7 +1113,7 @@ describe('PaymentsTab payment requests', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     expect(await screen.findByText('開工款')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^更多：/ })).toBeNull()
   })
 
   it('keeps a short payment open and can waive the shortfall', async () => {
@@ -1116,11 +1128,11 @@ describe('PaymentsTab payment requests', () => {
 
     expect(await screen.findByText('已收 NT$ 30,000，尚差 NT$ 4,920')).toBeInTheDocument()
     expect(screen.getByText('部分收款')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '記錄後續收款' }))
+    fireEvent.click(screen.getByRole('button', { name: '記錄後續收款：開工款' }))
     expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('4920')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
-    fireEvent.click(screen.getByRole('button', { name: '差額折讓／不再收' }))
+    expect(within(openRowMenu({ about: '開工款' })).queryByRole('menuitem', { name: '撤回請款' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: '差額折讓／不再收' }))
     expect(screen.getByText('差額 NT$ 4,920 不再向業主收取，這一期會結清並記為折讓。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '確定折讓' }))
     expect(await screen.findByText('差額 NT$ 4,920 已折讓不再收')).toBeInTheDocument()
@@ -1145,7 +1157,7 @@ describe('PaymentsTab payment requests', () => {
 
     expect(await screen.findByText('王小姐 12/10 回報已匯款 NT$ 30,000（末五碼 12345）')).toBeInTheDocument()
     expect(screen.getByText(/用太太的帳戶/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^更多：/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
     expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('30000')
     expect((screen.getByLabelText('收款日') as HTMLInputElement).value).toBe('2026-12-09')
@@ -1190,6 +1202,7 @@ describe('PaymentsTab payment requests', () => {
     expect(batch).toHaveTextContent('中期款')
     expect(batch).toHaveTextContent('NT$ 30,000')
     expect(screen.queryByRole('button', { name: '確認收款' })).toBeNull()
+    await openStage(/^尾款/)
     expect(screen.getByText('業主一次匯 NT$ 180,000，這期算 NT$ 30,000')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: '去確認這筆匯款' })[1])
     expect(batch).toHaveFocus()
@@ -1313,7 +1326,6 @@ describe('PaymentsTab payment requests', () => {
     expect(await screen.findByText(/未記錄付款方式/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^修改 .* 這筆收款$/ }))
     expect(screen.getByText(/金額與收款日已在給業主的收據上，不能改/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '記錄後續收款' })).not.toBeNull()
     expect(screen.queryByLabelText('帳號末五碼（選填）')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '匯款' }))
     fireEvent.change(screen.getByLabelText('帳號末五碼（選填）'), { target: { value: '123' } })
@@ -1508,7 +1520,8 @@ describe('PaymentsTab payment requests', () => {
       stubMilestones([partial, second], () => null)
       render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-      const early = await screen.findByRole('button', { name: '這期提前收款' })
+      await openStage(/^中期款/)
+      const early = screen.getByRole('button', { name: '這期提前收款' })
       expect(screen.queryByRole('button', { name: '記錄收款' })).toBeNull()
       fireEvent.click(early)
       expect(within(screen.getByRole('group', { name: '中期款收款' })).getByText(/「開工款」還差 NT\$ 20,000/)).toBeInTheDocument()
