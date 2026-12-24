@@ -854,6 +854,7 @@ export const intakeApi = {
   list: () => request<ClientIntake[]>('GET', '/client-intakes'),
   get: (id: number) => request<ClientIntake>('GET', `/client-intakes/${id}`),
   create: (input: ClientIntakeCreateInput) => request<ClientIntake>('POST', '/client-intakes', clientIntakeCreateInput(input)),
+  update: (id: number, input: ClientIntakeCreateInput) => request<ClientIntake>('PUT', `/client-intakes/${id}`, clientIntakeCreateInput(input)),
   disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
   enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
   recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),

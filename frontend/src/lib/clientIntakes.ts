@@ -1,6 +1,5 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
 import { daysWaitingSince } from './clientReminders.ts'
-import { formatShortDateTime } from './format.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
 import { formatDay } from './schedule.ts'
@@ -79,27 +78,8 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
   }
 }
 
-export function intakeTime(intake: ClientIntake): string {
-  if (intake.updatedAt) {
-    return `${formatShortDateTime(intake.updatedAt)} 填寫`
-  }
-  if (intake.lastOpenedAt) {
-    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
-  }
-  return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
-}
-
 export function daysAwaitingDesigner(intake: Pick<ClientIntake, 'submittedAt'>, today: string): number {
   return intake.submittedAt ? Math.max(0, daysWaitingSince(intake.submittedAt, today)) : 0
-}
-
-export type MeetingStage = 'none' | 'ahead' | 'passed'
-
-export function meetingStage(intake: Pick<ClientIntake, 'meetingOn'>, today: string): MeetingStage {
-  if (!intake.meetingOn) {
-    return 'none'
-  }
-  return intake.meetingOn >= today ? 'ahead' : 'passed'
 }
 
 export function meetingText(intake: Pick<ClientIntake, 'meetingOn' | 'meetingAt'>): string {

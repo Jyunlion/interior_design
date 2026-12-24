@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
+import { createIntakeLink, leadRow, logIn, pickFromMore, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, markSent, openClient, openFold, sendToLine, uniqueSuffix } from './journey.ts'
 
 type NeedList = { needs: { id: number; text: string }[] }
@@ -16,7 +16,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     photoIds: [], referencePhotoIds: [],
   })
   await page.goto('/intakes')
-  await leadRow(page, name).getByRole('link', { name: `建案抓概算：${name}` }).click()
+  await pickFromMore(leadRow(page, name), '建案抓概算')
   await expect(page.getByLabel('案件名稱')).toHaveValue(name)
   await page.getByRole('button', { name: '建立案件' }).click()
   await expect(page.getByRole('heading', { name: '概算（第 1 版）' })).toBeVisible()

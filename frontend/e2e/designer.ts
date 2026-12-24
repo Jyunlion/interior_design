@@ -79,7 +79,7 @@ export async function createIntakeLink(page: Page, label: string, note = ''): Pr
 }
 
 export function leadRow(page: Page, name: string): Locator {
-  return page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: name })
+  return page.locator('.prospect--designer, .prospect--client').filter({ hasText: name })
 }
 
 export async function openCrewForm(page: Page) {

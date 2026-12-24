@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { leadRow, logIn } from './designer.ts'
 import { apiCall, drawnSignature, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -86,7 +86,7 @@ test('a finished case becomes a portfolio work and a new prospect goes from the 
 
   await test.step('the prospects page says the portfolio was opened', async () => {
     await page.goto('/intakes')
-    await expect(page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: `張小姐${suffix}` })).toContainText('作品集看過 1 次')
+    await expect(leadRow(page, `張小姐${suffix}`)).toContainText('作品集看過 1 次')
   })
 
   await test.step('withdrawn permission takes the work off the link', async () => {

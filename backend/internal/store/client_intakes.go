@@ -239,6 +239,21 @@ func (s *Store) CreateClientIntake(ctx context.Context, input ClientIntakeCreate
 	return s.GetClientIntake(ctx, id)
 }
 
+func (s *Store) UpdateClientIntake(ctx context.Context, id int64, input ClientIntakeCreateInput) (ClientIntake, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ClientIntake{}, err
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE client_intakes SET label = ?, note = ? WHERE id = ?`, input.Label, input.Note, id)
+	if err != nil {
+		return ClientIntake{}, fmt.Errorf("update client intake: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ClientIntake{}, ErrNotFound
+	}
+	return s.GetClientIntake(ctx, id)
+}
+
 func (s *Store) GetClientIntake(ctx context.Context, id int64) (ClientIntake, error) {
 	intake, err := scanClientIntake(s.db.QueryRowContext(ctx, `SELECT `+clientIntakeColumns+` FROM client_intakes WHERE id = ?`, id))
 	if err != nil {
@@ -430,7 +445,7 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 	if err != nil {
 		return err
 	}
-	s.deleteBlobs(ctx, dropped)
+	s.deleteBlobs(ctx, withThumbs(dropped))
 	return nil
 }
 
@@ -556,6 +571,10 @@ func (s *Store) OpenIntakePhoto(ctx context.Context, photo IntakePhoto) (io.Read
 		return nil, 0, fmt.Errorf("open intake photo: %w", err)
 	}
 	return reader, size, nil
+}
+
+func (s *Store) OpenIntakePhotoSized(ctx context.Context, photo IntakePhoto, size PhotoSize) (io.ReadCloser, int64, error) {
+	return s.openSized(ctx, photo.fileName, size, func() (io.ReadCloser, int64, error) { return s.OpenIntakePhoto(ctx, photo) })
 }
 
 func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input CaseInput) (Case, error) {

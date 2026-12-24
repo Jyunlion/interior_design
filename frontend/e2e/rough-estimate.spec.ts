@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
+import { createIntakeLink, leadRow, logIn, pickFromMore, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 test('a new client gets a price range at the first meeting, and the quote is compared with it before it is sent', async ({ page, browser }) => {
@@ -15,7 +15,7 @@ test('a new client gets a price range at the first meeting, and the quote is com
 
   await test.step('designer goes from the filled intake straight to the estimate', async () => {
     await page.goto('/intakes')
-    await leadRow(page, name).getByRole('link', { name: `建案抓概算：${name}` }).click()
+    await pickFromMore(leadRow(page, name), '建案抓概算')
     await expect(page.getByLabel('案件名稱')).toHaveValue(name)
     await page.getByRole('button', { name: '建立案件' }).click()
     await expect(page.getByRole('heading', { name: '概算（第 1 版）' })).toBeVisible()

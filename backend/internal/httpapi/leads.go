@@ -73,6 +73,10 @@ type lead struct {
 	Budget     int64          `json:"budget,omitempty"`
 	BudgetText string         `json:"budgetText,omitempty"`
 	Action     leadAction     `json:"action"`
+	MetOn      string         `json:"metOn,omitempty"`
+	Phone      string         `json:"phone,omitempty"`
+	Address    string         `json:"address,omitempty"`
+	AreaPing   float64        `json:"areaPing,omitempty"`
 
 	NextStep       *stageStep `json:"nextStep,omitempty"`
 	IntakeAnswered bool       `json:"intakeAnswered,omitempty"`
@@ -179,6 +183,8 @@ func intakeLead(intake store.IntakeLead, today time.Time) lead {
 		result.LastRemindedAt, result.RemindCount = nil, 0
 		if intake.Meeting != nil && intake.Meeting.StartsOn >= today.Format(time.DateOnly) {
 			result.WaitingFor, result.NextAppointment = leadWaitsForClient, intake.Meeting
+		} else if intake.Meeting != nil {
+			result.MetOn = intake.Meeting.StartsOn
 		}
 		return result.ranked(false, today)
 	}
@@ -200,7 +206,7 @@ func intakeMetOn(intake store.IntakeLead, today time.Time) string {
 
 func caseLead(c store.CaseLead, today time.Time) lead {
 	result := lead{
-		Kind: store.LeadCase, ID: c.ID, Name: c.Name, ClientName: c.ClientName, Budget: c.Budget, BudgetText: c.BudgetText,
+		Kind: store.LeadCase, ID: c.ID, Name: c.Name, ClientName: c.ClientName, Phone: c.Phone, Address: c.Address, AreaPing: c.AreaPing, Budget: c.Budget, BudgetText: c.BudgetText,
 		IdleDays: idleDays(c.MovedAt, c.MovedOn, today), NextAppointment: c.NextAppointment,
 		planned: c.NextDesignStepOn >= today.Format(time.DateOnly),
 	}

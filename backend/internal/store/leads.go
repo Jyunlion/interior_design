@@ -63,6 +63,9 @@ type CaseLead struct {
 	ID               int64
 	Name             string
 	ClientName       string
+	Phone            string
+	Address          string
+	AreaPing         float64
 	Budget           int64
 	BudgetText       string
 	MovedAt          time.Time
@@ -194,7 +197,7 @@ func (s *Store) caseLeads(ctx context.Context) ([]CaseLead, error) {
 	leads := []CaseLead{}
 	today := s.taipeiToday()
 	err := eachRow(ctx, s.db, "case leads",
-		`SELECT c.id, c.name, c.client_name, c.budget,
+		`SELECT c.id, c.name, c.client_name, c.client_phone, c.address, c.area_ping, c.budget,
 		   COALESCE((SELECT i.budget_text FROM client_intakes i WHERE i.case_id = c.id AND i.budget = c.budget LIMIT 1), ''),
 		   GREATEST(c.updated_at,
 		     (SELECT MAX(l.last_opened_at) FROM share_links l WHERE l.case_id = c.id AND l.kind = ANY(?)),
@@ -231,7 +234,7 @@ func scanCaseLead(row rowScanner) (CaseLead, error) {
 	var openQuote, proposals, agreements, quotes, selections, estimate, appointment, stepsDue, selectionsToken, selectionsSentAt sql.NullString
 	var stage designStageScan
 	var needs, outlets, cabinets listShareScan
-	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
+	columns := []any{&lead.ID, &lead.Name, &lead.ClientName, &lead.Phone, &lead.Address, &lead.AreaPing, &lead.Budget, &lead.BudgetText, &movedAt, &lead.MovedOn, &lead.CrewCame, &lead.OpenRequests,
 		&openQuote, &proposals, &agreements, &quotes, &selections, &estimate, &appointment, &lead.NextDesignStepOn, &stepsDue}
 	err := row.Scan(slices.Concat(columns, stage.targets(), []any{&selectionsToken, &selectionsSentAt}, needs.targets(), outlets.targets(), cabinets.targets())...)
 	if err != nil {

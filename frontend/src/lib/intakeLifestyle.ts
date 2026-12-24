@@ -80,26 +80,36 @@ function labelsOf(options: IntakeOption[], keys: string[]): string {
     .join('、')
 }
 
-function line(title: string, ...parts: string[]): string {
-  const text = parts.filter(Boolean).join('；')
-  return text ? `${title}：${text}` : ''
+export type IntakeFact = { title: string; text: string }
+
+function fact(title: string, ...parts: string[]): IntakeFact {
+  return { title, text: parts.filter(Boolean).join('；') }
 }
 
-export function lifestyleSummary(lifestyle: IntakeLifestyle): string[] {
+export function styleNames(keys: string[]): string {
+  return labelsOf(styleOptions, keys)
+}
+
+export function lifestyleFacts(lifestyle: IntakeLifestyle): { habits: IntakeFact[]; keep: IntakeFact; styles: IntakeFact[] } {
   const people = householdOptions
     .filter(({ key }) => lifestyle[key] > 0)
     .map(({ key, label }) => `${label} ${lifestyle[key]} 位`)
     .join('、')
-  return [
-    line('同住成員', people),
-    line('寵物', labelsOf(petOptions, lifestyle.pets)),
-    line('下廚', labelsOf(cookingOptions, [lifestyle.cooking])),
-    line('收納習慣', labelsOf(storageOptions, lifestyle.storage)),
-    line('保留或沿用', labelsOf(keepOptions, lifestyle.keepItems), lifestyle.keepNote),
-    line('喜歡的風格', labelsOf(styleOptions, lifestyle.stylesLiked)),
-    line('不喜歡的風格', labelsOf(styleOptions, lifestyle.stylesDisliked)),
-    line('風格補充', lifestyle.styleNote),
-  ].filter(Boolean)
+  return {
+    habits: [
+      fact('同住成員', people),
+      fact('寵物', labelsOf(petOptions, lifestyle.pets)),
+      fact('下廚', labelsOf(cookingOptions, [lifestyle.cooking])),
+      fact('收納習慣', labelsOf(storageOptions, lifestyle.storage)),
+    ],
+    keep: fact('保留或沿用', labelsOf(keepOptions, lifestyle.keepItems), lifestyle.keepNote),
+    styles: [fact('喜歡的風格', styleNames(lifestyle.stylesLiked)), fact('不喜歡的風格', styleNames(lifestyle.stylesDisliked)), fact('風格補充', lifestyle.styleNote)],
+  }
+}
+
+export function lifestyleSummary(lifestyle: IntakeLifestyle): string[] {
+  const { habits, keep, styles } = lifestyleFacts(lifestyle)
+  return [...habits, keep, ...styles].filter(({ text }) => text).map(({ title, text }) => `${title}：${text}`)
 }
 
 function toggled(keys: string[], key: string): string[] {

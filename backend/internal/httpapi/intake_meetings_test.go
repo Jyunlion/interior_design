@@ -49,7 +49,7 @@ func TestIntakeMeetingReplacesTheWaitAndFollowsIntoTheCase(t *testing.T) {
 		t.Fatalf("saved meeting = %+v", saved)
 	}
 	arranged := tc.wantLead("王小姐", leadIntakeSubmitted, leadWaitsForClient, leadCreateCase)
-	if arranged.NextAppointment == nil || arranged.NextAppointment.StartsOn != "2026-12-28" || arranged.Stale {
+	if arranged.NextAppointment == nil || arranged.NextAppointment.StartsOn != "2026-12-28" || arranged.Stale || arranged.MetOn != "" {
 		t.Fatalf("arranged lead = %+v", arranged)
 	}
 	if visits := tc.visitsOn("2026-12-28"); len(visits) != 1 || visits[0].IntakeID != intake.ID || visits[0].CaseName != "王小姐" || visits[0].StartsAt != "14:00" {
@@ -68,7 +68,7 @@ func TestIntakeMeetingReplacesTheWaitAndFollowsIntoTheCase(t *testing.T) {
 	}
 
 	tc.passDays(7)
-	if passed := tc.wantLead("王小姐", leadIntakeSubmitted, leadWaitsForDesigner, leadCreateCase); passed.NextAppointment != nil || passed.IdleDays != 1 {
+	if passed := tc.wantLead("王小姐", leadIntakeSubmitted, leadWaitsForDesigner, leadCreateCase); passed.NextAppointment != nil || passed.IdleDays != 1 || passed.MetOn != "2026-12-28" {
 		t.Fatalf("lead after the meeting = %+v", passed)
 	}
 	var c store.Case

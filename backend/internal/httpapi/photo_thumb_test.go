@@ -30,6 +30,20 @@ func encodedPNG(t *testing.T, width, height int) []byte {
 
 func (tc *testClient) uploadPNG(caseID int64, width, height int) store.Photo {
 	tc.t.Helper()
+	var photo store.Photo
+	tc.sendPNGTo(fmt.Sprintf("/api/cases/%d/photos", caseID), width, height, &photo)
+	return photo
+}
+
+func (tc *testClient) sendPNG(path string, width, height int) map[string]int64 {
+	tc.t.Helper()
+	var uploaded map[string]int64
+	tc.sendPNGTo(path, width, height, &uploaded)
+	return uploaded
+}
+
+func (tc *testClient) sendPNGTo(path string, width, height int, uploaded any) {
+	tc.t.Helper()
 	encoded := encodedPNG(tc.t, width, height)
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -42,14 +56,12 @@ func (tc *testClient) uploadPNG(caseID int64, width, height int) store.Photo {
 	}
 	_, _ = part.Write(encoded)
 	_ = writer.Close()
-	request, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/cases/%d/photos", tc.server.URL, caseID), &body)
+	request, err := http.NewRequest(http.MethodPost, tc.server.URL+path, &body)
 	if err != nil {
 		tc.t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	var photo store.Photo
-	tc.send(request, http.StatusCreated, &photo)
-	return photo
+	tc.send(request, http.StatusCreated, uploaded)
 }
 
 func (tc *testClient) fetch(path string) (string, []byte) {
