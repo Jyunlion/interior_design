@@ -55,6 +55,13 @@ describe('CrewPriceView', () => {
     await waitFor(() => expect(reply.mock.calls[0][1]).toMatchObject({ mode: 'lump', lumpSum: 24000, lines: [{ declined: false }, { declined: true }] }))
   })
 
+  it('shows the chosen material and what it was before', () => {
+    show({ lines: [{ ...line(1, '地磚鋪貼'), material: '地磚：新款', askedMaterial: '地磚：舊款' }, { ...line(2, '壁磚鋪貼'), material: '壁磚：白', askedMaterial: '壁磚：白' }] })
+    expect(screen.getByText(/材料改了：原本 地磚：舊款，現在 地磚：新款/)).toBeInTheDocument()
+    expect(screen.getAllByText(/材料改了/)).toHaveLength(1)
+    expect(screen.getAllByText('業主選了')).toHaveLength(2)
+  })
+
   it('keeps earlier prices, marks a changed quantity and clears a price for another unit', () => {
     const answered = (lineId: number, pricedUnit: string) => ({ lineId, unitPrice: 300, declined: false, pricedUnit, pricedQuantityMilli: 12_000 })
     show({

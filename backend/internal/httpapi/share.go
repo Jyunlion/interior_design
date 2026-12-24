@@ -234,13 +234,19 @@ type shareCrewPay struct {
 	Agreed  int64             `json:"agreed"`
 	Claimed int64             `json:"claimed"`
 	Ack     *store.CrewPayAck `json:"ack"`
+
+	Stages       []domain.CrewPayStage `json:"stages,omitempty"`
+	SplitUnknown bool                  `json:"splitUnknown,omitempty"`
+	CaseAccepted bool                  `json:"caseAccepted,omitempty"`
 }
 
-func crewPay(assignment store.CrewAssignment) *shareCrewPay {
+func crewPay(assignment store.CrewAssignment, caseAccepted bool) *shareCrewPay {
 	if assignment.AgreedPay == nil {
 		return nil
 	}
-	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay, Ack: assignment.PayAck}
+	split := assignment.PaySplit()
+	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay, Ack: assignment.PayAck,
+		Stages: split.Stages, SplitUnknown: split.Unknown, CaseAccepted: caseAccepted && len(split.Stages) > 0}
 }
 
 type shareContract struct {
@@ -592,7 +598,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case)
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
+		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Claims: claims, Statement: statement, Pay: crewPay(assignment, c.AcceptedAt != nil), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment, undoablePhotos), Standards: assignment.CrewStandards(), ContentUpdate: assignment.CrewUpdate(), CoverHolds: assignment.CoverHolds, CrewDoneReview: assignment.CrewDoneReview,
 		WorkHours: c.WorkHours, WorkCalendar: c.WorkCalendar,
 	}, stopNotices, nil

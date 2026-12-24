@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewWorkOrder, ShareWorkOrderTerms, WorkOrderLine } from '../api/types.ts'
 import { crewPayAckPending, payMessageLine, payUnconfirmed } from './crewPay.ts'
-import { blankLine, currentWorkOrders, draftForm, editForm, extraForm, extrasHint, formProblem, formTotal, newWorkOrderPath, orderInput, orderStatus, pendingWorkOrders, workOrderChanges, workOrderMessage } from './workOrders.ts'
+import { blankLine, currentWorkOrders, draftForm, editForm, extraForm, extrasHint, formProblem, formTotal, newWorkOrderPath, orderInput, orderStatus, paymentText, pendingWorkOrders, workOrderChanges, workOrderMessage } from './workOrders.ts'
 
 const socket: WorkOrderLine = { name: '雙插座', space: '客廳', unit: '個', quantityMilli: 12_000, unitPrice: 450, sourceKey: 'item:1', changeOrderNumber: 0 }
 const removed: WorkOrderLine = { name: '燈具出線', space: '', unit: '個', quantityMilli: -2000, unitPrice: 0, sourceKey: 'change_order:3:0', changeOrderNumber: 1 }
@@ -82,7 +82,7 @@ describe('work order form', () => {
   })
 
   it('needs the split written and the dates in order', () => {
-    expect(formProblem({ ...editForm(agreed), payment: 'installments' })?.message).toBe('請寫分幾次、怎麼付')
+    expect(formProblem({ ...editForm(agreed), payment: 'installments' })?.message).toBe('請填各期幾 %，或寫怎麼付')
     expect(formProblem({ ...editForm(agreed), endsOn: '2026-12-01' })?.message).toContain('完成日')
   })
 })
@@ -137,5 +137,30 @@ describe('work order wording', () => {
 
   it('opens the schedule for the crew whose price was chosen', () => {
     expect(newWorkOrderPath(7, '水電', '阿明')).toBe('/cases/7?tab=schedule&orderCrew=%E9%98%BF%E6%98%8E&orderTrade=%E6%B0%B4%E9%9B%BB')
+  })
+})
+
+describe('pay stages on the form', () => {
+  const form = { ...editForm(agreed), payment: 'installments' as const }
+  const percents = (entry: string, finish: string, acceptance = '') => ({ ...form, percents: { entry, finish, acceptance } })
+
+  it('needs whole percentages that add up to everything', () => {
+    expect(formProblem(percents('30', '60'))?.message).toBe('各期加起來要 100%，現在是 90%')
+    expect(formProblem(percents('30', 'x'))?.message).toBe('每期請填 1 到 100 的整數')
+    expect(formProblem(percents('30', '70'))).toBeNull()
+    expect(formProblem({ ...form, paymentNote: '配管做完付 4 成' })).toBeNull()
+  })
+
+  it('sends only the filled stages, and none for a single payment', () => {
+    expect(orderInput(percents('30', '0', '70')).payStages).toEqual([{ at: 'entry', percent: 30 }, { at: 'acceptance', percent: 70 }])
+    expect(orderInput({ ...percents('30', '70'), payment: 'on_finish' })).not.toHaveProperty('payStages')
+  })
+
+  it('reads them back and writes them out', () => {
+    const payStages = [{ at: 'entry' as const, percent: 30 }, { at: 'finish' as const, percent: 70 }]
+    expect(editForm({ ...agreed, payStages }).percents).toEqual({ entry: '30', finish: '70', acceptance: '' })
+    expect(paymentText({ payment: 'installments', paymentNote: '', payStages })).toBe('分次付：進場 30%、完工 70%')
+    expect(paymentText({ payment: 'installments', paymentNote: '匯款', payStages })).toBe('分次付：進場 30%、完工 70%（匯款）')
+    expect(paymentText({ payment: 'installments', paymentNote: '進場 3 成、完工 7 成' })).toBe('分次付：進場 3 成、完工 7 成')
   })
 })

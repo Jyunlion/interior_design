@@ -24,6 +24,8 @@ type LineProps = { line: CrewPriceLine; form: CrewPriceForm; onPrice: (text: str
 function PriceLine({ line, form, onPrice, onDecline }: LineProps) {
   const declined = form.declined.includes(line.id)
   const amount = lineAmount(line.quantityMilli, parseMoney(form.prices[line.id] ?? '') ?? 0)
+  const material = line.material ?? ''
+  const askedMaterial = line.askedMaterial ?? ''
   const changed = line.quantityMilli !== line.askedQuantityMilli || line.unit !== line.askedUnit
   return (
     <li className="crew-price-line" data-line={line.id}>
@@ -32,6 +34,16 @@ function PriceLine({ line, form, onPrice, onDecline }: LineProps) {
         <span className="crew-price-line__quantity">{quantityText(line.quantityMilli, line.unit)}</span>
       </p>
       {line.spec && <p className="muted">{line.spec}</p>}
+      {material && (
+        <p>
+          <strong>業主選了</strong> {material}
+        </p>
+      )}
+      {material !== askedMaterial && (
+        <p className="notice notice--warning">
+          材料改了：原本 {askedMaterial || '沒寫'}，現在 {material || '還沒選定'}。請看單價要不要改
+        </p>
+      )}
       {changed && (
         <p className="notice notice--warning">
           數量改了：原本 {quantityText(line.askedQuantityMilli, line.askedUnit)}，現在 {quantityText(line.quantityMilli, line.unit)}

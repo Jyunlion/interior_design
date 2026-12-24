@@ -1,0 +1,57 @@
+import type { CrewPayMoment, CrewPayStage, ShareCrew } from '../api/types.ts'
+import { crewClaimable } from './crewClaims.ts'
+import { unbrokenMoney } from './format.ts'
+import { claimedStages, dueBy, momentOrder, stageLabel } from './payStages.ts'
+import { formatDay } from './schedule.ts'
+
+type PaidCrew = Pick<ShareCrew, 'startsOn' | 'doneAt' | 'pay' | 'labor'>
+
+export function reachedMoment({ startsOn, doneAt, pay }: Pick<PaidCrew, 'startsOn' | 'doneAt' | 'pay'>, today: string): CrewPayMoment | null {
+  if (pay?.caseAccepted) {
+    return 'acceptance'
+  }
+  if (doneAt) {
+    return 'finish'
+  }
+  return startsOn <= today ? 'entry' : null
+}
+
+function claimableAt(crew: Pick<PaidCrew, 'pay' | 'labor'>, reached: CrewPayMoment | null): number {
+  const stages = crew.pay?.stages ?? []
+  return crew.pay && stages.length > 0 ? Math.max(0, dueBy(stages, reached) - crew.pay.claimed) : crewClaimable(crew)
+}
+
+export function claimableOnceDone(crew: Pick<PaidCrew, 'pay' | 'labor'>): number {
+  return claimableAt(crew, crew.pay?.caseAccepted ? 'acceptance' : 'finish')
+}
+
+export function suggestedClaim(crew: PaidCrew, today: string): number {
+  if (crew.pay?.splitUnknown) {
+    return 0
+  }
+  const due = claimableAt(crew, reachedMoment(crew, today))
+  const stages = crew.pay?.stages ?? []
+  if (due > 0 || !crew.pay || stages.length === 0) {
+    return due
+  }
+  const next = stages.map(({ at }) => dueBy(stages, at)).find((covered) => covered > (crew.pay?.claimed ?? 0))
+  return next === undefined ? 0 : next - crew.pay.claimed
+}
+
+export function claimStagesLine(stages: CrewPayStage[] | undefined, before: number, amount: number | null): string {
+  const covered = claimedStages(stages ?? [], before, amount ?? 0)
+  return covered.length > 0 ? `這筆是${covered.map((stage) => `${stageLabel(stage)}（${unbrokenMoney(stage.amount)}）`).join('、')}` : ''
+}
+
+export function earlyClaimReason(crew: PaidCrew, amount: number, today: string): string {
+  const reached = reachedMoment(crew, today)
+  if (reached === null) {
+    return `還沒進場，進場日是 ${formatDay(crew.startsOn)}。`
+  }
+  const stages = crew.pay?.stages ?? []
+  const early = claimedStages(stages, crew.pay?.claimed ?? 0, amount).find(({ at }) => momentOrder(at) > momentOrder(reached))
+  if (!early) {
+    return ''
+  }
+  return early.at === 'finish' ? `裡面有${stageLabel(early)}那期，您還沒回報完工。` : `裡面有${stageLabel(early)}那期，業主還沒驗收。`
+}

@@ -46,7 +46,7 @@ func TestCrewAgreedPayShowsClaimedSoFarOnOwnLink(t *testing.T) {
 
 	var view shareView
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
-	if view.Crew.Pay == nil || *view.Crew.Pay != (shareCrewPay{Agreed: 65000}) {
+	if view.Crew.Pay == nil || view.Crew.Pay.Agreed != 65000 || view.Crew.Pay.Claimed != 0 || view.Crew.Pay.Ack != nil {
 		t.Fatalf("pay before claims: %+v", view.Crew.Pay)
 	}
 	claim := func(amount int64, description string) {
@@ -64,7 +64,7 @@ func TestCrewAgreedPayShowsClaimedSoFarOnOwnLink(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", ids["第一期"]), map[string]any{"amount": 30000, "spentOn": "2026-12-01"}, http.StatusOK, nil)
 
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
-	if *view.Crew.Pay != (shareCrewPay{Agreed: 65000, Claimed: 70000}) {
+	if view.Crew.Pay.Agreed != 65000 || view.Crew.Pay.Claimed != 70000 {
 		t.Fatalf("pay counts pending and recorded but not returned claims: %+v", view.Crew.Pay)
 	}
 	entry := tc.caseScheduleEntry(caseID, plumbing)

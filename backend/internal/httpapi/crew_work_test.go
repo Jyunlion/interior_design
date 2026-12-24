@@ -90,7 +90,7 @@ func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
 	if !view.Crew.Work.HasConfirmedQuote || fmt.Sprint(view.Crew.Work.Items) != fmt.Sprint(want) {
 		t.Fatalf("work items:\n got %+v\nwant %+v", view.Crew.Work, want)
 	}
-	if view.Crew.Pay == nil || *view.Crew.Pay != (shareCrewPay{Agreed: 65000, Claimed: 30000}) || len(view.Crew.Claims) != 1 {
+	if view.Crew.Pay == nil || view.Crew.Pay.Agreed != 65000 || view.Crew.Pay.Claimed != 30000 || len(view.Crew.Claims) != 1 {
 		t.Fatalf("crew sees its own agreed pay and claims: %+v %+v", view.Crew.Pay, view.Crew.Claims)
 	}
 	var raw, crew map[string]json.RawMessage
