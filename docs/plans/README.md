@@ -286,3 +286,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [compact-design-sheets](2026-12-24-compact-design-sheets.md) | 丈量、櫃體、插座、需求、面材表改成摘要列，丈量連續輸入 | #544 |
 | [money-act-first](2026-12-24-money-act-first.md) | 收支頁與業主請款先列該做的事，已收的收成一列 | #545 |
 | [quote-edit-by-trade](2026-12-24-quote-edit-by-trade.md) | 報價編輯依工種分組、加項目集中在一個面板、送出後先看狀態與明細 | #546 |
+| [portfolio-like-proposal](2026-12-24-portfolio-like-proposal.md) | 業主的提案頁像作品集：滿版封面、全螢幕看照片、從照片吸色 | #548 |
+| [quick-capture-offline-send](2026-12-24-quick-capture-offline-send.md) | 「＋」離線按過儲存的自動補存、支出說明還缺什麼與店家快選、缺失用點的 | #549 |
+| [pin-changes-tell-crew](2026-12-24-pin-changes-tell-crew.md) | 圖釘改了會告訴師傅、號碼各自連號、圖上當場記缺失、圖面清單有縮圖 | #550 |
+| [case-tabs-content-first](2026-12-24-case-tabs-content-first.md) | 點分頁先看到內容、黃點只標最急的事、「設計中」階段、封面自動挑選 | #551 |
+| [home-waiting-days](2026-12-24-home-waiting-days.md) | 首頁寫等了幾天、新增案件先問業主、洽談中的客人與素材庫好找 | #552 |
