@@ -3,6 +3,7 @@ import CaseBeforeAfter from './CaseBeforeAfter.tsx'
 import CaseClosingPack from './CaseClosingPack.tsx'
 import CaseFeedback from './CaseFeedback.tsx'
 import CaseHandover from './CaseHandover.tsx'
+import CasePortfolio from './CasePortfolio.tsx'
 import PunchTab from './PunchTab.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
@@ -15,6 +16,7 @@ function PunchPanel({ caseData, onChanged }: Props) {
       <CaseClosingPack caseData={caseData} />
       <CaseFeedback caseData={caseData} />
       <CaseBeforeAfter caseData={caseData} />
+      {caseData.acceptedAt && <CasePortfolio caseId={caseData.id} />}
     </>
   )
 }

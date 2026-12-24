@@ -369,7 +369,7 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) serveOtherShare(w http.ResponseWriter, r *http.Request, token string, stamp shareViewStamp) {
-	if a.serveCrewStatement(w, r, token, stamp) || a.serveCrewSchedule(w, r, token, stamp) || a.serveClientIntake(w, r, token) {
+	if a.serveCrewStatement(w, r, token, stamp) || a.serveCrewSchedule(w, r, token, stamp) || a.serveClientIntake(w, r, token) || a.servePortfolio(w, r, token) {
 		return
 	}
 	a.resolve(w, r)

@@ -172,6 +172,13 @@ var frontendInputTypes = map[string]any{
 	"InspirationTagsInput":        store.InspirationTagsInput{},
 	"InspirationFromPhotoInput":   store.InspirationFromPhotoInput{},
 	"InspirationPicksInput":       store.InspirationPicksInput{},
+	"PortfolioPhotoRef":           store.PortfolioPhotoRef{},
+	"PortfolioItemInput":          store.PortfolioItemInput{},
+	"PortfolioWorkInput":          store.PortfolioWorkInput{},
+	"PortfolioWorkCreateInput":    store.PortfolioWorkCreateInput{},
+	"PortfolioAgreementInput":     store.PortfolioAgreementInput{},
+	"PortfolioOrderInput":         store.PortfolioOrderInput{},
+	"PortfolioSendInput":          store.PortfolioSendInput{},
 	"ClientFeedbackInput":         store.ClientFeedbackInput{},
 	"HandoverItemInput":           store.HandoverItemInput{},
 	"BeforeAfterPairInput":        store.BeforeAfterPairInput{},
@@ -251,16 +258,19 @@ func jsonFieldNames(value any) []string {
 
 func TestFrontendInputFieldsMatchBackend(t *testing.T) {
 	t.Parallel()
-	source, err := os.ReadFile("../../../frontend/src/api/inputs.ts")
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("frontend sources are not checked out")
+	matches := [][]string{}
+	for _, file := range []string{"inputs.ts", "portfolioInputs.ts"} {
+		source, err := fs.ReadFile(os.DirFS("../../../frontend/src/api"), file)
+		if errors.Is(err, fs.ErrNotExist) {
+			t.Skip("frontend sources are not checked out")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		matches = append(matches, frontendInputLine.FindAllStringSubmatch(string(source), -1)...)
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	matches := frontendInputLine.FindAllStringSubmatch(string(source), -1)
 	if len(matches) != len(frontendInputTypes) {
-		t.Fatalf("inputs.ts declares %d inputs, test knows %d: update frontendInputTypes", len(matches), len(frontendInputTypes))
+		t.Fatalf("the frontend declares %d inputs, test knows %d: update frontendInputTypes", len(matches), len(frontendInputTypes))
 	}
 	for _, match := range matches {
 		backend, ok := frontendInputTypes[match[1]]

@@ -98,6 +98,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	material := env.newMaterial(store.MaterialInput{Name: "地磚", PhotoIDs: []int64{uploadedPhotoID(env.testClient, "/api/material-photos")}})
 	inspirationUnsaved := env.uploadInspiration("never saved")
 	inspirationSaved := env.newInspiration("saved", store.InspirationBatchInput{Room: "living"})
+	portfolioUnsaved := env.uploadFileTo("/api/portfolio/photos", "image/png", encodedPNG(t, 20, 10), http.StatusCreated)
 	intakeUnkept := uploadedPhotoID(visitor, "/api/share/"+intake.Token+"/intake-photos")
 
 	stale := []trackedUpload{
@@ -110,6 +111,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("intake photo never submitted", "client_intake_photos", intakeUnkept),
 		env.track("library photo never saved", "material_photos", materialUnsaved),
 		env.track("inspiration never saved", "inspirations", inspirationUnsaved),
+		env.track("portfolio photo never saved", "portfolio_photos", portfolioUnsaved),
 	}
 	kept := []trackedUpload{
 		env.track("designer stray upload", "photos", designerStray.ID),
@@ -131,7 +133,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 
 	*env.clock = env.clock.Add(24*time.Hour + time.Minute)
 	result := env.runBackupJob(testJobToken, http.StatusOK)
-	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1, Inspirations: 1}
+	want := store.ShareUploadCleanup{Photos: 6, IntakePhotos: 1, MaterialPhotos: 1, Inspirations: 1, PortfolioPhotos: 1}
 	if result.ShareUploads == nil || *result.ShareUploads != want {
 		t.Fatalf("cleanup summary: %+v, want %+v", result.ShareUploads, want)
 	}

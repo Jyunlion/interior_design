@@ -12,7 +12,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wantStatus int) {
+func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wantStatus int) int64 {
 	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
@@ -30,7 +30,11 @@ func (tc *testClient) uploadFileTo(path, contentType string, content []byte, wan
 		tc.t.Fatalf("new request: %v", err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	tc.send(request, wantStatus, nil)
+	var uploaded struct {
+		ID int64 `json:"id"`
+	}
+	tc.send(request, wantStatus, &uploaded)
+	return uploaded.ID
 }
 
 func publicUploadPaths(tc *testClient) map[string]string {

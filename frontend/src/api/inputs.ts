@@ -13,7 +13,7 @@ import type { PaymentRecordUpdateInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
-function only<T extends object>(fields: Fields<T>) {
+export function only<T extends object>(fields: Fields<T>) {
   return (value: T): T => Object.fromEntries(Object.keys(fields).map((key) => [key, value[key as keyof T]])) as T
 }
 

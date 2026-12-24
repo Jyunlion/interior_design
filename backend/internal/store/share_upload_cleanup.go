@@ -26,14 +26,17 @@ const unsavedMaterialPhoto = `material_id IS NULL AND created_at < ?`
 
 const unsavedInspiration = `saved_at IS NULL AND created_at < ?`
 
+const unsavedPortfolioPhoto = `work_id IS NULL AND created_at < ?`
+
 var errShareUploadFileKept = errors.New("share upload file delete failed")
 
 type ShareUploadCleanup struct {
-	Photos         int `json:"photos"`
-	IntakePhotos   int `json:"intakePhotos"`
-	MaterialPhotos int `json:"materialPhotos"`
-	Inspirations   int `json:"inspirations"`
-	FailedFiles    int `json:"failedFiles"`
+	Photos          int `json:"photos"`
+	IntakePhotos    int `json:"intakePhotos"`
+	MaterialPhotos  int `json:"materialPhotos"`
+	Inspirations    int `json:"inspirations"`
+	PortfolioPhotos int `json:"portfolioPhotos"`
+	FailedFiles     int `json:"failedFiles"`
 }
 
 type shareUploadKind struct {
@@ -63,6 +66,12 @@ func (s *Store) PruneStaleShareUploads(ctx context.Context) (ShareUploadCleanup,
 	}
 	inspirations, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "inspirations", where: unsavedInspiration}, cutoff)
 	cleanup.Inspirations = inspirations
+	cleanup.FailedFiles += failed
+	if err != nil {
+		return cleanup, err
+	}
+	portfolioPhotos, failed, err := s.pruneShareUploads(ctx, shareUploadKind{table: "portfolio_photos", where: unsavedPortfolioPhoto}, cutoff)
+	cleanup.PortfolioPhotos = portfolioPhotos
 	cleanup.FailedFiles += failed
 	return cleanup, err
 }

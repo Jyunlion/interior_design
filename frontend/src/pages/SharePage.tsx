@@ -30,6 +30,7 @@ import {
   OutletsView,
   PaymentView,
   PeerView,
+  PortfolioView,
   ProgressView,
   ProposalView,
   PunchView,
@@ -165,13 +166,17 @@ function SharedDocument({ token }: { token: string }) {
 }
 
 function SharedView({ token, view, setView }: { token: string; view: AnyShare; setView: (view: AnyShare) => void }) {
-  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
+  const scope = view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'crew_price' && view.kind !== 'client_intake' && view.kind !== 'portfolio' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
   const { state } = useLocation()
   const visit = useMemo(() => (view.kind === 'progress' ? { token, here: true, asking: false } : visitFromState(state)), [view.kind, token, state])
   const title = useRef<HTMLHeadingElement>(null)
   useArrival(title)
   usePageTitle('case' in view ? sharedTitle(view) : '')
+
+  if (view.kind === 'portfolio') {
+    return <PortfolioView token={token} view={view} />
+  }
 
   if (view.kind === 'client_intake') {
     return (

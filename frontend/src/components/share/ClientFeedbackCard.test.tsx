@@ -40,7 +40,7 @@ describe('ClientFeedbackCard', () => {
     fireEvent.change(within(card).getByLabelText('想對我們說的話（選填）'), { target: { value: ' 工班很準時 ' } })
     expect(within(card).getByText('7／500 字')).toBeInTheDocument()
     fireEvent.change(within(card).getByLabelText('引用時怎麼稱呼您（選填）'), { target: { value: '陳先生' } })
-    fireEvent.click(within(card).getByLabelText('同意設計師使用前後對照照片（不含地址與姓名）作為作品'))
+    fireEvent.click(within(card).getByLabelText('同意設計師公開完工照片與前後對照照片（不含地址與姓名）作為作品'))
     fireEvent.click(submit)
 
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
@@ -53,7 +53,7 @@ describe('ClientFeedbackCard', () => {
     render(<ClientFeedbackCard token="tok" feedback={submitted} onUpdated={() => undefined} />)
     const card = screen.getByRole('region', { name: '完工回饋' })
     expect(within(card).getByText('收尾很乾淨')).toBeInTheDocument()
-    expect(within(card).getByText('前後對照照片：同意・引用回饋文字：未同意')).toBeInTheDocument()
+    expect(within(card).getByText('公開作品照片：同意・引用回饋文字：未同意')).toBeInTheDocument()
     expect(within(card).getByText('可修改到 12/26（六）')).toBeInTheDocument()
 
     fireEvent.click(within(card).getByRole('button', { name: '修改回饋' }))

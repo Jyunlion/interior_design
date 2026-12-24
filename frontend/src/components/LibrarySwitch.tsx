@@ -17,6 +17,9 @@ function LibrarySwitch() {
       <NavLink className={optionClass} to={inspirationsPath}>
         靈感
       </NavLink>
+      <NavLink className={optionClass} to="/catalog/portfolio">
+        作品集
+      </NavLink>
     </nav>
   )
 }

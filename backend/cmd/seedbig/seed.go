@@ -479,6 +479,14 @@ var seedStatements = []string{
 	        CASE WHEN n % 6 = 0 THEN (SELECT MIN(id) FROM cases) + n % 4 END, :now, :now, :now
 	 FROM generate_series(1, 400) n`,
 
+	`INSERT INTO portfolio_works (title, styles, area_ping, district, story, position, agreed_by, agreed_on, agreed_how, agreed_at, published_at, created_at, updated_at)
+	 SELECT '作品 ' || n, jsonb_build_array((ARRAY['modern','nordic','japanese','cream','wabisabi','industrial','luxury'])[n % 7 + 1]), 20 + n, '台北市信義區', '保留老屋的窗，把光帶進餐廚。', n, '業主', '2026-10-01', 'line', :now, :now, :now, :now
+	 FROM generate_series(1, 40) n`,
+
+	`INSERT INTO portfolio_photos (work_id, file_name, content_type, space, is_cover, position, created_at)
+	 SELECT w.id, 'portfolio-' || w.id || '-' || n || '.jpg', 'image/jpeg', (ARRAY['客廳','餐廳','廚房','主臥','客浴'])[n / 5 + 1], n = 0, n, :now
+	 FROM portfolio_works w, generate_series(0, 24) n`,
+
 	`UPDATE photos SET inspiration_id = (SELECT MIN(id) FROM inspirations) + photos.id % 400
 	 WHERE id IN (SELECT photo_id FROM design_proposal_items) AND id % 3 = 0`,
 

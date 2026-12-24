@@ -96,14 +96,16 @@ function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', ...p
   return (
     <>
       {options.map((option) => (
-        <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name}>
-          <div className="spread__text">
-            <div className="proposal-option__name">
-              <h2>{option.name}</h2>
-              {option.chosen && <span className="badge badge--confirmed">{chosenLabel}</span>}
+        <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name || undefined}>
+          {option.name && (
+            <div className="spread__text">
+              <div className="proposal-option__name">
+                <h2>{option.name}</h2>
+                {option.chosen && <span className="badge badge--confirmed">{chosenLabel}</span>}
+              </div>
+              {option.description && <p className="pre-wrap">{option.description}</p>}
             </div>
-            {option.description && <p className="pre-wrap">{option.description}</p>}
-          </div>
+          )}
           {option.sections.map((section) => (
             <SpaceSpread key={section.id} section={section} option={option} coverId={coverId} onOpen={viewing.open} {...photos} />
           ))}
