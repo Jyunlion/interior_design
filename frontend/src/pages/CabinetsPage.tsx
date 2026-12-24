@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { cabinetsApi } from '../api/client.ts'
 import type { Cabinet, CabinetInput, CabinetLine, CabinetList } from '../api/types.ts'
 import CabinetComposer from '../components/CabinetComposer.tsx'
+import PlanSpots from '../components/plan/PlanSpots.tsx'
 import CabinetRow from '../components/CabinetRow.tsx'
 import CabinetSpec from '../components/CabinetSpec.tsx'
 import CabinetVersion from '../components/CabinetVersion.tsx'
@@ -33,63 +34,65 @@ function CabinetsPage() {
   const add = (run: RunChange<CabinetList>) => (cabinets: CabinetInput[]) => run(() => cabinetsApi.add(caseId, cabinets))
 
   return (
-    <ClientListPage<CabinetLine, Cabinet, CabinetList>
-      kind="cabinets"
-      name="櫃體表"
-      backTo={(id) => listBackPath(params, id)}
-      calls={cabinetsApi}
-      empty="把家裡每一座櫃子的尺寸、板材和五金列出來，傳給業主確認一次。木作、系統櫃和廚具師傅會在自己的連結看到確認過的表，報價也能直接帶入尺數。"
-      itemsOf={(list) => list.cabinets}
-      summary={cabinetsSummary}
-      wording={{ title: cabinetTitle, noteOf: (line) => line.clientNote }}
-      changesSince={cabinetChanges}
-      message={cabinetsMessage}
-      reminder={cabinetsReminderMessage}
-      imports={(list, run) => (
-        <>
-          <ItemSizesReference caseId={caseId} />
-          <ListQuoteCard list={cabinetQuote} caseId={caseId} listed={measuredForQuote(list.cabinets)} />
-          <ListCopy
-            name="櫃體"
-            unit="座"
-            sources={() => cabinetsApi.sources(caseId)}
-            itemsOf={cabinetsOf}
-            notListed={(cabinets) => cabinetsNotListed(list.cabinets, cabinets)}
-            keyOf={(cabinet) => `${cabinet.space}-${cabinet.name}`}
-            line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
-            onAdd={add(run)}
+    <PlanSpots caseId={caseId}>
+      <ClientListPage<CabinetLine, Cabinet, CabinetList>
+        kind="cabinets"
+        name="櫃體表"
+        backTo={(id) => listBackPath(params, id)}
+        calls={cabinetsApi}
+        empty="把家裡每一座櫃子的尺寸、板材和五金列出來，傳給業主確認一次。木作、系統櫃和廚具師傅會在自己的連結看到確認過的表，報價也能直接帶入尺數。"
+        itemsOf={(list) => list.cabinets}
+        summary={cabinetsSummary}
+        wording={{ title: cabinetTitle, noteOf: (line) => line.clientNote }}
+        changesSince={cabinetChanges}
+        message={cabinetsMessage}
+        reminder={cabinetsReminderMessage}
+        imports={(list, run) => (
+          <>
+            <ItemSizesReference caseId={caseId} />
+            <ListQuoteCard list={cabinetQuote} caseId={caseId} listed={measuredForQuote(list.cabinets)} />
+            <ListCopy
+              name="櫃體"
+              unit="座"
+              sources={() => cabinetsApi.sources(caseId)}
+              itemsOf={cabinetsOf}
+              notListed={(cabinets) => cabinetsNotListed(list.cabinets, cabinets)}
+              keyOf={(cabinet) => `${cabinet.space}-${cabinet.name}`}
+              line={(cabinet) => <CabinetSpec cabinet={cabinet} />}
+              onAdd={add(run)}
+            />
+          </>
+        )}
+        composer={(list, run) => <CabinetComposer cabinets={list.cabinets} spaces={spacesOf(list)} onAdd={add(run)} />}
+        addLabel="加櫃子"
+        foldsComposer
+        editedHint="師傅的連結還是上次業主確認的版本，並先寫「設計師正在修改，先不要下料」，等業主確認新版才換。"
+        row={(cabinet, list, controls, run) => (
+          <CabinetRow
+            key={cabinet.id}
+            {...controls}
+            cabinet={cabinet}
+            others={list.cabinets.filter(({ id }) => id !== cabinet.id)}
+            spaces={spacesOf(list)}
+            onSave={(input) => run(() => cabinetsApi.update(cabinet.id, input))}
+            onRemove={() => run(() => cabinetsApi.remove(cabinet.id))}
           />
-        </>
-      )}
-      composer={(list, run) => <CabinetComposer cabinets={list.cabinets} spaces={spacesOf(list)} onAdd={add(run)} />}
-      addLabel="加櫃子"
-      foldsComposer
-      editedHint="師傅的連結還是上次業主確認的版本，並先寫「設計師正在修改，先不要下料」，等業主確認新版才換。"
-      row={(cabinet, list, controls, run) => (
-        <CabinetRow
-          key={cabinet.id}
-          {...controls}
-          cabinet={cabinet}
-          others={list.cabinets.filter(({ id }) => id !== cabinet.id)}
-          spaces={spacesOf(list)}
-          onSave={(input) => run(() => cabinetsApi.update(cabinet.id, input))}
-          onRemove={() => run(() => cabinetsApi.remove(cabinet.id))}
-        />
-      )}
-      version={(lines) => <CabinetVersion lines={lines} />}
-      onListed={setListed}
-      notice={<ListCrewNews {...crewNews} caseId={caseId} redo="櫃子已經做好，要請他回來修改或重做。" held={held} />}
-      extraAction={
-        !held &&
-        waiting &&
-        others.length === 0 &&
-        !crewNews.news && (
-          <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
-            告訴師傅改了
-          </button>
-        )
-      }
-    />
+        )}
+        version={(lines) => <CabinetVersion lines={lines} />}
+        onListed={setListed}
+        notice={<ListCrewNews {...crewNews} caseId={caseId} redo="櫃子已經做好，要請他回來修改或重做。" held={held} />}
+        extraAction={
+          !held &&
+          waiting &&
+          others.length === 0 &&
+          !crewNews.news && (
+            <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
+              告訴師傅改了
+            </button>
+          )
+        }
+      />
+    </PlanSpots>
   )
 }
 

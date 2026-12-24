@@ -449,6 +449,13 @@ var seedStatements = []string{
 	 FROM case_cabinets k JOIN cases c ON c.id = k.case_id CROSS JOIN generate_series(1, 2) v WHERE c.archived_at IS NOT NULL OR k.id % 15 < 12
 	 GROUP BY k.case_id, v, c.created_at, c.client_name`,
 
+	`UPDATE case_documents SET plan_file = 'plan-' || id || '.jpg', plan_page = 1 WHERE category = 'drawing' AND version = 2`,
+
+	`INSERT INTO plan_pins (case_id, drawing_group_id, number, kind, outlet_id, x, y, created_at, updated_at)
+	 SELECT o.case_id, d.group_id, o.number, 'outlet', o.id, (o.number % 8) * 0.1 + 0.1, (o.number / 8) * 0.15 + 0.1, o.created_at, o.created_at
+	 FROM (SELECT id, case_id, created_at, row_number() OVER (PARTITION BY case_id ORDER BY id) AS number FROM case_outlets) o
+	 JOIN case_documents d ON d.case_id = o.case_id AND d.version = 2 AND d.title = '水電圖' WHERE o.number <= 36`,
+
 	`INSERT INTO case_cabinet_lists (case_id, awaiting, changed_at) SELECT id, archived_at IS NULL, created_at FROM cases`,
 
 	`INSERT INTO crew_content_views (crew_assignment_id, case_id, known, shown)

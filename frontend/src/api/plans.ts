@@ -1,0 +1,26 @@
+import { documentFileUrl, request, shareProgressDocumentUrl } from './client.ts'
+import { planPinChangeInput, planPinInput } from './inputs.ts'
+import type { DrawingPlan, PlanPinChangeInput, PlanPinInput, PlanSpots } from './types.ts'
+
+const imageQuery = (image: string) => `?size=plan&v=${encodeURIComponent(image)}`
+
+export const planImageUrl = (documentId: number, image: string) => documentFileUrl(documentId) + imageQuery(image)
+
+export const sharedPlanImageUrl = (token: string, documentId: number, image: string) => shareProgressDocumentUrl(token, documentId) + imageQuery(image)
+
+function planImageForm(image: Blob, page: number): FormData {
+  const form = new FormData()
+  form.append('file', image, 'plan.jpg')
+  form.append('page', String(page))
+  return form
+}
+
+export const plansApi = {
+  spots: (caseId: number) => request<PlanSpots>('GET', `/cases/${caseId}/plan-spots`),
+  plan: (caseId: number, groupId: number) => request<DrawingPlan>('GET', `/cases/${caseId}/drawings/${groupId}/plan`),
+  saveImage: (documentId: number, image: Blob, page: number) => request<DrawingPlan>('PUT', `/documents/${documentId}/plan-image`, planImageForm(image, page)),
+  add: (documentId: number, input: PlanPinInput) => request<DrawingPlan>('POST', `/documents/${documentId}/pins`, planPinInput(input)),
+  change: (pinId: number, input: PlanPinChangeInput) => request<DrawingPlan>('PUT', `/plan-pins/${pinId}`, planPinChangeInput(input)),
+  remove: (pinId: number) => request<DrawingPlan>('DELETE', `/plan-pins/${pinId}`),
+  markChecked: (documentId: number) => request<DrawingPlan>('POST', `/documents/${documentId}/pins-checked`),
+}

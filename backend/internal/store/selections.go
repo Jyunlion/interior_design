@@ -302,6 +302,9 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 		if err := keepSurfacesOfPlace(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := keepPinsOfPlace(ctx, tx, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM material_selections WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete selection: %w", err)
 		}

@@ -119,6 +119,8 @@ var frontendInputTypes = map[string]any{
 	"TransferReportInput":         store.TransferReportInput{},
 	"TransferReportDismissInput":  store.TransferReportDismissInput{},
 	"TransferBatchInput":          store.TransferBatchInput{},
+	"PlanPinInput":                store.PlanPinInput{},
+	"PlanPinChangeInput":          store.PlanPinChangeInput{},
 	"CrewStatementReplyInput":     store.CrewStatementReplyInput{},
 	"CrewAliasInput":              store.CrewAliasInput{},
 	"CrewNameDismissalInput":      store.CrewNameDismissalInput{},

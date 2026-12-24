@@ -1,18 +1,19 @@
 import { shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseDocument, ShareCrew, ShareDrawingView } from '../../api/types.ts'
+import type { CaseDocument, SharedPlan, ShareCrew, ShareDrawingView } from '../../api/types.ts'
 import { drawingsForCrew, previewTypes } from '../../lib/crewDrawings.ts'
 import { formatDate, formatShortDateTime } from '../../lib/format.ts'
 import DocumentList from './DocumentList.tsx'
+import SharedPlanButton from './SharedPlanButton.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
 
-type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'trade' | 'doneAt' | 'drawingUpdates' | 'drawingViews'> }
+type Props = { token: string; crew: Pick<ShareCrew, 'drawings' | 'plans' | 'trade' | 'doneAt' | 'drawingUpdates' | 'drawingViews'> }
 
 function seenText(view: ShareDrawingView): string {
   return `✓ ${view.by} ${formatShortDateTime(view.at)} 看過這版`
 }
 
-function OwnDrawing({ token, drawing, view }: { token: string; drawing: CaseDocument; view?: ShareDrawingView }) {
+function OwnDrawing({ token, drawing, view, plans }: { token: string; drawing: CaseDocument; view?: ShareDrawingView; plans?: SharedPlan[] }) {
   const url = shareProgressDocumentUrl(token, drawing.id)
   return (
     <li>
@@ -35,6 +36,7 @@ function OwnDrawing({ token, drawing, view }: { token: string; drawing: CaseDocu
           ›
         </span>
       </a>
+      <SharedPlanButton token={token} drawing={drawing} plans={plans} />
     </li>
   )
 }
@@ -53,7 +55,7 @@ export function OwnDrawings({ token, crew }: Props) {
       </h2>
       <ul className="group">
         {own.map((drawing) => (
-          <OwnDrawing key={drawing.id} token={token} drawing={drawing} view={views.find((view) => view.documentId === drawing.id)} />
+          <OwnDrawing key={drawing.id} token={token} drawing={drawing} view={views.find((view) => view.documentId === drawing.id)} plans={crew.plans} />
         ))}
       </ul>
     </section>
@@ -89,11 +91,11 @@ function CrewDrawings({ token, crew }: Props) {
       {!shownAbove && own.length > 0 && (
         <>
           <h3 className="crew-drawings__heading">你要看的</h3>
-          <DocumentList token={token} documents={own} heading="" />
+          <DocumentList token={token} documents={own} heading="" plans={crew.plans} />
           {untagged.length > 0 && <h3 className="crew-drawings__heading">其他施工圖</h3>}
         </>
       )}
-      <DocumentList token={token} documents={untagged} heading="" />
+      <DocumentList token={token} documents={untagged} heading="" plans={crew.plans} />
       {others.length > 0 && (
         <details className="crew-drawings__others">
           <summary>其他工種的圖（{others.length} 份）</summary>

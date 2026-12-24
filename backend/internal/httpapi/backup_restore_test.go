@@ -284,6 +284,11 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
 	tc.quoteWithOutlets(tc.newCase("插座報價"), 12, 9)
 	tc.seedConfirmedCabinets(caseID)
+	tc.savePlanImage(secondPlan.ID, 1, "image/png", planPNG, http.StatusOK)
+	tc.pin(secondPlan, at(store.PlanOutlet, tc.outlets(caseID).Outlets[0].ID), http.StatusCreated)
+	tc.pin(secondPlan, at(store.PlanCabinet, tc.cabinets(caseID).Cabinets[0].ID), http.StatusCreated)
+	tc.pin(secondPlan, note("這面牆不能打"), http.StatusCreated)
+	tc.savePlanImage(secondPlan.ID, 2, "image/png", planPNG+"2", http.StatusOK)
 	tc.askCabinetsChange(tc.cabinets(caseID).ShareToken, "電視櫃太長", store.CabinetsReply{}, http.StatusOK)
 	tc.addCabinets(caseID, cabinetSpec("書房", "書櫃", 180))
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
@@ -503,6 +508,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["case_documents"], "needs_crew_check") || !anyRowContains(t, tables["case_documents"], "revision_trades", "水電") || !anyRowHas(t, tables["crew_drawing_views"], "crew_assignment_id") {
 		t.Fatal("seed data must include a drawing change that a crew confirmed")
+	}
+	if !anyRowIsTrue(t, tables["case_documents"], "pins_unchecked") || !anyRowHas(t, tables["plan_pins"], "cabinet_id") || !anyRowContains(t, tables["plan_pins"], "note", "這面牆不能打") {
+		t.Fatal("seed data must include pins on a drawing that wait for a check")
 	}
 	if !anyRowContains(t, tables["crew_contacts"], "insurance_note", "國泰產險") || !anyRowContains(t, tables["crew_contacts"], "insurance_updated_by", store.CrewInsuranceByCrew) {
 		t.Fatal("seed data must include crew insurance the crew filled in")

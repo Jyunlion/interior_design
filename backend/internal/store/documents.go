@@ -64,7 +64,10 @@ type CaseDocument struct {
 	RevisionTrades   []string          `json:"revisionTrades,omitempty"`
 	PreviousApproval *PreviousApproval `json:"previousApproval,omitempty"`
 
-	fileName string
+	fileName      string
+	planFile      string
+	planPage      int
+	pinsUnchecked bool
 }
 
 func (d CaseDocument) FileName() string {
@@ -101,7 +104,7 @@ func (input DocumentInput) normalized() (DocumentInput, error) {
 	return input, checkDocumentTrades(input.Category, input.Trades)
 }
 
-var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades,
+var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades, plan_file, plan_page, pins_unchecked,
 	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
 	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
 	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
@@ -116,7 +119,7 @@ func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var requestedAt, confirmedAt, remindedAt, sentAt sql.NullString
 	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
-		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.NeedsCrewCheck, &revisionTrades, &document.Latest,
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.NeedsCrewCheck, &revisionTrades, &document.planFile, &document.planPage, &document.pinsUnchecked, &document.Latest,
 		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken, &sentAt)
 	if err != nil {
 		return CaseDocument{}, err
@@ -265,9 +268,9 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now, trades, needsCheck, revisionTrades).Scan(&id)
+			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at, trades, needs_crew_check, revision_trades, pins_unchecked)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, EXISTS (SELECT 1 FROM plan_pins WHERE drawing_group_id = ?)) RETURNING id`,
+			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now, trades, needsCheck, revisionTrades, groupID).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert document: %w", err)
 		}
@@ -297,8 +300,9 @@ func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.Rea
 }
 
 func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
-	var fileName string
+	var fileName, planFile string
 	err := s.inTx(ctx, func(tx *Tx) error {
+		var groupID int64
 		var confirmed, viewed bool
 		err := tx.QueryRowContext(ctx,
 			`SELECT EXISTS (SELECT 1 FROM document_approvals WHERE document_id = case_documents.id AND confirmed_at IS NOT NULL),
@@ -320,12 +324,19 @@ func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 		if err := revokeShareLinks(ctx, tx, ShareDrawingApproval, id, s.timestamp()); err != nil {
 			return err
 		}
-		return tx.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name`, id).Scan(&fileName)
+		if err := tx.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name, plan_file, group_id`, id).Scan(&fileName, &planFile, &groupID); err != nil {
+			return fmt.Errorf("delete document: %w", err)
+		}
+		return deletePinsOfRemovedDrawing(ctx, tx, groupID)
 	})
 	if err != nil {
 		return err
 	}
-	for _, file := range withThumbs([]string{fileName}) {
+	files := withThumbs([]string{fileName})
+	if planFile != "" {
+		files = append(files, planFile)
+	}
+	for _, file := range files {
 		if err := s.photos.Delete(ctx, file); err != nil {
 			return fmt.Errorf("delete document file: %w", err)
 		}

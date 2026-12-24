@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseDocument, CrewDrawingStatus } from '../../api/types.ts'
 import DocumentsTab from './DocumentsTab.tsx'
@@ -46,7 +47,7 @@ describe('DocumentsTab', () => {
         return Promise.resolve(jsonResponse(documents))
       }),
     )
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('第 1 版')).toBeInTheDocument()
     pickFromRowMenu('上傳新版本')
@@ -77,7 +78,7 @@ describe('DocumentsTab', () => {
         return Promise.resolve(jsonResponse(String(input).endsWith('/schedule') ? [{ trade: '弱電', doneAt: null }] : [document]))
       }),
     )
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('給水電工程看')).toBeInTheDocument()
     pickFromRowMenu('改工種')
@@ -118,7 +119,7 @@ describe('DocumentsTab', () => {
       }),
     )
     const onChanged = vi.fn()
-    render(<DocumentsTab caseData={caseData} onChanged={onChanged} />)
+    render(<DocumentsTab caseData={caseData} onChanged={onChanged} />, { wrapper: MemoryRouter })
 
     await findRowMenu()
     pickFromRowMenu('上傳新版本')
@@ -155,7 +156,7 @@ describe('DocumentsTab', () => {
         return Promise.resolve(jsonResponse(url.endsWith('/drawing-views') ? { crews: [], views } : url.endsWith('/documents') ? documents : []))
       }),
     )
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('師傅看過的紀錄（1）')).toBeInTheDocument()
     pickFromRowMenu('舊版本（1）與刪除')
@@ -172,7 +173,7 @@ describe('DocumentsTab', () => {
 
   it('names a new upload after the picked file', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     fireEvent.click(await screen.findByRole('button', { name: '上傳圖面或合約' }))
     const file = new File(['x'], '平面配置圖.pdf', { type: 'application/pdf' })
@@ -203,7 +204,7 @@ describe('DocumentsTab', () => {
         return Promise.resolve(jsonResponse(documents))
       }),
     )
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('尚未請業主確認（業主已確認 v1（12/2））')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '請業主確認這一版' }))
@@ -233,7 +234,7 @@ describe('DocumentsTab', () => {
         return Promise.resolve(jsonResponse([{ ...doc(2, 1), latest: true }]))
       }),
     )
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     await findRowMenu()
     pickFromRowMenu('傳檔案連結')
@@ -247,7 +248,7 @@ describe('DocumentsTab', () => {
     const confirmed = { ...doc(3, 3), latest: true, approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-20T02:00:00Z', confirmedBy: '王先生', signed: true } }
     const waiting = { ...doc(4, 1), groupId: 2, title: '立面圖', latest: true, approval: { requestedAt: '2026-01-01T02:00:00Z', sentAt: '2026-01-01T02:00:00Z', confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'old' } }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : [confirmed, waiting]))))
-    render(<DocumentsTab caseData={caseData} />)
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
 
     expect(await screen.findByText('業主已確認 v3（12/20）')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王先生 的簽名' })).toHaveAttribute('src', '/api/signatures/drawing/3')

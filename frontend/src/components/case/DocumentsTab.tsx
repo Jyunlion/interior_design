@@ -23,6 +23,8 @@ import { openTrades } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
 import ClampedNote from '../ClampedNote.tsx'
+import PlanEntryButton from '../plan/PlanEntryButton.tsx'
+import PlanSpots from '../plan/PlanSpots.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -140,32 +142,34 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
       })}
       {loaded && groups.length === 0 && <p className="muted">還沒有檔案。改版時按「上傳新版本」，師傅和業主的連結就會換成最新版。</p>}
       {groups.length > 0 && (
-        <ul className="group">
-          {groups.map(({ latest, older }) => (
-            <DocumentRow
-              key={latest.groupId}
-              caseData={caseData}
-              latest={latest}
-              older={older}
-              findOpen={findOpen}
-              scheduled={scheduled}
-              reviewPanel={
-                reviews &&
-                latest.category === 'drawing' && (
-                  <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
-                )
-              }
-              crewViews={crewViews}
-              leads={latest.id === leading}
-              onChanged={reloadAll}
-              onNewVersion={() => {
-                setUploaded('')
-                uploads.open(latest.groupId)
-              }}
-              onDelete={remove}
-            />
-          ))}
-        </ul>
+        <PlanSpots caseId={caseData.id} version={documents}>
+          <ul className="group">
+            {groups.map(({ latest, older }) => (
+              <DocumentRow
+                key={latest.groupId}
+                caseData={caseData}
+                latest={latest}
+                older={older}
+                findOpen={findOpen}
+                scheduled={scheduled}
+                reviewPanel={
+                  reviews &&
+                  latest.category === 'drawing' && (
+                    <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
+                  )
+                }
+                crewViews={crewViews}
+                leads={latest.id === leading}
+                onChanged={reloadAll}
+                onNewVersion={() => {
+                  setUploaded('')
+                  uploads.open(latest.groupId)
+                }}
+                onDelete={remove}
+              />
+            ))}
+          </ul>
+        </PlanSpots>
       )}
       {!uploads.isOpen('new') && (
         <ActionBar>
@@ -254,6 +258,11 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
       {trades.length > 0 && <span className="muted">給{trades.join('、')}看</span>}
       {latest.note && <ClampedNote text={latest.note} about={latest.title} />}
       <ErrorText message={error} />
+      {latest.category === 'drawing' && (
+        <div className="button-row">
+          <PlanEntryButton document={latest} />
+        </div>
+      )}
       {editingTrades && (
         <TradesEditor
           document={latest}

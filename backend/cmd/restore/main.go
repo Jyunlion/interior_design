@@ -48,6 +48,7 @@ var tableLabels = map[string]string{
 	"site_logs":                  "施工日誌",
 	"photos":                     "照片紀錄",
 	"case_documents":             "文件紀錄",
+	"plan_pins":                  "圖面上標的位置",
 	"catalog_items":              "項目庫",
 	"studio_profile":             "工作室資料",
 	"studio_logo":                "工作室標誌",

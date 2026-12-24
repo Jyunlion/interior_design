@@ -3,6 +3,7 @@ import { heightText, outletListed, outletTitle, requestedKind, usualHeight } fro
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import ListItemPanel from './ListItemPanel.tsx'
 import OutletFields from './OutletFields.tsx'
+import PlanSpotLink from './plan/PlanSpotLink.tsx'
 import RowEditor from './RowEditor.tsx'
 
 type Props = {
@@ -23,22 +24,25 @@ function OutletRow({ outlet, others, spaces, confirmed, rows, onSave, onRemove }
   const requested = outlet.kind === requestedKind
   return (
     <li id={`item-${outlet.id}`} className={`need${outlet.needsReview ? ' need--review' : ''}`}>
-      <button type="button" className="outlet-row" aria-expanded={rows.isOpen(outlet.id)} onClick={() => rows.toggle(outlet.id)}>
-        <span className="outlet-row__what">
-          <span className="need__text">{requested ? outlet.purpose : outlet.kind}</span>
-          {!requested && outlet.purpose && <span>{outlet.purpose}</span>}
-          {outlet.note && <span className="muted">備註：{outlet.note}</span>}
-          {outlet.clientNote && <span className="muted">業主備註：{outlet.clientNote}</span>}
-          {outlet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填種類和高度' : '業主補充的'}</span>}
-          {outlet.needsReview && <span className="text-warning">還沒看過</span>}
-        </span>
-        {!requested && (
-          <span className="outlet-row__numbers">
-            <strong>×{outlet.quantity}</strong>
-            <span className="muted">{heightText(outlet.heightCm)}</span>
+      <div className="plan-spot-row">
+        <button type="button" className="outlet-row" aria-expanded={rows.isOpen(outlet.id)} onClick={() => rows.toggle(outlet.id)}>
+          <span className="outlet-row__what">
+            <span className="need__text">{requested ? outlet.purpose : outlet.kind}</span>
+            {!requested && outlet.purpose && <span>{outlet.purpose}</span>}
+            {outlet.note && <span className="muted">備註：{outlet.note}</span>}
+            {outlet.clientNote && <span className="muted">業主備註：{outlet.clientNote}</span>}
+            {outlet.addedByClient && <span className="muted">{requested ? '業主想加的，點開填種類和高度' : '業主補充的'}</span>}
+            {outlet.needsReview && <span className="text-warning">還沒看過</span>}
           </span>
-        )}
-      </button>
+          {!requested && (
+            <span className="outlet-row__numbers">
+              <strong>×{outlet.quantity}</strong>
+              <span className="muted">{heightText(outlet.heightCm)}</span>
+            </span>
+          )}
+        </button>
+        <PlanSpotLink kind="outlet" id={outlet.id} name={outletTitle(outlet)} />
+      </div>
       <RowEditor rows={rows} row={outlet.id}>
         <ListItemPanel
           start={startingDraft(outlet)}

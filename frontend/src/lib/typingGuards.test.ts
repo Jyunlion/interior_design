@@ -19,7 +19,7 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/CatalogPicker.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
+  'components/CatalogPicker.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
 ]
 

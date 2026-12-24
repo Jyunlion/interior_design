@@ -134,7 +134,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         )}
         {progress.documents.length > 0 && (
           <ShareFold id="client-drawings-title" title="圖面與合約" meta={`${progress.documents.length} 份`}>
-            <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" />
+            <DocumentList token={token} documents={progress.documents} heading="" revisions="approval" plans={progress.plans} />
           </ShareFold>
         )}
         <ClientDocumentList
