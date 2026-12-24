@@ -111,6 +111,14 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
   })
 
+  await test.step('the case leads to the first meeting, with what the questionnaire left open already picked', async () => {
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /下一步：.* 見面，問卷要追問/ }).click()
+    const followUps = page.getByRole('region', { name: /^需求調查要追問的/ })
+    await expect(followUps.getByRole('button', { name: /希望什麼時候完工/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(followUps.getByRole('button', { name: /要保留或沿用的：鋼琴/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   await test.step('condition and reference photos land in separate site logs', async () => {
     await page.goto(`/cases/${caseId}?tab=logs`)
     const log = page.getByRole('listitem').filter({ hasText: '新客需求調查附的現況照片（1 張）' })

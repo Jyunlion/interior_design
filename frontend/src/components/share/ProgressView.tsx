@@ -28,6 +28,7 @@ import ProgressSiteLogs from './ProgressSiteLogs.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import ShareFold from './ShareFold.tsx'
+import { stageDates } from '../../lib/progressStage.ts'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
@@ -65,6 +66,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
   }
   const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   const designSteps = progress.designSteps ?? []
+  const stage = progress.stage && designSteps.length > 0 ? stageDates(progress.stage) : progress.stage
   const openDesignSteps = progress.openDesignSteps ?? []
   const today = todayInTaipei()
   return (
@@ -81,7 +83,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           onUpdated={onUpdated}
         />
         {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
-        {progress.stage && <StageCard stage={progress.stage} />}
+        {stage && <StageCard stage={stage} />}
         {!progress.acceptedAt && <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />}
         {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
         {progress.acceptedAt && (

@@ -98,6 +98,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/photos.zip":                   a.exportCasePhotos,
 		"PUT /api/cases/{id}/construction-finished":        a.setConstructionFinished,
 		"POST /api/cases/{id}/no-visit-needed":             a.setNoVisitNeeded,
+		"PUT /api/cases/{id}/design-stage/skipped":         a.setDesignStageSkipped,
 		"POST /api/cases/{id}/archive":                     a.archiveCase,
 		"POST /api/cases/{id}/unarchive":                   a.unarchiveCase,
 		"GET /api/catalog":                                 a.listCatalog,

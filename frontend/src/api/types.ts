@@ -205,7 +205,7 @@ export type AgendaOutcome = '' | 'talked' | 'later'
 
 export type AgendaLine = {
   key: string
-  kind: FinalKind | 'need' | 'request' | 'proposal' | 'design_agreement' | 'promise' | 'own'
+  kind: FinalKind | 'need' | 'request' | 'proposal' | 'design_agreement' | 'promise' | 'own' | 'intake'
   id?: number
   title: string
   source?: 'quote' | 'design_agreement'
@@ -276,6 +276,7 @@ export type Case = CaseInput & {
   invoiceInfo?: InvoiceInfo | null
   workCalendar?: WorkCalendar
   budgetQuote?: BudgetQuote | null
+  designStage?: DesignStage | null
 }
 
 export type BudgetQuote = {
@@ -2801,6 +2802,7 @@ export type ProgressStage = {
   next: ProgressStageItem[]
   checking?: string[]
   percent?: number
+  design?: ClientDesignStage
 }
 
 export type ReportAcceptedCase = {
@@ -3483,6 +3485,7 @@ export type DesignStep = {
   doneAt: string | null
   skippedAt?: string
   proof?: DesignStepProof
+  finished: boolean
   unseenChangeFrom?: string
   changeSeenAt?: string
   createdAt: string
@@ -3492,6 +3495,7 @@ export type DesignSchedule = {
   steps: DesignStep[]
   startOn: string
   started: boolean
+  signed: boolean
   progressToken: string
   agreedEnd?: AgreedDesignEnd
 }
@@ -3504,7 +3508,7 @@ export type AgreedDesignEnd = {
   waitingExcluded: boolean
 }
 
-export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>
+export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'> & { kind?: DesignStepKind }
 
 export type ShareDesignStep = { name: string; dueOn: string; changedFrom?: string; done: boolean }
 
@@ -3966,3 +3970,15 @@ export type ShareWorkOrder = ShareWorkOrderTerms & {
   before?: ShareWorkOrderTerms
   asked?: AnsweredObjection & { before: ShareWorkOrderTerms }
 }
+
+export type DesignStageStepKey = 'meet' | 'estimate' | 'agreement' | 'measure' | 'needs' | 'proposal' | 'choices' | 'quote' | 'sign'
+
+export type DesignStageStepState = 'todo' | 'draft' | 'unsent' | 'asked' | 'waiting' | 'done' | 'passed' | 'skipped'
+
+export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepState; on?: string; targetId?: number; skippable?: boolean }
+
+export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean }
+
+export type ClientDesignStage = 'talking' | 'planning' | 'proposal' | 'detailing' | 'quote' | 'signed'
+
+export type DesignStageSkipInput = { step: DesignStageStepKey; skipped: boolean }

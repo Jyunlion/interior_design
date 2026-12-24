@@ -78,6 +78,7 @@ type DesignStep struct {
 	DoneAt      *time.Time            `json:"doneAt"`
 	SkippedAt   *time.Time            `json:"skippedAt,omitempty"`
 	Proof       DesignStepProof       `json:"proof,omitempty"`
+	Finished    bool                  `json:"finished"`
 	CreatedAt   time.Time             `json:"createdAt"`
 
 	UnseenChangeFrom string     `json:"unseenChangeFrom,omitempty"`
@@ -89,14 +90,15 @@ func (step DesignStep) open() bool {
 }
 
 type ClientDesignSchedule struct {
-	Steps   []DesignStep
-	Started bool
+	Steps    []DesignStep
+	OpenOnly bool
 }
 
 type DesignSchedule struct {
 	Steps         []DesignStep `json:"steps"`
 	StartOn       string       `json:"startOn"`
 	Started       bool         `json:"started"`
+	Signed        bool         `json:"signed"`
 	ProgressToken string       `json:"progressToken"`
 
 	AgreedEnd *domain.AgreedDesignEnd `json:"agreedEnd,omitempty"`
@@ -110,8 +112,9 @@ type DatedDesignStep struct {
 }
 
 type DueDesignStep struct {
-	Name  string `json:"name"`
-	DueOn string `json:"dueOn"`
+	Name  string                `json:"name"`
+	DueOn string                `json:"dueOn"`
+	Kind  domain.DesignStepKind `json:"kind,omitempty"`
 }
 
 const designStepColumns = `ds.id, ds.case_id, ds.kind, ds.name, ds.due_on, ds.first_due_on, ds.done_at, ds.created_at,
@@ -129,7 +132,7 @@ func constructionStarted(caseTable string) string {
 
 const designStepsDueColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN
-		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on) ORDER BY ds.due_on, ds.id)
+		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on, 'kind', ds.kind) ORDER BY ds.due_on, ds.id)
 		FROM design_steps ds WHERE ds.case_id = cases.id AND ` + openDesignStep + ` AND ds.due_on <= ?)
 	END`
 
@@ -216,8 +219,11 @@ func (s *Store) ClientDesignSchedule(ctx context.Context, caseID int64) (ClientD
 	if err != nil {
 		return ClientDesignSchedule{}, err
 	}
+	for i, step := range steps {
+		steps[i] = facts.withProgress(step)
+	}
 	steps = slices.DeleteFunc(steps, func(step DesignStep) bool { return facts.hiddenFromClient(step) })
-	return ClientDesignSchedule{Steps: steps, Started: facts.started}, nil
+	return ClientDesignSchedule{Steps: steps, OpenOnly: facts.openOnly()}, nil
 }
 
 func (s *Store) designStepsBetween(ctx context.Context, from, to string) ([]DatedDesignStep, error) {
@@ -281,7 +287,29 @@ func (facts designFacts) proof(kind domain.DesignStepKind) DesignStepProof {
 }
 
 func (facts designFacts) hiddenFromClient(step DesignStep) bool {
-	return step.SkippedAt != nil || facts.accepted || facts.started && (step.DoneAt != nil || facts.proof(step.Kind) != "")
+	return step.SkippedAt != nil || facts.accepted || facts.openOnly() && step.Finished
+}
+
+func (facts designFacts) openOnly() bool {
+	return facts.started || facts.quoteConfirmed
+}
+
+func (facts designFacts) overtaken(kind domain.DesignStepKind) bool {
+	switch kind {
+	case domain.DesignStepMeasure, domain.DesignStepLayout:
+		return facts.proposalSent || facts.quoteConfirmed
+	case domain.DesignStepProposal, domain.DesignStepRevision:
+		return facts.quoteConfirmed
+	}
+	return false
+}
+
+func (facts designFacts) withProgress(step DesignStep) DesignStep {
+	step.Finished = step.DoneAt != nil || facts.proof(step.Kind) != "" || facts.overtaken(step.Kind)
+	if step.Finished {
+		step.UnseenChangeFrom = ""
+	}
+	return step
 }
 
 func (s *Store) agreedDesignEnd(ctx context.Context, caseID int64) (*domain.AgreedDesignEnd, error) {
@@ -331,8 +359,10 @@ func (s *Store) DesignSchedule(ctx context.Context, caseID int64) (DesignSchedul
 	if err != nil {
 		return DesignSchedule{}, err
 	}
-	schedule.StartOn, schedule.Started = facts.measureOn, facts.started
+	schedule.StartOn, schedule.Started, schedule.Signed = facts.measureOn, facts.started, facts.quoteConfirmed
 	for i, step := range schedule.Steps {
+		step = facts.withProgress(step)
+		schedule.Steps[i] = step
 		if step.open() {
 			schedule.Steps[i].Proof = facts.proof(step.Kind)
 		}

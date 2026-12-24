@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProgressStage } from '../api/types.ts'
-import { designerStageLine, stageHeadline, stageNextLine, stagePercentLine, stageSummaryLine } from './progressStage.ts'
+import { designerStageLine, firstCrewStage, stageDates, stageHeadline, stageNextLine, stagePercentLine, stageSummaryLine } from './progressStage.ts'
 
 const working: ProgressStage = {
   phase: 'working',
@@ -42,6 +42,29 @@ describe('progress stage lines', () => {
     expect(stageHeadline({ ...base, phase: 'finished' })).toBe('已完工，等待驗收')
     expect(stageHeadline({ ...base, phase: 'accepted' })).toBe('已驗收')
     expect(stagePercentLine({ ...base, phase: 'finished' })).toBe('')
+  })
+})
+
+describe('design stage before construction', () => {
+  const base: ProgressStage = { phase: 'not_started', current: [], next: [] }
+
+  it('names what is really going on, with the planned dates on their own line', () => {
+    const stage: ProgressStage = { ...base, design: 'planning', startsOn: '2027-01-05' }
+    expect([stageHeadline(stage), stageNextLine(stage), stageSummaryLine(stage)]).toEqual(['目前：規劃設計', '預計 1/5 開工', '目前：規劃設計・預計 1/5 開工'])
+    expect(stageSummaryLine({ ...base, design: 'quote' })).toBe('目前：確認報價')
+  })
+
+  it('never names a design step once the contract is signed', () => {
+    expect(stageSummaryLine({ ...base, design: 'signed' })).toBe('已簽約，準備開工')
+    expect(stageSummaryLine({ ...base, design: 'signed', startsOn: '2027-01-05' })).toBe('尚未開工，預計 1/5 開工')
+  })
+
+  it('keeps only the dates where the design steps are already shown', () => {
+    expect(stageDates({ ...base, design: 'planning' })).toBeNull()
+    expect(stageSummaryLine(stageDates({ ...base, design: 'planning', startsOn: '2027-01-05' }) ?? base)).toBe('尚未開工，預計 1/5 開工')
+    expect(stageDates(working)).toBe(working)
+    expect(firstCrewStage({ ...base, design: 'planning', startsOn: '2027-01-05' })).toBeNull()
+    expect(stageSummaryLine(firstCrewStage({ ...base, design: 'planning', firstEntryOn: '2027-01-08' }) ?? base)).toBe('尚未開工，第一個工班 1/8 進場')
   })
 })
 

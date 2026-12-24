@@ -16,6 +16,12 @@ describe('meeting agenda', () => {
     expect(lineDetail(line({}), today)).toBe('')
   })
 
+  it('takes what the questionnaire left open to the screen that holds the answer', () => {
+    const asked = (key: string) => line({ key: `intake:${key}`, kind: 'intake' })
+    expect(lineDetail(asked('budget'), today)).toBe('問卷')
+    expect(['budget', 'finish', 'house', 'spaces'].map((key) => lineScreen(7, asked(key))?.to)).toEqual(['/cases/7/edit', '/cases/7/edit', undefined, '/cases/7/needs?via=agenda'])
+  })
+
   it('opens the screen where the decision is recorded', () => {
     expect(lineScreen(7, line({ kind: 'need', id: 3 }))?.to).toBe('/cases/7/needs?via=agenda')
     expect(lineScreen(7, line({ kind: 'quote', id: 3 }))?.to).toBe('/quotes/3')
@@ -47,10 +53,12 @@ describe('meeting agenda', () => {
       line({ key: 'later', kind: 'selections', gap: { kind: 'selections' }, deferred: true }),
       line({ key: 'talked', kind: 'outlets', talked: true }),
       line({ key: 'asked', kind: 'request' }),
+      line({ key: 'intake:budget', kind: 'intake' }),
     ]
     expect(agendaGroups(lines).map(({ key, lines: grouped }) => [key, grouped.map((each) => each.key).join(' ')])).toEqual([
       ['asked', 'asked'],
       ['unfinished', 'later'],
+      ['intake', 'intake:budget'],
       ['selections', 'tile'],
       ['prices', 'price price2'],
       ['documents', 'quote'],
