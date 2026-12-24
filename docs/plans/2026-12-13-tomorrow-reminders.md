@@ -5,10 +5,10 @@
 - PR：自主開發 #195
 
 ## 目標
-設計師前一晚在首頁一次把明天要進場的師傅和要到場的業主都用 LINE 提醒完，知道還剩誰沒提醒；案件有師傅叫料待處理時「工地」分頁看得到紅點。
+設計師前一晚在首頁一次把明天要進場的師傅和要到場的業主都用 LINE 提醒完，知道還剩誰沒提醒；案件有師傅叫料待處理時「工地」分頁看得到圓點。
 
 ## 範圍
-- 包含：首頁「明天」區塊（取代原本今明進場工班與業主到場的「明天」列）、一鍵 LINE 提醒（師傅附師傅連結、業主附進度連結）、沒連結時先產生、已提醒標記（localStorage）、案件「工地」分頁紅點。
+- 包含：首頁「明天」區塊（取代原本今明進場工班與業主到場的「明天」列）、一鍵 LINE 提醒（師傅附師傅連結、業主附進度連結）、沒連結時先產生、已提醒標記（localStorage）、案件「工地」分頁圓點。
 - 不包含：自動發送、簡訊。
 
 ## 設計方向
@@ -21,7 +21,7 @@
 ## 設計
 - API：`GET /api/day-reminders?day=YYYY-MM-DD` 一次回傳 `crews`（排程＋現有師傅連結 `shareToken`）與 `appointments`（行程＋業主姓名、案場地址、現有進度連結 `progressToken`）；固定 5 個查詢（排程、行程、兩種連結、業主姓名，用 `ANY(?)`），沒有 N+1；只讀，不建立連結。
 - 前端：`TomorrowReminders` 呼叫一次；沒連結時沿用 `POST /api/schedule/{id}/link`／`POST /api/cases/{id}/progress-link`；文字沿用 `crewMessage`、`appointmentMessage`。`UpcomingCrews`、`UpcomingAppointments` 改為只查今天。
-- 分頁紅點：`summary.openCrewRequests > 0` 時「工地」顯示紅點，`aria-label`「師傅要的東西 N 項待處理」。
+- 分頁圓點：`summary.openCrewRequests > 0` 時「工地」顯示圓點（一律黃色，[simpler-case-page](2026-12-22-simpler-case-page.md)），`aria-label`「師傅要的東西 N 項待處理」。
 
 ## 風險
 - 已提醒只記在這台手機；換手機或清瀏覽資料會重來。

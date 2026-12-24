@@ -24,6 +24,7 @@
 - **Go 編譯快取**：`warm-cache.yml` 在 `develop` 的 `go.mod`、`go.sum` 或 `package-lock.json` 改變時（另外每週一次）編譯全部套件並存起來，PR 只讀取。原本由各 PR 自己存，新的 PR 都讀不到，而且先跑完的那一份會存進不完整的內容。
 - **瀏覽器快取**：同一個工作流程也存 Playwright 瀏覽器和它要的系統套件。量測時碰過 Ubuntu 套件站很慢，WebKit 的 200 多個套件裝了 8 分鐘；改成先放好快取的套件，只補版本不同的。只下載測試用得到的無介面版本。
 - **測試用資料庫**：後端測試自己啟動 PostgreSQL，關掉 fsync、autovacuum 與 JIT；資料用完就丟，不影響測試內容。
+- **前端測試共用執行環境**（後來加的）：CI 的 `npm test` 從約 138 秒降到約 24 秒，注意事項見 [architecture.md](../architecture.md)「測試」。
 - **取消不算失敗**：彙總改用 `!cancelled()`，被新的推送取消時顯示「已取消」。
 - **開 PR 後不要馬上再推**：規則寫進 `AGENTS.md`。
 

@@ -9,12 +9,12 @@
 
 ## 做法
 
-- 新 workflow `.github/workflows/deploy-dev.yml`：`push` 到 `develop` 時觸發（用的是 develop 上的 workflow 檔，不必等上 `main` 就能生效），先以 `workflow_call` 呼叫 `ci.yml`，通過後部署 `interior-design-dev`。`ci.yml` 的 push 觸發改為只有 `main`，避免 develop 跑兩次 CI。
+- `.github/workflows/deploy-dev.yml`：`push` 到 `develop` 時直接部署 `interior-design-dev`（只改文件不部署）。檢查在 PR 上已經跑完，這裡不再跑 CI。
 - 資料庫：同一個 Neon 專案主分支上另開 `interior_dev` 資料庫（`DEV_DATABASE_URL`）。不用 Neon 分支，因為分支會複製正式資料，且有獨立運算、多吃 CU 小時。和 `DATABASE_URL` 相同時拒絕部署。
 - 照片：同一個 bucket 加前綴 `dev/`（新環境變數 `PHOTO_PREFIX`，`blob.WithPrefix`），不需要多開 bucket 或改 IAM。
 - 映像檔：Artifact Registry 套件 `server-dev`，清除政策以套件為單位保留 3 版，正式站的映像不會被測試站擠掉。
 - 標示：新環境變數 `SITE_LABEL`，`GET /api/health` 回傳 `siteLabel`；前端 `SiteBanner` 在每頁（含分享頁）頂端顯示提示條並在分頁標題加標記。
-- 免費：`max-instances 1`、`min-instances 0`；只帶免費的 Gemini 金鑰，不帶 Claude 金鑰與 `JOB_TOKEN`。
+- 免費：`max-instances 1`、`min-instances 0`；帶 Gemini 與 Claude 金鑰（[圖面檢查](2026-12-22-drawing-ai-review.md)要用），不帶 `JOB_TOKEN`。
 
 ## 重大決策（已照建議處理）
 

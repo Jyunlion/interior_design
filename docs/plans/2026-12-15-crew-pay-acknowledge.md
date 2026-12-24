@@ -8,7 +8,7 @@
 「LINE 給師傅確認工錢」只在剛存好時出現一次，師傅端工錢藏在收起的「請款」裡且沒有同意按鈕，事後吵起來沒有憑據。
 
 ## 做法
-- 案件「工班排程」每一列有議定工錢時常駐小按鈕「LINE 確認工錢」，點了展開既有 `AgreedPayConfirm`（含「產生連結並附上」），按「完成」收起。
+- 案件「工班排程」原本每列常駐「LINE 確認工錢」，後來併進「傳給師傅」：師傅還沒同意時訊息預設附上工錢（[simpler-case-page](2026-12-22-simpler-case-page.md)）。
 - `crew_assignments` 新增 `pay_acked_at`、`pay_acked_by`、`pay_acked_amount`；師傅連結 `POST /api/share/{token}/pay-ack {name, amount}` 記下同意的時間、姓名與金額。
 - 送出的 `amount` 必須等於目前議定工錢，否則 409「工錢剛改過，請重新整理後再確認」；沒有議定工錢也是 409。
 - 師傅連結顯示「議定工錢 NT$ X」（不收合）與「工錢我同意」（`ConfirmForm`，姓名帶入上次同意者／確認進場者／排程師傅名）；已同意顯示「✓ 名字 M/D 已同意這個工錢」。
