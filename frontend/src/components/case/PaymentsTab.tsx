@@ -16,7 +16,7 @@ import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '..
 import { feesComeLast, nextInstallment, whenBillableText } from '../../lib/installmentFold.ts'
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
@@ -1380,17 +1380,12 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   }
 
   async function handlePaid(): Promise<boolean> {
-    const paidAmount = parseMoney(amount)
-    if (paidAmount === null || paidAmount <= 0) {
-      setPayError(`收款金額要大於 0，${moneyExample}`)
+    const read = readPayment({ amount, paidOn, receiptNo: receiptNo.normalized, method, accountLast5 })
+    if ('error' in read) {
+      setPayError(read.error)
       return false
     }
-    const last5 = method === 'transfer' ? accountLast5 : ''
-    if (last5 !== '' && last5.length !== 5) {
-      setPayError('帳號末五碼要填 5 個數字，或留空')
-      return false
-    }
-    const input = { paidAmount, paidOn, receiptNo: receiptNo.normalized, method, accountLast5: last5 }
+    const { input } = read
     let paid: PaymentMilestone
     try {
       paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)

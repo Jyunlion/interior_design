@@ -1546,6 +1546,8 @@ export type Receivable = {
   lastRemindedAt?: string | null
   remindCount?: number
   shareToken?: string
+  dueAgreed?: boolean
+  lastOpenedAt?: string | null
 }
 
 export type RetentionReceivable = {
@@ -1640,7 +1642,10 @@ export type ReceivablesOverview = {
   billingReady?: BillingReadyMilestone[]
   depositsOutstanding?: number
   deposits?: DepositDue[]
+  unbilledCases?: UnbilledCase[]
 }
+
+export type UnbilledCase = { caseId: number; caseName: string; amount: number }
 
 export type BillingReadyMilestone = {
   milestoneId: number

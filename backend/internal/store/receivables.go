@@ -24,14 +24,28 @@ type Receivable struct {
 
 	ClientName       string     `json:"clientName"`
 	DueOn            string     `json:"dueOn"`
+	DueAgreed        bool       `json:"dueAgreed"`
 	DaysOverdue      int        `json:"daysOverdue"`
 	TransferReported bool       `json:"transferReported"`
 	ReportedAmount   int64      `json:"reportedAmount"`
 	LastRemindedAt   *time.Time `json:"lastRemindedAt"`
 	RemindCount      int        `json:"remindCount"`
 	ShareToken       string     `json:"shareToken"`
+	LastOpenedAt     *time.Time `json:"lastOpenedAt"`
 
 	transferBatch int64
+}
+
+const awaitingClientPayment = `m.requested_at IS NOT NULL AND m.paid_at IS NULL`
+
+func receivableTotals(receivables []Receivable) (outstanding, overdue int64) {
+	for _, r := range receivables {
+		outstanding += r.Amount
+		if r.Status == domain.PaymentOverdue {
+			overdue += r.Amount
+		}
+	}
+	return outstanding, overdue
 }
 
 type RetentionReceivable struct {
@@ -61,6 +75,12 @@ type AdvanceDue struct {
 	CaseID   int64  `json:"caseId"`
 	CaseName string `json:"caseName"`
 	Count    int    `json:"count"`
+	Amount   int64  `json:"amount"`
+}
+
+type UnbilledCase struct {
+	CaseID   int64  `json:"caseId"`
+	CaseName string `json:"caseName"`
 	Amount   int64  `json:"amount"`
 }
 
@@ -110,19 +130,20 @@ type MonthMoney struct {
 const moneyTrendMonths = 6
 
 type ReceivablesOverview struct {
-	Month              string       `json:"month"`
-	Months             []MonthMoney `json:"months"`
-	CollectedThisMonth int64        `json:"collectedThisMonth"`
-	CollectedLastMonth int64        `json:"collectedLastMonth"`
-	Outstanding        int64        `json:"outstanding"`
-	Overdue            int64        `json:"overdue"`
-	Unbilled           int64        `json:"unbilled"`
-	SpentThisMonth     int64        `json:"spentThisMonth"`
-	SpentLastMonth     int64        `json:"spentLastMonth"`
-	Payables           []Payable    `json:"payables"`
-	Margins            []CaseMargin `json:"margins"`
-	Receivables        []Receivable `json:"receivables"`
-	Collections        []Collection `json:"collections"`
+	Month              string         `json:"month"`
+	Months             []MonthMoney   `json:"months"`
+	CollectedThisMonth int64          `json:"collectedThisMonth"`
+	CollectedLastMonth int64          `json:"collectedLastMonth"`
+	Outstanding        int64          `json:"outstanding"`
+	Overdue            int64          `json:"overdue"`
+	Unbilled           int64          `json:"unbilled"`
+	UnbilledCases      []UnbilledCase `json:"unbilledCases"`
+	SpentThisMonth     int64          `json:"spentThisMonth"`
+	SpentLastMonth     int64          `json:"spentLastMonth"`
+	Payables           []Payable      `json:"payables"`
+	Margins            []CaseMargin   `json:"margins"`
+	Receivables        []Receivable   `json:"receivables"`
+	Collections        []Collection   `json:"collections"`
 
 	CollectedByMethod []MethodTotal `json:"collectedByMethod"`
 
@@ -151,7 +172,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			if overview.Receivables, err = s.listReceivables(ctx, everyRealCase, now); err != nil {
 				return err
 			}
-			return s.attachReceivableTokens(ctx, overview.Receivables)
+			return s.attachReceivableLinks(ctx, overview.Receivables)
 		},
 		readInto(&overview.Collections, func(ctx context.Context) ([]Collection, error) {
 			return s.listCollections(ctx, thisMonth, nextMonth)
@@ -180,7 +201,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
-	overview.Unbilled = unbilledTotal(active, billed)
+	overview.UnbilledCases = unbilledCases(active, billed)
 	overview.Margins = caseMargins(active, profits)
 	overview.summarize()
 	return overview, nil
@@ -189,11 +210,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 func (o *ReceivablesOverview) summarize() {
 	thisMonth, lastMonth := o.Months[len(o.Months)-1], o.Months[len(o.Months)-2]
 	o.SpentThisMonth, o.SpentLastMonth, o.CollectedLastMonth = thisMonth.Spent, lastMonth.Spent, lastMonth.Received
-	for _, r := range o.Receivables {
-		o.Outstanding += r.Amount
-		if r.Status == domain.PaymentOverdue {
-			o.Overdue += r.Amount
-		}
+	o.Outstanding, o.Overdue = receivableTotals(o.Receivables)
+	for _, c := range o.UnbilledCases {
+		o.Unbilled += c.Amount
 	}
 	methods := make([]PaymentMethod, len(o.Collections))
 	amounts := make([]int64, len(o.Collections))
@@ -216,7 +235,7 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		   COALESCE((SELECT SUM(r.amount) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''), 0),
 		   COALESCE((SELECT MIN(r.batch_id) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''), 0)
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
-		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
+		 WHERE c.archived_at IS NULL AND `+awaitingClientPayment+` AND `+filter+`
 		 ORDER BY m.requested_at, m.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list receivables: %w", err)
@@ -238,6 +257,7 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
 		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, agreedDueOn, now)
+		r.DueAgreed = agreedDueOn != ""
 		deadline := domain.PaymentDeadline(*requested, agreedDueOn)
 		r.DueOn = deadline.Format(time.DateOnly)
 		r.DaysOverdue = domain.PaymentDaysOverdue(deadline, now)
@@ -250,18 +270,30 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 	return result, nil
 }
 
-func (s *Store) attachReceivableTokens(ctx context.Context, receivables []Receivable) error {
+func (s *Store) attachReceivableLinks(ctx context.Context, receivables []Receivable) error {
 	if len(receivables) == 0 {
 		return nil
 	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, SharePayment, everyCase)
-	if err != nil {
-		return err
-	}
+	byMilestone := make(map[int64]*Receivable, len(receivables))
+	ids := make([]int64, len(receivables))
 	for i := range receivables {
-		receivables[i].ShareToken = tokens[receivables[i].MilestoneID]
+		ids[i] = receivables[i].MilestoneID
+		byMilestone[ids[i]] = &receivables[i]
 	}
-	return nil
+	return eachRow(ctx, s.db, "receivable links",
+		`SELECT target_id, token, last_opened_at FROM share_links WHERE kind = ? AND target_id = ANY(?::bigint[]) AND revoked_at IS NULL ORDER BY created_at`,
+		[]any{SharePayment, ids},
+		func(row rowScanner) error {
+			var milestoneID int64
+			var token string
+			var openedAt sql.NullString
+			if err := row.Scan(&milestoneID, &token, &openedAt); err != nil {
+				return err
+			}
+			receivable := byMilestone[milestoneID]
+			receivable.ShareToken, receivable.LastOpenedAt = token, parseTime(openedAt)
+			return nil
+		})
 }
 
 func (s *Store) listRetentionDue(ctx context.Context, scope caseScope, now time.Time) ([]RetentionReceivable, error) {
@@ -507,14 +539,14 @@ func caseMargins(cases []activeCaseMoney, profits map[int64]*CaseProfitReport) [
 	return margins
 }
 
-func unbilledTotal(cases []activeCaseMoney, billed map[int64]int64) int64 {
-	var total int64
+func unbilledCases(cases []activeCaseMoney, billed map[int64]int64) []UnbilledCase {
+	unbilled := []UnbilledCase{}
 	for _, c := range cases {
 		if remaining := c.contractTotal - billed[c.caseID]; remaining > 0 {
-			total += remaining
+			unbilled = append(unbilled, UnbilledCase{CaseID: c.caseID, CaseName: c.caseName, Amount: remaining})
 		}
 	}
-	return total
+	return unbilled
 }
 
 func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {

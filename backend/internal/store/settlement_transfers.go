@@ -43,7 +43,7 @@ func settlementTargets(ctx context.Context, q queryer, caseID int64) ([]settleme
 		   (SELECT COUNT(*) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''),
 		   (SELECT COALESCE(SUM(r.amount), 0) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m
-		 WHERE m.case_id = ? AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
+		 WHERE m.case_id = ? AND `+awaitingClientPayment+`
 		 ORDER BY m.requested_at, m.position, m.id`, []any{caseID},
 		func(row rowScanner) error {
 			var target settlementTarget

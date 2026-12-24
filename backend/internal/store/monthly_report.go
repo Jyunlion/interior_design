@@ -225,12 +225,7 @@ func (r *MonthlyReport) summarize() {
 		r.Cases = append(r.Cases, *c)
 	}
 	sort.Slice(r.Cases, func(i, j int) bool { return r.Cases[i].CaseID < r.Cases[j].CaseID })
-	for _, rec := range r.Receivables {
-		r.Outstanding += rec.Amount
-		if rec.Status == domain.PaymentOverdue {
-			r.Overdue += rec.Amount
-		}
-	}
+	r.Outstanding, r.Overdue = receivableTotals(r.Receivables)
 	for _, rec := range r.Retention {
 		r.RetentionDue += rec.Amount
 	}

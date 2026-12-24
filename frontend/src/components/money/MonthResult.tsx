@@ -40,23 +40,24 @@ function MonthResult({ months, refundedThisMonth }: Props) {
   const [picked, setPicked] = useState(latest.month)
   const shown = months.find(({ month }) => month === picked) ?? latest
   const name = monthName(shown.month)
+  const report = `/money/report?month=${shown.month}`
   return (
     <section className="card stack month-result" aria-label="每月收支">
       <div className="row">
         <h2 className="month-result__title">{name}收支</h2>
-        <Link className="button button--quiet button--small" to={`/money/report?month=${shown.month}`}>
+        <Link className="button button--quiet button--small" to={report}>
           {name}月報
         </Link>
       </div>
       <div className="month-result__figures" aria-live="polite">
-        <div>
+        <Link to={shown === latest ? '#collected' : report} replace={shown === latest}>
           <span className="figure__label month-result__key month-result__key--received">{name}已收</span>
           <Money className="month-result__value" amount={shown.received} />
-        </div>
-        <div>
+        </Link>
+        <Link to={report}>
           <span className="figure__label month-result__key month-result__key--spent">{name}支出</span>
           <Money className="month-result__value" amount={shown.spent} />
-        </div>
+        </Link>
       </div>
       <Trend months={months} picked={shown.month} onPick={setPicked} />
       <p className="muted">

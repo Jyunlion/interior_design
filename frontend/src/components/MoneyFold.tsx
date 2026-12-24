@@ -5,6 +5,7 @@ import Money from './Money.tsx'
 type Props = {
   title: string
   count?: number
+  unit?: string
   total?: number
   hint?: string
   open?: boolean
@@ -12,14 +13,14 @@ type Props = {
   children: ReactNode
 }
 
-function MoneyFold({ title, count = 0, total = 0, hint, open, onOpenChange, children }: Props) {
+function MoneyFold({ title, count = 0, unit = '筆', total = 0, hint, open, onOpenChange, children }: Props) {
   return (
     <details className="money-fold" open={open} onToggle={(event) => onOpenChange?.(event.currentTarget.open)}>
       <summary className="money-fold__summary">
         <h2 className="money-fold__title">{title}</h2>
         {count > 0 && (
           <span className="money-fold__count">
-            {count} 筆・
+            {count} {unit}・
             <Money amount={total} />
           </span>
         )}

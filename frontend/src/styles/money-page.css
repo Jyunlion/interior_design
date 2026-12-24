@@ -6,24 +6,12 @@
   overflow-wrap: anywhere;
 }
 
-.money-act .group__main,
-.money-act__nudge > .muted {
+.money-act .group__main {
   flex: 1;
 }
 
 .money-act__what {
   color: var(--ink);
-}
-
-.money-act__nudge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px 10px;
-}
-
-.money-act__nudge > .button {
-  flex: none;
 }
 
 .money-act__form {
@@ -40,12 +28,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   font-size: 0.8125rem;
-}
-
-.month-result__figures > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .month-result__value {
