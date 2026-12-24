@@ -4,7 +4,29 @@
 
 .site-shortcuts {
   display: flex;
-  gap: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.site-shortcuts > :is(a, button) {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media screen and (min-width: 768px) {
+  .site-shortcuts > :is(a, button) {
+    flex: none;
+    padding: 0 16px;
+  }
 }
 
 .design-view-head {

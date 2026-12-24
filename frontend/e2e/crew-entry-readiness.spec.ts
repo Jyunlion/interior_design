@@ -34,7 +34,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await gaps.getByRole('button', { name: /^LINE 問廠商：地磚/ }).click()
     await expect(gaps.getByText('問廠商什麼時候到')).toBeVisible()
     await expect(gaps.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('大同建材您好')))
-    await expect(gaps.getByRole('button', { name: '傳給師傅' })).toBeVisible()
+    await expect(page.locator(`#schedule-${tiler.id}`).getByRole('button', { name: '傳給師傅' })).toBeVisible()
   })
 
   await test.step('the client confirms the selection from the link sent there', async () => {
@@ -58,7 +58,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await apiCall(page, 'POST', `/material-orders/${order.id}/arrived`)
     await page.reload()
     await expect(gaps.getByText('進場前還缺 1 項')).toBeVisible()
-    await gaps.getByRole('button', { name: '傳給師傅' }).click()
+    await page.locator(`#schedule-${tiler.id}`).getByRole('button', { name: '傳給師傅' }).click()
     const crewLink = await page.locator(`#schedule-${tiler.id}`).getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
     const token = (crewLink ?? '').split('/s/')[1]
     await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '阿泥' })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduledCrew } from '../api/types.ts'
-import { assignmentInsuranceWarning, crewRosterText, expiredCrewCount, hasRoster, insuranceSourceLine, insuranceStatus, insuranceStatusLabel, uninsuredCrewNames, uninsuredOnDay } from './crewInsurance.ts'
+import { assignmentInsuranceWarning, crewRosterText, hasRoster, insuranceSourceLine, insuranceStatus, insuranceStatusLabel, uninsuredCrewNames, uninsuredOnDay } from './crewInsurance.ts'
 
 const today = '2026-12-19'
 
@@ -75,11 +75,6 @@ describe('assignmentInsuranceWarning', () => {
     expect(uninsuredOnDay(late, '2026-12-22')).toBe(false)
     expect(uninsuredOnDay(late, '2026-12-23')).toBe(true)
     expect(uninsuredOnDay(crew({}), '2026-12-23')).toBe(false)
-  })
-
-  it('counts each expired crew once', () => {
-    const list = [crew({ id: 1, insurance: insured('2026-12-01') }), crew({ id: 2, trade: '泥作', insurance: insured('2026-12-01') }), crew({ id: 3, crewName: '阿華' })]
-    expect(expiredCrewCount(list, today)).toBe(1)
   })
 })
 

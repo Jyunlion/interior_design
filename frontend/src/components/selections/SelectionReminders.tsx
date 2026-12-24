@@ -13,6 +13,7 @@ import LineShareLink from '../LineShareLink.tsx'
 import SelectionPriceDraft from '../case/SelectionPriceDraft.tsx'
 import SelectionsToRedo from '../case/SelectionsToRedo.tsx'
 import type { Run } from './SelectionTradeEditor.tsx'
+import '../../styles/reminders.css'
 
 type Props = {
   caseData: Case

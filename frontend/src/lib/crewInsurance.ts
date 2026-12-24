@@ -67,15 +67,6 @@ export function uninsuredOnDay(assignment: ScheduledCrew, isoDate: string): bool
   return assignment.doneAt === null && expiresOn !== '' && isoDate > expiresOn
 }
 
-export function expiredCrewCount(assignments: ScheduledCrew[], today: string): number {
-  const keys = new Set(
-    assignments
-      .filter((assignment) => assignmentInsuranceWarning(assignment, today)?.level === 'danger')
-      .map((assignment) => assignment.insurance?.contactId ?? assignment.crewName),
-  )
-  return keys.size
-}
-
 type RosterEntry = { name: string; trades: string[]; phone: string; dates: string[]; expiresOn: string; note: string }
 
 function rosterKey(assignment: ScheduledCrew): string {

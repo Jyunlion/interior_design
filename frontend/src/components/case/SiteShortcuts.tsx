@@ -7,13 +7,13 @@ type Props = { caseId: number; from: SiteView; onShowTab: (tab: CaseTabTarget) =
 function SiteShortcuts({ caseId, from, onShowTab }: Props) {
   return (
     <div className="site-shortcuts" role="group" aria-label="工地要看的設計">
-      <button type="button" className="chip-link" onClick={() => onShowTab('documents')}>
+      <button type="button" onClick={() => onShowTab('documents')}>
         圖面
       </button>
-      <button type="button" className="chip-link" onClick={() => onShowTab('selections')}>
+      <button type="button" onClick={() => onShowTab('selections')}>
         選材叫料
       </button>
-      <Link className="chip-link" to={finalPath(caseId, from)}>
+      <Link to={finalPath(caseId, from)}>
         定案總覽
       </Link>
     </div>

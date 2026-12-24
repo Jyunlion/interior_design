@@ -11,12 +11,13 @@ type Props = {
   caseId: number
   caseName: string
   notice: NextTradeNotice
+  quiet?: boolean
   onChanged?: () => void
 }
 
 type CheckedHolds = { seen: string; holds: CoverHold[] }
 
-function NextTradeNotify({ caseId, caseName, notice, onChanged }: Props) {
+function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }: Props) {
   const [token, setToken] = useState('')
   const [checked, setChecked] = useState<CheckedHolds | null>(null)
   const [asking, setAsking] = useState(false)
@@ -89,7 +90,7 @@ function NextTradeNotify({ caseId, caseName, notice, onChanged }: Props) {
   return (
     <div className="next-trade">
       <ErrorText message={error} />
-      <button type="button" className="button button--line button--small" disabled={busy} onClick={() => (missing.length > 0 ? setAsking(true) : void createLink())}>
+      <button type="button" className={`button ${quiet ? 'button--secondary' : 'button--line'} button--small`} disabled={busy} onClick={() => (missing.length > 0 ? setAsking(true) : void createLink())}>
         通知下一個工種：{notice.trade}
       </button>
     </div>
