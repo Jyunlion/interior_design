@@ -1,0 +1,26 @@
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --page-width: min(100vw - 32px, 832px);
+  }
+
+  .page:not(.page--narrow) {
+    max-width: min(var(--page-width), 100% - 32px);
+  }
+
+  .share-page {
+    --bleed: 32px;
+  }
+
+  .page .inspirations__add {
+    right: calc((100vw - var(--content-width)) / 2);
+  }
+
+  .page:not(.page--narrow) > .quick-bar {
+    padding-inline: calc((100vw - var(--content-width)) / 2);
+  }
+
+  .page > .desk__main > .button--block {
+    align-self: flex-start;
+    max-width: 360px;
+  }
+}

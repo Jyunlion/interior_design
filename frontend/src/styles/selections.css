@@ -160,3 +160,20 @@
 .group__item[id^='selection-'] {
   scroll-margin-top: calc(var(--header-height) + 72px);
 }
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .selection-option .photo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .group__item > .selection-choice:has(> .selection-option + .selection-option:not(.selection-option--none)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .group__item > .selection-choice > :not(.selection-option),
+  .group__item > .selection-choice > .selection-option--none {
+    grid-column: 1 / -1;
+  }
+}

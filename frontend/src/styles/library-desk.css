@@ -1,3 +1,47 @@
+@media screen and (min-width: 768px) {
+  .page--wide .material-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile, 176px), 1fr));
+    gap: 20px 16px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .page--wide .material-list > li {
+    border: 0;
+  }
+
+  .page--wide .material-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 0;
+    border-radius: var(--radius-control);
+    scroll-margin: calc(var(--header-height) + 12px) 0 16px;
+  }
+
+  .page--wide .material-row:active {
+    background: none;
+  }
+
+  .page--wide .material-row > .material-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-control);
+  }
+
+  .page--wide .material-row > .material-thumb--blank {
+    border: 1px solid var(--rule);
+  }
+
+  .page--wide .material-row > .chevron {
+    display: none;
+  }
+}
+
 @media screen and (min-width: 1024px) {
   .page--wide.inspirations {
     row-gap: 8px;
@@ -102,48 +146,6 @@
     margin-right: auto;
   }
 
-  .page--wide .material-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-    gap: 20px 16px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  .page--wide .material-list > li {
-    border: 0;
-  }
-
-  .page--wide .material-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 0;
-    border-radius: var(--radius-control);
-    scroll-margin: calc(var(--header-height) + 12px) 0 16px;
-  }
-
-  .page--wide .material-row:active {
-    background: none;
-  }
-
-  .page--wide .material-row > .material-thumb {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    border-radius: var(--radius-control);
-  }
-
-  .page--wide .material-row > .material-thumb--blank {
-    border: 1px solid var(--rule);
-  }
-
-  .page--wide .material-row > .chevron {
-    display: none;
-  }
-
   .material-row[aria-current] {
     outline: 3px solid var(--primary);
     outline-offset: 5px;
@@ -200,6 +202,10 @@
   .materials--opened > :is(.library-switch, .desk__main, .app-nav),
   .materials--opened .material-beside__head {
     display: none;
+  }
+
+  .material-list {
+    --tile: 220px;
   }
 }
 

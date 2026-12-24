@@ -137,7 +137,7 @@ function TodayTasks({ cases, list, notices = [], onReminded, children }: Props) 
 
   const listed = visible.length + snoozed.length > 0 || folded
   return (
-    <section ref={section} className="stack" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
+    <section ref={section} className="stack home-tasks" aria-label={listed ? '今天要做的事' : undefined} hidden={!listed && notices.length === 0}>
       {listed && <h2 className="section-title">今天要做的事</h2>}
       {urgent.length > 0 && <UrgentTasks tasks={urgent} actions={actions} />}
       {groups.length > 0 && (

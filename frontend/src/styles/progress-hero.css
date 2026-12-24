@@ -2,7 +2,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  margin-inline: -16px;
+  margin-inline: calc(-1 * var(--bleed));
 }
 
 .progress-hero > .share-top-bar {
@@ -15,14 +15,14 @@
 }
 
 .progress-hero .share-top-bar__name {
-  padding: 12px 16px;
+  padding: 12px 16px 12px var(--bleed);
   background: var(--paper);
 }
 
 .progress-hero .studio-logo {
   box-sizing: content-box;
   border: solid var(--paper);
-  border-width: 12px 16px;
+  border-width: 12px 16px 12px var(--bleed);
   background: var(--paper);
   max-width: min(60vw, 11rem);
   max-height: 2.25rem;
@@ -66,7 +66,7 @@
 }
 
 .progress-hero__plate > :not(.progress-hero__name) {
-  margin-inline: 16px;
+  margin-inline: var(--bleed);
 }
 
 .progress-hero__plate :is(h1, p) {
@@ -87,7 +87,7 @@
 }
 
 .progress-hero__name > h1 {
-  padding: 0.75rem 20px 0 16px;
+  padding: 0.75rem 20px 0 var(--bleed);
   background: var(--paper);
   font-size: 1.5rem;
   line-height: 1.35;
@@ -164,7 +164,7 @@
 }
 
 .progress-hero--plain {
-  padding-inline: 16px;
+  padding-inline: var(--bleed);
 }
 
 .progress-hero--plain > .share-top-bar {
@@ -225,11 +225,11 @@
 .site-strip {
   display: flex;
   gap: 6px;
-  margin: 0 -16px;
-  padding: 0 16px;
+  margin: 0 calc(-1 * var(--bleed));
+  padding: 0 var(--bleed);
   overflow-x: auto;
   list-style: none;
-  scroll-padding-inline: 16px;
+  scroll-padding-inline: var(--bleed);
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
@@ -277,7 +277,7 @@
   font-size: 0.8125rem;
 }
 
-@media screen and (min-width: 1000px) {
+@media screen and (min-width: 1024px) {
   .share-page:has(> .progress-page) {
     max-width: 1080px;
   }
@@ -349,5 +349,19 @@
 
   .progress-hero__photo > img {
     height: 80mm;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .progress-hero__photo > img {
+    height: clamp(11rem, 40svh, 30rem);
+  }
+
+  .progress-hero__name > h1 {
+    font-size: 1.875rem;
+  }
+
+  .site-strip > li {
+    width: 15rem;
   }
 }

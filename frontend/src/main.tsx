@@ -2,10 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/wide-shell.css'
+import './styles/tablet-shell.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
 import { installErrorReporting } from './lib/errorReport.ts'
 import { firstPage } from './firstPage.ts'
+import { whenIdle } from './lib/lazyPage.ts'
 
 installErrorReporting()
 
@@ -18,5 +20,12 @@ function renderApp() {
     </StrictMode>,
   )
 }
+
+whenIdle(() => {
+  import('./lib/keepPlace.ts').then(
+    ({ keepPlaceOnRotation }) => keepPlaceOnRotation(),
+    () => undefined,
+  )
+})
 
 void Promise.resolve(firstPage(window.location.pathname)?.preload()).then(renderApp)

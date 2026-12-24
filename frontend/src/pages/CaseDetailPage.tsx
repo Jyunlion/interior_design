@@ -92,21 +92,31 @@ function CaseDetailPage() {
   const tabParams = (tab: string) => ({ tab, ...(fromAgenda && { via: 'agenda' }), ...(space && tab === shownTab && { space }) })
   const contentFirst = !wide && shownTab !== '' && !opened && !sectionInHash(hash)
   const wasContentFirst = useRef(contentFirst)
+  const wasWide = useRef(wide)
   const wholeCase = useRef<HTMLDivElement>(null)
   const goingBack = useNavigationType() === 'POP'
 
   useLayoutEffect(() => {
+    const rotated = wasWide.current !== wide
+    wasWide.current = wide
     if (wasContentFirst.current === contentFirst) {
       return
     }
     wasContentFirst.current = contentFirst
+    if (rotated) {
+      if (contentFirst && wholeCase.current?.contains(document.activeElement)) {
+        wasContentFirst.current = false
+        setSearchParams((params) => params, { replace: true, state: { whole: 'head' } satisfies Partial<CaseView> })
+      }
+      return
+    }
     if (!goingBack) {
       window.scrollTo(0, 0)
     }
     if (!contentFirst) {
       wholeCase.current?.focus({ preventScroll: true })
     }
-  }, [contentFirst, goingBack])
+  }, [contentFirst, goingBack, wide, setSearchParams])
 
   useEffect(() => {
     if (askedTab.current === shownTab) {
@@ -198,41 +208,45 @@ function CaseDetailPage() {
         )}
         <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />
         {!contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
-        {!contentFirst && <CaseAlerts alerts={shownAlerts} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
-        {!caseData.archivedAt && (
-          <>
-            <SettlementPrompt caseData={caseData} onAlerts={report} />
-            <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
-            <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
-            <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
-          </>
-        )}
-        {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
-          <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
-        )}
-        {section && section !== caseTodosAnchor && hasContent(section) && (
-          <button type="button" className="button button--quiet button--small" onClick={closeSection}>
-            收起{sectionNames[section]}
-          </button>
-        )}
-        {designStage && (
-          <Suspense fallback={<div className="design-stage-space" />}>
-            <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
-          </Suspense>
-        )}
-        <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
-        {!caseData.archivedAt && (
-          <CaseTodos
-            caseId={caseData.id}
-            refresh={todosVersion}
-            startOn={caseData.startOn}
-            finishOn={caseData.finishOn}
-            open={section === caseTodosAnchor}
-            onOpenChange={(open) => toggleInPlace(caseTodosAnchor, open)}
-            onChanged={reload}
-            onAlerts={report}
-          />
-        )}
+        <div className="case-overview__side">
+          {!contentFirst && <CaseAlerts alerts={shownAlerts} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
+          {!caseData.archivedAt && (
+            <>
+              <SettlementPrompt caseData={caseData} onAlerts={report} />
+              <WaitingOnClient caseData={caseData} open={section === waitingClientAnchor} onAlerts={report} />
+              <CaseCrewRequests caseId={caseData.id} open={section === crewRequestsAnchor} onChanged={reload} onAlerts={report} />
+              <CaseCrewClaims caseId={caseData.id} open={section === crewClaimsAnchor} onChanged={reload} onAlerts={report} />
+            </>
+          )}
+          {caseData.warranty?.status === 'expiring' && section === warrantyCheckinAnchor && (
+            <ExpiringWarranty caseData={caseData} warranty={caseData.warranty} onSent={reload} />
+          )}
+          {section && section !== caseTodosAnchor && hasContent(section) && (
+            <button type="button" className="button button--quiet button--small" onClick={closeSection}>
+              收起{sectionNames[section]}
+            </button>
+          )}
+        </div>
+        <div className="case-overview__side">
+          {designStage && (
+            <Suspense fallback={<div className="design-stage-space" />}>
+              <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
+            </Suspense>
+          )}
+          <CaseStatus key={caseData.id} caseData={caseData} moneyShown={tab !== 'payments'} onShowChanges={() => showTab('changes')} />
+          {!caseData.archivedAt && (
+            <CaseTodos
+              caseId={caseData.id}
+              refresh={todosVersion}
+              startOn={caseData.startOn}
+              finishOn={caseData.finishOn}
+              open={section === caseTodosAnchor}
+              onOpenChange={(open) => toggleInPlace(caseTodosAnchor, open)}
+              onChanged={reload}
+              onAlerts={report}
+            />
+          )}
+        </div>
       </div>
       <div className="desk__main">
         <div ref={tabsAnchor} className="tabs-anchor" />

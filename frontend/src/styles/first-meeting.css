@@ -137,3 +137,16 @@
   align-items: center;
   min-height: 44px;
 }
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .ask-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ask-list > .ask-card,
+  .ask-list > :has(> .ask-card) {
+    grid-column: 1 / -1;
+  }
+}
