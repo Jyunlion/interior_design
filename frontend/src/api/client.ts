@@ -31,6 +31,7 @@ import type {
   CoverHold,
   CrewAssignment,
   CrewAssignmentInput,
+  CrewBookEntry,
   CrewContact,
   CrewContactDetail,
   CrewStatementShare,
@@ -532,6 +533,7 @@ export const api = {
   crewLastPay: (caseId: number, crewName: string, trade: string) =>
     request<{ last: CrewLastPay | null }>('GET', `/cases/${caseId}/crew-last-pay?${new URLSearchParams({ crewName, trade })}`),
   listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
+  getCrewBook: () => request<CrewBookEntry[]>('GET', '/crew-book'),
   getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
   setCrewInsurance: (id: number, input: CrewInsuranceInput) => request<CrewContact>('PUT', `/crew-contacts/${id}/insurance`, crewInsuranceInput(input)),
   createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),

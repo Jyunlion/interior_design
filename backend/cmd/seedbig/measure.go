@@ -295,6 +295,7 @@ func benchPaths(t benchTargets) []string {
 		"/api/schedule?from=" + weekAgo + "&to=" + inFiveWeeks,
 		"/api/crews",
 		"/api/crew-contacts",
+		"/api/crew-book",
 		fmt.Sprintf("/api/crew-contacts/%d", t.crewContactID),
 		"/api/crew-name-dismissals",
 		"/api/stop-notices",

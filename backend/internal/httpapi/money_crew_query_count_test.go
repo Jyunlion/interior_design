@@ -47,6 +47,7 @@ func TestMoneyAndCrewPagesQueryCountsDoNotGrowWithCases(t *testing.T) {
 		"/api/receivables",
 		"/api/uninvoiced-payments",
 		"/api/crew-contacts",
+		"/api/crew-book",
 		fmt.Sprintf("/api/crew-contacts/%d", ming.ID),
 		fmt.Sprintf("/api/cases/%d/crew-claims", first.caseID),
 		fmt.Sprintf("/api/cases/%d/payments", first.caseID),

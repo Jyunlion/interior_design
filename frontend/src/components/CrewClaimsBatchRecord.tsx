@@ -101,7 +101,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
   if (!confirming) {
     return (
       <>
-        <button type="button" className="button button--primary button--block" onClick={() => setConfirming(true)}>
+        <button type="button" className="button button--secondary button--block" onClick={() => setConfirming(true)}>
           {title}（{pending.length} 筆・{formatMoney(total)}）
         </button>
         {setAsideNote}

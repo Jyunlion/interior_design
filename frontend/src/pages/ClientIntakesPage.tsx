@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { errorMessage, intakeApi, leadApi } from '../api/client.ts'
 import type { ClientIntake, LeadBoard } from '../api/types.ts'
@@ -10,29 +10,9 @@ import ProspectProfile from '../components/leads/ProspectProfile.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { leadsPath, leadYearText } from '../lib/leads.ts'
 import { findProspect, prospectGroups } from '../lib/prospects.ts'
+import { useListPlace } from '../lib/useListPlace.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/leads.css'
-
-function useListPlace(profileOnly: boolean) {
-  const listTop = useRef(0)
-  const wasOpen = useRef(profileOnly)
-  useLayoutEffect(() => {
-    if (profileOnly) {
-      return undefined
-    }
-    const remember = () => {
-      listTop.current = window.scrollY
-    }
-    window.addEventListener('scroll', remember, { passive: true })
-    return () => window.removeEventListener('scroll', remember)
-  }, [profileOnly])
-  useLayoutEffect(() => {
-    if (wasOpen.current !== profileOnly) {
-      wasOpen.current = profileOnly
-      window.scrollTo(0, profileOnly ? 0 : listTop.current)
-    }
-  }, [profileOnly])
-}
 
 function ClientIntakesPage() {
   const [board, setBoard] = useState<LeadBoard | null>(null)

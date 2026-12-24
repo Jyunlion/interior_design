@@ -1439,6 +1439,8 @@ export type CrewContactAssignment = {
   startsOn: string
   endsOn: string
   doneAt: string | null
+  archived: boolean
+  confirmed: boolean
 }
 
 export type CrewCasePayment = {
@@ -1457,6 +1459,7 @@ export type CrewContactDetail = {
   recentPaid: Payable[]
   claims: CrewContactClaim[]
   lastPays: CrewLastPay[]
+  workPhotos: CrewWorkPhoto[]
   payeeSuggestions: CrewPayeeSuggestion[]
   statementToken: string
   statementOpens: CrewStatementOpens
@@ -4609,3 +4612,9 @@ export type PunchRoomInput = { room: string; clear: boolean }
 export type PunchRecheckInput = { itemId: number; passed: boolean; note: string; photoIds: number[]; mark?: PunchMark }
 
 export type PunchRoom = { name: string; kind: 'room' | 'whole' | 'unplaced'; itemIds: number[]; clearedAt: string | null }
+
+export type CrewBookVisit = Pick<CrewContactAssignment, 'id' | 'caseId' | 'caseName' | 'trade' | 'startsOn' | 'endsOn' | 'confirmed'>
+
+export type CrewBookEntry = { contactId: number; visits: CrewBookVisit[]; unpaid: number; lastCase: string }
+
+export type CrewWorkPhoto = { photoId: number; caseName: string; trade: string; takenOn: string }

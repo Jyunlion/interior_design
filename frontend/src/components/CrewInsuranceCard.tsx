@@ -5,6 +5,7 @@ import { insuranceSourceLine, insuranceStatus, insuranceStatusLabel } from '../l
 import { fullDate } from '../lib/dateText.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import CrewInsuranceForm from './CrewInsuranceForm.tsx'
+import '../styles/crew-book.css'
 
 type Props = { contact: CrewContact; onSaved: () => void }
 
@@ -23,27 +24,27 @@ function CrewInsuranceCard({ contact, onSaved }: Props) {
   }
 
   return (
-    <section className="card stack" aria-label="意外險">
-      <h2 className="section-title">意外險</h2>
+    <section className="crew-insurance" aria-label="意外險">
       {editing ? (
-        <CrewInsuranceForm initial={insurance} submitLabel="儲存" onSave={save} onCancel={() => setEditing(false)} />
-      ) : (
         <>
-          {insurance.expiresOn ? (
-            <p>
-              {fullDate(insurance.expiresOn)} 到期 {label && <span className={`badge ${label.badge}`}>{label.text}</span>}
-            </p>
-          ) : (
-            <p className="muted">還沒記意外險到期日。也可以請師傅從「我的行程」連結自己填。</p>
-          )}
-          {insurance.note && <p>{insurance.note}</p>}
-          {source && <p className="hint">{source}</p>}
-          <div className="button-row">
-            <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
-              {insurance.expiresOn ? '編輯' : '填寫'}
-            </button>
-          </div>
+          <h3>意外險</h3>
+          <CrewInsuranceForm initial={insurance} submitLabel="儲存" onSave={save} onCancel={() => setEditing(false)} />
         </>
+      ) : (
+        <div className="crew-insurance__line">
+          <h3>意外險</h3>
+          <p>
+            {insurance.expiresOn ? `${fullDate(insurance.expiresOn)} 到期` : '還沒填'} {label && <span className={`badge ${label.badge}`}>{label.text}</span>}
+          </p>
+          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+            {insurance.expiresOn ? '編輯' : '填寫'}
+          </button>
+          {(insurance.note || source) && (
+            <p className="crew-insurance__source">
+              {insurance.note && <span>{insurance.note}</span>} {source && <span>{source}</span>}
+            </p>
+          )}
+        </div>
       )}
     </section>
   )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { api, errorMessage } from '../api/client.ts'
-import type { CrewPayeeSuggestion } from '../api/types.ts'
-import ErrorText from './ErrorText.tsx'
+import { api, errorMessage } from '../../api/client.ts'
+import type { CrewPayeeSuggestion } from '../../api/types.ts'
+import ErrorText from '../ErrorText.tsx'
 
 type Props = {
   contactId: number
