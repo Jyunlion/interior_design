@@ -3,10 +3,13 @@ import { Link, useParams } from 'react-router'
 import { errorMessage } from '../api/client.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces } from '../api/types.ts'
+import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SpaceList from '../components/spaces/SpaceList.tsx'
 import SpaceRoom from '../components/spaces/SpaceRoom.tsx'
+import { hasBoardPieces } from '../lib/boardPieces.ts'
+import { caseBoardPath } from '../lib/boardPaths.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import { spacesPath } from '../lib/spacePaths.ts'
 import { viewSpace } from '../lib/spaceSheet.ts'
@@ -37,7 +40,7 @@ function SpacesPage() {
   }
   return (
     <main className="page page--wide space-index">
-      <PageHeader title={found || !space ? '空間總覽' : space} backTo={found || !space ? `/cases/${caseId}?tab=design` : spacesPath(caseId)} />
+      <PageHeader title={found || !space ? '空間總覽' : space} backTo={found || !space ? `/cases/${caseId}?tab=design` : spacesPath(caseId)} actions={found && hasBoardPieces(found) && <BoardLink to={caseBoardPath(caseId)} />} />
       {found && <p className="sheet-case">{found.caseName}</p>}
       <ErrorText message={error} />
       {!found && !error && <p className="muted">載入中…</p>}

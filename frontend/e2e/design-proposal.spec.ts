@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { accessibilityChecker } from './accessibility.ts'
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
@@ -266,6 +267,23 @@ test('designer presents a draft face to face, records marks and a choice, and th
   await sampler.getByLabel(/ 的色名$/).fill('照片裡的藍')
   await sampler.getByRole('button', { name: '加入 1 色' }).click()
   await expect(page.getByRole('button', { name: '移除配色 照片裡的藍' })).toBeVisible()
+
+  await test.step('the draft becomes one picture of its photos and colours', async () => {
+    await page.getByRole('button', { name: '材質板' }).click()
+    await expect(page.getByRole('img', { name: '木質，2 件、2 個顏色' })).toBeVisible()
+    await page.getByRole('button', { name: '橫式' }).click()
+    const saving = page.waitForEvent('download')
+    await page.getByRole('button', { name: /^下載/ }).click()
+    const picture = await readFile(await (await saving).path())
+    const size = await page.evaluate(async (data) => {
+      const picture = new Image()
+      picture.src = data
+      await picture.decode()
+      return [picture.naturalWidth, picture.naturalHeight]
+    }, `data:image/jpeg;base64,${picture.toString('base64')}`)
+    expect(size).toEqual([2400, 1697])
+    await page.getByRole('link', { name: '返回' }).click()
+  })
   await page.getByRole('button', { name: '簡報給業主看' }).click()
 
   await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { materialsApi } from '../api/client.ts'
 import type { Material } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import { MaterialList, MaterialSummary } from '../components/MaterialBrowser.tsx'
 import MaterialEditor from '../components/MaterialEditor.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { libraryBoardPath } from '../lib/boardPaths.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import { besideMaterialsPath, materialPath, materialsPath, newMaterialPath } from '../lib/materials.ts'
 import { useTileGrid } from '../lib/tileGrid.ts'
@@ -46,7 +48,7 @@ function MaterialsPage() {
 
   return (
     <main className={`page page--with-bar page--wide materials${opened ? ' desk desk--right materials--opened' : ''}`}>
-      <PageHeader title={!opened || wide ? '材料庫' : adding ? '新增材料' : '材料'} backTo={!opened || wide ? undefined : materialsPath} />
+      <PageHeader title={!opened || wide ? '材料庫' : adding ? '新增材料' : '材料'} backTo={!opened || wide ? undefined : materialsPath} actions={(!opened || wide) && materials?.some(({ photoIds }) => photoIds.length > 0) && <BoardLink to={libraryBoardPath} />} />
       <LibrarySwitch />
       <div className="desk__main">
         {(!wide || materials?.length === 0) && add}

@@ -184,6 +184,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: '＋ 加一項' }).click()
     await page.getByRole('button', { name: '開關插座', exact: true }).click()
     await designer.check('一個空間的加一項')
+    await designer.open('材質板', `/cases/${caseId}/board`)
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
     await designer.open('報價項目庫', '/catalog')

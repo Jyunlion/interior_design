@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import { inPersonApi } from '../api/inPerson.ts'
 import type { Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -17,6 +18,7 @@ import ProposalSelections from '../components/ProposalSelections.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { schemeBoardPath } from '../lib/boardPaths.ts'
 import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { loadClientTaste } from '../lib/clientTaste.ts'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
@@ -152,7 +154,7 @@ function ProposalPage() {
 
   return (
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
-      <PageHeader title={title} backTo={backTo} />
+      <PageHeader title={title} backTo={backTo} actions={<BoardLink to={schemeBoardPath(proposal.caseId, proposal.id)} />} />
       {inPerson && <InPersonNotice proposal={proposal} onUndone={setLoaded} />}
       {awaiting && !inPerson && (
         <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('proposal', proposal.id))} />

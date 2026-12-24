@@ -56,6 +56,7 @@ const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
 const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage.tsx'))
+const MaterialBoardPage = lazyPage(() => import('./pages/MaterialBoardPage.tsx'))
 const MaterialPage = lazyPage(() => import('./pages/MaterialPage.tsx'))
 const InspirationsPage = lazyPage(() => import('./pages/InspirationsPage.tsx'))
 const InspirationAddPage = lazyPage(() => import('./pages/InspirationAddPage.tsx'))
@@ -120,6 +121,8 @@ function App() {
             <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/catalog/materials" element={<MaterialsPage />} />
+            <Route path="/cases/:caseId/board" element={<MaterialBoardPage />} />
+            <Route path="/catalog/materials/board" element={<MaterialBoardPage />} />
             <Route path="/catalog/materials/new" element={<MaterialPage key="new" />} />
             <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
             <Route path="/catalog/inspiration" element={<InspirationsPage />} />

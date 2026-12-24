@@ -22,6 +22,7 @@ import {
   type ProposalDraft,
 } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
+import { schemeBoardPath } from '../lib/boardPaths.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
 import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
@@ -241,18 +242,18 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
     }
   }
 
-  async function present() {
+  async function openSaved(path: string) {
     if (uploading > 0) {
-      setError(`還有 ${uploading} 張照片沒上傳完，完成後再簡報`)
+      setError(`還有 ${uploading} 張照片沒上傳完，等一下再按`)
       return
     }
     if (nothingYet) {
-      setError('還沒有內容可以簡報，先加照片、配色或說明')
+      setError('還沒有內容，先加照片、配色或說明')
       return
     }
     setBusy(true)
     if (await flush()) {
-      void navigate(presentPath(proposal.id))
+      void navigate(path)
     }
     setBusy(false)
   }
@@ -290,9 +291,14 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
             <p>
               <StatusBadge status="draft" /> <span className="muted">{caseName}</span>
             </p>
-            <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void present()}>
-              簡報給業主看
-            </button>
+            <span className="layout-top__acts">
+              <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void openSaved(schemeBoardPath(proposal.caseId, proposal.id))}>
+                材質板
+              </button>
+              <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void openSaved(presentPath(proposal.id))}>
+                簡報給業主看
+              </button>
+            </span>
           </div>
           {children}
           <div className="layout-title-row">
