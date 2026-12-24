@@ -3,7 +3,7 @@ import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import { firstView, itemSections, type ItemsView } from '../../lib/itemSections.ts'
 import { sectionNumber } from '../../lib/items.ts'
 import { usesSpaces } from '../../lib/itemSpaces.ts'
-import { itemsShownOpen, leftOutNotes, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
+import { itemsShownOpen, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
 import { isWideScreen } from '../../lib/useWideScreen.ts'
 import { ItemRow, ItemsFoot, ItemsHead, type ItemsTotals, ItemsViewSwitch, SignedMoney } from '../ItemsTableRows.tsx'
 import SpaceSamples from './SpaceSamples.tsx'
@@ -65,7 +65,6 @@ function QuoteItems({ token, items, samples, onOpenPhoto, ...totals }: Props) {
         <ItemsHead spaceColumn={spaceColumn} />
         {groups.map(({ heading, items: listed, subtotal }, index) => {
           const open = isOpen(heading)
-          const notes = open ? [] : leftOutNotes(listed)
           const title = `${sectionNumber(index)}、${heading}`
           return (
             <tbody key={heading}>
@@ -91,13 +90,6 @@ function QuoteItems({ token, items, samples, onOpenPhoto, ...totals }: Props) {
                     <td colSpan={columns}>
                       <TapeCut cut={cuts[index]} />
                       {view === 'space' && <SpaceSamples token={token} space={heading} samples={samplesOf(heading, samples)} named={firstScene?.heading === heading} onOpen={onOpenPhoto} />}
-                      {notes.length > 0 && (
-                        <ul className="quote-table__left-out" aria-label={`${heading}另外計價或不含的`}>
-                          {notes.map((note) => (
-                            <li key={note}>{note}</li>
-                          ))}
-                        </ul>
-                      )}
                     </td>
                   </tr>
                 </>

@@ -1,5 +1,5 @@
 import type { QuoteDiffItem, QuoteVersionDiff } from '../api/types.ts'
-import { formatMoney, formatQuantity } from './format.ts'
+import { formatMoney, formatQuantity, unbrokenMoney } from './format.ts'
 import { spaceLabel } from './itemSpaces.ts'
 
 const maxAdjustments = 3
@@ -11,6 +11,38 @@ export function totalDeltaText(delta: number): string {
     return '總計和上一版相同'
   }
   return `比上一版${delta > 0 ? '多' : '少'} ${formatMoney(Math.abs(delta))}`
+}
+
+export function signedMoney(amount: number): string {
+  return amount > 0 ? `+${unbrokenMoney(amount)}` : unbrokenMoney(amount).replace(/^-/, '−')
+}
+
+export type WordingPiece = { text: string; changed: boolean }
+
+export function wordingPieces(before: string, after: string): { before: WordingPiece[]; after: WordingPiece[] } {
+  const [was, now] = [[...before], [...after]]
+  const shorter = Math.min(was.length, now.length)
+  let head = 0
+  while (head < shorter && was[head] === now[head]) {
+    head++
+  }
+  let tail = 0
+  while (tail < shorter - head && was[was.length - 1 - tail] === now[now.length - 1 - tail]) {
+    tail++
+  }
+  while (head > 0 && /\d/.test(was[head - 1]) && (/\d/.test(was[head] ?? '') || /\d/.test(now[head] ?? ''))) {
+    head--
+  }
+  while (tail > 0 && /\d/.test(was[was.length - tail]) && (/\d/.test(was[was.length - tail - 1] ?? '') || /\d/.test(now[now.length - tail - 1] ?? ''))) {
+    tail--
+  }
+  const pieces = (chars: string[]) =>
+    [
+      { text: chars.slice(0, head).join(''), changed: false },
+      { text: chars.slice(head, chars.length - tail).join(''), changed: true },
+      { text: chars.slice(chars.length - tail).join(''), changed: false },
+    ].filter(({ text }) => text !== '')
+  return { before: pieces(was), after: pieces(now) }
 }
 
 function changedText(before: QuoteDiffItem, after: QuoteDiffItem): string {
@@ -55,7 +87,7 @@ export function installmentsReplanned({ installments }: QuoteVersionDiff): boole
 }
 
 export function nothingChanged(diff: QuoteVersionDiff): boolean {
-  return !diff.installments && itemAdjustments(diff).length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged
+  return !diff.installments && itemAdjustments(diff).length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff) && !diff.termsChanged && !diff.exclusions
 }
 
 function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
@@ -67,7 +99,8 @@ function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
 }
 
 function wordingText(diff: QuoteVersionDiff): string {
-  const changed = [diff.termsChanged && '備註與條款', installmentsReplanned(diff) && '付款分期'].filter(Boolean)
+  const onlyMoved = diff.exclusions?.moved && !diff.terms
+  const changed = [diff.exclusions && '不含的項目', diff.termsChanged && !onlyMoved && '備註與條款', installmentsReplanned(diff) && '付款分期'].filter(Boolean)
   return changed.length > 0 ? `改了${changed.join('、')}` : ''
 }
 

@@ -311,6 +311,8 @@ var messages = map[string]string{
 	"too many bundle items":                                   "一個套組最多 60 項",
 	"too many bundles":                                        "套組最多 50 組，請先刪掉不用的",
 	"terms are too long":                                      "備註與條款最多 2000 字",
+	"too many exclusions":                                     "「不含這些」最多 40 條",
+	"an exclusion is too long":                                "「不含這些」每條最多 60 字",
 	"case already has quotes":                                 "這個案件已經有報價，請從既有報價建立新版本",
 	"source quote not found":                                  "找不到要複製的報價",
 	"finish or withdraw the open quote first":                 "已有尚未確認的報價，請先完成或收回",

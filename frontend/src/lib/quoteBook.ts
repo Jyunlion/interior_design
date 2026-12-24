@@ -18,11 +18,34 @@ export function tapeCuts(subtotals: number[]): TapeCut[] {
   return lengths.map((length, index) => ({ start: tapeRatio(ends[index] - length, whole), length: tapeRatio(length, whole) }))
 }
 
-export function leftOutNotes(items: LineItemView[]): string[] {
-  return items.flatMap((item) => {
-    const said = [item.brandModel, item.note].filter((text) => leftOut.test(text))
-    return said.length > 0 || leftOut.test(item.name) ? [[item.name, ...said].join('：')] : []
+function leftOutClauses(text: string): string[] {
+  return text.split(/[，,。；;\n]/).map((clause) => clause.trim()).filter((clause) => leftOut.test(clause))
+}
+
+function onlyWords(text: string): string {
+  return foldText(text).replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function whatIsLeftOut(clause: string): string {
+  return onlyWords(clause).replace(/本?報價|不包含|不包括|不含|不包|未含|代購|另外計價?|另計|另報|自備|自購|業主提供|業主負擔/g, '')
+}
+
+function saidAlready(name: string, clauses: string[], exclusions: string[]): boolean {
+  return exclusions.map(onlyWords).some((said) => {
+    const words = clauses.map(whatIsLeftOut)
+    return said === onlyWords(name + clauses.join('')) || words.every((word) => word !== '' && (said === word || (said.endsWith(word) && said.startsWith(onlyWords(name).slice(0, 2))))) || (words.every((word) => word === '') && said === onlyWords(name))
   })
+}
+
+export function leftOutNotes(items: Pick<LineItemView, 'name' | 'brandModel' | 'note'>[], exclusions: string[] = []): string[] {
+  const notes = items.flatMap(({ name, brandModel, note }) => {
+    const clauses = [brandModel, note].flatMap(leftOutClauses)
+    if ((clauses.length === 0 && !leftOut.test(name)) || saidAlready(name, clauses, exclusions)) {
+      return []
+    }
+    return [clauses.length > 0 ? `${name}：${clauses.join('，')}` : name]
+  })
+  return [...new Set(notes)]
 }
 
 export function samplesOf(space: string, samples: QuoteSample[]): QuoteSample[] {

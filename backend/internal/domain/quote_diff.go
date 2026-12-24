@@ -34,6 +34,8 @@ type QuoteVersionDiff struct {
 	TotalAfter      int64             `json:"totalAfter"`
 	TotalDelta      int64             `json:"totalDelta"`
 	TermsChanged    bool              `json:"termsChanged,omitempty"`
+	Terms           *TextLinesDiff    `json:"terms,omitempty"`
+	Exclusions      *TextLinesDiff    `json:"exclusions,omitempty"`
 
 	Installments *QuoteInstallmentDiff `json:"installments,omitempty"`
 }
@@ -45,6 +47,7 @@ type QuoteSide struct {
 	DesignCredit int64
 	TaxRate      int
 	Terms        string
+	Exclusions   []string
 }
 
 func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
@@ -65,6 +68,7 @@ func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
 		TotalAfter:      after.Total,
 		TermsChanged:    previous.Terms != current.Terms,
 	}
+	diff.Terms, diff.Exclusions = diffWording(previous, current)
 	diff.TotalDelta = diff.TotalAfter - diff.TotalBefore
 	matches := matchQuoteItems(previous.Items, current.Items)
 	for i, item := range current.Items {

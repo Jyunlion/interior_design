@@ -332,6 +332,7 @@ export type Quote = {
   shareToken: string
   createdAt: string
   terms: string
+  exclusions?: string[]
   signed: boolean
   areaCheck?: QuoteAreaCheck | null
   validUntil: string
@@ -379,6 +380,8 @@ export type QuoteVersionDiff = {
   totalAfter: number
   totalDelta: number
   termsChanged?: boolean
+  terms?: TextLinesDiff
+  exclusions?: TextLinesDiff
   installments?: QuoteInstallmentDiff
 }
 
@@ -391,7 +394,7 @@ export type UsualItem = { key: string; trade: string; name: string; unit: string
 
 export type UsualTrade = { key: string; trade: string; quotes: number; top: UsualItem }
 
-export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[] }
+export type QuoteUsualItems = { quotes: number; sameHouseType: boolean; trades: UsualTrade[]; items: UsualItem[]; unneeded: string[]; exclusions?: PastExclusion[] }
 
 export type UnneededItemsInput = { keys: string[]; unneeded: boolean }
 
@@ -4535,3 +4538,7 @@ export type WeeklyPhotoChoice = { photoId: number; takenOn: string; spot?: strin
 export type WeeklyReports = { from: string; to: string; weekNo?: number; off?: boolean; photos: WeeklyPhotoChoice[]; draft: WeeklyReport | null; sent: WeeklyReport[] }
 
 export type WeeklyReportState = { due?: boolean; lastSentOn?: string; opened?: boolean }
+
+export type PastExclusion = { text: string; quotes: number }
+
+export type TextLinesDiff = { added: string[]; removed: string[]; changed: { before: string; after: string }[]; moved?: string[] }

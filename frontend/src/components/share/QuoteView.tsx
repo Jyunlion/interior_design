@@ -28,6 +28,7 @@ import PrintSignatures from './PrintSignatures.tsx'
 import QuoteCover, { type QuoteMasthead } from './QuoteCover.tsx'
 import QuoteDivision from './QuoteDivision.tsx'
 import QuoteItems from './QuoteItems.tsx'
+import QuoteLeftOut from './QuoteLeftOut.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/quote-book.css'
@@ -53,11 +54,11 @@ type QuoteViewProps = UpdateProps & {
   priorEstimate?: ShareView['priorEstimate']
 }
 
-type OpeningProps = { quote: Quote; revision?: Revision; onSeeChanges: () => void; onSign?: () => void }
+type OpeningProps = { quote: Quote; revision?: Revision; onSeeChanges: () => void; onSeeLeftOut: () => void; onSign?: () => void }
 
-function QuoteOpening({ quote, revision, onSeeChanges, onSign }: OpeningProps) {
+function QuoteOpening({ quote, revision, onSeeChanges, onSeeLeftOut, onSign }: OpeningProps) {
   const waiting = quote.status === 'sent'
-  const { versionDiff } = quote
+  const { versionDiff, exclusions = [] } = quote
   return (
     <div className="quote-opening">
       <p className="row">
@@ -87,6 +88,11 @@ function QuoteOpening({ quote, revision, onSeeChanges, onSign }: OpeningProps) {
           <span className="no-print">，看改了什麼</span>
         </button>
       )}
+      {exclusions.length > 0 && (
+        <button type="button" className="quote-opening__left-out" onClick={onSeeLeftOut}>
+          <strong>不含</strong> {exclusions.join('、')}
+        </button>
+      )}
       {onSign && (
         <button type="button" className="button button--secondary button--block no-print" onClick={onSign}>
           看完了，去簽名
@@ -104,16 +110,18 @@ function QuoteView({ token, quote, book = noBook, masthead, children, onUpdated,
   const viewed = photos.findIndex(({ item }) => item.id === viewing.viewed)
   const samples = book.samples ?? []
   const changes = useRef<HTMLDivElement>(null)
+  const leftOut = useRef<HTMLElement>(null)
   const signing = useRef<HTMLHeadingElement>(null)
   const signable = quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly
   return (
     <section className="quote-book">
       {masthead && <QuoteCover token={token} masthead={masthead} photo={book.photo} onOpen={viewing.open} />}
       {children}
-      <QuoteOpening quote={quote} revision={revision} onSeeChanges={() => revealHeading(changes.current)} onSign={signable && masthead ? () => revealHeading(signing.current) : undefined} />
+      <QuoteOpening quote={quote} revision={revision} onSeeChanges={() => revealHeading(changes.current)} onSeeLeftOut={() => revealHeading(leftOut.current)} onSign={signable && masthead ? () => revealHeading(signing.current) : undefined} />
       {masthead && <QuoteDivision token={token} items={quote.items} samples={samples} />}
       <div className="quote-book__main stack">
         <QuoteItems token={token} items={quote.items} samples={samples} onOpenPhoto={viewing.open} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+        <QuoteLeftOut box={leftOut} exclusions={quote.exclusions} items={quote.items} />
         <PlainTerms texts={quote.items.flatMap(itemTexts)} />
         {priorEstimate && <PriorEstimateNote estimate={priorEstimate} quoteTaxRate={quote.taxRate ?? 0} />}
         {designFee && (

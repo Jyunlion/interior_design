@@ -100,7 +100,7 @@ func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
 	paint["unitCost"] = 987
 	paint["note"] = "含批土"
 	path := fmt.Sprintf("/api/quotes/%d", quote.ID)
-	tc.do(http.MethodPut, path, map[string]any{"items": []map[string]any{cabinet, paint}, "discount": 1250, "terms": "1. 報價有效期限 30 天。"}, http.StatusOK, &quote)
+	tc.do(http.MethodPut, path, map[string]any{"items": []map[string]any{cabinet, paint}, "discount": 1250, "terms": "1. 報價有效期限 30 天。", "exclusions": []string{"燈具", "窗簾"}}, http.StatusOK, &quote)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/payments", c.ID), map[string]any{"milestones": []store.MilestoneInput{{Name: "簽約訂金", Amount: 30000}, {Name: "完工驗收", Amount: quote.Total - 30000}}}, http.StatusOK, nil)
 
 	tc.anonymous().do(http.MethodGet, path+"/quote.xlsx", nil, http.StatusUnauthorized, nil)
@@ -114,6 +114,9 @@ func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
 	rows := sheetRows(t, file)
 	if rows[0][0] != "木子設計" || !strings.Contains(rows[1][0], "24681357") {
 		t.Errorf("studio header = %q", rows[:2])
+	}
+	if rowLabelled(rows, "不含這些") == nil || rowLabelled(rows, "2. 窗簾") == nil {
+		t.Errorf("exclusions missing: %q", rows)
 	}
 	if rowLabelled(rows, "案名：王宅/三房") == nil || rowLabelled(rows, "報價版本：第 1 版") == nil || rowLabelled(rows, "有效期限：送出後起算 30 天") == nil {
 		t.Errorf("case fields missing: %q", rows[:6])

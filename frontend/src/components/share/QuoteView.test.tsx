@@ -101,7 +101,7 @@ describe('QuoteView of a quote changed before signing', () => {
   it.each([['sent', true], ['confirmed', false]] as const)('shows the changes of a %s version open: %s', (status, open) => {
     renderRevision(undefined, { status, version: 2, versionDiff: diff })
     expect(screen.getByText('和上一版比較（第 1 版）').closest('details')?.open).toBe(open)
-    expect(screen.getByText('優惠折讓 NT$ 0 → NT$ 2,000')).toBeInTheDocument()
+    expect(screen.getByText('優惠折讓').closest('p')).toHaveTextContent('−NT$ 2,000NT$ 0 → NT$ 2,000')
   })
 })
 

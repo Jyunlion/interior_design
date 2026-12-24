@@ -101,6 +101,7 @@ func TestSampleCaseStaysOutOfTheRestOfTheStudio(t *testing.T) {
 	var contact store.CrewContact
 	env.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿昌師傅（範例）"}, http.StatusCreated, &contact)
 	paths := studioWidePaths(realCase, env.newCase("新接的案子"), contact.ID)
+	paths = append(paths, fmt.Sprintf("/api/quotes/%d/usual-items", env.draftQuoteVersion(env.newCase("正在報價的案子")).ID))
 	paths = append(paths, calendarPath(env.calendarFeedToken(http.MethodPost)))
 	for _, kind := range []string{"schedule", "statement"} {
 		var link shareLinkResponse

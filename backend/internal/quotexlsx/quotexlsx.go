@@ -63,6 +63,7 @@ type Document struct {
 	Total        int64
 	Terms        string
 	TermsHeading string
+	Exclusions   []string
 	Installments []Installment
 
 	InstallmentsNote string
@@ -99,6 +100,8 @@ const (
 	sheetPath   = "xl/worksheets/sheet1.xml"
 
 	unnamedStudio = "設計師"
+
+	ExclusionsHeading = "不含這些"
 
 	logoRowPoints       = 42
 	logoTopPixels       = 4
@@ -292,7 +295,7 @@ func (b *builder) merged(from, to string, row int, text string, style int) error
 }
 
 func (b *builder) layout(d Document) error {
-	steps := []func(Document) error{b.header, b.table, b.totals, b.terms, b.installments, b.signature}
+	steps := []func(Document) error{b.header, b.table, b.totals, b.exclusions, b.terms, b.installments, b.signature}
 	for _, step := range steps {
 		if err := step(d); err != nil {
 			return err
@@ -524,6 +527,22 @@ func (b *builder) totals(d Document) error {
 			return err
 		}
 		if err := b.file.SetCellStyle(b.sheet, cell(b.money, row), cell(b.money, row), moneyStyle); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) exclusions(d Document) error {
+	if len(d.Exclusions) == 0 {
+		return nil
+	}
+	b.next()
+	if err := b.merged(firstColumn, b.last, b.next(), ExclusionsHeading, b.style.heading); err != nil {
+		return err
+	}
+	for i, line := range d.Exclusions {
+		if err := b.merged(firstColumn, b.last, b.next(), fmt.Sprintf("%d. %s", i+1, line), b.style.wrap); err != nil {
 			return err
 		}
 	}

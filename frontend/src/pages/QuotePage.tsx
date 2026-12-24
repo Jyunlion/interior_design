@@ -28,6 +28,10 @@ import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
+import ExclusionGateNotice from '../components/ExclusionGateNotice.tsx'
+import QuoteExclusions from '../components/QuoteExclusions.tsx'
+import QuoteLeftOut from '../components/share/QuoteLeftOut.tsx'
+import QuoteSpaceGaps from '../components/QuoteSpaceGaps.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
@@ -48,6 +52,8 @@ import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
 import { compareWithEstimate, estimateSeenBefore, estimateToCompare } from '../lib/estimateCompare.ts'
+import { exclusionConflicts } from '../lib/exclusionConflicts.ts'
+import { filledExclusions } from '../lib/exclusions.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
@@ -121,6 +127,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const caseData = caseInfo.value
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
+  const [exclusions, setExclusions] = useState<string[]>([])
+  const [exclusionPrompt, setExclusionPrompt] = useState(false)
+  const exclusionBox = useRef<HTMLDivElement>(null)
   const [discount, setDiscount] = useState('')
   const [taxRate, setTaxRate] = useState(0)
   const [creditApplied, setCreditApplied] = useState(false)
@@ -186,6 +195,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         if (local) {
           setDrafts(local.drafts)
           setTerms(local.terms)
+          setExclusions(local.exclusions ?? loaded.exclusions ?? [])
           setDiscount(local.discount)
           setTaxRate(local.taxRate ?? loaded.taxRate ?? 0)
           setCreditApplied(local.designCreditApplied ?? loaded.designCreditApplied ?? false)
@@ -196,6 +206,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           const startBlank = loaded.status === 'draft' && loaded.items.length === 0
           setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
           setTerms(loaded.terms)
+          setExclusions(loaded.exclusions ?? [])
           setDiscount(discountText(loaded.discount))
           setTaxRate(loaded.taxRate ?? 0)
           setCreditApplied(loaded.designCreditApplied ?? false)
@@ -217,11 +228,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       return
     }
     if (edited) {
-      saveLocalQuote(quote, { drafts, terms, discount, taxRate, designCreditApplied: creditApplied })
+      saveLocalQuote(quote, { drafts, terms, discount, taxRate, designCreditApplied: creditApplied, exclusions })
     } else {
       clearLocalQuote(quote.id)
     }
-  }, [quote, edited, drafts, terms, discount, taxRate, creditApplied])
+  }, [quote, edited, drafts, terms, discount, taxRate, creditApplied, exclusions])
 
   function apply(updated: Quote) {
     setQuote(updated)
@@ -230,6 +241,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     }
     setDrafts(isWideScreen() ? withKeysOf(drafts, toDraftItems(updated.items)) : toDraftItems(updated.items))
     setTerms(updated.terms)
+    setExclusions(updated.exclusions ?? [])
     setDiscount(discountText(updated.discount))
     setTaxRate(updated.taxRate ?? 0)
     setCreditApplied(updated.designCreditApplied ?? false)
@@ -278,7 +290,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     const typedBefore = typed.current
     try {
       const shown = shownAmounts(quote, drafts, discount, taxRate, creditApplied ? agreedDesignCredit(quote) : 0)
-      const updated = await api.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied)
+      const updated = await api.updateQuote(quoteId, items, terms, parseMoney(discount) ?? 0, taxRate, creditApplied, filledExclusions(exclusions))
       if (typed.current !== typedBefore) {
         setQuote(updated)
         setSaveState({ phase: 'saved', at: new Date() })
@@ -403,8 +415,32 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   }
 
   const guardNeeds = useLatestCallback(() => {
-    void needsGate.guard(guardEstimate)
+    void needsGate.guard(guardExclusions)
   })
+
+  const guardExclusions = useLatestCallback(() => {
+    if (exclusionConflicts(exclusions, drafts).length > 0) {
+      setExclusionPrompt(true)
+      return
+    }
+    guardEstimate()
+  })
+
+  function sendDespiteExclusions() {
+    setExclusionPrompt(false)
+    guardEstimate()
+  }
+
+  function goFixExclusions() {
+    setExclusionPrompt(false)
+    revealField(exclusionBox.current)
+  }
+
+  function changeWording(nextExclusions: string[], nextTerms: string) {
+    setExclusions(nextExclusions)
+    setTerms(nextTerms)
+    markEdited()
+  }
 
   const guardEstimate = useLatestCallback(() => {
     if (payments?.splitBase?.basis !== 'contract' && (comparedNow()?.over ?? 0) > 0) {
@@ -579,6 +615,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
   const comparison = comparedNow()
+  const conflicts = exclusionPrompt ? exclusionConflicts(exclusions, drafts) : []
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   const pricesFirst = quote.status === 'draft' && itemsKept
@@ -674,6 +711,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       )}
       {quote.status === 'draft' && (
         <>
+          <QuoteSpaceGaps items={drafts} rooms={[...spaces.map(({ name }) => name), ...needSpaces]} onChange={changeItems} />
           {lists.map(({ list, listed }) => (
             <ListQuoteImport key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />
           ))}
@@ -755,6 +793,20 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         </div>
         <div className="quote-desk__column">
           {quote.status === 'draft' ? (
+            <div ref={exclusionBox} tabIndex={-1}>
+              <QuoteExclusions
+                exclusions={exclusions}
+                terms={terms}
+                items={drafts}
+                sources={{ past: missingItems.usual?.exclusions, estimated: estimateToCompare(estimates)?.lines.filter((line) => !line.included).map((line) => line.name) }}
+                onChange={changeWording}
+                onSeeItem={(key) => editor.current?.revealItem(key, 'name')}
+              />
+            </div>
+          ) : (
+            <QuoteLeftOut exclusions={quote.exclusions} items={quote.items} />
+          )}
+          {quote.status === 'draft' ? (
             <label className="field">
               <span>備註與條款（業主會看到）</span>
               <textarea
@@ -794,7 +846,10 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
       )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
-      {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardEstimate} />}
+      {quote.status === 'draft' && <NeedsGateNotice gate={needsGate} caseId={quote.caseId} document="報價" from="quotes" onSend={guardExclusions} />}
+      {quote.status === 'draft' && exclusionPrompt && conflicts.length > 0 && (
+        <ExclusionGateNotice key={sendTaps} conflicts={conflicts} onBack={goFixExclusions} onSkip={sendDespiteExclusions} />
+      )}
       {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
         <EstimateGateNotice key={sendTaps} comparison={comparison} explained={explanation !== ''} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
       )}
