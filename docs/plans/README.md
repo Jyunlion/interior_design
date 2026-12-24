@@ -281,3 +281,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [lists-before-forms](2026-12-24-lists-before-forms.md) | 分頁先列現況再新增，次要按鈕收進「更多」，項目庫依工種收合 | #539 |
 | [inspiration-library](2026-12-24-inspiration-library.md) | 靈感圖庫：跨案存參考圖與完工照，用空間和風格篩，做提案時直接挑 | #540 |
 | [floor-plan-pins](2026-12-24-floor-plan-pins.md) | 在圖面上標插座、櫃體、選材、缺失與照片的位置 | #541 |
+| [crew-week-board](2026-12-24-crew-week-board.md) | 工班行程改成兩週看板：一案一列，看得出空檔與撞期 | #542 |
+| [proposal-present-mode](2026-12-24-proposal-present-mode.md) | 當面簡報設計提案：翻頁、當場標喜歡與選定，提案頁並排比較 | #543 |
+| [compact-design-sheets](2026-12-24-compact-design-sheets.md) | 丈量、櫃體、插座、需求、面材表改成摘要列，丈量連續輸入 | #544 |
+| [money-act-first](2026-12-24-money-act-first.md) | 收支頁與業主請款先列該做的事，已收的收成一列 | #545 |
+| [quote-edit-by-trade](2026-12-24-quote-edit-by-trade.md) | 報價編輯依工種分組、加項目集中在一個面板、送出後先看狀態與明細 | #546 |
