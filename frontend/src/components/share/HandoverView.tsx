@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { api, errorMessage, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { Handover, HandoverItem } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { handoverItemLabel } from '../../lib/handover.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { useReloadWhenChanged, useSeenContent, useShareConfirm } from '../../lib/sharedPage.ts'
@@ -72,13 +73,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
               <span className="group__title">{handoverItemLabel(item)}</span>
             </label>
             {item.note && <p className="pre-wrap muted">{item.note}</p>}
-            {item.photoId && (
-              <div className="photo-grid">
-                <a href={sharePhotoUrl(token, item.photoId)} target="_blank" rel="noreferrer">
-                  <img src={thumbUrl(sharePhotoUrl(token, item.photoId))} alt={`${item.name} 照片`} loading="lazy" />
-                </a>
-              </div>
-            )}
+            {item.photoId && <PhotoLinks ids={[item.photoId]} srcFor={(id) => sharePhotoUrl(token, id)} alt={`${item.name} 照片`} />}
           </li>
         ))}
       </ul>

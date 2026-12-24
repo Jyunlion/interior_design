@@ -145,7 +145,7 @@ const (
 )
 
 var (
-	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `, 'pinnables', ` + crewPinnables + `)::jsonb
+	crewContentColumn = `(SELECT json_build_object('known', NULLIF(v.known, '')::json, 'shown', NULLIF(v.shown, '')::json, 'now', content.now::json, 'seenAt', v.changes_seen_at, 'fingerprint', ` + fingerprintOf(`content.now`) + `, 'pinnables', ` + crewPinnablesOf("a.case_id") + `)::jsonb
 			|| CASE WHEN ` + crewWorkOpen + ` THEN '{}' ELSE jsonb_build_object('done', v.done::jsonb, 'planned', ` + crewContentPlanned + `::jsonb, 'outletsWaiting',
 				` + listWaitingOf("case_outlet_lists", ShareOutlets) + `, 'cabinetsWaiting', ` + listWaitingOf("case_cabinet_lists", ShareCabinets) + `) END
 		FROM crew_content_views v CROSS JOIN LATERAL ` + crewContentOnce + ` content
@@ -154,7 +154,7 @@ var (
 	unseenCrewContentColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN (
 		SELECT json_agg(json_build_object('assignmentId', a.id, 'trade', a.trade, 'crewName', a.crew_name, 'entersOn', ` + crewEntryDayOf("a") + `, 'endsOn', a.ends_on, 'rework', a.done_at IS NOT NULL,
-			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnables + `) ORDER BY a.starts_on, a.id)
+			'shown', v.shown::json, 'now', content.now::json, 'pinnables', ` + crewPinnablesOf("cases.id") + `) ORDER BY a.starts_on, a.id)
 		FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id CROSS JOIN LATERAL ` + crewContentOnce + ` content
 		WHERE v.case_id = cases.id AND v.shown <> '' AND v.shown <> content.now AND ` + crewWorkOpen + `)
 	END`
@@ -313,7 +313,7 @@ func (s *Store) noteCrewSawChanges(ctx context.Context, assignmentID int64, show
 	var scan crewContentScan
 	var raw string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT a.trade, json_build_object('now', v.shown::json, 'pinnables', `+crewPinnables+`)::text FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id WHERE a.id = ?`, assignmentID).Scan(&trade, &raw)
+		`SELECT a.trade, json_build_object('now', v.shown::json, 'pinnables', `+crewPinnablesOf("a.case_id")+`)::text FROM crew_content_views v JOIN crew_assignments a ON a.id = v.crew_assignment_id WHERE a.id = ?`, assignmentID).Scan(&trade, &raw)
 	if err != nil {
 		return fmt.Errorf("read content shown to crew: %w", err)
 	}

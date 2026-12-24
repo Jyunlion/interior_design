@@ -69,15 +69,12 @@ type CaseSummary struct {
 	ExpenseTotal         int64   `json:"expenseTotal,omitempty"`
 	OverdueTodos         int     `json:"overdueTodos,omitempty"`
 	OpenRepairs          int     `json:"openRepairs,omitempty"`
-	QuoteOpened          bool    `json:"quoteOpened,omitempty"`
-	ChangeOpened         bool    `json:"changeOpened,omitempty"`
 	ChangeReplyOverdue   int     `json:"changeReplyOverdue,omitempty"`
 	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
 	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
 	RetentionDue         int     `json:"retentionDue,omitempty"`
 	BillingReady         int     `json:"billingReady,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
-	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 	ClientTodos          int     `json:"clientTodos,omitempty"`
 	OverdueClientTodos   int     `json:"overdueClientTodos,omitempty"`
 	ClientRemindsDue     int     `json:"clientRemindsDue,omitempty"`
@@ -405,11 +402,6 @@ func (s *Store) GetCaseWithSummary(ctx context.Context, id int64, also ...CaseEn
 	return cases[0], nil
 }
 
-func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
-	c, err := s.GetCaseWithSummary(ctx, caseID)
-	return c.Summary, err
-}
-
 var caseSummaryColumns = `
 	COALESCE((SELECT total FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
@@ -431,13 +423,10 @@ var caseSummaryColumns = `
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL AND s.in_person_at IS NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
-	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
 	(SELECT COUNT(DISTINCT (s.location, s.item)) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
 	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id AND NOT e.reimbursable), 0),
 	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?),
 	(SELECT COUNT(*) FROM repair_requests r WHERE r.case_id = cases.id AND r.status = ?),
-	` + openedExpr(ShareQuote, "quotes", "q") + `,
-	` + openedExpr(ShareChangeOrder, "change_orders", "o") + `,
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?),
 	COALESCE((SELECT SUM(amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
 	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
@@ -536,8 +525,8 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, today, overdueBefore,
-		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
-		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, SelectionDraft,
+		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen,
 		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, ClientRequestReceived, ShareQuote, ClientRequestReceived, ShareDesignAgreement, ClientRequestReceived, ShareConstructionContract, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, CrewIssueOpen, CrewIssueOpen, AppointmentReplyReschedule, CrewClaimPending,
 		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed,
 		formatTime(taipeiDayStart(now, -(FeedbackAskAfterDays - 1))), formatTime(taipeiDayStart(now, -FeedbackAskWithinDays)),
@@ -557,11 +546,11 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		var summary CaseSummary
 		var coverPhotoID int64
 		var crewCame bool
-		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport sql.NullString
+		var quoteSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest, weeklyReport sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
-			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
-			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
+			&summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.OpenQuoteQuestions, &summary.OpenAgreementQuestions, &summary.OpenContractQuestions, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
 			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &weeklyReport, &crewCame)
@@ -571,7 +560,6 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		summary.CrewInsuranceContactIDs = parseContactIDs(insuranceContacts)
 		summary.CrewInsuranceDue = len(summary.CrewInsuranceContactIDs)
 		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
-		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
 		summary.QuoteExpiresInDays = expiringSoon(quoteValidUntil, today)
 		c.Warranty = warrantyOf(c, now)
 		summary.WarrantyCheckinDue = c.warrantyCheckinDue()

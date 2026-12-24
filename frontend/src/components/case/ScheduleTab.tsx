@@ -1,8 +1,9 @@
 import MoneyField from '../MoneyField.tsx'
 import { Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { telHref } from '../../lib/contactLinks.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
@@ -80,6 +81,7 @@ import { useAgreedPay } from '../../lib/useAgreedPay.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -850,7 +852,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
   const who = crewWho(assignment)
   const sendsHere = canSendToCrew && !askedInReadiness
   const showsSend = sendsHere && (!payable || payWaiting)
-  const dial = assignment.crewPhone && `tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`
+  const dial = assignment.crewPhone && telHref(assignment.crewPhone)
   const showsDial = dial !== '' && !(showsSend && payable)
   const payChoice = terms && !payOnly ? (
     <label className="checkbox">
@@ -1039,19 +1041,10 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
       {changesSeen && <p className="muted">{changesSeen}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
-        title="完工回報"
         onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
       />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
-      {assignment.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {assignment.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}完工照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
       <CrewPhotoChecklist assignment={assignment} run={run} />
       <CrewHandoffReview assignment={assignment} run={run} />
       <CrewDoneReview assignment={assignment} run={run} />

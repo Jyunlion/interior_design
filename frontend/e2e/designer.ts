@@ -3,6 +3,11 @@ import { expect, type Locator, type Page } from '@playwright/test'
 export const designerPassword = 'e2e-designer-password'
 
 export async function logIn(page: Page) {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+}
+
+export async function logInOnScreen(page: Page) {
   await page.goto('/login')
   await page.getByLabel('密碼').fill(designerPassword)
   const loggedIn = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))

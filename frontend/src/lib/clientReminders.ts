@@ -1,6 +1,7 @@
 import type { MeetingNote, OpenDecision } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
+import { monthDay, taipeiDay } from './dateText.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
@@ -41,9 +42,8 @@ export function remindedOnText(iso: string | null | undefined, count = 0): strin
   if (!iso) {
     return ''
   }
-  const [, month, day] = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }).split('-').map(Number)
   const times = count > 0 ? `・共 ${count} 次` : ''
-  return `上次提醒 ${month}/${day}${times}`
+  return `上次提醒 ${monthDay(taipeiDay(iso))}${times}`
 }
 
 export function waitedTooLong(waitingDays: number): boolean {
@@ -51,8 +51,7 @@ export function waitedTooLong(waitingDays: number): boolean {
 }
 
 export function daysWaitingSince(iso: string, today: string): number {
-  const sentOn = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
-  return Math.round((Date.parse(today) - Date.parse(sentOn)) / (24 * 60 * 60 * 1000))
+  return Math.round((Date.parse(today) - Date.parse(taipeiDay(iso))) / (24 * 60 * 60 * 1000))
 }
 
 export function meetingWaitingDays(note: Pick<MeetingNote, 'status' | 'sentAt' | 'shareToken'>, today: string): number | null {

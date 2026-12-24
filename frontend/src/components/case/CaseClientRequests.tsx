@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestSourceName, clientRequestTitle, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -179,15 +180,7 @@ export function RequestItem({ request, context, title = clientRequestTitle(reque
       <span className="muted">
         {request.requester} {formatNearDate(request.createdAt)} 從{clientRequestSourceName(request) || '進度'}連結提出
       </span>
-      {request.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {request.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt="業主附的照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={request.photoIds} srcFor={photoUrl} alt="業主附的照片" />
       {request.status === 'declined' && <DeclinedReply request={request} context={context} initialToken={replyToken} onChanged={onChanged} />}
       {request.status === 'converted' && request.changeOrderId && <ConvertedOutcome request={request} context={context} />}
       <ErrorText message={error} />

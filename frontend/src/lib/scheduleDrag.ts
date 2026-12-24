@@ -1,5 +1,6 @@
 import type { ScheduledCrew, WorkCalendar } from '../api/types.ts'
 import { bookingConflicts } from './crews.ts'
+import { monthName } from './dateText.ts'
 import { addDays, formatDayRange } from './schedule.ts'
 import { type BoardDay, type BoardVisit, bookCrewPath, canExtend, canMove, extendedDates, movedDates, type VisitDates } from './scheduleBoard.ts'
 import { crewCalendar, offReason, workingDaysBetween } from './workCalendar.ts'
@@ -114,7 +115,7 @@ export type MonthSpan = { label: string; start: number; span: number }
 export function monthSpans(board: string[]): MonthSpan[] {
   const spans: MonthSpan[] = []
   board.forEach((day, start) => {
-        const label = `${Number(day.slice(5, 7))} 月`
+    const label = monthName(day)
     const last = spans.at(-1)
     if (last?.label === label) {
       last.span++

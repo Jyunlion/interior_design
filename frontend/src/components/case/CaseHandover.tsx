@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, signatureUrl } from '../../api/client.ts'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
 import { daysWaitingSince, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -24,6 +24,7 @@ import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -171,13 +172,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
         {!locked && menu}
       </div>
       {item.note && <p className="pre-wrap muted">{item.note}</p>}
-      {item.photoId && (
-        <div className="photo-grid">
-          <a href={photoUrl(item.photoId)} target="_blank" rel="noreferrer">
-            <img src={thumbUrl(photoUrl(item.photoId))} alt={`${item.name} 照片`} loading="lazy" />
-          </a>
-        </div>
-      )}
+      {item.photoId && <PhotoLinks ids={[item.photoId]} srcFor={photoUrl} alt={`${item.name} 照片`} />}
       {confirm}
     </li>
   )

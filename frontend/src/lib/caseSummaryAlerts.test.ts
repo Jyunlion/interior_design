@@ -15,7 +15,7 @@ const tomorrow = addDays(today, 1)
 
 const quiet: CaseSummary = {
   confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false, paidTotal: 0,
-  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null, changeWaitingDays: null,
+  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
 }
 
 const expiringWarranty = { startsOn: '2025-01-01', endsOn: tomorrow, daysLeft: 1, status: 'expiring' } as const
@@ -95,7 +95,7 @@ const notAReminder = 'only a total or a detail of another reminder'
 const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   confirmedQuoteTotal: notAReminder, approvedChangeTotal: notAReminder, contractTotal: notAReminder, contractTax: notAReminder, taxRate: notAReminder, changeOrderPercent: notAReminder,
   paidTotal: notAReminder, signedDocumentsCount: notAReminder, expenseTotal: notAReminder, designFeeTotal: notAReminder, designPaidTotal: notAReminder, depositsOutstanding: notAReminder,
-  refundedTotal: notAReminder, changeOpened: notAReminder, changeWaitingDays: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
+  refundedTotal: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
   openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, openContractQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, cabinetRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
   payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder, waitingSince: notAReminder, stillDesigning: notAReminder,
@@ -109,7 +109,6 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   pendingSelections: { pendingSelections: 1, clientTodos: 1 },
   overdueTodos: { overdueTodos: 1 },
   openRepairs: { openRepairs: 1 },
-  quoteOpened: { quoteOpened: true, quoteWaitingDays: 1, clientTodos: 1 },
   quoteWaitingDays: { quoteWaitingDays: 5, clientTodos: 1 },
   quoteExpiresInDays: { quoteExpiresInDays: 2, clientTodos: 1 },
   changeReplyOverdue: { changeReplyOverdue: 1, clientTodos: 1 },

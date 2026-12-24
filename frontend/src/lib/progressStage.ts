@@ -1,9 +1,6 @@
 import type { ClientDesignStage, ProgressStage, ProgressStageItem } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-')
-  return `${Number(month)}/${Number(day)}`
-}
 
 function dayRange(item: ProgressStageItem): string {
   return item.startsOn === item.endsOn ? monthDay(item.startsOn) : `${monthDay(item.startsOn)}–${monthDay(item.endsOn)}`

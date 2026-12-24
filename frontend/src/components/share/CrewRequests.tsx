@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewRequest } from '../../api/types.ts'
 import { composeItem, crewRequestPicks, neededChoices, neededLabel, openCount, requestSummary, type CrewRequestPick } from '../../lib/crewRequests.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -25,15 +26,7 @@ function RequestRow({ token, request }: { token: string; request: ShareCrewReque
         {request.requester} {formatDateTime(request.createdAt)} 回報{needed && `・${needed}`}
       </span>
       {request.reply && <p className="notice notice--done pre-wrap">設計師回覆：{request.reply}</p>}
-      {request.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {request.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="叫料照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={request.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="叫料照片" />
     </li>
   )
 }

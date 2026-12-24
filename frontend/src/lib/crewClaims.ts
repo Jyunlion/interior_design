@@ -1,6 +1,7 @@
 import type { CrewClaim, CrewContactClaim, ShareCrewClaimStatus, ShareCrewLabor, ShareCrewPay } from '../api/types.ts'
 import { laborPayDue } from './crewLabor.ts'
 import { crewPayRemaining } from './crewPay.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { countedPay } from './payBalance.ts'
@@ -56,11 +57,6 @@ export function shortfallReason({ amount, expenseAmount, adjustReason }: Pick<Cr
   return expenseAmount != null && expenseAmount < amount ? (adjustReason ?? '') : ''
 }
 
-export function claimMonthDay(date: string): string {
-  const [, month, day] = date.split('-')
-  return `${Number(month)}/${Number(day)}`
-}
-
 export function statementClaimStatus(claim: { status: ShareCrewClaimStatus; resubmitted: boolean }): { label: string; badge: string } {
   if (claim.status === 'returned' && claim.resubmitted) {
     return { label: '已重送', badge: 'sent' }
@@ -75,8 +71,8 @@ export function crewClaimsTotal(claims: Pick<CrewContactClaim, 'amount'>[]): num
 }
 
 export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: { paidOn: string } | null, hasLink: boolean, expectedPayOn = ''): string {
-  const recorded = expectedPayOn ? `我核對好也記帳了，預計 ${claimMonthDay(expectedPayOn)} 匯款` : '我核對好也記帳了'
-  const done = paid ? `我核對好也付款了（${claimMonthDay(paid.paidOn)} 匯出）` : recorded
+  const recorded = expectedPayOn ? `我核對好也記帳了，預計 ${monthDay(expectedPayOn)} 匯款` : '我核對好也記帳了'
+  const done = paid ? `我核對好也付款了（${monthDay(paid.paidOn)} 匯出）` : recorded
   const lines = claims.map(
     (claim) => `・${[claim.caseName, claim.trade.trim(), formatMoney(claim.amount), claim.description].filter(Boolean).join(' ')}`,
   )

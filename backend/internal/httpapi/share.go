@@ -751,8 +751,6 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.RefundedTotal = 0
 	summary.OverdueTodos = 0
 	summary.OpenRepairs = 0
-	summary.QuoteOpened = false
-	summary.ChangeOpened = false
 	summary.ChangeReplyOverdue = 0
 	summary.DesignFeeTotal = 0
 	summary.DesignPaidTotal = 0

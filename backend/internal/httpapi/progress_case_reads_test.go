@@ -50,11 +50,11 @@ func TestCaseReadsKeepProgressAndClientTodosUnchanged(t *testing.T) {
 		t.Fatalf("fixture is not rich enough: %+v", before)
 	}
 
-	full, err := tc.store.CaseSummary(context.Background(), c.ID)
+	full, err := tc.store.GetCaseWithSummary(context.Background(), c.ID)
 	if err != nil {
 		t.Fatalf("case summary: %v", err)
 	}
-	if got, want := marshalForCompare(t, before.Summary), marshalForCompare(t, clientProgressSummary(full)); got != want {
+	if got, want := marshalForCompare(t, before.Summary), marshalForCompare(t, clientProgressSummary(full.Summary)); got != want {
 		t.Errorf("client summary differs from the designer summary:\n got %s\nwant %s", got, want)
 	}
 

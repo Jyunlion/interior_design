@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -7,6 +7,7 @@ import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { revealHeading } from '../../lib/reveal.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentLink from './DocumentLink.tsx'
@@ -185,15 +186,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
                 {request.requester} {formatDate(request.createdAt)} 提出
               </span>
               <RequestOutcome request={request} changeOrders={changeOrders} />
-              {request.photoIds.length > 0 && (
-                <div className="photo-grid">
-                  {request.photoIds.map((id) => (
-                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt="想調整的位置照片" loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <PhotoLinks ids={request.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="想調整的位置照片" />
             </li>
           ))}
         </ul>

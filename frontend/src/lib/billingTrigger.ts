@@ -1,12 +1,8 @@
 import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatDate, formatMoney } from './format.ts'
 import { installmentLabel, paymentShortfall, reportedTransferTotal } from './payments.ts'
 import { formatDay } from './schedule.ts'
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-')
-  return `${Number(month)}/${Number(day)}`
-}
 
 export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): string {
   if (trigger.kind === 'accepted') {

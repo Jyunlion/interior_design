@@ -176,7 +176,3 @@ export function highlightParts(text: string, terms: string[]): HighlightPart[] {
     .filter(Boolean)
     .map((part) => ({ text: part, match: needles.some((needle) => new RegExp(`^${needle}$`, 'i').test(part)) }))
 }
-
-export function searchTerms(query: string): string[] {
-  return query.trim().split(/\s+/).filter(Boolean)
-}

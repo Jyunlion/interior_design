@@ -5,7 +5,8 @@ import type { YearEndCheck, YearEndExpense, YearEndList, YearEndRefund } from '.
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { annualYearOptions, isAnnualYear } from '../lib/annualSummary.ts'
+import ReportYearSelect from '../components/ReportYearSelect.tsx'
+import { isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { refundMethodLabel } from '../lib/settlement.ts'
 import { taxPeriodLabel } from '../lib/taxPeriod.ts'
@@ -253,11 +254,10 @@ function CheckBody({ check }: { check: YearEndCheck }) {
 }
 
 function YearEndCheckPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const today = todayInTaipei()
   const requested = searchParams.get('year') ?? ''
   const year = isAnnualYear(requested, today) ? requested : defaultYearEndYear(today)
-  const options = annualYearOptions(today)
   const [check, setCheck] = useState<YearEndCheck | null>(null)
   const [error, setError] = useState('')
 
@@ -288,17 +288,7 @@ function YearEndCheckPage() {
     <main className="page report-page">
       <PageHeader title="年底結帳檢查" backTo="/money" />
       <div className="stack">
-        <label className="field">
-          <span>年度</span>
-          <select className="input" value={year} onChange={(e) => setSearchParams({ year: e.target.value }, { replace: true })}>
-            {!options.includes(year) && <option value={year}>{year} 年</option>}
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {option} 年
-              </option>
-            ))}
-          </select>
-        </label>
+        <ReportYearSelect year={year} today={today} />
       </div>
       <ErrorText message={error} />
       {shown && <CheckBody check={shown} />}

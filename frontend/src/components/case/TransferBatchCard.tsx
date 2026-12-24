@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { TransferBatchDismissal, TransferBatchReceipt } from '../../api/types.ts'
 import { formatMoney, parseMoney } from '../../lib/format.ts'
 import { transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
@@ -7,6 +7,7 @@ import { formatDay } from '../../lib/schedule.ts'
 import { transferBatchAnchor } from '../../lib/sharedTransfer.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import MoneyField from '../MoneyField.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 
 type Props = {
@@ -91,13 +92,7 @@ function TransferBatchCard({ batch, onRecorded, onDismissed, onError }: Props) {
           </ul>
         </>
       )}
-      {photo && (
-        <div className="photo-grid">
-          <a href={photoUrl(photo)} target="_blank" rel="noreferrer">
-            <img src={thumbUrl(photoUrl(photo))} alt="業主附的轉帳截圖" loading="lazy" />
-          </a>
-        </div>
-      )}
+      {photo && <PhotoLinks ids={[photo]} srcFor={photoUrl} alt="業主附的轉帳截圖" />}
       {correcting && (
         <>
           {parts.map((part, index) => (

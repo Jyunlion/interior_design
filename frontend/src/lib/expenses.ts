@@ -1,4 +1,5 @@
 import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
@@ -130,11 +131,6 @@ export function paidBatchOf(items: Payable[], paidOn: string): PaidBatch {
 }
 
 export const paymentNoticeMaxLines = 8
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
 
 export function paymentNotice(batch: PaidBatch): string {
   const shown = batch.items.slice(0, paymentNoticeMaxLines)

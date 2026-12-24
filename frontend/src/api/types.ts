@@ -73,13 +73,10 @@ export type CaseSummary = {
   retentionDue?: number
   billingReady?: number
   openRepairs?: number
-  quoteOpened?: boolean
-  changeOpened?: boolean
   changeReplyOverdue?: number
   designFeeTotal?: number
   designPaidTotal?: number
   quoteWaitingDays: number | null
-  changeWaitingDays: number | null
   clientTodos?: number
   overdueClientTodos?: number
   clientRemindsDue?: number

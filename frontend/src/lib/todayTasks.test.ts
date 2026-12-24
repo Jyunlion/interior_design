@@ -10,7 +10,7 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
       paidTotal: 0, overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
-      changeWaitingDays: null, ...summary,
+      ...summary,
     },
   }
 }

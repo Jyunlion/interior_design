@@ -63,7 +63,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         <p className="notice notice--done">
           {crew.doneBy} 已於 {formatDateTime(crew.doneAt)} 回報完工
         </p>
-        <UnfinishedWork items={crew.unfinished} title="完工回報" />
+        <UnfinishedWork items={crew.unfinished} />
         <CrewLeftover token={token} crew={crew} onUpdated={onUpdated} />
       </section>
     )

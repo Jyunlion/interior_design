@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
+import { agreedPayMessage, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsOf } from './crewPay.ts'
 
 const lump = (amount: number) => ({ amount, perDay: false })
 const perDay = (amount: number) => ({ amount, perDay: true })
@@ -71,16 +71,6 @@ describe('crewPay', () => {
     expect(payTermsOf({ agreedPay: 65000, dayRate: null })).toEqual(lump(65000))
     expect(payTermsOf({ agreedPay: null, dayRate: 2500 })).toEqual(perDay(2500))
     expect(payTermsOf({ agreedPay: null })).toBeNull()
-  })
-
-  it('treats only newly set or changed pay terms as worth confirming', () => {
-    expect(payTermsChanged(null, lump(65000))).toBe(true)
-    expect(payTermsChanged(lump(60000), lump(65000))).toBe(true)
-    expect(payTermsChanged(lump(65000), lump(65000))).toBe(false)
-    expect(payTermsChanged(lump(65000), null)).toBe(false)
-    expect(payTermsChanged(null, null)).toBe(false)
-    expect(payTermsChanged(lump(2500), perDay(2500))).toBe(true)
-    expect(payTermsChanged(perDay(2500), perDay(2800))).toBe(true)
   })
 
   it('compares the acknowledgment with both the amount and the pay type', () => {

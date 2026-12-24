@@ -1,4 +1,5 @@
 import type { Case, CrewInsurance, ScheduledCrew } from '../api/types.ts'
+import { fullDate } from './dateText.ts'
 import { formatShortDateTime } from './format.ts'
 import { formatDay, formatDayRange } from './schedule.ts'
 import { daysBetween } from './todos.ts'
@@ -8,11 +9,6 @@ export const insuranceDueDays = 14
 export type InsuranceStatus = { kind: 'none' } | { kind: 'expired' } | { kind: 'soon'; days: number } | { kind: 'valid' }
 
 export type InsuranceWarning = { level: 'danger' | 'hint'; text: string; contactId?: number }
-
-export function formatExpiry(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return `${year}/${month}/${day}`
-}
 
 export function insuranceStatus(expiresOn: string, today: string): InsuranceStatus {
   if (!expiresOn) {
@@ -115,7 +111,7 @@ function insuranceLine(entry: RosterEntry): string {
   if (!entry.expiresOn) {
     return '意外險：未提供'
   }
-  const expiry = entry.note ? `${formatExpiry(entry.expiresOn)}（${entry.note}）` : formatExpiry(entry.expiresOn)
+  const expiry = entry.note ? `${fullDate(entry.expiresOn)}（${entry.note}）` : fullDate(entry.expiresOn)
   return `意外險到期：${expiry}`
 }
 
@@ -152,7 +148,7 @@ export function crewRosterText(caseData: RosterCase, assignments: ScheduledCrew[
   if (period) {
     lines.push(`施工期間：${period}`)
   }
-  lines.push(`製表日期：${formatExpiry(today)}`)
+  lines.push(`製表日期：${fullDate(today)}`)
   rosterEntries(assignments, today).forEach((entry, index) => {
     lines.push(
       `${index + 1}. ${entry.name}（${entry.trades.join('、')}）`,

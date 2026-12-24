@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimable, defaultClaimDescription, crewClaimsSummary, maxClaimDescription, nothingLeftToClaim, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
@@ -13,6 +13,7 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
 import PayTable from '../PayTable.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
@@ -46,15 +47,7 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
         {claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmission ? '修改後重送' : '送出'}
       </span>
       {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
-      {claim.photoIds.length > 0 && (
-        <div className="photo-grid photo-grid--whole">
-          {claim.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="請款單據" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={claim.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="請款單據" className="photo-grid--whole" />
       {claim.resubmitted && <span className="muted">{claim.status === 'withdrawn' ? '已改好重送' : '已重送'}</span>}
       {resubmitting && (pending || resubmittable) && <ClaimForm token={token} crew={withoutClaim(crew, claim)} from={claim} onUpdated={onUpdated} onClose={() => onResubmit(null)} />}
       {!resubmitting && pending && <PendingClaimActions token={token} claim={claim} onUpdated={onUpdated} onCorrect={() => onResubmit(claim.id)} />}

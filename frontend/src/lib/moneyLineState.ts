@@ -1,16 +1,7 @@
 import type { InstallmentReconciliation, ShareInstallments, ShareMoney, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText, transferReportedLabel } from './payments.ts'
-
-export function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
-
-export function fullDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return `${year}/${month}/${day}`
-}
 
 function monthPart(day: number): string {
   if (day <= 10) {

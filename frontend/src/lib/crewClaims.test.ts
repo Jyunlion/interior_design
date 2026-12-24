@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  claimMonthDay,
   claimPayee,
   crewClaimable,
   crewClaimsSummary,
@@ -50,11 +49,6 @@ describe('crew claims', () => {
     expect(crewClaimReply({ ...claim, status: 'returned', returnReason: '材料已含在第一期' })).toBe(
       '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩在連結按「修改後重送」，謝謝！連結：',
     )
-  })
-
-  it('shortens a claim date to month/day', () => {
-    expect(claimMonthDay('2026-12-10')).toBe('12/10')
-    expect(claimMonthDay('2027-01-05')).toBe('1/5')
   })
 
   it('labels a resubmitted returned claim on the statement', () => {

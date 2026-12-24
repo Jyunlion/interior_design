@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { WeeklyReport } from '../../api/types.ts'
-import { isFresh, shortDay, weekName } from '../../lib/weekStory.ts'
+import { monthDay } from '../../lib/dateText.ts'
+import { isFresh, weekName } from '../../lib/weekStory.ts'
 import WeekStory from './WeekStory.tsx'
 import '../../styles/week-story.css'
 
@@ -38,7 +39,7 @@ function WeeklyStories({ token, reports, today, accepted, onOpen }: Props) {
                   <button type="button" aria-current={report === shown || undefined} onClick={() => setPicked(report.id)}>
                     {cover ? <img src={thumbUrl(photoSrc(cover.photoId))} alt="" loading="lazy" /> : <span className="week-past__words">{report.words || report.done}</span>}
                     <strong>{weekName(report)}</strong>
-                    {report.weekNo ? <small>{shortDay(report.to)}</small> : null}
+                    {report.weekNo ? <small>{monthDay(report.to)}</small> : null}
                   </button>
                 </li>
               )

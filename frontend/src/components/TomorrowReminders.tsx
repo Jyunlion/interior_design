@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
+import { telHref } from '../lib/contactLinks.ts'
 import {
   appointmentReminderKey,
   appointmentReminderMessage,
@@ -69,7 +70,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, who,
           </button>
         )}
         {phone && (
-          <a className="button button--secondary button--small" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`撥打給${who}`}>
+          <a className="button button--secondary button--small" href={telHref(phone)} aria-label={`撥打給${who}`}>
             撥打
           </a>
         )}

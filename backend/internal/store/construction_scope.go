@@ -75,10 +75,6 @@ func (work constructionWork) toSchedule() []domain.TradeToSchedule {
 	return domain.TradesToSchedule(agreed, scheduled)
 }
 
-func (s *Store) ConstructionScope(ctx context.Context, caseID int64) (ConstructionScope, error) {
-	return readConstructionScope(ctx, s.db, caseID)
-}
-
 type extraColumns struct {
 	selected string
 	args     []any

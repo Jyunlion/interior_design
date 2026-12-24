@@ -2,7 +2,7 @@ import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
@@ -35,6 +35,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import LookupNote from '../LookupNote.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
@@ -688,15 +689,7 @@ function ExpenseRow({ caseData, expense, payees, run, anchor, savedText }: RowPr
         {expense.note && `，${expense.note}`}
         {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
       </span>
-      {expense.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {expense.photoIds.map((id, index) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${expense.payee} 收據 ${index + 1}`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={expense.photoIds} srcFor={photoUrl} alt={(index) => `${expense.payee} 收據 ${index + 1}`} />
       {!expense.paid && paidOn !== null && (
         <div className="stack">
           <PaidOnField value={paidOn} onChange={setPaidOn} />

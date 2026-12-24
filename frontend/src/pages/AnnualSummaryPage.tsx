@@ -5,21 +5,18 @@ import type { AnnualSummary } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
-import { annualMonthLabel, annualYearOptions, defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
+import ReportYearSelect from '../components/ReportYearSelect.tsx'
+import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
+import { monthName } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
-
-const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
-
-function Amount({ value }: { value: number }) {
-  return <span className="money">{numberFormat.format(value)}</span>
-}
 
 function NetCell({ value }: { value: number }) {
   return (
     <td className={`num${value < 0 ? ' text-danger' : ''}`}>
-      <Amount value={value} />
+      <ReportAmount value={value} />
     </td>
   )
 }
@@ -84,12 +81,12 @@ function MonthsTable({ summary }: { summary: AnnualSummary }) {
       <tbody>
         {summary.months.map((month) => (
           <tr key={month.month}>
-            <td>{annualMonthLabel(month.month)}</td>
+            <td>{monthName(month.month)}</td>
             <td className="num">
-              <Amount value={month.received} />
+              <ReportAmount value={month.received} />
             </td>
             <td className="num">
-              <Amount value={month.spent} />
+              <ReportAmount value={month.spent} />
             </td>
             <NetCell value={month.net} />
           </tr>
@@ -99,10 +96,10 @@ function MonthsTable({ summary }: { summary: AnnualSummary }) {
         <tr>
           <th>合計</th>
           <td className="num">
-            <Amount value={summary.received} />
+            <ReportAmount value={summary.received} />
           </td>
           <td className="num">
-            <Amount value={summary.spent} />
+            <ReportAmount value={summary.spent} />
           </td>
           <NetCell value={summary.net} />
         </tr>
@@ -128,7 +125,7 @@ function MethodsTable({ summary }: { summary: AnnualSummary }) {
             <td>{paymentMethodLabel(total.method)}</td>
             <td className="num">{total.count}</td>
             <td className="num">
-              <Amount value={total.amount} />
+              <ReportAmount value={total.amount} />
             </td>
           </tr>
         ))}
@@ -138,7 +135,7 @@ function MethodsTable({ summary }: { summary: AnnualSummary }) {
           <th>合計</th>
           <td className="num">{count}</td>
           <td className="num">
-            <Amount value={summary.received} />
+            <ReportAmount value={summary.received} />
           </td>
         </tr>
       </tfoot>
@@ -164,14 +161,14 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
             <td>
               {c.caseName}
               <span className="report-table__sub">
-                合約 <Amount value={c.contractTotal} />
+                合約 <ReportAmount value={c.contractTotal} />
               </span>
             </td>
             <td className="num">
-              <Amount value={c.received} />
+              <ReportAmount value={c.received} />
             </td>
             <td className="num">
-              <Amount value={c.spent} />
+              <ReportAmount value={c.spent} />
             </td>
             <NetCell value={c.net} />
           </tr>
@@ -182,14 +179,14 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
           <th>
             合計
             <span className="report-table__sub">
-              合約 <Amount value={contracts} />
+              合約 <ReportAmount value={contracts} />
             </span>
           </th>
           <td className="num">
-            <Amount value={summary.received} />
+            <ReportAmount value={summary.received} />
           </td>
           <td className="num">
-            <Amount value={summary.spent} />
+            <ReportAmount value={summary.spent} />
           </td>
           <NetCell value={summary.net} />
         </tr>
@@ -231,11 +228,10 @@ function SummaryBody({ summary }: { summary: AnnualSummary }) {
 }
 
 function AnnualSummaryPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const today = todayInTaipei()
   const requested = searchParams.get('year') ?? ''
   const year = isAnnualYear(requested, today) ? requested : defaultAnnualYear(today)
-  const options = annualYearOptions(today)
   const [summary, setSummary] = useState<AnnualSummary | null>(null)
   const [error, setError] = useState('')
 
@@ -274,17 +270,7 @@ function AnnualSummaryPage() {
         }
       />
       <div className="stack no-print">
-        <label className="field">
-          <span>年度</span>
-          <select className="input" value={year} onChange={(e) => setSearchParams({ year: e.target.value }, { replace: true })}>
-            {!options.includes(year) && <option value={year}>{year} 年</option>}
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {option} 年
-              </option>
-            ))}
-          </select>
-        </label>
+        <ReportYearSelect year={year} today={today} />
       </div>
       <ErrorText message={error} />
       {shown && <SummaryBody summary={shown} />}

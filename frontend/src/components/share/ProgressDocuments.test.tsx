@@ -69,7 +69,6 @@ const progress: NonNullable<ShareView['progress']> = {
     openPunchItems: 0,
     pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
   },
   upcoming: [],
   schedule: [],

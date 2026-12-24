@@ -1,6 +1,7 @@
 import type { Case, CoverHold, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { coverHoldLine } from './coverHolds.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange, workCalendarLines } from './schedule.ts'
@@ -84,9 +85,8 @@ export function preBreakReadyText(billing: Pick<StopNoticeBilling, 'readyNow' | 
   if (billing.readyNow) {
     return '現在就可以請款'
   }
-  const [, month, day] = billing.readyOn.split('-').map(Number)
   const event = billing.triggerKind === 'trade_start' ? '進場' : '完工'
-  return `預計 ${month}/${day}「${billing.trade ?? ''}」${event}後可請`
+  return `預計 ${monthDay(billing.readyOn)}「${billing.trade ?? ''}」${event}後可請`
 }
 
 export function clientStopNoticeMessage(

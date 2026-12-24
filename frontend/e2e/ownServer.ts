@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { designerPassword } from './designer.ts'
 
 const builtSite = resolve(import.meta.dirname, '../dist')
-const serverBinary = join(tmpdir(), `interior-design-e2e-${process.env.E2E_PORT}`)
+const serverBinary = process.env.E2E_SERVER_BINARY ?? ''
 
 function freePort(): Promise<number> {
   return new Promise((done) => {
