@@ -541,7 +541,7 @@ function ChangeOrderPage() {
         )
       )}
       {(editable || order) && (
-        <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
+        <QuoteMargin name="變更單毛利" drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {editable && taxRate > 0 && (
         <p className="hint">

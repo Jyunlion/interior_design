@@ -44,6 +44,19 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
   return { amount, percent }
 }
 
+export type ExpectedMargin = Margin & { atMost: boolean }
+
+export function expectedMargin(revenue: number, cost: number, atMost: boolean): ExpectedMargin | null {
+  const knownEnough = atMost ? cost > 0 : cost !== 0
+  return knownEnough ? { ...grossMargin(revenue, cost), atMost } : null
+}
+
+export const quotedMarginName = '報價毛利'
+
+export function marginTitle(name: string, margin: ExpectedMargin): string {
+  return withPercent(margin.atMost ? `${name}最多` : name, margin)
+}
+
 export const missingEstimateLabel = '報價沒填成本'
 
 export function withPercent(label: string, margin: Margin): string {
@@ -180,11 +193,11 @@ export function costVariance(trades: Pick<TradeProfit, 'trade' | 'estimatedCost'
   return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost)) }
 }
 
-export type AcceptedCaseMargins = { estimate: Margin | null; actual: Margin; overCost: boolean }
+export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; overCost: boolean }
 
 export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
   const revenue = c.contractTotal - (c.contractTax ?? 0)
-  const estimate = c.estimatedCost > 0 ? grossMargin(revenue, c.estimatedCost) : null
+  const estimate = expectedMargin(revenue, c.estimatedCost, c.missingCostItems > 0)
   return {
     estimate,
     actual: grossMargin(revenue, c.expenseTotal),

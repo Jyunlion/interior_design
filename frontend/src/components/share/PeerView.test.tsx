@@ -52,14 +52,21 @@ describe('PeerView', () => {
 
     expect(screen.getByText(/唯讀檢視/)).toBeInTheDocument()
     expect(screen.getByText('林小姐・0912000111')).toBeInTheDocument()
-    expect(screen.getByText('毛利（62%）')).toBeInTheDocument()
+    expect(screen.queryByText(/實際毛利/)).toBeNull()
     fireEvent.click(screen.getByText('報價單（1）'))
-    expect(screen.getByText(/估計成本/)).toHaveTextContent('估計成本 NT$ 300,000・毛利 NT$ 700,000（1 項未填成本）')
+    expect(screen.getByText(/^報價成本/)).toHaveTextContent('報價成本 NT$ 300,000・報價毛利 最多 NT$ 700,000（1 項沒填成本）')
     expect(screen.getByRole('img', { name: '冠軍建材 收據' })).toHaveAttribute('src', '/api/share/peer-token/photos/11?size=thumb')
     expect(screen.getByRole('img', { name: '2026-12-05 施工照片' })).toBeInTheDocument()
     expect(screen.queryByText('工程請款（0）')).not.toBeInTheDocument()
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+  })
+
+  it('takes tax, discount and credit off the quote margin, and shows the actual margin once accepted', () => {
+    const costed = { ...quote, discount: 20000, designCredit: 50000, tax: 46500, total: 976500, items: quote.items.map((item) => ({ ...item, unitCost: 350000 })) } as Quote
+    render(<PeerView token="peer-token" peer={{ ...peer, case: { ...caseData, acceptedAt: '2026-12-20T00:00:00Z' }, quotes: [costed] }} />)
+    expect(screen.getByText('實際毛利（62%）')).toBeInTheDocument()
+    expect(screen.getByText(/^報價成本/)).toHaveTextContent(/^報價成本 NT\$ 700,000・報價毛利 NT\$ 230,000$/)
   })
 
   it('says what the latest drawing version changed, but not the first version note', () => {

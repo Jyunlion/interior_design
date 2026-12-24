@@ -63,8 +63,8 @@ func TestCaseMarginsIncludeEstimatedCostAndCompletion(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", uncosted), store.ExpenseInput{SpentOn: "2026-12-01", Payee: "老王", Amount: 5000}, http.StatusCreated, nil)
 
 	margin := tc.marginOf(caseID)
-	if margin.ContractTotal != 650000 || margin.EstimatedCost != 350000 || margin.ExpenseTotal != 60000 || margin.Completed {
-		t.Errorf("margin = %+v, want contract 650000, estimated cost 350000 from quote and signed change order, expenses 60000, not completed", margin)
+	if margin.ContractTotal != 650000 || margin.EstimatedCost != 350000 || margin.MissingCostItems != 1 || margin.ExpenseTotal != 60000 || margin.Completed {
+		t.Errorf("margin = %+v, want contract 650000, estimated cost 350000 from quote and signed change order, 1 item without cost, expenses 60000, not completed", margin)
 	}
 	if other := tc.marginOf(uncosted); other.EstimatedCost != 0 {
 		t.Errorf("uncosted margin = %+v, want no estimated cost", other)
