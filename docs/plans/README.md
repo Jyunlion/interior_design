@@ -321,4 +321,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [who-owes-me](2026-12-24-who-owes-me.md) | 收支頁先看誰欠我錢，該收與該付分兩邊，列上催款與記收款 | #579 |
 | [schedule-after-signing](2026-12-24-schedule-after-signing.md) | 簽約後看板就有空白列、依報價一次排出初稿、同工地重疊提醒、改日期可復原 | #580 |
 | [call-lookup](2026-12-24-call-lookup.md) | 來電速查：打案名加空間，第一列就回答定到哪；空間現況一鍵傳 LINE | #581 |
+| [drawing-cabinet](2026-12-24-drawing-cabinet.md) | 圖面排成大縮圖圖櫃，點開看大圖、滑到下一張、疊圖比較兩版；一次上傳多個檔案，同名存成新版 | #582 |
+| [material-wall](2026-12-24-material-wall.md) | 選材頁先看到材料牆，提醒收成一行，選項並排比、可切上下一項 | #583 |
+| [leads-next-step](2026-12-24-leads-next-step.md) | 洽談中的客人一人一列、一個下一步，點開看客人介紹 | #584 |
+| [photo-first-log](2026-12-24-photo-first-log.md) | 日誌先拍照，工地分頁是相片日記 | #585 |
+| [punch-walk](2026-12-24-punch-walk.md) | 驗收走一圈：依空間拍照記缺失、傳給各師傅，複驗也走一圈 | #586 |
 | [schema-start-locks](2026-12-24-schema-start-locks.md) | 啟動時版本相同就不套用 schema，部署時不鎖住正在服務的資料庫，冷啟動更快 | #587 |

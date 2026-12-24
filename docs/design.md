@@ -182,7 +182,11 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 底部列按鈕最多兩行，金額一定完整；期名放進無障礙名稱或截短。
 - 照片牆 `InspirationBoard`：三欄滿版方格、間距 3px，最愛放大成 2×2，挑選時全部同大小並標順序；篩選用可橫滑的 `.chip-strip`，只列有用到的標籤。案件照片右上角的書籤（`KeepPhoto`）一點就存進靈感圖庫。
 - 圖釘用顏色加形狀分種類：插座圓藍、櫃體方棕、選材菱綠、缺失八角紅、照片六角紫、備註旗黑；重疊時合成黃色「N 個」；全螢幕圖面一定有清單可以代替點圖，縮放鈕放在圖的下方。業主與師傅各自從 1 連號，設計師用自己的號碼並可切換（[pin-changes-tell-crew](plans/2026-12-24-pin-changes-tell-crew.md)）。
-- 圖面列左邊放縮圖，還沒轉圖的 PDF 顯示「PDF」；要處理的狀態用黃點加粗體，做完的用打勾灰字。
+- 圖面（[drawing-cabinet](plans/2026-12-24-drawing-cabinet.md)）是大縮圖圖櫃：每張下面寫名稱、版本和一個狀態，要處理的用黃點加粗體、做完的打勾灰字，提醒只在最上面說一次。點開是一頁大圖，下方只有一顆主要按鈕，其他收在「更多」。
+- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。
+- 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步，點開是客人介紹；1024px 以上左邊清單、右邊介紹。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
+- 施工日誌（[photo-first-log](plans/2026-12-24-photo-first-log.md)）：主要按鈕只有「寫今日日誌」，先拍照再補字；圖面、同角度拍照、本週進度與更多排成一列工具；下面是依月份收合的相片日記。工地分頁與快速新增共用 `components/sitelog/`。
+- 驗收走一圈（[punch-walk](plans/2026-12-24-punch-walk.md)）：深色全螢幕相機，黃色捲尺是空間；深色畫面的主要按鈕白底、次要白框。照片上標的位置一律用 `MarkedPhoto`；現場一張一張做的紀錄用 `lib/keptRecord.ts` 先存在手機再補送。沒有照片的缺失排成一列，不佔照片格。
 - 設計表單（丈量、需求、開關插座、櫃體、面材，[compact-design-sheets](plans/2026-12-24-compact-design-sheets.md)）用 `components/sheet/*`：依空間分組的摘要列加數量，點列在原地展開；超過一半的列相同的規格只在上方寫一次；先寫狀態，再用一張提醒卡（`SheetNotices`）：最急的一件附動作，其他一件一行，順序只定義在 `lib/sheetNotices.ts`；新增提醒加進去，不另開黃卡。底部列左邊是「更多」，次要動作用 `SheetActionItem` 登記；告訴師傅在提醒卡上。丈量底部是「下一格／下一個空間」，跟著鍵盤上移。
 - 工班行程（[crew-week-board](plans/2026-12-24-crew-week-board.md)）：預設看板，一案一列、一天一格。實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨（同案同天合成一格）；改晚時可「後面的一起順延」，先預覽再一次改，接著照通知名單逐位傳；點一筆由下滑入面板，關閉後留在原位。 1024px 以上是四週、可拖曳（[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）；拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法。工地照建案先後排，翻頁不變；已簽約還沒排的寫「還沒排」。改日期前寫出同工地重疊的工種，存後可復原（[schedule-after-signing](plans/2026-12-24-schedule-after-signing.md)）。
 - 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。復原與重做用 `lib/itemHistory.ts`，格子裡的算式用 `lib/cellSum.ts`，要改的格子一律由 `lib/itemIssues.ts` 的 `wrongCells` 列出；短訊放底部操作列（`DeskNote`），不蓋住表格（[quote-table-fixes](plans/2026-12-24-quote-table-fixes.md)）。
