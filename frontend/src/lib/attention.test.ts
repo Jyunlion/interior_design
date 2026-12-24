@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseClientTodo } from '../api/types.ts'
-import { caseCardPath, caseStage, caseStageLabel, clientTodosWaiting, landingTab, matchesQuery, sentTodos } from './attention.ts'
+import { caseCardPath, caseStage, caseStageText, clientTodosWaiting, landingTab, matchesQuery, sentTodos } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -160,7 +160,7 @@ describe('matchesQuery', () => {
 
   it('calls a case without a quote on its way 設計中, but opens it on the design work either way', () => {
     const designing: Case = { ...base, summary: { ...base.summary, stillDesigning: true } }
-    expect([caseStage(designing), caseStageLabel(caseStage(designing)), caseStageLabel(caseStage(base))]).toEqual(['designing', '設計中', '報價中'])
+    expect([caseStage(designing), caseStageText(designing), caseStageText(base)]).toEqual(['designing', '設計中', '報價中'])
     expect([landingTab(designing), landingTab(base)]).toEqual(['design', 'design'])
   })
 
@@ -169,6 +169,17 @@ describe('matchesQuery', () => {
     const building: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
     expect(caseStage(building)).toBe('building')
     expect(caseStage({ ...building, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('done')
+  })
+
+  it('calls a signed case 待開工 until somebody works there', () => {
+    const signed: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
+    const working = { phase: 'working', current: [], next: [] } as unknown as NonNullable<Case['stage']>
+    expect(caseStageText(signed)).toBe('待開工')
+    expect(caseStageText({ ...signed, stage: { ...working, phase: 'not_started' } })).toBe('待開工')
+    expect(caseStageText({ ...signed, stage: working })).toBe('施工中')
+    expect(caseStageText({ ...signed, crewCame: true })).toBe('施工中')
+    expect(caseStageText({ ...signed, constructionFinishedAt: '2026-12-01T00:00:00Z' })).toBe('施工中')
+    expect(caseStageText({ ...signed, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('已完工')
   })
 })
 

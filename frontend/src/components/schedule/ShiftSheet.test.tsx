@@ -26,7 +26,7 @@ const plan: CrewShiftPlan = {
   later: [electrician, carpenter, painter],
   appointments: [{ id: 5, title: '看木作', startsOn: '2026-12-29', startsAt: '14:00', now: { trade: '木作', startsOn: '2026-12-30', endsOn: '2026-12-30', working: false } }],
   deliveries: [{ id: 6, item: '板材', vendor: '永新', expectedOn: '2026-12-24', daysEarly: 4, now: { trade: '木作', startsOn: '2026-12-30', endsOn: '2026-12-30', working: false } }],
-  workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-29', reason: '大樓停電' }] },
+  workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }, { date: '2026-12-29', reason: '大樓停電' }] },
   finishOn: '2027-01-05',
   lastEndsOn: '2027-01-06',
 }

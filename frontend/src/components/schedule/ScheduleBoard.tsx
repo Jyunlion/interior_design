@@ -63,7 +63,10 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: 
             ))}
           {dates.map((day) => (
             <span key={day} data-day={day} className={`board__day${day === today ? ' board__day--today' : ''}${resting(day) ? ' board__day--off' : ''}${edgeClass(day, 'board__day')}`}>
-              <span>{day === today ? '今天' : `${weekdayOf(day)}${resting(day) ? ' 休' : ''}`}</span>
+              <span>
+                {day === today ? '今天' : weekdayOf(day)}
+                {day !== today && resting(day) && <span className="board__rest"> 休</span>}
+              </span>
               <strong>{desk ? Number(day.slice(8)) : monthDay(day)}</strong>
             </span>
           ))}
@@ -73,6 +76,7 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen, desk }: 
             <li key={row.caseId} data-case={row.caseId} className="board__row" style={{ gridTemplateRows: `repeat(${row.lanes}, var(--board-lane))` }}>
               <Link className="board__site" to={row.caseId === 0 ? '/intakes' : `/cases/${row.caseId}?tab=schedule`} title={desk && row.name}>
                 <span className="board__name">{row.name}</span>
+                {row.unbooked && <span className="board__unbooked">還沒排</span>}
               </Link>
               {row.days.map((day, index) => {
                 const place = { gridColumn: index + 2 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
+import { crewShiftApi } from '../../api/crewShift.ts'
 import type { CrewAssignment, ScheduledCrew, WorkCalendar } from '../../api/types.ts'
 import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
 import { type CrewNews, crewNewsMessage, crewNewsTitle, newsAfterSaving } from '../../lib/crewChanges.ts'
@@ -9,6 +10,7 @@ import type { VisitDates } from '../../lib/scheduleBoard.ts'
 import { canChange, changedDates, isAllowed, isChanged, unchanged, type VisitChange, type VisitEdge } from '../../lib/scheduleDrag.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
 import { useSettledLoad } from '../../lib/useSettledLoad.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -19,7 +21,7 @@ export type DeskChange = { start?: VisitChange; onPropose: (dates: VisitDates | 
 
 type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
 
-type Moved = { dates: VisitDates; news: CrewNews | null }
+type Moved = { dates: VisitDates; news: CrewNews | null; before: CrewAssignment; undoKey?: string }
 
 const steps: Record<VisitEdge, { less: string; more: string }> = {
   moved: { less: '提早一天', more: '延後一天' },
@@ -31,18 +33,22 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [moved, setMoved] = useState<Moved | null>(null)
+  const [restored, setRestored] = useState(false)
   const allowed = canChange(crew, today)
   const edges: VisitEdge[] = !allowed.moved ? ['extended'] : desk ? ['moved', 'extended'] : ['moved']
   const dates = changedDates(crew, calendar, change)
   const changed = isChanged(change)
   const later = change.moved > 0 || change.extended > 0
   const conflicts = useBookingConflicts({ crewName: changed ? crew.crewName : '', ...dates, sundayWork: crew.sundayWork }, calendar, crew.id)
-  const siblings = useSettledLoad(later ? `later-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
+  const siblings = useSettledLoad(changed ? `site-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
   const shiftable = (later && siblings.phase === 'failed') || canShiftLater(siblings.value ?? [], crew, dates, calendar, today)
+  const alongside = changed ? siteOverlapText(siblings.value ?? [], { ...crew, ...dates }, calendar) : ''
+  const checking = conflicts.phase === 'loading' || siblings.phase === 'loading'
 
   function step(edge: VisitEdge, by: number) {
     const next = { ...change, [edge]: change[edge] + by }
     setChange(next)
+    setRestored(false)
     desk?.onPropose(isChanged(next) ? changedDates(crew, calendar, next) : null)
   }
 
@@ -59,7 +65,7 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
         return
       }
       const saved = await api.updateCrewAssignment(crew.id, { ...fresh, ...dates })
-      setMoved({ dates, news: newsAfterSaving(fresh, saved) })
+      setMoved({ dates, news: newsAfterSaving(fresh, saved), before: fresh, undoKey: saved.undoKey })
       onMoved(saved)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -68,14 +74,37 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
     }
   }
 
+  async function undo({ before }: Moved, key: string) {
+    setBusy(true)
+    setError('')
+    try {
+      await crewShiftApi.undo(crew.caseId, key)
+      setMoved(null)
+      setChange(unchanged)
+      setRestored(true)
+      onMoved(before)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (moved) {
+    const { undoKey } = moved
     return (
       <>
-        <p className="notice notice--done" role="status">
-          ✓ 已改到 {formatDayRange(moved.dates.startsOn, moved.dates.endsOn)}
+        <p className="notice notice--done notice--action" role="status">
+          <span>✓ 已改到 {formatDayRange(moved.dates.startsOn, moved.dates.endsOn)}</span>
+          {undoKey && (
+            <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void undo(moved, undoKey)}>
+              復原
+            </button>
+          )}
         </p>
+        <ErrorText message={error} />
         {moved.news ? (
-          <ShareActions token={moved.news.token} title={crewNewsTitle(moved.news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(moved.news, shareUrl(moved.news.token))} />
+          <ShareActions token={moved.news.token} title={crewNewsTitle(moved.news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(moved.news, shareUrl(moved.news.token))} onShared={() => setMoved({ ...moved, undoKey: undefined })} />
         ) : (
           <p className="muted">還沒傳連結給師傅，到這筆排程按「傳給師傅」。</p>
         )}
@@ -85,6 +114,11 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
 
   return (
     <div className="visit-move stack" role="group" aria-label="改日期">
+      {restored && (
+        <p className="notice notice--done" role="status">
+          ✓ 已改回 {formatDayRange(crew.startsOn, crew.endsOn)}
+        </p>
+      )}
       {edges.map((edge) => (
         <div key={edge} className="button-row button-row--split">
           <button type="button" className="button button--secondary button--small" disabled={stops(edge, -1)} onClick={() => step(edge, -1)}>
@@ -107,8 +141,10 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
               {rescheduleConflictNotice(crew.crewName, conflicts.conflicts).replace('再採用', '再存')}
             </p>
           )}
-          <button type="button" className="button button--primary button--block" disabled={busy || conflicts.phase === 'loading'} aria-busy={busy || conflicts.phase === 'loading'} onClick={() => void save()}>
-            {busy || conflicts.phase === 'loading' ? '處理中…' : '儲存新日期'}
+          <LookupNote need={siblings} failed="沒查到同一個工地那幾天還有誰。" />
+          {alongside && <p className="notice notice--warning" role="status">同一個工地還有：{alongside}</p>}
+          <button type="button" className="button button--primary button--block" disabled={busy || checking} aria-busy={busy || checking} onClick={() => void save()}>
+            {busy || checking ? '處理中…' : '儲存新日期'}
           </button>
           {shiftable && (
             <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => onShift({ visit: crew, dates })}>

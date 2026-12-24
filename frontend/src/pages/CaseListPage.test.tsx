@@ -185,7 +185,7 @@ describe('CaseListPage today tasks', () => {
     const cards = within(screen.getByRole('region', { name: '案件清單' })).getAllByRole('link')
     const badges = (card: HTMLElement) => [...card.querySelectorAll('.badge')].map((badge) => badge.textContent)
     expect(cards.map(badges)).toEqual([['先處理 1 項', '等業主 12 件', '其他 1 種提醒'], ['其他 2 種提醒'], ['等業主 3 件']])
-    expect(cards[0]).toHaveTextContent('施工中')
+    expect(cards[0]).toHaveTextContent('待開工')
     expect(cards[1]).toHaveTextContent('報價中')
     expect(within(today).getByRole('link', { name: /^該提醒業主 4 件\s?陳宅/ })).toBeInTheDocument()
   })

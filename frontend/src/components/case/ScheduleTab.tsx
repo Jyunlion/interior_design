@@ -4,6 +4,7 @@ import { telHref } from '../../lib/contactLinks.ts'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { crewShiftApi } from '../../api/crewShift.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
@@ -22,6 +23,7 @@ import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUn
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
 import { keptShiftNotices } from '../../lib/shiftNotices.ts'
+import { DraftBatches, DraftSheet } from '../schedule/lazyDraft.ts'
 import { ShiftSheet } from '../schedule/lazyShift.ts'
 import ShiftPending from '../schedule/ShiftPending.tsx'
 import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
@@ -42,6 +44,7 @@ import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
 import { crewCalendar, nextWorkingDay, rangeOffDaysText, shiftedEntryText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { siteOverlapText } from '../../lib/siteOverlap.ts'
 import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import CrewNewsNotice from '../CrewNewsNotice.tsx'
@@ -121,6 +124,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [shifting, setShifting] = useState<ShiftStart | null>(null)
   const [untold, setUntold] = useState(() => keptShiftNotices(caseData.id))
   const shiftOpener = useRef<HTMLElement | null>(null)
+  const [drafting, setDrafting] = useState(false)
+  const [newDraft, setNewDraft] = useState('')
   const findOpen = useLinkOpens(caseData.id)
   const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
@@ -237,6 +242,8 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
 
   const leading = assignments && leadingCrew(assignments, today)
   const showsForm = adding || startWith !== undefined
+  const canDraft = assignments !== null && !caseData.acceptedAt && Boolean(caseData.unscheduledTrades?.length)
+  const draftFirst = canDraft && assignments.length === 0
 
   function startAdding() {
     setCreated(null)
@@ -284,6 +291,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             photoLists={photoLists}
             workStandards={workStandards}
             listedElsewhere={listedPhotoNames(assignments ?? [])}
+            siteVisits={assignments ?? []}
             needs={formNeeds}
             submitLabel="加入排程"
             onClose={stopAdding}
@@ -317,6 +325,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       )}
       {assignments?.length === 0 && !showsForm && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
+      {assignments?.some(({ draftKey }) => draftKey) && (
+        <Suspense fallback={null}>
+          <DraftBatches caseId={caseData.id} visits={assignments} justCreated={newDraft} onRemoved={datesShifted} />
+        </Suspense>
+      )}
       {assignments && assignments.length > 0 && (
         <ul className="group">
           {assignments.map((assignment) => (
@@ -357,10 +370,40 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
       {!showsForm && (
         <ActionBar>
-          <button type="button" className="button button--primary" onClick={startAdding}>
+          {canDraft && (
+            <button
+              type="button"
+              className={`button button--${draftFirst ? 'primary' : 'secondary'}`}
+              onClick={(event) => {
+                shiftOpener.current = event.currentTarget
+                setDrafting(true)
+              }}
+            >
+              依報價排初稿
+            </button>
+          )}
+          <button type="button" className={`button button--${draftFirst ? 'secondary' : 'primary'}`} onClick={startAdding}>
             排工班
           </button>
         </ActionBar>
+      )}
+      {drafting && assignments && (
+        <Suspense fallback={null}>
+          <DraftSheet
+            caseData={caseData}
+            visits={assignments}
+            saved={{ photoLists, workStandards, listedElsewhere: listedPhotoNames(assignments) }}
+            needs={formNeeds}
+            today={today}
+            opener={shiftOpener}
+            onCreated={({ key }) => {
+              setNewDraft(key)
+              setDrafting(false)
+              datesShifted()
+            }}
+            onClose={() => setDrafting(false)}
+          />
+        </Suspense>
       )}
       {shifting && (
         <Suspense fallback={null}>
@@ -384,6 +427,7 @@ type FormProps = {
   photoLists: PhotoList[]
   workStandards: WorkStandardList[]
   listedElsewhere: string[]
+  siteVisits: CrewAssignment[]
   needs: Needed[]
   editingId?: number
   initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
@@ -397,7 +441,7 @@ type FormProps = {
   closeLabel?: string
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -419,6 +463,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const crewDays = crewCalendar(calendar, input.sundayWork)
   const offWarning = rangeOffDaysText(crewDays, input.startsOn, input.endsOn)
   const workDays = workingDaysHint(crewDays, input.startsOn, input.endsOn)
+  const alongside = siteOverlapText(siteVisits, { ...input, id: editingId }, calendar)
   const trade = input.trade
   const agreed = useAgreedPay({
     caseId: editingId === undefined ? caseId : undefined,
@@ -578,6 +623,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
         </label>
       </div>
       {workDays && <p className="hint">{workDays}</p>}
+      {alongside && <p className="hint">同一個工地還有：{alongside}</p>}
       {offWarning && (
         <p className="notice notice--warning" role="status">
           {offWarning}。{shiftedEntryText(calendar, input.startsOn, input.endsOn, input.sundayWork)}仍可儲存，記得跟師傅講好那幾天不進場。
@@ -832,6 +878,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
   const [decidingExtras, setDecidingExtras] = useState(false)
   const [payIncluded, setPayIncluded] = useState<boolean | null>(null)
   const [saves, setSaves] = useState(0)
+  const [undoKey, setUndoKey] = useState('')
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
@@ -885,6 +932,15 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
     setLinkToken('')
     setReply(null)
     setNews(null)
+  }
+
+  function undoMove() {
+    void run(async () => {
+      await crewShiftApi.undo(assignment.caseId, undoKey)
+      setUndoKey('')
+      setSaves(0)
+      stopSharing()
+    })
   }
 
   function showReply(resolved: RescheduleReply) {
@@ -952,6 +1008,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
           photoLists={photoLists}
           workStandards={workStandards}
           listedElsewhere={listedElsewhere}
+          siteVisits={crews}
           needs={formNeeds}
           editingId={assignment.id}
           initial={assignment}
@@ -965,6 +1022,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
               setEditing(false)
               keepOpen()
               setSaves((count) => count + 1)
+              setUndoKey(result.value?.undoKey ?? '')
               const changed = newsAfterSaving(assignment, result.value)
               setNews(changed)
               if (changed || (result.value && (!result.value.shareToken || !sameDates(assignment, result.value)))) {
@@ -1010,6 +1068,11 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
   const saved = saves > 0 && (
     <p ref={news ? savedLine : undefined} className="crew-card__saved" role="status">
       ✓ 已儲存
+      {undoKey && (
+        <button type="button" className="button button--quiet button--small" onClick={undoMove}>
+          改回原本日期
+        </button>
+      )}
     </p>
   )
 
@@ -1079,7 +1142,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
         />
       )}
       {news && saved}
-      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onClose={stopSharing} />}
+      {news && <ShareActions reveal token={news.token} title={crewNewsTitle(news)} previewLabel="預覽師傅畫面" message={crewNewsMessage(news, shareUrl(news.token), withPay)} extra={payChoice} onShared={() => setUndoKey('')} onClose={stopSharing} />}
       {linkToken && !reply && (
         <ShareActions
           reveal

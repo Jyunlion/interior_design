@@ -4,7 +4,9 @@
 }
 
 .board--desk {
-  --board-day: minmax(1.75rem, 1fr);
+  --board-day-min: 1.75rem;
+  --board-day: minmax(var(--board-day-min), 1fr);
+  --board-width: calc(var(--board-site) + 28 * var(--board-day-min));
   --board-site: 11rem;
   --board-head: 4.5rem;
   --board-week: #a5b1ab;
@@ -27,12 +29,12 @@
 .board--desk .board__row {
   grid-template-columns: var(--board-site) repeat(28, var(--board-day));
   width: 100%;
-  min-width: max-content;
+  min-width: var(--board-width);
 }
 
 .board--desk .board__sites {
   width: 100%;
-  min-width: max-content;
+  min-width: var(--board-width);
 }
 
 .board--desk .board__head {
@@ -58,6 +60,7 @@
 
 .board--desk .board__name {
   display: block;
+  max-width: 100%;
   font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -239,6 +242,22 @@
   }
 }
 
+@container (max-width: 1.3125rem) {
+  .board--desk .board__bar .board__label {
+    width: 100%;
+    text-align: center;
+  }
+
+  .board--desk .board__bar .board__trade {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .board--desk .board__bar .board__who {
+    display: none;
+  }
+}
+
 .board__grip:hover::after {
   height: 22px;
   opacity: 1;
@@ -312,6 +331,11 @@
     margin-top: 4px;
   }
 
+  .schedule-tools :is(.button, .muted) {
+    flex: none;
+    white-space: nowrap;
+  }
+
   :root:has(.board--desk) .clashes ul {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
@@ -330,7 +354,7 @@
   }
 
   .schedule-tools .segmented {
-    width: 15rem;
+    flex: 0 1 15rem;
   }
 
   .schedule-tools .row {
@@ -356,7 +380,9 @@
 
   :root:has(.board--desk) .visit-sheet {
     inset: 0 0 0 auto;
-    width: 24rem;
+    width: var(--panel);
+    height: auto;
+    max-height: none;
     border-left: 1px solid var(--rule);
     border-radius: 0;
     animation: none;
@@ -371,7 +397,28 @@
   }
 
   :root:has(.board--desk):has(.visit-sheet) .page--wide {
-    margin-right: max(24rem, calc((100% - var(--page-width)) / 2));
+    margin-right: max(var(--panel), calc((100% - var(--page-width)) / 2));
+  }
+
+  :root:has(.board--desk) {
+    --panel: 24rem;
+  }
+
+  :root:has(.board--desk):has(.visit-sheet.sheet--short) {
+    --panel: 20rem;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk {
+    --board-day-min: 1.125rem;
+    --board-site: 7rem;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk .board__day strong {
+    font-size: 0.8125rem;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk .board__rest {
+    display: none;
   }
 }
 
@@ -383,5 +430,32 @@
   .board--desk .board__bar {
     height: 2.375rem;
     margin-block: 2px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  :root:has(.board--desk):has(.visit-sheet.sheet--short) {
+    --panel: 18rem;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk {
+    --board-day-min: 0.9375rem;
+    --board-site: 6.25rem;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk .board__day strong {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  :root:has(.visit-sheet.sheet--short) .board--desk .board__day--today > span {
+    width: 1em;
+    overflow: hidden;
+  }
+
+  :root:has(.board--desk) .visit-sheet.sheet--short .button-row--split > .button {
+    padding-inline: 8px;
+    white-space: nowrap;
   }
 }

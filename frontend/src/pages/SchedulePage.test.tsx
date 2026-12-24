@@ -114,10 +114,11 @@ describe('SchedulePage board', () => {
     { caseId: 3, caseName: '陳宅', workCalendar: calendar },
   ]
   const ming = { ...assignment(1, '水電', '2026-12-23', '2026-12-24'), crewName: '阿明', crewPhone: '0912-345-678', confirmedAt: '2026-12-20T02:00:00Z' }
-  const saved = { ...ming, startsOn: '2026-12-24', endsOn: '2026-12-26', confirmedAt: null, shareToken: 'abc', dateChange: { startsOn: '2026-12-23', endsOn: '2026-12-24' } }
+  const saved = { ...ming, startsOn: '2026-12-24', endsOn: '2026-12-26', confirmedAt: null, shareToken: 'abc', undoKey: 'u1', dateChange: { startsOn: '2026-12-23', endsOn: '2026-12-24' } }
   const shiftPlan = { version: 'v1', caseId: 1, caseName: '王宅', workdays: 1, moved: { id: 1, trade: '水電', crewName: '阿明', from: { startsOn: '2026-12-23', endsOn: '2026-12-24' }, to: { startsOn: '2026-12-24', endsOn: '2026-12-26' }, confirmed: true, alongside: false, asked: false, picked: true, clashes: [], overlaps: [] }, later: [], appointments: [], deliveries: [], finishOn: '', lastEndsOn: '2026-12-26' }
   const order = { id: 8, caseId: 3, caseName: '陳宅', caseAddress: '', item: '浴室磁磚', vendor: '冠軍', trade: '泥作', expectedOn: '2026-12-24', orderedOn: '2026-12-10', arrivedOn: '', crewStartsOn: '2026-12-23', warnings: ['late_for_crew'] }
   let puts: unknown[]
+  let undone: unknown[]
   let fresh: object
   let later: object[]
   let orders: object[]
@@ -133,6 +134,11 @@ describe('SchedulePage board', () => {
         if (init?.method === 'PUT') {
           puts.push(JSON.parse(String(init.body)))
           return jsonResponse(saved)
+        }
+        if (url.includes('/cases/1/shift-undo')) {
+          undone.push(JSON.parse(String(init?.body)))
+          puts = []
+          return Promise.resolve(new Response(null, { status: 204 }))
         }
         if (url.includes('/schedule/sites')) {
           return jsonResponse(sites)
@@ -159,6 +165,7 @@ describe('SchedulePage board', () => {
 
   beforeEach(() => {
     puts = []
+    undone = []
     fresh = ming
     later = []
     orders = []
@@ -210,6 +217,34 @@ describe('SchedulePage board', () => {
     expect(decodeURIComponent(sheet.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('原本 12/23（三）～12/24（四），改成 12/24（四）～12/26（六）')
     fireEvent.click(sheet.getByRole('button', { name: '關閉' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says before saving which other trade is on the site those days', async () => {
+    later = [{ ...assignment(6, '木作', '2026-12-26', '2026-12-29'), caseId: 1 }]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
+    fireEvent.click(screen.getByRole('button', { name: '延後一天' }))
+    expect(await screen.findByText('同一個工地還有：木作 12/26')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '儲存新日期' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '提早一天' }))
+    expect(screen.queryByText(/^同一個工地還有/)).not.toBeInTheDocument()
+  })
+
+  it('takes back a changed date in one step until it is sent', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
+    const sheet = within(screen.getByRole('dialog', { name: '水電・阿明' }))
+    fireEvent.click(sheet.getByRole('button', { name: '延後一天' }))
+    fireEvent.click(await sheet.findByRole('button', { name: '儲存新日期' }))
+    fireEvent.click(await sheet.findByRole('button', { name: '復原' }))
+    expect(await sheet.findByText('✓ 已改回 12/23（三）～12/24（四）')).toBeInTheDocument()
+    expect(undone).toEqual([{ key: 'u1' }])
+    expect(sheet.getByText('師傅已確認進場')).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: '延後一天' }))
+    fireEvent.click(await sheet.findByRole('button', { name: '儲存新日期' }))
+    await sheet.findByRole('button', { name: '復原' })
+    fireEvent.click(sheet.getByRole('link', { name: '傳到 LINE' }))
+    expect(sheet.queryByRole('button', { name: '復原' })).not.toBeInTheDocument()
   })
 
   it('does not overwrite a visit that changed in the meantime', async () => {

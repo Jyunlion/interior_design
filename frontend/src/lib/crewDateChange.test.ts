@@ -19,7 +19,7 @@ describe('crewDateChangeText', () => {
 
 describe('crewDateChangeMessage', () => {
   it('tells both dates and asks for a new confirmation', () => {
-    expect(crewDateChangeMessage(assignment, before, 'L')).toMatch(/^阿強師傅您好，「林宅」.*磁磚.*進場日期改了：原本 12\/28（一），改成 12\/22（二）。\n麻煩按連結重新確認：L\n有問題再跟我說，謝謝！$/)
+    expect(crewDateChangeMessage(assignment, before, 'L')).toMatch(/^阿強師傅您好，「林宅」.*磁磚.*進場日期改了：原本 12\/28（一），改成 12\/22（二）。\n麻煩按連結重新確認：L$/)
     expect(crewDateChangeMessage(assignment, after, 'L')).toContain('進場日期改回原本的 12/22（二）。')
   })
 })

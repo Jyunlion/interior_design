@@ -43,7 +43,7 @@ func TestEarlierConfirmationsAndOpensBecomeTheDatesTheCrewKnows(t *testing.T) {
 	dataStore := open()
 	defer func() { _ = dataStore.Close() }()
 	for id, wantChange := range map[int64]bool{11: true, 12: true, 13: false} {
-		moved, err := dataStore.UpdateCrewAssignment(ctx, id, store.CrewAssignmentInput{Trade: "磁磚", StartsOn: "2026-12-22"})
+		moved, _, err := dataStore.UpdateCrewAssignment(ctx, id, store.CrewAssignmentInput{Trade: "磁磚", StartsOn: "2026-12-22"})
 		if err != nil {
 			t.Fatal(err)
 		}

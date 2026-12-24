@@ -1,0 +1,131 @@
+.draft {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.draft p,
+.draft ol {
+  margin: 0;
+}
+
+.draft-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 12px 14px;
+}
+
+.draft-row > p {
+  font-size: 0.875rem;
+}
+
+.draft-row__top,
+.draft-row__overlap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.draft-row__more {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.draft-row__dates {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-row .count-stepper {
+  flex: none;
+  grid-template-columns: 44px 3.25rem 44px;
+  gap: 0;
+}
+
+.draft-row .count-stepper .button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.125rem;
+}
+
+.draft-row .count-stepper__count {
+  font-size: 1rem;
+}
+
+.draft-row__track {
+  display: block;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.draft-row__track > span {
+  display: block;
+  min-width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--tape);
+}
+
+.draft-row__more-fields {
+  padding: 6px 6px 0 0;
+}
+
+.draft__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft__foot {
+  position: sticky;
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+
+.draft__foot .hint {
+  text-align: center;
+}
+
+.draft__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.draft__sum span {
+  font-size: 0.9375rem;
+}
+
+.draft__fits {
+  color: var(--ok);
+}

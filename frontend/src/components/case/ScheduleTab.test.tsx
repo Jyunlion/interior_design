@@ -537,13 +537,19 @@ describe('ScheduleTab', () => {
     const confirmed = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '磁磚', crewName: '阿強', crewPhone: '', startsOn: '2099-12-28', endsOn: '2099-12-28', note: '', confirmedAt: '2026-12-01T02:00:00Z', confirmedBy: '阿強', datesSeenAt: '2026-12-01T02:00:00Z', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: null }
     const moved = { ...confirmed, startsOn: '2099-12-22', endsOn: '2099-12-22', confirmedAt: null, confirmedBy: '', datesSeenAt: null, dateChange: { startsOn: '2099-12-28', endsOn: '2099-12-28' } }
     let saved: object = confirmed
+    const undone: unknown[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
+        if (url.endsWith('/shift-undo')) {
+          undone.push(JSON.parse(String(init?.body)))
+          saved = confirmed
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
         if (init?.method === 'PUT') {
           saved = moved
-          return Promise.resolve(jsonResponse({ ...moved, shareToken: 'tok' }))
+          return Promise.resolve(jsonResponse({ ...moved, shareToken: 'tok', undoKey: 'u4' }))
         }
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([{ kind: 'crew', targetId: 4, firstOpenedAt: '2026-12-01T02:00:00Z', lastOpenedAt: '2026-12-01T02:00:00Z', openCount: 1 }]))
@@ -567,6 +573,10 @@ describe('ScheduleTab', () => {
     expect(message).toContain('進場日期改了：原本 12/28（一），改成 12/22（二）。')
     expect(message).toContain('/s/tok')
     expect(await screen.findByText('日期改成 12/22，師傅還沒看過新日期')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改回原本日期' }))
+    await waitFor(() => expect(undone).toEqual([{ key: 'u4' }]))
+    expect(await screen.findByText('12/28（一）')).toBeInTheDocument()
+    expect(screen.queryByText('日期改了，告訴師傅')).toBeNull()
     expect(screen.queryByText(/已讀/)).toBeNull()
   })
 
@@ -620,8 +630,9 @@ describe('ScheduleTab', () => {
       expect(screen.queryByText(/還沒看過新日期/)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: /^傳給師傅：日期改成/ }))
       expect(await screen.findByText('日期、施工要求、設計師交代、圖面改了，告訴師傅')).toBeInTheDocument()
-      expect(lineText()).toContain('・圖面：配電圖 第 2 版（插座右移）')
-      expect(lineText()).toContain('・進場日期改了：原本 12/22')
+      expect(lineText()).toContain('進場日期改了：原本 12/22')
+      expect(lineText()).toContain('也改了施工要求、設計師交代、圖面，舊圖請不要再照著做。')
+      expect(lineText()).not.toContain('・')
     })
 
     it('says when the crew saw it once they opened the link', async () => {

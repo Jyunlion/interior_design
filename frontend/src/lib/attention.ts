@@ -80,11 +80,19 @@ export const caseStages: { key: CaseStage | 'all'; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'designing', label: '設計中' },
   { key: 'quoting', label: '報價中' },
-  { key: 'building', label: '施工中' },
+  { key: 'building', label: '施工' },
   { key: 'done', label: '已完工' },
 ]
 
-export function caseStageLabel(stage: CaseStage): string {
+function waitsForCrews({ stage, crewCame, constructionFinishedAt }: Case): boolean {
+  return stage ? stage.phase === 'not_started' : !crewCame && !constructionFinishedAt
+}
+
+export function caseStageText(c: Case): string {
+  const stage = caseStage(c)
+  if (stage === 'building') {
+    return waitsForCrews(c) ? '待開工' : '施工中'
+  }
   return caseStages.find((option) => option.key === stage)?.label ?? ''
 }
 

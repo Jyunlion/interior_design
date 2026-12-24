@@ -14,7 +14,7 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
-import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
@@ -45,7 +45,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
             <span className="group__title">{c.name}</span>
             <span className="muted case-card__where">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
           </span>
-          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageLabel(stage)}</span>
+          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageText(c)}</span>
           <span className="chevron" aria-hidden="true">
             ›
           </span>

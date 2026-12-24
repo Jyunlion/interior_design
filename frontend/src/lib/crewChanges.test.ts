@@ -72,25 +72,43 @@ describe('changesSeenText', () => {
 })
 
 describe('crewNewsMessage', () => {
-  it('puts the date, drawing, standards, note and outlets in one text', () => {
+  it('tells old and new dates, what else changed and the link in three lines', () => {
     const news = { assignment: { ...crew, contentChange: { standards, note: { before: '', after: '先配廚房' }, outlets }, drawingUpdates: [drawing] }, before: oldDates }
     expect(crewNewsTitle(news)).toBe('日期、施工要求、設計師交代、開關插座、圖面改了，告訴師傅')
     expect(crewNewsMessage(news, 'L').split('\n')).toEqual([
+      '阿明師傅您好，「林宅」水電工程進場日期改了：原本 12/28（一），改成 12/22（二）。',
+      '也改了施工要求、設計師交代、開關插座、圖面，舊圖請不要再照著做。',
+      '麻煩按連結重新確認：L',
+    ])
+  })
+
+  it('keeps one line on what matters most that day beside a changed date', () => {
+    const coverHolds = [{ trade: '水電', names: ['管線'] }] as CaseCrewAssignment['coverHolds']
+    const second = (patch: Partial<CaseCrewAssignment>) => crewNewsMessage({ assignment: { ...crew, ...patch }, before: oldDates }, 'L').split('\n').slice(1, -1)
+    expect(second({})).toEqual([])
+    expect(second({ coverHolds })).toEqual(['先別蓋上去，等我通知。水電還沒拍照：管線'])
+    expect(second({ coverHolds, contentChange: { standards }, drawingUpdates: [drawing] })).toEqual(['也改了施工要求、圖面。先別蓋上去，等我通知。水電還沒拍照：管線'])
+    expect(second({ contentChange: { outlets } })).toEqual(['也改了開關插座，等業主確認後再開槽。'])
+    expect(second({ contentChange: { standards } })).toEqual(['也改了施工要求。'])
+  })
+
+  it('lists every change when the date stays', () => {
+    const { assignment } = { assignment: { ...crew, contentChange: { standards, note: { before: '', after: '先配廚房' }, outlets }, drawingUpdates: [drawing] } }
+    expect(crewNewsMessage({ assignment }, 'L').split('\n')).toEqual([
       '阿明師傅您好，「林宅」水電工程有修改，麻煩看一下：',
-      '・進場日期改了：原本 12/28（一），改成 12/22（二）',
       '・圖面：配電圖 第 2 版（插座右移）',
       '・施工要求：「留縫 2 mm」改成「留縫 3 mm」',
       '・設計師交代：「先配廚房」',
       '・開關插座：「客廳：雙插」數量 2 改成 3',
       '手機裡存的舊圖請不要再照著做。',
       '開關插座要等業主確認後再開槽，有沒有確認請看連結。',
-      '麻煩按連結看最新的內容，並重新確認進場：L',
+      '請按連結看最新的內容：L',
       '有問題再跟我說，謝謝！',
     ])
   })
 
   it('keeps the short text when only the date changed, and a long list readable', () => {
-    expect(crewNewsMessage({ assignment: { ...crew, agreedPay: 65000 }, before: oldDates }, 'L', true)).toContain('・工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
+    expect(crewNewsMessage({ assignment: { ...crew, agreedPay: 65000 }, before: oldDates }, 'L', true)).toContain('\n工錢：NT$ 65,000，沒問題請在連結按「工錢我同意」')
     expect(crewNewsMessage({ assignment: crew, before: oldDates }, 'L')).toContain('進場日期改了：原本 12/28（一），改成 12/22（二）。\n麻煩按連結重新確認：L')
     const many = Array.from({ length: 10 }, (_, index) => ({ ...outlet, id: index, kind: `插座${index}` }))
     const text = crewNewsMessage({ assignment: { ...crew, contentChange: { outlets: { before: many, after: many.map((line) => ({ ...line, quantity: 5 })) } } } }, 'L')
