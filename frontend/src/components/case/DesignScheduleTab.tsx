@@ -193,9 +193,9 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   const run: RunSteps = async (action, row) => {
     setBusy(true)
+    setError('')
     try {
       setSchedule(await action())
-      setError('')
       if (row !== undefined) {
         rows.close(row)
       }
@@ -257,7 +257,7 @@ function DesignScheduleTab({ caseData, onChanged }: Props) {
 
   return (
     <section className="stack" aria-label="設計時程">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       {removed && (
         <div className="notice notice--action" role="status">
           <span>已刪除「{removed.name}」</span>

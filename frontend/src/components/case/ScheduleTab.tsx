@@ -181,9 +181,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }, [orderVisitId])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setError('')
     try {
       await action()
-      setError('')
       refresh()
       onChanged?.()
       return true
@@ -219,7 +219,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
       <h2 className="section-title">工班排程</h2>
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
       <div ref={addForm} id="schedule-form" className="stack">
         {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}

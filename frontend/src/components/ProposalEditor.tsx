@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
+import { movedEarlier } from '../lib/movedEarlier.ts'
 import {
   blankOption,
   blankSection,
@@ -9,7 +10,6 @@ import {
   emptyOption,
   maxProposalOptions,
   maxProposalSections,
-  movedEarlier,
   previewOptions,
   sectionNames,
   toProposalDraft,

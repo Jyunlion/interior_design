@@ -36,6 +36,21 @@ describe('ProposalView', () => {
     localStorage.clear()
   })
 
+  it('reminds the client what they asked for and says what changed', () => {
+    renderView({
+      version: 2,
+      since: { version: 1, answeredAt: '2026-12-21T01:00:00Z', comment: '想調整：顏色\n太深了', disliked: 1, addedPhotos: 2, removedPhotos: 1, addedColors: [{ name: '奶茶', hex: '#d5c3ab' }], removedColors: [{ name: '', hex: '#6b4a32' }], addedOptions: ['方案 C'] },
+    })
+    const note = screen.getByRole('region', { name: '和第 1 版比' })
+    expect(note).toHaveTextContent('第 1 版您想再調整想調整：顏色 太深了標了不要 1 張')
+    expect(note).toHaveTextContent('這一版 多了「方案 C」、新增 2 張照片、拿掉 1 張照片、加了顏色「奶茶」、拿掉顏色「#6b4a32」')
+  })
+
+  it('stays quiet when nobody answered and nothing countable changed', () => {
+    renderView({ version: 2, since: { version: 1 } })
+    expect(screen.queryByRole('region', { name: '和第 1 版比' })).toBeNull()
+  })
+
   it('sends the picked option, photo marks and comment', async () => {
     const answered: ShareView = { kind: 'proposal', case: { name: '王宅', address: '', clientName: '' }, proposal }
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(answered), { status: 200 }))

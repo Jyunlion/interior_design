@@ -9,9 +9,9 @@ import CrewChoices from './CrewChoices.tsx'
 import ErrorText from './ErrorText.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
-type Props = { drafts: DraftItem[]; contacts: CrewContact[]; location: string; materials?: CrewPriceMaterial[]; onAsk: (input: CrewPriceAskInput) => Promise<unknown>; onClose: () => void }
+type Props = { drafts: DraftItem[]; contacts: CrewContact[]; location: string; materials?: CrewPriceMaterial[]; onContactAdded: (contact: CrewContact) => void; onAsk: (input: CrewPriceAskInput) => Promise<unknown>; onClose: () => void }
 
-function CrewPriceAsk({ drafts, contacts, location: suggested, materials, onAsk, onClose }: Props) {
+function CrewPriceAsk({ drafts, contacts, location: suggested, materials, onContactAdded, onAsk, onClose }: Props) {
   const trades = askableTrades(drafts)
   const [trade, setTrade] = useState(trades.length === 1 ? trades[0] : '')
   const [left, setLeft] = useState<string[]>([])
@@ -91,7 +91,7 @@ function CrewPriceAsk({ drafts, contacts, location: suggested, materials, onAsk,
             {withoutQuantity > 0 && <p className="hint">另外 {withoutQuantity} 項還沒填數量，填好才能問。</p>}
             {chosen.length > maxAskedLines && <p className="hint">一次最多問 {maxAskedLines} 項，請分兩次問。</p>}
           </fieldset>
-          <CrewChoices contacts={contacts} trade={trade} asked={[]} chosen={crews} onChange={setCrews} />
+          <CrewChoices contacts={contacts} trade={trade} asked={[]} chosen={crews} onChange={setCrews} onAdded={onContactAdded} />
           <label className="field">
             <span>工地位置</span>
             <input className="input" value={location} maxLength={40} placeholder="例：台北市信義區・5樓" onChange={(event) => setLocation(event.target.value)} />

@@ -6,6 +6,7 @@ import { unsettledMusts } from './needs.ts'
 
 export type NeedsGate = {
   shown: boolean
+  asked: number
   open: Need[]
   error: string
   checking: boolean
@@ -18,6 +19,7 @@ export type NeedsGate = {
 export function useNeedsGate(caseId: number): NeedsGate {
   const [open, setOpen] = useState<Need[]>([])
   const [shown, setShown] = useState(false)
+  const [asked, setAsked] = useState(0)
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -36,6 +38,7 @@ export function useNeedsGate(caseId: number): NeedsGate {
     const found = unsettledMusts(listed.needs ?? [])
     setOpen(found)
     setShown(found.length > 0)
+    setAsked((times) => times + 1)
     if (found.length === 0) {
       send()
     }
@@ -55,5 +58,5 @@ export function useNeedsGate(caseId: number): NeedsGate {
     setFailed(false)
   }
 
-  return { shown, open, error, checking, failed, guard, plan, close }
+  return { shown, asked, open, error, checking, failed, guard, plan, close }
 }

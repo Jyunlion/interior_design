@@ -687,7 +687,7 @@ describe('QuotePage payment milestones', () => {
     expect(within(section).getByText('第 1 期 簽約')).toBeInTheDocument()
     expect(within(section).getByText('30%')).toBeInTheDocument()
     expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments#milestone-split')
     expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
   })
 

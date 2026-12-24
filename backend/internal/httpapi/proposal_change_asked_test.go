@@ -119,3 +119,38 @@ func TestFinalDesignFollowsTheChosenProposal(t *testing.T) {
 		t.Fatalf("reopened documents = %+v", agreed)
 	}
 }
+
+func TestNewVersionShowsTheClientWhatTheyAskedForAndWhatChanged(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("沈宅")
+	kept, dropped, added := tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID
+	client := tc.anonymous()
+	first := tc.sentProposal(caseID, proposalInput(proposalOption("木質", kept, dropped)))
+	if since := client.shareView(first.ShareToken).Proposal.Since; since != nil {
+		t.Fatalf("a first version has nothing before it: %+v", since)
+	}
+	client.do(http.MethodPost, "/api/share/"+first.ShareToken+"/proposal-reply", store.ProposalReplyInput{
+		Name: "沈小姐", AsksChange: true, Comment: "太深", Reactions: []store.ProposalReactionInput{{ItemID: first.Options[0].Sections[0].Items[1].ID, Reaction: store.ProposalDisliked}},
+	}, http.StatusOK, nil)
+
+	lighter := proposalOption("木質", kept, added)
+	lighter.Sections[0].Colors = []store.ProposalColor{{Name: "奶茶", Hex: "#d5c3ab"}}
+	draft := tc.proposalAction(first.ID, "revise", http.StatusOK)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/proposals/%d", draft.ID), proposalInput(lighter, proposalOption("純白", kept)), http.StatusOK, nil)
+	second := tc.proposalAction(draft.ID, "send", http.StatusOK)
+	since := client.shareView(second.ShareToken).Proposal.Since
+	if since == nil || since.Version != 1 || since.Answered == nil || since.Comment != "太深" || since.Disliked != 1 || since.AddedPhotos != 1 || since.RemovedPhotos != 1 ||
+		len(since.AddedColors) != 1 || since.AddedColors[0].Name != "奶茶" || len(since.RemovedColors) != 0 || !slices.Equal(since.AddedOptions, []string{"純白"}) || len(since.RemovedOptions) != 0 {
+		t.Fatalf("since = %+v", since)
+	}
+
+	third := tc.proposalAction(tc.proposalAction(second.ID, "revise", http.StatusOK).ID, "send", http.StatusOK)
+	if since := client.shareView(third.ShareToken).Proposal.Since; since == nil || since.Version != 1 || since.Comment != "太深" {
+		t.Fatalf("an unanswered version in between hides the last answer: %+v", since)
+	}
+	if old := client.shareView(second.ShareToken).Proposal; old.Since != nil {
+		t.Fatalf("a replaced version only points to the new one: %+v", old.Since)
+	}
+}

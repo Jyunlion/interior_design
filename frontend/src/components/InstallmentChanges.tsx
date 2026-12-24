@@ -40,24 +40,25 @@ function InstallmentChanges({ changes: { added, removed, changed, rescaled = 0 }
   if (!replanned) {
     return <p>付款分期 {rescaled} 期，金額照新總計等比例調整</p>
   }
+  const current = [
+    ...changed.map((change) => ({ installment: change.after, isNew: false, parts: changeParts(change) })),
+    ...added.map((installment) => ({ installment, isNew: true, parts: [[amountText(installment), timingText(installment)].filter(Boolean).join('，')] })),
+  ].toSorted((a, b) => a.installment.number - b.installment.number)
   return (
     <div className="quote-diff__group">
       <h3 className="quote-diff__heading">付款分期有調整</h3>
       <ul className="quote-diff__list">
-        {changed.map((change) => (
-          <li key={change.after.number}>
-            <strong>{installmentLabel(change.after)}</strong>
-            {changeParts(change).map((part) => (
+        {current.map(({ installment, isNew, parts }) => (
+          <li key={installment.number}>
+            <strong>
+              {isNew && '新增 '}
+              {installmentLabel(installment)}
+            </strong>
+            {parts.map((part) => (
               <span key={part} className="muted">
                 {part}
               </span>
             ))}
-          </li>
-        ))}
-        {added.map((installment) => (
-          <li key={`added-${installment.number}`}>
-            <strong>新增 {installmentLabel(installment)}</strong>
-            <span className="muted">{[amountText(installment), timingText(installment)].filter(Boolean).join('，')}</span>
           </li>
         ))}
         {removed.map((installment) => (

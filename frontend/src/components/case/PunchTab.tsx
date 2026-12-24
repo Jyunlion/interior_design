@@ -52,9 +52,9 @@ function PunchTab({ caseData, onChanged }: Props) {
   }
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setError('')
     try {
       await action()
-      setError('')
       refresh()
       return true
     } catch (failure) {
@@ -99,7 +99,7 @@ function PunchTab({ caseData, onChanged }: Props) {
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
       {waiting > 0 && <p className="notice notice--warning">師傅回報 {waiting} 項已改善，請到現場確認後按「確認已改善」。</p>}
       {caseData.acceptedAt ? (

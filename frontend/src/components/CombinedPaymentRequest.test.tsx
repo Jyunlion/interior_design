@@ -4,7 +4,7 @@ import type { PaymentMilestone } from '../api/types.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
 import CombinedPaymentRequest from './CombinedPaymentRequest.tsx'
 
-const gate: StudioGate = { guard: (action) => action(), gaps: [], skip: () => undefined, needs: [], checking: false, failed: false, retry: () => undefined, skipCheck: () => undefined }
+const gate: StudioGate = { guard: (action) => action(), gaps: [], asked: 0, skip: () => undefined, needs: [], checking: false, failed: false, retry: () => undefined, skipCheck: () => undefined }
 
 const items = [
   { milestoneId: 11, name: '第 2 期', amount: 300000 },

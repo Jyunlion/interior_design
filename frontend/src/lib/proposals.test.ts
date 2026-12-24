@@ -5,7 +5,6 @@ import {
   blankOption,
   copiedOption,
   emptyOption,
-  movedEarlier,
   newestVersions,
   nextOptionName,
   previewOptions,
@@ -14,6 +13,7 @@ import {
   starterProposal,
   toProposalInput,
 } from './proposals.ts'
+import { movedEarlier } from './movedEarlier.ts'
 
 const option: ProposalOption = {
   id: 1,

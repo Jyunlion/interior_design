@@ -128,15 +128,6 @@ export function previewOptions(draft: ProposalDraft): ProposalOption[] {
   }))
 }
 
-export function movedEarlier<T>(values: T[], index: number): T[] {
-  if (index <= 0 || index >= values.length) {
-    return values
-  }
-  const moved = [...values]
-  moved.splice(index - 1, 2, values[index], values[index - 1])
-  return moved
-}
-
 export function reactionSummary(options: ProposalOption[]): string {
   const reactions = options.flatMap((option) => option.sections.flatMap((section) => section.items.map((item) => item.reaction)))
   const liked = reactions.filter((reaction) => reaction === 'like').length

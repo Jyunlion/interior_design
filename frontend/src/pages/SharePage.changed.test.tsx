@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewScheduleShare, CrewStatementShare, HandoverItem, ShareView } from '../api/types.ts'
+import type { CrewScheduleShare, CrewStatementShare, HandoverItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 import { settleEffects } from '../test/settle.ts'
 import '../test/loadedShareViews.ts'
@@ -88,6 +88,23 @@ describe('SharePage when the designer changed the content after it was opened', 
     fireEvent.click(screen.getByRole('button', { name: '我確認都收到了' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(sent).toEqual(['old', 'new'].map((seen) => ({ name: '林小姐', signature: 'data:image/png;base64,c2ln', seen: [seen] })))
+  })
+
+  it('does not ask for a decision while the designer is changing the quote', async () => {
+    stubCanvas()
+    const quoteView = (status: 'sent' | 'superseded', fingerprint: string): ShareView => ({
+      kind: 'quote',
+      case: { name: '林宅', address: '', clientName: '林小姐' },
+      fingerprint,
+      quote: { id: 1, caseId: 1, version: 1, status, items: [], subtotal: 1000, discount: 0, total: 1000, terms: '', signed: false, validUntil: '', expired: false, sentAt: '2026-12-10T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: '', createdAt: '2026-12-10T02:00:00Z' } as unknown as Quote,
+      quoteRevision: status === 'superseded' ? {} : undefined,
+    })
+    openStalePage(quoteView('sent', 'old'), quoteView('superseded', 'new'), quoteView('superseded', 'new'), 'new')
+    fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    sign()
+    fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^內容剛更新過，剛才沒有送出$/)
+    expect(screen.getByText(/設計師正在修改這份報價，先不用簽/)).toBeInTheDocument()
   })
 
   it('takes the tick back off an item whose quantity or note changed', async () => {

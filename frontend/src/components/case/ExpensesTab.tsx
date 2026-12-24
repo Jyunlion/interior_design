@@ -70,9 +70,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   )
 
   const run: Run = async (action) => {
+    setError('')
     try {
       await action()
-      setError('')
       load()
       onChanged()
       return true
@@ -103,7 +103,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
 
   return (
     <section className="stack">
-      <ErrorText message={error} />
+      <ErrorText message={error} reveal />
       <p className="hint">只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
       {profit && !completed && <CaseProfit caseId={caseData.id} profit={profit} onSeen={seen} />}
       <dl className="figure-list" aria-label="收支">

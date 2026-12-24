@@ -6,7 +6,7 @@ const saves = /type="submit"|^\s*(?:儲存|存[^在到檔成放入]{1,4}|改成�
 
 const nothingHereIsSent: readonly string[] = [
   'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx',
-  'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/TradeLinesEditor.tsx', 'components/UninvoicedPayments.tsx',
+  'components/NewCrewContact.tsx', 'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/TradeLinesEditor.tsx', 'components/UninvoicedPayments.tsx',
   'components/case/CaseBeforeAfter.tsx', 'components/case/CrewClaimActions.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',
   'components/case/DepositsTab.tsx', 'components/case/DismissReportForm.tsx', 'components/case/DrawingReviewPanel.tsx', 'components/case/ExpensesTab.tsx', 'components/case/PaymentDeleteConfirm.tsx',
   'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/LeadRow.tsx', 'components/leads/MeetingForm.tsx',
