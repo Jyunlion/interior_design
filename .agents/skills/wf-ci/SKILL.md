@@ -26,6 +26,13 @@ Every workflow sets `concurrency` with `cancel-in-progress: true`, per the owner
 3. Write the deploy workflows for the project's hosting. Deploy credentials are an always-ask item: write the workflow referencing `secrets.<NAME>`, and list each secret the owner must add (name, where to get it) under 「需要你執行或核准」.
 4. Validate the YAML (`actionlint` if available) and ship with `wf-ship`. Workflows only run on GitHub, so say which parts could not be run locally.
 
+## Keep the test suite fast
+
+Agents and CI run the tests many times per change, so a slow suite slows everything. When a suite takes more than about a minute, measure where the time goes before changing anything.
+
+- **Vitest with jsdom:** by default every test file builds its own environment. Sharing it (`isolate: false`) can remove most of that time, but tests then see what earlier files left behind. Reset modules before each file, and after each test clear leftover timers, storage, stubs and patched globals. Fix the tests that leak; keep a file isolated if it cannot share.
+- **Prove it is stable** before merging: several full runs in random order (`--sequence.shuffle`), all green, with the same number of tests. If it stays flaky, keep the isolation. Never gain speed by skipping tests, deleting them or adding retries.
+
 ## `ci.yml` template
 
 ```yaml
