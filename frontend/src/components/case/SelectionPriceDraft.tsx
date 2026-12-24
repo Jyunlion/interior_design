@@ -41,7 +41,7 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
   }
 
   return (
-    <section className="notice notice--warning stack" aria-label="選材價差">
+    <section className="stack" aria-label="選材價差">
       <strong>
         業主選的有 {priced.length} 項和報價有價差
         {priced.length > 1 && total !== 0 && `，合計${signedMoney(total)}`}
@@ -62,13 +62,15 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }
         })}
       </ul>
       <ErrorText message={error} />
-      <button type="button" className="button button--primary" disabled={busy} onClick={() => void createDraft()}>
-        做成變更單草稿
-      </button>
-      <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle()}>
-        不用另開變更單
-      </button>
-      <p className="hint">只會存成草稿，你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}價差已經算進報價或不收的話，按「不用另開變更單」，首頁就不再提醒。</p>
+      <div className="button-row">
+        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => void createDraft()}>
+          做成變更單草稿
+        </button>
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle()}>
+          不用另開變更單
+        </button>
+      </div>
+      <p className="hint">草稿你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}價差已算進報價或不收，就按「不用另開變更單」。</p>
     </section>
   )
 }

@@ -176,11 +176,6 @@ a {
   min-width: 0;
 }
 
-.selection--declined .group__title,
-.selection--declined p {
-  color: var(--muted);
-}
-
 .selection-choice {
   border: 0;
   margin: 0;

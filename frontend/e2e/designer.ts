@@ -125,3 +125,21 @@ export async function openInstallment(page: Page, name: string) {
 export async function openWholeCase(page: Page) {
   await page.getByRole('button', { name: /打開案件概況$/ }).click()
 }
+
+export async function openSelection(page: Page, name: string): Promise<Locator> {
+  await page.locator('[data-tile]').filter({ hasText: name }).click()
+  const pane = page.getByRole('dialog', { name, exact: true })
+  await expect(pane).toBeVisible()
+  return pane
+}
+
+export async function backToSelections(page: Page) {
+  await page.getByRole('button', { name: /^全部選材/ }).click()
+  await expect(page.getByRole('button', { name: '新增選材' })).toBeVisible()
+}
+
+export async function openPendingSelections(page: Page): Promise<Locator> {
+  const pending = page.getByRole('region', { name: '要處理的選材' })
+  await pending.getByRole('button', { name: /共 \d+ 件/ }).click()
+  return pending
+}

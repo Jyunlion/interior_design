@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, pickFromMore } from './designer.ts'
+import { backToSelections, logIn, openPendingSelections, openSelection } from './designer.ts'
 import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the tiler sees the confirmed tile once the designer sets the trade, and a waiting tile stays on hold', async ({ page, browser }) => {
@@ -20,9 +20,13 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
     await expect(clientPage.getByRole('region', { name: '進場資訊' })).toBeVisible()
     await expect(section).toHaveCount(0)
     await page.goto(`${casePath}?tab=selections`)
-    await expect(page.getByText('1 項還沒設工種，泥作工程師傅的連結看不到。')).toBeVisible()
-    await page.getByRole('button', { name: '設為泥作工程' }).click()
-    await expect(page.getByText('工種：泥作工程')).toBeVisible()
+    const pending = await openPendingSelections(page)
+    await expect(pending.getByText('泥作工程師傅的連結看不到')).toBeVisible()
+    await pending.getByRole('button', { name: /^設為泥作工程：客浴・地磚/ }).click()
+    await expect(pending.getByText(/沒設工種/)).toHaveCount(0)
+    const tile = await openSelection(page, '客浴・地磚')
+    await expect(tile.getByRole('definition').filter({ hasText: '泥作工程' })).toBeVisible()
+    await backToSelections(page)
   })
 
   await test.step('a new selection is prefilled with the trade and waits for the client', async () => {
@@ -74,12 +78,13 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('the designer adds a dearer option', async () => {
     await page.goto(`${casePath}?tab=selections`)
-    await pickFromMore(page, '加一個選項', '客廳・地板')
+    const floor = await openSelection(page, '客廳・地板')
+    await floor.getByRole('button', { name: '加一個選項' }).click()
     await page.getByLabel('品牌、型號或色號').fill('海島型木地板')
     await page.getByRole('button', { name: '加價' }).click()
     await page.getByLabel('加多少（NT$）').fill('12000')
-    await page.getByRole('button', { name: '加入選材' }).click()
-    await expect(page.getByText('加 NT$ 12,000')).toBeVisible()
+    await page.getByRole('button', { name: '加入選項' }).click()
+    await expect(floor.getByRole('listitem').filter({ hasText: '選項 B' })).toContainText('加 NT$ 12,000')
   })
 
   await test.step('the client compares, comments and dislikes the tile', async () => {
@@ -96,19 +101,22 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('one tap makes one draft that links back', async () => {
     await page.goto(`${casePath}?tab=selections`)
+    await openPendingSelections(page)
     await expect(page.getByRole('region', { name: '業主都不喜歡的選材' })).toContainText('黑色太暗，想要淺色')
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await expect(page.getByLabel('標題')).toHaveValue('客廳 地板 選材價差')
     await page.getByRole('link', { name: '客廳・地板' }).click()
     await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒傳給業主' })).toBeVisible()
+    await backToSelections(page)
+    await openPendingSelections(page)
     await expect(page.getByRole('button', { name: '做成變更單草稿' })).toHaveCount(0)
   })
 
   await test.step('a new tile waits for the client again', async () => {
     await page.getByRole('button', { name: '補新選項：客浴・地磚' }).click()
     await page.getByLabel('品牌、型號或色號').fill('米白洗石子')
-    await page.getByRole('button', { name: '加入選材' }).click()
-    await expect(page.getByText('1 項待業主確認', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '加入選項' }).click()
+    await expect(page.getByRole('dialog', { name: '客浴・地磚' }).getByText('業主還在選')).toBeVisible()
     await clientPage.reload()
     await expect(clientPage.getByText(/您上次說：黑色太暗/)).toBeVisible()
   })

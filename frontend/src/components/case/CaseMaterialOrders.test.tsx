@@ -99,8 +99,7 @@ describe('CaseMaterialOrders', () => {
   it('shows warnings, the vendor LINE message and one-tap arrival', async () => {
     const calls = stubApi([tile, faucet])
     const onChanged = renderOrders()
-    expect(await screen.findByText('1 項材料逾期未到、1 項到貨晚於師傅進場，記得問廠商。')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /材料下訂\s*1 項未到/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /材料下訂\s*1 項未到/ })).toBeInTheDocument()
     const row = screen.getByText('霧面灰地磚').closest('li') as HTMLElement
     expect(within(row).getByText('逾期未到 3 天')).toBeInTheDocument()
     expect(within(row).getByText('到貨晚於進場：泥作 12/15（二）進場')).toBeInTheDocument()

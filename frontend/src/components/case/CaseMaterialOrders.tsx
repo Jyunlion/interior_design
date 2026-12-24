@@ -9,7 +9,6 @@ import {
   materialOrderCanExpense,
   materialOrderDatesLine,
   materialOrdersAnchor,
-  materialOrdersWarningSummary,
   materialOrderWarningLines,
   maxMaterialOrderItem,
   selectionOrderItem,
@@ -274,7 +273,9 @@ function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[];
   )
 }
 
-function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Case; refresh?: number; onChanged: () => void }) {
+type Props = { caseData: Case; refresh?: number; onLoaded?: (orders: MaterialOrder[]) => void; onChanged: () => void }
+
+function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Props) {
   const [data, setData] = useState<CaseMaterialOrdersData | null>(null)
   const rows = useRowEditors()
   const [error, setError] = useState('')
@@ -296,6 +297,7 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
     () => api.listMaterialOrders(caseData.id),
     (next) => {
       setData(next)
+      onLoaded?.(next.orders)
       setError('')
     },
     (failure) => setError(errorMessage(failure)),
@@ -329,7 +331,6 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
     return <ErrorText message={error} />
   }
   const open = data.orders.filter((order) => !materialOrderArrived(order))
-  const warning = materialOrdersWarningSummary(open)
   const adding = rows.isOpen('new')
   const toSend = ordersToSend(data.orders, today)
   return (
@@ -345,11 +346,6 @@ function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Ca
         )}
       </div>
       {data.orders.length === 0 && !adding && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
-      {warning && (
-        <p className="notice notice--warning" role="status">
-          {warning}，記得問廠商。
-        </p>
-      )}
       {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
       <RowEditor rows={rows} row="new">
         <MaterialOrderForm

@@ -109,8 +109,8 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(picks.getByText('已轉選材')).toHaveCount(2)
     await picks.getByRole('heading', { name: '轉成選材' }).click()
     await picks.getByRole('link', { name: '到選材傳給業主' }).click()
-    await expect(page.getByRole('img', { name: '整體風格・木地板 樣品照片' })).toBeVisible()
-    await expect(page.getByText('2 項待業主確認', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-tile]').filter({ hasText: '整體風格・木地板' }).locator('img')).toBeVisible()
+    await expect(page.getByRole('button', { name: /2 項還沒請業主選/ })).toBeVisible()
     await page.goBack()
   })
 

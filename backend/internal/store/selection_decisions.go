@@ -132,7 +132,11 @@ func (d *selectionDecisions) addTo(selections []Selection) {
 			places[selection.place()] = decision
 		}
 		row := d.rows[selection.ID]
-		decision.addOption(row, d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays}))
+		order := d.work.toOrder(unorderedSelection{CaseID: selection.CaseID, Item: selection.Item, Spec: selection.Spec, Trade: selection.Trade, LeadDays: row.leadDays})
+		if order.LeadDays > 0 || order.InStock {
+			selection.LeadDays = &order.LeadDays
+		}
+		decision.addOption(row, order)
 		selection.Decision = decision
 	}
 	for _, decision := range places {

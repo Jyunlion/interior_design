@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../api/types.ts'
-import { draftGroups, earlierChangeOrder, openItemsAt, openPriceNote, optionLabels, rejectedPlaces, selectionEntries, unbilledDifferences } from './selections.ts'
+import { currentOptions, draftGroups, earlierChangeOrder, openItemsAt, openPriceNote, optionLabels, rejectedPlaces, unbilledDifferences } from './selections.ts'
 
 function selection(id: number, location: string, item: string, status: Selection['status'] = 'draft'): Selection {
   return { id, caseId: 1, location, item, spec: `規格${id}`, note: '', trade: '', photoIds: [], status, confirmedAt: null, confirmedBy: '', createdAt: '' }
@@ -56,32 +56,31 @@ describe('answered selections', () => {
   })
 })
 
-describe('selectionEntries', () => {
-  const confirmed = (id: number, item: string): Selection => ({ ...selection(id, '客廳', item, 'confirmed'), confirmedAt: '2026-12-10T00:00:00Z' })
-  const list = [
-    selection(1, '客廳', '窗簾'),
-    confirmed(2, '磁磚'),
-    selection(3, '客廳', '磁磚', 'declined'),
-    confirmed(4, '窗簾'),
-    { ...selection(5, '客廳', '燈具', 'rejected'), rejectedAt: '2026-12-11T00:00:00Z' },
-    confirmed(6, '地板'),
-  ]
-  const shape = (needsTrade: (s: Selection) => boolean) => selectionEntries(list, needsTrade).map(({ confirmed: settled, rows }) => [settled?.id ?? null, rows.map(({ id }) => id)])
+describe('currentOptions', () => {
+  const confirmed = (id: number, item: string, at = '2026-12-10T00:00:00Z'): Selection => ({ ...selection(id, '客廳', item, 'confirmed'), confirmedAt: at })
+  const rejected = (id: number, at: string): Selection => ({ ...selection(id, '客廳', '窗簾', 'rejected'), rejectedAt: at })
+  const shape = (rows: Selection[]) => {
+    const { stage, current } = currentOptions(rows)
+    return [stage, current.map(({ id }) => id)]
+  }
 
-  it('puts a settled place and the options the client did not pick in one entry, and keeps every open one apart', () => {
-    expect(shape(() => false)).toEqual([[null, [1]], [2, [2, 3]], [null, [4]], [null, [5]], [6, [6]]])
+  it('shows the options still waiting, whatever was decided before', () => {
+    expect(shape([confirmed(1, '窗簾'), selection(2, '客廳', '窗簾'), selection(3, '客廳', '窗簾')])).toEqual(['choosing', [2, 3]])
   })
 
-  it('says on the folded line what is still open about the price', () => {
+  it('shows the picked one, or the last round when the client liked none', () => {
+    expect(shape([confirmed(1, '窗簾'), selection(2, '客廳', '窗簾', 'declined')])).toEqual(['decided', [1]])
+    expect(shape([rejected(1, '2026-12-01T00:00:00Z'), rejected(2, '2026-12-11T00:00:00Z'), rejected(3, '2026-12-11T00:00:00Z')])).toEqual(['redo', [2, 3]])
+    expect(shape([rejected(1, '2026-12-01T00:00:00Z'), confirmed(2, '窗簾')])).toEqual(['decided', [2]])
+    expect(shape([selection(1, '客廳', '窗簾', 'declined')])).toEqual(['passed', [1]])
+  })
+
+  it('says what is still open about the price', () => {
     const note = (patch: Partial<Selection>) => openPriceNote({ ...confirmed(1, '地板'), priceDelta: 9000, ...patch })
     expect(note({})).toBe('價差還沒開變更單')
     expect(note({ priceDelta: null })).toBe('')
     expect(note({ priceSettled: true })).toBe('價差不另開變更單')
     expect(note({ changeOrderId: 3, changeOrderNumber: 1, changeOrderStatus: 'draft' })).toBe('變更單 #1：草稿還沒傳給業主')
     expect(note({ changeOrderId: 3, changeOrderNumber: 1, changeOrderStatus: 'approved' })).toBe('')
-  })
-
-  it('keeps a confirmed one open while its trade is missing', () => {
-    expect(shape(({ id }) => id === 6)).toEqual([[null, [1]], [2, [2, 3]], [null, [4]], [null, [5]], [null, [6]]])
   })
 })

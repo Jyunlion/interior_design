@@ -1726,6 +1726,7 @@ export type Selection = SelectionInput & {
   takeBackUntil?: string
   takeBackBlocked?: 'change_order' | 'arranged' | 'expired'
   decision?: SelectionDecision
+  leadDays?: number
   inPersonAt?: string
   inPersonUndo?: boolean
 }

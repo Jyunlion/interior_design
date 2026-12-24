@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, pickFromMore } from './designer.ts'
+import { logIn, openSelection, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -46,7 +46,13 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
     await expect(page.getByLabel('品牌、型號或色號')).toHaveValue(tile)
     await page.getByLabel('位置').fill('客浴')
     await page.getByRole('button', { name: '加入選材' }).click()
-    await expect(page.getByRole('img', { name: '客浴・地磚 樣品照片' })).toBeVisible()
+    const added = await openSelection(page, '客浴・地磚')
+    await added.getByRole('button', { name: `看大圖：${tile}` }).click()
+    await expect(page.getByRole('dialog', { name: '看大圖' }).getByRole('img', { name: tile })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: '看大圖' })).toHaveCount(0)
+    await expect(added).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=selections`)
   })
 
   await test.step('fill a material order from the library', async () => {
@@ -65,6 +71,7 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
   await test.step('save another selection into the library once', async () => {
     await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '書房', item: '燈具', spec: lamp, note: '', photoIds: [] })
     await page.reload()
+    await openSelection(page, '書房・燈具')
     await pickFromMore(page, '存到材料庫', '書房・燈具')
     await expect(page.getByText('✓ 已存到材料庫')).toBeVisible()
     await page.reload()
