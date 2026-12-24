@@ -2647,18 +2647,10 @@ export type LeadActionKind =
   | 'send_intake'
   | 'remind_intake'
   | 'create_case'
-  | 'measure'
-  | 'edit_estimate'
-  | 'open_estimate'
-  | 'start_agreement'
-  | 'edit_agreement'
+  | 'design_step'
+  | 'open_case'
   | 'open_agreement'
-  | 'start_proposal'
-  | 'edit_proposal'
   | 'open_proposal'
-  | 'revise_proposal'
-  | 'start_quote'
-  | 'edit_quote'
   | 'open_quote'
   | 'remind_client'
   | 'answer_client'
@@ -2680,6 +2672,8 @@ export type Lead = {
   budgetText?: string
   estimate?: EstimateRange
   action: { kind: LeadActionKind; targetId?: number }
+  nextStep?: DesignStageStep
+  intakeAnswered?: boolean
   reminder?: CaseClientTodo
   lastRemindedAt?: string
   remindCount?: number
@@ -3996,7 +3990,7 @@ export type DesignStageStepState = 'todo' | 'draft' | 'unsent' | 'asked' | 'wait
 
 export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepState; on?: string; targetId?: number; skippable?: boolean }
 
-export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean }
+export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean; clientTurn?: boolean }
 
 export type ClientDesignStage = 'talking' | 'planning' | 'proposal' | 'detailing' | 'quote' | 'signed'
 

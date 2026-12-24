@@ -82,7 +82,7 @@ function DesignStageBlock({ caseData, stage, onShowTab, onChanged }: Props) {
             </span>
           </OpenStep>
         ) : (
-          <p className="design-stage__next muted">{noNextStepText(stage, Boolean(caseData.summary.designStepsDue?.length))}</p>
+          <p className="design-stage__next muted">{noNextStepText(stage)}</p>
         )}
         <button
           type="button"

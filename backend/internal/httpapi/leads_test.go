@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -51,7 +52,32 @@ func (tc *testClient) wantLead(name string, step leadStep, waiting leadWaiting, 
 	if got.Step != step || got.WaitingFor != waiting || got.Action.Kind != action {
 		tc.t.Fatalf("lead %s = step %s, waiting for %s, action %s; want %s, %s, %s", name, got.Step, got.WaitingFor, got.Action.Kind, step, waiting, action)
 	}
+	if got.Kind == store.LeadCase {
+		tc.wantSameNextStep(got)
+	}
 	return got
+}
+
+func (tc *testClient) wantLeadNext(name string, step leadStep, waiting leadWaiting, next store.DesignStageStep) lead {
+	tc.t.Helper()
+	got := tc.wantLead(name, step, waiting, leadDesignStep)
+	if got.NextStep == nil || got.NextStep.Key != next {
+		tc.t.Fatalf("lead %s goes on with %+v, want %s", name, got.NextStep, next)
+	}
+	return got
+}
+
+func (tc *testClient) wantSameNextStep(listed lead) {
+	tc.t.Helper()
+	stage := tc.caseDetail(listed.ID).DesignStage
+	var onCasePage *stageStep
+	if stage != nil && stage.Next != "" {
+		next := stage.step(stage.Next)
+		onCasePage = &next
+	}
+	if !reflect.DeepEqual(listed.NextStep, onCasePage) || (onCasePage != nil && listed.IntakeAnswered != stage.IntakeAnswered) {
+		tc.t.Fatalf("lead %s goes on with %+v, its case page with %+v", listed.Name, listed.NextStep, onCasePage)
+	}
 }
 
 func (tc *testClient) saveMeasurement(caseID int64) {
@@ -86,44 +112,44 @@ func TestLeadStepsFollowTheClientFromIntakeToSignedQuote(t *testing.T) {
 	if leads := tc.leadBoard().Leads; len(leads) != 1 {
 		t.Fatalf("a converted intake must not be listed twice: %+v", leads)
 	}
-	if created := tc.wantLead("王宅", leadCaseCreated, leadWaitsForDesigner, leadMeasure); created.Budget != 1500000 {
-		t.Fatalf("case budget = %d", created.Budget)
+	if created := tc.wantLeadNext("王宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeet); created.Budget != 1500000 || !created.IntakeAnswered {
+		t.Fatalf("created lead = %+v", created)
 	}
 	tc.saveMeasurement(c.ID)
-	tc.wantLead("王宅", leadMeasured, leadWaitsForDesigner, leadStartAgreement)
+	tc.wantLeadNext("王宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement)
 
 	draft := tc.startAgreement(c.ID)
-	if edit := tc.wantLead("王宅", leadMeasured, leadWaitsForDesigner, leadEditAgreement); edit.Action.TargetID != draft.ID {
-		t.Fatalf("draft agreement action = %+v", edit.Action)
+	if edit := tc.wantLeadNext("王宅", leadMeasured, leadWaitsForDesigner, store.StageAgreement); edit.NextStep.TargetID != draft.ID {
+		t.Fatalf("draft agreement step = %+v", edit.NextStep)
 	}
 	sentAgreement := tc.sentAgreement(c.ID, agreementInput())
-	tc.wantLead("王宅", leadAgreementSent, leadWaitsForClient, leadOpenAgreement)
+	tc.wantLeadNext("王宅", leadAgreementSent, leadWaitsForClient, store.StageNeeds)
 	tc.passDays(3)
 	reminder := tc.wantLead("王宅", leadAgreementSent, leadWaitsForClient, leadRemindClient).Reminder
 	if reminder == nil || reminder.Kind != todoDesignAgreement || reminder.TargetID != sentAgreement.ID || reminder.Token != sentAgreement.ShareToken {
 		t.Fatalf("agreement reminder = %+v", reminder)
 	}
 	tc.signAgreement(sentAgreement.ShareToken, http.StatusOK)
-	tc.wantLead("王宅", leadAgreementSigned, leadWaitsForDesigner, leadStartProposal)
+	tc.wantLeadNext("王宅", leadAgreementSigned, leadWaitsForDesigner, store.StageNeeds)
 
 	proposal := tc.createProposal(c.ID, proposalInput(proposalOption("木質", tc.uploadPhoto(c.ID).ID)))
-	tc.wantLead("王宅", leadAgreementSigned, leadWaitsForDesigner, leadEditProposal)
+	tc.wantLeadNext("王宅", leadAgreementSigned, leadWaitsForDesigner, store.StageProposal)
 	proposal = tc.proposalAction(proposal.ID, "send", http.StatusOK)
-	tc.wantLead("王宅", leadProposalSent, leadWaitsForClient, leadOpenProposal)
+	tc.wantLeadNext("王宅", leadProposalSent, leadWaitsForClient, store.StageChoices)
 	tc.askNewProposal(proposal, "太深了")
-	if revise := tc.wantLead("王宅", leadProposalAsked, leadWaitsForDesigner, leadReviseProposal); revise.Action.TargetID != proposal.ID {
-		t.Fatalf("revise action = %+v", revise.Action)
+	if revise := tc.wantLeadNext("王宅", leadProposalAsked, leadWaitsForDesigner, store.StageProposal); revise.NextStep.TargetID != proposal.ID {
+		t.Fatalf("revise step = %+v", revise.NextStep)
 	}
 	proposal = tc.proposalAction(proposal.ID, "revise", http.StatusOK)
-	if edit := tc.wantLead("王宅", leadProposalAsked, leadWaitsForDesigner, leadEditProposal); edit.Action.TargetID != proposal.ID {
-		t.Fatalf("new version action = %+v", edit.Action)
+	if edit := tc.wantLeadNext("王宅", leadProposalAsked, leadWaitsForDesigner, store.StageProposal); edit.NextStep.TargetID != proposal.ID {
+		t.Fatalf("new version step = %+v", edit.NextStep)
 	}
 	proposal = tc.proposalAction(proposal.ID, "send", http.StatusOK)
 	tc.answerProposal(proposal, 0)
-	tc.wantLead("王宅", leadProposalChosen, leadWaitsForDesigner, leadStartQuote)
+	tc.wantLeadNext("王宅", leadProposalChosen, leadWaitsForDesigner, store.StageChoices)
 
 	quote := tc.draftQuoteVersion(c.ID, item("木作", "系統櫃", "式", 1000, 50000))
-	tc.wantLead("王宅", leadProposalChosen, leadWaitsForDesigner, leadEditQuote)
+	tc.wantLeadNext("王宅", leadProposalChosen, leadWaitsForDesigner, store.StageQuote)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
 	tc.wantLead("王宅", leadQuoteSent, leadWaitsForClient, leadOpenQuote)
 	client.do(http.MethodPost, "/api/share/"+quote.ShareToken+"/confirm", map[string]string{"name": "王小姐"}, http.StatusOK, nil)
@@ -351,4 +377,36 @@ func TestLeadQueriesDoNotGrowWithLeads(t *testing.T) {
 		t.Errorf("GET /api/leads/stale ran %d queries with 2 leads and %d with 6", stale, again)
 	}
 	t.Logf("leads %d queries, stale leads %d queries", board, stale)
+}
+
+func TestLeadWithoutADesignStepSaysWhoseTurnItIs(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	for _, step := range []store.DesignStageStep{store.StageMeet, store.StageEstimate, store.StageAgreement} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/design-stage/skipped", caseID), store.DesignStageSkipInput{Step: step, Skipped: true}, http.StatusOK, nil)
+	}
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeasure)
+	tc.startDesignSteps(caseID, tc.clock.Format(time.DateOnly))
+	if due := tc.designStepsDue(caseID); len(due) == 0 || due[0].Kind != domain.DesignStepMeasure {
+		t.Fatalf("due design steps = %+v", due)
+	}
+	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadOpenCase)
+}
+
+func TestLeadAndCasePageAgreeOnListsMeetingsAndSelections(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{Title: "初談", HeldOn: tc.clock.Format(time.DateOnly), Body: "談風格"}, http.StatusCreated, nil)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageEstimate)
+	tc.addNeeds(caseID, needInput("廚房", "洗碗機", store.NeedMust))
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageNeeds)
+	tc.seedConfirmedNeeds(caseID)
+	tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageChoices)
+	tc.confirmSelections(caseID)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageQuote)
 }

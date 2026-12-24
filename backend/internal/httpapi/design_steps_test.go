@@ -486,7 +486,7 @@ func TestCaseOnItsDesignScheduleIsNotAStaleLead(t *testing.T) {
 	if stale := tc.staleLeadNames(); len(stale) != 0 {
 		t.Fatalf("the next step is still ahead: %v", stale)
 	}
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadMeasure)
+	tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageMeet)
 	tc.passDays(5)
 	if stale := tc.staleLeadNames(); !reflect.DeepEqual(stale, []string{"林宅"}) {
 		t.Fatalf("a missed step is stale again: %v", stale)
