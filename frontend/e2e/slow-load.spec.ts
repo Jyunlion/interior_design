@@ -24,7 +24,7 @@ test('editing a case on a slow network keeps its warranty lines', async ({ page 
   })
 
   await page.goto(`/cases/${caseId}/edit`)
-  await expect(page.getByText('載入中…')).toBeVisible()
+  await expect(page.getByText('載入中…').first()).toBeVisible()
   await expect(page.getByLabel('地址')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
 
@@ -51,7 +51,7 @@ test('a quote opened from its case loads the case alongside the quote, and a wro
   const quoteId = ((await quoteResponse.json()) as { id: number }).id
 
   await page.goto(`/cases/${caseId}?tab=quotes`)
-  const quoteLink = page.locator(`a[href="/quotes/${quoteId}?case=${caseId}"]`).first()
+  const quoteLink = page.locator(`a[href="/quotes/${quoteId}?case=${caseId}"]:visible`).first()
   await expect(quoteLink).toBeVisible()
 
   let releaseQuote: () => void = () => undefined
@@ -153,7 +153,7 @@ test('a case opened from an intake is only filled in once the intake arrives, so
   const release = await holdGets(page, `**/api/client-intakes/${intake.id}`)
 
   await page.goto(`/cases/new?intake=${intake.id}`)
-  await expect(page.getByText('載入中…')).toBeVisible()
+  await expect(page.getByText('載入中…').first()).toBeVisible()
   await expect(page.getByRole('button', { name: '建立案件' })).toHaveCount(0)
 
   release()
