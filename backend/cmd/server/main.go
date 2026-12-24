@@ -61,6 +61,7 @@ func run() error {
 			Summarizer:    summarizer(),
 			JobToken:      os.Getenv("JOB_TOKEN"),
 			SiteLabel:     os.Getenv("SITE_LABEL"),
+			OfflineOff:    os.Getenv("OFFLINE_APP") == "off",
 
 			DrawingReviewer: drawingReviewer(),
 		}),

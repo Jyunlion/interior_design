@@ -5,13 +5,13 @@ import RequireLogin from './components/RequireLogin.tsx'
 import SiteBanner from './components/SiteBanner.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
 import ScrollToTop from './components/ScrollToTop.tsx'
-import LoginPage from './pages/LoginPage.tsx'
 import PageLoading from './components/PageLoading.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { QuickCaptureSheet } from './components/quick/lazySheet.ts'
 import { lazyPage } from './lib/lazyPage.ts'
-import { CaseDetailPage, CaseListPage } from './homePages.ts'
+import { CaseDetailPage, CaseListPage, LoginPage } from './homePages.ts'
+import { setUpOffline } from './offline/lazy.ts'
 import { AgreedDesignPage, ClosingPackPage, SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
@@ -69,6 +69,7 @@ function preloadDesignerPages() {
   for (const page of [CaseDetailPage, CaseListPage, QuickCaptureSheet, ...lazyCaseTabs, ...designerPages]) {
     page.preload()
   }
+  void setUpOffline()
 }
 
 function App() {

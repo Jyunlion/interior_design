@@ -32,6 +32,7 @@ const shareFixtureManifest = `{
   "_ItemsTable-d3.js": {"file": "assets/ItemsTable-d3.js", "imports": ["index.html", "_peer-e4.js"]},
   "_peer-e4.js": {"file": "assets/peer-e4.js"},
   "src/components/case/PaymentsTab.tsx": {"file": "assets/PaymentsTab-p5.js", "isDynamicEntry": true, "imports": ["index.html", "_peer-e4.js"]},
+  "src/pages/LoginPage.tsx": {"file": "assets/LoginPage-l9.js", "isDynamicEntry": true, "imports": ["index.html"]},
   "src/pages/CatalogPage.tsx": {"file": "assets/CatalogPage-g6.js", "isDynamicEntry": true}
 }`
 
@@ -91,11 +92,12 @@ func TestDesignerPagesPreloadOnlyTheirFirstChunks(t *testing.T) {
 	caseDetail := `<link rel="modulepreload" crossorigin href="/assets/case-e1.js">
 ` + designer
 	for path, links := range map[string]string{
-		"/": home, "/?archived=true": home, "/login": home,
+		"/": home, "/?archived=true": home,
+		"/login":   strings.Replace(home, designer, designer+"<link rel=\"modulepreload\" crossorigin href=\"/assets/LoginPage-l9.js\">\n", 1),
 		"/cases/1": caseDetail, "/cases/1/": caseDetail, "/cases/1?tab=quotes": caseDetail,
 		"/cases/new": designer, "/cases/1/edit": designer, "/money?tab=payments": designer, "/quotes/3": designer, "/s": designer, "/share/x": designer,
 	} {
-		want := strings.Replace(shareFixtureIndex, "</head>", links+"</head>", 1)
+		want := strings.Replace(shareFixtureIndex, "</head>", links+homeScreenLinks+"</head>", 1)
 		if got := fetchStatic(t, handler, path, "").Body.String(); got != want {
 			t.Errorf("%s:\ngot  %s\nwant %s", path, got, want)
 		}
@@ -184,7 +186,7 @@ func TestCaseLinksToTheBillingTabPreloadItsChunk(t *testing.T) {
 <link rel="modulepreload" crossorigin href="/assets/shared-s1.js">
 <link rel="modulepreload" crossorigin href="/assets/PaymentsTab-p5.js">
 <link rel="modulepreload" crossorigin href="/assets/peer-e4.js">
-</head>`, 1)
+`+homeScreenLinks+`</head>`, 1)
 	if page.Code != http.StatusOK || gunzipOrPlain(t, page) != want {
 		t.Fatalf("status %d body %s", page.Code, gunzipOrPlain(t, page))
 	}
@@ -194,7 +196,7 @@ func TestCaseLinksToTheBillingTabPreloadItsChunk(t *testing.T) {
 
 	delete(files, ".vite/manifest.json")
 	plain := fetchStatic(t, NewRouter(Config{StaticDir: writeStaticFixture(t, files)}), "/cases/7?tab=payments", "")
-	if plain.Code != http.StatusOK || plain.Body.String() != shareFixtureIndex {
+	if plain.Code != http.StatusOK || plain.Body.String() != strings.Replace(shareFixtureIndex, "</head>", homeScreenLinks+"</head>", 1) {
 		t.Fatalf("without a manifest: status %d body %s", plain.Code, plain.Body.String())
 	}
 }

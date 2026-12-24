@@ -17,7 +17,7 @@
 | `designer` | 首頁與案件頁都用到，分享頁沒用到 |
 | `home`、`case` | 只有首頁、只有案件頁用到 |
 
-- 伺服器依網址在 HTML 加上預載：`/` 與 `/login` 載 `home`，`/cases/:id` 載 `case`（帶 `?tab=payments`、`?tab=design` 時加上該分頁），其他設計師頁面載 `designer`，`/s/` 照舊。
+- 伺服器依網址在 HTML 加上預載：`/` 載 `home`，`/login` 載 `home` 與登入頁（#570 起登入頁不在入口），`/cases/:id` 載 `case`（帶 `?tab=payments`、`?tab=design` 時加上該分頁），其他設計師頁面載 `designer`，`/s/` 照舊。
 - 首頁、登入、案件頁與分享頁等自己的程式到齊才第一次繪製（`firstPage.ts`），不多閃「載入中…」。
 - 登入後閒置時，案件頁與首頁最先預載。
 - 大小檢查除了入口，也檢查首頁與案件頁第一次打開的 JS 總量，避免只是把程式搬出入口。
@@ -53,7 +53,7 @@ Playwright、HTTP/2，直接開網址到內容出現的中位數。4G 是延遲 
 
 ## 後續：入口不再帶整份 API 用戶端（#556）
 - 入口長到 109.0 kB，其中 `api/client.ts` 與 `inputs.ts` 約 11 kB，但入口只用到登入狀態與站台名稱。共用的 `request`、錯誤與 `sessionApi` 移到 `api/request.ts`；其餘落到 `shared`。`client.ts` 照舊轉出同樣的名稱，頁面不用改。
-- 入口的元件（`RequireLogin`、`SiteBanner`、`LoginPage`）只能匯入 `api/request.ts`；匯入 `client.ts` 或 `inputs.ts` 會把整份帶回入口。
+- 入口的元件（`RequireLogin`、`SiteBanner`）與登入頁只能匯入 `api/request.ts`；匯入 `client.ts` 或 `inputs.ts` 會把整份帶回入口。
 - 入口 109.0 → 97.9 kB。首頁 202.6 → 203.6、案件頁 215.1 → 216.2 kB：同樣的程式分在兩個檔，壓縮率略差，也含同批提醒卡的 0.1 kB 以內。
 - 沒有多一段往返：`shared` 本來就由伺服器預載，六種網址的 HTML 列出的 JS 檔數前後相同。4G（150 ms、9 Mbps、5 次中位數）：首頁 1142 → 1047 ms、案件頁 974 → 967 ms、需求頁 1607 → 1459 ms、業主報價連結 1989 → 1963 ms，差異在誤差內。
 

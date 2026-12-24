@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { act, render, screen } from '@testing-library/react'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { probablySignedIn, rememberSignedIn } from '../lib/sessionHint.ts'
 import RequireLogin from './RequireLogin.tsx'
@@ -24,7 +24,8 @@ function renderGuarded(onSignedIn?: () => void) {
       <Routes>
         <Route path="/login" element={<p>登入頁</p>} />
         <Route element={<RequireLogin onSignedIn={onSignedIn} />}>
-          <Route path="/cases/:caseId" element={<p>案件內容</p>} />
+          <Route path="/cases/:caseId" element={<p>案件內容<Link to="/money">收支</Link></p>} />
+          <Route path="/money" element={<p>帳務內容<Link to="/cases/1">回案件</Link></p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -33,6 +34,7 @@ function renderGuarded(onSignedIn?: () => void) {
 
 describe('RequireLogin', () => {
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     localStorage.clear()
   })
@@ -51,6 +53,43 @@ describe('RequireLogin', () => {
     authAnswer(true)
     renderGuarded()
     expect(screen.getByText('案件內容')).toBeInTheDocument()
+  })
+
+  it('stays open without a connection on a phone that was signed in, and checks the login once it is back', async () => {
+    rememberSignedIn(true)
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    renderGuarded()
+    await act(async () => undefined)
+    expect(screen.getByText('案件內容')).toBeInTheDocument()
+    const answer = authAnswer(false)
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    answer()
+    expect(await screen.findByText('登入頁')).toBeInTheDocument()
+  })
+
+  it('asks for a connection on a page opened offline, and leaves an open page alone when the signal drops', async () => {
+    rememberSignedIn(true)
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    authAnswer(true)
+    renderGuarded()
+    act(() => screen.getByRole('link', { name: '收支' }).click())
+    const go = (online: boolean) =>
+      act(() => {
+        onLine.mockReturnValue(online)
+        window.dispatchEvent(new Event(online ? 'online' : 'offline'))
+      })
+    go(false)
+    expect(screen.getByText('帳務內容')).toBeInTheDocument()
+    act(() => screen.getByRole('link', { name: '回案件' }).click())
+    act(() => screen.getByRole('link', { name: '收支' }).click())
+    expect(await screen.findByText(/這裡要連線才看得到/)).toBeInTheDocument()
+    expect(screen.queryByText('帳務內容')).not.toBeInTheDocument()
+    go(true)
+    expect(screen.getByText('帳務內容')).toBeInTheDocument()
   })
 
   it('still sends an expired session to the login page and forgets the hint', async () => {

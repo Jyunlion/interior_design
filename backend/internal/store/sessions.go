@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -9,29 +11,39 @@ import (
 
 const SessionLifetime = 30 * 24 * time.Hour
 
-func (s *Store) CreateSession(ctx context.Context) (string, error) {
+const passwordMarkLength = 4
+
+func passwordMark(password string) string {
+	sum := sha256.Sum256([]byte("session password:" + password))
+	return hex.EncodeToString(sum[:])[:passwordMarkLength]
+}
+
+func (s *Store) CreateSession(ctx context.Context, password string) (string, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", err
 	}
 	now := s.Now()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token, created_at, expires_at) VALUES (?, ?, ?)`,
-		token, formatTime(now), formatTime(now.Add(SessionLifetime)))
+		`INSERT INTO sessions (token, created_at, expires_at, password_mark) VALUES (?, ?, ?, ?)`,
+		token, formatTime(now), formatTime(now.Add(SessionLifetime)), passwordMark(password))
 	if err != nil {
 		return "", fmt.Errorf("insert session: %w", err)
 	}
 	return token, nil
 }
 
-func (s *Store) SessionValid(ctx context.Context, token string) (bool, error) {
-	var expiresAt string
-	err := s.db.QueryRowContext(ctx, `SELECT expires_at FROM sessions WHERE token = ?`, token).Scan(&expiresAt)
+func (s *Store) SessionValid(ctx context.Context, token, password string) (bool, error) {
+	var expiresAt, mark string
+	err := s.db.QueryRowContext(ctx, `SELECT expires_at, password_mark FROM sessions WHERE token = ?`, token).Scan(&expiresAt, &mark)
 	if err != nil {
 		if errors.Is(notFoundIfNoRows(err), ErrNotFound) {
 			return false, nil
 		}
 		return false, fmt.Errorf("query session: %w", err)
+	}
+	if mark != "" && mark != passwordMark(password) {
+		return false, nil
 	}
 	return s.Now().Before(mustParseTime(expiresAt)), nil
 }

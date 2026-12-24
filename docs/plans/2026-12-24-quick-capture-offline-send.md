@@ -42,8 +42,7 @@
 - 前端：`lib/quickSend.ts`（傳送、鎖、重試、結果）、`lib/useQuickDraft.ts`（面板內的儲存流程）、`lib/quickContent.ts`（草稿轉成要送的內容）、`components/quick/QuickSender.tsx`（登入後閒置時載入）。`sessionHint` 的值改成每次登入不同。
 
 ## 風險
-- App 沒打開時不會存（沒有 Service Worker）；打開才會補存。
-- 重新打開時網路很差，可能會先被帶到登入頁（原本就這樣）；輸入密碼後，等著存的要再按一次儲存。
+- App 沒打開時不會存；打開才會補存。沒網路也能打開，見 [open-offline](2026-12-24-open-offline.md)，網路差時不再被帶到登入頁。
 - 照片傳到一半收不到回應會再傳一次，伺服器上會多一張沒掛在任何地方的照片，不會重複出現在日誌裡。
 - 鑰匙不清除，一筆約 150 位元組。
 

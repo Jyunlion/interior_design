@@ -5,15 +5,21 @@ export type Place = Pick<Path, 'pathname' | 'search'>
 type Guard = (sameScreen: boolean, leave: () => void) => boolean
 
 let guard: Guard | null = null
+let unsaved: () => boolean = () => false
 let quiet = false
 
-export function guardLeaving(next: Guard): () => void {
+export function guardLeaving(next: Guard, anyUnsaved: () => boolean = () => false): () => void {
   guard = next
+  unsaved = anyUnsaved
   return () => {
     if (guard === next) {
       guard = null
     }
   }
+}
+
+export function hasUnsaved(): boolean {
+  return guard !== null && unsaved()
 }
 
 export function leaveQuietly(leave: () => unknown): void {

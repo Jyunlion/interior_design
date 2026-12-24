@@ -1,3 +1,5 @@
+import { keptAnswers, keptPhotos } from '../offline/names.ts'
+
 const signedInKey = 'signed-in'
 
 export function currentLogin(): string | null {
@@ -12,7 +14,16 @@ export function probablySignedIn(): boolean {
   return currentLogin() !== null
 }
 
+function forgetKept(): void {
+  for (const name of [keptAnswers, keptPhotos]) {
+    globalThis.caches?.delete(name).catch(() => undefined)
+  }
+}
+
 export function rememberSignedIn(signedIn: boolean): void {
+  if (!signedIn) {
+    forgetKept()
+  }
   try {
     if (!signedIn) {
       localStorage.removeItem(signedInKey)

@@ -21,6 +21,8 @@ const (
 	viteManifestPath = ".vite/manifest.json"
 	sharePageSource  = "src/pages/SharePage.tsx"
 
+	loginPageSource = "src/pages/LoginPage.tsx"
+
 	homeChunk     = "home"
 	caseChunk     = "case"
 	designerChunk = "designer"
@@ -95,8 +97,11 @@ func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, inf
 }
 
 func designerPageTarget(r *http.Request) (string, string) {
-	if r.URL.Path == "/" || r.URL.Path == "/login" {
+	switch r.URL.Path {
+	case "/":
 		return homeChunk, ""
+	case "/login":
+		return homeChunk, loginPageSource
 	}
 	if !casePagePath.MatchString(r.URL.Path) {
 		return designerChunk, ""
@@ -113,7 +118,7 @@ func (s *staticSite) serveDesignerIndex(w http.ResponseWriter, r *http.Request, 
 		http.NotFound(w, r)
 		return
 	}
-	serveIndexBody(w, r, index)
+	serveIndexBody(w, r, withHomeScreenLinks(index))
 }
 
 func chunkKey(manifest map[string]viteChunk, name string) string {
@@ -126,6 +131,10 @@ func chunkKey(manifest map[string]viteChunk, name string) string {
 }
 
 func serveIndexBody(w http.ResponseWriter, r *http.Request, body []byte) {
+	serveByContent(w, r, spaIndex, body)
+}
+
+func serveByContent(w http.ResponseWriter, r *http.Request, name string, body []byte) {
 	etag := fmt.Sprintf("%x", sha256.Sum256(body))[:32]
 	header := w.Header()
 	header.Add("Vary", "Accept-Encoding")
@@ -136,7 +145,7 @@ func serveIndexBody(w http.ResponseWriter, r *http.Request, body []byte) {
 		}
 	}
 	header.Set("ETag", `"`+etag+`"`)
-	http.ServeContent(w, r, spaIndex, time.Time{}, bytes.NewReader(body))
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
 
 func (s *staticSite) loadPreloadIndex(info os.FileInfo, target string, assets func(map[string]viteChunk) []string) ([]byte, bool) {

@@ -36,23 +36,28 @@ type gzipEntry struct {
 type staticSite struct {
 	root         *os.Root
 	shareMetas   shareMetaLookup
+	offlineOff   bool
 	mu           sync.Mutex
 	gzipped      map[string]gzipEntry
 	preloadIndex preloadIndexEntry
 }
 
-func spaHandler(dir string, shareMetas shareMetaLookup) http.Handler {
+func spaHandler(dir string, shareMetas shareMetaLookup, offlineOff bool) http.Handler {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		slog.Error("open static dir", "dir", dir, "error", err)
 		return http.NotFoundHandler()
 	}
-	return &staticSite{root: root, shareMetas: shareMetas, gzipped: map[string]gzipEntry{}}
+	return &staticSite{root: root, shareMetas: shareMetas, offlineOff: offlineOff, gzipped: map[string]gzipEntry{}}
 }
 
 func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") {
 		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Path == offlineWorkerPath {
+		s.serveOfflineWorker(w, r)
 		return
 	}
 	name, info, ok := s.resolve(r.URL.Path)
@@ -63,6 +68,9 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	header := w.Header()
 	header.Set("Cache-Control", cacheControlFor(name))
+	if path.Ext(name) == ".webmanifest" {
+		header.Set("Content-Type", "application/manifest+json")
+	}
 	if name == spaIndex && strings.HasPrefix(r.URL.Path, sharePathPrefix) {
 		s.serveShareIndex(w, r, info)
 		return
