@@ -31,10 +31,10 @@ describe('OutletsPage', () => {
   it('offers to tell the electrician who has seen an older list', async () => {
     showPage([electrician, { ...electrician, id: 5, trade: '油漆', contentChange: undefined }])
     expect(await screen.findByText('水電 阿明：改了開關插座，師傅還沒看過')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '告訴水電改了' }))
+    fireEvent.click(screen.getByRole('button', { name: /^LINE 告訴水電/ }))
     expect(await screen.findByText('開關插座改了，告訴師傅')).toBeInTheDocument()
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('・開關插座：「客廳：雙插」數量 2 改成 3')
-    expect(screen.queryByRole('button', { name: '告訴水電改了' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^LINE 告訴水電/ })).toBeNull()
   })
 
   it('asks per crew when two electricians have seen an older list', async () => {
@@ -42,7 +42,7 @@ describe('OutletsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'LINE 告訴水電 阿強改了什麼' }))
     expect(await screen.findByText('開關插座改了，告訴師傅')).toBeInTheDocument()
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('阿強師傅您好')
-    expect(screen.queryByRole('button', { name: '告訴水電改了' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'LINE 告訴水電 阿強改了什麼' })).toBeNull()
     expect(screen.getByRole('button', { name: 'LINE 告訴水電 阿明改了什麼' })).toBeInTheDocument()
   })
 
@@ -81,6 +81,6 @@ describe('OutletsPage', () => {
     showPage([{ ...electrician, contentChange: undefined }])
     expect(await screen.findByRole('button', { name: /雙插/ })).toBeInTheDocument()
     expect(screen.queryByText(/師傅還沒看過/)).toBeNull()
-    expect(screen.queryByRole('button', { name: '告訴水電改了' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^LINE 告訴水電/ })).toBeNull()
   })
 })

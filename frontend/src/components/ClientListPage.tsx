@@ -58,7 +58,6 @@ type Props<S, I, L> = {
   onListed?: (list: S) => void
   beforeSend?: (list: S, run: RunChange<S>, send: () => void) => ReactNode
   notice?: ReactNode
-  extraAction?: ReactNode
 }
 
 function ClientListPage<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: Props<S, I, L>) {
@@ -204,7 +203,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         {any && !sends && <SheetActionItem label={sendLabel(list)} order={1} onSelect={() => share()} />}
         <SheetBar name={name}>
           {(any || !adding) && (
-            <button type="button" className={`button ${sends || props.extraAction ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
+            <button type="button" className={`button ${sends ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
               {adding ? '完成' : `＋ ${props.addLabel}`}
             </button>
           )}
@@ -213,7 +212,6 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
               {sendLabel(list)}
             </button>
           )}
-          {props.extraAction}
         </SheetBar>
       </main>
     </SheetActions>

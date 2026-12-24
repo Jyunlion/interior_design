@@ -120,7 +120,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
   await test.step('the designer tells the electrician from the list page, who then sees what changed since the last look, once', async () => {
     await page.reload()
     await expect(page.getByText('水電工程 阿明：改了開關插座，師傅還沒看過')).toBeVisible()
-    await page.getByRole('button', { name: '告訴水電改了' }).click()
+    await page.getByRole('button', { name: /^LINE 告訴/ }).click()
     await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '改成USB 插座，高度未定改成 60 cm')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
