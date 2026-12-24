@@ -1,5 +1,4 @@
-.keep-photo-spot,
-.proposal-photo {
+.keep-photo-spot {
   position: relative;
 }
 
@@ -15,10 +14,6 @@
   border: 0;
   background: none;
   cursor: pointer;
-}
-
-.proposal-photo > .keep-photo {
-  width: 44px;
 }
 
 .keep-photo svg {

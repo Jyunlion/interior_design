@@ -24,7 +24,7 @@ const onUpdated = vi.fn()
 function renderView(change: Partial<ShareProposal> = {}) {
   return render(
     <MemoryRouter>
-      <ProposalView token="tok" proposal={{ ...proposal, ...change }} onUpdated={onUpdated} />
+      <ProposalView token="tok" proposal={{ ...proposal, ...change }} masthead={{ caseName: '王宅', address: '台北市大安區', studioName: '木作日常' }} onUpdated={onUpdated} />
     </MemoryRouter>,
   )
 }
@@ -76,6 +76,43 @@ describe('ProposalView', () => {
       comment: '再淺一點',
       reactions: [{ itemId: 100, reaction: 'dislike' }, { itemId: 200, reaction: 'like' }],
     })
+  })
+
+  it('opens like a portfolio: studio, title and case first, version small', () => {
+    renderView()
+    expect(screen.getByRole('heading', { level: 1, name: '設計提案' })).toBeInTheDocument()
+    expect(screen.getByText('木作日常')).toBeInTheDocument()
+    expect(screen.getByText('第 1 版')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '看大圖：封面' })).toBeInTheDocument()
+    expect(within(screen.getAllByRole('list', { name: '客廳配色' })[0]).getByText('橡木')).toBeInTheDocument()
+  })
+
+  it('shows photos full screen, marks the one in view and goes back to the page', async () => {
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: '看大圖：方案 A沙發' }))
+    const viewer = await screen.findByRole('dialog', { name: '看大圖' })
+    expect(within(viewer).getByRole('status')).toHaveTextContent('1／2')
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    expect(within(viewer).getByRole('status')).toHaveTextContent('2／2')
+    fireEvent.click(within(within(viewer).getByRole('group', { name: '大圖的方案 B沙發' })).getByRole('button', { name: '喜歡' }))
+    const close = within(viewer).getByRole('button', { name: '關閉大圖' })
+    fireEvent.click(close)
+    fireEvent.click(close)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(within(screen.getByRole('group', { name: '方案 B沙發' })).getByRole('button', { name: '喜歡' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: '方案 A' })).toBeInTheDocument()
+  })
+
+  it('keeps focus inside the full-screen photo', async () => {
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: '看大圖：方案 A沙發' }))
+    const viewer = await screen.findByRole('dialog', { name: '看大圖' })
+    const close = within(viewer).getByRole('button', { name: '關閉大圖' })
+    expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(within(within(viewer).getByRole('group', { name: '大圖的方案 A沙發' })).getByRole('button', { name: '不要' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Tab' })
+    expect(close).toHaveFocus()
   })
 
   it('keeps unsent marks when the page is opened again', () => {

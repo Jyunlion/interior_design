@@ -153,6 +153,10 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: '確定選定' }).click()
     await expect(page.getByText('當面選定', { exact: true })).toBeVisible()
     await designer.open('設計提案當面選定', `/proposals/${board.id}`)
+    const { shareToken: proposalToken } = (await (await page.request.get(`/api/proposals/${board.id}`)).json()) as Shared
+    await openShared('設計提案分享頁', proposalToken)
+    await clientPage.getByRole('button', { name: '看大圖：布沙發' }).first().click()
+    await shared.check('設計提案分享頁看大圖')
     await designer.open('新增案件', '/cases/new')
     await designer.open('報價編輯', `/quotes/${draftQuote.id}`)
     await page.getByText('師傅報價', { exact: true }).click()

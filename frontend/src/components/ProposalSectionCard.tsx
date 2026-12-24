@@ -17,6 +17,7 @@ import UndoNotice from './UndoNotice.tsx'
 type Props = {
   caseId: number
   section: DraftSection
+  optionPhotos: number[]
   kept: KeptPhotos
   first: boolean
   onChange: (update: (section: DraftSection) => DraftSection) => void
@@ -25,7 +26,7 @@ type Props = {
   onPendingChange: (pending: number) => void
 }
 
-function ProposalSectionCard({ caseId, section, kept, first, onChange, onMoveUp, onRemove, onPendingChange }: Props) {
+function ProposalSectionCard({ caseId, section, optionPhotos, kept, first, onChange, onMoveUp, onRemove, onPendingChange }: Props) {
   const [openPhoto, setOpenPhoto] = useState<number | null>(null)
   const [picking, setPicking] = useState<'inspiration' | 'material' | null>(null)
   const label = section.name.trim() || '這個區塊'
@@ -155,7 +156,7 @@ function ProposalSectionCard({ caseId, section, kept, first, onChange, onMoveUp,
           onChange={(e) => onChange((current) => ({ ...current, description: e.target.value }))}
         />
       </label>
-      <ProposalColors sectionName={label} colors={section.colors} onChange={(colors) => onChange((current) => ({ ...current, colors }))} />
+      <ProposalColors sectionName={label} photos={[...new Set([...section.items.map(({ photoId }) => photoId), ...optionPhotos])]} colors={section.colors} onChange={(colors) => onChange((current) => ({ ...current, colors }))} />
     </section>
   )
 }

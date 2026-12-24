@@ -20,6 +20,7 @@ import {
   type ProposalDraft,
 } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
+import { coverPhoto } from '../lib/proposalSpread.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
 import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
@@ -27,6 +28,7 @@ import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
 import ProposalBoard from './ProposalBoard.tsx'
 import ProposalDelete from './ProposalDelete.tsx'
+import ProposalHero from './ProposalHero.tsx'
 import ProposalSectionCard from './ProposalSectionCard.tsx'
 import NeedsGateNotice from './NeedsGateNotice.tsx'
 import UndoNotice from './UndoNotice.tsx'
@@ -105,6 +107,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   }, [])
 
   const uploading = draft.options.flatMap((option) => option.sections).reduce((sum, section) => sum + (pending[section.key] ?? 0), 0)
+  const previewed = preview ? previewOptions(draft) : []
   const active = draft.options.find((option) => option.key === activeKey) ?? draft.options[0]
 
   function checkAndSend() {
@@ -162,8 +165,8 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
       {preview && (
         <>
           <p className="hint">業主會看到這樣的內容，每張照片下方還能標「喜歡」或「不要」。</p>
-          <h2>{draft.title}</h2>
-          <ProposalBoard options={previewOptions(draft)} photoSrc={photoUrl} />
+          <ProposalHero title={draft.title} options={previewed} photoSrc={photoUrl} heading="h2" />
+          <ProposalBoard options={previewed} coverId={coverPhoto(previewed)?.id} photoSrc={photoUrl} />
         </>
       )}
       <div className="stack" hidden={preview}>
@@ -227,6 +230,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
                 key={section.key}
                 caseId={proposal.caseId}
                 section={section}
+                optionPhotos={option.sections.flatMap(({ items }) => items.map(({ photoId }) => photoId))}
                 kept={kept}
                 first={index === 0}
                 onChange={(update) => changeSection(option.key, section.key, update)}

@@ -96,6 +96,31 @@ func TestPhotoThumbnailIsSmallJPEG(t *testing.T) {
 	}
 }
 
+func TestPhotoScreenSizeFillsAPhone(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("手機大圖")
+	photo := tc.uploadPNG(caseID, 1600, 800)
+	path := fmt.Sprintf("/api/photos/%d", photo.ID)
+
+	contentType, data := tc.fetch(path + "?size=screen")
+	screen, err := jpeg.Decode(bytes.NewReader(data))
+	if err != nil || contentType != "image/jpeg" {
+		t.Fatalf("screen size type %q, error %v", contentType, err)
+	}
+	if screen.Bounds().Dx() != 1280 || screen.Bounds().Dy() != 640 {
+		t.Errorf("screen size = %v, want 1280x640", screen.Bounds())
+	}
+	_, thumb := tc.fetch(path + "?size=thumb")
+	if len(thumb) >= len(data) {
+		t.Errorf("thumb has %d bytes, screen size %d", len(thumb), len(data))
+	}
+	if contentType, _ := tc.fetch(path + "?size=huge"); contentType != "image/png" {
+		t.Errorf("unknown size type = %q, want the original", contentType)
+	}
+}
+
 func TestSmallPhotoIsServedAsIs(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

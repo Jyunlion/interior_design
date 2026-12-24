@@ -44,6 +44,7 @@ import { openAllFolds } from '../lib/openFold.ts'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { ProgressVisitContext, useArrival, visitFromState } from '../lib/progressVisit.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
+import { printWithPhotos } from '../lib/printWithPhotos.ts'
 import { planRange } from '../lib/plannedDates.ts'
 import { SharedPageContext, takesNoAnswer } from '../lib/sharedPage.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
@@ -88,7 +89,7 @@ function sharedTitle(view: ShareView): string {
 
 function printWithFoldsOpen() {
   openAllFolds()
-  window.print()
+  void printWithPhotos()
 }
 
 function SharedDocument({ token }: { token: string }) {
@@ -245,26 +246,39 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
     )
   }
 
+  const notices = (
+    <>
+      {visit.token && !visit.here && <BackToProgress token={visit.token} className="back-to-progress" label="‹ 回進度頁" />}
+      <ContentChangedNotice closed={takesNoAnswer(view)} />
+      <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
+    </>
+  )
   const period = planRange(view.case.startOn, view.case.finishOn, view.case.acceptedAt ?? view.progress?.acceptedAt)
   return (
     <ProgressVisitContext.Provider value={visit}>
       <SignerNameContext.Provider value={memory}>
         <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
-          <header className="doc-header">
-            <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
-            <p className="doc-header__kind">
-              {view.studio?.name && `${view.studio.name}・`}
-              {kindLabel(view)}
-            </p>
-            <h1 ref={title} tabIndex={-1}>
-              {view.case.name}
-            </h1>
-            {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
-            {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
-          </header>
-          {visit.token && !visit.here && <BackToProgress token={visit.token} className="back-to-progress" label="‹ 回進度頁" />}
-          <ContentChangedNotice closed={takesNoAnswer(view)} />
-          <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
+          {view.kind === 'proposal' && view.proposal ? (
+            <ProposalView key={token} token={token} proposal={view.proposal} masthead={{ caseName: view.case.name, address: view.case.address, studioName: view.studio?.name, logo: view.logo, titleRef: title }} onUpdated={setView}>
+              {notices}
+            </ProposalView>
+          ) : (
+            <>
+              <header className="doc-header">
+                <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
+                <p className="doc-header__kind">
+                  {view.studio?.name && `${view.studio.name}・`}
+                  {kindLabel(view)}
+                </p>
+                <h1 ref={title} tabIndex={-1}>
+                  {view.case.name}
+                </h1>
+                {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
+                {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
+              </header>
+              {notices}
+            </>
+          )}
           {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} revision={view.quoteRevision} priorEstimate={view.priorEstimate} onUpdated={setView} />}
           {view.kind === 'change_order' && view.changeOrder && (
             <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />
@@ -276,7 +290,6 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           )}
           {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
           {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
-          {view.kind === 'proposal' && view.proposal && <ProposalView key={token} token={token} proposal={view.proposal} onUpdated={setView} />}
           {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}

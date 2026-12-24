@@ -1,20 +1,25 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { ProposalColor } from '../api/types.ts'
 import { maxProposalColors, presetColors } from '../lib/proposals.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import UndoNotice from './UndoNotice.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 
+const PhotoColorPicker = lazyPage(() => import('./PhotoColorPicker.tsx'))
+
 type Props = {
   sectionName: string
+  photos: number[]
   colors: ProposalColor[]
   onChange: (colors: ProposalColor[]) => void
 }
 
 const defaultCustomHex = '#b9a58c'
 
-function ProposalColors({ sectionName, colors, onChange }: Props) {
+function ProposalColors({ sectionName, photos, colors, onChange }: Props) {
   const [custom, setCustom] = useState<ProposalColor>({ name: '', hex: defaultCustomHex })
+  const [sampling, setSampling] = useState(false)
   const removal = useUndoableRemoval(colors, onChange)
   const full = colors.length >= maxProposalColors
   const unused = presetColors.filter((preset) => !colors.some((color) => color.hex === preset.hex && color.name === preset.name))
@@ -60,6 +65,11 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
         <details className="help-fold">
           <summary>加配色</summary>
           <div className="stack">
+            {photos.length > 0 && (
+              <button type="button" className="button button--secondary button--block" onClick={() => setSampling(true)}>
+                從照片吸色
+              </button>
+            )}
             <div className="chip-row">
               {unused.map((preset) => (
                 <button key={preset.hex} type="button" className="chip-link" onClick={() => onChange([...colors, preset])}>
@@ -77,6 +87,11 @@ function ProposalColors({ sectionName, colors, onChange }: Props) {
             </div>
           </div>
         </details>
+      )}
+      {sampling && (
+        <Suspense>
+          <PhotoColorPicker photos={photos} colors={colors} room={maxProposalColors - colors.length} onAdd={(picked) => onChange([...colors, ...picked])} onClose={() => setSampling(false)} />
+        </Suspense>
       )}
     </div>
   )
