@@ -5,16 +5,18 @@ import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '
 import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListKind, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import type { SheetGap } from '../lib/sheetSummaries.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
-import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
+import { crewNewsMessage, crewNewsTitle } from '../lib/crewChanges.ts'
 import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
+import { mostUrgentFirst, type SheetNotice } from '../lib/sheetNotices.ts'
 import type { SharedSpecs, Spec } from '../lib/sharedSpecs.ts'
 import { useGuardedClose, useGuardedSend } from '../lib/unsavedEdits.ts'
 import { type RowEditors, useRowEditors } from '../lib/useRowEditors.ts'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
-import ClientWaitReminder from './ClientWaitReminder.tsx'
+import { crewNotices } from './crewNotices.tsx'
 import ErrorText from './ErrorText.tsx'
+import { askedNotice, changesNotice, gapNotices, needsClientReminder, reminderNotice, reviewNotice } from './listNotices.tsx'
 import OpenedForm from './OpenedForm.tsx'
 import PageHeader from './PageHeader.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -22,8 +24,9 @@ import SharedSpecsCard from './sheet/SharedSpecsCard.tsx'
 import SheetActionItem from './sheet/SheetActionItem.tsx'
 import SheetActions from './sheet/SheetActions.tsx'
 import SheetBar from './sheet/SheetBar.tsx'
-import SheetGaps from './sheet/SheetGaps.tsx'
+import SheetNotices from './sheet/SheetNotices.tsx'
 import SpaceSection from './sheet/SpaceSection.tsx'
+import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
 
 type Item = { id: number; space: string; needsReview: boolean }
@@ -57,7 +60,8 @@ type Props<S, I, L> = {
   version: (lines: L[]) => ReactNode
   onListed?: (list: S) => void
   beforeSend?: (list: S, run: RunChange<S>, send: () => void) => ReactNode
-  notice?: ReactNode
+  crew?: { news: ListCrews; redo: string; held: boolean }
+  quote?: (list: S) => ReactNode
 }
 
 function ClientListPage<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: Props<S, I, L>) {
@@ -177,6 +181,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
 
   const any = props.itemsOf(list).length > 0
   const sends = list.awaiting && (any || editedSinceSent(list))
+  const mainSend = !needsClientReminder(waiting) || waitsForChange(list) || editedSinceSent(list)
   return (
     <SheetActions>
       <main className="page page--with-bar">
@@ -185,6 +190,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         <ErrorText message={error} />
         <ListBody
           {...props}
+          caseId={caseId}
           list={list}
           messageCase={caseData ?? { name: '', clientName: '' }}
           waiting={waiting}
@@ -208,7 +214,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
             </button>
           )}
           {sends && (
-            <button type="button" className="button button--primary" onClick={() => share()}>
+            <button type="button" className={`button sheet-send ${mainSend ? 'button--primary' : 'button--secondary'}`} onClick={() => share()}>
               {sendLabel(list)}
             </button>
           )}
@@ -219,6 +225,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
 }
 
 type BodyProps<S, I, L> = Props<S, I, L> & {
+  caseId: number
   list: S
   messageCase: MessageCase
   waiting: CaseClientTodo | null
@@ -241,40 +248,42 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
   const edited = editedSinceSent(list)
   const clientSees = edited ? list.sentLines : latest?.lines
   const shared = props.shared?.(items)
-  const toReview = items.filter((item) => item.needsReview).length
+  const toReview = items.filter((item) => item.needsReview)
+  const changes = list.awaiting && clientSees ? props.changesSince(clientSees, items) : []
+  const crewNews = props.crew?.news.news
+  const overdue = needsClientReminder(waiting) && !edited
+  const goToRow = (id: number) => revealPanel(document.getElementById(`item-${id}`))
   function openRow(id: number) {
     if (!rows.isOpen(id)) {
       rows.open(id)
     }
-    revealPanel(document.getElementById(`item-${id}`))
+    goToRow(id)
   }
+
+  const notices: SheetNotice[] = [
+    ...(props.crew ? crewNotices({ ...props.crew, caseId: props.caseId, sending: props.sharing }) : []),
+    ...(list.ask && !list.ask.answered ? [askedNotice(list.ask, askedLines(list.ask, props.wording))] : []),
+    ...(toReview.length > 0 && !waitsForChange(list) ? [reviewNotice(toReview.length, () => goToRow(toReview[0].id), props.onReviewed)] : []),
+    ...(changes.length > 0 && !overdue ? [changesNotice(list, changes, props.editedHint)] : []),
+    ...(overdue ? [reminderNotice({ waiting, name, changes, message: props.reminder(messageCase, shareUrl(waiting.token ?? '')), sending: props.sharing || Boolean(crewNews), onRemind: props.onRemind })] : []),
+    ...gapNotices(props.gaps(items), openRow),
+  ]
+  const stack = <SheetNotices notices={mostUrgentFirst(notices)}>{props.quote?.(list)}</SheetNotices>
 
   return (
     <>
       {items.length === 0 && !edited ? (
-        <p className="empty">{props.empty}</p>
+        <>
+          <p className="empty">{props.empty}</p>
+          {stack}
+        </>
       ) : (
-        <ClientListStatus list={list} asked={list.ask && askedLines(list.ask, props.wording)} summary={props.summary(items)} changes={list.awaiting && clientSees ? props.changesSince(clientSees, items) : []} editedHint={props.editedHint} opened={props.opened} />
+        <ClientListStatus list={list} summary={props.summary(items)} opened={props.opened}>
+          {stack}
+        </ClientListStatus>
       )}
-      {props.notice}
-      {toReview > 0 && !waitsForChange(list) && (
-        <div className="notice notice--warning notice--action">
-          <span>業主補充或寫了備註，{toReview} 項還沒看過</span>
-          <button type="button" className="button button--secondary button--small" onClick={props.onReviewed}>
-            都看過了
-          </button>
-        </div>
-      )}
-      {waiting?.token && !waiting.edited && waitedTooLong(waiting.waitingDays) && (
-        <ClientWaitReminder
-          label={`${name}提醒`}
-          waiting={`已等業主 ${waiting.waitingDays} 天，還沒確認${name}`}
-          message={props.reminder(messageCase, shareUrl(waiting.token))}
-          lastRemindedAt={waiting.lastRemindedAt}
-          remindCount={waiting.remindCount}
-          onRemind={props.onRemind}
-        />
-      )}
+      {crewNews && <ShareActions reveal token={crewNews.token} title={crewNewsTitle(crewNews)} previewLabel="預覽師傅畫面" message={crewNewsMessage(crewNews, shareUrl(crewNews.token))} />}
+      <ErrorText message={props.crew?.news.error ?? ''} />
       {props.sharing && list.shareToken && (
         <ShareActions
           reveal
@@ -292,7 +301,6 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
           }
         />
       )}
-      <SheetGaps gaps={props.gaps(items)} onOpen={openRow} />
       {props.imports(list, run)}
       <div ref={props.composerArea} className="sheet-composer">
         {props.adding === 'start' && props.composer(list, run)}

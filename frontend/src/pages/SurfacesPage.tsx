@@ -7,6 +7,7 @@ import HelpFold from '../components/HelpFold.tsx'
 import ListImport from '../components/ListImport.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SharedSpecsCard from '../components/sheet/SharedSpecsCard.tsx'
 import SheetActionItem from '../components/sheet/SheetActionItem.tsx'
 import SheetActions from '../components/sheet/SheetActions.tsx'
@@ -125,7 +126,9 @@ function SurfacesPage() {
             />
             {upcoming && <SheetActionItem label={`選下一面：${upcoming.space} ${surfaceLabels[upcoming.surface]}`} order={4} main onSelect={() => choose(upcoming)} />}
             <SheetActionItem label="改丈量尺寸" order={5} onSelect={() => navigate(`/cases/${caseId}/measurements`)} />
-            <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} main={!upcoming} />
+            <NoticeStack>
+              <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} main={!upcoming} open />
+            </NoticeStack>
             <SharedSpecsCard name="共用面材" shared={shared} />
             <div className="group surface-rooms">
               {rooms.map((room) => (

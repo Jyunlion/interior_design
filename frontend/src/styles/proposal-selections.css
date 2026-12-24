@@ -28,3 +28,16 @@
   justify-content: space-between;
   gap: 8px 12px;
 }
+
+.proposal-picks {
+  padding: 0 12px 12px;
+}
+
+.proposal-reply {
+  margin: 0;
+}
+
+.proposal-revisions {
+  margin: 0;
+  padding: 10px 12px;
+}

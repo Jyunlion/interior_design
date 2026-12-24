@@ -42,11 +42,6 @@
   white-space: pre-wrap;
 }
 
-.crew-news {
-  display: grid;
-  gap: 8px;
-}
-
 .crew-news__line {
   display: flex;
   flex-wrap: wrap;

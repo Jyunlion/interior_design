@@ -10,7 +10,6 @@ import CabinetVersion from '../components/CabinetVersion.tsx'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import ItemSizesReference from '../components/ItemSizesReference.tsx'
 import ListCopy from '../components/ListCopy.tsx'
-import ListCrewNews from '../components/ListCrewNews.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { cabinetQuote, measuredForQuote } from '../lib/cabinetQuote.ts'
@@ -53,7 +52,6 @@ function CabinetsPage() {
         imports={(list, run) => (
           <>
             <ItemSizesReference caseId={caseId} />
-            <ListQuoteCard list={cabinetQuote} caseId={caseId} listed={measuredForQuote(list.cabinets)} />
             <ListCopy
               name="櫃體"
               unit="座"
@@ -83,7 +81,8 @@ function CabinetsPage() {
         )}
         version={(lines) => <CabinetVersion lines={lines} />}
         onListed={setListed}
-        notice={<ListCrewNews {...crewNews} caseId={caseId} redo="櫃子已經做好，要請他回來修改或重做。" held={held} />}
+        crew={{ news: crewNews, redo: '櫃子已經做好，要請他回來修改或重做。', held }}
+        quote={(list) => <ListQuoteCard list={cabinetQuote} caseId={caseId} listed={measuredForQuote(list.cabinets)} />}
       />
     </PlanSpots>
   )

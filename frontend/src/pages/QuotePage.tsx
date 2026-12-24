@@ -36,6 +36,7 @@ import QuoteValidity from '../components/QuoteValidity.tsx'
 import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
 import SentDesignCreditNote from '../components/SentDesignCreditNote.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
+import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import NeedsGateNotice from '../components/NeedsGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -602,26 +603,28 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
       {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
       {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
-      {quote.status === 'sent' && (
-        <QuoteValidity
-          quote={quote}
-          caseData={caseData ?? { name: '', clientName: '' }}
-          needs={[caseInfo]}
-          onReminded={(updated) => {
-            setQuote(updated)
-            setError('')
-          }}
-          onUpdated={(updated) => {
-            setQuote(updated)
-            setError('')
-            setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
-          }}
-          onError={setError}
-        />
-      )}
+      <NoticeStack>
+        {quote.status === 'sent' && (
+          <QuoteValidity
+            quote={quote}
+            caseData={caseData ?? { name: '', clientName: '' }}
+            needs={[caseInfo]}
+            onReminded={(updated) => {
+              setQuote(updated)
+              setError('')
+            }}
+            onUpdated={(updated) => {
+              setQuote(updated)
+              setError('')
+              setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
+            }}
+            onError={setError}
+          />
+        )}
+        <WaitingQuestions count={waitingQuestions} />
+      </NoticeStack>
       {quote.status === 'sent' && !quote.designCreditOutdated && <ReviseSentQuote version={quote.version} busy={revising.busy} onRevise={() => void revising.run(revise)} />}
       <ErrorText message={error || caseInfo.error} reveal />
-      <WaitingQuestions count={waitingQuestions} />
       {restoredAt && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restoredAt)} 還沒儲存的修改。`} action="放棄修改" onDiscard={() => apply(quote)} />}
       {areaCheck && areaCheckCount > 0 && (
         <div className="notice notice--action notice--warning" role="status">
