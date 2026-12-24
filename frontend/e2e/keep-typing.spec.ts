@@ -79,7 +79,7 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
 
   await test.step('switching tabs asks; not saving leaves, and nothing is asked twice', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('項目', { exact: true }).fill('地磚')
     await tab('帳務').click()
     await expect(asking(page)).toContainText('地磚')

@@ -80,7 +80,7 @@ func streamFullExport(ctx context.Context, snapshot *store.Store, w io.Writer, e
 	out := &jsonStream{w: w}
 	out.key("{", "exportedAt", exportedAt)
 	out.key(",", "studio", studio)
-	if err := out.section("catalog", func() (any, error) { return snapshot.ListCatalog(ctx, "") }); err != nil {
+	if err := out.section("catalog", func() (any, error) { return snapshot.WholeCatalog(ctx) }); err != nil {
 		return err
 	}
 	if err := out.section("quoteBundles", func() (any, error) { return snapshot.ListQuoteBundles(ctx) }); err != nil {

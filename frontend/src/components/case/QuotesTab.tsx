@@ -5,7 +5,7 @@ import { api, errorMessage, estimatesApi } from '../../api/client.ts'
 import type { Case, ConstructionContract, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
 import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
 import { contractPath } from '../../lib/contractStatus.ts'
-import { formatDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
+import { formatNearDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -135,7 +135,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
                   {quote.status === 'sent' && <span className="muted">{openedLabel(findOpen('quote', quote.id))}</span>}
                   {quote.confirmedBy && (
                     <span className="muted">
-                      {quote.confirmedBy} 於 {formatDateTime(quote.confirmedAt)} 確認
+                      {quote.confirmedBy} 於 {formatNearDateTime(quote.confirmedAt)} 確認
                     </span>
                   )}
                 </span>

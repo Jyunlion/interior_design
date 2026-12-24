@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
-import { committedCost, committedText, marginFigure, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, unknownTradesText, type SinceSigning } from '../lib/caseProfit.ts'
+import { committedCost, committedText, marginFigure, missingCostsText, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, type SinceSigning } from '../lib/caseProfit.ts'
 import { caseProfitAnchor, expectedMargin, quotedMarginName } from '../lib/expenses.ts'
 import { unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
@@ -50,20 +50,14 @@ function CaseProfit({ caseId, profit, onSeen }: Props) {
 function Headline({ profit }: { profit: Profit }) {
   const margin = expectedMargin(profit.revenue, profit.cost, profit.atMost)
   const since = sinceSigning(profit)
-  const over = overBudgetText(profit)
-  const unknown = unknownTradesText(profit)
-  const materials = missingMaterialsText(profit)
+  const note = missingCostsText(profit) || overBudgetText(profit) || (since && signingText(since))
   const { level } = profit
   return (
     <span className="case-profit__summary">
-      <span className="case-profit__line">
-        預估毛利 {margin ? <strong className={level ? 'text-danger' : undefined}>{`${margin.atMost ? '最多 ' : ''}${marginFigure(margin)}`}</strong> : <span className="muted">還算不出來</span>}
-      </span>
+      <span className="muted">預估毛利</span>{' '}
+      {margin ? <strong className={`case-profit__amount${level ? ' text-danger' : ''}`}>{`${margin.atMost ? '最多 ' : ''}${marginFigure(margin)}`}</strong> : <span className="case-profit__amount muted">還算不出來</span>}
       {level && <span className="text-danger">{profitLevelText(profit)}</span>}
-      {materials && <span className="text-warning">{materials}</span>}
-      {unknown && <span>{unknown}</span>}
-      {over && <span>{over}</span>}
-      {since && <span>{signingText(since)}</span>}
+      {note && <span className="muted">{note}</span>}
     </span>
   )
 }

@@ -4,7 +4,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseFeedback as CaseFeedbackData, ClientFeedback } from '../../api/types.ts'
 import { caseFeedbackAnchor, editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatNearDate } from '../../lib/format.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
@@ -35,7 +35,7 @@ function FeedbackDetail({ feedback, editableUntil }: { feedback: ClientFeedback;
       <p className="muted">稱呼：{feedback.displayName || '未填稱呼'}</p>
       <ConsentBadges feedback={feedback} />
       <p className="hint">
-        {formatDate(feedback.submittedAt)} 送出{edited && `，${formatDate(feedback.updatedAt)} 修改`}；業主可修改到 {editableUntilText(editableUntil)}，同意紀錄以最後一次為準。
+        {formatNearDate(feedback.submittedAt)} 送出{edited && `，${formatNearDate(feedback.updatedAt)} 修改`}；業主可修改到 {editableUntilText(editableUntil)}，同意紀錄以最後一次為準。
       </p>
     </div>
   )

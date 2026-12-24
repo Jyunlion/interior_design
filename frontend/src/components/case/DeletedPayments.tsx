@@ -1,5 +1,5 @@
 import type { DeletedPayment } from '../../api/types.ts'
-import { formatDate, formatMoney } from '../../lib/format.ts'
+import { formatNearDate, formatMoney } from '../../lib/format.ts'
 import { paymentMethodText } from '../../lib/payments.ts'
 
 function DeletedPayments({ payments }: { payments: DeletedPayment[] }) {
@@ -10,11 +10,11 @@ function DeletedPayments({ payments }: { payments: DeletedPayment[] }) {
         {payments.map((payment) => (
           <li key={payment.id} className="muted">
             <s>
-              {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
+              {formatNearDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
               {payment.receiptNo && `（${payment.receiptNo}）`}
             </s>
             {paymentMethodText(payment) && `・${paymentMethodText(payment)}`}
-            {`・${formatDate(payment.deletedAt)} 刪除`}
+            {`・${formatNearDate(payment.deletedAt)} 刪除`}
             {payment.reason && `：${payment.reason}`}
           </li>
         ))}

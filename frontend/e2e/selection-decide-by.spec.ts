@@ -78,7 +78,7 @@ test('the client is told when to decide each selection, sees the day move with t
   })
 
   await test.step('a new item asks how long it takes, and the link says what still has no day', async () => {
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('位置', { exact: true }).fill('主浴')
     await page.getByLabel('項目', { exact: true }).fill('壁磚')
     await page.getByLabel('品牌、型號或色號').fill(`花磚 ${suffix}`)

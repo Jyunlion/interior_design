@@ -95,7 +95,7 @@ describe('ReceivablesPage', () => {
     expect(screen.getAllByText('12 月已收')).toHaveLength(2)
     expect(screen.getByText('12 月收到減付出')).toBeInTheDocument()
     expect(screen.getByText('不是賺的錢，毛利看下面')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /王宅・水電.*2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+    expect(screen.getByRole('link', { name: /王宅・水電.*12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
     expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明師傅您好，目前還沒付給您的款項')
     expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()

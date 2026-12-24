@@ -9,7 +9,7 @@ import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingDueAnchor, milestoneSplitAnchor, billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
-import { formatDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -1053,7 +1053,7 @@ function Advances({ caseData, advances, unbilled, findOpen, requesting, planDue,
                 <input type="checkbox" checked={!excluded.has(expense.id)} onChange={() => toggle(expense.id)} />
                 <span>
                   {[expense.payee, expense.note].filter(Boolean).join(' ')} {formatMoney(expense.amount)}
-                  <small className="muted">（{formatDate(expense.spentOn)}）</small>
+                  <small className="muted">（{formatNearDate(expense.spentOn)}）</small>
                 </span>
               </label>
             ))}
@@ -1136,7 +1136,7 @@ function retentionLabel(milestone: PaymentMilestone): string {
     return '保留款可以請款了'
   }
   if (milestone.retentionDueOn) {
-    return `保留款，${formatDate(milestone.retentionDueOn)} 起可請款`
+    return `保留款，${formatNearDate(milestone.retentionDueOn)} 起可請款`
   }
   return `保留款，驗收後 ${months} 個月可請款`
 }
@@ -1547,10 +1547,10 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           {due ? <span className="badge badge--attention">可以請款</span> : <StatusBadge status={milestone.status} />}
           <span className="muted">
             {milestone.paidAt
-              ? `${formatDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
+              ? `${formatNearDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
               : milestone.requestedAt
-                ? `${formatDate(milestone.requestedAt)} 請款`
-                : [milestone.withdrawnAt && `${formatDate(milestone.withdrawnAt)} 撤回請款`, estimatedOn && `${roughTime(estimatedOn, today)}請款`].filter(Boolean).join('・')}
+                ? `${formatNearDate(milestone.requestedAt)} 請款`
+                : [milestone.withdrawnAt && `${formatNearDate(milestone.withdrawnAt)} 撤回請款`, estimatedOn && `${roughTime(estimatedOn, today)}請款`].filter(Boolean).join('・')}
           </span>
         </div>
         {balanceText && <span className={milestone.status === 'paid' ? 'muted' : 'text-warning'}>{balanceText}</span>}
@@ -1574,7 +1574,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
               ) : (
                 <li key={payment.id} className="payment-history__row">
                   <span className="muted">
-                    {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
+                    {formatNearDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
                     {payment.receiptNo && `（${payment.receiptNo}）`}
                     {`・${paymentMethodText(payment) || '未記錄付款方式'}`}
                     {!payment.receiptNo && payment.invoiceNotNeeded && '・不用開發票'}

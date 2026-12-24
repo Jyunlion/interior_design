@@ -69,7 +69,7 @@ describe('QuotesTab', () => {
     ['the signing payment', { milestones: [signing] }, [], /^去請款：工程款（簽約）\sNT\$\s475,833$/, '/cases/7?tab=payments#billing-due'],
     ['the design fee together with the signing payment', { milestones: [signing], designFees: [designFee] }, [], /^去一起請款（2 期）NT\$\s525,833$/, '/cases/7?tab=payments#billing-due'],
     ['the payment plan when none is set', {}, [], /^設定付款分期，才能請款$/, '/cases/7?tab=payments'],
-    ['the crew schedule once the signing payment is requested', { milestones: [requested] }, [], /^排工班$/, '/cases/7?tab=schedule'],
+    ['the crew schedule once the signing payment is requested', { milestones: [requested] }, [], /^排工班$/, '/cases/7?tab=schedule&add=crew'],
   ])('puts %s first after the client signs, not a new version', async (_name, payments, schedule, label, to) => {
     stubCase(['confirmed'], payments, schedule)
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)

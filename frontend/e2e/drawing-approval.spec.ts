@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, pickFromMore } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -13,7 +13,7 @@ test('client signs a drawing version, then the old link is superseded when the d
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '全室配管', unit: '式', quantity: 1, unitPrice: 50000 }])
   const row = page.locator('[id^="document-"]').filter({ hasText: drawingTitle })
 
-  await test.step('designer uploads v1 and asks the client to confirm it', async () => {
+  const oldLink = await test.step('designer uploads v1 and asks the client to confirm it', async () => {
     await page.goto(`/cases/${caseId}?tab=documents`)
     await page.getByRole('button', { name: '上傳圖面或合約' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: `${drawingTitle}.png`, mimeType: 'image/png', buffer: png })
@@ -22,11 +22,12 @@ test('client signs a drawing version, then the old link is superseded when the d
     await expect(row.getByText('尚未請業主確認')).toBeVisible()
     await row.getByRole('button', { name: '請業主確認這一版' }).click()
     await expect(row.getByText('還沒傳給業主')).toBeVisible()
+    const preview = await row.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     await sendToLine(row.getByRole('link', { name: 'LINE 傳確認連結' }))
     await expect(row.getByText('等業主確認')).toBeVisible()
+    return preview ?? ''
   })
 
-  const oldLink = (await row.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')) ?? ''
   expect(oldLink).toMatch(/\/s\/[\w-]+$/)
   const oldPath = new URL(oldLink, page.url()).pathname
 
@@ -48,7 +49,7 @@ test('client signs a drawing version, then the old link is superseded when the d
   })
 
   await test.step('designer uploads v2 and it is not yet requested', async () => {
-    await row.getByRole('button', { name: '上傳新版本' }).click()
+    await pickFromMore(row, '上傳新版本')
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByLabel('這版改了什麼').fill('插座移到右側')
     await page.getByRole('button', { name: '上傳', exact: true }).click()

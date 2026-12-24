@@ -144,7 +144,7 @@ test('a new case leads from booking the first meeting to the questions, and the 
       .toBeGreaterThanOrEqual(0)
     await visits.getByRole('button', { name: '明天', exact: true }).click()
     await visits.getByRole('button', { name: '加入行程' }).click()
-    await expect(visits.getByRole('button', { name: '修改' })).toBeVisible()
+    await expect(visits.getByRole('button', { name: /^更多：行程/ })).toBeVisible()
     await page.goto(`/cases/${caseId}/agenda`)
     await expect(page.getByRole('link', { name: /第一次見面要問的/ })).toBeVisible()
     await page.goto(`/cases/${caseId}`)

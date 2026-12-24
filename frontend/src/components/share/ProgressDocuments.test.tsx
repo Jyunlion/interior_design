@@ -253,7 +253,7 @@ describe('change order decision feedback', () => {
     expect(banner).toHaveTextContent('已送出，設計師會收到通知')
     expect(banner).toHaveTextContent('預計完工日改為 12/22（二）')
     expect(banner.parentElement?.firstElementChild).toBe(banner)
-    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2}:\d{2} 同意$/)
+    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2} 同意$/)
   })
 
   it('confirms a rejection was sent without a finish date', async () => {
@@ -267,7 +267,7 @@ describe('change order decision feedback', () => {
     const banner = await screen.findByRole('status')
     expect(banner).toHaveTextContent('已送出，設計師會收到通知')
     expect(banner).not.toHaveTextContent('預計完工日')
-    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2}:\d{2} 退回：太貴了$/)
+    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2} 退回：太貴了$/)
   })
 
   it('does not show the sent banner when opening an already decided change order', () => {

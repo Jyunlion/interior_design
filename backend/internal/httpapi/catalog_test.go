@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -121,4 +122,46 @@ func TestDeleteUnpricedCatalogKeepsPricedAndUsedItems(t *testing.T) {
 		t.Fatalf("second delete removed %d, want 0", result.Deleted)
 	}
 	tc.anonymous().do(http.MethodDelete, "/api/catalog/unpriced", nil, http.StatusUnauthorized, nil)
+}
+
+func TestWholeCatalogHasEveryItemAndWhenItWasLastUsed(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	for n := range 201 {
+		input := store.CatalogInput{Trade: "油漆", Name: fmt.Sprintf("批土 %d", n), Unit: "坪", UnitPrice: 100}
+		if _, err := tc.store.CreateCatalogItem(t.Context(), input); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc.caseWithConfirmedQuote(100000)
+
+	var whole, suggested []store.CatalogItem
+	tc.do(http.MethodGet, "/api/catalog?all=true", nil, http.StatusOK, &whole)
+	tc.do(http.MethodGet, "/api/catalog?q=", nil, http.StatusOK, &suggested)
+	if len(whole) <= 201 || len(suggested) != 200 {
+		t.Fatalf("whole = %d, suggested = %d, want every item and the first 200", len(whole), len(suggested))
+	}
+	for _, item := range whole {
+		used := item.LastUsedAt != nil
+		if used != (item.UseCount > 0) || used && !item.LastUsedAt.Equal(*tc.clock) {
+			t.Fatalf("item = %+v, want the time of the quote only on items it used", item)
+		}
+	}
+
+	var exported fullExport
+	tc.do(http.MethodGet, "/api/export", nil, http.StatusOK, &exported)
+	if len(exported.Catalog) != len(whole) {
+		t.Fatalf("export has %d catalog items, want %d", len(exported.Catalog), len(whole))
+	}
+
+	used := whole[0]
+	changed := used.CatalogInput
+	changed.UnitPrice++
+	*tc.clock = tc.clock.Add(time.Hour)
+	var edited store.CatalogItem
+	tc.do(http.MethodPut, fmt.Sprintf("/api/catalog/%d", used.ID), changed, http.StatusOK, &edited)
+	if edited.LastUsedAt == nil || !edited.LastUsedAt.Equal(*used.LastUsedAt) {
+		t.Fatalf("editing a price changed the last use: %+v", edited)
+	}
 }

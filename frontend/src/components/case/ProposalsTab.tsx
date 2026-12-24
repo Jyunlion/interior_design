@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Proposal } from '../../api/types.ts'
-import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { chosenOptionName, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -13,13 +13,13 @@ import FinalDesignLink from './FinalDesignLink.tsx'
 
 function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'confirmed') {
-    const parts = [`${proposal.confirmedBy} 選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatDateTime(proposal.confirmedAt)]
+    const parts = [`${proposal.confirmedBy} 選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatNearDateTime(proposal.confirmedAt)]
     return parts.filter(Boolean).join('・')
   }
   if (proposal.status === 'asked') {
-    return [`${proposal.askedBy} 想再調整`, reactionSummary(proposal.options), formatDateTime(proposal.askedAt)].filter(Boolean).join('・')
+    return [`${proposal.askedBy} 想再調整`, reactionSummary(proposal.options), formatNearDateTime(proposal.askedAt)].filter(Boolean).join('・')
   }
-  return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatDate(proposal.updatedAt)} 修改`
+  return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatNearDate(proposal.updatedAt)} 修改`
 }
 
 function ProposalLink({ proposal, findOpen }: { proposal: Proposal; findOpen: FindOpen }) {

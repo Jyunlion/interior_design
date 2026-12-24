@@ -387,6 +387,7 @@ export const api = {
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
+  wholeCatalog: () => request<CatalogItem[]>('GET', '/catalog?all=true'),
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
   createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', catalogInput(input)),
   updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, catalogInput(input)),

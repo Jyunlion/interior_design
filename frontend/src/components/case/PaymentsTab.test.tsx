@@ -1018,7 +1018,7 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.getByText('撤回後業主的請款連結會失效，打開時顯示「此請款已撤回」。')).toBeInTheDocument()
     expect(calls.some((call) => call.startsWith('POST'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
-    expect(await screen.findByText('2026/12/11 撤回請款')).toBeInTheDocument()
+    expect(await screen.findByText(/^(2026\/)?12\/11 撤回請款$/)).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/21/withdraw')
     expect(screen.queryByText('請款通知連結')).toBeNull()
     expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()

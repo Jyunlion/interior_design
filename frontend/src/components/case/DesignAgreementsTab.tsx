@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, DesignAgreement } from '../../api/types.ts'
-import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -12,12 +12,12 @@ import DocumentQuestions from './DocumentQuestions.tsx'
 
 function statusLine(agreement: DesignAgreement, findOpen: FindOpen): string {
   if (agreement.status === 'confirmed') {
-    return `${agreement.confirmedBy} ${formatDateTime(agreement.confirmedAt)} 簽名`
+    return `${agreement.confirmedBy} ${formatNearDateTime(agreement.confirmedAt)} 簽名`
   }
   if (agreement.status === 'sent' && !agreement.superseded && !agreement.shareToken) {
     return '業主沒有簽這一版'
   }
-  return agreement.status === 'sent' ? openedLabel(findOpen('design_agreement', agreement.id)) : `${formatDate(agreement.updatedAt)} 修改`
+  return agreement.status === 'sent' ? openedLabel(findOpen('design_agreement', agreement.id)) : `${formatNearDate(agreement.updatedAt)} 修改`
 }
 
 function statusLabel(agreement: DesignAgreement): string | undefined {

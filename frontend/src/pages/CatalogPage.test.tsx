@@ -53,22 +53,28 @@ describe('CatalogPage', () => {
       releaseList = resolve
     })
     const requested: string[] = []
+    const stored: CatalogItem[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         requested.push(url)
         if (init?.method === 'POST') {
-          return jsonResponse({ ...JSON.parse(String(init.body)), id: 2, useCount: 0 }, 201)
+          stored.push({ ...JSON.parse(String(init.body)), id: 2, useCount: 0 })
+          return jsonResponse(stored[0], 201)
         }
         if (url.startsWith('/api/catalog')) {
-          await listHeld
+          const listed = [...stored]
+          if (listed.length === 0) {
+            await listHeld
+          }
+          return jsonResponse(listed)
         }
         return jsonResponse([])
       }),
     )
     renderPage()
-    await waitFor(() => expect(requested).toContain('/api/catalog?q='))
+    await waitFor(() => expect(requested).toContain('/api/catalog?all=true'))
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增項目' }))
     fireEvent.change(screen.getByLabelText('工種'), { target: { value: '油漆' } })
     fireEvent.change(screen.getByLabelText('單位'), { target: { value: '坪' } })
@@ -96,13 +102,13 @@ describe('CatalogPage', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '編輯 平釘天花板' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^編輯 平釘天花板/ }))
     fireEvent.change(screen.getByLabelText('單價（NT$）'), { target: { value: '4200' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     const row = (await screen.findByText('平釘天花板')).closest('li') as HTMLElement
     expect(within(row).getByText(/4,200/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: '編輯 平釘天花板' }))
+    fireEvent.click(screen.getByRole('button', { name: /^編輯 平釘天花板/ }))
     fireEvent.click(screen.getByRole('button', { name: '從項目庫刪除' }))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
@@ -206,5 +212,57 @@ describe('CatalogPage', () => {
     expect(screen.getByText('細清')).toBeInTheDocument()
     expect(screen.queryByText('門框保護')).toBeNull()
     expect(screen.getByRole('button', { name: '未定價（1）' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  function showLibrary() {
+    const many = Array.from({ length: 14 }, (_, index): CatalogItem => ({ id: 100 + index, trade: index % 2 ? '油漆工程' : '油漆', name: `油漆項目 ${index}`, unit: '坪', unitPrice: 1000 + index, brandModel: index === 3 ? '得利 A920' : '', unitCost: 0, useCount: 0 }))
+    const used: CatalogItem[] = [
+      { ...ceiling, lastUsedAt: '2026-12-01T00:00:00Z' },
+      { id: 2, trade: '拆除', name: '浴室拆除', unit: '式', unitPrice: 18000, brandModel: '', unitCost: 0, useCount: 9, lastUsedAt: '2026-12-20T00:00:00Z' },
+    ]
+    const listed = [...used, ...many]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(jsonResponse(init?.method === 'PUT' ? { ...JSON.parse(String(init.body)), id: 1, useCount: 3, lastUsedAt: used[0].lastUsedAt } : String(input).startsWith('/api/catalog') ? listed : [])),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    return fetchMock
+  }
+
+  it('starts with what was used last and keeps every trade folded with its count, in site order', async () => {
+    showLibrary()
+    const recent = await screen.findByRole('region', { name: '最近用過' })
+    expect(within(recent).getAllByRole('button').map((row) => row.querySelector('.catalog-row__name')?.textContent)).toEqual(['編輯 浴室拆除', '編輯 平釘天花板'])
+    const trades = within(screen.getByRole('region', { name: '項目分類' }))
+    expect(trades.getAllByRole('button').map((row) => row.textContent)).toEqual(['拆除1 項', '木作1 項', '油漆14 項'])
+    fireEvent.click(trades.getByRole('button', { name: /油漆/ }))
+    expect(trades.getByRole('button', { name: /油漆 *14/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(trades.getByText('油漆項目 13')).toBeInTheDocument()
+    fireEvent.click(trades.getByRole('button', { name: /油漆 *14/ }))
+    expect(trades.queryByText('油漆項目 13')).toBeNull()
+  })
+
+  it('finds an item at once by trade, name and brand without asking the server again', async () => {
+    const fetchMock = showLibrary()
+    await screen.findByRole('region', { name: '最近用過' })
+    const before = fetchMock.mock.calls.length
+    fireEvent.change(screen.getByLabelText('搜尋項目庫'), { target: { value: '油漆 a920' } })
+    expect(screen.getByRole('button', { name: /^編輯 油漆項目 3/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^編輯 油漆項目 2/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText('搜尋項目庫'), { target: { value: '沒有這項' } })
+    expect(screen.getByText('找不到「沒有這項」。')).toBeInTheDocument()
+    expect(fetchMock.mock.calls).toHaveLength(before)
+  })
+
+  it('says it saved on the row that was opened and gives the focus back to it', async () => {
+    showLibrary()
+    const recent = within(await screen.findByRole('region', { name: '最近用過' }))
+    fireEvent.click(recent.getByRole('button', { name: /^編輯 平釘天花板/ }))
+    const sheet = within(screen.getByRole('dialog', { name: '編輯項目' }))
+    fireEvent.change(sheet.getByLabelText('單價（NT$）'), { target: { value: '4200' } })
+    fireEvent.click(sheet.getByRole('button', { name: '儲存' }))
+    expect(await recent.findByRole('status')).toHaveTextContent('已儲存')
+    expect(recent.getByRole('button', { name: /^編輯 平釘天花板/ })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

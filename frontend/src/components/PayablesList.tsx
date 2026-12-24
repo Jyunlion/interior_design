@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { CrewContact, Payable } from '../api/types.ts'
 import '../styles/payables-list.css'
 import { duePayables, duePayableText, payableMessage, payablesByPayee, validPaidOn, type PayeeDues } from '../lib/expenses.ts'
-import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatNearDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import Money from './Money.tsx'
 import PaidOnField from './PaidOnField.tsx'
@@ -56,7 +56,7 @@ function PayableRow({ payable, today, onlyOne, onPaid }: { payable: Payable; tod
       <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
         <span className="group__main">
           <span className="group__title">{[payable.caseName, payable.trade].filter(Boolean).join('・')}</span>
-          <span className="muted">{formatDate(payable.spentOn)}</span>
+          <span className="muted">{formatNearDate(payable.spentOn)}</span>
           {due && <span className={payable.dueOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable, today)}</span>}
         </span>
         <Money amount={payable.amount} />

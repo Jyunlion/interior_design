@@ -10,23 +10,26 @@ import {
   documentLabel,
   documentMessage,
   drawingApprovalMessage,
-  formatFileSize,
-  groupDocuments,
+    groupDocuments,
   lastConfirmed,
   titleFromFileName,
 } from '../../lib/documents.ts'
-import { formatDate, todayInTaipei } from '../../lib/format.ts'
+import { formatNearDate, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
 import { drawingAnchor, isDrawingAnchor, revisionNote } from '../../lib/drawingUpdates.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
+import ActionBar from '../ActionBar.tsx'
+import ClampedNote from '../ClampedNote.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
+import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import DrawingCrewViews from './DrawingCrewViews.tsx'
 import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
@@ -109,6 +112,8 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   }
 
   const groups = groupDocuments(documents)
+  const today = todayInTaipei()
+  const leading = groups.find(({ latest }) => needsSending(latest, today))?.latest.id
 
   return (
     <section className="stack">
@@ -117,25 +122,22 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
         const row = target.groupId ?? 'new'
         return (
           <RowEditor key={row} rows={uploads} row={row}>
-            <UploadForm
-              caseId={caseData.id}
-              target={target}
-              scheduled={scheduled}
-              onCancel={() => uploads.close(row)}
-              onUploaded={(groupId) => {
-                uploads.close(row)
-                setUploaded(drawingAnchor(groupId))
-                reloadAll()
-              }}
-            />
+            <OpenedForm label={target.groupId ? `上傳新版本：${target.title}` : '上傳圖面或合約'}>
+              <UploadForm
+                caseId={caseData.id}
+                target={target}
+                scheduled={scheduled}
+                onCancel={() => uploads.close(row)}
+                onUploaded={(groupId) => {
+                  uploads.close(row)
+                  setUploaded(drawingAnchor(groupId))
+                  reloadAll()
+                }}
+              />
+            </OpenedForm>
           </RowEditor>
         )
       })}
-      {!uploads.isOpen('new') && (
-        <button type="button" className="button button--primary button--block" onClick={() => uploads.open('new')}>
-          上傳圖面或合約
-        </button>
-      )}
       {loaded && groups.length === 0 && <p className="muted">還沒有檔案。改版時按「上傳新版本」，師傅和業主的連結就會換成最新版。</p>}
       {groups.length > 0 && (
         <ul className="group">
@@ -154,6 +156,7 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
                 )
               }
               crewViews={crewViews}
+              leads={latest.id === leading}
               onChanged={reloadAll}
               onNewVersion={() => {
                 setUploaded('')
@@ -164,8 +167,24 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
           ))}
         </ul>
       )}
+      {!uploads.isOpen('new') && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={() => uploads.open('new')}>
+            上傳圖面或合約
+          </button>
+        </ActionBar>
+      )}
     </section>
   )
+}
+
+function waitingDaysOf({ approval }: CaseDocument, today: string): number {
+  return approval?.sentAt && !approval.confirmedAt ? daysWaitingSince(approval.sentAt, today) : 0
+}
+
+function needsSending(document: CaseDocument, today: string): boolean {
+  const { approval } = document
+  return Boolean(approval?.shareToken && !approval.confirmedAt) && (!approval?.sentAt || waitedTooLong(waitingDaysOf(document, today)))
 }
 
 const newDocument: UploadTarget = { title: '', category: 'drawing', clientVisible: true }
@@ -183,17 +202,32 @@ type RowProps = {
   scheduled: string[]
   reviewPanel: ReactNode
   crewViews: CaseDrawingViews
+  leads: boolean
   onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => Promise<void>
 }
 
-function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, onChanged, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, leads, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
   const [editingTrades, setEditingTrades] = useState(false)
   const trades = latest.trades ?? []
   const viewedByCrew = new Set(crewViews.views.map((view) => view.documentId))
   const [error, setError] = useState('')
+  const [showVersions, setShowVersions] = useState(false)
+  const [resending, setResending] = useState(false)
+  const awaiting = Boolean(latest.approval?.sentAt && latest.approval.shareToken && !latest.approval.confirmedAt)
+  const { menu } = useRowMenu({
+    subject: latest.title,
+    bare: true,
+    actions: [
+      { label: '上傳新版本', onSelect: onNewVersion },
+      ...(linkToken ? [] : [{ label: '傳檔案連結', onSelect: () => void handleLink() }]),
+      ...(awaiting && !resending ? [{ label: '再傳確認連結', onSelect: () => setResending(true) }] : []),
+      ...(latest.category === 'drawing' && !editingTrades ? [{ label: trades.length > 0 ? '改工種' : '標工種', onSelect: () => setEditingTrades(true) }] : []),
+      ...(showVersions ? [] : [{ label: older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除…', onSelect: () => setShowVersions(true) }]),
+    ],
+  })
 
   async function handleLink() {
     try {
@@ -206,37 +240,20 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
 
   return (
     <li id={drawingAnchor(latest.groupId)} className="group__item">
-      <div className="row">
+      <div className="card-head document-head">
         <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
           {latest.title}
         </a>
         <span className="badge">第 {latest.version} 版</span>
+        {menu}
       </div>
       <span className="muted">
-        {categoryLabel(latest.category)}・{formatDate(latest.createdAt)}・{formatFileSize(latest.size)}
+        {categoryLabel(latest.category)}・{formatNearDate(latest.createdAt)}
         {latest.clientVisible ? '・業主看得到' : '・僅自己'}
       </span>
       {trades.length > 0 && <span className="muted">給{trades.join('、')}看</span>}
-      {latest.note && <p className="pre-wrap">{latest.note}</p>}
+      {latest.note && <ClampedNote text={latest.note} about={latest.title} />}
       <ErrorText message={error} />
-      <div className="button-row">
-        <a className="button button--secondary button--small" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
-          開啟
-        </a>
-        <button type="button" className="button button--secondary button--small" onClick={onNewVersion}>
-          上傳新版本
-        </button>
-        {!linkToken && (
-          <button type="button" className="button button--secondary button--small" onClick={handleLink}>
-            傳檔案連結
-          </button>
-        )}
-        {latest.category === 'drawing' && !editingTrades && (
-          <button type="button" className="button button--secondary button--small" onClick={() => setEditingTrades(true)}>
-            {trades.length > 0 ? '改工種' : '標工種'}
-          </button>
-        )}
-      </div>
       {editingTrades && (
         <TradesEditor
           document={latest}
@@ -248,38 +265,42 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
           }}
         />
       )}
-      {linkToken && <ShareActions reveal token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
+      {linkToken && <ShareActions reveal token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} onClose={() => setLinkToken('')} />}
       {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} />}
       {reviewPanel}
-      <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
-      <details>
-        <summary>{older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除'}</summary>
-        <ul className="group">
-          {[latest, ...older].map((version) => (
-            <li key={version.id} className="group__item">
-              <div className="row">
-                <a className="document-link" href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
-                  第 {version.version} 版・{formatDate(version.createdAt)}
-                </a>
-                {version.approval?.confirmedAt ? (
-                  <span className="muted">業主已確認</span>
-                ) : viewedByCrew.has(version.id) ? (
-                  <span className="muted">師傅已看過，留作紀錄</span>
-                ) : (
-                  <ProposalDelete
-                    label={`${version.title} 第 ${version.version} 版`}
-                    action="刪除"
-                    actionLabel={`刪除 ${version.title} 第 ${version.version} 版`}
-                    consequence="傳過的檔案連結會打不開。"
-                    onDelete={() => onDelete(version)}
-                  />
-                )}
-              </div>
-              {version.note && version.id !== latest.id && <span className="muted pre-wrap">{version.note}</span>}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} leads={leads} resending={resending} onSent={() => setResending(false)} onChanged={onChanged} />
+      {showVersions && (
+        <section className="stack" aria-label={`${latest.title}的版本`}>
+          <ul className="group">
+            {[latest, ...older].map((version) => (
+              <li key={version.id} className="group__item">
+                <div className="row">
+                  <a className="document-link" href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
+                    第 {version.version} 版・{formatNearDate(version.createdAt)}
+                  </a>
+                  {version.approval?.confirmedAt ? (
+                    <span className="muted">業主已確認</span>
+                  ) : viewedByCrew.has(version.id) ? (
+                    <span className="muted">師傅已看過，留作紀錄</span>
+                  ) : (
+                    <ProposalDelete
+                      label={`${version.title} 第 ${version.version} 版`}
+                      action="刪除"
+                      actionLabel={`刪除 ${version.title} 第 ${version.version} 版`}
+                      consequence="傳過的檔案連結會打不開。"
+                      onDelete={() => onDelete(version)}
+                    />
+                  )}
+                </div>
+                {version.note && version.id !== latest.id && <span className="muted pre-wrap">{version.note}</span>}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="button button--quiet button--small" onClick={() => setShowVersions(false)}>
+            收起版本
+          </button>
+        </section>
+      )}
     </li>
   )
 }
@@ -328,10 +349,13 @@ type ApprovalProps = {
   latest: CaseDocument
   older: CaseDocument[]
   findOpen: FindOpen
+  leads: boolean
+  resending: boolean
+  onSent: () => void
   onChanged: () => void
 }
 
-function ClientApproval({ caseData, latest, older, findOpen, onChanged }: ApprovalProps) {
+function ClientApproval({ caseData, latest, older, findOpen, leads, resending, onSent, onChanged }: ApprovalProps) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const approval = latest.approval
@@ -349,6 +373,7 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
   async function recordSent(token: string) {
     try {
       await api.recordShareLinkSent(token)
+      onSent()
       onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -377,7 +402,8 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
 
   const shareToken = token || approval?.shareToken || ''
   const previous = lastConfirmed(older)
-  const waitingDays = approval?.sentAt ? daysWaitingSince(approval.sentAt, todayInTaipei()) : 0
+  const waitingDays = waitingDaysOf(latest, todayInTaipei())
+  const sending = shareToken !== '' && (!approval?.sentAt || resending)
   return (
     <div className="document-approval stack">
       <ErrorText message={error} />
@@ -387,29 +413,36 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
           {approval.sentAt && <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>}
         </p>
       ) : (
-        <p className="muted">
-          尚未請業主確認
-          {previous?.approval && `（${confirmedLabel(previous, previous.approval)}）`}
-        </p>
+        <div className="wait-line">
+          <p className="muted">
+            尚未請業主確認
+            {previous?.approval && `（${confirmedLabel(previous, previous.approval)}）`}
+          </p>
+          {!token && (
+            <button type="button" className="button button--secondary button--small" onClick={request}>
+              請業主確認這一版
+            </button>
+          )}
+        </div>
       )}
-      {shareToken ? (
+      {sending && (
         <ShareActions
-          reveal={Boolean(token)}
+          reveal={Boolean(token) || resending}
           token={shareToken}
           title="簽名確認連結：傳給業主簽名確認這一版"
           lineLabel="LINE 傳確認連結"
+          lineTone={leads || token || resending ? 'primary' : 'secondary'}
           message={drawingApprovalMessage(caseData, latest)}
           onShared={() => void recordSent(shareToken)}
+          onClose={resending ? onSent : undefined}
         />
-      ) : (
-        <button type="button" className="button button--secondary button--block" onClick={request}>
-          請業主確認這一版
-        </button>
       )}
-      {approval && shareToken && waitedTooLong(waitingDays) && (
+      {approval && shareToken && !sending && waitedTooLong(waitingDays) && (
         <ClientWaitReminder
+          inRow
+          leads={leads}
           label="圖面確認提醒"
-          waiting={`${documentLabel(latest)}傳出 ${waitingDays} 天，業主還沒簽名確認`}
+          waiting={`傳出 ${waitingDays} 天還沒簽名`}
           message={drawingApprovalReminderMessage(caseData, documentLabel(latest), shareUrl(shareToken))}
           lastRemindedAt={approval.lastRemindedAt}
           remindCount={approval.remindCount}

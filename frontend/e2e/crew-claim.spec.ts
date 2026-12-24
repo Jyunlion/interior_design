@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
@@ -20,6 +20,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('議定工錢（選填，NT$）').fill('120000')

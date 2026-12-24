@@ -76,3 +76,13 @@ export async function createIntakeLink(page: Page, label: string, note = ''): Pr
 export function leadRow(page: Page, name: string): Locator {
   return page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: name })
 }
+
+export async function openCrewForm(page: Page) {
+  await page.getByRole('button', { name: '排工班', exact: true }).click()
+  await expect(page.getByRole('group', { name: '排工班', exact: true })).toBeVisible()
+}
+
+export async function pickFromMore(area: Page | Locator, action: string, about = '') {
+  await area.getByRole('button', { name: new RegExp(`^更多：.*${about}`) }).click()
+  await area.getByRole('menuitem', { name: action }).click()
+}

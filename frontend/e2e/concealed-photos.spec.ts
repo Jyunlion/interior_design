@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -20,6 +20,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
 
   const crewPath = await test.step('scheduling a waterproofer fills in the photo list, and the designer edits it', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('油漆')
     await expect(page.getByRole('group', { name: '封起來前要拍的照片' })).toHaveCount(0)
     await page.getByLabel('工種', { exact: true }).fill('防水')

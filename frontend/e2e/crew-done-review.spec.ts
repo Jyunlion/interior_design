@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openHome } from './designer.ts'
+import { logIn, openCrewForm, openHome } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
@@ -13,6 +13,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
 
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('泥作')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))

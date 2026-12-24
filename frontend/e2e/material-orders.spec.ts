@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, taipeiDaysFromToday, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 test('designer records a material order that arrives after the crew, sees it on home, then marks it arrived', async ({ page }) => {
@@ -38,7 +38,7 @@ test('designer records a material order that arrives after the crew, sees it on 
     await row.getByRole('button', { name: `已到貨：${item}` }).click()
     await expect(row.getByText('已到貨', { exact: true })).toBeVisible()
     await expect(section.getByText(/到貨晚於進場/)).toHaveCount(0)
-    await row.getByRole('button', { name: `改回未到：${item}` }).click()
+    await pickFromMore(row, '改回未到')
     await expect(row.getByText('已下訂', { exact: true })).toBeVisible()
   })
 
@@ -87,7 +87,7 @@ test('designer records an arrived order as an expense, sees it on both sides, an
   })
 
   await test.step('deleting the expense returns the button on the order', async () => {
-    await expenseRows.first().getByRole('button', { name: '刪除', exact: true }).click()
+    await pickFromMore(expenseRows.first(), '刪除')
     await expenseRows.first().getByRole('button', { name: '確定刪除' }).click()
     await expect(expenseRows).toHaveCount(0)
     await page.goto(`/cases/${created.id}?tab=selections`)

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -31,6 +31,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
     await card.getByRole('button', { name: '＋ 大門鑰匙' }).click()
     await expect(card.getByRole('listitem').filter({ hasText: '大門鑰匙 ×1' })).toBeVisible()
     await expect(card.getByRole('button', { name: '＋ 大門鑰匙' })).toHaveCount(0)
+    await card.getByRole('button', { name: '自己填品項' }).click()
     await card.getByLabel('品項', { exact: true }).fill('陽台門遙控器')
     await card.getByLabel('數量').fill('2')
     await card.getByRole('button', { name: '加入點交清單' }).click()
@@ -66,8 +67,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
     await expect(card.getByText(/林美華 已於 .+簽收 2 項，清單已鎖定/)).toBeVisible()
     await expect(card.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
     await expect(card.getByRole('button', { name: '加入點交清單' })).toHaveCount(0)
-    await expect(card.getByRole('button', { name: '刪除' })).toHaveCount(0)
-    await expect(card.getByRole('button', { name: '編輯' })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: /^更多：/ })).toHaveCount(0)
     await expect(card.getByText('業主已收到')).toHaveCount(2)
   })
 
@@ -104,6 +104,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
   await test.step('scheduling across Saturday and Sunday warns but still saves', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('拆除')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(friday)

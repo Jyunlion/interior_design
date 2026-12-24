@@ -16,7 +16,7 @@ function CrewRosterCopy({ caseData, assignments, today }: Props) {
   return (
     <div className="stack">
       {uninsured.length > 0 && (
-        <p className="notice notice--warning" role="status">
+        <p className="muted" role="status">
           {uninsured.length} 位未提供意外險：{uninsured.join('、')}
         </p>
       )}

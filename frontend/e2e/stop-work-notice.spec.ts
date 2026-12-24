@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -123,6 +123,7 @@ test('stop-work notice applies to two cases, shows on client, crew and my-schedu
   await test.step('a schedule spanning the notice marks those days as non-working', async () => {
     await page.goto(`/cases/${appliedId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(`阿水${suffix}`)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(2))
@@ -146,6 +147,7 @@ test('stop-work notice applies to two cases, shows on client, crew and my-schedu
     await expect(banner(crewPage)).toHaveCount(0)
     await page.goto(`/cases/${appliedId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(2))
     await page.getByLabel('完成日（選填）').fill(taipeiDaysFromToday(10))

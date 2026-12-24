@@ -67,11 +67,18 @@ describe('a save that answers after the next edit was opened', () => {
     const api = heldServer({ [list]: { body }, [put]: { body: {} } })
     const release = api.hold(put)
     render(element, { wrapper: MemoryRouter })
-    const editButtons = () => screen.getAllByRole('button', { name: new RegExp(`^${edit}`) })
-    await waitFor(() => expect(editButtons()).toHaveLength(2))
-    fireEvent.click(editButtons()[0])
+    const waysToEdit = () => screen.getAllByRole('button', { name: new RegExp(`^(${edit}|更多：)`) })
+    const editFirst = () => {
+      fireEvent.click(waysToEdit()[0])
+      const inMenu = screen.queryByRole('menuitem', { name: edit })
+      if (inMenu) {
+        fireEvent.click(inMenu)
+      }
+    }
+    await waitFor(() => expect(waysToEdit()).toHaveLength(2))
+    editFirst()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
-    fireEvent.click(editButtons()[0])
+    editFirst()
     fireEvent.change(screen.getByDisplayValue(field), { target: { value: `${field}改` } })
     const loads = api.sent('GET', list.slice(4)).length
     release()

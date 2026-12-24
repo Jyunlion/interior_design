@@ -4,7 +4,7 @@ import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatNearDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -172,7 +172,7 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
       </div>
       {needed && <span className="text-warning">{needed}</span>}
       <span className="muted">
-        {request.trade}・{request.requester} {formatDateTime(request.createdAt)} 從進場連結回報
+        {request.trade}・{request.requester} {formatNearDateTime(request.createdAt)} 從進場連結回報
       </span>
       {request.reply && <span className="muted">已回覆：{request.reply}</span>}
       {sent && <span className="reminder-done">{sent}</span>}

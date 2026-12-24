@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -36,7 +36,7 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
 
   await test.step('fill a selection from the library', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByRole('button', { name: '從材料庫帶入' }).click()
     const sheet = page.getByRole('dialog', { name: '從材料庫帶入' })
     await sheet.getByLabel('搜尋材料庫').fill(suffix)
@@ -65,11 +65,10 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
   await test.step('save another selection into the library once', async () => {
     await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '書房', item: '燈具', spec: lamp, note: '', photoIds: [] })
     await page.reload()
-    const save = page.getByRole('button', { name: '存到材料庫：書房・燈具' })
-    await save.click()
+    await pickFromMore(page, '存到材料庫', '書房・燈具')
     await expect(page.getByText('✓ 已存到材料庫')).toBeVisible()
     await page.reload()
-    await save.click()
+    await pickFromMore(page, '存到材料庫', '書房・燈具')
     await expect(page.getByText('材料庫已經有這項')).toBeVisible()
     await page.goto('/catalog/materials')
     await page.getByLabel('搜尋材料庫').fill(lamp)

@@ -135,7 +135,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
     }
     await page.goto(`/cases/${caseId}?tab=selections`)
     await expect(page.getByText('主浴・鏡櫃')).toBeVisible()
-    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('位置').fill('客廳')
     await page.getByLabel('項目').fill('主燈')
     await page.getByLabel('品牌、型號或色號').fill('吊燈 A')

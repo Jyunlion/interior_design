@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Deposit } from '../../api/types.ts'
 import DepositsTab from './DepositsTab.tsx'
+import { findRowMenu, openRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 7, name: '王宅' } as Case
 
@@ -120,7 +121,8 @@ describe('DepositsTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: '標記已退' }))
     fireEvent.change(screen.getByLabelText('退還日'), { target: { value: '2026-11-30' } })
     fireEvent.click(screen.getByRole('button', { name: '確定已退' }))
-    await screen.findByRole('button', { name: '取消已退' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: '確定已退' })).toBeNull())
+    expect(within(openRowMenu({ about: '房東' })).getByRole('menuitem', { name: '取消已退' })).toBeEnabled()
     expect(screen.queryByLabelText('押金被扣提示')).toBeNull()
   })
 
@@ -176,7 +178,7 @@ describe('DepositsTab', () => {
     const deposit: Deposit = { id: 1, caseId: 7, payee: '房東', amount: 20000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '2026-12-01', refundedAmount: 20000, overdue: false, expenseId: null, createdAt: '' }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([deposit]))))
     render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
-    await screen.findByRole('button', { name: '取消已退' })
+    await findRowMenu('房東')
     expect(screen.queryByRole('button', { name: '記成支出' })).toBeNull()
   })
 

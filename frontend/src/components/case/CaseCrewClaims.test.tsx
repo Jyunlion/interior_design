@@ -72,7 +72,7 @@ describe('CaseCrewClaims', () => {
     render(<CaseCrewClaims caseId={7} />)
     expect(await screen.findByText('（1 筆待核對）')).toBeInTheDocument()
     expect(screen.getByText('已付款')).toBeInTheDocument()
-    expect(screen.getByText(/2026.*修改後重送$/)).toBeInTheDocument()
+    expect(screen.getByText(/\d+\/\d+ \d{2}:\d{2} 修改後重送$/)).toBeInTheDocument()
     expect(screen.getByText('師傅已修改後重送')).toBeInTheDocument()
 
     fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))

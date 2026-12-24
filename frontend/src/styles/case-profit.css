@@ -10,8 +10,9 @@
   overflow-wrap: anywhere;
 }
 
-.case-profit__line {
-  font-size: 1.0625rem;
+.case-profit__amount {
+  font-size: 1.375rem;
+  line-height: 1.3;
 }
 
 .case-profit__section {

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -30,7 +30,7 @@ test('a crew working from the old drawing is told what changed and leaves a reco
   })
 
   await test.step('the designer uploads version 2, says what changed and gets the LINE text', async () => {
-    await row.getByRole('button', { name: '上傳新版本' }).click()
+    await pickFromMore(row, '上傳新版本')
     await expect(page.getByRole('button', { name: '水電', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByRole('button', { name: '位置', exact: true }).click()

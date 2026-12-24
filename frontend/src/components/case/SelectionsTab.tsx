@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, NewSelectionInput, Selection, SelectionDeadline, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
 import { canRemindTodo } from '../../lib/clientTodoReminders.ts'
-import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
@@ -18,17 +17,20 @@ import { revealWhenSettled } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { differs, useGuardedClose, useGuardedSend, useKeepTyping, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
+import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import MaterialPicker from '../MaterialPicker.tsx'
+import OpenedForm from '../OpenedForm.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import SelectionPriceField from '../SelectionPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
-import SaveToLibrary from './SaveToLibrary.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
+import { useSaveToLibrary } from './useSaveToLibrary.tsx'
 import MeasuredSpacePicks from './MeasuredSpacePicks.tsx'
 import NewSelectionDeadline from './NewSelectionDeadline.tsx'
 import SelectionDecideBy from './SelectionDecideBy.tsx'
@@ -195,10 +197,11 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     <section className="stack">
       <ErrorText message={error} reveal />
       <SurfacesLink caseId={caseData.id} from="selections" />
-      <p className="hint">
-        {'同一位置、同一項目新增兩筆以上，業主會從中挑一個。'}
-        {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
-      </p>
+      <h2 className="section-title">
+        <span>
+          選材 {drafts > 0 && <span className="muted">{drafts} 項待業主確認</span>}
+        </span>
+      </h2>
       {untraded.size > 0 && (
         <p className="notice notice--warning" role="status">
           {untraded.size} 項還沒設工種，{[...new Set(untraded.values())].join('、')}師傅的連結看不到。
@@ -233,35 +236,32 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} run={run} />
       {adding.map((input) => (
         <RowEditor key={addKey(input)} rows={rows} row={addKey(input)}>
-          <SelectionForm
-            caseId={caseData.id}
-            initial={input}
-            taxRate={taxRate}
-            openItems={(location) => openItemsAt(selections, location)}
-            submitLabel="加入選材"
-            setsDeadline
-            scheduled={scheduled}
-            suggest={suggest}
-            tradeNeeds={tradeNeeds}
-            onCancel={() => rows.close(addKey(input))}
-            onSubmit={async (filled) => {
-              const created: { id?: number } = {}
-              const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, filled)))
-              if (stored) {
-                rows.close(addKey(input))
-                setSaved({ id: created.id ?? 0, text: '已加入' })
-              }
-              return stored
-            }}
-          />
+          <OpenedForm label="新增選材">
+            <SelectionForm
+              caseId={caseData.id}
+              initial={input}
+              taxRate={taxRate}
+              openItems={(location) => openItemsAt(selections, location)}
+              submitLabel="加入選材"
+              setsDeadline
+              scheduled={scheduled}
+              suggest={suggest}
+              tradeNeeds={tradeNeeds}
+              onCancel={() => rows.close(addKey(input))}
+              onSubmit={async (filled) => {
+                const created: { id?: number } = {}
+                const stored = await run(async () => Object.assign(created, await api.createSelection(caseData.id, filled)))
+                if (stored) {
+                  rows.close(addKey(input))
+                  setSaved({ id: created.id ?? 0, text: '已加入' })
+                }
+                return stored
+              }}
+            />
+          </OpenedForm>
         </RowEditor>
       ))}
-      {adding.length === 0 && (
-        <button type="button" className="button button--secondary button--block" onClick={() => startAdding(emptyInput)}>
-          ＋ 新增選材
-        </button>
-      )}
-      {loaded && selections.length === 0 && adding.length === 0 && <p className="empty">還沒有選材紀錄。</p>}
+      {loaded && selections.length === 0 && adding.length === 0 && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
       {selections.length > 0 && (
         <ul className="group">
           {entries.map(({ key, confirmed, rows }) =>
@@ -280,6 +280,13 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           <h3>選項已刪除，業主收回過的回覆</h3>
           <TakenBackAnswers takeBacks={removed} titled />
         </section>
+      )}
+      {adding.length === 0 && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={() => startAdding(emptyInput)}>
+            新增選材
+          </button>
+        </ActionBar>
       )}
     </section>
   )
@@ -338,8 +345,6 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   const form = useRef<HTMLFormElement>(null)
   const asOption = setsDeadline && initial.item !== ''
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
-
-  useEffect(() => (asOption && form.current ? revealWhenSettled(form.current) : undefined), [asOption])
 
   const trade = tradePicked ? input.trade : suggest(input)
 
@@ -504,6 +509,32 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
   const rejected = selection.status === 'rejected'
   const price = priceDeltaText(selection.priceDelta)
   const badge = statusBadges[selection.status]
+  const title = selectionTitle(selection)
+  const library = useSaveToLibrary(() => materialsApi.saveSelection(selection.id))
+  const hasFoot = !editingTrade && (draft || confirmed) && Boolean(missingTrade)
+  const { menu, confirm } = useRowMenu({
+    subject: `${title}（${selection.spec}）`,
+    bare: !hasFoot,
+    actions: [
+      ...(draft ? [{ label: '編輯', onSelect: startEditing }] : []),
+      ...(draft ? [{ label: '加一個選項', onSelect: onAddOption }] : []),
+      ...(confirmed && !editingTrade ? [{ label: selection.trade ? '改工種' : missingTrade ? '其他工種' : '選工種', onSelect: () => setEditingTrade(true) }] : []),
+      ...(library.action ? [library.action] : []),
+    ],
+    remove:
+      draft || rejected
+        ? {
+            label: `${title}（${selection.spec}）`,
+            consequence: draft ? '業主的選材連結上也不會再有這個選項。' : '業主回覆「都不喜歡」的紀錄和留言也會刪除。',
+            onDelete: deleteThenReload(run, () => api.deleteSelection(selection.id)),
+          }
+        : undefined,
+  })
+
+  function startEditing() {
+    onSaved('')
+    setEditing(true)
+  }
 
   if (editing) {
     return (
@@ -530,15 +561,15 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
     )
   }
 
-  const title = selectionTitle(selection)
   return (
     <li id={selectionAnchor(selection.id)} className={`group__item${selection.status === 'declined' || rejected ? ' selection--declined' : ''}`}>
-      <div className="row">
+      <div className="card-head">
         <span className="group__title">
           {title}
           {optionLabel && <span className="muted">（{optionLabel}）</span>}
         </span>
         <span className={`badge ${badge.className}`}>{badge.label}</span>
+        {!hasFoot && menu}
       </div>
       {saved && (
         <p className="selection-saved" role="status">
@@ -559,12 +590,12 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
       )}
       {confirmed && selection.confirmedAt && (
         <p className="hint">
-          {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
+          {selection.confirmedBy} 於 {formatNearDateTime(selection.confirmedAt)} 確認
         </p>
       )}
       {rejected && selection.rejectedAt && (
         <p className="hint">
-          {selection.rejectedBy} 於 {formatDateTime(selection.rejectedAt)} 回覆
+          {selection.rejectedBy} 於 {formatNearDateTime(selection.rejectedAt)} 回覆
         </p>
       )}
       {selection.clientComment && <p className="selection-comment pre-wrap">業主留言：{selection.clientComment}</p>}
@@ -586,43 +617,17 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
       )}
       {selection.trade && !editingTrade && <p className="muted">工種：{selection.trade}</p>}
       {editingTrade && <TradeEditor selection={selection} scheduled={scheduled} suggest={suggest} run={run} onClose={() => setEditingTrade(false)} />}
-      {confirmed && !editingTrade && (
-        <div className="button-row">
-          {missingTrade && (
-            <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setSelectionTrade(selection.id, { trade: missingTrade }))}>
-              設為{missingTrade}
-            </button>
-          )}
-          <button type="button" className="button button--quiet button--small" aria-label={`${selection.trade ? '改工種' : '選工種'}：${title}`} onClick={() => setEditingTrade(true)}>
-            {selection.trade ? '改工種' : missingTrade ? '其他工種' : '選工種'}
-          </button>
-        </div>
-      )}
       {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day, leadDays) => run(() => api.setSelectionDecideBy(selection.id, day, leadDays))} />}
-      {draft && (
-        <div className="button-row">
-          {missingTrade && (
-            <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setSelectionTrade(selection.id, { trade: missingTrade }))}>
-              設為{missingTrade}
-            </button>
-          )}
-          <button type="button" className="button button--quiet button--small" onClick={() => { onSaved(''); setEditing(true) }}>
-            編輯
+      {hasFoot && (
+        <div className="card-foot">
+          <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setSelectionTrade(selection.id, { trade: missingTrade ?? '' }))}>
+            設為{missingTrade}
           </button>
-          <button type="button" className="button button--quiet button--small" onClick={onAddOption}>
-            ＋ 加一個選項
-          </button>
-          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主的選材連結上也不會再有這個選項。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
+          {menu}
         </div>
       )}
-      {rejected && (
-        <div className="button-row">
-          <ProposalDelete label={`${title}（${selection.spec}）`} action="刪除" consequence="業主回覆「都不喜歡」的紀錄和留言也會刪除。" onDelete={deleteThenReload(run, () => api.deleteSelection(selection.id))} />
-        </div>
-      )}
-      <div className="button-row">
-        <SaveToLibrary save={() => materialsApi.saveSelection(selection.id)} title={title} />
-      </div>
+      {confirm}
+      {library.result}
     </li>
   )
 }

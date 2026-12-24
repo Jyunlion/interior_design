@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Warranty, WarrantyCheckin as WarrantyCheckinData } from '../../api/types.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatNearDate } from '../../lib/format.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
@@ -59,7 +59,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
   return (
     <div ref={section} id={warrantyCheckinAnchor} className="stack">
       {data?.sentAt ? (
-        <p className="muted">已在 {formatDate(data.sentAt)} 傳 LINE 邀業主檢查並報修</p>
+        <p className="muted">已在 {formatNearDate(data.sentAt)} 傳 LINE 邀業主檢查並報修</p>
       ) : (
         data &&
         (data.progressToken ? (

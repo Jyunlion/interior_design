@@ -47,7 +47,7 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
     await replies.getByRole('button', { name: new RegExp(caseName) }).click()
     await expect(page.getByRole('link', { name: /收回了 客浴 淋浴間壁磚的確認（霧面灰 30x60）/ })).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=selections`)
-    await expect(page.getByText('目前有 1 項待業主確認。')).toBeVisible()
+    await expect(page.getByText('1 項待業主確認', { exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: '業主收回過的回覆' })).toContainText('確認「霧面灰 30x60」（加 NT$ 500）')
   })
 
