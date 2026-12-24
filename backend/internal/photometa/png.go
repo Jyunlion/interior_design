@@ -58,8 +58,8 @@ func orientPNG(out *photoWriter, in *bufio.Reader, length int64) error {
 	if err := skip(in, 4); err != nil {
 		return err
 	}
-	if orientation := exifOrientation(exif); orientation != upright {
-		return writePNGChunk(out, "eXIf", orientationTIFF(orientation))
+	if kept := out.keptTIFF(exif); kept != nil {
+		return writePNGChunk(out, "eXIf", kept)
 	}
 	return nil
 }

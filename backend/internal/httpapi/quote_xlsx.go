@@ -166,6 +166,7 @@ func quoteDocument(quote store.Quote, c store.Case, studio quotexlsx.Studio, pay
 	return quotexlsx.Document{
 		Title:        "報價單",
 		Studio:       studio,
+		IssuedAt:     issued,
 		Fields:       fields,
 		Lines:        xlsxLines(quote.Items),
 		Subtotal:     quote.Subtotal,
@@ -196,6 +197,7 @@ func changeOrderDocument(order store.ChangeOrder, c store.Case, studio quotexlsx
 	return quotexlsx.Document{
 		Title:        "追加減變更單",
 		Studio:       studio,
+		IssuedAt:     issued,
 		Fields:       fields,
 		Lines:        xlsxLines(order.Items),
 		Subtotal:     order.Subtotal,

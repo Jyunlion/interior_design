@@ -25,7 +25,6 @@ import {
   type WeekBalance,
 } from '../lib/cashFlow.ts'
 import { moneyExample } from '../lib/format.ts'
-import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/cash-flow-desk.css'
 
 const forecastDays = 60
@@ -148,7 +147,6 @@ function CashFlowPage() {
   const [flow, setFlow] = useState<CashFlow | null>(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<CashFlowMode>('all')
-  const wide = useWideScreen()
   const [openingText, setOpeningText] = useState(loadOpeningBalance)
   const parsedOpening = openingBalanceOf(openingText)
   const opening = parsedOpening ?? openingBalanceOf(loadOpeningBalance()) ?? 0
@@ -191,7 +189,7 @@ function CashFlowPage() {
             </label>
             <MoneyReading text={openingText} explained />
             <ErrorText message={parsedOpening === null ? moneyExample : ''} />
-            <p className="hint">{wide ? '只存在這台裝置。' : '只存在這支手機。'}</p>
+            <p className="hint">只存在這台裝置。</p>
             <div className="segmented segmented--4" role="group" aria-label="估計金額">
               {modes.map((m) => (
                 <button

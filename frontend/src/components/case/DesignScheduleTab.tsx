@@ -161,7 +161,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
       reveal
       token={schedule.progressToken}
       title="把時程和進度連結傳給業主"
-      message={designScheduleMessage(caseData, schedule, today)}
+      message={designScheduleMessage(caseData, schedule, today, schedule.progressToken)}
       extra={
         <>
           {late > 0 && <p className="text-warning">有 {late} 步已經過了日期，建議先改好日期再傳。</p>}

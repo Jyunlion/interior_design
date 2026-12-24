@@ -122,7 +122,7 @@ describe('CaseClientItems', () => {
     expect(within(section).getByText('1 項自備品 3 天內要送到工地，還沒送到。')).toBeInTheDocument()
     expect(within(section).getByText(/前送到・已逾期 2 天・木作進場用/)).toHaveClass('text-danger')
     const text = decodeURIComponent(within(section).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')
-    expect(text).toContain('（日期已過）')
+    expect(text).toContain('・冰箱，請儘快送到工地\n')
   })
 
   it('creates the progress link first when there is none', async () => {

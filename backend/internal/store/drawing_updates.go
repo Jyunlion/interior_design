@@ -30,6 +30,7 @@ type DrawingVersionRef struct {
 	Version     int64     `json:"version"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	ContentType string    `json:"contentType"`
+	Preview     string    `json:"preview,omitempty"`
 }
 
 type CrewDrawingStatus struct {
@@ -94,6 +95,7 @@ type revisedDrawing struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	NeedsCheck  bool      `json:"needsCheck"`
 	Trades      string    `json:"trades"`
+	PlanFile    string    `json:"planFile"`
 }
 
 type drawingCrew struct {
@@ -117,7 +119,7 @@ type drawingCrewViewed struct {
 var drawingUpdatesColumn = `
 	CASE WHEN archived_at IS NULL AND accepted_at IS NULL AND EXISTS (SELECT 1 FROM case_documents d WHERE d.case_id = cases.id AND d.needs_crew_check) THEN json_build_object(
 		'versions', (SELECT json_agg(json_build_object('id', d.id, 'groupId', d.group_id, 'title', d.title, 'version', d.version, 'note', d.note,
-				'contentType', d.content_type, 'createdAt', d.created_at, 'needsCheck', d.needs_crew_check, 'trades', d.revision_trades) ORDER BY d.group_id, d.version)
+				'contentType', d.content_type, 'createdAt', d.created_at, 'needsCheck', d.needs_crew_check, 'trades', d.revision_trades, 'planFile', d.plan_file) ORDER BY d.group_id, d.version)
 			FROM case_documents d WHERE d.case_id = cases.id
 				AND d.group_id IN (SELECT changed.group_id FROM case_documents changed WHERE changed.case_id = cases.id AND changed.needs_crew_check)),
 		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayOf("ka") + `, 'endsOn', ka.ends_on, 'rework', ka.done_at IS NOT NULL,
@@ -211,7 +213,8 @@ func (u drawingUpdates) viewOf(documentID, assignmentID int64) (drawingCrewViewe
 }
 
 func (d revisedDrawing) ref() DrawingVersionRef {
-	return DrawingVersionRef{DocumentID: d.ID, Version: d.Version, UpdatedAt: d.CreatedAt, ContentType: d.ContentType}
+	return DrawingVersionRef{DocumentID: d.ID, Version: d.Version, UpdatedAt: d.CreatedAt, ContentType: d.ContentType,
+		Preview: CaseDocument{ContentType: d.ContentType, planFile: d.PlanFile}.planImage()}
 }
 
 func (d revisedDrawing) affects(trade string) bool {

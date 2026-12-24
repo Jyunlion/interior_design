@@ -49,7 +49,7 @@ func stripJPEG(out *photoWriter, in *bufio.Reader) error {
 		}
 		if marker == jpegAPP1 && !exifSeen && bytes.HasPrefix(payload, exifHeader) {
 			exifSeen = true
-			if err := writeJPEGOrientation(out, exifOrientation(payload)); err != nil {
+			if err := writeJPEGExif(out, out.keptTIFF(payload)); err != nil {
 				return err
 			}
 			continue
@@ -117,11 +117,11 @@ func writeJPEGSegment(out *photoWriter, marker byte, payload []byte) error {
 	return out.writeAll(header, payload)
 }
 
-func writeJPEGOrientation(out *photoWriter, orientation int) error {
-	if orientation == upright {
+func writeJPEGExif(out *photoWriter, tiff []byte) error {
+	if tiff == nil {
 		return nil
 	}
-	return writeJPEGSegment(out, jpegAPP1, append(bytes.Clone(exifHeader), orientationTIFF(orientation)...))
+	return writeJPEGSegment(out, jpegAPP1, append(bytes.Clone(exifHeader), tiff...))
 }
 
 func keptJPEGSegment(marker byte, payload []byte) []byte {

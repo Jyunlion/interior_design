@@ -1,4 +1,5 @@
 import type { Proposal, ProposalItem, ProposalOption, ProposalSection } from '../api/types.ts'
+import { shownOptionName } from './proposals.ts'
 
 export type SpaceSide = { option: ProposalOption; section: ProposalSection | undefined }
 
@@ -50,7 +51,7 @@ export function slideTitle(slide: Slide, proposal: Pick<Proposal, 'title' | 'opt
     case 'cover':
       return proposal.title
     case 'space':
-      return [slide.option.name, slide.section.name].filter(Boolean).join('　')
+      return [shownOptionName(slide.option.name, proposal.options.length === 1), slide.section.name].filter(Boolean).join('　') || proposal.title
     case 'compare':
       return `${slide.space.name}比較`
     case 'choose':

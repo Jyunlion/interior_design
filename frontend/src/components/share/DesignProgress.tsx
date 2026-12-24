@@ -1,5 +1,5 @@
 import type { ShareDesignStep } from '../../api/types.ts'
-import { clientStepDate, currentStepIndex } from '../../lib/designSchedule.ts'
+import { clientStepDate, currentStepIndex, designProgressAnchor } from '../../lib/designSchedule.ts'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/design-schedule.css'
 
@@ -8,7 +8,7 @@ type Props = { steps: ShareDesignStep[]; today: string }
 function DesignProgress({ steps, today }: Props) {
   const current = currentStepIndex(steps)
   return (
-    <ShareFold id="design-progress-title" title="設計進度" meta={current < 0 ? '設計都完成了，接著準備開工' : `目前：${steps[current].name}`} className="design-progress">
+    <ShareFold id={designProgressAnchor} title="設計進度" meta={current < 0 ? '設計都完成了，接著準備開工' : `目前：${steps[current].name}`} className="design-progress">
       <ol className="design-progress__steps">
         {steps.map((step, index) => (
           <li

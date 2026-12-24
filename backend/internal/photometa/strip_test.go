@@ -92,6 +92,50 @@ func TestStripKeepsOnlyTheOrientation(t *testing.T) {
 	}
 }
 
+func TestStripKeepingTheTimeKeepsOnlyTheTimeAndTheOrientation(t *testing.T) {
+	const at, zone = "2026:12:09 10:20:30", "+08:00"
+	exif := photometatest.EXIFTakenAt(at, zone)
+	plainPNG := photometatest.PlainPNG(20, 10)
+	webp := bytes.Join([][]byte{[]byte("WEBP"), photometatest.WebPChunk("VP8 ", "pixels"), photometatest.WebPChunk("EXIF", string(exif))}, nil)
+	for kind, photo := range map[string][]byte{
+		"jpeg": photometatest.JPEGTakenAt(at, zone),
+		"png":  bytes.Join([][]byte{plainPNG[:33], photometatest.PNGChunk("eXIf", string(exif)), plainPNG[33:]}, nil),
+		"webp": append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(webp))), webp...), //nolint:gosec
+	} {
+		t.Run(kind, func(t *testing.T) {
+			var kept, again bytes.Buffer
+			if err := StripKeepingTime(&kept, bytes.NewReader(photo)); err != nil {
+				t.Fatal(err)
+			}
+			tag := takenAtTIFF(photometatest.Orientation, at, zone)
+			if bytes.Contains(kept.Bytes(), []byte(photometatest.Place)) || bytes.Count(kept.Bytes(), tag) != 1 {
+				t.Fatalf("kept %q", kept.Bytes())
+			}
+			if gotAt, gotZone := takenAt(tag); gotAt != at || gotZone != zone || Orientation(tag) != photometatest.Orientation {
+				t.Errorf("read back %q %q %d", gotAt, gotZone, Orientation(tag))
+			}
+			if err := StripKeepingTime(&again, bytes.NewReader(kept.Bytes())); err != nil || !bytes.Equal(again.Bytes(), kept.Bytes()) {
+				t.Errorf("a kept photo is not stable: %v", err)
+			}
+			if shared := stripped(t, photo); bytes.Contains(shared, []byte(at)) {
+				t.Error("a shared photo tells when it was taken")
+			}
+		})
+	}
+}
+
+func TestStripKeepingTheTimeDropsATimeThatIsNotOne(t *testing.T) {
+	for _, at := range []string{"GPS 25.0330N 121.56", "0000:00:00 00:00:00", "2026:12:09"} {
+		var kept bytes.Buffer
+		if err := StripKeepingTime(&kept, bytes.NewReader(photometatest.JPEGTakenAt(at, "home!!"))); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(kept.Bytes(), []byte(at)) || bytes.Contains(kept.Bytes(), []byte("home!!")) {
+			t.Errorf("kept %q", at)
+		}
+	}
+}
+
 func TestStripLeavesACleanPhotoAsItIs(t *testing.T) {
 	plain := photometatest.PlainJPEG(300, 200)
 	if clean := stripped(t, plain); !bytes.Equal(clean, plain) {

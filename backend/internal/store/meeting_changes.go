@@ -203,7 +203,7 @@ func differing[L any](before, after []L) (left, right []L) {
 
 func proposalsChosenSince(ctx context.Context, tx *Tx, caseID int64, since time.Time) ([]MeetingProposalChoice, error) {
 	chosen := []MeetingProposalChoice{}
-	err := eachRow(ctx, tx, "proposals chosen in person", `SELECT p.title, o.name FROM design_proposals p JOIN design_proposal_options o ON o.proposal_id = p.id AND o.chosen_in_person
+	err := eachRow(ctx, tx, "proposals chosen in person", `SELECT p.title, `+schemeName+` FROM design_proposals p JOIN design_proposal_options o ON o.proposal_id = p.id AND o.chosen_in_person
 		WHERE p.case_id = ? AND p.status = ? AND p.in_person_at >= ? ORDER BY p.in_person_at, p.id`, []any{caseID, ProposalSent, formatTime(since)}, func(row rowScanner) error {
 		var choice MeetingProposalChoice
 		var title string

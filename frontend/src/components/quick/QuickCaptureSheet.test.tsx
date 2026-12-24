@@ -157,7 +157,7 @@ describe('quick capture', () => {
     fireEvent.change(await screen.findByLabelText('新增待辦'), { target: { value: '問磁磚顏色' } })
     server.offline = true
     press('存到 大安陳宅')
-    expect(await screen.findByRole('alert')).toHaveTextContent('內容留在這支手機')
+    expect(await screen.findByRole('alert')).toHaveTextContent('內容留在這台裝置')
     await phoneBack()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(plus()).toHaveAccessibleName('快速新增，1 筆還沒存')

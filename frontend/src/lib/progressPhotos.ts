@@ -21,7 +21,7 @@ export function clientPhotoCaption({ source, label, caption }: ClientPhoto): str
   }
   switch (source) {
     case 'scheme':
-      return label ? `您選的「${label}」` : '您選的方案'
+      return label ? `您選的「${label}」` : '您選的設計'
     case 'finished':
       return `完工後的${label}`
     case 'drawing':

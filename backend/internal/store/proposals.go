@@ -263,8 +263,10 @@ const proposalColumns = `p.id, p.case_id, p.group_id, p.version, p.title, p.desi
 	COALESCE((SELECT token FROM share_links l WHERE l.kind = '` + string(ShareProposal) + `' AND l.target_id = p.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
 	` + latestProposalID
 
+const schemeName = `CASE WHEN o.name ~ '^方案 [A-Z]$' AND NOT EXISTS (SELECT 1 FROM design_proposal_options other WHERE other.proposal_id = o.proposal_id AND other.id <> o.id) THEN '' ELSE o.name END`
+
 const clientProposalBriefs = `(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', p.id, 'groupId', p.group_id, 'latestId', ` + latestProposalID + `, 'title', p.title, 'version', p.version, 'status', p.status, 'sentAt', p.sent_at,
-	'confirmedAt', p.confirmed_at, 'confirmedBy', p.confirmed_by, 'option', (SELECT o.name FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen LIMIT 1), 'inPersonAt', p.in_person_at, 'inPersonOption', (SELECT o.name FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen_in_person LIMIT 1), 'lastRemindedAt', p.last_reminded_at, 'remindCount', p.remind_count, 'shareToken', pl.token) ORDER BY p.group_id, p.version), '[]')::text
+	'confirmedAt', p.confirmed_at, 'confirmedBy', p.confirmed_by, 'option', (SELECT ` + schemeName + ` FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen LIMIT 1), 'inPersonAt', p.in_person_at, 'inPersonOption', (SELECT ` + schemeName + ` FROM design_proposal_options o WHERE o.proposal_id = p.id AND o.chosen_in_person LIMIT 1), 'lastRemindedAt', p.last_reminded_at, 'remindCount', p.remind_count, 'shareToken', pl.token) ORDER BY p.group_id, p.version), '[]')::text
 	FROM design_proposals p
 	JOIN LATERAL (SELECT token FROM share_links WHERE kind = '` + string(ShareProposal) + `' AND target_id = p.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) pl ON true
 	WHERE p.case_id = c.id AND ((p.status IN ('` + string(ProposalSent) + `', '` + string(ProposalAsked) + `') AND NOT ` + newerSentProposal + `)

@@ -223,7 +223,7 @@ function MeetingQuestions() {
           return key !== ''
         }}
       />
-      <ActionBar status={[left > 0 ? `還有 ${left} 題沒問` : '都問完了', saveState.phase === 'failed' ? '還沒傳上去，先存在這支手機' : saveState.phase !== 'idle' && autosaveStatusText(saveState)].filter(Boolean).join('・')} statusTone={saveState.phase === 'failed' ? 'due' : 'done'}>
+      <ActionBar status={[left > 0 ? `還有 ${left} 題沒問` : '都問完了', saveState.phase === 'failed' ? '還沒傳上去，先存在這台裝置' : saveState.phase !== 'idle' && autosaveStatusText(saveState)].filter(Boolean).join('・')} statusTone={saveState.phase === 'failed' ? 'due' : 'done'}>
         <button type="button" className="button button--primary" onClick={review}>
           整理成需求
         </button>

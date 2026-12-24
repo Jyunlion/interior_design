@@ -74,7 +74,8 @@ type AgendaLine struct {
 	Picked  bool `json:"picked"`
 	Leaving bool `json:"leaving,omitempty"`
 
-	rank int64
+	rank     int64
+	placedOn string
 }
 
 type AgendaEdit struct {
@@ -86,9 +87,10 @@ type AgendaEdit struct {
 	Dropped   bool          `json:"dropped"`
 	SettledAt *time.Time    `json:"settledAt,omitempty"`
 
-	id     int64
-	caseID int64
-	rank   int64
+	id       int64
+	caseID   int64
+	rank     int64
+	placedOn string
 }
 
 type AgendaAppointment struct {
@@ -214,11 +216,11 @@ func (s *Store) nextAppointmentAndIntake(ctx context.Context, caseID int64) (*Ag
 func (s *Store) listAgendaEdits(ctx context.Context, scope caseScope) (byCase[AgendaEdit], error) {
 	where, args := scope.filter("case_id")
 	edits := byCase[AgendaEdit]{}
-	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, picked, dropped, rank, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
+	err := eachRow(ctx, s.db, "agenda edits", `SELECT id, case_id, line_key, title, outcome, decision, picked, dropped, rank, placed_on, settled_at FROM meeting_agenda_lines WHERE `+where+` ORDER BY id`, args,
 		func(row rowScanner) error {
 			var edit AgendaEdit
 			var settledAt sql.NullString
-			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Picked, &edit.Dropped, &edit.rank, &settledAt)
+			err := row.Scan(&edit.id, &edit.caseID, &edit.Key, &edit.Title, &edit.Outcome, &edit.Decision, &edit.Picked, &edit.Dropped, &edit.rank, &edit.placedOn, &settledAt)
 			edit.SettledAt = parseTime(settledAt)
 			edits.add(edit.caseID, edit)
 			return err
@@ -250,17 +252,41 @@ func (sources agendaSources) agenda() MeetingAgenda {
 		if derived[edit.Key] || !edit.shownWithoutSource() {
 			continue
 		}
-		agenda.Lines = append(agenda.Lines, edit.line().with(edit, urgent).withMaterials(places))
+		agenda.Lines = edit.line().with(edit, urgent).withMaterials(places).amongOpen(agenda.Lines)
 	}
 	agenda.Lines = append(agenda.Lines, sources.promises()...)
 	slices.SortStableFunc(agenda.Lines, func(a, b AgendaLine) int { return cmp.Compare(a.rank, b.rank) })
 	return agenda
 }
 
+func (line AgendaLine) amongOpen(lines []AgendaLine) []AgendaLine {
+	if line.InPersonAt == nil || line.placedOn == "" {
+		return append(lines, line)
+	}
+	i := slices.IndexFunc(lines, func(other AgendaLine) bool {
+		return cmp.Or(cmp.Compare(line.neededOn(), other.neededOn()), line.compareListed(other)) < 0
+	})
+	if i < 0 {
+		return append(lines, line)
+	}
+	return slices.Insert(lines, i, line)
+}
+
+func (line AgendaLine) compareListed(other AgendaLine) int {
+	switch {
+	case other.Kind == AgendaKind(FinalSizes) || other.Kind == AgendaNeed:
+		return -1
+	case other.Kind == line.Kind && len(line.Options) > 0 && len(other.Options) > 0:
+		return cmp.Compare(line.Options[0].ID, other.Options[0].ID)
+	}
+	return 1
+}
+
 func (line AgendaLine) with(edit AgendaEdit, urgent string) AgendaLine {
 	switch {
 	case edit.SettledAt == nil:
 		line.Outcome, line.Decision, line.rank = edit.Outcome, edit.Decision, edit.rank
+		line.placedOn = edit.placedOn
 	case edit.Outcome == AgendaTalked:
 		line.Talked, line.LastNote = true, edit.Decision
 	case edit.Outcome == AgendaLater:
@@ -331,6 +357,9 @@ func (sources agendaSources) derivedLines() []AgendaLine {
 }
 
 func (line AgendaLine) neededOn() string {
+	if line.Closed && line.placedOn != "" {
+		return line.placedOn
+	}
 	days := []string{crewReadinessNoLimit}
 	if line.Crew != nil {
 		days = append(days, line.Crew.StartsOn)

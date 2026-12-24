@@ -301,6 +301,10 @@
 }
 
 @media (min-width: 1024px) {
+  .page:has(.board--desk) {
+    --bar-height: 0px;
+  }
+
   .schedule-tools {
     display: flex;
     align-items: center;

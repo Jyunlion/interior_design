@@ -58,9 +58,9 @@ export async function deliver(draft: QuickDraft, keep: Keep, wanted: () => boole
     const photos = await keptPhotos(current)
     if (photos.length < current.photosWaiting) {
       if (current.kind === 'spot') {
-        throw new Refused('照片沒有留在這支手機，請刪掉這筆再拍一次')
+        throw new Refused('照片沒有留在這台裝置，請刪掉這筆再拍一次')
       }
-      throw new Refused(`有 ${current.photosWaiting - photos.length} 張照片沒有留在這支手機，請按「繼續」重新加入`)
+      throw new Refused(`有 ${current.photosWaiting - photos.length} 張照片沒有留在這台裝置，請按「繼續」重新加入`)
     }
     for (const kept of photos) {
       const { id, photoCases } = await upload(kept.file)

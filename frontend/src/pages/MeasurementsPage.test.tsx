@@ -273,7 +273,7 @@ describe('MeasurementsPage', () => {
       const view = renderPage()
       await openRoom('客廳')
       fireEvent.change(screen.getByLabelText('寬 cm'), { target: { value } })
-      expect(screen.getByText(/已自動暫存在這支手機/)).toBeInTheDocument()
+      expect(screen.getByText(/已自動暫存在這台裝置/)).toBeInTheDocument()
       view.unmount()
     }
 
@@ -311,12 +311,12 @@ describe('MeasurementsPage', () => {
       server.rooms = [{ ...living, widthCm: 500 }]
       const view = renderPage()
       const choice = within(await screen.findByRole('region', { name: '選要用哪一份丈量' }))
-      expect(choice.getByText(/手機上的.+客廳 7.1 坪/)).toBeInTheDocument()
+      expect(choice.getByText(/這台裝置的.+客廳 7.1 坪/)).toBeInTheDocument()
       expect(choice.getByText('系統已存的：客廳 7.9 坪')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '儲存丈量' })).toBeNull()
       view.unmount()
       renderPage()
-      fireEvent.click(await screen.findByRole('button', { name: '用手機上的' }))
+      fireEvent.click(await screen.findByRole('button', { name: '用這台裝置的' }))
       await openRoom('客廳')
       expect(screen.getByLabelText('寬 cm')).toHaveValue('450')
       expect(server.puts).toEqual([])

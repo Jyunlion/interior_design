@@ -134,7 +134,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
               做工程合約書
             </button>
           ) : canRevise ? null : open ? (
-            <Link className={`button ${quoteTone}`} to={quotePath(open.id, caseData.id)} aria-label={`${open.status === 'draft' ? '繼續編輯' : '查看'}第 ${open.version} 版報價`}>
+            <Link className={`button ${quoteTone}`} to={quotePath(open.id, caseData.id)} aria-label={`${open.status === 'draft' ? '繼續編輯' : '看'}第 ${open.version} 版報價`}>
               {`${open.status === 'draft' ? '編輯' : '看'}第 ${open.version} 版`}
             </Link>
           ) : (

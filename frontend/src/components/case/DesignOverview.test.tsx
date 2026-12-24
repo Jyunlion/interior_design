@@ -48,7 +48,7 @@ describe('DesignOverview', () => {
   it('says when this phone still holds measurements that were not saved', async () => {
     saveLocalMeasurements(7, [], [{ ...blankMeasurement('客廳'), length: '520', width: '410' }])
     show((url) => [url.endsWith('/measurements') ? [] : overview, 200])
-    expect(await screen.findByText('這支手機有沒儲存的')).toBeInTheDocument()
+    expect(await screen.findByText('這台裝置有沒儲存的')).toBeInTheDocument()
   })
 
   it('keeps the first quote one tap away while quoting', async () => {

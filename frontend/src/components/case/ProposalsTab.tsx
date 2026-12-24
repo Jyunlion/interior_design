@@ -4,7 +4,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Proposal } from '../../api/types.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { chosenOptionName, decidedInPerson, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
+import { chosenText, decidedInPerson, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
 import { presentPath } from '../../lib/proposalSlides.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -13,14 +13,14 @@ import '../../styles/proposal-list.css'
 
 function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'confirmed') {
-    const parts = [`${proposal.confirmedBy} 選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatNearDateTime(proposal.confirmedAt)]
+    const parts = [`${proposal.confirmedBy} ${chosenText(proposal)}`, reactionSummary(proposal.options), formatNearDateTime(proposal.confirmedAt)]
     return parts.filter(Boolean).join('・')
   }
   if (proposal.status === 'asked') {
     return [`${proposal.askedBy} 想再調整`, reactionSummary(proposal.options), formatNearDateTime(proposal.askedAt)].filter(Boolean).join('・')
   }
   if (decidedInPerson(proposal)) {
-    return [`選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatNearDateTime(proposal.inPersonAt ?? null)].filter(Boolean).join('・')
+    return [chosenText(proposal), reactionSummary(proposal.options), formatNearDateTime(proposal.inPersonAt ?? null)].filter(Boolean).join('・')
   }
   return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatNearDate(proposal.updatedAt)} 修改`
 }

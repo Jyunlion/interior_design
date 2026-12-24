@@ -1,4 +1,5 @@
 import type { AgendaLine, AgendaLineInput, AgendaOption, AgendaOutcome, FinalKind, MeetingAgenda, ReadinessGap } from '../api/types.ts'
+import { agendaRecordPath, viaAgendaPath } from './agendaPath.ts'
 import { appointmentDayLabel, appointmentWhen } from './appointments.ts'
 import { listPath } from './clientList.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequests.ts'
@@ -194,9 +195,9 @@ function intakeScreen(caseId: number, key: string): { to: string; label: string 
       return null
     case 'intake:budget':
     case 'intake:finish':
-      return { to: `/cases/${caseId}/edit`, label: '去案件資料' }
+      return { to: `/cases/${caseId}/edit?return=${encodeURIComponent(agendaRecordPath(caseId))}`, label: '去案件資料' }
     default:
-      return { to: `${listPath('needs', caseId)}?via=agenda`, label: `去${finalKindNames.needs}` }
+      return { to: viaAgendaPath(listPath('needs', caseId)), label: `去${finalKindNames.needs}` }
   }
 }
 
@@ -210,25 +211,24 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
       return null
     case 'request': {
       const tab = line.source ? questionTabs[line.source] : 'changes'
-      return { to: `/cases/${caseId}?tab=${tab}&via=agenda`, label: '去回覆業主' }
+      return { to: viaAgendaPath(`/cases/${caseId}?tab=${tab}`), label: '去回覆業主' }
     }
     case 'intake':
       return intakeScreen(caseId, line.key)
     case 'proposal':
-      return { to: `/proposals/${line.id}`, label: '去設計提案' }
+      return { to: viaAgendaPath(`/proposals/${line.id}`), label: '去設計提案' }
     case 'design_agreement':
-      return { to: `/design-agreements/${line.id}`, label: '去設計委託單' }
+      return { to: viaAgendaPath(`/design-agreements/${line.id}`), label: '去設計委託單' }
     case 'need':
     case 'needs':
     case 'outlets':
     case 'cabinets': {
       const kind = line.kind === 'need' ? 'needs' : line.kind
-      return { to: `${listPath(kind, caseId)}?via=agenda`, label: `去${finalKindNames[kind]}` }
+      return { to: viaAgendaPath(listPath(kind, caseId)), label: `去${finalKindNames[kind]}` }
     }
     default: {
       const kind: FinalKind = line.kind
-      const screen = recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')
-      return { to: screen.startsWith(`/cases/${caseId}?`) ? screen.replace('?', '?via=agenda&') : screen, label: `去${finalKindNames[kind]}` }
+      return { to: viaAgendaPath(recordScreen(caseId, kind, { id: line.id ?? 0 }, 'selections')), label: `去${finalKindNames[kind]}` }
     }
   }
 }

@@ -57,9 +57,12 @@ function PickGroup({ group, busy, onPick }: PickProps & { group: AgendaGroup }) 
         </ul>
       )}
       {long && (
-        <button type="button" className="agenda-group__more" aria-expanded={open} aria-label={`${open ? '收起' : '一件一件挑'}：${label}`} onClick={() => setOpen(!open)}>
+        <button type="button" className="agenda-group__more" aria-expanded={open} onClick={() => setOpen(!open)}>
           {!open && <span className={`agenda-group__names${count > 0 ? ' agenda-group__names--chosen' : ''}`}>{count > 0 ? `要談：${names}` : names}</span>}
-          <span className="agenda-group__toggle">{open ? '收起 ▴' : '一件一件挑 ▾'}</span>
+          <span className="agenda-group__toggle">
+            {open ? '收起 ▴' : '一件一件挑 ▾'}
+            <span className="visually-hidden">：{label}</span>
+          </span>
         </button>
       )}
     </section>

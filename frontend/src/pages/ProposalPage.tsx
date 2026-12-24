@@ -17,10 +17,11 @@ import ProposalSelections from '../components/ProposalSelections.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { loadClientTaste } from '../lib/clientTaste.ts'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { chosenOptionName, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
+import { chosenText, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { messageWithLink } from '../lib/share.ts'
@@ -45,7 +46,7 @@ function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: 
   return (
     <section className="notice notice--done stack" aria-label="當面選定">
       <p>
-        當面選了「<strong>{chosenOptionName(proposal)}</strong>」{marked && `，照片${marked}`}
+        當面<strong>{chosenText(proposal)}</strong>{marked && `，照片${marked}`}
       </p>
       <p className="muted">{formatNearDateTime(proposal.inPersonAt ?? null)} 你在簡報時記的，業主還沒從連結確認</p>
       <button type="button" className="button button--quiet button--small in-person-undo" disabled={busy} onClick={() => void undo()}>
@@ -100,7 +101,7 @@ function ProposalPage() {
     )
   }
 
-  const backTo = spaceBackPath(params, proposal.caseId) ?? `/cases/${proposal.caseId}?tab=proposals`
+  const backTo = spaceBackPath(params, proposal.caseId) ?? caseTabBack(params, proposal.caseId, 'proposals')
   const backToList = () => leaveQuietly(() => navigate(backTo, { replace: true }))
   const title = `設計提案（第 ${proposal.version} 版）`
 
@@ -136,7 +137,7 @@ function ProposalPage() {
     setBusy(true)
     try {
       const draft = await api.reviseProposal(proposalId)
-      navigate(`/proposals/${draft.id}`)
+      navigate(keepAgenda(`/proposals/${draft.id}`, params))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -166,7 +167,7 @@ function ProposalPage() {
         {repliedAt(proposal) && (
           <div className={`notice ${asked ? 'notice--warning' : 'notice--done'} notice-lead`}>
             <p>
-              {asked ? <strong>業主都不要，想再調整</strong> : <>業主選了「<strong>{chosenOptionName(proposal)}</strong>」</>}
+              {asked ? <strong>業主都不要，想再調整</strong> : <>業主<strong>{chosenText(proposal)}</strong></>}
               {marked && `，照片${marked}`}
             </p>
             {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
@@ -178,7 +179,7 @@ function ProposalPage() {
       {(proposal.status === 'confirmed' || inPerson) && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
       <ErrorText message={error || caseInfo.error} />
       {newerId > 0 && (
-        <Link className="button button--secondary button--block" to={`/proposals/${newerId}`}>
+        <Link className="button button--secondary button--block" to={keepAgenda(`/proposals/${newerId}`, params)}>
           這份有較新的版本，去看最新版
         </Link>
       )}

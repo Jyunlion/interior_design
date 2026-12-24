@@ -621,7 +621,7 @@ describe('ChangeOrderPage new order draft', () => {
       const remind = await within(box).findByRole('link', { name: 'LINE 提醒業主' })
       await waitFor(() => expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('王太太您好'))
       const text = decodeURIComponent(remind.getAttribute('href') ?? '')
-      expect(text).toContain('變更單「#1 更換給水管」回覆期限是 12/12（六）')
+      expect(text).toContain('變更單「#1 更換給水管」，不知道您看過了嗎？')
       expect(text).toContain('減少 NT$ 3,000，完工日會延後 2 天')
       expect(text).toContain('/s/co-token')
       fireEvent.click(remind)

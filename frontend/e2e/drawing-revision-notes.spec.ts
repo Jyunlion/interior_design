@@ -37,7 +37,7 @@ test('a crew working from the old drawing is told what changed and leaves a reco
     await page.getByLabel('這版改了什麼').fill('廚房插座右移')
     await page.getByRole('button', { name: '上傳', exact: true }).click()
     await expect(row.getByText('還有 1 組師傅沒看過新版')).toBeVisible()
-    await row.getByRole('button', { name: 'LINE 傳給水電 阿明' }).click()
+    await row.getByRole('button', { name: 'LINE 傳給師傅：水電 阿明' }).click()
     await expect(row.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('這版改了：位置：廚房插座右移')))
   })
 

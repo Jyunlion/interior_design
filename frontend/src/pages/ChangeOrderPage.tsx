@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
@@ -25,6 +25,7 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { caseTabBack } from '../lib/agendaPath.ts'
 import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
 import { recoverChangeOrder } from '../lib/changeOrderRecovery.ts'
 import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
@@ -67,6 +68,7 @@ function deleteConsequence(selections: Selection[], fromRequest: boolean, stopsC
 function ChangeOrderPage() {
   const params = useParams()
   const navigate = useNavigate()
+  const [query] = useSearchParams()
   const studioGate = useStudioGate('contact')
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
@@ -108,7 +110,7 @@ function ChangeOrderPage() {
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
   const needSpaces = useNeedSpaces(caseId, editable)
-  const backTo = `/cases/${caseId}?tab=changes`
+  const backTo = caseTabBack(query, caseId, 'changes')
   const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
   const recovery = refused && order ? recoverChangeOrder({ drafts, reason }, order, refused.selections) : null
@@ -382,7 +384,7 @@ function ChangeOrderPage() {
   if (orderId !== null && !order) {
     return (
       <main className="page">
-        <PageHeader title="變更單" backTo={caseId ? `/cases/${caseId}?tab=changes` : '/'} />
+        <PageHeader title="變更單" backTo={caseId ? backTo : '/'} />
         {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
       </main>
     )

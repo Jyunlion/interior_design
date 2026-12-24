@@ -98,6 +98,6 @@ describe('design overview', () => {
     expect(states({ steps: { total: 5, finished: 2, nextName: '平面配置', nextOn: '2026-12-23' } }).steps).toBe('act:12/23 平面配置，過了')
     expect(states({ steps: { total: 5, finished: 5 } }).steps).toBe('done:5 步都完成')
     expect(states({ measuredSpaces: 7, surfaceSpaces: 3 })).toMatchObject({ measurements: 'done:7 個空間', surfaces: 'started:3/7 個空間', spaces: 'started:7 間' })
-    expect(states({ measuredSpaces: 7 }, {}, true).measurements).toBe('act:這支手機有沒儲存的')
+    expect(states({ measuredSpaces: 7 }, {}, true).measurements).toBe('act:這台裝置有沒儲存的')
   })
 })

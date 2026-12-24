@@ -63,7 +63,7 @@ it('folds what is known and opens it with the known answer picked', async () => 
 it('keeps an answer on the phone while offline and sends it when the page opens again', async () => {
   const { page } = show({}, { offline: true })
   fireEvent.change(await screen.findByRole('textbox', { name: '室內大概幾坪？' }), { target: { value: '28' } })
-  expect(await screen.findByText(/還沒傳上去，先存在這支手機/)).toBeInTheDocument()
+  expect(await screen.findByText(/還沒傳上去，先存在這台裝置/)).toBeInTheDocument()
   page.unmount()
   const { calls } = show()
   expect(await screen.findByRole('button', { name: /室內大概幾坪？28 坪/ })).toBeInTheDocument()

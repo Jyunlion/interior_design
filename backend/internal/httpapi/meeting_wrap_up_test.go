@@ -218,6 +218,42 @@ func TestTheAgendaShowsOptionsAndRecordsTheChoice(t *testing.T) {
 	}
 }
 
+func TestAMaterialChosenInPersonKeepsItsPlaceOnTheAgenda(t *testing.T) {
+	t.Parallel()
+	sc := newOrderingCase(t)
+	sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2027-01-12", EndsOn: "2027-01-20"})
+	sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2027-02-12", EndsOn: "2027-02-20"})
+	ids := map[string]int64{}
+	for _, input := range []store.SelectionInput{
+		{Location: "書房", Item: "門片", Spec: "橡木", Trade: "木作"},
+		{Location: "客浴", Item: "壁磚", Spec: "亮面白", Trade: "泥作", PriceDelta: delta(9000)},
+		{Location: "客浴", Item: "壁磚", Spec: "霧面灰", Trade: "泥作"},
+		{Location: "主浴", Item: "地磚", Spec: "洗石子", Trade: "泥作"},
+		{Location: "玄關", Item: "壁紙", Spec: "米白", Trade: "壁紙"},
+	} {
+		ids[input.Spec] = sc.addSelection(sc.caseID, input).ID
+	}
+	sc.addNeeds(sc.caseID, needInput("主臥", "要梳妝台", store.NeedMust))
+	placed := func() []string {
+		return slices.DeleteFunc(agendaTitles(sc.agenda(sc.caseID).Lines), func(title string) bool { return strings.HasSuffix(title, "的價差") })
+	}
+	before := placed()
+	if want := []string{"客浴 壁磚", "主浴 地磚", "書房 門片", "玄關 壁紙"}; !slices.Equal(slices.DeleteFunc(slices.Clone(before), func(title string) bool { return !slices.Contains(want, title) }), want) {
+		t.Fatalf("before = %v", before)
+	}
+	sc.startMeeting(sc.caseID)
+	for _, spec := range []string{"橡木", "亮面白", "霧面灰", "米白", "洗石子"} {
+		sc.selectionInPerson(ids[spec], true, http.StatusOK)
+		if after := placed(); !slices.Equal(after, before) {
+			t.Fatalf("after choosing %s = %v, want %v", spec, after, before)
+		}
+	}
+	sc.selectionInPerson(ids["橡木"], false, http.StatusOK)
+	if after := placed(); !slices.Equal(after, before) {
+		t.Fatalf("after undoing = %v, want %v", after, before)
+	}
+}
+
 func TestTheMinutesListWhatChangedDuringTheMeeting(t *testing.T) {
 	t.Parallel()
 	tc, caseID := agendaCase(t)

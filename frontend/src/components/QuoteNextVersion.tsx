@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import type { Quote } from '../api/types.ts'
+import { keepAgenda } from '../lib/agendaPath.ts'
 import { quotePath } from '../lib/quoteLinks.ts'
 import DeleteConfirm from './DeleteConfirm.tsx'
 
@@ -30,10 +31,11 @@ export function UnsentVersionNotice({ version, replaces, onDrop }: { version: nu
 }
 
 export function ReplacedQuoteNotice({ caseId, newer }: { caseId: number; newer: NonNullable<Quote['newer']> }) {
+  const [params] = useSearchParams()
   return (
     <div className="notice stack">
       <p>{newer.status === 'draft' ? `正在改成第 ${newer.version} 版，還沒傳給業主。` : `已換成第 ${newer.version} 版。`}</p>
-      <Link className="button button--secondary button--small" to={quotePath(newer.id, caseId)}>
+      <Link className="button button--secondary button--small" to={keepAgenda(quotePath(newer.id, caseId), params)}>
         {newer.status === 'draft' ? `繼續編輯第 ${newer.version} 版` : `看第 ${newer.version} 版`}
       </Link>
     </div>

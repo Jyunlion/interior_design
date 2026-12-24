@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, photoUrl, thumbUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { formatShortDateTime } from '../lib/format.ts'
-import { chosenOptionName, decidedInPerson, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
+import { chosenText, decidedInPerson, previousReply, repliedAt, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
 import '../styles/proposal-previous-reply.css'
 import ErrorText from './ErrorText.tsx'
 
@@ -39,7 +39,7 @@ function ReplyAnswer({ reply }: { reply: Proposal }) {
   }
   return (
     <>
-      {decidedInPerson(reply) && '當面'}選了「<strong>{chosenOptionName(reply)}</strong>」
+      {decidedInPerson(reply) && '當面'}<strong>{chosenText(reply)}</strong>
     </>
   )
 }

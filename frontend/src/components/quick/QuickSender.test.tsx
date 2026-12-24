@@ -188,7 +188,7 @@ describe('records sent after the panel was closed', () => {
   it('says so when a photo did not stay on the phone instead of leaving it out', async () => {
     saveQuickDraft(pressedDraft({ kind: 'log', value: { summary: '放樣', concealedWork: false, photoIds: [] }, photosWaiting: 1 }))
     openApp()
-    expect(await screen.findByText('有 1 張照片沒有留在這支手機，請按「繼續」重新加入', undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('有 1 張照片沒有留在這台裝置，請按「繼續」重新加入', undefined, { timeout: 4000 })).toBeInTheDocument()
     expect(tries).toBe(0)
   })
 

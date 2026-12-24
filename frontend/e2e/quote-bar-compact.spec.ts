@@ -32,7 +32,7 @@ test('the draft quote bar stays slim and a split can be chosen before every quan
   await expect.poll(barHeight).toBeLessThanOrEqual(844 * 0.16)
 
   await bar.getByRole('button', { name: /^尚未儲存/ }).click()
-  await expect(bar.getByText(/有變更尚未儲存（已自動暫存在這支手機/)).toBeVisible()
+  await expect(bar.getByText(/有變更尚未儲存（已自動暫存在這台裝置/)).toBeVisible()
   await bar.getByRole('button', { name: /還有 1 項未填數量/ }).click()
   await page.getByLabel('數量', { exact: true }).fill('1')
   await bar.getByRole('button', { name: '儲存', exact: true }).click()

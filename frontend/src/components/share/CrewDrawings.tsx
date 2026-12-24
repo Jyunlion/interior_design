@@ -1,8 +1,9 @@
-import { shareProgressDocumentUrl, thumbUrl } from '../../api/client.ts'
+import { shareProgressDocumentUrl } from '../../api/client.ts'
 import type { CaseDocument, SharedPlan, ShareCrew, ShareDrawingView } from '../../api/types.ts'
-import { drawingsForCrew, previewTypes } from '../../lib/crewDrawings.ts'
+import { drawingsForCrew } from '../../lib/crewDrawings.ts'
 import { formatDate, formatShortDateTime } from '../../lib/format.ts'
 import DocumentList from './DocumentList.tsx'
+import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/crew-drawings.css'
@@ -14,17 +15,10 @@ function seenText(view: ShareDrawingView): string {
 }
 
 function OwnDrawing({ token, drawing, view, plans }: { token: string; drawing: CaseDocument; view?: ShareDrawingView; plans?: SharedPlan[] }) {
-  const url = shareProgressDocumentUrl(token, drawing.id)
   return (
     <li>
-      <a className="own-drawing" href={url} target="_blank" rel="noreferrer">
-        {previewTypes.includes(drawing.contentType) ? (
-          <img className="own-drawing__preview" src={thumbUrl(url)} alt="" loading="lazy" />
-        ) : (
-          <span className="own-drawing__preview own-drawing__preview--file" aria-hidden="true">
-            {drawing.contentType === 'application/pdf' ? 'PDF' : '圖'}
-          </span>
-        )}
+      <a className="own-drawing" href={shareProgressDocumentUrl(token, drawing.id)} target="_blank" rel="noreferrer">
+        <DrawingPreview token={token} documentId={drawing.id} contentType={drawing.contentType} preview={drawing.preview} className="own-drawing__preview" />
         <span className="own-drawing__text">
           <span className="own-drawing__title">{drawing.title}</span>
           <span className="muted">
@@ -91,15 +85,15 @@ function CrewDrawings({ token, crew }: Props) {
       {!shownAbove && own.length > 0 && (
         <>
           <h3 className="crew-drawings__heading">你要看的</h3>
-          <DocumentList token={token} documents={own} heading="" plans={crew.plans} />
+          <DocumentList token={token} documents={own} heading="" thumbs plans={crew.plans} />
           {untagged.length > 0 && <h3 className="crew-drawings__heading">其他施工圖</h3>}
         </>
       )}
-      <DocumentList token={token} documents={untagged} heading="" plans={crew.plans} />
+      <DocumentList token={token} documents={untagged} heading="" thumbs plans={crew.plans} />
       {others.length > 0 && (
         <details className="crew-drawings__others">
           <summary>其他工種的圖（{others.length} 份）</summary>
-          <DocumentList token={token} documents={others} heading="" showTrades />
+          <DocumentList token={token} documents={others} heading="" thumbs showTrades />
         </details>
       )}
     </ShareFold>

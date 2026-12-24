@@ -31,12 +31,16 @@ func (s *Store) ChooseSelectionInPerson(ctx context.Context, id int64, input Sel
 			return ErrNotFound
 		}
 		selection, now := selections[index], s.timestamp()
+		placedOn, err := s.placeOnAgenda(ctx, tx, selection)
+		if err != nil {
+			return err
+		}
 		standing := standingInPerson(selections, selection.place())
 		switch {
 		case input.Chosen && standing != nil && standing.ID == id:
 			return nil
 		case input.Chosen && selection.Status == SelectionDraft:
-			return recordInPersonSelection(ctx, tx, selections, selection, now)
+			return recordInPersonSelection(ctx, tx, selections, selection, placedOn, now)
 		case standing == nil || standing.AnswerID != selection.AnswerID || !input.Chosen && standing.ID != id:
 			return fmt.Errorf("%w: this option is not open for an in-person choice", ErrWrongState)
 		}
@@ -46,7 +50,7 @@ func (s *Store) ChooseSelectionInPerson(ctx context.Context, id int64, input Sel
 		if !input.Chosen {
 			return forgetInPersonLine(ctx, tx, selection)
 		}
-		return recordInPersonSelection(ctx, tx, answeredTogether(selections, standing.AnswerID), selection, now)
+		return recordInPersonSelection(ctx, tx, answeredTogether(selections, standing.AnswerID), selection, placedOn, now)
 	})
 	if err != nil {
 		return Selection{}, err
@@ -73,7 +77,7 @@ func answeredTogether(selections []Selection, answerID int64) []Selection {
 	return options
 }
 
-func recordInPersonSelection(ctx context.Context, tx *Tx, selections []Selection, chosen Selection, now string) error {
+func recordInPersonSelection(ctx context.Context, tx *Tx, selections []Selection, chosen Selection, placedOn, now string) error {
 	for _, option := range selections {
 		if option.Status != SelectionDraft || option.place() != chosen.place() {
 			continue
@@ -89,7 +93,7 @@ func recordInPersonSelection(ctx context.Context, tx *Tx, selections []Selection
 			return fmt.Errorf("decline selection in person: %w", err)
 		}
 	}
-	if err := listInPersonLine(ctx, tx, chosen, now); err != nil {
+	if err := listInPersonLine(ctx, tx, chosen, placedOn, now); err != nil {
 		return err
 	}
 	if err := clearSelectionsReminder(ctx, tx, chosen.CaseID); err != nil {
@@ -141,12 +145,32 @@ func (s Selection) agendaKey() string {
 	return string(FinalSelections) + agendaKeySeparator + s.placeName()
 }
 
-func listInPersonLine(ctx context.Context, tx *Tx, chosen Selection, now string) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO meeting_agenda_lines AS kept (case_id, line_key, title, outcome, picked, created_at)
-		SELECT m.case_id, ?, ?, ?, TRUE, ? FROM meeting_starts m WHERE m.case_id = ?
-		ON CONFLICT (case_id, line_key) DO UPDATE SET outcome = EXCLUDED.outcome, picked = TRUE, dropped = FALSE, settled_at = NULL,
+func (s *Store) placeOnAgenda(ctx context.Context, tx *Tx, selection Selection) (string, error) {
+	var meeting bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM meeting_starts WHERE case_id = ?)`, selection.CaseID).Scan(&meeting); err != nil {
+		return "", fmt.Errorf("find the meeting of an in-person choice: %w", err)
+	}
+	if !meeting {
+		return "", nil
+	}
+	agenda, err := s.readingIn(tx).CaseMeetingAgenda(ctx, selection.CaseID)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range agenda.Lines {
+		if line.Key == selection.agendaKey() {
+			return line.neededOn(), nil
+		}
+	}
+	return "", nil
+}
+
+func listInPersonLine(ctx context.Context, tx *Tx, chosen Selection, placedOn, now string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO meeting_agenda_lines AS kept (case_id, line_key, title, outcome, picked, placed_on, created_at)
+		SELECT m.case_id, ?, ?, ?, TRUE, ?, ? FROM meeting_starts m WHERE m.case_id = ?
+		ON CONFLICT (case_id, line_key) DO UPDATE SET outcome = EXCLUDED.outcome, picked = TRUE, dropped = FALSE, settled_at = NULL, placed_on = EXCLUDED.placed_on,
 			decision = CASE WHEN kept.settled_at IS NULL THEN kept.decision ELSE '' END, rank = CASE WHEN kept.settled_at IS NULL THEN kept.rank ELSE 0 END`,
-		chosen.agendaKey(), shortened(chosen.placeName(), maxAgendaTitleRunes), AgendaTalked, now, chosen.CaseID)
+		chosen.agendaKey(), shortened(chosen.placeName(), maxAgendaTitleRunes), AgendaTalked, placedOn, now, chosen.CaseID)
 	if err != nil {
 		return fmt.Errorf("list an in-person choice on the agenda: %w", err)
 	}

@@ -46,6 +46,28 @@ func EXIF(orientation uint16) []byte {
 	return append(tiff, Place...)
 }
 
+func EXIFTakenAt(at, zone string) []byte {
+	order := binary.LittleEndian
+	entry := func(tiff []byte, tag, kind uint16, count, value int) []byte {
+		return order.AppendUint32(order.AppendUint32(order.AppendUint16(order.AppendUint16(tiff, tag), kind), uint32(count)), uint32(value)) //nolint:gosec
+	}
+	tiff := append([]byte("II"), 42, 0, 8, 0, 0, 0, 3, 0)
+	const detailsAt = 8 + 2 + 3*12 + 4
+	const valuesAt = detailsAt + 2 + 2*12 + 4
+	tiff = entry(tiff, 0x010F, 2, len(Place), valuesAt)
+	tiff = entry(tiff, 0x0112, 3, 1, Orientation)
+	tiff = entry(tiff, 0x8769, 4, 1, detailsAt)
+	tiff = append(tiff, 0, 0, 0, 0, 2, 0)
+	tiff = entry(tiff, 0x9003, 2, len(at)+1, valuesAt+len(Place))
+	tiff = entry(tiff, 0x9011, 2, len(zone)+1, valuesAt+len(Place)+len(at)+1)
+	return append(append(tiff, 0, 0, 0, 0), Place+at+"\x00"+zone+"\x00"...)
+}
+
+func JPEGTakenAt(at, zone string) []byte {
+	plain := PlainJPEG(40, 30)
+	return bytes.Join([][]byte{plain[:2], JPEGSegment(0xE1, "Exif\x00\x00"+string(EXIFTakenAt(at, zone))), plain[2:]}, nil)
+}
+
 func drawn(width, height int) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	for y := range height {

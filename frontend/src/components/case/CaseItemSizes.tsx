@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { errorMessage, itemSizesApi, photoUrl } from '../../api/client.ts'
 import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
 import { answeredByClient, askedItems, gapsText, isSizeOnly, itemSizesAnchor, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
+import { shareUrlAt } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -247,7 +248,7 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
             reveal
             token={progressToken}
             title={`請業主填 ${toAnswer.length} 項尺寸`}
-            message={sizesAskMessage(caseData, toAnswer)}
+            message={sizesAskMessage(caseData, toAnswer, shareUrlAt(progressToken, itemSizesAnchor))}
             onShared={() => void run(() => itemSizesApi.recordAsked(caseData.id))}
             onClose={() => setSharing(false)}
           />

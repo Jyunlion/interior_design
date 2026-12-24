@@ -77,6 +77,23 @@ function SpaceSpread({ section, option, coverId, onOpen, ...photos }: Photos & {
   )
 }
 
+function OptionHead({ option: { name, description, chosen }, chosenLabel }: { option: ProposalOption; chosenLabel: string }) {
+  if (!name && !description) {
+    return null
+  }
+  return (
+    <div className="spread__text">
+      {name && (
+        <div className="proposal-option__name">
+          <h2>{name}</h2>
+          {chosen && <span className="badge badge--confirmed">{chosenLabel}</span>}
+        </div>
+      )}
+      {description && <p className="pre-wrap">{description}</p>}
+    </div>
+  )
+}
+
 function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', ...photos }: Props) {
   const viewing = usePhotoViewing()
   const inOrder = photosInOrder(options, coverId)
@@ -85,15 +102,7 @@ function ProposalBoard({ options, coverId, chosenLabel = '業主選這個', ...p
     <>
       {options.map((option) => (
         <section key={option.id} id={proposalOptionAnchor(option)} className="proposal-option" aria-label={option.name || undefined}>
-          {option.name && (
-            <div className="spread__text">
-              <div className="proposal-option__name">
-                <h2>{option.name}</h2>
-                {option.chosen && <span className="badge badge--confirmed">{chosenLabel}</span>}
-              </div>
-              {option.description && <p className="pre-wrap">{option.description}</p>}
-            </div>
-          )}
+          <OptionHead option={option} chosenLabel={chosenLabel} />
           {option.sections.map((section) => (
             <SpaceSpread key={section.id} section={section} option={option} coverId={coverId} onOpen={viewing.open} {...photos} />
           ))}

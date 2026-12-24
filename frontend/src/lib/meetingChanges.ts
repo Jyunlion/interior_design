@@ -17,7 +17,7 @@ function sizeChanges(before: MeetingSize[], after: MeetingSize[]): string[] {
 
 export function meetingChanges({ before, after, proposals }: MeetingChanges): string[] {
   const lists: [string, string[]][] = [
-    ['設計提案', proposals.map(({ title, option }) => `${title}當面選定「${option}」`)],
+    ['設計提案', proposals.map(({ title, option }) => `${title}當面${option ? `選定「${option}」` : '同意照這個方向'}`)],
     ['需求清單', needChanges(before.needs, after.needs)],
     ['開關插座表', outletChanges(before.outlets, after.outlets)],
     ['櫃體表', cabinetChanges(before.cabinets, after.cabinets)],
