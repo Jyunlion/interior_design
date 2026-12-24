@@ -8,6 +8,7 @@ import '../test/loadedShareViews.ts'
 const caseInfo = { name: '林宅', address: '台北市', clientName: '林美華' }
 const noMoney = { lines: [], total: 0, paid: 0, remaining: 0 }
 
+const task: ClientTodo = { kind: 'task', id: 7, title: '選門把', overdue: false }
 const needs: ClientTodo = { kind: 'needs', title: '需求清單', overdue: false, token: 'needs-token' }
 const outlets: ClientTodo = { kind: 'outlets', title: '開關插座表', overdue: false, token: 'outlets-token' }
 const quote: ClientTodo = { kind: 'quote', title: '報價單 第 1 版', dueOn: '2026-12-01', overdue: true, token: 'quote-token' }
@@ -63,6 +64,10 @@ describe('answering documents one after another from the progress link', () => {
           'outlets-token': () => listView('outlets', !left.includes(outlets)),
           'quote-token': () => quoteView,
           'pay-token': () => paymentView,
+          'progress-token/todos/7/done': () => {
+            left = left.filter((todo) => todo !== task)
+            return progressView(left)
+          },
           'needs-token/needs-confirm': () => {
             left = left.filter((todo) => todo !== needs)
             return listView('needs', true)
@@ -108,8 +113,8 @@ describe('answering documents one after another from the progress link', () => {
     const afterOutlets = await confirmList(/^確認這份開關插座表/)
     expect(await within(afterOutlets).findByText('目前沒有其他要您處理的事。')).toBeInTheDocument()
     fireEvent.click(within(afterOutlets).getByRole('link', { name: '回進度頁' }))
-    expect(await screen.findByText('目前沒有需要您處理的事。')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('heading', { name: '待您處理' })).toHaveFocus())
+    const nothingLeft = await screen.findByText('目前沒有需要您處理的事。')
+    await waitFor(() => expect(nothingLeft).toHaveFocus())
     expect(router.state.location.pathname).toBe('/s/progress-token')
     expect(router.state.location.state).toBeNull()
   })
@@ -169,14 +174,15 @@ describe('answering documents one after another from the progress link', () => {
     await vi.waitFor(() => expect(screen.getByRole('heading', { name: '簽名前想問的' })).toHaveFocus())
   })
 
-  it('carries the name typed on the progress page to the next document without a button', async () => {
-    left = [{ kind: 'task', id: 7, title: '選門把', overdue: false }, needs]
-    const router = open('/s/progress-token')
+  it('carries the name from an answer sent on the progress page to the next document', async () => {
+    left = [task, needs]
+    open('/s/progress-token')
+    fireEvent.click(await screen.findByRole('button', { name: '我完成了' }))
     fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林美華' } })
-    fireEvent.click(screen.getByRole('link', { name: /確認需求清單/ }))
+    fireEvent.click(screen.getByRole('button', { name: '送出，我完成了' }))
+    await waitFor(() => expect(left).toEqual([needs]))
+    fireEvent.click(await screen.findByRole('link', { name: /確認需求清單/ }))
     expect(await screen.findByRole('button', { name: /^確認這份需求清單/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('您的姓名')).toHaveValue('林美華')
-    await router.navigate(-1)
-    expect(await screen.findByText('林美華')).toBeInTheDocument()
+    expect(screen.getByText('林美華')).toBeInTheDocument()
   })
 })
