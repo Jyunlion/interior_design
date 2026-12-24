@@ -25,7 +25,7 @@
 - 草稿中的減項（扣除）也一起調，因為單價同樣代表行情。
 
 ## 技術設計
-- `domain.PriceAdjustment{Mode, Value}` 與 `AdjustPrice(price) (adjusted, clamped)`：進位與壓 0 規則放 `domain`；前端 `lib/priceAdjust.ts` 同規則，兩邊用同一組案例測試。
+- `domain.PriceAdjustment{Mode, Value}` 與 `PriceAdjustment.Apply(price) (adjusted, clamped)`：進位與壓 0 規則放 `domain`；前端 `lib/priceAdjust.ts` 同規則，兩邊用同一組案例測試。
 - `store.PreviewCatalogPriceAdjust` / `AdjustCatalogPrices`（`catalog_price_adjust.go`）：讀全部項目庫（不受列表 200 筆上限影響），依工種篩選後計算；套用在 `inTx` 裡 `SELECT ... FOR UPDATE` 重新計算再逐筆 `UPDATE`，只動 `catalog_items`，不碰 `quotes`／`change_orders`。不改 `use_count`。
 - API：`POST /api/catalog/price-adjust/preview`（數值 0 也可，用來取得工種清單）與 `POST /api/catalog/price-adjust`（沒有要調整的項目回 400）。輸入 `CatalogPriceAdjustInput{trades, mode, value, includeCost}`，加進 `inputs.ts` 與 `frontend_contract_test.go`。
 - 前端：`components/PriceAdjustForm.tsx`（共用表單與預覽）、`CatalogPriceAdjust.tsx`（項目庫面板，呼叫預覽 API）、`QuotePriceAdjust.tsx`（草稿面板，前端計算）。
@@ -34,21 +34,7 @@
 ## 風險
 - 預覽與確認之間項目庫若被改，確認時以當下資料重新計算，數字可能與預覽略有差異（單一使用者，機率低）。
 
-## 決策與規則
-
-### 重大決策（已照建議處理）
-- 進位規則：百分比調整後滿 NT$1,000 四捨五入到十元、未滿到元；固定金額不進位。規則放 `domain.PriceAdjustment.Apply` 與 `frontend/src/lib/priceAdjust.ts`，兩邊同一組案例測試。
-- 單價或成本為 0 的項目不調（避免把未定價變成有價）；固定金額調到負數壓成 0 並警告。
-- 預覽後項目庫若被改，以確認當下的資料重算。
-- 草稿的減項也一起調；項目庫調價不改 `use_count`，只更新 `updated_at`。
-
-### 規則
-| # | 規則 | 實作位置 | 測試 |
-|---|------|----------|------|
-| 1 | 百分比 −50～+100，金額 ±100 萬 | `backend/internal/domain/price_adjust.go` | `TestPriceAdjustmentValidate`、`priceAdjust.test.ts` |
-| 2 | 進位：滿千到十元、未滿到元；金額不進位 | 同上 | `TestPriceAdjustmentApply`、`adjustPrice` |
-| 3 | 低於 0 壓成 0 並計數警告 | 同上、`PriceAdjustForm.tsx` | 同上、`QuotePriceAdjust.test.tsx` |
-| 4 | 只調選到的工種（空 = 全部，含未分工種），0 元不調 | `backend/internal/store/catalog_price_adjust.go` | `TestCatalogPriceAdjustPreviewsThenAppliesByTrade` |
-| 5 | 已確認報價與已簽變更單不受影響 | 只更新 `catalog_items` | `TestCatalogPriceAdjustLeavesQuotesAndChangeOrdersAlone` |
-| 6 | 選「調低」就是負數；直接打 `-10` 會切到「調低」 | `lib/priceAdjust.ts` `typedAdjustment`、`parseRule` | `priceAdjust.test.ts`、`QuotePriceAdjust.test.tsx` |
-| 7 | 草稿調整不送出、可復原 | `frontend/src/components/QuotePriceAdjust.tsx` | `QuotePriceAdjust.test.tsx` |
+## 規則位置
+- 進位與壓 0：`domain/price_adjust.go`、`lib/priceAdjust.ts`。
+- 直接打 `-10` 會切到「調低」：`lib/priceAdjust.ts` 的 `typedAdjustment`、`parseRule`。
+- 項目庫調價只更新 `catalog_items`，已確認報價與已簽變更單不受影響。
