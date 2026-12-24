@@ -13,11 +13,13 @@ const between = (value: number, low: number, high: number) => Math.min(Math.max(
 
 export const fraction = (value: number) => between(value, 0, 1)
 
+const pinRoom = { side: 18, above: 40, below: 6 }
+
 export function fitted(stage: Size, image: Size): Size {
-  if (image.width <= 0 || image.height <= 0) {
+  if (image.width <= 0 || image.height <= 0 || stage.width <= 0 || stage.height <= 0) {
     return { width: 0, height: 0 }
   }
-  const scale = Math.min(stage.width / image.width, stage.height / image.height)
+  const scale = Math.max(0, Math.min((stage.width - 2 * pinRoom.side) / image.width, (stage.height - pinRoom.above - pinRoom.below) / image.height))
   return { width: image.width * scale, height: image.height * scale }
 }
 
@@ -25,15 +27,16 @@ export function maxZoom(fit: Size, image: Size): number {
   return fit.width > 0 ? between((image.width / fit.width) * sharpestPixel, leastMaxZoom, greatestMaxZoom) : leastMaxZoom
 }
 
-function clampedAxis(offset: number, stage: number, plan: number): number {
-  return plan <= stage ? (stage - plan) / 2 : between(offset, stage - plan, 0)
+function clampedAxis(offset: number, stage: number, plan: number, before: number, after: number): number {
+  const least = stage - plan - after
+  return least >= before ? (least + before) / 2 : between(offset, least, before)
 }
 
 export function clamped(view: View, stage: Size, fit: Size): View {
   return {
     zoom: view.zoom,
-    x: clampedAxis(view.x, stage.width, fit.width * view.zoom),
-    y: clampedAxis(view.y, stage.height, fit.height * view.zoom),
+    x: clampedAxis(view.x, stage.width, fit.width * view.zoom, pinRoom.side, pinRoom.side),
+    y: clampedAxis(view.y, stage.height, fit.height * view.zoom, pinRoom.above, pinRoom.below),
   }
 }
 

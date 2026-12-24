@@ -14,6 +14,7 @@ func (a *api) registerPlanPins(mux *http.ServeMux) {
 		"PUT /api/documents/{id}/plan-image":          a.savePlanImage,
 		"POST /api/documents/{id}/pins":               a.addPlanPin,
 		"POST /api/documents/{id}/pins-checked":       a.markPlanPinsChecked,
+		"POST /api/documents/{id}/pins-finished":      a.finishPlacingPins,
 		"PUT /api/plan-pins/{id}":                     a.changePlanPin,
 		"DELETE /api/plan-pins/{id}":                  a.deletePlanPin,
 	}
@@ -81,6 +82,18 @@ func (a *api) markPlanPinsChecked(w http.ResponseWriter, r *http.Request) {
 	}
 	plan, err := a.store.MarkPlanPinsChecked(r.Context(), id)
 	respond(w, http.StatusOK, plan, err)
+}
+
+func (a *api) finishPlacingPins(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.FinishPlacingPins(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) changePlanPin(w http.ResponseWriter, r *http.Request) {

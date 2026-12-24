@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
-import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
+import { pinsFinished } from '../../api/plans.ts'
+import type { Case, CaseCrewAssignment, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
 import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import {
   categoryLabel,
@@ -10,7 +11,7 @@ import {
   documentLabel,
   documentMessage,
   drawingApprovalMessage,
-    groupDocuments,
+  groupDocuments,
   lastConfirmed,
   titleFromFileName,
 } from '../../lib/documents.ts'
@@ -33,6 +34,7 @@ import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import DrawingCrewViews from './DrawingCrewViews.tsx'
+import DrawingThumb from './DrawingThumb.tsx'
 import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -53,7 +55,8 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   const [loaded, setLoaded] = useState(false)
   const uploads = useRowEditors()
   const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
-  const [scheduled, setScheduled] = useState<string[]>([])
+  const [crews, setCrews] = useState<CaseCrewAssignment[]>([])
+  const scheduled = useMemo(() => openTrades(crews), [crews])
   const [crewViews, setCrewViews] = useState<CaseDrawingViews>(noCrewViews)
   const [uploaded, setUploaded] = useState('')
   const [error, setError] = useState('')
@@ -71,6 +74,13 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   )
   const { load: loadCrewViews } = useFreshLoad(caseData.id, () => api.listDrawingViews(caseData.id), (result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }), showFailure)
 
+  const { load: loadCrews } = useFreshLoad(
+    caseData.id,
+    () => pinsFinished().then(() => api.listCaseSchedule(caseData.id)),
+    setCrews,
+    () => setCrews([]),
+  )
+
   const revealId = uploaded || (isDrawingAnchor(anchor) ? anchor : '')
   useEffect(() => {
     const row = loaded && !uploads.anyOpen && revealId ? document.getElementById(revealId) : null
@@ -82,15 +92,9 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   function reloadAll() {
     void loadDocuments()
     void loadCrewViews()
+    void loadCrews()
     onChanged?.()
   }
-
-  useEffect(() => {
-    api
-      .listCaseSchedule(caseData.id)
-      .then((assignments) => setScheduled(openTrades(assignments)))
-      .catch(() => setScheduled([]))
-  }, [caseData.id])
 
   useEffect(() => {
     let active = true
@@ -159,6 +163,7 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
                   )
                 }
                 crewViews={crewViews}
+                crews={crews}
                 leads={latest.id === leading}
                 onChanged={reloadAll}
                 onNewVersion={() => {
@@ -206,13 +211,14 @@ type RowProps = {
   scheduled: string[]
   reviewPanel: ReactNode
   crewViews: CaseDrawingViews
+  crews: CaseCrewAssignment[]
   leads: boolean
   onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => Promise<void>
 }
 
-function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, leads, onChanged, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, crews, leads, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
   const [editingTrades, setEditingTrades] = useState(false)
   const trades = latest.trades ?? []
@@ -244,25 +250,30 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
 
   return (
     <li id={drawingAnchor(latest.groupId)} className="group__item">
-      <div className="card-head document-head">
-        <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
-          {latest.title}
-        </a>
-        <span className="badge">第 {latest.version} 版</span>
+      <div className="drawing-row">
+        <DrawingThumb document={latest} />
+        <div className="drawing-row__text">
+          <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
+            {latest.title}
+          </a>
+          <span className="muted">
+            {latest.category !== 'drawing' && `${categoryLabel(latest.category)}・`}
+            <span>第 {latest.version} 版</span>・{formatNearDate(latest.createdAt)}
+          </span>
+          <span className="muted">
+            {latest.clientVisible ? '業主看得到' : '僅自己'}
+            {trades.length > 0 && (
+              <>
+                ・<span>給{trades.join('、')}看</span>
+              </>
+            )}
+          </span>
+          {latest.category === 'drawing' && <PlanEntryButton document={latest} />}
+        </div>
         {menu}
       </div>
-      <span className="muted">
-        {categoryLabel(latest.category)}・{formatNearDate(latest.createdAt)}
-        {latest.clientVisible ? '・業主看得到' : '・僅自己'}
-      </span>
-      {trades.length > 0 && <span className="muted">給{trades.join('、')}看</span>}
       {latest.note && <ClampedNote text={latest.note} about={latest.title} />}
       <ErrorText message={error} />
-      {latest.category === 'drawing' && (
-        <div className="button-row">
-          <PlanEntryButton document={latest} />
-        </div>
-      )}
       {editingTrades && (
         <TradesEditor
           document={latest}
@@ -275,7 +286,7 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
         />
       )}
       {linkToken && <ShareActions reveal token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} onClose={() => setLinkToken('')} />}
-      {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} />}
+      {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} crews={crews} />}
       {reviewPanel}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} leads={leads} resending={resending} onSent={() => setResending(false)} onChanged={onChanged} />
       {showVersions && (
@@ -402,7 +413,7 @@ function ClientApproval({ caseData, latest, older, findOpen, leads, resending, o
     return (
       <details className="document-approval">
         <summary>
-          <span className="badge badge--confirmed">{confirmedLabel(latest, approval)}</span> <span className="muted">{approval.confirmedBy} 簽名</span>
+          <span className="drawing-state drawing-state--done">{confirmedLabel(latest, approval)}</span> <span className="muted">{approval.confirmedBy} 簽名</span>
         </summary>
         {approval.signed && <SignatureImage src={signatureUrl('drawing', latest.id)} name={approval.confirmedBy} />}
       </details>
@@ -418,7 +429,7 @@ function ClientApproval({ caseData, latest, older, findOpen, leads, resending, o
       <ErrorText message={error} />
       {approval ? (
         <p>
-          <span className="badge badge--attention">{approval.sentAt ? '等業主確認' : '還沒傳給業主'}</span>{' '}
+          <span className="drawing-state drawing-state--todo">{approval.sentAt ? '等業主確認' : '還沒傳給業主'}</span>{' '}
           {approval.sentAt && <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>}
         </p>
       ) : (

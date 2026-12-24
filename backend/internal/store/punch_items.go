@@ -83,12 +83,12 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 
 const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note`
 
-func scanPunchItem(row interface{ Scan(...any) error }) (PunchItem, error) {
+func scanPunchItem(row interface{ Scan(...any) error }, also ...any) (PunchItem, error) {
 	var item PunchItem
 	var createdAt string
 	var fixedAt, fixReportedAt sql.NullString
 	var fixBy, fixNote string
-	if err := row.Scan(&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote); err != nil {
+	if err := row.Scan(append([]any{&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote}, also...)...); err != nil {
 		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewOutletLine, ShareCrewContentUpdate } from '../../api/types.ts'
+import type { CaseDocument, CrewOutletLine, ShareCrewContentUpdate, SharedPlan } from '../../api/types.ts'
 import { SharedPageContext } from '../../lib/sharedPage.ts'
 import CrewContentUpdate from './CrewContentUpdate.tsx'
 
@@ -33,6 +33,15 @@ describe('CrewContentUpdate', () => {
     await waitFor(() => expect(updated).toHaveBeenCalled())
     expect(String(fetched.mock.calls[0][0])).toContain('/share/tok/changes-seen')
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ seen: 'v2' })
+  })
+
+  it('opens the drawing where a pin changed', () => {
+    const drawing = { id: 2, groupId: 1, title: '平面配置圖', version: 1 } as CaseDocument
+    const plans: SharedPlan[] = [{ documentId: 2, image: 'original', marks: [{ id: 4, number: 2, kind: 'outlet', itemId: 1, x: 0.5, y: 0.5 }], items: [] }]
+    const pins: ShareCrewContentUpdate['pins'] = [{ change: 'moved', pinId: 4, kind: 'outlet', number: 2, space: '客廳', title: '雙插', groupId: 1, documentId: 2, drawing: '平面配置圖' }]
+    render(<CrewContentUpdate token="tok" update={{ pins, seen: 'v2' }} plans={plans} drawings={[drawing]} onUpdated={vi.fn()} />)
+    expect(screen.getByText('平面配置圖移動 1 個插座位置：2 號 客廳 雙插')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /在圖上看改了哪裡/ })).toBeInTheDocument()
   })
 
   it('tells a finished crew what came later, and keeps saying so after they read it', () => {

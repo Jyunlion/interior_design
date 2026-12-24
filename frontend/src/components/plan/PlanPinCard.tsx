@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { PlanItem, PlanPin } from '../../api/types.ts'
-import { itemName, itemPath, kindLabel, type PlanEntry } from '../../lib/planPins.ts'
+import { kindLabel } from '../../lib/planKinds.ts'
+import { itemName, itemPath, type PlanEntry } from '../../lib/planPins.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
 import PlanFacts from './PlanFacts.tsx'
 import { NoteForm } from './PlanPicker.tsx'
@@ -13,6 +14,7 @@ type Props = {
   entry?: PlanEntry
   added?: boolean
   next?: PlanItem
+  elsewhere?: string
   busy: boolean
   onClose: () => void
   onMove: (pin: PlanPin) => void
@@ -22,7 +24,7 @@ type Props = {
   onAnother: () => void
 }
 
-function PlanPinCard({ caseId, entry, added = false, next, busy, onClose, onMove, onNote, onRemove, onNext, onAnother }: Props) {
+function PlanPinCard({ caseId, entry, added = false, next, elsewhere, busy, onClose, onMove, onNote, onRemove, onNext, onAnother }: Props) {
   const [removing, setRemoving] = useState(false)
   if (!entry) {
     return null
@@ -30,11 +32,16 @@ function PlanPinCard({ caseId, entry, added = false, next, busy, onClose, onMove
   const { pin, item } = entry
   const link = itemPath(caseId, item)
   return (
-    <PlanSheet label={`${pin.number} 號圖釘`} onClose={onClose} heading={<PlanFacts {...entry} />}>
+    <PlanSheet label={`${pin.number} 號圖釘`} onClose={onClose} heading={<PlanFacts {...entry} elsewhere={elsewhere} />}>
       {added && (
         <p className="plan-added" role="status">
           ✓ 標好了
         </p>
+      )}
+      {pin.kind === 'punch' && item.photoId && (
+        <a className="plan-photo" href={photoUrl(item.photoId)} target="_blank" rel="noreferrer">
+          <img src={thumbUrl(photoUrl(item.photoId))} alt={`缺失照片：${item.title}`} />
+        </a>
       )}
       {pin.kind === 'photo' && (
         <a className="plan-photo" href={photoUrl(item.id)} target="_blank" rel="noreferrer">

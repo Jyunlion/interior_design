@@ -166,11 +166,3 @@
 .fold-list > summary > .muted {
   font-weight: 400;
 }
-
-.document-head {
-  align-items: center;
-}
-
-.document-head > .item-menu {
-  align-self: center;
-}

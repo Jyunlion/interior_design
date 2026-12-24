@@ -47,7 +47,9 @@ func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser,
 }
 
 func (s *Store) OpenDocumentThumb(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
-	if !strings.HasPrefix(document.ContentType, "image/") {
+	if document.planFile != "" {
+		document = CaseDocument{fileName: document.planFile}
+	} else if !strings.HasPrefix(document.ContentType, "image/") {
 		return nil, 0, ErrNoThumbnail
 	}
 	return s.openThumb(ctx, document.fileName, func() (io.ReadCloser, int64, error) { return s.OpenDocument(ctx, document) })

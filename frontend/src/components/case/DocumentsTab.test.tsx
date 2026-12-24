@@ -254,5 +254,32 @@ describe('DocumentsTab', () => {
     expect(screen.getByRole('img', { name: '王先生 的簽名' })).toHaveAttribute('src', '/api/signatures/drawing/3')
     expect(screen.getByRole('region', { name: '圖面確認提醒' })).toHaveTextContent('還沒簽名')
   })
+
+  it('shows a small picture of each drawing, never the whole file, and says when there is none yet', async () => {
+    const documents = [{ ...doc(1, 1), preview: 'a b' }, { ...doc(2, 1), groupId: 2, title: '合約' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/documents') ? documents : []))))
+    const { container } = render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await screen.findByText('合約')
+    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual(['/api/documents/1/file?size=thumb&v=a%20b'])
+    expect(screen.getByText('PDF')).toBeInTheDocument()
+  })
+
+  it('names the crew that has not seen new pins and tells them in LINE', async () => {
+    const pins = [{ change: 'added', pinId: 4, kind: 'outlet', number: 4, space: '客廳', title: '雙插', groupId: 1, documentId: 1, drawing: '水電配置圖' }]
+    const crew = { id: 5, caseName: '林宅', trade: '水電', crewName: '阿明', startsOn: '2030-01-05', endsOn: '2030-01-06', doneAt: null, contentChange: { pins } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(jsonResponse(url.endsWith('/schedule/5/link') ? { token: 'crewtok' } : url.endsWith('/documents') ? [doc(1, 1)] : url.endsWith('/schedule') ? [crew] : []))
+      }),
+    )
+    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    expect(await screen.findByText('還有 1 組師傅沒看過圖上改的位置')).toBeInTheDocument()
+    expect(screen.queryByText(/師傅都看過/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'LINE 傳給水電 阿明' }))
+    const link = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('水電配置圖新增 1 個插座位置：4 號 客廳 雙插')
+  })
 })
 

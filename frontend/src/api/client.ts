@@ -311,7 +311,7 @@ export function request<T>(method: string, path: string, body?: unknown): Promis
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', keepalive: path.endsWith('/sent') }
+  const init: RequestInit = { method, credentials: 'same-origin', keepalive: /\/(sent|pins-finished)$/.test(path) }
   if (body instanceof FormData) {
     init.body = body
   } else if (body !== undefined) {

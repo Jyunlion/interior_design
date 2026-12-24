@@ -1,4 +1,4 @@
-import { documentFileUrl, request, shareProgressDocumentUrl } from './client.ts'
+import { documentFileUrl, request, shareProgressDocumentUrl, thumbUrl } from './client.ts'
 import { planPinChangeInput, planPinInput } from './inputs.ts'
 import type { DrawingPlan, PlanPinChangeInput, PlanPinInput, PlanSpots } from './types.ts'
 
@@ -15,6 +15,12 @@ function planImageForm(image: Blob, page: number): FormData {
   return form
 }
 
+let finishing: Promise<unknown> = Promise.resolve()
+
+export const pinsFinished = () => finishing
+
+export const thumbOf = (url: string, preview: string) => `${thumbUrl(url)}&v=${encodeURIComponent(preview)}`
+
 export const plansApi = {
   spots: (caseId: number) => request<PlanSpots>('GET', `/cases/${caseId}/plan-spots`),
   plan: (caseId: number, groupId: number) => request<DrawingPlan>('GET', `/cases/${caseId}/drawings/${groupId}/plan`),
@@ -23,4 +29,7 @@ export const plansApi = {
   change: (pinId: number, input: PlanPinChangeInput) => request<DrawingPlan>('PUT', `/plan-pins/${pinId}`, planPinChangeInput(input)),
   remove: (pinId: number) => request<DrawingPlan>('DELETE', `/plan-pins/${pinId}`),
   markChecked: (documentId: number) => request<DrawingPlan>('POST', `/documents/${documentId}/pins-checked`),
+  finish: (documentId: number) => {
+    finishing = request<undefined>('POST', `/documents/${documentId}/pins-finished`).catch(() => undefined)
+  },
 }

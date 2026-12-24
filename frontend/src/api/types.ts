@@ -763,6 +763,7 @@ export type CaseDocument = {
   needsCrewCheck?: boolean
   revisionTrades?: string[]
   previousApproval?: PreviousApproval | null
+  preview?: string
 }
 
 export type PreviousApproval = {
@@ -820,11 +821,11 @@ export type UnseenDrawing = {
   startsOn: string
 }
 
-export type UnseenCrewChange = { assignmentId: number; trade: string; crewName?: string; startsOn: string; sections: ('standards' | 'note' | 'outlets' | 'cabinets')[] }
+export type UnseenCrewChange = { assignmentId: number; trade: string; crewName?: string; startsOn: string; sections: ('standards' | 'note' | 'outlets' | 'cabinets' | 'pins')[] }
 
 export type BeforeAfter<T> = { before: T; after: T }
 
-export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]>; cabinets?: BeforeAfter<CrewCabinetLine[]> }
+export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]>; cabinets?: BeforeAfter<CrewCabinetLine[]>; pins?: CrewPinChange[] }
 
 export type ShareCrewContentUpdate = CrewContentChange & { seen: string; afterDone?: boolean }
 
@@ -4225,7 +4226,7 @@ export type PlanPinChangeInput = { note: string; x: number; y: number }
 
 export type PlanPin = { id: number; number: number; kind: PlanPinKind; itemId?: number; note?: string; x: number; y: number }
 
-export type PlanItem = { kind: PlanPinKind; id: number; space: string; title: string; detail?: string; caution?: string; done?: boolean; options?: number[] }
+export type PlanItem = { kind: PlanPinKind; id: number; space: string; title: string; detail?: string; caution?: string; done?: boolean; options?: number[]; photoId?: number }
 
 export type PlanSpot = { kind: PlanPinKind; itemId: number; groupId: number; pinId: number }
 
@@ -4240,7 +4241,10 @@ export type DrawingPlan = PlanDrawing & {
   items: PlanItem[]
   elsewhere: PlanSpot[]
   drawings: PlanDrawing[]
+  viewers?: PlanViewer[]
 }
+
+export type PlanViewer = { trade?: string; pinIds: number[] }
 
 export type PlanSpots = { drawings: PlanDrawing[]; spots: PlanSpot[]; unplaced: number }
 
@@ -4263,3 +4267,15 @@ export type QuickRecordInput = {
 export type QuickRecord = { id: number; addedToLog: boolean; changed: boolean }
 
 export type ExpensePayee = { payee: string; trade: string; times: number }
+
+export type CrewPinChange = {
+  change: 'added' | 'moved' | 'relinked' | 'removed'
+  pinId: number
+  kind: PlanPinKind
+  number?: number
+  space: string
+  title: string
+  groupId: number
+  documentId: number
+  drawing: string
+}

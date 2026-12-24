@@ -1799,3 +1799,10 @@ CREATE TABLE IF NOT EXISTS quick_records (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS quick_records_case ON quick_records (case_id);
+CREATE TABLE IF NOT EXISTS plan_pin_holds (
+    drawing_group_id BIGINT PRIMARY KEY,
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    marks TEXT NOT NULL,
+    until TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS plan_pin_holds_case ON plan_pin_holds (case_id);

@@ -165,14 +165,18 @@ func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
 	}
 }
 
+func (a *api) servePlanImage(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	reader, size, contentType, err := a.store.OpenPlanImage(r.Context(), document)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writePhoto(w, reader, size, contentType, fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(contentType)))
+}
+
 func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
 	if r.URL.Query().Get("size") == "plan" {
-		reader, size, contentType, err := a.store.OpenPlanImage(r.Context(), document)
-		if err != nil {
-			writeStoreError(w, err)
-			return
-		}
-		writePhoto(w, reader, size, contentType, fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(contentType)))
+		a.servePlanImage(w, r, document)
 		return
 	}
 	if r.URL.Query().Get("size") == "thumb" {
@@ -183,6 +187,10 @@ func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document sto
 		}
 		if !errors.Is(err, store.ErrNoThumbnail) {
 			writeStoreError(w, err)
+			return
+		}
+		if document.Preview != "" {
+			a.servePlanImage(w, r, document)
 			return
 		}
 	}

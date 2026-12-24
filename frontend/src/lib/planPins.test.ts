@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanItem, PlanPin, PlanSpots } from '../api/types.ts'
-import { choicesOf, entryLabel, itemName, itemPath, kindCounts, planEntries, spotLink, unplacedItems } from './planPins.ts'
+import { choicesOf, entryLabel, itemName, itemPath, kindCounts, marksFor, numbersElsewhere, planEntries, spotLink, unplacedItems, viewersCountingDifferently } from './planPins.ts'
 
 const items: PlanItem[] = [
   { kind: 'outlet', id: 1, space: '客廳', title: '雙插 ×2' },
@@ -51,5 +51,21 @@ describe('from an item to its place', () => {
     expect(itemPath(6, { kind: 'cabinet', id: 2 })).toBe('/cases/6/cabinets?item=2')
     expect(itemPath(6, { kind: 'punch', id: 5 })).toBe('/cases/6?tab=punch#punch-5')
     expect(itemPath(6, { kind: 'note', id: 0 })).toBe('')
+  })
+})
+
+describe('numbers other people see', () => {
+  const marks = [pin({}), pin({ id: 2, number: 2, kind: 'note' }), pin({ id: 3, number: 3 })]
+  const client = { pinIds: [1, 3] }
+  const viewers = [client, { trade: '水電', pinIds: [1] }]
+
+  it('are named only when they differ from the designer’s', () => {
+    expect(marks.map((mark) => numbersElsewhere(mark, viewers))).toEqual(['', '', '業主看到的是 2 號'])
+    expect(viewersCountingDifferently(marks, viewers)).toEqual([client])
+  })
+
+  it('can be shown as that person sees them', () => {
+    expect(marksFor(marks, client).map(({ id, number }) => [id, number])).toEqual([[1, 1], [3, 2]])
+    expect(marksFor(marks)).toBe(marks)
   })
 })

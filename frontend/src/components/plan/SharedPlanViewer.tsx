@@ -10,11 +10,11 @@ import PlanSheet from './PlanSheet.tsx'
 import PlanStage, { type PlanStageHandle } from './PlanStage.tsx'
 import '../../styles/plan.css'
 
-type Props = { token: string; drawing: Pick<CaseDocument, 'title' | 'version'> & Partial<Pick<CaseDocument, 'approval'>>; plan: SharedPlan; onClose: () => void }
+type Props = { token: string; drawing: Pick<CaseDocument, 'title' | 'version'> & Partial<Pick<CaseDocument, 'approval'>>; plan: SharedPlan; changed?: number[]; onClose: () => void }
 
-function SharedPlanViewer({ token, drawing, plan, onClose }: Props) {
+function SharedPlanViewer({ token, drawing, plan, changed = [], onClose }: Props) {
   const [hidden, setHidden] = useState<PlanPinKind[]>([])
-  const [opened, setOpened] = useState<number[] | null>(null)
+  const [opened, setOpened] = useState<number[] | null>(changed.length > 0 ? changed : null)
   const dialog = useRef<HTMLDivElement>(null)
   const stage = useRef<PlanStageHandle>(null)
   const entries = planEntries(plan.marks, plan.items)
@@ -67,6 +67,7 @@ function SharedPlanViewer({ token, drawing, plan, onClose }: Props) {
         label={`${drawing.title}，${plan.marks.length} 個圖釘。方向鍵移動，加減鍵縮放。`}
         marks={plan.marks.filter(({ kind }) => !hidden.includes(kind))}
         selected={card?.pin.id}
+        fresh={changed}
         onPins={(pins) => setOpened(pins.map(({ id }) => id))}
         onEmpty={() => setOpened(null)}
       />
@@ -76,7 +77,7 @@ function SharedPlanViewer({ token, drawing, plan, onClose }: Props) {
             {null}
           </PlanSheet>
         ) : listed ? (
-          <PlanSheet label="圖釘清單" heading={<h2>這裡有 {listed.length} 個</h2>} onClose={() => setOpened(null)}>
+          <PlanSheet label="圖釘清單" heading={<h2>{opened === changed ? `改過的 ${listed.length} 個` : `這裡有 ${listed.length} 個`}</h2>} onClose={() => setOpened(null)}>
             <PlanRows entries={listed} onOpen={({ pin }) => open(pin)} />
           </PlanSheet>
         ) : (
