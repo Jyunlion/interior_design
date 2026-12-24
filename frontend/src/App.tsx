@@ -104,7 +104,7 @@ function App() {
             <Route path="/cases/:caseId/surfaces" element={<SurfacesPage />} />
             <Route path="/cases/:caseId/final" element={<FinalDesignPage />} />
             <Route path="/cases/:caseId/agenda" element={<MeetingAgendaPage />} />
-            <Route path="/cases/:caseId/first-meeting" element={<FirstMeetingPage />} />
+            <Route path="/cases/:caseId/first-meeting/:view?" element={<FirstMeetingPage />} />
             <Route path="/cases/:caseId/drawings/:groupId/pins" element={<DrawingPinsPage />} />
             <Route path="/construction-contracts/:contractId" element={<ConstructionContractPage />} />
             <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />

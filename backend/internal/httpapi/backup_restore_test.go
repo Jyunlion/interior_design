@@ -295,6 +295,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.editQuote(tc.newQuote(tc.newCase("櫃體報價")).ID, 0, map[string]any{"items": []map[string]any{cabinetItem("系統櫃 高櫃", 8, 240)}})
 	tc.saveSurfaces(caseID, http.StatusOK, surfaceOf("主臥", store.SurfaceWall, store.SurfaceFinishSpec{SelectionID: tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白"}).ID, WastePercent: 10}, store.SurfaceFinishSpec{Part: "衣櫃後面", WidthCm: 240, HeightCm: 240, Skipped: true}))
 	tc.editQuote(tc.newQuote(tc.newCase("面材報價")).ID, 0, map[string]any{"items": []map[string]any{surfaceItem("主臥 牆面漆（牆面）", 5400, 178513)}})
+	tc.saveFirstMeetingPhotos(caseID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{{InspirationID: tc.listInspirations()[0].ID, Reaction: store.ProposalLiked}}})
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.proposalItemsFromInspirations(caseID, tc.listInspirations()[0].ID)[0].PhotoID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
@@ -526,7 +527,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 		!anyRowContains(t, tables["design_proposals"], "client_comment", "喜歡深一點") {
 		t.Fatal("seed data must include a design proposal the client answered")
 	}
-	if !anyRowContains(t, tables["inspirations"], "note", "電視牆收邊") || !anyRowHas(t, tables["photos"], "inspiration_id") {
+	if !anyRowContains(t, tables["inspirations"], "note", "電視牆收邊") || !anyRowHas(t, tables["photos"], "inspiration_id") || !anyRowContains(t, tables["first_meeting_photos"], "reaction", "like") {
 		t.Fatal("seed data must include a library photo that is linked to a case photo")
 	}
 	if !anyRowHas(t, tables["material_selections"], "proposal_item_id") {

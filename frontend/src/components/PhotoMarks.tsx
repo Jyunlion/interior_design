@@ -5,7 +5,7 @@ const heart = 'M12 20.3S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 
 const circle = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z'
 const cross = 'M9 9l6 6M15 9l-6 6'
 
-function MarkIcon({ reaction }: { reaction: ProposalReaction }) {
+export function MarkIcon({ reaction }: { reaction: ProposalReaction }) {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
       {reaction === 'like' ? (

@@ -91,6 +91,7 @@ var tableLabels = map[string]string{
 	"materials":                  "材料庫",
 	"material_photos":            "材料庫照片紀錄",
 	"inspirations":               "靈感圖庫",
+	"first_meeting_photos":       "業主看照片的反應",
 	"quote_bundles":              "報價組合",
 	"studio_photo_lists":         "隱蔽工程拍照清單",
 	"studio_work_standards":      "各工種施工要求",

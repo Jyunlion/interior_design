@@ -10,7 +10,7 @@ const emptyCase = { name: '林宅', budget: 0, areaPing: 0, startOn: '', finishO
 const noAnswers = {}
 
 function meeting(change: Partial<FirstMeeting> = {}): FirstMeeting {
-  return { case: emptyCase, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, done: false, ...change }
+  return { case: emptyCase, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, photos: [], done: false, ...change }
 }
 
 function survey(change: Partial<FirstMeetingIntake> = {}): FirstMeetingIntake {

@@ -4,6 +4,7 @@ import { inspirationsApi } from '../api/inspirations.ts'
 import type { Inspiration, InspirationLibrary } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import AppNav from '../components/AppNav.tsx'
+import ChooseCaseSheet from '../components/ChooseCaseSheet.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import InspirationBoard from '../components/InspirationBoard.tsx'
 import InspirationFilters from '../components/InspirationFilters.tsx'
@@ -11,6 +12,7 @@ import InspirationTagSheet from '../components/InspirationTagSheet.tsx'
 import InspirationViewer from '../components/InspirationViewer.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { stylePhotosPath } from '../lib/agendaPath.ts'
 import { handOverChosenPhotos } from '../lib/inspirationBatch.ts'
 import { inspirationPath, newInspirationsPath } from '../lib/inspirationPlaces.ts'
 import { everyInspiration, filterInspirations, newestFirst, type InspirationFilter } from '../lib/inspirations.ts'
@@ -28,6 +30,7 @@ function InspirationsPage() {
   const [filter, setFilter] = useState(everyInspiration)
   const [selected, setSelected] = useState<number[] | null>(null)
   const [tagging, setTagging] = useState(false)
+  const [choosingCase, setChoosingCase] = useState(false)
   const [notice, setNotice] = useState(state?.notice ?? '')
   const [added] = useState(state?.added ?? [])
   const photos = newestFirst(library.value?.photos ?? [], added)
@@ -91,16 +94,21 @@ function InspirationsPage() {
               {notice || (selected ? '點照片來選' : limit > 0 && photos.length >= limit * nearlyFull ? `${photos.length} 張，最多 ${limit} 張` : `${matching.length} 張`)}
             </span>
             {!selected && (
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={() => {
-                  setNotice('')
-                  setSelected([])
-                }}
-              >
-                選取
-              </button>
+              <div className="button-row">
+                <button type="button" className="button button--quiet button--small" onClick={() => setChoosingCase(true)}>
+                  和業主一起看
+                </button>
+                <button
+                  type="button"
+                  className="button button--quiet button--small"
+                  onClick={() => {
+                    setNotice('')
+                    setSelected([])
+                  }}
+                >
+                  選取
+                </button>
+              </div>
             )}
           </div>
           {matching.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={matching} selected={selected ?? undefined} onTap={selected ? toggle : show} />}
@@ -126,6 +134,7 @@ function InspirationsPage() {
         </>
       )}
       {tagging && selected && <InspirationTagSheet ids={selected} onTagged={tagged} onClose={() => setTagging(false)} />}
+      {choosingCase && <ChooseCaseSheet title="和哪一案的業主看" onChoose={(caseId) => navigate(stylePhotosPath(caseId, 'library'))} onClose={() => setChoosingCase(false)} />}
       {opened && (
         <InspirationViewer
           key={opened.id}

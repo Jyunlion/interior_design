@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FirstMeeting, FirstMeetingAnswer } from '../api/types.ts'
 import { inspiration } from '../test/inspirations.ts'
 import { emptyLifestyle } from './intakeLifestyle.ts'
-import { clientStyles, clientStylesText, photoMarks, suggestedFilter } from './inspirationPicks.ts'
+import { clientStyles, clientStylesText, likedFirst, photoMarks, suggestedFilter } from './inspirationPicks.ts'
 
 const photos = [inspiration(1, { room: 'living', styles: ['nordic'] }), inspiration(2, { room: 'bath', styles: ['cream'] })]
 
@@ -12,6 +12,12 @@ describe('suggestedFilter', () => {
     expect(suggestedFilter(photos, '客廳', ['cream'])).toMatchObject({ room: 'living', styles: [] })
     expect(suggestedFilter(photos, '廚房', ['cream'])).toMatchObject({ room: '', styles: ['cream'] })
     expect(suggestedFilter(photos, '廚房', [])).toMatchObject({ room: '', styles: [] })
+  })
+
+  it('does not hide a photo the client liked behind the style tags', () => {
+    const library = [...photos, inspiration(3, { room: 'living', styles: [] })]
+    expect(suggestedFilter(library, '客廳', ['nordic'], [3])).toMatchObject({ room: 'living', styles: [] })
+    expect(suggestedFilter(library, '客廳', ['nordic'], [1])).toMatchObject({ room: 'living', styles: ['nordic'] })
   })
 })
 
@@ -44,5 +50,19 @@ describe('photoMarks', () => {
       [2, 'liked'],
       [3, 'placed'],
     ])
+  })
+
+  it('adds what the client said while looking at photos, unless a proposal says otherwise, and puts the liked first', () => {
+    const marks = photoMarks([{ photoId: 10, inspirationId: 1, liked: false, disliked: true }], [], [
+      { inspirationId: 1, reaction: 'like' },
+      { inspirationId: 2, reaction: 'like' },
+      { inspirationId: 3, reaction: 'dislike' },
+    ])
+    expect([...marks]).toEqual([
+      [1, 'disliked'],
+      [2, 'liked'],
+      [3, 'disliked'],
+    ])
+    expect(likedFirst([{ id: 1 }, { id: 3 }, { id: 2 }], marks).map(({ id }) => id)).toEqual([2, 1, 3])
   })
 })

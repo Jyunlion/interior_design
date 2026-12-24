@@ -339,3 +339,7 @@ import type { CrewShiftInput, CrewShiftUndoInput } from './types.ts'
 const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, visit: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
 export const crewShiftUndoInput = only<CrewShiftUndoInput>({ key: true })
+import type { FirstMeetingPhoto, FirstMeetingPhotosInput } from './types.ts'
+export const firstMeetingPhotoInput = only<FirstMeetingPhoto>({ inspirationId: true, reaction: true })
+const firstMeetingPhotosFields = only<FirstMeetingPhotosInput>({ photos: true, replace: true, stylesLiked: true, stylesDisliked: true, needs: true })
+export const firstMeetingPhotosInput = (input: FirstMeetingPhotosInput) => firstMeetingPhotosFields({ ...input, photos: input.photos.map(firstMeetingPhotoInput), needs: input.needs.map(needInput) })

@@ -552,6 +552,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	inspiration := tc.newInspiration("leak sweep", store.InspirationBatchInput{Room: "living", Styles: []string{"japanese"}, Note: value(canaryInspireNote), Source: value(canaryInspireSource)})
 	seed.inspirationPhoto = inspiration.ID
+	tc.saveFirstMeetingPhotos(caseID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{{InspirationID: inspiration.ID, Reaction: store.ProposalLiked}}})
 	seed.proposalPhoto = tc.proposalItemsFromInspirations(caseID, inspiration.ID)[0].PhotoID
 	proposal := tc.sentProposal(caseID, store.ProposalInput{Title: "客廳風格", DesignerNote: value(canaryProposalNote), Options: []store.ProposalOptionInput{
 		{Name: "木質", Sections: []store.ProposalSectionInput{{Name: "客廳", Items: []store.ProposalItemInput{{PhotoID: seed.proposalPhoto, Title: value(canaryProposal)}}}}},

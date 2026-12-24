@@ -1,13 +1,15 @@
-import type { CaseInspirationPhoto, FirstMeeting, Inspiration } from '../api/types.ts'
+import type { CaseInspirationPhoto, FirstMeeting, FirstMeetingPhoto, Inspiration } from '../api/types.ts'
 import { hasAnswer, intakeAnswers } from './firstMeeting.ts'
 import { everyInspiration, filterInspirations, type InspirationFilter, styleLabels } from './inspirations.ts'
 import { roomOfSpace } from './roomOfSpace.ts'
 
 export const maxInspirationPicks = 30
 
-export function suggestedFilter(photos: Inspiration[], space: string, likedStyles: string[]): InspirationFilter {
+export function suggestedFilter(photos: Inspiration[], space: string, likedStyles: string[], likedPhotos: number[] = []): InspirationFilter {
   const room = roomOfSpace(space)
-  const styles = likedStyles.filter((style) => photos.some((photo) => photo.styles.includes(style)))
+  const known = likedStyles.filter((style) => photos.some((photo) => photo.styles.includes(style)))
+  const hidesLiked = photos.some((photo) => likedPhotos.includes(photo.id) && photo.room === room && !known.some((style) => photo.styles.includes(style)))
+  const styles = hidesLiked ? [] : known
   const tries = [{ room, styles }, { room, styles: [] }, { room: '', styles }].map((tags) => ({ ...everyInspiration, ...tags }))
   return tries.find((filter) => filterInspirations(photos, filter).length > 0) ?? everyInspiration
 }
@@ -32,7 +34,7 @@ export type PhotoMark = 'placed' | 'disliked' | 'liked'
 
 const markOrder: PhotoMark[] = ['placed', 'disliked', 'liked']
 
-export function photoMarks(photos: CaseInspirationPhoto[], placed: number[]): Map<number, PhotoMark> {
+export function photoMarks(photos: CaseInspirationPhoto[], placed: number[], seen: FirstMeetingPhoto[] = []): Map<number, PhotoMark> {
   const marks = new Map<number, PhotoMark>()
   for (const { photoId, inspirationId, liked, disliked } of photos) {
     const seen = { placed: placed.includes(photoId), disliked, liked }
@@ -41,5 +43,15 @@ export function photoMarks(photos: CaseInspirationPhoto[], placed: number[]): Ma
       marks.set(inspirationId, mark)
     }
   }
+  for (const { inspirationId, reaction } of seen) {
+    if (!marks.has(inspirationId)) {
+      marks.set(inspirationId, reaction === 'like' ? 'liked' : 'disliked')
+    }
+  }
   return marks
+}
+
+export function likedFirst<T extends Pick<Inspiration, 'id'>>(photos: T[], marks: Map<number, PhotoMark>): T[] {
+  const isLiked = ({ id }: T) => marks.get(id) === 'liked'
+  return [...photos.filter(isLiked), ...photos.filter((photo) => !isLiked(photo))]
 }

@@ -4,8 +4,8 @@ import { errorMessage } from '../api/client.ts'
 import { firstMeetingApi } from '../api/firstMeeting.ts'
 import { inspirationsApi } from '../api/inspirations.ts'
 import { keptPhotosApi } from '../api/keptPhotos.ts'
-import type { CaseInspirationPhoto, Inspiration, ProposalItemInput } from '../api/types.ts'
-import { clientStyles, clientStylesText, type ClientStyles, maxInspirationPicks, photoMarks, suggestedFilter } from '../lib/inspirationPicks.ts'
+import type { CaseInspirationPhoto, FirstMeetingPhoto, Inspiration, ProposalItemInput } from '../api/types.ts'
+import { clientStyles, clientStylesText, type ClientStyles, likedFirst, maxInspirationPicks, photoMarks, suggestedFilter } from '../lib/inspirationPicks.ts'
 import { newInspirationsPath } from '../lib/inspirationPlaces.ts'
 import { filterInspirations, type InspirationFilter } from '../lib/inspirations.ts'
 import { useDialogKeys } from '../lib/useDialogKeys.ts'
@@ -14,7 +14,7 @@ import ErrorText from './ErrorText.tsx'
 import InspirationBoard from './InspirationBoard.tsx'
 import InspirationFilters from './InspirationFilters.tsx'
 
-type Loaded = { photos: Inspiration[]; used: CaseInspirationPhoto[]; styles: ClientStyles }
+type Loaded = { photos: Inspiration[]; used: CaseInspirationPhoto[]; styles: ClientStyles; seen: FirstMeetingPhoto[] }
 
 type Props = {
   caseId: number
@@ -26,15 +26,16 @@ type Props = {
 
 async function loadPicker(caseId: number): Promise<Loaded> {
   const [{ photos }, used, meeting] = await Promise.all([inspirationsApi.list(), keptPhotosApi.listOfCase(caseId), firstMeetingApi.get(caseId)])
-  return { photos, used, styles: clientStyles(meeting) }
+  return { photos, used, styles: clientStyles(meeting), seen: meeting.photos }
 }
 
-function PickList({ caseId, space, placed, photos, used, styles, onAdd, onClose }: Props & Loaded) {
-  const [filter, setFilter] = useState<InspirationFilter>(() => suggestedFilter(photos, space, styles.liked))
+function PickList({ caseId, space, placed, photos, used, styles, seen, onAdd, onClose }: Props & Loaded) {
+  const [filter, setFilter] = useState<InspirationFilter>(() => suggestedFilter(photos, space, styles.liked, seen.filter(({ reaction }) => reaction === 'like').map(({ inspirationId }) => inspirationId)))
   const [selected, setSelected] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const shown = filterInspirations(photos, filter)
+  const marks = photoMarks(used, placed, seen)
+  const shown = likedFirst(filterInspirations(photos, filter), marks)
   const stylesText = clientStylesText(styles)
 
   function toggle({ id }: Inspiration) {
@@ -64,7 +65,7 @@ function PickList({ caseId, space, placed, photos, used, styles, onAdd, onClose 
     <>
       {stylesText && <p className="inspiration-likes">{stylesText}</p>}
       <InspirationFilters photos={photos} filter={filter} likedStyles={styles.liked} onChange={setFilter} />
-      {shown.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={shown} selected={selected} marks={photoMarks(used, placed)} onTap={toggle} />}
+      {shown.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={shown} selected={selected} marks={marks} onTap={toggle} />}
       <div className="inspiration-picker__bar">
         <ErrorText message={error} />
         <button type="button" className="button button--primary button--block" disabled={busy || selected.length === 0} onClick={() => void add()}>

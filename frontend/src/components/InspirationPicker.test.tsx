@@ -18,7 +18,7 @@ function open(list: Inspiration[] = photos) {
       return [{ photoId: 90, title: '', spec: '' }]
     }
     if (url.endsWith('/first-meeting')) {
-      return { answers: [{ key: 'stylesLiked', picked: ['nordic'], value: '', note: '', skipped: false }], intake: null }
+      return { answers: [{ key: 'stylesLiked', picked: ['nordic'], value: '', note: '', skipped: false }], intake: null, photos: [] }
     }
     if (url.endsWith('/cases/7/inspirations')) {
       return [

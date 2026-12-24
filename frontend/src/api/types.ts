@@ -4141,6 +4141,7 @@ export type FirstMeeting = {
   needs: Need[]
   rooms: string[]
   intake: FirstMeetingIntake | null
+  photos: FirstMeetingPhoto[]
   done: boolean
 }
 
@@ -4330,3 +4331,7 @@ export type CrewShiftUndoInput = { key: string }
 export type ShiftedCrewVisit = CrewAssignment & { shareToken: string; movedFrom: CrewDates }
 
 export type CrewShiftResult = { key: string; visits: ShiftedCrewVisit[]; finishChange: FinishChange | null }
+
+export type FirstMeetingPhoto = { inspirationId: number; reaction: ProposalReaction }
+
+export type FirstMeetingPhotosInput = { photos: FirstMeetingPhoto[]; replace: boolean; stylesLiked: string[]; stylesDisliked: string[]; needs: NeedInput[] }
