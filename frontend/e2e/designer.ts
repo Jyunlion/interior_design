@@ -92,6 +92,11 @@ export async function pickFromMore(area: Page | Locator, action: string, about =
   await area.getByRole('menuitem', { name: action }).click()
 }
 
+export async function openDrawing(page: Page, title: string) {
+  await page.getByRole('link', { name: new RegExp(`^${title} 第 \\d+ 版`) }).click()
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+}
+
 export async function openAddItems(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: '＋ 加項目' }).click()
   const sheet = page.getByRole('dialog', { name: '加項目' })

@@ -13,7 +13,7 @@ import PlanPinCard from '../components/plan/PlanPinCard.tsx'
 import PlanRows, { PlanRowDetail } from '../components/plan/PlanRows.tsx'
 import PlanSheet from '../components/plan/PlanSheet.tsx'
 import PlanStage, { type PlanStageHandle } from '../components/plan/PlanStage.tsx'
-import { drawingAnchor } from '../lib/drawingUpdates.ts'
+import { drawingPath } from '../lib/drawingUpdates.ts'
 import { itemKey, itemName, marksFor, nextUnplaced, numbersElsewhere, pinsPath, type PlanEntry, planEntries, signedWithoutPins, unplacedItems, viewerName, viewersCountingDifferently } from '../lib/planPins.ts'
 import type { Point } from '../lib/planView.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
@@ -99,7 +99,7 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
   const viewer = plan?.viewers?.find((candidate) => viewerName(candidate) === viewing)
   const marks = useMemo(() => marksFor(plan?.marks ?? [], viewer), [plan, viewer])
   const entries = useMemo(() => (plan ? planEntries(marks, plan.items) : []), [plan, marks])
-  const backTo = `/cases/${caseId}?tab=documents#${drawingAnchor(groupId)}`
+  const backTo = drawingPath(caseId, groupId)
 
   async function run(change: () => Promise<DrawingPlan>, then: (changed: DrawingPlan) => Step): Promise<boolean> {
     setBusy(true)
@@ -214,6 +214,16 @@ function DrawingPins({ caseId, groupId }: { caseId: number; groupId: number }) {
           <span>{viewerName(viewer)}看到的圖和號碼</span>
           <button type="button" className="button button--quiet button--small" onClick={() => setViewing('')}>
             回到我的
+          </button>
+        </div>
+      )}
+      {step.name === 'browse' && !viewer && !settingUp && (plan.pages ?? 0) > 1 && (
+        <div className="plan-as plan-as--quiet">
+          <span>
+            這份 PDF 的第 {plan.page}／{plan.pages} 頁
+          </span>
+          <button type="button" className="button button--quiet button--small" onClick={() => setStep({ name: 'page' })}>
+            換一頁
           </button>
         </div>
       )}

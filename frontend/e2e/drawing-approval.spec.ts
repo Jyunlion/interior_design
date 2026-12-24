@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, pickFromMore } from './designer.ts'
+import { logIn, openDrawing, pickFromMore } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -11,20 +11,19 @@ test('client signs a drawing version, then the old link is superseded when the d
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '全室配管', unit: '式', quantity: 1, unitPrice: 50000 }])
-  const row = page.locator('[id^="document-"]').filter({ hasText: drawingTitle })
 
   const oldLink = await test.step('designer uploads v1 and asks the client to confirm it', async () => {
     await page.goto(`/cases/${caseId}?tab=documents`)
     await page.getByRole('button', { name: '上傳圖面或合約' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: `${drawingTitle}.png`, mimeType: 'image/png', buffer: png })
     await page.getByRole('button', { name: '上傳', exact: true }).click()
-    await expect(row.getByText('第 1 版').first()).toBeVisible()
-    await expect(row.getByText('尚未請業主確認')).toBeVisible()
-    await row.getByRole('button', { name: '請業主確認這一版' }).click()
-    await expect(row.getByText('還沒傳給業主')).toBeVisible()
-    const preview = await row.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
-    await sendToLine(row.getByRole('link', { name: 'LINE 傳確認連結' }))
-    await expect(row.getByText('等業主確認')).toBeVisible()
+    await openDrawing(page, drawingTitle)
+    await expect(page.getByText('尚未請業主確認')).toBeVisible()
+    await page.getByRole('button', { name: '請業主確認這一版' }).click()
+    await expect(page.getByText('還沒傳給業主')).toBeVisible()
+    const preview = await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    await sendToLine(page.getByRole('link', { name: 'LINE 傳確認連結' }))
+    await expect(page.getByText('等業主簽名')).toBeVisible()
     return preview ?? ''
   })
 
@@ -44,19 +43,21 @@ test('client signs a drawing version, then the old link is superseded when the d
   })
 
   await test.step('designer sees v1 confirmed', async () => {
-    await page.reload()
-    await expect(row.getByText(/業主已確認 v1/)).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=documents`)
+    await expect(page.getByRole('link', { name: new RegExp(`^${drawingTitle} 第 1 版.*定案$`) })).toBeVisible()
+    await openDrawing(page, drawingTitle)
+    await expect(page.getByText(/業主已確認 v1/)).toBeVisible()
   })
 
   await test.step('designer uploads v2 and it is not yet requested', async () => {
-    await pickFromMore(row, '上傳新版本')
+    await pickFromMore(page, '上傳新版本')
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByLabel('這版改了什麼').fill('插座移到右側')
     await page.getByRole('button', { name: '上傳', exact: true }).click()
-    await expect(row.getByText('第 2 版').first()).toBeVisible()
-    await expect(row.getByText(/尚未請業主確認/)).toBeVisible()
-    await expect(row.getByText(/業主已確認 v1/)).toBeVisible()
-    await expect(row.getByRole('button', { name: '請業主確認這一版' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '第 2 版', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(/尚未請業主確認/)).toBeVisible()
+    await expect(page.getByText(/業主已確認 v1/)).toBeVisible()
+    await expect(page.getByRole('button', { name: '請業主確認這一版' })).toBeVisible()
   })
 
   await test.step('old link says it is superseded and offers no signing', async () => {

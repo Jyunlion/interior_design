@@ -166,3 +166,13 @@ it('shows the numbers the client sees when they differ', async () => {
   fireEvent.click(screen.getByRole('button', { name: '回到我的' }))
   expect(screen.getByRole('region', { name: '圖釘清單' })).toHaveTextContent('樑下 238')
 })
+
+it('says which page of a long PDF is shown and lets another one take its place', async () => {
+  plan = { ...plan, contentType: 'application/pdf', image: 'k', page: 1, pages: 4 }
+  open()
+  expect(await screen.findByText('這份 PDF 的第 1／4 頁')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '換一頁' }))
+  expect(screen.queryByText('這份 PDF 的第 1／4 頁')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  expect(screen.getByText('這份 PDF 的第 1／4 頁')).toBeInTheDocument()
+})

@@ -11,6 +11,7 @@ const theParentHoldsTheValue: readonly string[] = [
   'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/SelectionPriceField.tsx',
   'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/StudioColorField.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
   'components/desk/ChoiceCell.tsx', 'components/desk/GridRow.tsx', 'components/desk/MoneyCell.tsx',
+  'components/drawings/PickedFileRow.tsx',
   'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
   'components/proposal/GrowingText.tsx', 'components/proposal/PhotoSheet.tsx', 'components/proposal/SpaceLayout.tsx',
   'components/weekly/WeekField.tsx',

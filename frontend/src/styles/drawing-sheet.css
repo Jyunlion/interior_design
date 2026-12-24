@@ -1,0 +1,247 @@
+.sheet-page {
+  gap: 0;
+}
+
+.sheet-head__place {
+  flex: none;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-head > .item-menu {
+  flex: none;
+  margin-right: -8px;
+}
+
+.sheet-track {
+  display: flex;
+  height: clamp(280px, 56dvh, 680px);
+  margin-inline: calc(-1 * var(--bleed));
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet-track .present__slide {
+  background: #dfe5e1;
+}
+
+.sheet-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  cursor: zoom-in;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sheet-stage--held {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet-stage:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.sheet-stage__preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sheet-stage__image,
+.sheet-stage__sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  background: #fff;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.sheet-stage__over {
+  --at: 50%;
+}
+
+.sheet-stage__over,
+.sheet-stage__clip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sheet-stage__clip {
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.sheet-stage__sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sheet-stage .compare__tape {
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.sheet-stage .compare__tape::before {
+  position: absolute;
+  inset: 0 -15px;
+  content: '';
+}
+
+.sheet-stage .compare__tape:focus-visible {
+  outline-offset: 2px;
+}
+
+.sheet-stage__state {
+  position: absolute;
+  inset: 40% 16px auto;
+  margin: 0;
+  text-align: center;
+}
+
+.sheet-stage__state p {
+  margin: 0 0 8px;
+}
+
+.sheet-stage__state .button-row {
+  justify-content: center;
+}
+
+.sheet-stage__whole {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  min-width: 64px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(28 43 45 / 82%);
+  color: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sheet-track .present__edge {
+  top: auto;
+  bottom: 0;
+  width: 60px;
+  height: 60px;
+  justify-content: center;
+}
+
+.sheet-track .present__edge > span {
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.sheet-page > .desk__side.sheet-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.sheet-details > p {
+  margin: 0;
+}
+
+.sheet-details .segmented {
+  margin-top: 0;
+}
+
+.sheet-details .document-approval,
+.sheet-details .drawing-crews,
+.sheet-details .drawing-review,
+.sheet-facts {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.sheet-details > :first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sheet-versions__compare {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.sheet-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-pages .button {
+  min-width: 48px;
+}
+
+.sheet-pages__more {
+  align-self: center;
+}
+
+.sheet-facts {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-facts > p {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet-facts > .button {
+  flex: none;
+  margin: -6px -12px 0 0;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet-track {
+    height: calc(100dvh - var(--header-height));
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .sheet-page > .desk__main {
+    padding-block: 0;
+  }
+
+  .sheet-page .sheet-track {
+    height: calc(100dvh - var(--header-height) - var(--bar-height));
+    margin-inline: calc(-1 * var(--bleed)) 0;
+    border: 0;
+  }
+
+  .sheet-page .chip-strip {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+
+  .sheet-page .action-bar__inner {
+    width: 100%;
+  }
+}

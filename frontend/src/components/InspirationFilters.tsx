@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Inspiration } from '../api/types.ts'
 import { filterChoices, type InspirationFilter } from '../lib/inspirations.ts'
+import '../styles/chip-strip.css'
 import '../styles/inspirations.css'
 
 type Props = {

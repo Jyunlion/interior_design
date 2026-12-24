@@ -16,9 +16,9 @@ function PlanImageSetup({ plan, onReady, onCancel }: Props) {
   const [failure, setFailure] = useState('')
   const { documentId, contentType } = plan
 
-  async function store(image: Blob, page: number) {
+  async function store(image: Blob, page: number, pages?: number) {
     try {
-      onReady(await plansApi.saveImage(documentId, image, page))
+      onReady(await plansApi.saveImage(documentId, image, page, { pages }))
     } catch (problem) {
       setFailure(errorMessage(problem))
       setSaving(0)
@@ -30,7 +30,7 @@ function PlanImageSetup({ plan, onReady, onCancel }: Props) {
     setFailure('')
     try {
       const { pageImage } = await import('../../lib/pdfPage.ts')
-      await store(await pageImage(pdf, page), page)
+      await store(await pageImage(pdf, page), page, pdf.numPages)
     } catch {
       setFailure('這一頁轉不出圖片，請改用截圖。')
       setSaving(0)

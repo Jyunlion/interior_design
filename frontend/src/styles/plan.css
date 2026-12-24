@@ -180,6 +180,12 @@
   font-weight: 700;
 }
 
+.plan-as--quiet {
+  background: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .plan-mark {
   display: block;
   overflow: visible;

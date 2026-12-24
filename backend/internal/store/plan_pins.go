@@ -239,10 +239,33 @@ func (s *Store) MarkPlanPinsChecked(ctx context.Context, documentID int64) (Draw
 	})
 }
 
-func (s *Store) SavePlanImage(ctx context.Context, documentID int64, page int, contentType string, data io.Reader) (DrawingPlan, error) {
-	if page < 0 || page > maxPlanPage {
+type PlanImageInput struct {
+	Page        int
+	Pages       int
+	OnlyMissing bool
+	ContentType string
+}
+
+func (s *Store) fillPlan(ctx context.Context, documentID int64, change func(*Tx, planDrawing) error) (DrawingPlan, error) {
+	var drawing planDrawing
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var err error
+		if drawing, err = lockPlanDrawing(ctx, tx, documentID); err != nil {
+			return err
+		}
+		return change(tx, drawing)
+	})
+	if err != nil {
+		return DrawingPlan{}, err
+	}
+	return s.DrawingPlan(ctx, drawing.caseID, drawing.groupID)
+}
+
+func (s *Store) SavePlanImage(ctx context.Context, documentID int64, input PlanImageInput, data io.Reader) (DrawingPlan, error) {
+	if input.Page < 0 || input.Page > maxPlanPage || input.Pages < 0 {
 		return DrawingPlan{}, fmt.Errorf("%w: drawing page is out of range", ErrInvalid)
 	}
+	contentType := input.ContentType
 	extension := allowedDocumentTypes[contentType]
 	if extension == "" || !strings.HasPrefix(contentType, "image/") {
 		return DrawingPlan{}, fmt.Errorf("%w: plan must be an image", ErrInvalid)
@@ -263,14 +286,21 @@ func (s *Store) SavePlanImage(ctx context.Context, documentID int64, page int, c
 		return DrawingPlan{}, fmt.Errorf("store plan image: %w", err)
 	}
 	unused := fileName
-	plan, err := s.changePins(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
+	change := s.changePins
+	if input.OnlyMissing {
+		change = s.fillPlan
+	}
+	plan, err := change(ctx, documentID, func(tx *Tx, drawing planDrawing) error {
 		var replaced string
 		if err := tx.QueryRowContext(ctx, `SELECT plan_file FROM case_documents WHERE id = ?`, documentID).Scan(&replaced); err != nil {
 			return fmt.Errorf("find plan image: %w", err)
 		}
+		if input.OnlyMissing && replaced != "" {
+			return nil
+		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE case_documents SET plan_file = ?, plan_page = ?, pins_unchecked = EXISTS (SELECT 1 FROM plan_pins WHERE drawing_group_id = ?) WHERE id = ?`,
-			fileName, page, drawing.groupID, documentID); err != nil {
+			`UPDATE case_documents SET plan_file = ?, plan_page = ?, plan_pages = GREATEST(plan_pages, ?), pins_unchecked = EXISTS (SELECT 1 FROM plan_pins WHERE drawing_group_id = ?) WHERE id = ?`,
+			fileName, input.Page, min(input.Pages, maxPlanPage), drawing.groupID, documentID); err != nil {
 			return fmt.Errorf("save plan image: %w", err)
 		}
 		unused = replaced

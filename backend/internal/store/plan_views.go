@@ -38,6 +38,7 @@ type DrawingPlan struct {
 	ContentType string        `json:"contentType"`
 	Image       string        `json:"image"`
 	Page        int           `json:"page"`
+	Pages       int           `json:"pages,omitempty"`
 	Signed      bool          `json:"signed"`
 	Marks       []PlanPin     `json:"marks"`
 	Items       []PlanItem    `json:"items"`
@@ -268,7 +269,7 @@ func (s *Store) DrawingPlan(ctx context.Context, caseID, groupID int64) (Drawing
 	}
 	document := sources.documents[slices.IndexFunc(sources.documents, func(document CaseDocument) bool { return document.ID == drawings[index].DocumentID })]
 	items, firstOf := sources.items(caseID)
-	plan := DrawingPlan{PlanDrawing: drawings[index], ContentType: document.ContentType, Image: document.planImage(), Page: planPageOf(document, sources.documents),
+	plan := DrawingPlan{PlanDrawing: drawings[index], ContentType: document.ContentType, Image: document.planImage(), Page: planPageOf(document, sources.documents), Pages: document.Pages,
 		Signed: document.Approval != nil && document.Approval.ConfirmedAt != nil, Marks: []PlanPin{}, Items: items, Elsewhere: []PlanSpot{}, Drawings: drawings, Viewers: []PlanViewer{}}
 	if !plan.Unchecked {
 		plan.Viewers = viewers.of(document, sources.selections.of(caseID))
@@ -285,12 +286,12 @@ func (s *Store) DrawingPlan(ctx context.Context, caseID, groupID int64) (Drawing
 }
 
 func planPageOf(document CaseDocument, versions []CaseDocument) int {
-	if document.planPage > 0 {
-		return document.planPage
+	if document.Page > 0 {
+		return document.Page
 	}
 	for _, version := range versions {
-		if version.GroupID == document.GroupID && version.Version < document.Version && version.planPage > 0 {
-			return version.planPage
+		if version.GroupID == document.GroupID && version.Version < document.Version && version.Page > 0 {
+			return version.Page
 		}
 	}
 	return 0

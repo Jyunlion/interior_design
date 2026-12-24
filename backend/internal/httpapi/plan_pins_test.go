@@ -17,9 +17,16 @@ var planPNG = string(photometatest.PlainPNG(4, 3))
 
 func (tc *testClient) savePlanImage(documentID int64, page int, contentType, body string, wantStatus int) store.DrawingPlan {
 	tc.t.Helper()
+	return tc.sendPlanImage(documentID, map[string]string{"page": fmt.Sprint(page)}, contentType, body, wantStatus)
+}
+
+func (tc *testClient) sendPlanImage(documentID int64, fields map[string]string, contentType, body string, wantStatus int) store.DrawingPlan {
+	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
-	_ = writer.WriteField("page", fmt.Sprint(page))
+	for name, value := range fields {
+		_ = writer.WriteField(name, value)
+	}
 	header := textproto.MIMEHeader{}
 	header.Set("Content-Disposition", `form-data; name="file"; filename="plan"`)
 	header.Set("Content-Type", contentType)
@@ -302,5 +309,35 @@ func TestEachRoleSeesOnlyItsOwnPins(t *testing.T) {
 	plans := visitor.sharedPlans(electrician)
 	if titles := planTitles(plans); slices.Contains(titles, "網路 ×1") || plans[0].Items[0].Caution != "設計師正在修改，先不要開槽配線" {
 		t.Errorf("electrician while the designer edits: %+v", plans)
+	}
+}
+
+func TestAPictureMadeForTheDrawingListNeverReplacesTheChosenPage(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	drawing := tc.uploadDocument(caseID, map[string]string{"title": "施工圖", "category": "drawing"}, "application/pdf", "%PDF-1.4", http.StatusCreated)
+	var before, after store.Case
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &before)
+	filled := tc.sendPlanImage(drawing.ID, map[string]string{"page": "1", "pages": "12", "onlyMissing": "true"}, "image/png", planPNG, http.StatusOK)
+	if filled.Image == "" || filled.Page != 1 || filled.Pages != 12 || filled.Unchecked {
+		t.Fatalf("first picture = %+v", filled)
+	}
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &after)
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Error("looking at a drawing must not move the case to the top of the list")
+	}
+	tc.sendPlanImage(drawing.ID, map[string]string{"page": "1", "pages": "-1"}, "image/png", planPNG, http.StatusBadRequest)
+	chosen := tc.savePlanImage(drawing.ID, 3, "image/png", planPNG+"3", http.StatusOK)
+	tc.pin(drawing, note("樑下 238"), http.StatusCreated)
+	late := tc.sendPlanImage(drawing.ID, map[string]string{"page": "1", "pages": "12", "onlyMissing": "true"}, "image/png", planPNG, http.StatusOK)
+	if late.Image != chosen.Image || late.Page != 3 || late.Pages != 12 || late.Unchecked {
+		t.Errorf("a late picture replaced the chosen page: %+v", late)
+	}
+	var documents []store.CaseDocument
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/documents", caseID), nil, http.StatusOK, &documents)
+	if len(documents) != 1 || documents[0].Pages != 12 {
+		t.Errorf("documents = %+v", documents)
 	}
 }

@@ -1,3 +1,4 @@
+import '../../styles/chip-strip.css'
 import { useState } from 'react'
 import { photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ProposalItemInput } from '../../api/types.ts'

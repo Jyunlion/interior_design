@@ -1,13 +1,21 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, CaseDocument, DrawingReview } from '../../api/types.ts'
-import DocumentsTab from './DocumentsTab.tsx'
+import type { CaseDocument, DrawingReview } from '../../api/types.ts'
+import DrawingSheetPage from '../../pages/DrawingSheetPage.tsx'
 
-const caseData = { id: 7, name: '陳宅', clientName: '陳先生' } as Case
+function openSheet() {
+  render(
+    <MemoryRouter initialEntries={['/cases/7/drawings/1']}>
+      <Routes>
+        <Route path="/cases/:caseId/drawings/:groupId" element={<DrawingSheetPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
 
 function doc(id: number, category: CaseDocument['category'], title: string): CaseDocument {
-  return { id, caseId: 7, groupId: id, title, category, version: 1, contentType: 'image/png', size: 1000, note: '', clientVisible: true, createdAt: '2026-12-01T02:00:00Z', latest: true }
+  return { id, caseId: 7, groupId: id, title, category, version: 1, contentType: 'image/png', size: 1000, note: '', clientVisible: true, createdAt: '2026-12-01T02:00:00Z', latest: true, preview: 'original' }
 }
 
 const review: DrawingReview = {
@@ -40,6 +48,12 @@ function stubApi({ enabled = true, reviews = [] as DrawingReview[], reviewReply 
       if (url.endsWith('/drawing-reviews')) {
         return json({ enabled, reviews })
       }
+      if (url.endsWith('/cases/7')) {
+        return json({ id: 7, name: '陳宅', clientName: '陳先生' })
+      }
+      if (url.endsWith('/plan-spots')) {
+        return json({ drawings: [], spots: [] })
+      }
       return json(url.endsWith('/documents') ? [doc(1, 'drawing', '平面圖'), doc(2, 'contract', '合約')] : [])
     }),
   )
@@ -51,8 +65,7 @@ describe('DrawingReviewPanel', () => {
 
   it('explains what is sent, reviews a drawing and turns picked items into todos and LINE text', async () => {
     const posts = stubApi()
-    const onTodosAdded = vi.fn()
-    render(<DocumentsTab caseData={caseData} onTodosAdded={onTodosAdded} />, { wrapper: MemoryRouter })
+    openSheet()
 
     const start = await screen.findAllByRole('button', { name: 'AI 檢查這張圖' })
     expect(start).toHaveLength(1)
@@ -75,19 +88,18 @@ describe('DrawingReviewPanel', () => {
     expect(await screen.findByText(/已加入 1 項待辦/)).toBeInTheDocument()
     expect(posts[1]).toEqual({ url: '/api/documents/1/review/todos', body: { itemIds: [11] } })
     expect(screen.getByRole('button', { name: '加入待辦（0）' })).toBeDisabled()
-    expect(onTodosAdded).toHaveBeenCalledOnce()
   })
 
   it('stays hidden when no Claude key is configured', async () => {
     stubApi({ enabled: false })
-    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByRole('link', { name: '平面圖' })
+    openSheet()
+    await screen.findByRole('heading', { name: '平面圖' })
     expect(screen.queryByRole('button', { name: 'AI 檢查這張圖' })).not.toBeInTheDocument()
   })
 
   it('shows a saved review and keeps it when a new check fails', async () => {
     stubApi({ reviews: [review], reviewReply: { status: 502, body: { error: 'review_failed', message: 'Claude API 額度用完了' } } })
-    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    openSheet()
     expect(await screen.findByText(/AI 檢查結果（2 項）/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '重新檢查', hidden: true }))
     fireEvent.click(screen.getByRole('button', { name: '送出檢查' }))
@@ -98,7 +110,7 @@ describe('DrawingReviewPanel', () => {
 
   it('warns against resending when the connection drops', async () => {
     stubApi({ reviewReply: 'offline' })
-    render(<DocumentsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    openSheet()
     fireEvent.click(await screen.findByRole('button', { name: 'AI 檢查這張圖' }))
     fireEvent.click(screen.getByRole('button', { name: '送出檢查' }))
     expect(await screen.findByText(/先不要重送/)).toBeInTheDocument()

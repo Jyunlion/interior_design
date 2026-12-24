@@ -19,6 +19,12 @@ export function drawingAnchor(groupId: number): string {
   return `${anchorPrefix}${groupId}`
 }
 
+export const drawingPath = (caseId: number, groupId: number) => `/cases/${caseId}/drawings/${groupId}`
+
+export function groupInAnchor(anchor: string): number {
+  return isDrawingAnchor(anchor) ? Number(anchor.slice(anchorPrefix.length)) : 0
+}
+
 export function isDrawingAnchor(anchor: string): boolean {
   return anchor.startsWith(anchorPrefix)
 }
@@ -28,8 +34,7 @@ export function unseenChangesPath(caseId: number, { unseenDrawings = [], unseenC
 }
 
 function drawingUpdatesPath(caseId: number, unseen: Pick<UnseenDrawing, 'groupId'>[]): string {
-  const path = `/cases/${caseId}?tab=documents`
-  return unseen.length > 0 ? `${path}#${drawingAnchor(unseen[0].groupId)}` : path
+  return unseen.length > 0 ? drawingPath(caseId, unseen[0].groupId) : `/cases/${caseId}?tab=documents`
 }
 
 type UnseenSummary = Pick<CaseSummary, 'unseenDrawings' | 'unseenCrewChanges'>
