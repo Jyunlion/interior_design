@@ -150,6 +150,9 @@ func (found finalSources) contractAttachments() []ContractAttachment {
 	settled := found.settledRecords()
 	for _, kind := range []FinalKind{FinalChangeOrders, FinalProposal, FinalDrawings, FinalNeeds, FinalOutlets, FinalCabinets} {
 		for _, record := range settled[kind] {
+			if record.InPerson {
+				continue
+			}
 			title := record.Title
 			if listTitle, isList := contractListTitles[kind]; isList {
 				title = listTitle

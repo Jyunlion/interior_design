@@ -41,7 +41,7 @@ func (p Proposal) chosenItemKeys() ([]int64, map[int64]proposalMaterialKey) {
 	order := []int64{}
 	keys := map[int64]proposalMaterialKey{}
 	for _, option := range p.Options {
-		if !option.Chosen {
+		if !p.decidedOn(option) {
 			continue
 		}
 		for _, section := range option.Sections {
@@ -129,7 +129,7 @@ func (s *Store) CreateProposalSelections(ctx context.Context, proposalID int64, 
 	if err != nil {
 		return nil, err
 	}
-	if err := checkProposalIsDecided(proposal.Status, proposal.Superseded); err != nil {
+	if err := checkProposalIsDecided(proposal.Status, proposal.InPersonAt != nil, proposal.Superseded); err != nil {
 		return nil, err
 	}
 	_, keys := proposal.chosenItemKeys()
@@ -179,8 +179,8 @@ func (s *Store) copyProposalPhotos(ctx context.Context, drafts []proposalSelecti
 	return s.copyPhotoFiles(ctx, sources)
 }
 
-func checkProposalIsDecided(status ProposalStatus, superseded bool) error {
-	if status != ProposalConfirmed || superseded {
+func checkProposalIsDecided(status ProposalStatus, inPerson, superseded bool) error {
+	if superseded || !status.decided(inPerson) {
 		return fmt.Errorf("%w: only the latest answered proposal can become selections", ErrWrongState)
 	}
 	return nil
@@ -191,7 +191,7 @@ func (s *Store) insertProposalSelections(ctx context.Context, tx *Tx, proposalID
 	if err != nil {
 		return err
 	}
-	if err := checkProposalIsDecided(state.status, state.superseded); err != nil {
+	if err := checkProposalIsDecided(state.status, state.inPerson, state.superseded); err != nil {
 		return err
 	}
 	made, err := selectionsByProposalMaterial(ctx, tx, state.groupID)

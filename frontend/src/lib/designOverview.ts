@@ -76,7 +76,11 @@ export function proposalState(overview: DesignOverview): RowState {
   if (latest) {
     return sentState(latest, '選')
   }
-  return settledCount(overview, 'proposal') > 0 ? done('業主已選定') : notStarted
+  const records = overview.final.settled.find(({ kind }) => kind === 'proposal')?.records ?? []
+  if (records.length === 0) {
+    return notStarted
+  }
+  return done(records.some(({ inPerson }) => inPerson) ? '當面選定' : '業主已選定')
 }
 
 export function agreementState({ agreement }: DesignOverview, questions: number): RowState {

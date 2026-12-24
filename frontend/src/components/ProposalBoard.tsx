@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { thumbUrl } from '../api/client.ts'
 import type { ProposalOption, ProposalReaction } from '../api/types.ts'
-import { proposalOptionAnchor } from '../lib/proposals.ts'
+import { proposalOptionAnchor, reactionLabels, reactions } from '../lib/proposals.ts'
+import { captionOf, sharedCaption } from '../lib/proposalCaptions.ts'
+import '../styles/proposal-board.css'
 
 type Props = {
   options: ProposalOption[]
@@ -12,9 +14,17 @@ type Props = {
   photoAction?: (photoId: number, label: string, space: string) => ReactNode
 }
 
-const reactionLabels: Record<ProposalReaction, string> = { like: '喜歡', dislike: '不要' }
-
-const reactions: ProposalReaction[] = ['like', 'dislike']
+function PhotoCaption({ title, spec }: { title: string; spec: string }) {
+  if (!title && !spec) {
+    return null
+  }
+  return (
+    <p className="proposal-photo__caption">
+      {title && <strong>{title}</strong>}
+      {spec && <span className="muted">{spec}</span>}
+    </p>
+  )
+}
 
 function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '業主選這個', photoAction }: Props) {
   return options.map((option) => (
@@ -26,7 +36,12 @@ function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '�
       {option.description && <p className="pre-wrap">{option.description}</p>}
       {option.sections.map((section) => (
         <div key={section.id} className="card stack proposal-section">
-          {section.name && <h3>{section.name}</h3>}
+          {(section.name || sharedCaption(section)) && (
+            <div className="proposal-section__title">
+              {section.name && <h3>{section.name}</h3>}
+              {sharedCaption(section) && <span className="muted">{sharedCaption(section)}</span>}
+            </div>
+          )}
           {section.description && <p className="pre-wrap">{section.description}</p>}
           {section.colors.length > 0 && (
             <ul className="swatches" aria-label={`${section.name}配色`}>
@@ -48,12 +63,7 @@ function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '�
                       <img src={thumbUrl(photoSrc(item.photoId))} alt={label} loading="lazy" />
                     </a>
                     {photoAction?.(item.photoId, label, section.name)}
-                    {(item.title || item.spec) && (
-                      <p className="proposal-photo__caption">
-                        {item.title && <strong>{item.title}</strong>}
-                        {item.spec && <span className="muted">{item.spec}</span>}
-                      </p>
-                    )}
+                    <PhotoCaption {...captionOf(item, section)} />
                     {onMark ? (
                       <div className="proposal-photo__marks" role="group" aria-label={label}>
                         {reactions.map((reaction) => (
@@ -70,7 +80,10 @@ function ProposalBoard({ options, photoSrc, marks = {}, onMark, chosenLabel = '�
                       </div>
                     ) : (
                       item.reaction && (
-                        <span className={`badge ${item.reaction === 'like' ? 'badge--confirmed' : 'badge--rejected'}`}>{reactionLabels[item.reaction]}</span>
+                        <span className={`badge ${item.reaction === 'like' ? 'badge--confirmed' : 'badge--rejected'}`}>
+                          {reactionLabels[item.reaction]}
+                          {item.reactionInPerson && '（當面）'}
+                        </span>
                       )
                     )}
                   </li>

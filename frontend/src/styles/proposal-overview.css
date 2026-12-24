@@ -1,0 +1,131 @@
+.proposal-title h2 {
+  margin: 0;
+}
+
+.proposal-space {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proposal-space h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.proposal-space__sides {
+  display: grid;
+  grid-auto-columns: minmax(8.5rem, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+}
+
+.proposal-space__sides > p {
+  margin: 0;
+}
+
+.proposal-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.proposal-side:focus-visible {
+  outline-offset: -3px;
+}
+
+.proposal-side > strong {
+  overflow-wrap: anywhere;
+}
+
+.proposal-side__photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.proposal-side__photo {
+  position: relative;
+}
+
+.proposal-side__photo:first-child {
+  grid-column: 1 / -1;
+}
+
+.proposal-side__photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.proposal-side__photo:first-child img {
+  aspect-ratio: 4 / 3;
+}
+
+.proposal-side__more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(28 43 45 / 62%);
+  color: #fff;
+  font-weight: 700;
+}
+
+.proposal-side__colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.proposal-side__colors > :last-child {
+  flex-basis: 100%;
+}
+
+.proposal-side__note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.proposal-side__marked {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.proposal-thumb__mark {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.proposal-thumb__mark--dislike {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.in-person-undo {
+  align-self: flex-start;
+}

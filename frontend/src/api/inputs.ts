@@ -166,7 +166,7 @@ export const drawingReviewInput = only<DrawingReviewInput>({ focus: true })
 export const drawingReviewTodosInput = only<DrawingReviewTodosInput>({ itemIds: true })
 import type { ProposalColor, ProposalInput, ProposalItemInput, ProposalOptionInput, ProposalReactionInput, ProposalReplyInput, ProposalSectionInput, ProposalSelectionItemInput, ProposalSelectionsInput } from './types.ts'
 const proposalColor = only<ProposalColor>({ name: true, hex: true })
-const proposalItemInput = only<ProposalItemInput>({ photoId: true, title: true, spec: true })
+const proposalItemInput = only<ProposalItemInput>({ photoId: true, title: true, spec: true, reaction: true })
 const proposalSectionFields = only<ProposalSectionInput>({ name: true, description: true, colors: true, items: true })
 const proposalOptionFields = only<ProposalOptionInput>({ name: true, description: true, sections: true })
 const proposalFields = only<ProposalInput>({ title: true, designerNote: true, options: true })
@@ -329,3 +329,6 @@ export const inspirationPicksInput = only<InspirationPicksInput>({ ids: true })
 import type { PlanPinChangeInput, PlanPinInput } from './types.ts'
 export const planPinInput = only<PlanPinInput>({ kind: true, itemId: true, note: true, x: true, y: true })
 export const planPinChangeInput = only<PlanPinChangeInput>({ note: true, x: true, y: true })
+import type { ProposalInPersonChoiceInput, ProposalInPersonMarkInput } from './types.ts'
+export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemId: true, reaction: true })
+export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })

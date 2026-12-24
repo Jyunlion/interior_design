@@ -192,7 +192,7 @@ export type FinalCrew = { assignmentId: number; trade: string; startsOn: string 
 
 export type OpenFinalItem = ReadinessGap & { crew: FinalCrew | null }
 
-export type FinalRecord = { id: number; title: string; detail?: string; version?: number; at: string | null; by: string }
+export type FinalRecord = { id: number; title: string; detail?: string; version?: number; at: string | null; by: string; inPerson?: boolean }
 
 export type FinalGroup = { kind: FinalKind; records: FinalRecord[] }
 
@@ -3373,7 +3373,7 @@ export type OpenMaterialOrders = { orders: OpenMaterialOrder[] }
 
 export type ProposalColor = { name: string; hex: string }
 
-export type ProposalItemInput = { photoId: number; title: string; spec: string }
+export type ProposalItemInput = { photoId: number; title: string; spec: string; reaction?: ProposalReaction | '' }
 
 export type ProposalSectionInput = { name: string; description: string; colors: ProposalColor[]; items: ProposalItemInput[] }
 
@@ -3383,11 +3383,11 @@ export type ProposalInput = { title: string; designerNote: string; options: Prop
 
 export type ProposalReaction = 'like' | 'dislike'
 
-export type ProposalItem = ProposalItemInput & { id: number; reaction: ProposalReaction | '' }
+export type ProposalItem = ProposalItemInput & { id: number; reaction: ProposalReaction | ''; reactionInPerson?: boolean }
 
 export type ProposalSection = { id: number; name: string; description: string; colors: ProposalColor[]; items: ProposalItem[] }
 
-export type ProposalOption = { id: number; name: string; description: string; chosen: boolean; sections: ProposalSection[] }
+export type ProposalOption = { id: number; name: string; description: string; chosen: boolean; chosenInPerson?: boolean; sections: ProposalSection[] }
 
 export type Proposal = {
   id: number
@@ -3406,6 +3406,7 @@ export type Proposal = {
   askedAt: string | null
   askedBy: string
   comment: string
+  inPersonAt?: string
   superseded: boolean
   options: ProposalOption[]
   revision?: ProposalRevision
@@ -4243,3 +4244,7 @@ export type PlanSpots = { drawings: PlanDrawing[]; spots: PlanSpot[]; unplaced: 
 export type SharedPlan = { documentId: number; image: string; marks: PlanPin[]; items: PlanItem[] }
 
 export type ScheduleSite = { caseId: number; caseName: string; workCalendar: WorkCalendar }
+
+export type ProposalInPersonMarkInput = { itemId: number; reaction: ProposalReaction | '' }
+
+export type ProposalInPersonChoiceInput = { optionId: number }

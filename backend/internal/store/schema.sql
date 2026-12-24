@@ -1787,3 +1787,6 @@ CREATE INDEX IF NOT EXISTS plan_pins_cabinet ON plan_pins (cabinet_id) WHERE cab
 CREATE INDEX IF NOT EXISTS plan_pins_selection ON plan_pins (selection_id) WHERE selection_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS plan_pins_punch_item ON plan_pins (punch_item_id) WHERE punch_item_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS plan_pins_photo ON plan_pins (photo_id) WHERE photo_id IS NOT NULL;
+ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS in_person_at TEXT;
+ALTER TABLE design_proposal_options ADD COLUMN IF NOT EXISTS chosen_in_person BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE design_proposal_items ADD COLUMN IF NOT EXISTS reaction_in_person BOOLEAN NOT NULL DEFAULT FALSE;

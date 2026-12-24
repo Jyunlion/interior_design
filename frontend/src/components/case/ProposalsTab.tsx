@@ -4,10 +4,12 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Proposal } from '../../api/types.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { chosenOptionName, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
+import { chosenOptionName, decidedInPerson, newestVersions, reactionSummary, starterProposal } from '../../lib/proposals.ts'
+import { presentPath } from '../../lib/proposalSlides.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import '../../styles/proposal-list.css'
 
 function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'confirmed') {
@@ -17,7 +19,17 @@ function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'asked') {
     return [`${proposal.askedBy} 想再調整`, reactionSummary(proposal.options), formatNearDateTime(proposal.askedAt)].filter(Boolean).join('・')
   }
+  if (decidedInPerson(proposal)) {
+    return [`選了「${chosenOptionName(proposal)}」`, reactionSummary(proposal.options), formatNearDateTime(proposal.inPersonAt ?? null)].filter(Boolean).join('・')
+  }
   return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatNearDate(proposal.updatedAt)} 修改`
+}
+
+function statusLabel(proposal: Proposal): string | undefined {
+  if (proposal.superseded && proposal.status === 'sent') {
+    return '已換新版'
+  }
+  return decidedInPerson(proposal) ? '當面選定' : undefined
 }
 
 function ProposalLink({ proposal, findOpen }: { proposal: Proposal; findOpen: FindOpen }) {
@@ -25,13 +37,17 @@ function ProposalLink({ proposal, findOpen }: { proposal: Proposal; findOpen: Fi
     <Link className="group__link" to={`/proposals/${proposal.id}`}>
       <span className="group__main">
         <span className="group__title">
-          {proposal.title}（第 {proposal.version} 版） <StatusBadge status={proposal.status} label={proposal.superseded && proposal.status === 'sent' ? '已換新版' : undefined} />
+          {proposal.title}（第 {proposal.version} 版） <StatusBadge status={proposal.status} label={statusLabel(proposal)} />
         </span>
         <span className="muted">{statusLine(proposal, findOpen)}</span>
       </span>
       <span aria-hidden="true">›</span>
     </Link>
   )
+}
+
+function hasPhotos({ options }: Proposal): boolean {
+  return options.some(({ sections }) => sections.some(({ items }) => items.length > 0))
 }
 
 function ProposalsTab({ caseData }: { caseData: Case }) {
@@ -69,6 +85,11 @@ function ProposalsTab({ caseData }: { caseData: Case }) {
           {groups.map(({ latest, older }) => (
             <li key={latest.groupId}>
               <ProposalLink proposal={latest} findOpen={findOpen} />
+              {hasPhotos(latest) && (
+                <Link className="button button--secondary button--small proposal-present-link" to={presentPath(latest.id)} aria-label={`簡報給業主看：${latest.title}（第 ${latest.version} 版）`}>
+                  簡報給業主看
+                </Link>
+              )}
               {older.length > 0 && (
                 <details className="proposal-older">
                   <summary>較早的版本（{older.length}）</summary>

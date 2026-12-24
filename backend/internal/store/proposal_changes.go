@@ -77,7 +77,7 @@ func (p Proposal) content() proposalContent {
 			content.colors = append(content.colors, section.Colors...)
 			for _, item := range section.Items {
 				content.photos = append(content.photos, item.PhotoID)
-				if item.Reaction == ProposalDisliked {
+				if item.Reaction == ProposalDisliked && !item.ReactionInPerson {
 					content.disliked++
 				}
 			}

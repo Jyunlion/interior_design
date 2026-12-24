@@ -138,6 +138,21 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     for (const tab of ['design', 'quotes', 'design-agreement', 'design-steps', 'proposals', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }
+    const colors = [{ name: '橡木', hex: '#c8a27a' }]
+    const scheme = (name: string) => ({ name, description: '', sections: [{ name: '客廳', description: '採光留給沙發區', colors, items: [{ photoId: photo.id, title: '布沙發', spec: '', reaction: 'like' }] }] })
+    const board = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/proposals`, { title: '客廳風格', designerNote: '', options: [scheme('木質'), scheme('純白')] })
+    await designer.open('設計提案簡報', `/proposals/${board.id}/present`)
+    for (const [name, steps] of [['照片', 1], ['比較', 2], ['選方案', 1]] as const) {
+      for (let step = 0; step < steps; step++) {
+        await page.keyboard.press('ArrowRight')
+      }
+      await designer.check(`設計提案簡報的${name}`)
+    }
+    await page.getByRole('button', { name: '選這個：純白' }).click()
+    await designer.check('設計提案簡報的當面選定')
+    await page.getByRole('button', { name: '確定選定' }).click()
+    await expect(page.getByText('當面選定', { exact: true })).toBeVisible()
+    await designer.open('設計提案當面選定', `/proposals/${board.id}`)
     await designer.open('新增案件', '/cases/new')
     await designer.open('報價編輯', `/quotes/${draftQuote.id}`)
     await page.getByText('師傅報價', { exact: true }).click()

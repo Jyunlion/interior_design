@@ -83,6 +83,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
   function renderRow(material: ProposalMaterial) {
     const done = madeItems.has(material.id)
     const badge = material.reaction && reactionBadges[material.reaction]
+    const mark = badge && material.reactionInPerson ? badge.label.replace('業主', '當面') : badge && badge.label
     const place = [material.section, tradeOf(material)].filter(Boolean).join('・')
     const field = String(material.id)
     const summary = (
@@ -94,7 +95,7 @@ function ProposalSelections({ proposal }: { proposal: Proposal }) {
           {place && <span className="muted">{place}</span>}
           {(badge || done) && (
             <span className="proposal-pick__badges">
-              {badge && <span className={`badge ${badge.className}`}>{badge.label}</span>}
+              {badge && <span className={`badge ${badge.className}`}>{mark}</span>}
               {done && <span className="badge badge--paid">已轉選材</span>}
             </span>
           )}

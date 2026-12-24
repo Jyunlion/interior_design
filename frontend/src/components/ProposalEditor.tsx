@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
@@ -18,6 +19,7 @@ import {
   type DraftSection,
   type ProposalDraft,
 } from '../lib/proposals.ts'
+import { presentPath } from '../lib/proposalSlides.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
 import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useNeedsGate } from '../lib/useNeedsGate.ts'
@@ -48,6 +50,7 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const [preview, setPreview] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
   const needsGate = useNeedsGate(proposal.caseId)
   const kept = useKeptPhotos(proposal.caseId)
 
@@ -132,6 +135,22 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
     }
   }
 
+  async function present() {
+    if (uploading > 0) {
+      setError(`還有 ${uploading} 張照片沒上傳完，完成後再簡報`)
+      return
+    }
+    if (draft.options.every((option) => emptyOption({ ...draft, options: [option] }))) {
+      setError('還沒有內容可以簡報，先加照片、配色或說明')
+      return
+    }
+    setBusy(true)
+    if (await flush()) {
+      void navigate(presentPath(proposal.id))
+    }
+    setBusy(false)
+  }
+
   async function remove() {
     stop()
     await api.deleteProposal(proposal.id)
@@ -149,6 +168,9 @@ function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
       )}
       <div className="stack" hidden={preview}>
         {children}
+        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => void present()}>
+          簡報給業主看
+        </button>
         <label className="field">
           <span>提案名稱</span>
           <input className="input" maxLength={60} value={draft.title} onChange={(e) => change((current) => ({ ...current, title: e.target.value }))} />

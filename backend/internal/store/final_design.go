@@ -46,6 +46,8 @@ type FinalRecord struct {
 	Version int64      `json:"version,omitempty"`
 	At      *time.Time `json:"at"`
 	By      string     `json:"by"`
+
+	InPerson bool `json:"inPerson,omitempty"`
 }
 
 type FinalGroup struct {
@@ -300,7 +302,7 @@ func (found finalSources) openProposals() []openThing {
 		add(proposal, proposal.ID, false, false)
 	}
 	for _, proposal := range found.Proposals {
-		if proposal.Status == ProposalSent || proposal.Status == ProposalAsked {
+		if proposal.AwaitsClient() || proposal.Status == ProposalAsked {
 			add(proposal, proposal.LatestID, true, proposal.Status == ProposalAsked)
 		}
 	}
@@ -423,6 +425,9 @@ func (found finalSources) settledRecords() map[FinalKind][]FinalRecord {
 	for _, proposal := range found.Proposals {
 		if proposal.Status == ProposalConfirmed && found.openProposalOf(proposal.GroupID) == nil {
 			settled[FinalProposal] = append(settled[FinalProposal], FinalRecord{ID: proposal.ID, Title: proposal.namedTitle(), Detail: proposal.Option, Version: int64(proposal.Version), At: proposal.ConfirmedAt, By: proposal.ConfirmedBy})
+		}
+		if proposal.DecidedInPerson() {
+			settled[FinalProposal] = append(settled[FinalProposal], FinalRecord{ID: proposal.ID, Title: proposal.namedTitle(), Detail: proposal.InPersonOption, Version: int64(proposal.Version), At: proposal.InPersonAt, InPerson: true})
 		}
 	}
 	for _, document := range found.documents {
