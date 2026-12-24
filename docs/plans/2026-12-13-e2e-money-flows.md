@@ -12,4 +12,4 @@
 - `change-order.spec.ts`：報價 NT$ 80,000 → 開變更單（追加「更換老舊給水管」12,000、減項「取消主臥線板」3,000，淨額 9,000）→ 送出 → 業主連結看到「同意後合約金額 NT$ 89,000」、簽名同意 → 設計師看到同意與簽名、案件頁合約變成 NT$ 89,000、追加減 NT$ 9,000。
 - `payment-report.spec.ts`：套用 3 期分期並請第一期 24,000 → 業主連結按「我已匯款」填末五碼 → 設計師看到匯款回報、按「確認收款」帶入金額並記錄 → 帳務顯示已收款與收款紀錄 → 業主連結顯示已收款、不再有「我已匯款」。
 - 每支測試自己建案，`playwright.config.ts` 改 `fullyParallel: true`，CI 用 2 個 worker（本機預設）；CI 加 HTML reporter。
-- `ci.yml` `e2e` job：以 `package-lock.json` 的 `@playwright/test` 版本為 key 用 `actions/cache@v6` 快取 `~/.cache/ms-playwright`（命中時只裝系統套件 `install-deps`）；失敗時用 `actions/upload-artifact@v7` 上傳 `playwright-report` 與 `test-results`（保留 7 天）。
+- CI 失敗時上傳 `playwright-report` 與 `test-results`（保留 7 天）；瀏覽器快取的做法見 [faster-pr-checks](2026-12-23-faster-pr-checks.md)。

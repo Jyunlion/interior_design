@@ -2,7 +2,7 @@
 
 - 日期：2026-12-09
 - 狀態：完成（PR #3；擁有者授權本專案開發直接執行，設計判斷依研究結論決定）
-- 後續：資料庫已由 SQLite 改為 PostgreSQL、照片改存 Cloud Storage，見 [免費雲端部署](2026-12-10-free-cloud-deploy.md)。本文提到 SQLite 的部分保留為當時的決策紀錄；API、畫面與程式結構見 [architecture.md](../architecture.md) 與程式碼。
+- 後續：資料庫已由 SQLite 改為 PostgreSQL、照片改存 Cloud Storage，見 [免費雲端部署](2026-12-10-free-cloud-deploy.md)。API、畫面與程式結構見 [architecture.md](../architecture.md) 與程式碼。
 
 ## 目標
 
@@ -18,12 +18,11 @@
 ## 假設
 
 - 只有一個設計師帳號，密碼由環境變數 `DESIGNER_PASSWORD` 設定。
-- 資料庫用 SQLite（`modernc.org/sqlite`，純 Go、免 cgo），檔案放在 `DATA_DIR`（預設 `./data`），照片存在 `DATA_DIR/uploads`。單人使用量很小，SQLite 足夠且部署最簡單。
 - 業主與師傅不註冊、不登入，只開分享連結；連結是 32 bytes 亂數 token，可撤銷。
 - 金額一律是整數新台幣。數量可有小數（例如 2.5 坪），以「千分之一」整數儲存（`quantity_milli`），小計 = 四捨五入(quantity_milli × unit_price / 1000)。
 - 付款預設節點參考內政部定型化契約草案：開工前 20%、完成 1/3 20%、完成 2/3 20%、完工 20%、驗收 15%、保固金 5%，設計師可改。
 - 追加減提醒門檻 20%（草案：超出初估上限 20% 需業主同意）。
-- 請款後 7 日未付視為逾期（草案：付款期限不得少於 7 日）。
+- 付款期限預設請款後 7 日（草案：不得少於 7 日），過了才算逾期；後來可逐期改（[payment-request-clarity](2026-12-22-payment-request-clarity.md)）。
 
 ## 設計
 
@@ -34,7 +33,7 @@
 - 業主確認時記錄：輸入的姓名、時間、IP、User-Agent，以及當下的總金額。
 - 案件合約金額 = 最新 `confirmed` 報價總額 + 已核准變更單淨額。
 - 追加減比例 = 已核准 + 待簽變更單淨額 ÷ 最新確認報價總額，超過 20% 顯示警示。
-- 請款節點狀態：`pending` → `requested`（已請款，記錄時間）→ `paid`（記錄實收金額與日期）；`requested` 超過 7 天未付即為逾期（計算值，不存）。
+- 請款節點狀態：`pending` → `requested`（已請款，記錄時間）→ `paid`（記錄實收金額與日期）；逾期是計算值，不存。
 - 施工日誌若勾選「隱蔽工程」（水電配管、防水等封板前），至少要有 1 張照片才能儲存。
 
 ## 風險
