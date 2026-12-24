@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clientErrorInput } from '../api/inputs.ts'
 import { installErrorReporting, redactPath, redactUrl, reportClientError, resetErrorReportsForTest } from './errorReport.ts'
 
 const token = 'aB3_dE6-gH9iJ2kL5mN8oP1qR4sT7uV0wX3yZ6aB9cD'
@@ -47,7 +48,8 @@ describe('reportClientError', () => {
     reportClientError('error', error)
     expect(fetchMock).toHaveBeenCalledWith('/api/client-errors', expect.objectContaining({ method: 'POST', keepalive: true }))
     const [body] = sentBodies(fetchMock)
-    expect(Object.keys(body).sort()).toEqual(['kind', 'message', 'stack', 'url'])
+    expect(body).toEqual(clientErrorInput(body as Parameters<typeof clientErrorInput>[0]))
+    expect(Object.keys(body)).toHaveLength(4)
     expect(body.kind).toBe('error')
     expect(body.message).toBe('TypeError: x is undefined')
     expect(body.stack).toHaveLength(4096)

@@ -1,5 +1,4 @@
-import { clientErrorInput } from '../api/inputs.ts'
-import type { ClientErrorKind } from '../api/types.ts'
+import type { ClientErrorInput, ClientErrorKind } from '../api/types.ts'
 
 const maxReportsPerPage = 5
 const maxMessageLength = 1000
@@ -59,12 +58,12 @@ export function reportClientError(kind: ClientErrorKind, error: unknown, extraSt
     return
   }
   reported.add(key)
-  const body = clientErrorInput({
+  const body: ClientErrorInput = {
     kind,
     message: message.slice(0, maxMessageLength),
     stack: (stack + extraStack).slice(0, maxStackLength),
     url: redactUrl(window.location.href),
-  })
+  }
   fetch('/api/client-errors', {
     method: 'POST',
     credentials: 'same-origin',

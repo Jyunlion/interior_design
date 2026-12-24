@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api/client.ts'
+import { sessionApi } from '../api/request.ts'
 
 function SiteBanner() {
   const [label, setLabel] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    api
+    sessionApi
       .health()
       .then((health) => {
         if (!cancelled && typeof health?.siteLabel === 'string') {

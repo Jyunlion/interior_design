@@ -104,8 +104,7 @@ import type {
   CalendarFeed,
   SearchResults,
 } from './types.ts'
-import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
-import { rememberSignedIn } from '../lib/sessionHint.ts'
+import { request, sessionApi } from './request.ts'
 import { crewInsuranceInput } from './inputs.ts'
 import { askCabinetsChangeInput, askNeedsChangeInput, askOutletsChangeInput, cabinetInput, cabinetsInput, confirmCabinetsInput, confirmNeedsInput, confirmOutletsInput, crewChangesSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput, surfacesInput } from './inputs.ts'
 import { crewPriceAskInput, crewPriceCrewsInput, crewPriceQuantitiesInput, crewPriceReplyInput, crewPriceSeenInput, crewPriceUseInput } from './inputs.ts'
@@ -217,143 +216,10 @@ import type { SelectionAnswers, SelectionsReminder, SelectionTakeBack, Selection
 import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput, selectionTakeBackInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, newSelectionInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly studio: Studio | undefined
-
-  constructor(status: number, code: string, message: string, studio?: Studio) {
-    super(message)
-    this.status = status
-    this.code = code
-    this.studio = studio
-  }
-
-  get retryable(): boolean {
-    return isRetryableStatus(this.status)
-  }
-}
-
-export function isRetryableError(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.retryable
-}
-
-async function fetchApi(path: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(`/api${path}`, init)
-  } catch {
-    throw new ApiError(0, 'network', networkErrorMessage)
-  }
-}
-
-type SharedGet = { promise: Promise<unknown>; keepUntil: number | null; prefetched: boolean }
-
-const prefetchKeepMs = 5000
-const sharedGets = new Map<string, SharedGet>()
-let prefetching = false
-
-export function prefetch(start: () => void) {
-  prefetching = true
-  try {
-    start()
-  } finally {
-    prefetching = false
-  }
-}
-
-export function forgetSharedRequests() {
-  sharedGets.clear()
-}
-
-function reusableGet(path: string): SharedGet | undefined {
-  const shared = sharedGets.get(path)
-  if (shared && (shared.keepUntil === null || Date.now() < shared.keepUntil)) {
-    return shared
-  }
-  return undefined
-}
-
-function sharedGet<T>(path: string): Promise<T> {
-  const reusable = reusableGet(path)
-  if (reusable) {
-    reusable.prefetched ||= prefetching
-    return reusable.promise as Promise<T>
-  }
-  const promise = send<T>('GET', path)
-  const shared: SharedGet = { promise, keepUntil: null, prefetched: prefetching }
-  sharedGets.set(path, shared)
-  promise.then(
-    () => {
-      if (sharedGets.get(path) !== shared) {
-        return
-      }
-      if (shared.prefetched) {
-        shared.keepUntil = Date.now() + prefetchKeepMs
-      } else {
-        sharedGets.delete(path)
-      }
-    },
-    () => {
-      if (sharedGets.get(path) === shared) {
-        sharedGets.delete(path)
-      }
-    },
-  )
-  return promise
-}
-
-export function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (method === 'GET') {
-    return sharedGet<T>(path)
-  }
-  sharedGets.clear()
-  return send<T>(method, path, body).finally(() => sharedGets.clear())
-}
-
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', keepalive: /\/(sent|pins-finished)$/.test(path) }
-  if (body instanceof FormData) {
-    init.body = body
-  } else if (body !== undefined) {
-    init.headers = { 'Content-Type': 'application/json' }
-    init.body = JSON.stringify(body)
-  }
-  const response = await fetchApi(path, init)
-  if (response.status === 204) {
-    return undefined as T
-  }
-  const data: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const failure = (data ?? {}) as { error?: string; message?: string; studio?: Studio }
-    const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
-    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback, failure.studio)
-  }
-  return data as T
-}
-
-function remembered(auth: { authenticated: boolean }): { authenticated: boolean } {
-  rememberSignedIn(auth.authenticated)
-  return auth
-}
-
-function changeSession(path: string, body?: unknown): Promise<{ authenticated: boolean }> {
-  rememberSignedIn(false)
-  return request<{ authenticated: boolean }>('POST', path, body)
-}
-
-export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.message
-  }
-  return networkErrorMessage
-}
+export { ApiError, errorMessage, forgetSharedRequests, isRetryableError, prefetch, request } from './request.ts'
 
 export const api = {
-  health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
-  me: () => request<{ authenticated: boolean }>('GET', '/auth/me').then(remembered),
-  login: (password: string) => changeSession('/auth/login', { password }).then(remembered),
-  logout: () => changeSession('/auth/logout'),
-  logoutAll: () => changeSession('/auth/logout-all'),
+  ...sessionApi,
 
   holidayCoverage: () => request<{ throughYear: number }>('GET', '/holiday-coverage'),
   listActivity: () => request<Activity[]>('GET', '/activity'),

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { api } from '../api/client.ts'
+import { sessionApi } from '../api/request.ts'
 import { whenIdle } from '../lib/lazyPage.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
 import UnsavedEdits from './UnsavedEdits.tsx'
@@ -17,7 +17,7 @@ function RequireLogin({ onSignedIn }: Props) {
 
   useEffect(() => {
     let active = true
-    api
+    sessionApi
       .me()
       .then((me) => active && setState(me.authenticated ? 'in' : 'out'))
       .catch(() => active && setState('out'))
