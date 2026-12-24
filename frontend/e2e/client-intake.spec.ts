@@ -113,7 +113,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
 
   await test.step('the case leads to the first meeting, with what the questionnaire left open already picked', async () => {
     await page.goto(`/cases/${caseId}`)
-    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /下一步：.* 見面，問卷要追問/ }).click()
+    await page.getByRole('region', { name: '設計階段' }).getByRole('link', { name: /已約：.* 見面，問卷要追問/ }).click()
     const followUps = page.getByRole('region', { name: /^需求調查要追問的/ })
     await expect(followUps.getByRole('button', { name: /希望什麼時候完工/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(followUps.getByRole('button', { name: /要保留或沿用的：鋼琴/ })).toHaveAttribute('aria-pressed', 'true')
@@ -133,7 +133,8 @@ test('prospect fills the intake link with a photo and the designer turns it into
     const row = leadRow(page, caseName)
     await expect(leadRow(page, contactName)).toHaveCount(1)
     await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
-    await expect(row.getByRole('link', { name: /^\d+\/\d+ 見面，問卷要追問$/ })).toHaveAttribute('href', `/cases/${caseId}/agenda`)
+    await expect(row.getByText(/14:00 .*見面/)).toBeVisible()
+    await expect(row.getByRole('link', { name: '抓概算', exact: true })).toHaveAttribute('href', `/cases/${caseId}/estimate`)
     await row.getByRole('button', { name: `暫不進行：${caseName}` }).click()
     await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
     await row.getByRole('button', { name: '確定暫不進行' }).click()

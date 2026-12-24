@@ -57,3 +57,7 @@
   margin: 0;
   font-weight: 700;
 }
+
+.appointments {
+  scroll-margin-top: calc(var(--header-height) + 72px);
+}

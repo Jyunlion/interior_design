@@ -207,7 +207,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     <section className="stack">
       <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
       <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
-      <ClientAppointments caseData={caseData} />
+      <ClientAppointments caseData={caseData} onChanged={onChanged} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />

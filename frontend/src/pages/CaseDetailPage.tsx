@@ -261,7 +261,7 @@ function CaseDetailPage() {
       )}
       {designStage && (
         <Suspense fallback={<div className="design-stage-space" />}>
-          <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onChanged={setCaseData} />
+          <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onChanged={setCaseData} onReturn={reload} />
         </Suspense>
       )}
       <section className="case-head">

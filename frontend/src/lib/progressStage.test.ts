@@ -63,6 +63,7 @@ describe('design stage before construction', () => {
     expect(stageDates({ ...base, design: 'planning' })).toBeNull()
     expect(stageSummaryLine(stageDates({ ...base, design: 'planning', startsOn: '2027-01-05' }) ?? base)).toBe('尚未開工，預計 1/5 開工')
     expect(stageDates(working)).toBe(working)
+    expect(firstCrewStage(working)).toBe(working)
     expect(firstCrewStage({ ...base, design: 'planning', startsOn: '2027-01-05' })).toBeNull()
     expect(stageSummaryLine(firstCrewStage({ ...base, design: 'planning', firstEntryOn: '2027-01-08' }) ?? base)).toBe('尚未開工，第一個工班 1/8 進場')
   })

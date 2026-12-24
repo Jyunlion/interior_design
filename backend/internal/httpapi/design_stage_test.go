@@ -57,7 +57,22 @@ func TestDesignStageRules(t *testing.T) {
 		{"a later visit does not", store.DesignStageFacts{EstimateDraft: true, NextVisitOn: "2026-12-05"}, clientTodoSources{}, nil,
 			"todo draft todo todo todo todo todo todo todo", store.StageEstimate, ""},
 		{"a sent estimate passes over an unrecorded meeting but not a booked one", store.DesignStageFacts{EstimateGiven: true, NextVisitOn: "2026-12-05"}, clientTodoSources{}, nil,
-			"todo done todo todo todo todo todo todo todo", store.StageMeet, clientTalking},
+			"todo done todo todo todo todo todo todo todo", store.StageAgreement, clientTalking},
+		{"a later first meeting does not hold up a quote that was never sent", store.DesignStageFacts{NextVisitOn: "2026-12-05"},
+			clientTodoSources{DesignAgreements: agreement(store.DesignAgreementConfirmed), Proposals: proposal(store.ProposalConfirmed), Quotes: []store.Quote{{ID: 7, Status: store.QuoteDraft}}}, nil,
+			"todo passed done passed passed done todo draft todo", store.StageQuote, clientDetailing},
+		{"tomorrow's meeting still comes before that quote", store.DesignStageFacts{NextVisitOn: "2026-12-02"}, clientTodoSources{Quotes: []store.Quote{{ID: 7, Status: store.QuoteDraft}}}, nil,
+			"todo todo todo todo todo todo todo draft todo", store.StageMeet, ""},
+		{"with everything else at the client a later meeting is not an action", store.DesignStageFacts{NextVisitOn: "2026-12-05"}, clientTodoSources{Quotes: []store.Quote{{ID: 7, Status: store.QuoteSent}}}, nil,
+			"todo passed passed passed passed passed passed done waiting", "", clientQuote},
+		{"trades at work leave only the contract open", store.DesignStageFacts{Building: true, NextVisitOn: "2026-12-01", EstimateDraft: true}, clientTodoSources{Quotes: []store.Quote{{ID: 7, Status: store.QuoteDraft}}}, nil,
+			"passed passed passed passed passed passed passed draft todo", store.StageQuote, ""},
+		{"trades at work without any quote", store.DesignStageFacts{Building: true}, clientTodoSources{Proposals: proposal(store.ProposalAsked)}, nil,
+			"passed passed passed passed passed asked passed todo todo", store.StageQuote, clientProposal},
+		{"trades at work while the client reads the quote", store.DesignStageFacts{Building: true, Skipped: []store.DesignStageStep{store.StageQuote}}, clientTodoSources{Quotes: []store.Quote{{ID: 7, Status: store.QuoteSent}}}, nil,
+			"passed passed passed passed passed passed passed done waiting", "", clientQuote},
+		{"a quote is only given up once trades are at work", store.DesignStageFacts{Visited: true, EstimateGiven: true, Skipped: []store.DesignStageStep{store.StageQuote}}, clientTodoSources{Quotes: []store.Quote{{ID: 7, Status: store.QuoteDraft}}}, nil,
+			"done done todo todo todo todo todo draft todo", store.StageQuote, clientTalking},
 		{"measuring does not pass over the agreement", store.DesignStageFacts{Measured: true}, clientTodoSources{}, nil,
 			"passed passed todo done todo todo todo todo todo", store.StageAgreement, clientPlanning},
 		{"while the client reads the agreement the designer goes on", store.DesignStageFacts{EstimateGiven: true}, clientTodoSources{DesignAgreements: agreement(store.DesignAgreementSent)}, nil,
@@ -244,23 +259,74 @@ func TestDesignStepsCanBeMarkedAsNotNeeded(t *testing.T) {
 	if stage := skip(store.StageMeet, false); stageStates(stage) != "todo skipped todo todo todo todo todo todo todo" || stage.Next != store.StageMeet {
 		t.Fatalf("restored = %s, next %q", stageStates(stage), stage.Next)
 	}
-	for _, step := range []store.DesignStageStep{store.StageQuote, store.StageSign, "unknown", ""} {
+	for _, step := range []store.DesignStageStep{store.StageSign, "unknown", ""} {
 		tc.do(http.MethodPut, path, store.DesignStageSkipInput{Step: step, Skipped: true}, http.StatusBadRequest, nil)
 	}
 	tc.do(http.MethodPut, "/api/cases/999999/design-stage/skipped", store.DesignStageSkipInput{Step: store.StageMeet, Skipped: true}, http.StatusNotFound, nil)
 	tc.anonymous().do(http.MethodPut, path, store.DesignStageSkipInput{Step: store.StageMeet, Skipped: true}, http.StatusUnauthorized, nil)
 }
 
-func TestConstructionWithoutASignedQuoteIsNotTheDesignStage(t *testing.T) {
+func TestStartedTradesKeepAskingForTheContractUntilItIsGivenUp(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	quote := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 50000))
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", StartsOn: "2026-12-20"})
+	if stage := tc.caseDetail(caseID).DesignStage; stage == nil || stage.Building || stage.Next != store.StageQuote {
+		t.Fatalf("with a trade planned = %+v", stage)
+	}
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", StartsOn: "2026-12-01"})
+	const onlyContract = "passed passed passed passed passed passed passed draft todo"
+	started := tc.caseDetail(caseID)
+	if stage := started.DesignStage; stage == nil || !stage.Building || stageStates(*stage) != onlyContract || !stage.step(store.StageQuote).Skippable {
+		t.Fatalf("with a trade at work = %+v", stage)
+	}
+	if started.Stage == nil || started.Stage.Phase != stageWorking {
+		t.Fatalf("construction stage = %+v", started.Stage)
+	}
+	if listed := tc.wantLeadNext("林宅", leadCaseCreated, leadWaitsForDesigner, store.StageQuote); listed.NextStep.TargetID != quote.ID {
+		t.Fatalf("lead = %+v", listed.NextStep)
+	}
+
+	path := fmt.Sprintf("/api/cases/%d/design-stage/skipped", caseID)
+	giveUp := func(skipped bool) designStage {
+		var detail caseDetail
+		tc.do(http.MethodPut, path, store.DesignStageSkipInput{Step: store.StageQuote, Skipped: skipped}, http.StatusOK, &detail)
+		return *detail.DesignStage
+	}
+	if stage := giveUp(true); !stage.Dismissed || stage.Next != "" {
+		t.Fatalf("given up = %+v", stage)
+	}
+	if leads := tc.leadBoard().Leads; len(leads) != 0 {
+		t.Fatalf("a case built without a quote is no lead: %+v", leads)
+	}
+	if stage := giveUp(false); stage.Dismissed || stage.Next != store.StageQuote {
+		t.Fatalf("brought back = %+v", stage)
+	}
+	giveUp(true)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, nil)
+	if stage := tc.caseDetail(caseID).DesignStage; stage.Dismissed || !stage.ClientTurn {
+		t.Fatalf("a sent quote counts again = %+v", stage)
+	}
+	tc.wantLead("林宅", leadQuoteSent, leadWaitsForClient, leadOpenQuote)
+}
+
+func TestANewQuoteIsFollowedUpAgainAfterItWasGivenUp(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", StartsOn: "2026-12-01"})
-	if detail := tc.caseDetail(caseID); detail.DesignStage != nil {
-		t.Fatalf("design stage = %+v", detail.DesignStage)
+	var detail caseDetail
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/design-stage/skipped", caseID), store.DesignStageSkipInput{Step: store.StageQuote, Skipped: true}, http.StatusOK, &detail)
+	if !detail.DesignStage.Dismissed {
+		t.Fatalf("given up = %+v", detail.DesignStage)
 	}
-	tc.wantLead("林宅", leadCaseCreated, leadWaitsForDesigner, leadOpenCase)
+	tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 50000))
+	if stage := tc.caseDetail(caseID).DesignStage; stage.Dismissed || stage.Next != store.StageQuote {
+		t.Fatalf("with a new quote = %+v", stage)
+	}
 }
 
 func TestAgendaBringsUpTheIntakeAnswersBeforeTheFirstMeeting(t *testing.T) {
