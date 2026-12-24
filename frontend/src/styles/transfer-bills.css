@@ -1,0 +1,68 @@
+.transfer-bills__choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.transfer-bills__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transfer-bills__option .money {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.transfer-bills__option[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.transfer-bills__split p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.transfer-bills__split ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer-bills__split li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+}
+
+.transfer-bills__split li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.transfer-bills__split li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.transfer-bills__split li > span:last-child {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}

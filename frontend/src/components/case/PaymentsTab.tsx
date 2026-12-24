@@ -16,6 +16,7 @@ import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '..
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
 import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
 import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
@@ -50,6 +51,7 @@ import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
 import TransferBatches from './TransferBatches.tsx'
+import BatchedReport from './BatchedReport.tsx'
 import LookupNote from '../LookupNote.tsx'
 import '../../styles/billing-due.css'
 
@@ -405,7 +407,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} onRecorded={() => setActiveSend({ kind: 'batch' })} lineTone={toneOf('batch')} />}
+      {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} onReply={() => setActiveSend({ kind: 'batch' })} lineTone={toneOf('batch')} />}
       {(hasDue || combinedOpen) && (
         <div ref={dueSection} id={billingDueAnchor} className="billing-due">
           {billingReady.map((milestone) => (
@@ -1432,13 +1434,17 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
       flushSync(() => {
         if (!paying) {
           setConfirmingWaive(false)
-          if (reports.length > 0) {
+          if (reports.length > 0 && !sharesTransfer(reports[0])) {
             confirmReport(reports[0])
-          } else {
+          } else if (reports.length === 0) {
             startPaying({ amount: String(shortfall) })
           }
         }
       })
+      if (reports.length > 0 && sharesTransfer(reports[0])) {
+        revealTransferBatch(reports[0])
+        return
+      }
       revealField(paymentForm.current)
     },
   }))
@@ -1512,7 +1518,9 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
         {reports
           .filter((report) => !paying || dismissing.includes(report.id))
           .map((report) =>
-            dismissing.includes(report.id) ? (
+            sharesTransfer(report) ? (
+              <BatchedReport key={report.id} report={report} />
+            ) : dismissing.includes(report.id) ? (
               <DismissReportForm
                 key={report.id}
                 report={report}

@@ -1047,7 +1047,7 @@ describe('PaymentsTab payment requests', () => {
   })
 
   it('confirms every part of one settlement transfer at once after a confirmation step', async () => {
-    const report = { id: 7, amount: 150000, transferredOn: '2026-12-09', accountLast5: '54321', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', batchId: 7 }
+    const report = { id: 7, amount: 150000, transferredOn: '2026-12-09', accountLast5: '54321', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', batchId: 7, batchTotal: 180000 }
     const first: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', name: '中期款', transferReports: [report] }
     const second: PaymentMilestone = { ...base, id: 22, position: 1, status: 'requested', requestedAt: '2026-12-02T00:00:00Z', shareToken: 'tok2', name: '尾款', transferReports: [{ ...report, id: 8, amount: 30000 }] }
     const calls = stubMilestones([first, second], (_method, url, milestones) =>
@@ -1065,12 +1065,15 @@ describe('PaymentsTab payment requests', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    expect(await screen.findByText('王小姐 12/10 回報結算單匯款 NT$ 180,000（末五碼 54321）')).toBeInTheDocument()
-    const batch = screen.getByLabelText('結算單匯款')
+    expect(await screen.findByText('王小姐 12/10 回報已匯款 NT$ 180,000（末五碼 54321）')).toBeInTheDocument()
+    const batch = screen.getByLabelText('一筆匯款付多期')
     expect(batch).toHaveTextContent('分到 2 期')
     expect(batch).toHaveTextContent('中期款')
     expect(batch).toHaveTextContent('NT$ 30,000')
-    expect(screen.getAllByRole('button', { name: '確認收款' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: '確認收款' })).toBeNull()
+    expect(screen.getByText('業主一次匯 NT$ 180,000，這期算 NT$ 30,000')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: '去確認這筆匯款' })[1])
+    expect(batch).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: '全部確認收款' }))
     expect(screen.getByText(/確認 2 期共 NT\$ 180,000 都已入帳/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
@@ -1078,7 +1081,9 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(screen.getByRole('button', { name: '全部確認收款' }))
     fireEvent.click(screen.getByRole('button', { name: '確定全部收款' }))
     await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-batches/7/record'))
-    await vi.waitFor(() => expect(screen.queryByLabelText('結算單匯款')).toBeNull())
+    const sent = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith('/transfer-batches/7/record'))?.[1]?.body
+    expect(JSON.parse(String(sent))).toEqual({ amount: 180000, paidOn: '2026-12-09', accountLast5: '54321', parts: [{ reportId: 7, amount: 150000 }, { reportId: 8, amount: 30000 }] })
+    await vi.waitFor(() => expect(screen.queryByLabelText('一筆匯款付多期')).toBeNull())
     const confirmation = screen.getByLabelText('合併收款確認')
     expect(confirmation).toHaveTextContent('已記 2 期收款')
     const line = within(confirmation).getByRole('link', { name: /^傳到 LINE：2 期收款\sNT\$\s180,000$/ })
@@ -1090,6 +1095,63 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(within(confirmation).getByRole('button', { name: '完成' }))
     expect(screen.queryByLabelText('合併收款確認')).toBeNull()
     open.mockRestore()
+  })
+
+  function stubSharedTransfer(answer: unknown) {
+    const report = { id: 7, amount: 123278, transferredOn: '2026-12-09', accountLast5: '67890', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', batchId: 7, batchTotal: 175537, photoId: 3 }
+    const first: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', name: '簽約', transferReports: [report] }
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, status: 'requested', requestedAt: '2026-12-02T00:00:00Z', shareToken: 'tok2', name: '木作進場', transferReports: [{ ...report, id: 8, amount: 52259, photoId: undefined }] }
+    const calls = stubMilestones([first, second], (_method, url, milestones) => (url.includes('/transfer-batches/') ? milestones.map((m) => ({ ...m, transferReports: [] })) : null))
+    const answerAll = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const response = await answerAll(input, init)
+      return String(input).includes('/transfer-batches/') ? jsonResponse(answer) : response
+    })
+    return calls
+  }
+
+  function sentTo(path: string) {
+    const body = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith(path))?.[1]?.body
+    return JSON.parse(String(body))
+  }
+
+  it('corrects the date, digits and split of one transfer before confirming it', async () => {
+    const calls = stubSharedTransfer({ recorded: 2, receipts: [] })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    const batch = await screen.findByLabelText('一筆匯款付多期')
+    expect(within(batch).getByAltText('業主附的轉帳截圖')).toBeInTheDocument()
+    fireEvent.click(within(batch).getByRole('button', { name: '全部確認收款' }))
+    fireEvent.click(within(batch).getByRole('button', { name: '金額或日期不同' }))
+    fireEvent.change(within(batch).getByLabelText('木作進場'), { target: { value: '0' } })
+    fireEvent.click(within(batch).getByRole('button', { name: '確定全部收款' }))
+    expect(await screen.findByText(/每一期的金額都要大於 0/)).toBeInTheDocument()
+    expect(calls).not.toContain('POST /api/transfer-batches/7/record')
+    fireEvent.change(within(batch).getByLabelText('木作進場'), { target: { value: '52000' } })
+    fireEvent.change(within(batch).getByLabelText('收款日'), { target: { value: '2026-12-08' } })
+    fireEvent.change(within(batch).getByLabelText('帳號末五碼（選填）'), { target: { value: '11111' } })
+    expect(within(batch).getByText(/確認 2 期共 NT\$ 175,278 都已入帳/)).toBeInTheDocument()
+    fireEvent.click(within(batch).getByRole('button', { name: '確定全部收款' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-batches/7/record'))
+    expect(sentTo('/record')).toEqual({ amount: 175278, paidOn: '2026-12-08', accountLast5: '11111', parts: [{ reportId: 7, amount: 123278 }, { reportId: 8, amount: 52000 }] })
+  })
+
+  it('removes one transfer from every bill at once and offers to tell the client', async () => {
+    const report = { amount: 175537, transferredOn: '2026-12-09', reportedAt: '2026-12-10T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
+    const calls = stubSharedTransfer({ report, names: ['簽約', '木作進場'], shareToken: 'tok' })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    const batch = await screen.findByLabelText('一筆匯款付多期')
+    fireEvent.click(within(batch).getByRole('button', { name: '回報有誤，刪除' }))
+    fireEvent.click(screen.getByRole('button', { name: '金額不符' }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除回報' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-batches/7/dismiss'))
+    expect(sentTo('/dismiss')).toEqual({ reason: '金額不符' })
+    const told = await screen.findByLabelText('回報已刪除')
+    const line = within(told).getByRole('link', { name: /^傳到 LINE：回報的\sNT\$\s175,537$/ })
+    expect(decodeURIComponent(line.getAttribute('href')!)).toContain('簽約、木作進場您 12/10 回報的匯款 NT$ 175,537，我這邊還沒辦法確認：金額不符')
+    fireEvent.click(within(told).getByRole('button', { name: '不用通知' }))
+    expect(screen.queryByLabelText('回報已刪除')).toBeNull()
   })
 
   it('records the payment method and only asks transfers for the account last 5 digits', async () => {

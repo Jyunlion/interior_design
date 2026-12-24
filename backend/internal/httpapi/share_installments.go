@@ -30,6 +30,8 @@ type shareOtherDueLine struct {
 	Name   string `json:"name"`
 	Amount int64  `json:"amount"`
 	DueOn  string `json:"dueOn"`
+
+	ReportableID int64 `json:"reportableId,omitempty"`
 }
 
 type shareMoneyReads struct {
@@ -161,7 +163,11 @@ func otherDueBeside(payment store.PaymentMilestone, milestones store.CaseMilesto
 			continue
 		}
 		if amount := stillDueAfterReports(milestone); amount > 0 {
-			others = append(others, shareOtherDueLine{Name: milestone.Label, Amount: amount, DueOn: milestone.DueOn})
+			line := shareOtherDueLine{Name: milestone.Label, Amount: amount, DueOn: milestone.DueOn}
+			if len(milestone.TransferReports) < store.MaxPendingTransferReports {
+				line.ReportableID = milestone.ID
+			}
+			others = append(others, line)
 			total += amount
 		}
 	}

@@ -152,7 +152,7 @@ func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 
 	view := tc.sharedView(second.ShareToken)
-	want := &shareOtherDue{Lines: []shareOtherDueLine{{Name: "工程款（第 3 期）", Amount: 475833, DueOn: "2026-12-08"}}, Total: 985166}
+	want := &shareOtherDue{Lines: []shareOtherDueLine{{Name: "工程款（第 3 期）", Amount: 475833, DueOn: "2026-12-08", ReportableID: third.ID}}, Total: 985166}
 	if !reflect.DeepEqual(view.OtherDue, want) {
 		t.Fatalf("other due = %+v, want %+v", view.OtherDue, want)
 	}
@@ -171,9 +171,9 @@ func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
 	tc.recordPayment(ms[2].ID, 75833, "2026-12-02", "")
 	tc.anonymous().do(http.MethodPost, "/api/share/"+second.ShareToken+"/transfer", store.TransferReportInput{Amount: 9333, TransferredOn: "2026-12-01"}, http.StatusCreated, nil)
 	wants := map[string]*shareOtherDue{
-		second.ShareToken: {Lines: []shareOtherDueLine{{Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08"}, {Name: "工程款（第 3 期）", Amount: 400000, DueOn: "2026-12-20"}}, Total: 930001},
-		third.ShareToken:  {Lines: []shareOtherDueLine{{Name: "工程款（第 2 期）", Amount: 500000, DueOn: "2026-12-08"}, {Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08"}}, Total: 930001},
-		fee.ShareToken:    {Lines: []shareOtherDueLine{{Name: "工程款（第 2 期）", Amount: 500000, DueOn: "2026-12-08"}, {Name: "工程款（第 3 期）", Amount: 400000, DueOn: "2026-12-20"}}, Total: 930001},
+		second.ShareToken: {Lines: []shareOtherDueLine{{Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08", ReportableID: fee.ID}, {Name: "工程款（第 3 期）", Amount: 400000, DueOn: "2026-12-20", ReportableID: third.ID}}, Total: 930001},
+		third.ShareToken:  {Lines: []shareOtherDueLine{{Name: "工程款（第 2 期）", Amount: 500000, DueOn: "2026-12-08", ReportableID: second.ID}, {Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08", ReportableID: fee.ID}}, Total: 930001},
+		fee.ShareToken:    {Lines: []shareOtherDueLine{{Name: "工程款（第 2 期）", Amount: 500000, DueOn: "2026-12-08", ReportableID: second.ID}, {Name: "工程款（第 3 期）", Amount: 400000, DueOn: "2026-12-20", ReportableID: third.ID}}, Total: 930001},
 	}
 	for token, want := range wants {
 		if got := tc.sharedView(token).OtherDue; !reflect.DeepEqual(got, want) {

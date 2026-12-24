@@ -9,13 +9,13 @@
 
 ## 範圍
 - 包含：押金「記成支出」（沿用支出表單、預填、可改後再存）、押金與支出連結防重複、結算單回報分組與「全部確認收款」、舊資料回填分組、備份還原與案件匯出。
-- 不包含：自動記支出、請款連結回報的合併確認、批次確認時產生收據連結（仍可在各期開收據）。
+- 不包含：自動記支出、批次確認時產生收據連結（後來由 #216 補上）。請款連結一次匯多期見 #531（[one-transfer-many-bills](2026-12-24-one-transfer-many-bills.md)）。
 
 ## 設計
 - 資料：`case_deposits.expense_id`（FK `case_expenses`，`ON DELETE SET NULL`，唯一索引）。刪掉支出自動解除連結；刪押金不刪支出。
-- `payment_transfer_reports.batch_id`：結算單一次回報的所有列設成第一列的 id；請款連結的回報維持 NULL。schema 啟動時把舊資料同案、同回報時間／回報人／匯款日／末五碼／備註、超過一列者回填同一個 batch。
+- `payment_transfer_reports.batch_id`：結算單一次回報的所有列設成第一列的 id；請款連結的單期回報維持 NULL，一次匯多期（#531）用同一套。schema 啟動時把舊資料同案、同回報時間／回報人／匯款日／末五碼／備註、超過一列者回填同一個 batch。
 - API：`POST /api/deposits/{id}/expense`（body 同 `ExpenseInput`；押金需已退且有被扣、尚未連結，否則 409）回傳押金；`POST /api/transfer-batches/{id}/record` 在同一個交易內把該 batch 還沒處理、該期未結清的回報各記一筆收款（金額＝回報金額、收款日＝匯款日、付款方式匯款、末五碼照回報），回傳 `{recorded}`；全部處理過 409、不存在 404。
-- 前端：`DepositsTab` 被扣的押金顯示「記成支出」，開 `ExpenseForm`（由 `ExpensesTab` 匯出）預填（`depositExpenseDraft`）；已連結顯示「已記成支出」徽章。`PaymentsTab` 最上方 `TransferBatches` 依 `batchId` 把兩期以上的待確認回報合成一張卡（各期名稱與金額、合計），「全部確認收款」先出確認框再送出；各期原本的「確認收款」照舊。
+- 前端：`DepositsTab` 被扣的押金顯示「記成支出」，開 `ExpenseForm`（由 `ExpensesTab` 匯出）預填（`depositExpenseDraft`）；已連結顯示「已記成支出」徽章。`PaymentsTab` 最上方 `TransferBatches` 依 `batchId` 把兩期以上的待確認回報合成一張卡（各期名稱與金額、合計），「全部確認收款」先出確認框再送出；#531 起整筆可以先改再確認或整筆刪除，各期那一列不再單獨確認。
 
 ## 風險
 - 批次確認不檢查回報金額是否超過該期尚差（與逐筆確認相同，多收顯示溢收）。

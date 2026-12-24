@@ -486,6 +486,7 @@ export type TransferReport = {
   reportedAt: string
   photoId?: number
   batchId?: number
+  batchTotal?: number
 }
 
 export type TransferBatchReceipt = {
@@ -519,6 +520,7 @@ export type TransferReportInput = {
   accountLast5: string
   note: string
   photoIds: number[]
+  bills: TransferBillInput[]
 }
 
 export type PaymentMilestone = {
@@ -2759,7 +2761,7 @@ export type CrewNameDismissalInput = {
 export type PaymentDueInput = { dueOn: string }
 
 export type ShareOtherDue = {
-  lines: { name: string; amount: number; dueOn: string }[]
+  lines: { name: string; amount: number; dueOn: string; reportableId?: number }[]
   total: number
 }
 
@@ -4120,4 +4122,19 @@ export type FirstMeeting = {
   rooms: string[]
   intake: FirstMeetingIntake | null
   done: boolean
+}
+
+export type TransferBillInput = { milestoneId: number; amount: number }
+
+export type TransferBatchInput = {
+  amount: number
+  paidOn: string
+  accountLast5: string
+  parts: { reportId: number; amount: number }[]
+}
+
+export type TransferBatchDismissal = {
+  report: DismissedTransferReport
+  names: string[]
+  shareToken: string
 }

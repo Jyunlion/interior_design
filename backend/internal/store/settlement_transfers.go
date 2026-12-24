@@ -36,7 +36,7 @@ func (t settlementTarget) room() int64 {
 	return max(t.due-t.reported, 0)
 }
 
-func settlementTargets(ctx context.Context, q queryer, caseID int64, lock string) ([]settlementTarget, error) {
+func settlementTargets(ctx context.Context, q queryer, caseID int64) ([]settlementTarget, error) {
 	targets := []settlementTarget{}
 	err := eachRow(ctx, q, "settlement transfer targets",
 		`SELECT m.id, `+installmentLabel+`, m.amount - m.paid_amount,
@@ -44,7 +44,7 @@ func settlementTargets(ctx context.Context, q queryer, caseID int64, lock string
 		   (SELECT COALESCE(SUM(r.amount), 0) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m
 		 WHERE m.case_id = ? AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
-		 ORDER BY m.requested_at, m.position, m.id`+lock, []any{caseID},
+		 ORDER BY m.requested_at, m.position, m.id`, []any{caseID},
 		func(row rowScanner) error {
 			var target settlementTarget
 			if err := row.Scan(&target.milestoneID, &target.name, &target.due, &target.pending, &target.reported); err != nil {
@@ -57,7 +57,7 @@ func settlementTargets(ctx context.Context, q queryer, caseID int64, lock string
 }
 
 func (s *Store) SettlementTransfer(ctx context.Context, caseID int64) (SettlementTransfer, error) {
-	targets, err := settlementTargets(ctx, s.db, caseID, "")
+	targets, err := settlementTargets(ctx, s.db, caseID)
 	if err != nil {
 		return SettlementTransfer{}, err
 	}
@@ -80,6 +80,9 @@ func (s *Store) SettlementTransfer(ctx context.Context, caseID int64) (Settlemen
 }
 
 func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, input TransferReportInput) error {
+	if len(input.Bills) > 0 {
+		return fmt.Errorf("%w: transfer split does not add up", ErrInvalid)
+	}
 	input, err := s.normalizeTransferReport(input)
 	if err != nil {
 		return err
@@ -89,7 +92,7 @@ func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, inpu
 		if err := tx.QueryRowContext(ctx, `SELECT client_name FROM cases WHERE id = ?`, caseID).Scan(&clientName); err != nil {
 			return notFoundIfNoRows(err)
 		}
-		targets, err := settlementTargets(ctx, tx, caseID, ` FOR UPDATE OF m`)
+		targets, err := lockedTransferTargets(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
@@ -97,26 +100,13 @@ func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, inpu
 		if err != nil {
 			return err
 		}
-		photoMilestone, err := settlementPhotoMilestone(ctx, tx, input.PhotoIDs, allocations)
+		photoMilestone, photoID, err := settlementPhoto(ctx, tx, input.PhotoIDs, allocations)
 		if err != nil {
 			return err
 		}
 		now := s.timestamp()
-		reporter := transferReporter(clientName)
-		ids := make([]int64, 0, len(allocations))
-		for _, allocation := range allocations {
-			var photoID sql.NullInt64
-			if allocation.milestoneID == photoMilestone {
-				photoID = sql.NullInt64{Int64: input.PhotoIDs[0], Valid: true}
-			}
-			id, err := insertTransferReport(ctx, tx, allocation.milestoneID, allocation.amount, input, reporter, now, photoID)
-			if err != nil {
-				return err
-			}
-			ids = append(ids, id)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE payment_transfer_reports SET batch_id = ? WHERE id = ANY(?)`, ids[0], ids); err != nil {
-			return fmt.Errorf("group settlement transfer reports: %w", err)
+		if err := insertTransferBatch(ctx, tx, allocations, input, transferReporter(clientName), now, photoMilestone, photoID); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -151,25 +141,22 @@ func allocateSettlementTransfer(targets []settlementTarget, amount int64) ([]set
 	return allocations, nil
 }
 
-func settlementPhotoMilestone(ctx context.Context, tx *Tx, photoIDs []int64, allocations []settlementAllocation) (int64, error) {
+func settlementPhoto(ctx context.Context, tx *Tx, photoIDs []int64, allocations []settlementAllocation) (int64, sql.NullInt64, error) {
 	if len(photoIDs) == 0 {
-		return 0, nil
+		return 0, sql.NullInt64{}, nil
 	}
 	for _, allocation := range allocations {
-		_, err := claimTransferPhoto(ctx, tx, allocation.milestoneID, photoIDs)
+		photoID, err := claimTransferPhoto(ctx, tx, allocation.milestoneID, photoIDs)
 		if errors.Is(err, ErrInvalid) {
 			continue
 		}
-		if err != nil {
-			return 0, err
-		}
-		return allocation.milestoneID, nil
+		return allocation.milestoneID, photoID, err
 	}
-	return 0, fmt.Errorf("%w: photo %d is not a screenshot for this settlement", ErrInvalid, photoIDs[0])
+	return 0, sql.NullInt64{}, fmt.Errorf("%w: photo %d is not a screenshot for this settlement", ErrInvalid, photoIDs[0])
 }
 
 func (s *Store) SaveSettlementTransferPhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
-	targets, err := settlementTargets(ctx, s.db, caseID, "")
+	targets, err := settlementTargets(ctx, s.db, caseID)
 	if err != nil {
 		return Photo{}, err
 	}

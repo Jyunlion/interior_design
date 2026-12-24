@@ -1,21 +1,24 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
-import type { PaymentMilestone, ShareView } from '../../api/types.ts'
+import type { PaymentMilestone, ShareOtherDue, ShareView } from '../../api/types.ts'
 import { unbrokenMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
-import { paymentShortfall, suggestedTransferAmount } from '../../lib/payments.ts'
+import { paymentShortfall, reportedTransferTotal, suggestedTransferAmount } from '../../lib/payments.ts'
+import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import { openTransferBills, sharedTransferText, splitTransfer, totalDue, type TransferBill } from '../../lib/transferBills.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import { TransferChoice, TransferSplit } from './TransferBills.tsx'
 
 const maxPendingReports = 3
 const maxNote = 200
 const maxPhotos = 1
 
-type TransferReportProps = { token: string; payment: PaymentMilestone; onUpdated: (view: ShareView) => void }
+type TransferReportProps = { token: string; payment: PaymentMilestone; otherDue?: ShareOtherDue; onUpdated: (view: ShareView) => void }
 
-type TransferFormProps = { token: string; limit: number; suggested: number; onUpdated: (view: ShareView) => void; onCancel: () => void }
+type TransferFormProps = { token: string; limit: number; suggested: number; bills?: TransferBill[]; onUpdated: (view: ShareView) => void; onCancel: () => void }
 
-export function TransferForm({ token, limit: shortfall, suggested, onUpdated, onCancel }: TransferFormProps) {
+export function TransferForm({ token, limit: shortfall, suggested, bills = [], onUpdated, onCancel }: TransferFormProps) {
   const [amount, setAmount] = useState(String(suggested))
   const [transferredOn, setTransferredOn] = useState(todayInTaipei())
   const [accountLast5, setAccountLast5] = useState('')
@@ -24,6 +27,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
   const [busy, setBusy] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
+  const reloadWhenChanged = useReloadWhenChanged()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -37,9 +41,11 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
       return
     }
     setBusy(true)
+    const parts = splitTransfer(bills, value).filter((part) => part.amount > 0)
     try {
-      onUpdated(await api.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds }))
+      onUpdated(await api.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds, bills: parts.length > 1 ? parts.map(({ id, amount: share }) => ({ milestoneId: id, amount: share })) : [] }))
     } catch (failure) {
+      await reloadWhenChanged(failure)
       setError(errorMessage(failure))
     } finally {
       setBusy(false)
@@ -49,6 +55,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
   return (
     <form className="card stack no-print" aria-label="回報匯款" onSubmit={handleSubmit}>
       <h2>回報匯款</h2>
+      {bills.length > 1 && <TransferChoice bills={bills} amount={parseMoney(amount)} onChoose={(chosen) => setAmount(String(chosen))} />}
       <div className="grid-2">
         <label className="field">
           <span>匯款金額</span>
@@ -60,6 +67,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
         </label>
       </div>
       <MoneyReading text={amount} />
+      {bills.length > 1 && <TransferSplit bills={bills} amount={parseMoney(amount)} />}
       <label className="field">
         <span>您的帳號末五碼（選填）</span>
         <input
@@ -100,18 +108,21 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
   )
 }
 
-function TransferReport({ token, payment, onUpdated }: TransferReportProps) {
+function TransferReport({ token, payment, otherDue, onUpdated }: TransferReportProps) {
   const [writing, setWriting] = useState(false)
   const reports = payment.transferReports ?? []
+  const stillOwed = reportedTransferTotal(payment) < paymentShortfall(payment)
   if (payment.status === 'paid' || !payment.requestedAt) {
     return null
   }
+  const bills = openTransferBills(payment, otherDue)
   if (writing) {
     return (
       <TransferForm
         token={token}
-        limit={paymentShortfall(payment)}
-        suggested={suggestedTransferAmount(payment)}
+        limit={bills.length > 1 ? totalDue(bills) : paymentShortfall(payment)}
+        suggested={bills.length > 1 ? totalDue(bills) : suggestedTransferAmount(payment)}
+        bills={bills}
         onCancel={() => setWriting(false)}
         onUpdated={(view) => {
           setWriting(false)
@@ -127,9 +138,10 @@ function TransferReport({ token, payment, onUpdated }: TransferReportProps) {
           {payment.dismissedReport ? '重新回報（可附轉帳截圖）' : '我已匯款'}
         </button>
       ) : (
-        reports.length < maxPendingReports && (
-          <button type="button" className="button button--quiet" onClick={() => setWriting(true)}>
-            還有另一筆匯款要回報
+        reports.length < maxPendingReports &&
+        (stillOwed || !sharedTransferText(reports)) && (
+          <button type="button" className={`button button--quiet${stillOwed ? '' : ' button--small'}`} onClick={() => setWriting(true)}>
+            {stillOwed ? '還有另一筆匯款要回報' : '填錯了？再回報一次'}
           </button>
         )
       )}

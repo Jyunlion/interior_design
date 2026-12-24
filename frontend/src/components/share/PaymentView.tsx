@@ -12,6 +12,7 @@ import TransferReport from './TransferReport.tsx'
 import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
 import { dueChangedText } from '../../lib/paymentDue.ts'
+import { sharedTransferText } from '../../lib/transferBills.ts'
 import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, installmentLabel, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
@@ -90,15 +91,15 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
             {wholeAmounts(dismissedReportNotice(payment.dismissedReport))}
           </p>
         )}
-        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {unbrokenMoney(reportedAmount)}（等待設計師確認）</p>}
+        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {unbrokenMoney(reportedAmount)}（等待設計師確認）{sharedTransferText(payment.transferReports)}</p>}
         {dueChangedText(payment) && <p className="notice notice--warning">{dueChangedText(payment)}。</p>}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
-        {otherDue && <OtherDue other={otherDue} paid={payment.status === 'paid'} />}
+        {otherDue && <OtherDue other={otherDue} thisBill={payment.status === 'paid' || fullyReported ? 'done' : reported ? 'partly-reported' : 'due'} canReport={canReport} />}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
-      {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
+      {token && onUpdated && <TransferReport token={token} payment={payment} otherDue={otherDue} onUpdated={onUpdated} />}
       {reported || payment.status === 'paid' ? <NextStep /> : canReport && <SkipForNow />}
       {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
       {installments && <InstallmentSchedule plan={installments} showSummary={false} title={payment.kind === 'design' ? '設計費分期' : '工程款分期'} />}

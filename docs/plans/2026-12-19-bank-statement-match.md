@@ -41,7 +41,7 @@
   3. 金額相同 →「只有金額」。
   4. 其他 →「找不到」。候選順序：業主回報匯款（依回報時間）在前，再來已請款未收（請款越早越前）。每列另附金額相同的其他候選供改對應。
 - 候選的已知末五碼：該案業主回報過的末五碼與該案收款紀錄的末五碼。
-- `store/bank_statement.go`：`MatchBankStatement`，查詢固定 4 次（案件末五碼、待確認匯款回報、待收款、明細日期範圍內的收款紀錄），不隨明細行數或待收款數增加。有待確認回報的那期只以回報出現；結算單多期一起回報的合成一筆（金額加總，名稱「第 2 期、第 3 期」）。
+- `store/bank_statement.go`：`MatchBankStatement`，查詢固定 4 次（案件末五碼、待確認匯款回報、待收款、明細日期範圍內的收款紀錄），不隨明細行數或待收款數增加。有待確認回報的那期只以回報出現；一次匯款付多期的（結算單或請款連結，#531）合成一筆（金額加總，名稱「第 2 期、第 3 期」），確認時記明細上的日期與末五碼；記過之後也合起來比對「已記錄」。
 - API：`POST /api/bank-statements/match`，body `{"text": string}`（≤ 200 KB，空白或過長回 400），回 `{"lines":[{line,date,amount,tail,text,confidence,suggestion,alternatives}], "ignoredLines": n}`。用 POST 是因為明細可能很長且含帳號，不放在網址與日誌裡。
 - 隱私：貼上的明細只在這次請求的記憶體裡解析，不寫資料庫、不寫日誌（日誌只記路徑）；前端只放在頁面狀態，離開就清掉。確認收款時只記金額、日期、末五碼（與手動記收款相同）。
 - 前端：`lib/bankStatement.ts`（Big5 後備解碼、候選文字、記收款內容）、`pages/BankReconcilePage.tsx`；`inputs.ts` 加 `bankStatementInput`，契約測試加 `BankStatementInput`。
