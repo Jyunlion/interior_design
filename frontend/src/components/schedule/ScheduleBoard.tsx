@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import type { Appointment, ScheduledCrew } from '../../api/types.ts'
+import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
 import { appointmentWhen } from '../../lib/appointments.ts'
-import { type BoardMeeting, type BoardRow, type BoardVisit, bookCrewPath, type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
+import { type BoardDelivery, type BoardMeeting, type BoardRow, type BoardVisit, bookCrewPath, type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
 import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
 import { weekdayLabels } from '../../lib/workCalendar.ts'
 import '../../styles/schedule-board.css'
 
-export type BoardChoice = { crew: ScheduledCrew } | { appointment: Appointment }
+export type BoardChoice = { crew: ScheduledCrew } | { appointment: Appointment } | { orders: OpenMaterialOrder[] }
 
 type Props = {
   rows: BoardRow[]
@@ -71,6 +71,9 @@ function ScheduleBoard({ rows, dates, today, clashes, shownDay, onOpen }: Props)
               ))}
               {row.meetings.map((meeting) => (
                 <MeetingBar key={`${meeting.appointment.intakeId ?? 0}-${meeting.appointment.id}`} meeting={meeting} onOpen={(opener) => onOpen({ appointment: meeting.appointment }, opener)} />
+              ))}
+              {row.deliveries.map((delivery) => (
+                <DeliveryBar key={`delivery-${delivery.start}`} delivery={delivery} onOpen={(opener) => onOpen({ orders: delivery.orders }, opener)} />
               ))}
             </li>
           ))}
@@ -153,6 +156,24 @@ function MeetingBar({ meeting, onOpen }: { meeting: BoardMeeting; onOpen: (opene
       <span className="board__label">
         <span className="board__trade">{who}</span>
         <span className="board__who">{appointment.startsAt || '到場'}</span>
+      </span>
+    </button>
+  )
+}
+
+function DeliveryBar({ delivery: { orders, start, lane }, onOpen }: { delivery: BoardDelivery; onOpen: (opener: HTMLElement) => void }) {
+  const late = orders.some((order) => order.warnings.length > 0)
+  return (
+    <button
+      type="button"
+      className={`board__bar board__bar--delivery${late ? ' board__bar--late' : ''}`}
+      style={{ gridColumn: start + 2, gridRow: lane + 1 }}
+      aria-label={['到貨', orders.map(({ item }) => item).join('、'), orders[0].caseName, formatDay(orders[0].expectedOn)].join('，')}
+      onClick={(event) => onOpen(event.currentTarget)}
+    >
+      <span className="board__label">
+        <span className="board__trade">到貨</span>
+        <span className="board__who">{orders.length > 1 ? `${orders.length} 項` : orders[0].item}</span>
       </span>
     </button>
   )

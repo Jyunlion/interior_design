@@ -1806,3 +1806,9 @@ CREATE TABLE IF NOT EXISTS plan_pin_holds (
     until TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS plan_pin_holds_case ON plan_pin_holds (case_id);
+CREATE TABLE IF NOT EXISTS crew_shifts (
+    case_id BIGINT PRIMARY KEY REFERENCES cases(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    before TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);

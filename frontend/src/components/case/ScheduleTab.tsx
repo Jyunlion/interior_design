@@ -1,9 +1,9 @@
 import MoneyField from '../MoneyField.tsx'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewContactInput, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
   contactPatch,
@@ -19,6 +19,11 @@ import {
 import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
+import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
+import { keptShiftNotices } from '../../lib/shiftNotices.ts'
+import { ShiftSheet } from '../schedule/lazyShift.ts'
+import ShiftPending from '../schedule/ShiftPending.tsx'
+import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
 import { crewFold } from '../../lib/crewFold.ts'
@@ -111,6 +116,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const workStandards = standardsInfo.value ?? noStandards
   const [added, setAdded] = useState<CrewContact | null>(null)
   const [created, setCreated] = useState<CrewAssignment | null>(null)
+  const [shifting, setShifting] = useState<ShiftStart | null>(null)
+  const [untold, setUntold] = useState(() => keptShiftNotices(caseData.id))
+  const shiftOpener = useRef<HTMLElement | null>(null)
   const findOpen = useLinkOpens(caseData.id)
   const [params, setParams] = useSearchParams()
   const orderCrew = params.get('orderCrew') ?? ''
@@ -201,6 +209,21 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     }
   }
 
+  function openShift(start: ShiftStart, opener: HTMLElement) {
+    shiftOpener.current = opener
+    setShifting(start)
+  }
+
+  function closeShift() {
+    setShifting(null)
+    setUntold(keptShiftNotices(caseData.id))
+  }
+
+  function datesShifted() {
+    refresh()
+    onChanged?.()
+  }
+
   const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
   const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
@@ -242,6 +265,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
         </span>
       </h2>
       <ErrorText message={error} reveal />
+      <ShiftPending notices={untold} onOpen={(notice, opener) => openShift({ notice }, opener)} />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
       {showsForm && (
         <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : `add-${addingOn}`} label="排工班">
@@ -312,6 +336,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                 justAdded={created?.id === assignment.id}
                 startOrder={orderVisitId === assignment.id}
                 onReminded={onChanged}
+                onShift={openShift}
               />
             </UnsavedEdits>
           ))}
@@ -331,6 +356,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             排工班
           </button>
         </ActionBar>
+      )}
+      {shifting && (
+        <Suspense fallback={null}>
+          <ShiftSheet start={shifting} today={today} opener={shiftOpener} onChanged={datesShifted} onClose={closeShift} />
+        </Suspense>
       )}
     </section>
   )
@@ -355,12 +385,14 @@ type FormProps = {
   startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn'>>
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
+  offersShift?: (input: CrewAssignmentInput) => boolean
+  onShift?: (input: CrewAssignmentInput, opener: HTMLElement) => void
   onCancel?: () => void
   onClose?: () => void
   closeLabel?: string
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, onCancel, onClose, closeLabel = '取消' }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -433,13 +465,15 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
 
   const close = useGuardedClose(form, () => onClose?.())
 
+  const toSave = (pay: number | null): CrewAssignmentInput => ({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : pay, dayRate: byDay ? pay : null, photoList: photos.toSave, standards: standards.toSave })
+
   async function store(): Promise<boolean> {
     if (amount === undefined) {
       return false
     }
     setGlance({ text: '', about: input })
     setBusy(true)
-    const saved = await onSubmit({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave, standards: standards.toSave })
+    const saved = await onSubmit(toSave(amount))
     setBusy(false)
     if (saved && !onCancel) {
       const next = { ...emptyInput(), startsOn: input.startsOn }
@@ -543,6 +577,11 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
         <p className="notice notice--warning" role="status">
           {offWarning}。{shiftedEntryText(calendar, input.startsOn, input.endsOn, input.sundayWork)}仍可儲存，記得跟師傅講好那幾天不進場。
         </p>
+      )}
+      {offersShift?.(input) && (
+        <button type="button" className="button button--secondary button--small" disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => amount !== undefined && onShift?.(toSave(amount), event.currentTarget)}>
+          後面的一起順延
+        </button>
       )}
       <label className="checkbox">
         <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
@@ -720,6 +759,7 @@ type RowProps = {
   caseData: Case
   readiness?: CrewReadiness
   onReminded?: () => void
+  onShift: (start: ShiftStart, opener: HTMLElement) => void
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -776,7 +816,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded, onShift }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
@@ -886,6 +926,17 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
     return saves > 0 && target ? revealWhenSettled(target) : undefined
   }, [saves, assignment.startsOn, assignment.endsOn])
 
+  const offersShift = (dates: Pick<CrewAssignmentInput, 'startsOn' | 'endsOn'>) => assignment.doneAt === null && canShiftLater(crews, assignment, dates, calendar, today)
+
+  function shiftLater(target: Omit<ShiftTarget, 'visit'>, opener: HTMLElement) {
+    const onShifted = () => {
+      setEditing(false)
+      stopSharing()
+      keepOpen()
+    }
+    onShift({ target: { visit: assignment, ...target }, onShifted }, opener)
+  }
+
   if (editing) {
     return (
       <li className="group__item">
@@ -901,6 +952,8 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
           initial={assignment}
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
+          offersShift={offersShift}
+          onShift={(input, opener) => shiftLater({ dates: input, crewName: input.crewName, edited: input }, opener)}
           onSubmit={async (input) => {
             const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
@@ -978,7 +1031,7 @@ function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder,
         <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
       )}
       <CrewWorkOrders assignment={assignment} who={who} run={run} startsOpen={startOrder} offered={!past && assignment.doneAt === null} asking={decidingExtras} onSaved={sendToCrew} onSend={openMessage} />
-      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} />}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} offersShift={offersShift} onShift={(dates, opener) => shiftLater({ dates }, opener)} />}
       {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
       {changesSeen && <p className="muted">{changesSeen}</p>}
       <UnfinishedWork
@@ -1064,9 +1117,11 @@ type RescheduleProps = {
   calendar?: WorkCalendar
   run: RowProps['run']
   onResolved: (reply: RescheduleReply) => void
+  offersShift: (dates: CrewDates) => boolean
+  onShift: (dates: CrewDates, opener: HTMLElement) => void
 }
 
-function RescheduleRequest({ assignment, calendar, run, onResolved }: RescheduleProps) {
+function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift, onShift }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
   const crewDays = crewCalendar(calendar, assignment.sundayWork)
@@ -1136,6 +1191,11 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
           維持原日期
         </button>
+        {target && offersShift(target) && (
+          <button type="button" className="button button--secondary button--small" disabled={busy || acceptance.waiting} onClick={(event) => onShift(target, event.currentTarget)}>
+            後面的一起順延
+          </button>
+        )}
       </div>
     </section>
   )

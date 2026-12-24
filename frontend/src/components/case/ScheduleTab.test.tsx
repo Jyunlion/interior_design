@@ -31,7 +31,10 @@ function wageForm(crew: string) {
 }
 
 describe('ScheduleTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    localStorage.clear()
+    vi.unstubAllGlobals()
+  })
 
   it('warns about expired accident insurance and copies the crew roster for the building office', async () => {
     const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
@@ -1197,5 +1200,47 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({ trade: '泥作', sundayWork: true })
   })
-})
 
+  it('shifts the later trades from the edit form with the rest of the edit, and only offers it for a later end', async () => {
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewName: '阿明', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], photoItems: [], standards: [], reschedule: null, nextTrade: null, agreedPay: 5000, dayRate: null, sundayWork: false, claimedPay: 0 }
+    const tiler = { ...base, id: 1, trade: '泥作', startsOn: '2099-12-14', endsOn: '2099-12-16' }
+    const carpenter = { ...base, id: 2, trade: '木作', crewName: '阿華', startsOn: '2099-12-18', endsOn: '2099-12-19' }
+    const planned = { id: 1, trade: '泥作', crewName: '阿明', from: { startsOn: '2099-12-14', endsOn: '2099-12-16' }, to: { startsOn: '2099-12-14', endsOn: '2099-12-18' }, confirmed: false, alongside: false, asked: false, picked: true, clashes: [], overlaps: [] }
+    const plan = { version: 'v1', caseId: 7, caseName: '陳宅', workdays: 2, moved: planned, later: [], appointments: [], deliveries: [], finishOn: '', lastEndsOn: '2099-12-18' }
+    const previews: string[] = []
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/schedule/1/shift')) {
+          if (init?.method === 'POST') {
+            posted.push(JSON.parse(String(init.body)))
+            return Promise.resolve(jsonResponse({ key: 'k', visits: [{ ...tiler, endsOn: '2099-12-18', shareToken: 'abc', movedFrom: { startsOn: tiler.startsOn, endsOn: tiler.endsOn } }], finishChange: null }))
+          }
+          previews.push(url.split('?')[1])
+          return Promise.resolve(jsonResponse(plan))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [tiler, carpenter] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await findRowMenu('泥作')
+    fireEvent.click(within(openRowMenu({ about: '泥作' })).getByRole('menuitem', { name: '改期、編輯' }))
+    expect(screen.queryByRole('button', { name: '後面的一起順延' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('完成日（選填）'), { target: { value: '2099-12-18' } })
+    fireEvent.change(screen.getByLabelText('備註（會一起傳給師傅）'), { target: { value: '停後巷' } })
+    fireEvent.click(await screen.findByRole('button', { name: '後面的一起順延' }))
+    fireEvent.click(await screen.findByRole('button', { name: '改 1 組的日期' }))
+    expect(await screen.findByRole('dialog', { name: '通知新日期' })).toBeInTheDocument()
+    expect(previews).toEqual([new URLSearchParams({ startsOn: '2099-12-14', endsOn: '2099-12-18', crewName: '阿明', sundayWork: 'false' }).toString()])
+    expect(posted).toEqual([expect.objectContaining({ endsOn: '2099-12-18', visit: expect.objectContaining({ trade: '泥作', note: '停後巷', agreedPay: 5000, endsOn: '2099-12-18' }) })])
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByLabelText('備註（會一起傳給師傅）')).not.toBeInTheDocument()
+    expect(await screen.findByText('陳宅順延，還有 1 位沒通知')).toBeInTheDocument()
+  })
+})

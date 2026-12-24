@@ -25,7 +25,7 @@ describe('SchedulePage', () => {
       vi.fn((input: RequestInfo | URL) => {
         urls.push(String(input))
         const visit = { id: 5, caseId: 3, caseName: '陳宅', startsOn: '2026-12-12', startsAt: '10:00', title: '選材', place: '建材行', note: '', createdAt: '' }
-        const body = String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -57,7 +57,7 @@ describe('SchedulePage', () => {
           { date: '2026-12-25', reason: '行憲紀念日' },
           { date: '2026-12-27', reason: '週日' },
         ]
-        const body = String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
+        const body = String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -89,7 +89,7 @@ describe('SchedulePage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(new Response(JSON.stringify(String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
+        Promise.resolve(new Response(JSON.stringify(String(input).includes('/material-orders') ? { orders: [] } : String(input).includes('/appointments?') ? [] : [assignment(1, '水電', '2026-12-23', '2026-12-23')]), { headers: { 'Content-Type': 'application/json' } })),
       ),
     )
     render(
@@ -115,8 +115,13 @@ describe('SchedulePage board', () => {
   ]
   const ming = { ...assignment(1, '水電', '2026-12-23', '2026-12-24'), crewName: '阿明', crewPhone: '0912-345-678', confirmedAt: '2026-12-20T02:00:00Z' }
   const saved = { ...ming, startsOn: '2026-12-24', endsOn: '2026-12-26', confirmedAt: null, shareToken: 'abc', dateChange: { startsOn: '2026-12-23', endsOn: '2026-12-24' } }
+  const shiftPlan = { version: 'v1', caseId: 1, caseName: '王宅', workdays: 1, moved: { id: 1, trade: '水電', crewName: '阿明', from: { startsOn: '2026-12-23', endsOn: '2026-12-24' }, to: { startsOn: '2026-12-24', endsOn: '2026-12-26' }, confirmed: true, alongside: false, asked: false, picked: true, clashes: [], overlaps: [] }, later: [], appointments: [], deliveries: [], finishOn: '', lastEndsOn: '2026-12-26' }
+  const order = { id: 8, caseId: 3, caseName: '陳宅', caseAddress: '', item: '浴室磁磚', vendor: '冠軍', trade: '泥作', expectedOn: '2026-12-24', orderedOn: '2026-12-10', arrivedOn: '', crewStartsOn: '2026-12-23', warnings: ['late_for_crew'] }
   let puts: unknown[]
   let fresh: object
+  let later: object[]
+  let orders: object[]
+  let deliveriesFail: boolean
 
   function show() {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -133,7 +138,13 @@ describe('SchedulePage board', () => {
           return jsonResponse(sites)
         }
         if (url.includes('/cases/1/schedule')) {
-          return jsonResponse([fresh])
+          return jsonResponse([fresh, ...later])
+        }
+        if (url.includes('/schedule/1/shift')) {
+          return jsonResponse(shiftPlan)
+        }
+        if (url.endsWith('/material-orders')) {
+          return deliveriesFail ? Promise.resolve(new Response('{}', { status: 500 })) : jsonResponse({ orders })
         }
         const visit = { id: 5, caseId: 2, caseName: '林宅', startsOn: '2026-12-22', startsAt: '10:00', title: '選材', place: '', note: '', createdAt: '' }
         return jsonResponse(url.includes('/appointments?') ? [visit] : [puts.length > 0 ? saved : ming, { ...assignment(2, '木作', '2026-12-24', '2026-12-24', '林宅'), crewName: '阿明' }])
@@ -149,6 +160,9 @@ describe('SchedulePage board', () => {
   beforeEach(() => {
     puts = []
     fresh = ming
+    later = []
+    orders = []
+    deliveriesFail = false
   })
 
   afterEach(() => {
@@ -206,5 +220,52 @@ describe('SchedulePage board', () => {
     fireEvent.click(await screen.findByRole('button', { name: '儲存新日期' }))
     expect(await screen.findByText(/這筆排程剛剛改過，還沒存/)).toBeInTheDocument()
     expect(puts).toEqual([])
+  })
+
+  it('shows what arrives on its day, on the board and in the list', async () => {
+    orders = [order, { ...order, id: 9, item: '馬桶', vendor: '', trade: '', warnings: [] }]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: '到貨，浴室磁磚、馬桶，陳宅，12/24（四）' }))
+    const sheet = within(screen.getByRole('dialog', { name: '材料到貨' }))
+    expect(sheet.getByText('陳宅・冠軍・泥作用')).toBeInTheDocument()
+    expect(sheet.getByText('到貨晚於進場：泥作 12/23（三）進場')).toBeInTheDocument()
+    expect(sheet.getAllByRole('link')[0]).toHaveAttribute('href', '/cases/3?tab=selections#material-orders')
+    fireEvent.click(sheet.getByRole('button', { name: '關閉' }))
+    fireEvent.click(screen.getByRole('button', { name: '逐日清單' }))
+    expect(screen.getByRole('region', { name: '12/24（四）' })).toHaveTextContent('到貨：浴室磁磚')
+  })
+
+  it('says when the deliveries could not be read', async () => {
+    deliveriesFail = true
+    show()
+    expect(await screen.findByText('材料到貨沒載入完，到貨的日子可能沒列出來。')).toBeInTheDocument()
+  })
+
+  it('offers to shift the rest only for a later date with someone still to come', async () => {
+    later = [{ ...assignment(6, '木作', '2026-12-28', '2026-12-29'), caseId: 1 }]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /^水電，阿明/ }))
+    expect(screen.queryByRole('button', { name: '後面的一起順延' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '提早一天' }))
+    await screen.findByRole('button', { name: '儲存新日期' })
+    expect(screen.queryByRole('button', { name: '後面的一起順延' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '延後一天' }))
+    fireEvent.click(screen.getByRole('button', { name: '延後一天' }))
+    fireEvent.click(await screen.findByRole('button', { name: '後面的一起順延' }))
+    expect(await screen.findByRole('dialog', { name: '後面的一起順延' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '改 1 組的日期' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '水電・阿明' })).not.toBeInTheDocument()
+    expect(puts).toEqual([])
+  })
+
+  it('leads back to the crews not told yet', async () => {
+    localStorage.setItem('crewShift:1', JSON.stringify({ caseId: 1, caseName: '王宅', key: 'k', savedAt: new Date('2026-12-21T01:00:00Z').getTime(), visits: [{ ...saved, movedFrom: saved.dateChange }], finishChange: null, appointments: [], deliveries: [], sent: [] }))
+    fresh = saved
+    show()
+    expect(await screen.findByText('王宅順延，還有 1 位沒通知')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '繼續通知：王宅' }))
+    const sheet = within(await screen.findByRole('dialog', { name: '通知新日期' }))
+    fireEvent.click(sheet.getByRole('button', { name: '其他的不用傳' }))
+    expect(screen.queryByText('王宅順延，還有 1 位沒通知')).not.toBeInTheDocument()
   })
 })

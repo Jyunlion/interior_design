@@ -62,6 +62,7 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM case_warranty_items WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_measurements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_finish_changes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_shifts WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM signatures WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM settlements WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM repair_requests WHERE case_id = ?`, []any{id}},

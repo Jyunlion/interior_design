@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
-import type { Appointment, ScheduledCrew } from '../../api/types.ts'
+import type { Appointment, OpenMaterialOrder, ScheduledCrew } from '../../api/types.ts'
 import { uninsuredOnDay } from '../../lib/crewInsurance.ts'
 import { telHref } from '../../lib/crews.ts'
 import { type Clash, clashesOf, clashSites } from '../../lib/scheduleBoard.ts'
 import { addDays, doneOnDay, formatDay, offCasesOnDay, scheduledCrewsOnDay, schedulePath } from '../../lib/schedule.ts'
 import AppointmentList from '../AppointmentList.tsx'
+import DeliveryList from './DeliveryList.tsx'
 
 function dayLabel(day: string, today: string): string {
   if (day === today) {
@@ -16,29 +17,31 @@ function dayLabel(day: string, today: string): string {
   return formatDay(day)
 }
 
-type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; clashes: Clash[] }
+type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; deliveries: OpenMaterialOrder[]; clashes: Clash[] }
 
-function ScheduleDayList({ dates, today, assignments, appointments, clashes }: Props) {
+function ScheduleDayList({ dates, today, assignments, appointments, deliveries, clashes }: Props) {
   const days = dates
     .map((day) => ({
       day,
       crews: scheduledCrewsOnDay(assignments, day),
       offCases: offCasesOnDay(assignments, day),
       visits: appointments.filter((a) => a.startsOn === day),
+      arrivals: deliveries.filter((order) => order.expectedOn === day),
     }))
-    .filter((entry) => entry.day === today || entry.crews.length > 0 || entry.visits.length > 0 || entry.offCases)
-  if (days.every((entry) => entry.crews.length === 0 && entry.visits.length === 0 && !entry.offCases)) {
+    .filter((entry) => entry.day === today || entry.crews.length > 0 || entry.visits.length > 0 || entry.arrivals.length > 0 || entry.offCases)
+  if (days.every((entry) => entry.crews.length === 0 && entry.visits.length === 0 && entry.arrivals.length === 0 && !entry.offCases)) {
     return <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>
   }
   return (
     <>
-      {days.map(({ day, crews, offCases, visits }) => (
+      {days.map(({ day, crews, offCases, visits, arrivals }) => (
         <section key={day} className="stack" aria-label={dayLabel(day, today)}>
           <h2 className="section-title">
             {dayLabel(day, today)} {crews.length > 0 && <span className="muted">{crews.length} 組</span>}
           </h2>
-          {crews.length === 0 && visits.length === 0 && !offCases && <p className="muted">沒有排工班</p>}
+          {crews.length === 0 && visits.length === 0 && arrivals.length === 0 && !offCases && <p className="muted">沒有排工班</p>}
           {visits.length > 0 && <AppointmentList appointments={visits} />}
+          {arrivals.length > 0 && <DeliveryList orders={arrivals} today={today} />}
           {offCases && <p className="muted">不能施工：{offCases}</p>}
           {crews.length > 0 && (
             <ul className="group">

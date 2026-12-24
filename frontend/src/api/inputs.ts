@@ -335,3 +335,7 @@ export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ o
 import type { QuickRecordInput, SiteLogInput } from './types.ts'
 export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true })
 export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true })
+import type { CrewShiftInput, CrewShiftUndoInput } from './types.ts'
+const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, visit: true })
+export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
+export const crewShiftUndoInput = only<CrewShiftUndoInput>({ key: true })

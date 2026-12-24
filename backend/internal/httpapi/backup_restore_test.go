@@ -367,6 +367,12 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", archived), nil, http.StatusOK, nil)
 	tc.remindAcceptance(archived, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
+
+	cleaning := tc.assign(caseID, store.CrewAssignmentInput{Trade: "清潔", CrewName: "阿潔", StartsOn: "2027-03-01"})
+	var plan store.CrewShiftPlan
+	shift := fmt.Sprintf("/api/schedule/%d/shift", cleaning)
+	tc.do(http.MethodGet, shift+"?startsOn=2027-03-02&endsOn=2027-03-02", nil, http.StatusOK, &plan)
+	tc.do(http.MethodPost, shift, store.CrewShiftInput{StartsOn: "2027-03-02", EndsOn: "2027-03-02", Version: plan.Version}, http.StatusOK, nil)
 }
 
 func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
