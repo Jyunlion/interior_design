@@ -21,7 +21,7 @@ const formTakesThePlaceOfTheSendButton: readonly string[] = [
 
 const sendingSavesFirst: readonly string[] = ['pages/ChangeOrderPage.tsx', 'pages/QuotePage.tsx']
 
-const addsLinesOneByOne: readonly string[] = ['pages/MeetingAgendaPage.tsx']
+const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pages/MeetingAgendaPage.tsx']
 
 const plainLineLinks: readonly string[] = [
   'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',

@@ -29,7 +29,7 @@ describe('lead actions', () => {
     expect(step({ key: 'agreement', state: 'todo' })).toEqual({ label: '準備設計委託單', to: '/cases/7?tab=design-agreement' })
     expect(step({ key: 'agreement', state: 'draft', targetId: 5 })).toEqual({ label: '把設計委託單傳給業主', to: '/design-agreements/5' })
     expect(step({ key: 'measure', state: 'todo' })).toEqual({ label: '丈量現場', to: '/cases/7/measurements' })
-    expect(step({ key: 'meet', state: 'todo', on: '2026-12-28' }, { intakeAnswered: true })).toEqual({ label: '12/28 見面，問卷要追問', to: '/cases/7/agenda' })
+    expect(step({ key: 'meet', state: 'todo', on: '2026-12-28' }, { intakeAnswered: true })).toEqual({ label: '12/28 見面，看還要問的問題', to: '/cases/7/first-meeting' })
   })
 
   it('opens the case when the case page has no next step either', () => {

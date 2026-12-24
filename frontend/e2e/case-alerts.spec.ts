@@ -77,8 +77,9 @@ test('a new case shows the next design step in one row, skips what it does not n
     await page.waitForLoadState('networkidle')
     expect((await block.boundingBox())?.height).toBeLessThan(80)
     await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
-    await block.getByRole('button', { name: /下一步：約見面/ }).click()
-    await expect(page.getByRole('region', { name: '業主到場' })).toBeVisible()
+    await block.getByRole('link', { name: /下一步：約見面/ }).click()
+    await expect(page.getByRole('region', { name: '業主到場' }).getByRole('button', { name: '見面', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: '取消', exact: true }).click()
   })
 
   await test.step('a booked meeting is confirmed in view, and the row goes on without a reload', async () => {

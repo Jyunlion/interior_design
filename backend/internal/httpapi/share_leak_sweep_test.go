@@ -49,6 +49,9 @@ const (
 	canaryMeasurement   leakCanary = "measurement note"
 	canaryAgendaLine    leakCanary = "line of the designer's meeting agenda"
 	canaryAgendaAnswer  leakCanary = "decision on the meeting agenda"
+	canaryMeetingAnswer leakCanary = "note of the first meeting"
+	canaryMeetingValue  leakCanary = "budget said at the first meeting"
+	canaryMeetingOwn    leakCanary = "question of her own for first meetings"
 	canaryMaterialOrder leakCanary = "material order vendor"
 	canaryMaterialNote  leakCanary = "material order note"
 	canaryInternalDoc   leakCanary = "internal document"
@@ -276,7 +279,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCrewAExpense: "CREWAEXPCANARY", canaryCrewBExpense: "CREWBEXPCANARY",
 			canarySupplier: "SUPPLIERCANARY建材", canarySupplierNote: "SUPPLIERNOTECANARY",
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
-			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
+			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryAgendaLine: "AGENDALINECANARY", canaryAgendaAnswer: "AGENDAANSWERCANARY", canaryMeetingAnswer: "MEETINGANSWERCANARY", canaryMeetingValue: "MEETINGVALUECANARY", canaryMeetingOwn: "MEETINGOWNCANARY", canaryMaterialOrder: "MATERIALORDERCANARY", canaryMaterialNote: "MATERIALNOTECANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
 			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
@@ -368,6 +371,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: value(canaryMaterialOrder), Note: value(canaryMaterialNote), Trade: "水電", ExpectedOn: "2027-01-05"}, http.StatusCreated, nil)
 	tc.addAgendaLine(caseID, value(canaryAgendaLine))
 	tc.answerAgenda(caseID, value(canaryAgendaLine), store.AgendaTalked, value(canaryAgendaAnswer))
+	own := tc.addFirstMeetingQuestion(value(canaryMeetingOwn))
+	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: fmt.Sprintf("own:%d", own.ID), Note: value(canaryMeetingAnswer)})
+	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "budget", Value: value(canaryMeetingValue), Note: value(canaryMeetingAnswer)})
+	tc.applyFirstMeeting(caseID, store.FirstMeetingApplyInput{})
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), measurementsRequest{Items: []store.MeasurementInput{{Name: "客廳", LengthCm: 500, WidthCm: 400, HeightCm: 280, Note: value(canaryMeasurement), Openings: []store.MeasurementOpeningInput{{Kind: store.OpeningWindow, WidthCm: 180, HeightCm: 120, Count: 1}}}}}, http.StatusOK, nil)
 
 	sitePhoto := tc.uploadPhoto(caseID)

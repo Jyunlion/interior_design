@@ -1,5 +1,5 @@
 import type { Case, DesignStage, DesignStageStep, DesignStageStepKey, DesignStageStepState } from '../api/types.ts'
-import { agendaPath } from './agendaPath.ts'
+import { bookMeetingPath, firstMeetingPath } from './agendaPath.ts'
 import { estimatePath } from './estimates.ts'
 import { finalPath } from './listEntry.ts'
 import { needsPath } from './needs.ts'
@@ -68,7 +68,7 @@ export function designStepStatus({ state, on }: DesignStageStep): string {
 export function designStepTarget(caseId: number, step: DesignStageStep): DesignStepTarget {
   switch (step.key) {
     case 'meet':
-      return step.on ? { to: agendaPath(caseId) } : { tab: step.state === 'done' ? 'meetings' : 'schedule' }
+      return step.state === 'done' ? { tab: 'meetings' } : { to: step.on ? firstMeetingPath(caseId) : bookMeetingPath(caseId) }
     case 'estimate':
       return { to: estimatePath(caseId) }
     case 'agreement':
@@ -92,7 +92,7 @@ export function nextStepText(step: DesignStageStep, intakeAnswered = false): str
   }
   if (step.on) {
     const day = `${monthDay(step.on)} ${designStageStepNames[step.key]}`
-    return step.key === 'meet' ? `${day}，${intakeAnswered ? '問卷要追問' : '挑要談的'}` : day
+    return step.key === 'meet' ? `${day}，看${intakeAnswered ? '還' : ''}要問的問題` : day
   }
   return (step.state === 'draft' && sendTexts[step.key]) || startTexts[step.key]
 }

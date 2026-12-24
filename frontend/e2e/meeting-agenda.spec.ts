@@ -122,3 +122,68 @@ for (const viewport of [
     expect(failures).toEqual([])
   })
 }
+
+test('a new case leads from booking the first meeting to the questions, and the answers become needs once', async ({ page }) => {
+  const failures = failedApiCalls(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 第一次見面 ${uniqueSuffix()}`, clientName: '林太太', clientPhone: '', address: '', startOn: '' })
+  const asked = (name: string) => page.getByRole('listitem', { name, exact: true })
+  const saved = (key: string) => page.waitForResponse((response) => response.request().method() === 'PUT' && response.url().endsWith('/first-meeting/answers') && response.request().postDataJSON().key === key && response.ok())
+
+  await test.step('booking opens with the purpose chosen, and then the next step is what to ask', async () => {
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('link', { name: /下一步：約見面/ }).click()
+    const visits = page.getByRole('region', { name: '業主到場' })
+    await expect(visits.getByRole('button', { name: '見面', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect
+      .poll(async () => {
+        const [choice, tabs] = await Promise.all([visits.getByRole('button', { name: '見面', exact: true }).boundingBox(), page.getByRole('tablist').boundingBox()])
+        return choice && tabs ? choice.y - (tabs.y + tabs.height) : -1
+      })
+      .toBeGreaterThanOrEqual(0)
+    await visits.getByRole('button', { name: '明天', exact: true }).click()
+    await visits.getByRole('button', { name: '加入行程' }).click()
+    await expect(visits.getByRole('button', { name: '修改' })).toBeVisible()
+    await page.goto(`/cases/${caseId}/agenda`)
+    await expect(page.getByRole('link', { name: /第一次見面要問的/ })).toBeVisible()
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('link', { name: /見面，看要問的問題/ }).click()
+    await expect(page.getByRole('heading', { name: '第一次見面要問的', level: 1 })).toBeVisible()
+  })
+
+  await test.step('she taps and types answers, and they are still there after a reload', async () => {
+    const people = saved('household')
+    await asked('幾個人住？').getByRole('button', { name: '大人多一位' }).click()
+    await asked('幾個人住？').getByRole('button', { name: '長輩多一位' }).click()
+    await people
+    await asked('長輩要注意什麼？').getByRole('button', { name: '浴室裝扶手' }).click()
+    await asked('裝潢預算大概多少？').getByRole('button', { name: '100-150 萬' }).click()
+    await asked('現在有什麼問題？').getByRole('button', { name: '漏水' }).click()
+    await asked('最後誰決定？').getByRole('button', { name: '不用問：最後誰決定？' }).click()
+    const spaces = saved('spaces')
+    await asked('想改哪些地方？').getByRole('textbox').fill('廚房要中島')
+    await spaces
+    await expectNoSidewaysScroll(page)
+    await accessibilityChecker(page).check('第一次見面要問的')
+    await page.waitForLoadState('networkidle')
+    await page.reload()
+    await expect(page.getByRole('button', { name: /^裝潢預算大概多少？\s*100-150 萬/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^最後誰決定？\s*不用問/ })).toBeVisible()
+  })
+
+  await test.step('one tap turns them into needs in the right space and fills the budget', async () => {
+    await page.getByRole('button', { name: '整理成需求' }).click()
+    await expect(page.getByRole('checkbox', { name: /^預算/ })).toBeChecked()
+    await expect(page.getByRole('group', { name: '廚房', exact: true }).getByRole('checkbox', { name: /要中島/ })).toBeChecked()
+    await expectNoSidewaysScroll(page)
+    await accessibilityChecker(page).check('整理成需求')
+    await page.getByRole('button', { name: /^加入 \d+ 項需求$/ }).click()
+    await expect(page.getByRole('status')).toContainText('填好預算')
+    await expect(page.getByRole('button', { name: /^加入 \d+ 項需求$/ })).toHaveCount(0)
+    await page.getByRole('link', { name: '看需求清單' }).click()
+    await expect(page.getByRole('region', { name: '浴室', exact: true })).toContainText('浴室裝扶手')
+    await expect(page.getByRole('region', { name: '廚房', exact: true })).toContainText('要中島')
+  })
+  expect(failures).toEqual([])
+})

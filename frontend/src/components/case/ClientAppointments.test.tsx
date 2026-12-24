@@ -45,6 +45,16 @@ function stubApi(initial: Appointment[], initialToken: string) {
 describe('ClientAppointments', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('opens with the first meeting already chosen when the next step sends her here', async () => {
+    stubApi([], '')
+    render(<ClientAppointments caseData={caseData} bookMeeting />)
+    expect(await screen.findByRole('button', { name: '見面' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('見面')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('')
+  })
+
   it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
     const today = todayInTaipei()
     const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null }

@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { needsApi } from '../api/client.ts'
 import type { Need, NeedInput, NeedLine, NeedList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
+import FirstMeetingQuestionsLink from '../components/FirstMeetingQuestionsLink.tsx'
 import ListImport from '../components/ListImport.tsx'
 import NeedComposer from '../components/NeedComposer.tsx'
 import NeedPriorityBadge from '../components/NeedPriorityBadge.tsx'
@@ -11,7 +12,7 @@ import NeedsLeftOutNotice from '../components/NeedsLeftOutNotice.tsx'
 import NeedVersion from '../components/NeedVersion.tsx'
 import { spaceChoices } from '../lib/clientList.ts'
 import { listBackPath } from '../lib/listEntry.ts'
-import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/localDrafts.ts'
+import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
 import { needChanges, needLineOf, needsMessage, needsProgressText, needsReminderMessage, needTitle } from '../lib/needs.ts'
 import { needSuggestions } from '../lib/needSuggestions.ts'
 
@@ -42,25 +43,28 @@ function NeedsPage() {
       message={needsMessage}
       reminder={needsReminderMessage}
       imports={(list, run) => (
-        <ListImport
-          name="從需求調查帶入"
-          openLabel="從需求調查帶入"
-          hint="業主在需求調查填過的內容。不要的取消勾選，加入後還能改空間和文字。"
-          suggestions={needSuggestions(list)}
-          keyOf={(need) => need.sourceKey}
-          line={(need) => (
-            <>
-              {need.text} <NeedPriorityBadge priority={need.priority} />
-            </>
-          )}
-          onAdd={async (picked, left) => {
-            const added = await add(run)(picked)
-            if (added) {
-              decline(left)
-            }
-            return added
-          }}
-        />
+        <>
+          <FirstMeetingQuestionsLink caseId={caseId} from="needs" />
+          <ListImport
+            name="從需求調查帶入"
+            openLabel="從需求調查帶入"
+            hint="業主在需求調查填過的內容。不要的取消勾選，加入後還能改空間和文字。"
+            suggestions={needSuggestions(list)}
+            keyOf={(need) => need.sourceKey}
+            line={(need) => (
+              <>
+                {need.text} <NeedPriorityBadge priority={need.priority} />
+              </>
+            )}
+            onAdd={async (picked, left) => {
+              const added = await add(run)(picked)
+              if (added) {
+                decline(left)
+              }
+              return added
+            }}
+          />
+        </>
       )}
       beforeSend={(list, run, send) => {
         const needs = undecided(list)

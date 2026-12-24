@@ -5,6 +5,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
 import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
@@ -17,8 +18,8 @@ import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 
-function emptyInput(today: string): AppointmentInput {
-  return { startsOn: today, startsAt: '', title: '', place: '', note: '', agreed: false }
+function emptyInput(today: string, title: string): AppointmentInput {
+  return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
 }
 
 function toInput(appointment: Appointment): AppointmentInput {
@@ -26,10 +27,11 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed }
 }
 
-function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
+function ClientAppointments({ caseData, bookMeeting = false, onChanged }: { caseData: Case; bookMeeting?: boolean; onChanged?: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
-  const rows = useRowEditors()
+  const rows = useRowEditors(bookMeeting ? 'new' : undefined)
+  const [firstTitle, setFirstTitle] = useState(bookMeeting ? '見面' : '')
   const isEditing = useLatestCallback(() => rows.anyOpen)
   const [showPast, setShowPast] = useState(false)
   const [error, setError] = useState('')
@@ -48,6 +50,8 @@ function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged
     },
     (failure) => setError(errorMessage(failure)),
   )
+
+  useEffect(() => (bookMeeting && section.current ? revealWhenSettled(section.current) : undefined), [bookMeeting])
 
   function reload() {
     void load()
@@ -89,6 +93,11 @@ function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged
     })
   }
 
+  function openBlank() {
+    setFirstTitle('')
+    rows.open('new')
+  }
+
   const upcoming = upcomingAppointments(appointments, today)
   const past = appointments.filter((appointment) => appointment.startsOn < today).reverse()
   const link = progressToken ? shareUrl(progressToken) : ''
@@ -100,7 +109,7 @@ function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
         </h2>
         {!rows.isOpen('new') && (
-          <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
+          <button type="button" className="button button--quiet button--small" onClick={openBlank}>
             ＋ 新增
           </button>
         )}
@@ -112,9 +121,9 @@ function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged
         </p>
       )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm today={today} initial={emptyInput(today)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
-      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
+      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">見面、丈量、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>

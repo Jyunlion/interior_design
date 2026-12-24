@@ -9,11 +9,11 @@ export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; di
 
 type Fields = Record<string, unknown>
 
-function isFields(value: unknown): value is Fields {
+export function isFields(value: unknown): value is Fields {
   return typeof value === 'object' && value !== null
 }
 
-function load<T>(key: string, valid: (value: Fields) => boolean): T | null {
+export function load<T>(key: string, valid: (value: Fields) => boolean): T | null {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) {
@@ -26,7 +26,7 @@ function load<T>(key: string, valid: (value: Fields) => boolean): T | null {
   }
 }
 
-function store(key: string, value: object): void {
+export function store(key: string, value: object): void {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
@@ -34,7 +34,7 @@ function store(key: string, value: object): void {
   }
 }
 
-function clear(key: string): void {
+export function clear(key: string): void {
   try {
     localStorage.removeItem(key)
   } catch {
@@ -278,17 +278,4 @@ export function saveLocalListReply<A extends object>(kind: string, token: string
     return
   }
   store(listReplyKey(kind, token), reply)
-}
-
-function declinedNeedsKey(caseId: number): string {
-  return `declinedNeeds:${caseId}`
-}
-
-export function loadDeclinedNeeds(caseId: number): string[] {
-  const saved = load<{ sourceKeys: string[] }>(declinedNeedsKey(caseId), (v) => Array.isArray(v.sourceKeys) && v.sourceKeys.every((key) => typeof key === 'string'))
-  return saved?.sourceKeys ?? []
-}
-
-export function saveDeclinedNeeds(caseId: number, sourceKeys: string[]): void {
-  store(declinedNeedsKey(caseId), { sourceKeys })
 }
