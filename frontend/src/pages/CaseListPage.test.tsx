@@ -83,7 +83,7 @@ describe('CaseListPage reminders', () => {
     expect(others).toHaveAttribute('aria-expanded', 'true')
     expect(within(today).getByRole('link', { name: /^該提醒業主 2 件\s?張宅/ })).toHaveAttribute('href', '/cases/3#waiting-client')
     const list = screen.getByRole('region', { name: '案件清單' })
-    expect(within(list).getAllByRole('link').map((card) => card.textContent)).toEqual([expect.stringMatching(/^林宅/), expect.stringMatching(/^陳宅/), expect.stringMatching(/^張宅/)])
+    expect(within(list).getAllByRole('link').map((card) => card.querySelector('.group__title')?.textContent)).toEqual(['林宅', '陳宅', '張宅'])
   })
 
   it('shows no reminder row when no case needs a reminder', async () => {

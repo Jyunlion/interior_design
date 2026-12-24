@@ -23,7 +23,7 @@ test('the case page lists what home counts, with what can be billed and repeated
 
   const alerts = page.getByRole('region', { name: '這個案件要處理的事' })
   await page.goto(`/cases/${caseId}`)
-  await expect(alerts.locator('.case-alert__title')).toHaveText(['進場前還缺東西', '該付款 1 筆', '可以請款 2 期', '待辦：矽利康 10 件'])
+  await expect(alerts.locator('.case-alert__title')).toHaveText(['進場前還缺東西', '該付款 1 筆', '可以請款 2 期'])
   await page.waitForLoadState('networkidle')
   await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)).toBeLessThan(640)
   await accessibilityChecker(page).check('案件頁完整提醒')
@@ -32,6 +32,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   await expect(page.getByText(/^可以請款：設計費（設計簽約）（業主簽設計委託單/)).toBeInViewport()
   await expect(page.getByText(/^可以請款：工程款（簽約）（業主確認報價/)).toBeVisible()
 
+  await alerts.getByRole('button', { name: /^還有 1 件/ }).click()
   await alerts.getByRole('button', { name: /^待辦：矽利康 10 件/ }).click()
   await expect(page.getByRole('region', { name: '待辦' }).getByRole('checkbox', { name: /矽利康/ })).toHaveCount(10)
 

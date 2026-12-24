@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinalDesign, OpenFinalItem } from '../api/types.ts'
-import { finalDesignMessage, finalHeadline, finalRow, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
+import { finalDesignMessage, finalHeadline, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
 
 const today = '2026-12-23'
 const electrician = { assignmentId: 3, trade: '水電', startsOn: '2026-12-26' }
@@ -18,13 +18,6 @@ describe('final design overview', () => {
     expect(finalHeadline(design({ settled: [quote] }))).toBe('都定案了')
     expect(finalHeadline(design({ settled: [quote], unsigned: [{ id: 1, title: '平面圖 第 1 版' }] }))).toBe('請業主確認的都定了')
     expect(finalHeadline(design({}))).toBe('還沒有要定案的內容')
-  })
-
-  it('keeps the lists it replaced findable by name from the case row', () => {
-    expect(finalRow(design({ absent: ['outlets', 'cabinets', 'needs', 'sizes'] }), today)).toEqual({ title: '定案總覽', detail: '還沒列開關插座表、櫃體表，還沒問家電尺寸' })
-    expect(finalRow(design({ absent: ['sizes'] }), today).detail).toBe('還沒問家電尺寸')
-    expect(finalRow(design({ open: [outlets], absent: ['cabinets'] }), today)).toEqual({ title: '定案總覽：還有 1 件沒定', detail: '最早要用到的是水電 12/26（六）進場；還沒列櫃體表' })
-    expect(finalRow(design({ settled: [quote, cabinets] }), today)).toEqual({ title: '定案總覽：都定案了', detail: '已定案：報價單、櫃體表' })
   })
 
   it('groups consecutive items by the crew that needs them', () => {

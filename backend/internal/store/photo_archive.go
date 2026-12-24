@@ -32,7 +32,7 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.case_id, p.file_name, p.content_type, p.site_log_id, p.change_order_id, p.punch_item_id, p.selection_id,
-		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference, COALESCE(i.name, ''), COALESCE(ca.trade, i.kept_trade, '')
+		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference, COALESCE(i.name, ''), COALESCE(ca.trade, i.kept_trade, ''), `+inProposal+`
 		 FROM photos p
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
@@ -40,7 +40,7 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		 LEFT JOIN crew_assignments ca ON ca.id = i.crew_assignment_id
 		 WHERE p.case_id = ? AND p.expense_id IS NULL
 		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR i.id IS NOT NULL
-		        OR EXISTS (SELECT 1 FROM design_proposal_items d WHERE d.photo_id = p.id))
+		        OR `+inProposal+` OR `+isCover+`)
 		 ORDER BY COALESCE(l.log_date, ''), p.id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list archive photos: %w", err)
@@ -52,8 +52,8 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		var siteLogID, changeOrderID, punchItemID, selectionID sql.NullInt64
 		var logDate, itemName, itemTrade string
 		var orderNumber int64
-		var reference bool
-		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference, &itemName, &itemTrade); err != nil {
+		var reference, proposed bool
+		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference, &itemName, &itemTrade, &proposed); err != nil {
 			return nil, fmt.Errorf("scan archive photo: %w", err)
 		}
 		switch {
@@ -69,8 +69,10 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 			photo.Folder, photo.Label = "驗收缺失", "缺失"
 		case selectionID.Valid:
 			photo.Folder, photo.Label = "選材", "選材"
-		default:
+		case proposed:
 			photo.Folder, photo.Label = "設計提案", "提案"
+		default:
+			photo.Folder, photo.Label = "封面", "封面"
 		}
 		photos = append(photos, photo)
 	}

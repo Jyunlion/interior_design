@@ -1,0 +1,36 @@
+.tabs--case {
+  grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr;
+}
+
+.site-shortcuts {
+  display: flex;
+  gap: 8px;
+}
+
+.design-view-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.design-view-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.design-view-head__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}

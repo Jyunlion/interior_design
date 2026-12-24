@@ -1,0 +1,233 @@
+import type { Case, CaseSummary, DesignOverview, FinalKind, OpenFinalItem } from '../api/types.ts'
+import { firstMeetingPath } from './agendaPath.ts'
+import { caseStage } from './attention.ts'
+import type { CaseTabTarget } from './caseTabs.ts'
+import { type ListKind, listPath } from './clientList.ts'
+import { finalHeadline, gapKind } from './finalDesign.ts'
+import { finalPath } from './listEntry.ts'
+import { materialOrderAlertCount } from './materialOrders.ts'
+import { monthDay } from './moneyLineState.ts'
+import { surfacesPath } from './surfaces.ts'
+import { selectionsToOrderCount } from './todayTasks.ts'
+
+export type RowMark = 'none' | 'started' | 'act' | 'done'
+
+export type RowState = { text: string; mark: RowMark }
+
+export type DesignRow = RowState & { key: string; title: string; opens: { to: string } | { tab: CaseTabTarget } }
+
+export type DesignRowGroup = { title: string; rows: DesignRow[] }
+
+const notStarted: RowState = { text: '還沒開始', mark: 'none' }
+
+function act(text: string): RowState {
+  return { text, mark: 'act' }
+}
+
+function started(text: string): RowState {
+  return { text, mark: 'started' }
+}
+
+function done(text: string): RowState {
+  return { text, mark: 'done' }
+}
+
+type SentState = Pick<OpenFinalItem, 'sent' | 'edited' | 'asked'>
+
+function sentState({ sent, edited, asked }: SentState, answer: string): RowState {
+  if (asked) {
+    return act('業主請你修改')
+  }
+  if (edited) {
+    return act('改過還沒傳')
+  }
+  return started(sent ? `等業主${answer}` : '還沒傳給業主')
+}
+
+function openOf({ final }: DesignOverview, kind: FinalKind): OpenFinalItem[] {
+  return final.open.filter((item) => gapKind(item) === kind)
+}
+
+function settledCount({ final }: DesignOverview, kind: FinalKind): number {
+  return final.settled.find((group) => group.kind === kind)?.records.length ?? 0
+}
+
+const toReviewIn: Record<ListKind, (summary: CaseSummary) => number | undefined> = { needs: (s) => s.needsToReview, outlets: (s) => s.outletsToReview, cabinets: (s) => s.cabinetsToReview }
+
+export function listState(overview: DesignOverview, kind: ListKind, summary: CaseSummary): RowState {
+  const open = openOf(overview, kind)
+  const asked = open.find((item) => item.asked)
+  const toReview = toReviewIn[kind](summary) ?? 0
+  if (asked) {
+    return sentState(asked, '')
+  }
+  if (toReview > 0) {
+    return act(`${toReview} 項等你看過`)
+  }
+  if (open.length > 0) {
+    return sentState(open[0], '確認')
+  }
+  return settledCount(overview, kind) > 0 ? done('業主已確認') : notStarted
+}
+
+export function proposalState(overview: DesignOverview): RowState {
+  const open = openOf(overview, 'proposal')
+  const latest = open.find((item) => item.asked) ?? open[0]
+  if (latest) {
+    return sentState(latest, '選')
+  }
+  return settledCount(overview, 'proposal') > 0 ? done('業主已選定') : notStarted
+}
+
+export function agreementState({ agreement }: DesignOverview, questions: number): RowState {
+  if (questions > 0) {
+    return act(`業主有 ${questions} 則提問`)
+  }
+  if (!agreement) {
+    return notStarted
+  }
+  if (agreement.status === 'confirmed') {
+    return done('業主已簽名')
+  }
+  if (agreement.expired) {
+    return act('已過期')
+  }
+  return started(agreement.status === 'sent' ? '等業主簽名' : '還沒傳給業主')
+}
+
+export function meetingsState({ nextVisit, meetings, meetingsWaiting }: DesignOverview): RowState {
+  if (nextVisit) {
+    return started(`${monthDay(nextVisit.startsOn)} ${nextVisit.title}`)
+  }
+  if (meetingsWaiting > 0) {
+    return started(`${meetingsWaiting} 份等業主確認`)
+  }
+  return meetings > 0 ? done(`${meetings} 份紀錄`) : { text: '還沒有紀錄', mark: 'none' }
+}
+
+export function stepsState({ steps }: DesignOverview, today: string): RowState {
+  if (steps.total === 0) {
+    return { text: '還沒排', mark: 'none' }
+  }
+  if (steps.finished === steps.total) {
+    return done(`${steps.total} 步都完成`)
+  }
+  if (!steps.nextOn) {
+    return started(`${steps.finished}/${steps.total} 步`)
+  }
+  const next = `${monthDay(steps.nextOn)} ${steps.nextName}`
+  return steps.nextOn < today ? act(`${next}，過了`) : started(next)
+}
+
+export function measurementState({ measuredSpaces }: DesignOverview, unsaved: boolean): RowState {
+  if (unsaved) {
+    return act('這支手機有沒儲存的')
+  }
+  return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
+}
+
+export function surfacesState({ surfaceSpaces, measuredSpaces }: DesignOverview): RowState {
+  if (surfaceSpaces === 0) {
+    return notStarted
+  }
+  return surfaceSpaces >= measuredSpaces ? done(`${surfaceSpaces} 個空間`) : started(`${surfaceSpaces}/${measuredSpaces} 個空間`)
+}
+
+export function drawingsState(overview: DesignOverview): RowState {
+  const open = openOf(overview, 'drawings')
+  const waiting = open.filter((item) => item.sent).length
+  if (waiting > 0) {
+    return started(`${waiting} 份等業主簽名`)
+  }
+  if (open.length > 0) {
+    return started(`${open.length} 份還沒傳`)
+  }
+  const signed = settledCount(overview, 'drawings')
+  const others = overview.final.unsigned.length
+  if (signed > 0) {
+    return done(`${signed} 份已簽名`)
+  }
+  return others > 0 ? started(`${others} 份`) : { text: '還沒有圖面', mark: 'none' }
+}
+
+function namesIn(items: OpenFinalItem[]): number {
+  return items.reduce((sum, { names }) => sum + (names?.length ?? 1), 0)
+}
+
+function selectionAlert(summary: CaseSummary): string {
+  const toOrder = selectionsToOrderCount(summary)
+  const late = materialOrderAlertCount(summary)
+  const facts: [number, string][] = [
+    [toOrder, '項該下訂'],
+    [late, '項到貨要追'],
+    [summary.clientItemsDue ?? 0, '項自備品快到期'],
+    [summary.selectionsToRedo ?? 0, '項要再找'],
+    [summary.sizesToReview ?? 0, '項尺寸等你看過'],
+  ]
+  const [found] = facts.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`)
+  return found ?? ''
+}
+
+export function selectionsState(overview: DesignOverview, summary: CaseSummary): RowState {
+  const alert = selectionAlert(summary)
+  if (alert) {
+    return act(alert)
+  }
+  const open = openOf(overview, 'selections')
+  if (open.length > 0) {
+    return started(`${namesIn(open)} 項沒定`)
+  }
+  const settled = settledCount(overview, 'selections')
+  if (settled > 0) {
+    return done(`${settled} 項都定了`)
+  }
+  return overview.final.absent.includes('selections') ? notStarted : started('整理中')
+}
+
+export function finalState({ final }: DesignOverview): RowState {
+  const text = finalHeadline(final)
+  if (final.open.length > 0) {
+    return started(text)
+  }
+  return final.settled.length > 0 ? done(text) : { text: '還沒有內容', mark: 'none' }
+}
+
+const notLoaded: RowState = { text: '', mark: 'none' }
+
+export function designRows(caseData: Case, overview: DesignOverview | null, today: string, unsavedMeasurements: boolean): DesignRowGroup[] {
+  const { id, summary } = caseData
+  const read = (state: (loaded: DesignOverview) => RowState) => (overview ? state(overview) : notLoaded)
+  const list = (kind: ListKind, title: string): DesignRow => ({ key: kind, title, opens: { to: listPath(kind, id) }, ...read((loaded) => listState(loaded, kind, summary)) })
+  const askFirst: DesignRow[] =
+    caseStage(caseData) === 'quoting' && !caseData.archivedAt ? [{ key: 'first-meeting', title: '第一次見面要問的', opens: { to: firstMeetingPath(id) }, text: '', mark: 'none' }] : []
+  return [
+    {
+      title: '見面與約定',
+      rows: [
+        ...askFirst,
+        { key: 'meetings', title: '會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
+        { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => agreementState(loaded, summary.openAgreementQuestions ?? 0)) },
+        { key: 'steps', title: '設計時程', opens: { tab: 'design-steps' }, ...read((loaded) => stepsState(loaded, today)) },
+      ],
+    },
+    {
+      title: '需求與提案',
+      rows: [
+        list('needs', '需求清單'),
+        { key: 'measurements', title: '丈量尺寸', opens: { to: `/cases/${id}/measurements` }, ...read((loaded) => measurementState(loaded, unsavedMeasurements)) },
+        { key: 'proposals', title: '設計提案', opens: { tab: 'proposals' }, ...read(proposalState) },
+      ],
+    },
+    {
+      title: '圖面與定案',
+      rows: [
+        { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read(drawingsState) },
+        { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
+        { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
+        list('outlets', '開關插座表'),
+        list('cabinets', '櫃體表'),
+        { key: 'final', title: '定案總覽', opens: { to: finalPath(id) }, ...read(finalState) },
+      ],
+    },
+  ]
+}

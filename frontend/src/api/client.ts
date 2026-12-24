@@ -10,6 +10,8 @@ import type {
   FinishChange,
   Activity,
   Case,
+  CaseCoverChoices,
+  DesignOverview,
   CaseInput,
   CatalogInput,
   CatalogItem,
@@ -111,7 +113,7 @@ import { crewWorkOrderInput, crewWorkOrderObjectionInput, crewWorkOrderSkipInput
 import type { CrewWorkOrderDraft, CrewWorkOrderInput, CrewWorkOrderObjectionInput } from './types.ts'
 import type { AskCabinetsChangeInput, AskNeedsChangeInput, AskOutletsChangeInput, CabinetInput, CabinetList, ConfirmCabinetsInput, ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, ListSource, SurfaceInput, SurfaceSchedule } from './types.ts'
 import type { DesignStageStepKey } from './types.ts'
-import { designStageSkipInput, designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
+import { caseCoverInput, designStageSkipInput, designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
@@ -383,6 +385,9 @@ export const api = {
   setNoVisitNeeded: (id: number, trade: string) => request<Case>('POST', `/cases/${id}/no-visit-needed`, noVisitNeededInput({ trade })),
   setDesignStageSkipped: (id: number, step: DesignStageStepKey, skipped: boolean) =>
     request<Case>('PUT', `/cases/${id}/design-stage/skipped`, designStageSkipInput({ step, skipped })),
+  coverChoices: (id: number) => request<CaseCoverChoices>('GET', `/cases/${id}/cover`),
+  setCover: (id: number, photoId: number | null) => request<Case>('PUT', `/cases/${id}/cover`, caseCoverInput({ photoId })),
+  designOverview: (id: number) => request<DesignOverview>('GET', `/cases/${id}/design-overview`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),

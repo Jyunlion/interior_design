@@ -264,9 +264,9 @@ describe('one ranking for home and the case page', () => {
     const c = caseWith({ ...working, ...enteredWithoutOrder, ...homeSamples.billing, ...homeSamples.payables, ...homeSamples.designSteps, ...homeSamples.crewClaims, crewReadiness: missingSelection })
     const { all, shown, folded, foldedUrgent } = splitCaseAlerts(caseSummaryAlerts(c, today), today)
     expect(likes(all)).toEqual(['drawingUpdates', 'selectionsToOrder', 'designSteps', 'crewReadiness', 'payables', 'billing', 'crewClaims'])
-    expect(shown).toHaveLength(5)
-    expect(likes(folded)).toEqual(['billing', 'crewClaims'])
-    expect(foldedUrgent).toBe(2)
+    expect(shown).toHaveLength(3)
+    expect(likes(folded)).toEqual(['crewReadiness', 'payables', 'billing', 'crewClaims'])
+    expect(foldedUrgent).toBe(4)
   })
 
   it('puts the same things in the same order on both pages when everything happens at once', () => {
@@ -279,11 +279,12 @@ describe('one ranking for home and the case page', () => {
     expect(alsoHome).toEqual(atHome)
   })
 
-  it('never folds what stands still or goes wrong on site, however much there is', () => {
+  it('counts everything that goes wrong on site as urgent when three rows cannot hold it', () => {
     const site = (n: number): CaseAlert => ({ key: `site-${n}`, title: '', opens: { to: '/' }, onSite: true })
-    const { shown, folded } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
-    expect(shown).toHaveLength(6)
-    expect(folded).toHaveLength(2)
+    const { shown, folded, foldedUrgent } = splitCaseAlerts([...[1, 2, 3, 4, 5, 6].map(site), ...['a', 'b'].map((key) => ({ key, title: '', opens: { to: '/' } }))], today)
+    expect(shown).toHaveLength(3)
+    expect(folded).toHaveLength(5)
+    expect(foldedUrgent).toBe(3)
   })
 })
 

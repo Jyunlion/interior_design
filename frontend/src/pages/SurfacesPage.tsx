@@ -63,7 +63,7 @@ function SurfacesPage() {
     }
   }
 
-  const header = <PageHeader title="面材表" backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'quotes'}`} />
+  const header = <PageHeader title="面材表" backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!schedule) {
     return (
       <main className="page">

@@ -8,8 +8,6 @@ import { chosenOptionName, newestVersions, reactionSummary, starterProposal } fr
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
-import NeedsLink from './NeedsLink.tsx'
-import FinalDesignLink from './FinalDesignLink.tsx'
 
 function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (proposal.status === 'confirmed') {
@@ -65,8 +63,6 @@ function ProposalsTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <NeedsLink caseId={caseData.id} />
-      <FinalDesignLink caseId={caseData.id} from="proposals" />
       {proposals?.length === 0 && <p className="empty">還沒有設計提案。把參考照片和配色整理成一到兩個方案傳給業主挑，風格定了再報價。</p>}
       {groups.length > 0 && (
         <ul className="group">

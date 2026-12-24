@@ -1,0 +1,85 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+type DesignVisit struct {
+	StartsOn string `json:"startsOn"`
+	StartsAt string `json:"startsAt"`
+	Title    string `json:"title"`
+}
+
+type DesignOverviewAgreement struct {
+	Status  DesignAgreementStatus `json:"status"`
+	Expired bool                  `json:"expired,omitempty"`
+}
+
+type DesignStepsOverview struct {
+	Total    int    `json:"total"`
+	Finished int    `json:"finished"`
+	NextName string `json:"nextName,omitempty"`
+	NextOn   string `json:"nextOn,omitempty"`
+}
+
+type DesignOverview struct {
+	Final           FinalDesign              `json:"final"`
+	NextVisit       *DesignVisit             `json:"nextVisit"`
+	Meetings        int                      `json:"meetings"`
+	MeetingsWaiting int                      `json:"meetingsWaiting"`
+	Agreement       *DesignOverviewAgreement `json:"agreement"`
+	Steps           DesignStepsOverview      `json:"steps"`
+	MeasuredSpaces  int                      `json:"measuredSpaces"`
+	SurfaceSpaces   int                      `json:"surfaceSpaces"`
+}
+
+func (s *Store) CaseDesignOverview(ctx context.Context, caseID int64) (DesignOverview, error) {
+	c, err := s.GetCase(ctx, caseID)
+	if err != nil {
+		return DesignOverview{}, err
+	}
+	overview := DesignOverview{}
+	found, err := s.readFinalSources(ctx, c, func(ctx context.Context) error { return s.readDesignOverview(ctx, caseID, &overview) })
+	if err != nil {
+		return DesignOverview{}, err
+	}
+	overview.Final = found.finalDesign()
+	return overview, nil
+}
+
+func (s *Store) readDesignOverview(ctx context.Context, caseID int64, overview *DesignOverview) error {
+	today := s.today()
+	var visitOn, visitAt, visitTitle, agreementStatus, validUntil, stepName, stepOn sql.NullString
+	err := s.db.QueryRowContext(ctx,
+		`SELECT visit.starts_on, visit.starts_at, visit.title,
+			(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = c.id),
+			(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = c.id AND mn.status = ?),
+			agreement.status, agreement.valid_until,
+			(SELECT COUNT(*) FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL),
+			(SELECT COUNT(*) FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL AND ds.done_at IS NOT NULL),
+			step.name, step.due_on,
+			(SELECT COUNT(*) FROM case_measurements cm WHERE cm.case_id = c.id),
+			(SELECT COUNT(DISTINCT cs.space) FROM case_surfaces cs WHERE cs.case_id = c.id)
+		 FROM cases c
+		 LEFT JOIN LATERAL (SELECT ap.starts_on, ap.starts_at, ap.title FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?
+			ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1) visit ON true
+		 LEFT JOIN LATERAL (SELECT da.status, da.valid_until FROM design_agreements da WHERE da.case_id = c.id ORDER BY da.version DESC LIMIT 1) agreement ON true
+		 LEFT JOIN LATERAL (SELECT ds.name, ds.due_on FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL AND ds.done_at IS NULL
+			ORDER BY ds.due_on, ds.id LIMIT 1) step ON true
+		 WHERE c.id = ?`, MeetingSent, today, caseID).Scan(&visitOn, &visitAt, &visitTitle, &overview.Meetings, &overview.MeetingsWaiting, &agreementStatus, &validUntil,
+		&overview.Steps.Total, &overview.Steps.Finished, &stepName, &stepOn, &overview.MeasuredSpaces, &overview.SurfaceSpaces)
+	if err != nil {
+		return fmt.Errorf("read design overview: %w", err)
+	}
+	if visitOn.Valid {
+		overview.NextVisit = &DesignVisit{StartsOn: visitOn.String, StartsAt: visitAt.String, Title: visitTitle.String}
+	}
+	if agreementStatus.Valid {
+		status := DesignAgreementStatus(agreementStatus.String)
+		overview.Agreement = &DesignOverviewAgreement{Status: status, Expired: designAgreementExpired(status, validUntil.String, today)}
+	}
+	overview.Steps.NextName, overview.Steps.NextOn = stepName.String, stepOn.String
+	return nil
+}

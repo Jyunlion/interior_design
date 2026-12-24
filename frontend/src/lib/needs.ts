@@ -22,8 +22,8 @@ export function priorityLabel(priority: NeedPriority): string {
   return needKinds.find(({ key }) => key === priority)?.label ?? ''
 }
 
-export function needsPath(caseId: number, from: 'proposals' | 'quotes' = 'proposals'): string {
-  return `${listPath('needs', caseId)}${from === 'quotes' ? '?from=quotes' : ''}`
+export function needsPath(caseId: number, from?: 'proposals' | 'quotes'): string {
+  return `${listPath('needs', caseId)}${from ? `?from=${from}` : ''}`
 }
 
 type Placed = Pick<NeedLine, 'space' | 'text'>

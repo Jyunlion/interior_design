@@ -133,6 +133,7 @@ var frontendInputTypes = map[string]any{
 	"DepositInput":                store.DepositInput{},
 	"DepositRefundInput":          store.DepositRefundInput{},
 	"CaseInput":                   store.CaseInput{},
+	"CaseCoverInput":              store.CaseCoverInput{},
 	"InvoiceInfoInput":            store.InvoiceInfoInput{},
 	"ClientIntakeCreateInput":     store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":           store.ClientIntakeInput{},

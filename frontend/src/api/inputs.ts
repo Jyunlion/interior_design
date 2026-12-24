@@ -318,3 +318,5 @@ const firstMeetingApplyFields = only<FirstMeetingApplyInput>({ needs: true, budg
 export const firstMeetingApplyInput = (input: FirstMeetingApplyInput) => firstMeetingApplyFields({ ...input, needs: input.needs.map(needInput) })
 import type { TransferBatchInput } from './types.ts'
 export const transferBatchInput = only<TransferBatchInput>({ amount: true, paidOn: true, accountLast5: true, parts: true })
+import type { CaseCoverInput } from './types.ts'
+export const caseCoverInput = only<CaseCoverInput>({ photoId: true })

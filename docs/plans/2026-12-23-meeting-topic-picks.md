@@ -29,7 +29,7 @@
 - `meeting_agenda_lines` 加 `picked`；`dropped` 沿用為「她拿掉的」，兩個都不是就照預設。
 - `PUT /api/cases/{id}/meeting-agenda/picks`（`lines`、`picked`）一次改一件或一組。清單回傳 `picked`、`talked`、`leaving`，不再另外回傳 `dropped`、`talked` 兩份清單；存一件的輸入拿掉 `dropped`。
 - 搜尋：會議紀錄與到場行程加上「開會 會議 會前」，另外列出未封存案件的「會前準備」（`SearchAgenda`），點了直接到準備單。
-- 案件頁分頁「變更單」改名「變更會議」；整理完捲到新紀錄的標題，不被固定的分頁列蓋住。
+- 會議紀錄在「設計」分頁（[case-page-design-tab](2026-12-24-case-page-design-tab.md)（#537））；整理完捲到新紀錄的標題，不被固定的分頁列蓋住。
 
 ## 風險
 - 短時間內很多選材同時到期時，先選好的會變多；可以整組拿掉。

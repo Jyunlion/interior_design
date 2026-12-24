@@ -21,7 +21,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
   const status = page.getByRole('region', { name: '確認狀態' })
 
   await test.step('designer adds presets after a preview, one by hand and some from a past case', async () => {
-    await page.goto(`/cases/${caseId}?tab=proposals`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^定案總覽/ }).click()
     await page.getByRole('link', { name: '開關插座表', exact: true }).click()
     const composer = page.getByRole('region', { name: '加開關插座' })

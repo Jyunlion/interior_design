@@ -24,7 +24,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
   await apiCall(page, 'PUT', `/cases/${caseId}/measurements`, { items: [{ name: '和室', lengthCm: 300, widthCm: 300, heightCm: 260, note: '' }] })
 
   await test.step('designer brings in the intake answers after a preview, once', async () => {
-    await page.goto(`/cases/${caseId}?tab=proposals`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^需求清單/ }).click()
     await page.getByRole('button', { name: '從需求調查帶入（6 項）' }).click()
     const preview = page.getByRole('region', { name: '從需求調查帶入' })

@@ -29,6 +29,7 @@ const (
 var casePagePath = regexp.MustCompile(`^/cases/\d+/?$`)
 
 var caseTabSources = map[string]string{
+	"design":   "src/components/case/DesignOverview.tsx",
 	"payments": "src/components/case/PaymentsTab.tsx",
 }
 

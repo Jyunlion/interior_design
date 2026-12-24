@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignStageStep, DesignStageStepKey } from '../api/types.ts'
-import { bookedLater, designStepStatus, designStepTarget, nextStepLabel, nextStepText, noNextStepText } from './designStage.ts'
+import { bookedLater, designStepTarget, nextStepLabel, nextStepText, noNextStepText } from './designStage.ts'
 
 const step = (key: DesignStageStepKey, extra: Partial<DesignStageStep> = {}): DesignStageStep => ({ key, state: 'todo', ...extra })
 
@@ -16,7 +16,7 @@ describe('design stage', () => {
 
   it('asks for a new version when the client wanted none of the options', () => {
     const asked = step('proposal', { state: 'asked', targetId: 4 })
-    expect([nextStepText(asked), designStepStatus(asked), designStepTarget(1, asked)]).toEqual(['照業主的意見改設計提案', '業主請你修改', { to: '/proposals/4' }])
+    expect([nextStepText(asked), designStepTarget(1, asked)]).toEqual(['照業主的意見改設計提案', { to: '/proposals/4' }])
   })
 
   it('leads each step to the screen where it is done', () => {
@@ -30,14 +30,9 @@ describe('design stage', () => {
     ])
   })
 
-  it('shows the booked day instead of the state', () => {
-    expect([step('measure', { on: '2026-12-29' }), step('quote', { state: 'draft' }), step('meet', { state: 'passed', on: '2026-12-29' })].map(designStepStatus)).toEqual(['12/29（二）', '還沒傳給業主', '略過'])
-  })
-
   it('waits for the client, or points at the reminders above, when nothing is open', () => {
     expect(noNextStepText({ clientTurn: true })).toBe('等業主回覆')
     expect(noNextStepText({})).toBe('先處理上面列的事')
-    expect(noNextStepText({ dismissed: true })).toBe('報價不需要')
   })
 
   it('names the open contract once trades are at work', () => {

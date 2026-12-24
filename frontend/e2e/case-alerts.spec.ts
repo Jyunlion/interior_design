@@ -5,7 +5,7 @@ import { apiCall, expectNoSidewaysScroll, failedApiCalls, seedConfirmedQuote, ta
 
 test.use({ viewport: { width: 360, height: 640 } })
 
-test('a case with many alerts keeps its tabs within about one screen, leads with what is most urgent, keeps tomorrow’s crew in sight and loses nothing', async ({ page }) => {
+test('a case with many alerts keeps its tabs on the first screen, leads with what is most urgent, keeps tomorrow’s crew in sight and loses nothing', async ({ page }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 提醒很多 ${suffix}`
   const crewName = `阿忙${suffix}`
@@ -36,15 +36,15 @@ test('a case with many alerts keeps its tabs within about one screen, leads with
 
   await test.step('the waiting crew comes first, then what is overdue or due by tomorrow, and the button says how much is folded', async () => {
     await page.goto(`/cases/${caseId}`)
-    await expect(alerts.getByRole('button', { name: /^還有 4 件/ })).toBeVisible()
-    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會', 'PVC 管（2 支）', '師傅請款 2 筆'])
+    await expect(alerts.getByRole('button', { name: /^還有 6 件/ })).toBeVisible()
+    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會'])
     await page.waitForLoadState('networkidle')
-    await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)).toBeLessThan(700)
+    await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
     await expectNoSidewaysScroll(page)
   })
 
   await test.step('one tap shows the rest by date, and a row opens where it is handled', async () => {
-    await alerts.getByRole('button', { name: /^還有 4 件/ }).click()
+    await alerts.getByRole('button', { name: /^還有 6 件/ }).click()
     await expect(titles).toHaveText([
       '師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '待辦：約管委會', 'PVC 管（2 支）', '師傅請款 2 筆', '等業主簽變更單', '待辦：訂燈具', '矽利康（2 支）', '等業主付款 1 筆',
     ])
@@ -69,11 +69,13 @@ test('a new case shows the next design step in one row, skips what it does not n
   await logIn(page)
   const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 設計階段 ${uniqueSuffix()}`, clientName: '林太太', clientPhone: '0912-000-111', address: '台北市大安區和平東路一段 1 號' })
   const block = page.getByRole('region', { name: '設計階段' })
-  const toggle = block.getByRole('button', { name: /全部步驟$/ })
+  const progress = block.getByRole('img')
+  const unneeded = page.getByRole('group', { name: '這案不用做的步驟' })
 
   await test.step('the row stays small and leads to booking the first meeting', async () => {
     await page.goto(`/cases/${caseId}`)
-    await expect(toggle).toHaveAccessibleName('設計階段 0/9，全部步驟')
+    await expect(progress).toHaveAccessibleName('設計階段 0/9')
+    await expect(page.getByRole('tab', { name: '設計' })).toHaveAttribute('aria-selected', 'true')
     await page.waitForLoadState('networkidle')
     expect((await block.boundingBox())?.height).toBeLessThan(80)
     await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
@@ -95,12 +97,12 @@ test('a new case shows the next design step in one row, skips what it does not n
   })
 
   await test.step('steps she does not need are passed over and can come back', async () => {
-    await toggle.click()
-    await expect(block.getByRole('listitem')).toHaveCount(9)
-    await block.getByRole('button', { name: '見面不需要' }).click()
+    await page.getByRole('tab', { name: '設計' }).click()
+    await page.getByText('這案不用做的步驟').click()
+    await unneeded.getByRole('button', { name: '見面', exact: true }).click()
     await expect(block.getByRole('link', { name: /下一步：抓概算/ })).toBeVisible()
-    await expect(block.getByRole('button', { name: '恢復見面' })).toBeVisible()
-    await accessibilityChecker(page).check('案件頁設計階段展開')
+    await expect(unneeded.getByRole('button', { name: '見面不需要' })).toHaveAttribute('aria-pressed', 'true')
+    await accessibilityChecker(page).check('案件頁設計總覽')
     await expectNoSidewaysScroll(page)
   })
 
@@ -114,17 +116,18 @@ test('a new case shows the next design step in one row, skips what it does not n
     await page.reload()
     await expect(block.getByRole('link', { name: /報價還沒簽：把報價單傳給業主/ })).toBeVisible()
     await expect(page.getByRole('group', { name: '工程階段' })).toBeVisible()
-    await toggle.click()
-    await block.getByRole('button', { name: '報價不需要' }).click()
-    await block.getByRole('button', { name: '恢復報價' }).click()
+    await page.getByText('這案不用做的步驟').click()
+    await unneeded.getByRole('button', { name: '報價', exact: true }).click()
+    await expect(block).toHaveCount(0)
+    await unneeded.getByRole('button', { name: '報價不需要' }).click()
     await expect(block.getByRole('link', { name: /報價還沒簽：把報價單傳給業主/ })).toBeVisible()
     const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
     await page.reload()
-    await expect(toggle).toHaveAccessibleName('設計階段 8/9，全部步驟')
+    await expect(progress).toHaveAccessibleName('設計階段 8/9')
     await expect(block.getByText('報價還沒簽：等業主回覆')).toBeVisible()
     await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
     await page.reload()
-    await expect(page.getByRole('img', { name: /^已收工程款/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^已收 / })).toBeVisible()
     await expect(block).toHaveCount(0)
   })
   expect(failures).toEqual([])

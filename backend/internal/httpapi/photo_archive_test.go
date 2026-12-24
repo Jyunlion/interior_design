@@ -24,6 +24,7 @@ func TestCasePhotosZipLeavesOutReceiptsAndStrays(t *testing.T) {
 
 	first, second, selection, receipt := tc.uploadPhoto(c.ID), tc.uploadPhoto(c.ID), tc.uploadPhoto(c.ID), tc.uploadPhoto(c.ID)
 	tc.uploadPhoto(c.ID)
+	tc.setCover(c.ID, tc.uploadPhoto(c.ID).ID, http.StatusOK)
 	tc.do(http.MethodPost, casePath+"/site-logs", store.SiteLogInput{LogDate: "2026-12-09", Summary: "配管", PhotoIDs: []int64{first.ID, second.ID}}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, casePath+"/selections", store.SelectionInput{Item: "磁磚", Spec: "霧面 60x60", PhotoIDs: []int64{selection.ID}}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, casePath+"/expenses", store.ExpenseInput{SpentOn: "2026-12-09", Payee: "建材行", Amount: 100, PhotoIDs: []int64{receipt.ID}}, http.StatusCreated, nil)
@@ -52,7 +53,7 @@ func TestCasePhotosZipLeavesOutReceiptsAndStrays(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	if got := fmt.Sprint(names); got != "[施工日誌/2026-12-09_01.jpg 施工日誌/2026-12-09_02.jpg 選材/選材_01.jpg]" {
+	if got := fmt.Sprint(names); got != "[封面/封面_01.jpg 施工日誌/2026-12-09_01.jpg 施工日誌/2026-12-09_02.jpg 選材/選材_01.jpg]" {
 		t.Fatalf("entries = %s", got)
 	}
 }

@@ -2,7 +2,7 @@ import type { Case, CaseSummary } from '../api/types.ts'
 import { caseStage, clientTodosWaiting, waitingClientAnchor } from './attention.ts'
 import { billingDuePath } from './billingTrigger.ts'
 import type { CaseAlert } from './caseAlerts.ts'
-import type { CaseTabKey, QuoteView } from './caseTabs.ts'
+import type { CaseTabTarget } from './caseTabs.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
@@ -98,7 +98,7 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
   const onQuote = summary.openQuoteQuestions ?? 0
   const onAgreement = summary.openAgreementQuestions ?? 0
   const onContract = summary.openContractQuestions ?? 0
-  const asked: [string, number, CaseTabKey | QuoteView, string?][] = [
+  const asked: [string, number, CaseTabTarget, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
     ['業主對工程合約書的提問', onContract, 'quotes', 'contract'],

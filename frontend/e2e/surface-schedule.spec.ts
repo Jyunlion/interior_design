@@ -24,7 +24,7 @@ test('the finish schedule goes from measurements and selections to the quote, an
   const surface = (space: string, name: string) => room(space).getByRole('button', { name: new RegExp(`^${name}`) })
 
   await test.step('floors come from the selections, the wall gets a colour and a feature wall', async () => {
-    await page.goto(`/cases/${caseId}?tab=quotes`)
+    await page.goto(`/cases/${caseId}?tab=design`)
     await page.getByRole('link', { name: /^面材表/ }).click()
     await expect(page.getByText('2 個空間・沒選 8')).toBeVisible()
     await page.getByRole('button', { name: '從選材對上（2 項）' }).click()

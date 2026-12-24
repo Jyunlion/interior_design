@@ -196,7 +196,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
-      <SurfacesLink caseId={caseData.id} from="selections" />
+      <SurfacesLink caseId={caseData.id} />
       <h2 className="section-title">
         <span>
           選材 {drafts > 0 && <span className="muted">{drafts} 項待業主確認</span>}

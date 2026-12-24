@@ -1,5 +1,5 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
-import type { CaseTabKey, MoneyView, QuoteView, SiteView } from './caseTabs.ts'
+import type { CaseTabTarget, LandingTab } from './caseTabs.ts'
 import { formatDay } from './schedule.ts'
 
 export const followUpDays = 3
@@ -22,7 +22,7 @@ export function expiryLabel(document: string, daysLeft: number): string {
 
 export const waitingClientAnchor = 'waiting-client'
 
-type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | 'top'
+type CardDestination = CaseTabTarget | 'top'
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues || s.crewChangeDrafts?.length || s.crewResultsToTell?.length) },
@@ -43,7 +43,8 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
   { tab: 'quotes', when: (s) => Boolean(s.crewPricesBack) },
   { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length) },
-  { tab: 'proposals', when: (s) => Boolean(s.listsAsked?.length || s.proposalsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
+  { tab: 'proposals', when: (s) => Boolean(s.proposalsAsked?.length) },
+  { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview) },
   { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
@@ -58,7 +59,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
 
 export function caseCardPath(c: Case): string {
   const destination = cardDestinations.find((d) => d.when(c.summary))
-  return destination && destination.tab !== 'top' ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
+  return `/cases/${c.id}?tab=${destination && destination.tab !== 'top' ? destination.tab : landingTab(c)}`
 }
 
 export function matchesQuery(c: Case, query: string): boolean {
@@ -87,4 +88,8 @@ export function caseStage(c: Case): CaseStage {
     return 'done'
   }
   return c.summary.confirmedQuoteTotal > 0 ? 'building' : 'quoting'
+}
+
+export function landingTab(c: Case): LandingTab {
+  return caseStage(c) === 'quoting' ? 'design' : 'quotes'
 }

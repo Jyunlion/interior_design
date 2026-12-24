@@ -14,9 +14,9 @@ type Props = {
   onShowTab: (tab: string) => void
 }
 
-type RowProps = Omit<Props, 'alerts'> & { alert: CaseAlert; today: string }
+type RowProps = Omit<Props, 'alerts'> & { alert: CaseAlert; today: string; brief: boolean }
 
-function AlertRow({ alert, today, openSection, onOpenSection, onCloseSection, onShowTab }: RowProps) {
+function AlertRow({ alert, today, brief, openSection, onOpenSection, onCloseSection, onShowTab }: RowProps) {
   const { opens } = alert
   const overdue = alertOverdue(alert, today)
   const timing = alertTiming(alert, today)
@@ -31,7 +31,7 @@ function AlertRow({ alert, today, openSection, onOpenSection, onCloseSection, on
             <Money amount={alert.amount} />
           </>
         ) : null}
-        {alert.note && <span className="case-alert__note muted">{alert.note}</span>}
+        {alert.note && <span className={`case-alert__note muted${brief ? ' case-alert__note--brief' : ''}`}>{alert.note}</span>}
       </span>
       {timing && <span className={`case-alert__timing ${urgent ? 'text-danger' : alert.dueOn === today ? 'text-warning' : 'muted'}`}>{timing}</span>}
       <span className="chevron" aria-hidden="true">
@@ -74,7 +74,7 @@ function CaseAlerts({ alerts, ...actions }: Props) {
       <ul className="group">
         {rows.map((alert) => (
           <li key={alert.key}>
-            <AlertRow alert={alert} today={today} {...actions} />
+            <AlertRow alert={alert} today={today} brief={folded.length > 0 && !unfolded} {...actions} />
           </li>
         ))}
         {folded.length > 0 && (

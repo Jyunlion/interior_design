@@ -1,15 +1,17 @@
-import { siteViews, type SiteView } from './caseTabs.ts'
+import { designViews, siteViews, type DesignView, type SiteView } from './caseTabs.ts'
 import { agendaPath } from './agendaPath.ts'
 import { type ListKind, listPath } from './clientList.ts'
 
-export type ListEntry = 'proposals' | SiteView
+export type ListEntry = DesignView | SiteView
+
+const entries: readonly { key: ListEntry }[] = [...designViews, ...siteViews]
 
 function listEntry(from: string | null): ListEntry {
-  return siteViews.find(({ key }) => key === from)?.key ?? 'proposals'
+  return entries.find(({ key }) => key === from)?.key ?? 'design'
 }
 
-export function finalPath(caseId: number, from: ListEntry = 'proposals'): string {
-  return `/cases/${caseId}/final${from === 'proposals' ? '' : `?from=${from}`}`
+export function finalPath(caseId: number, from: ListEntry = 'design'): string {
+  return `/cases/${caseId}/final${from === 'design' ? '' : `?from=${from}`}`
 }
 
 export function finalEntry(params: URLSearchParams): ListEntry {

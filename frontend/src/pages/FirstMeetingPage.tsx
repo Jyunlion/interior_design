@@ -28,7 +28,7 @@ function backPath(params: URLSearchParams, caseId: number): string {
     case 'agenda':
       return agendaPath(caseId)
     default:
-      return `/cases/${caseId}`
+      return `/cases/${caseId}?tab=design`
   }
 }
 
