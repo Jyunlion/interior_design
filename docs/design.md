@@ -48,6 +48,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 案件頁固定分頁最多 5 個：設計（一頁總覽，分「見面與約定」「需求與提案」「圖面與定案」三組，每項一行寫狀態，點進去上方有「‹ 設計」返回）、報價變更（再切 報價單／變更單；報價單上方有「概算」一列，簽回後下方有「工程合約書」一列）、帳務（再切 業主請款／支出／押金）、工地（再切 施工日誌／工班排程，下方捷徑「圖面」「選材叫料」「定案總覽」）、驗收。沒指定分頁時，報價還沒簽開「設計」，其餘開「報價變更」。分頁內再切用 `.segmented`。
 - 每頁固定頁首有返回；用設計師的話命名（「可以請款」「該提醒業主」「等業主處理」），不用系統名詞。
 - 期別名稱用後端給的 `label`（「工程款（簽約）」「設計費（簽約）」；`store/installment_label.go`），前端一律走 `installmentLabel`；只有業主頁在「工程款」「設計費」標題底下的清單只寫期別名稱。變更單併入的期別寫「工程款第 N 期（…）」。
+- 搜尋也列出功能名稱；新增全站頁面時在 `lib/appFeatures.ts` 加一行。
 - 首頁的提醒直達那件事，案件卡打開案件最上面；開新頁面一律從最上面開始，返回時回到原位（`ScrollToTop`），工班行程例外，永遠從今天開始。切換分頁時收起全貌、從分頁最上面看起，分頁內容至少一個畫面高。
 
 ### 畫面狀態
@@ -107,7 +108,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 
 ### 響應式與無障礙
 
-- 手機以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。1024px 以上是書桌版面：左側導覽（`SideNav`，176px），一般頁面維持 640px，`page--wide` 為 1200px，兩欄用 `desk`＋`desk__side`／`desk__main`；固定在畫面上的列要留 `--rail-width`（[desk-layout](plans/2026-12-24-desk-layout.md)）。
+- 手機以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。1024px 以上是書桌版面：左側導覽（`SideNav`，176px），一般頁面維持 640px，`page--wide` 為 1200px，兩欄用 `desk`＋`desk__side`／`desk__main`；固定在畫面上的列要留 `--rail-width`，側欄在右邊再加 `desk--right`（[desk-layout](plans/2026-12-24-desk-layout.md)、[desk-money-library](plans/2026-12-24-desk-money-library.md)）。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。
 - 焦點外框 3px 墨綠；文字對比 ≥ 4.5:1；黃色只當底色或圖形，不當文字色；選單支援方向鍵與 Escape。
 - `aria-label` 只放在有語意的元素：`p`、`div`、`span` 要加 `role`（一組內容用 `group`、星等或勾號這類圖形文字用 `img`）；按鈕的 `aria-label` 要包含畫面上看得到的字，再補對象（「刪除這個工種：油漆」），文字按下後會變（「已複製」「再傳」）時名稱要跟著變。
@@ -180,13 +181,15 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 圖面列左邊放縮圖，還沒轉圖的 PDF 顯示「PDF」；要處理的狀態用黃點加粗體，做完的用打勾灰字。
 - 設計表單（丈量、需求、開關插座、櫃體、面材，[compact-design-sheets](plans/2026-12-24-compact-design-sheets.md)）用 `components/sheet/*`：依空間分組的摘要列加數量，點列在原地展開；超過一半的列相同的規格只在上方寫一次；先寫狀態，再用一張提醒卡（`SheetNotices`）：最急的一件附動作，其他一件一行，順序只定義在 `lib/sheetNotices.ts`；新增提醒加進去，不另開黃卡。底部列左邊是「更多」，次要動作用 `SheetActionItem` 登記；告訴師傅在提醒卡上。丈量底部是「下一格／下一個空間」，跟著鍵盤上移。
 - 工班行程（[crew-week-board](plans/2026-12-24-crew-week-board.md)）：預設看板，一案一列、一天一格。實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨（同案同天合成一格）；改晚時可「後面的一起順延」，先預覽再一次改，接著照通知名單逐位傳；點一筆由下滑入面板，關閉後留在原位。 1024px 以上是四週、可拖曳（[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）；拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法。
-- 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/itemGrid.ts` 的 `gridAction`，新的表格沿用；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。
+- 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。
 - 同角度拍照（[same-angle-photos](plans/2026-12-24-same-angle-photos.md)）：相機頁用 `--ink` 深色全螢幕、快門 76px，疊圖與捲尺用 `--tape`；相機不能用時同一版面改成選照片。
 - 一起看照片（`PhotoDeck`，[style-chat-with-photos](plans/2026-12-24-style-chat-with-photos.md)）：業主拿著手機用的全螢幕，一次一張，右滑喜歡、左滑不喜歡，兩顆 68px 按鈕寫字加圖示，略過與回上一張在下面，捲尺寫看到第幾張。從一張照片不替業主下結論，結果先列張數再讓設計師改。
-- 業主進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)）：最上方是新家照片與目前階段，接著待您處理（先列最急 2 件，其餘收合並寫件數與最近期限）、這次要付、現場照片橫向滑動；驗收後以前後對比、保固、結案資料優先。沒有合適照片時用一般頁首。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
-- 作品集公開頁（[portfolio-link](plans/2026-12-24-portfolio-link.md)）：沿用提案封面與 `ProposalBoard`，前後對照用 `BeforeAfterCompare`。
+- 業主進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：新家照片、標題與一句話（設計師可寫）、離完工幾天與目前階段 → 急件最多 2 件 → 現場照片橫向滑動 → 其餘待辦收成一行 → 這次要付；驗收後以前後對比、保固、結案資料優先。沒有合適照片時用一般頁首。1000px 以上放寬到 1080px，封面左圖右字、收合區塊兩欄。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
+- 作品集公開頁（[portfolio-link](plans/2026-12-24-portfolio-link.md)）：沿用提案封面與 `ProposalBoard`，前後對照用 `BeforeAfterCompare`。沒有配對的施工前照片集中在最後一區並標明，不混進空間；1024px 以上空間名稱在左、照片在右（[portfolio-follow-ups](plans/2026-12-24-portfolio-follow-ups.md)）。
 - 當面簡報（[proposal-present-mode](plans/2026-12-24-proposal-present-mode.md)）只放業主可以看的內容，照片在上、按鈕在拇指區，橫式改左右排。設計師替業主記的決定一律寫「當面」，不寫成業主已確認，不算簽認文件。
 - 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。
+- 提案草稿編輯（[proposal-from-liked-photos](plans/2026-12-24-proposal-from-liked-photos.md)）：照業主頁的節奏排大照片，點照片才出現動作與文字；文字欄用只有底線的 `ink-input`。1024px 以上左欄是業主看到的即時預覽，可拖曳照片與圖檔，每種拖曳都要有按鈕的做法。
+- 一件一件處理的清單（`AgendaTalk`，[meeting-wrap-up](plans/2026-12-24-meeting-wrap-up.md)）：同類放一起，一次只開一件，做完收成一行寫結果；有寫字的狀態再按一次只收起，不取消。加清單項目不先選空間（`useListSpace`）：文字有空間名稱就建議，加入後寫出加到哪裡。
 - 業主請款已收款和還不能請的期別收成一列（`InstallmentFoldHead`），現在要處理的展開；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 自動建議（例如網銀對帳）：一筆一按確認，不自動記錄；分不清是哪一筆就不預選；可略過也可復原。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
@@ -209,12 +212,12 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**
-- 進度頁：「待您處理」固定在最上面（[shorter-progress-link](plans/2026-12-22-shorter-progress-link.md)）；新增要業主回覆的事加進 `clientTodoEntries`，不另開區塊；只能等設計師的放「等設計師」，不計數（例如正在改版的報價）。在這裡回覆後結果留在原位（`lib/answeredEntries.ts`），不移到最上面。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，整頁只問一次。
+- 進度頁待辦：急件（`lib/todoGroups.ts`，最多 2 件）在照片上方，其餘在現場照片下方收成一行；新增要業主回覆的事加進 `clientTodoEntries`，會擋住工地的加進 `holdsUpWork`，不另開區塊；只能等設計師的放「等設計師」，不計數（例如正在改版的報價）。在這裡回覆後結果留在原位（`lib/answeredEntries.ts`），不移到最上面。其他新區塊一律用 `ShareFold`，右側寫一行摘要，標題 `id` 就是可以連過來的錨點。姓名用 `useSignerField`，要送出時才問，整頁只問一次；不記得時先帶入案件的業主稱呼。
 - 業主文件頁（[client-next-step](plans/2026-12-22-client-next-step.md)）：連到別的文件一律用 `DocumentLink`，回覆完成的訊息後面放 `NextStep`；不要把進度 token 放進網址或文件連結的回應（驗收、點交簽名後除外）。頁內跳轉用 `FoldLink`，`#錨點` 會弄丟「從進度頁來」的狀態。
 - 業主待辦的順序只定義在 `lib/clientTodoList.ts`：今天要到場 → 今天到期 → 已過期與 7 天內 → 沒有日期 → 更晚 → 選填回饋。進度連結、下一件、本週進度與案件頁「等業主處理」共用（案件頁把過期、要設計師先延長的報價放最前面）；首頁的設計師工作仍先列逾期（`lib/taskRank.ts`）。
 - 報價總計與各期合計不同時，用一行算式說明（`domain/installment_reconciliation.go`），報價頁、報價連結與 Excel 共用，兩者並列的新畫面也要用。
 - 業主看得到的板材與櫃子行話，在 `lib/plainTerms.ts` 加一句白話，頁面放 `PlainTerms`；設計師與師傅的畫面不放。
-- 業主的期限不寫「逾期」的，分享給其他設計師的案件也不寫（逾期的請款顯示「已請款」或「部分收款」，由後端換掉）：待辦日期過了寫「日期已過」；選材決定期限（`share/DecideBy`）用一般文字色，過了只說可能影響進度、請跟設計師說一聲。改過的日期寫出原本是哪天。
+- 業主的期限不寫「逾期」的，分享給其他設計師的案件也不寫（逾期的請款顯示「已請款」或「部分收款」，由後端換掉）：過了寫「請儘快…」或「要先訂貨，麻煩您先選這項」；進度頁只有日期提前才寫原本哪天，選材頁照寫。付款期限照寫。
 - 業主看到的請款時間只寫到旬（`roughTime`：「大約 1 月下旬」），不寫確切日期；日期一律來自後端 `EstimateBillingDays`（[client-payment-outlook](plans/2026-12-23-client-payment-outlook.md)），說明只寫一次。
 - 狀態標籤用 `ClientStatusBadge`（等您確認／您已確認），設計師頁用 `StatusBadge`（等待業主確認）。
 
@@ -242,7 +245,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
   - 不做深色模式：主要在戶外強光與列印情境使用，淺色可讀性較好。
 - 字體：系統字體（PingFang TC／Noto Sans TC／微軟正黑體），不載入網路字型以免工地 4G 等待。字級 13／14／15／16／18／22／28px（13 狀態標籤與小字、14 次要文字與小按鈕、16 內文、18 區塊標題、22 頁面與分享頁標題、28 大金額與師傅進場前的日期；‹ › ▾ 等圖示字元不在此限）；金額一律 `tabular-nums`、粗體 700；標題 700，內文 400。
 - 版面
-  - 手機與一般頁面單欄、左對齊、最大寬 640px；寬螢幕的面板（`.sheet`）是置中對話框，看資料的面板可開在內容旁邊、不鎖住頁面（`VisitSheet beside`），有沒存內容的才鎖住；水平留白 16px，垂直間距 8／12／20px 三級。
+  - 手機與一般頁面單欄、左對齊、最大寬 640px；寬螢幕的面板（`.sheet`）是置中對話框，看資料的面板可開在內容旁邊、不鎖住頁面（`VisitSheet beside`），有沒存內容的才鎖住；面板換一筆只改查詢參數時標 `data-tab-content`，沒存的內容才會先問；水平留白 16px，垂直間距 8／12／20px 三級。
   - 頁首固定（返回、標題、次要動作）；主要動作固定在畫面底部操作列（拇指區）。
   - 清單用「白底＋分隔線」群組，不再每列一張卡片。
   - 圓角分層：群組 14px、按鈕與輸入框 10px、狀態標籤全圓。

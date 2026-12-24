@@ -301,3 +301,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [desk-quote-table](2026-12-24-desk-quote-table.md) | 電腦上用表格做報價：鍵盤填寫、貼上 Excel、成本預設隱藏 | #558 |
 | [same-angle-photos](2026-12-24-same-angle-photos.md) | 同角度定點拍照、過程與一鍵前後對照 | #561 |
 | [share-photo-metadata](2026-12-24-share-photo-metadata.md) | 分享連結的照片去掉拍攝地點等中繼資料 | #560 |
+| [desk-money-library](2026-12-24-desk-money-library.md) | 電腦版第二步：收支、素材庫與設計清單 | #566 |
+| [meeting-wrap-up](2026-12-24-meeting-wrap-up.md) | 會議一次收尾：決定不漏、當面選定、改過的清單進紀錄 | #562 |
+| [portfolio-follow-ups](2026-12-24-portfolio-follow-ups.md) | 作品集補強：照片順序、同意草稿、施工前照片、有沒有打開、搜尋找功能 | #564 |
+| [progress-page-like-home](2026-12-24-progress-page-like-home.md) | 業主進度頁更像家的進度：封面文字、急件與一行待辦、日期改了的說明 | #563 |
+| [proposal-from-liked-photos](2026-12-24-proposal-from-liked-photos.md) | 用業主喜歡的照片長出提案初稿，提案編輯改成排版 | #565 |

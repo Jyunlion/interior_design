@@ -183,6 +183,6 @@ describe('answering documents one after another from the progress link', () => {
     await waitFor(() => expect(left).toEqual([needs]))
     fireEvent.click(await screen.findByRole('link', { name: /確認需求清單/ }))
     expect(await screen.findByRole('button', { name: /^確認這份需求清單/ })).toBeInTheDocument()
-    expect(screen.getByText('林美華')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('林美華')).toBeInTheDocument()
   })
 })
