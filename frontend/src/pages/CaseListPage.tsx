@@ -23,6 +23,7 @@ import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useWhenRecorded } from '../lib/recorded.ts'
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
   const stage = caseStage(c)
@@ -80,7 +81,9 @@ function CaseListPage() {
   const tasks = useHomeTasks(listed, !archived)
   const ownTasks = useMemo(() => homeTasks({ cases: listed, overpayments: owedRefunds(listed) }, todayInTaipei()), [listed])
 
-  const { changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
+  const { load, changed } = useFreshLoad(String(archived), () => api.listCases(archived), setCases, (failure) => setError(errorMessage(failure)))
+
+  useWhenRecorded(null, load)
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -108,6 +111,11 @@ function CaseListPage() {
       {cases?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
+      {cases?.length === 0 && !archived && firstDay === null && (
+        <Link className="button button--primary button--block" to="/cases/new">
+          新增案件
+        </Link>
+      )}
       {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
       {showHomeWidgets && cases && <TodayAgenda cases={listed} />}
       {showHomeWidgets && (
@@ -120,9 +128,14 @@ function CaseListPage() {
       {showHomeWidgets && <TomorrowReminders />}
       {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
       {showHomeWidgets && listed.length > 0 && (
-        <h2 className="section-title">
-          所有案件 <span className="muted">{visible.length} 案</span>
-        </h2>
+        <div className="all-cases__head">
+          <h2 className="section-title">
+            所有案件 <span className="muted">{visible.length} 案</span>
+          </h2>
+          <Link className="all-cases__new" to="/cases/new">
+            ＋ 新增案件
+          </Link>
+        </div>
       )}
       {cases && cases.length > 3 && (
         <>

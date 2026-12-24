@@ -1,0 +1,247 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SiteLog } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
+import GuardedRouter from '../GuardedRouter.tsx'
+import QuickCaptureButton from './QuickCaptureButton.tsx'
+import { QuickCaptureSheet } from './lazySheet.ts'
+
+const today = todayInTaipei()
+const cases = [
+  { id: 1, name: '大安陳宅' },
+  { id: 2, name: '信義林宅' },
+]
+
+type Sent = { method: string; path: string; body: unknown }
+
+let sent: Sent[]
+let server: { cases: unknown[]; crews: unknown[]; logs: SiteLog[]; offline: boolean; nextPhoto: number }
+
+function answer(path: string, method: string): unknown {
+  if (path.endsWith('/photos')) return { id: server.nextPhoto++ }
+  if (path === '/cases') return server.cases
+  if (path.startsWith('/schedule?')) return server.crews
+  if (path.endsWith('/site-logs')) return method === 'POST' ? { id: 50 } : server.logs
+  if (path.startsWith('/site-logs/')) return { id: 40 }
+  if (path === '/studio') return {}
+  return method === 'GET' ? [] : { id: 60 }
+}
+
+function Page({ pageCase }: { pageCase?: { id: number; name: string } }) {
+  const { pathname, search, hash } = useLocation()
+  useWhenRecorded(null, recorded)
+  return (
+    <>
+      <p>{`在 ${pathname}${search}${hash}`}</p>
+      <QuickCaptureButton pageCase={pageCase} />
+    </>
+  )
+}
+
+const recorded = vi.fn()
+
+function openPage(pageCase?: { id: number; name: string }) {
+  return render(
+    <GuardedRouter>
+      <Routes>
+        <Route path="*" element={<Page pageCase={pageCase} />} />
+      </Routes>
+    </GuardedRouter>,
+  )
+}
+
+const plus = () => screen.getByRole('button', { name: /^快速新增/ })
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const phoneBack = () => act(async () => window.history.back())
+const photo = (name: string) => new File(['x'], name, { type: 'image/gif' })
+
+async function openSheet() {
+  fireEvent.click(plus())
+  await waitFor(() => expect(screen.getByRole('button', { name: '寫日誌' })).toBeEnabled())
+}
+
+async function takePhotos(...names: string[]) {
+  fireEvent.change(screen.getByLabelText('拍照記日誌'), { target: { files: names.map(photo) } })
+  await screen.findByLabelText('今日施工內容')
+}
+
+describe('quick capture', () => {
+  beforeAll(() => QuickCaptureSheet.preload())
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+    sent = []
+    server = { cases, crews: [], logs: [], offline: false, nextPhoto: 11 }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace(/^\/api/, '')
+      const method = init?.method ?? 'GET'
+      if (server.offline) {
+        throw new TypeError('Failed to fetch')
+      }
+      if (path.startsWith('/photos/')) {
+        return new Response('x', { headers: { 'Content-Type': 'image/jpeg' } })
+      }
+      if (method !== 'GET') {
+        sent.push({ method, path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : 'file' })
+      }
+      return new Response(JSON.stringify(answer(path, method)), { headers: { 'Content-Type': 'application/json' } })
+    }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    recorded.mockReset()
+  })
+
+  it('goes from camera to a saved log of the case with a crew on site today', async () => {
+    server.crews = [{ id: 3, caseId: 2, trade: '木作', crewName: '阿木', startsOn: today, endsOn: today, doneAt: null }]
+    openPage()
+    await openSheet()
+    expect(screen.getByRole('button', { name: /記到（今天有木作）\s*信義林宅/ })).toBeInTheDocument()
+    await takePhotos('a.gif', 'b.gif')
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '櫃體進場' } })
+    press('存到 信義林宅')
+    expect(await screen.findByText('✓ 已存到 信義林宅')).toBeInTheDocument()
+    expect(sent.filter(({ body }) => body === 'file').map(({ path }) => path)).toEqual(['/cases/2/photos', '/cases/2/photos'])
+    expect(sent.at(-1)).toEqual({ method: 'POST', path: '/cases/2/site-logs', body: { logDate: today, summary: '櫃體進場', concealedWork: false, photoIds: [11, 12], stopReason: '' } })
+    expect(recorded).toHaveBeenCalled()
+    expect(localStorage.getItem('quickLastCase')).toContain('2')
+    fireEvent.click(screen.getByRole('link', { name: '看這筆' }))
+    expect(await screen.findByText('在 /cases/2?tab=logs#site-log-50')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(plus()).toHaveAccessibleName('快速新增')
+  })
+
+  it('adds to the log already written today instead of making a second one', async () => {
+    server.logs = [{ id: 40, caseId: 1, logDate: today, summary: '早上放樣', concealedWork: false, photoIds: [5], stopReason: '', createdAt: '' }]
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    await takePhotos('a.gif')
+    expect(await screen.findByText('會加進今天已有的日誌：「早上放樣」')).toBeInTheDocument()
+    press('存到 大安陳宅')
+    expect(await screen.findByText('加進今天已有的日誌，1 張照片')).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject({ method: 'PUT', path: '/site-logs/40', body: { summary: '早上放樣', photoIds: [5, 11] } })
+    press('再記一筆')
+    expect(screen.getByRole('button', { name: '記支出' })).toBeInTheDocument()
+  })
+
+  it('sends photos again to the right case when the case is changed after taking them', async () => {
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    await takePhotos('a.gif')
+    await screen.findByAltText('已上傳照片')
+    press(/換案件/)
+    fireEvent.click(within(screen.getByRole('list', { name: '選案件' })).getByRole('button', { name: '信義林宅' }))
+    press('存到 信義林宅')
+    await screen.findByText('✓ 已存到 信義林宅')
+    expect(sent.map(({ path }) => path)).toEqual(['/cases/1/photos', '/cases/2/photos', '/cases/2/site-logs'])
+    expect(sent.at(-1)?.body).toMatchObject({ photoIds: [12] })
+  })
+
+  it('keeps what was typed when saving fails, and continues it later', async () => {
+    const page = openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    press('加待辦')
+    fireEvent.change(await screen.findByLabelText('新增待辦'), { target: { value: '問磁磚顏色' } })
+    server.offline = true
+    press('存到 大安陳宅')
+    expect(await screen.findByRole('alert')).toHaveTextContent('內容留在這支手機')
+    await phoneBack()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(plus()).toHaveAccessibleName('快速新增，1 筆還沒存')
+    expect(plus()).toHaveFocus()
+    page.unmount()
+
+    server.offline = false
+    openPage()
+    await openSheet()
+    press('繼續：大安陳宅 待辦')
+    expect(await screen.findByLabelText('新增待辦')).toHaveValue('問磁磚顏色')
+    press('存到 大安陳宅')
+    await screen.findByText('待辦：問磁磚顏色')
+    expect(sent.at(-1)).toMatchObject({ path: '/cases/1/todos', body: { title: '問磁磚顏色' } })
+    expect(localStorage.getItem('quickLastCase')).toContain('1')
+  })
+
+  it('saves by itself once the phone is back online', async () => {
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    press('寫日誌')
+    fireEvent.change(await screen.findByLabelText('今日施工內容'), { target: { value: '放樣完成' } })
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    fireEvent(window, new Event('offline'))
+    press('存到 大安陳宅')
+    expect(screen.getByRole('button', { name: '連上網路就自動儲存' })).toBeDisabled()
+    expect(sent).toEqual([])
+    onLine.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+    await screen.findByText('✓ 已存到 大安陳宅')
+    expect(sent).toHaveLength(1)
+    onLine.mockRestore()
+  })
+
+  it('records an expense with the least typing', async () => {
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    press('記支出')
+    fireEvent.change(await screen.findByLabelText('金額（NT$）'), { target: { value: '1200' } })
+    fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
+    press('存到 大安陳宅')
+    await screen.findByText('支出：冠軍建材 NT$ 1,200')
+    expect(sent.at(-1)).toMatchObject({ path: '/cases/1/expenses', body: { amount: 1200, payee: '冠軍建材', spentOn: today, paid: true } })
+  })
+
+  it('records a defect', async () => {
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    press('記缺失')
+    fireEvent.change(await screen.findByLabelText('缺失說明'), { target: { value: '門片刮傷' } })
+    press('存到 大安陳宅')
+    await screen.findByText('缺失：門片刮傷')
+    expect(sent.at(-1)).toMatchObject({ path: '/cases/1/punch-items', body: { description: '門片刮傷' } })
+  })
+
+  it('closes with Escape and leaves no extra step in the history', async () => {
+    window.history.replaceState(null, '', '/money')
+    openPage()
+    await openSheet()
+    expect(screen.getByRole('dialog', { name: '快速新增' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect((window.history.state as { usr?: unknown }).usr).toBeFalsy())
+    expect(screen.getByText('在 /money')).toBeInTheDocument()
+  })
+
+  it('stays above the keyboard', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', viewport)
+    openPage()
+    await openSheet()
+    const sheet = screen.getByRole('dialog')
+    expect(sheet.style.getPropertyValue('--keyboard')).toBe('0px')
+    viewport.height = window.innerHeight - 300
+    viewport.dispatchEvent(new Event('resize'))
+    expect(sheet.style.getPropertyValue('--keyboard')).toBe('300px')
+  })
+
+  it('only offers a new case when there is none yet', async () => {
+    server.cases = []
+    openPage()
+    fireEvent.click(plus())
+    expect(await screen.findByText('先新增案件，才能記日誌、支出和待辦。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '新增案件' })).toHaveAttribute('href', '/cases/new')
+    expect(screen.queryByRole('button', { name: '記支出' })).toBeNull()
+  })
+
+  it('asks before throwing away an unsaved record', async () => {
+    openPage({ id: 1, name: '大安陳宅' })
+    await openSheet()
+    press('寫日誌')
+    fireEvent.change(await screen.findByLabelText('今日施工內容'), { target: { value: '放樣' } })
+    press('回到快速新增')
+    press('刪除還沒存的日誌：大安陳宅')
+    expect(screen.getByText('日誌・放樣')).toBeInTheDocument()
+    press('確定刪除')
+    await waitFor(() => expect(screen.queryByText('還沒存進系統')).toBeNull())
+  })
+})

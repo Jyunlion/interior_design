@@ -33,6 +33,7 @@ import { defaultYearEndYear, showYearEndEntry } from '../lib/yearEndCheck.ts'
 import { clientRefundsPath } from '../lib/settlement.ts'
 import { overpaymentsAnchor } from '../lib/todayTasks.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useWhenRecorded } from '../lib/recorded.ts'
 
 const moneyTools = [
   { to: '/money/reconcile', title: '對帳', hint: '貼上網銀或信用卡明細' },
@@ -442,6 +443,7 @@ function ReceivablesPage() {
   }, [])
 
   const { load } = useFreshLoad('receivables', api.receivables, setOverview, (failure) => setError(errorMessage(failure)))
+  useWhenRecorded(null, load)
 
   const { hash } = useLocation()
   const [uninvoicedOpen, setUninvoicedOpen] = useState(hash === '#uninvoiced')

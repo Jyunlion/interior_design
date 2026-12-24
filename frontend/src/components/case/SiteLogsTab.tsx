@@ -9,6 +9,7 @@ import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
+import { useWhenRecorded } from '../../lib/recorded.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -25,6 +26,8 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
   const [pendingDigests, setPendingDigests] = useState(0)
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
+  const [recorded, setRecorded] = useState(0)
+  useWhenRecorded(caseData.id, () => setRecorded((count) => count + 1))
 
   useEffect(() => {
     api
@@ -35,7 +38,7 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
       .listLineDays(caseData.id)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
       .catch(() => undefined)
-  }, [caseData.id])
+  }, [caseData.id, recorded])
 
   const { hash } = useLocation()
   const loaded = logs.length > 0

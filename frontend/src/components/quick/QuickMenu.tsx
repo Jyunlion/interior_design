@@ -1,0 +1,106 @@
+import { useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router'
+import { formatDay } from '../../lib/schedule.ts'
+import { draftText, dropQuickDraft, listQuickDrafts, photoCount, quickKinds, type QuickDraft, type QuickKind } from '../../lib/quickDrafts.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
+import QuickIcon, { type QuickShape } from './QuickIcon.tsx'
+
+type Props = {
+  caseId: number | undefined
+  today: string
+  onStart: (kind: QuickKind, files?: File[]) => void
+  onContinue: (draft: QuickDraft) => void
+}
+
+const smallTiles: { kind: QuickKind; label: string; shape: QuickShape }[] = [
+  { kind: 'expense', label: '記支出', shape: 'expense' },
+  { kind: 'todo', label: '加待辦', shape: 'todo' },
+  { kind: 'punch', label: '記缺失', shape: 'punch' },
+]
+
+function draftDetail(draft: QuickDraft, today: string): string {
+  const photos = photoCount(draft)
+  return [draft.day === today ? '' : formatDay(draft.day), quickKinds[draft.kind], photos > 0 ? `${photos} 張照片` : '', draftText(draft)].filter(Boolean).join('・')
+}
+
+function UnsavedDrafts({ today, onContinue }: Pick<Props, 'today' | 'onContinue'>) {
+  const [drafts, setDrafts] = useState(listQuickDrafts)
+  if (drafts.length === 0) {
+    return null
+  }
+  return (
+    <section className="quick-unsaved" aria-labelledby="quick-unsaved-title">
+      <h3 id="quick-unsaved-title" className="quick-unsaved__title">
+        還沒存進系統
+      </h3>
+      <ul className="quick-unsaved__list">
+        {drafts.map((draft) => (
+          <li key={draft.id} className="quick-unsaved__row">
+            <span className="group__main">
+              <span className="group__title">{draft.caseName}</span>
+              <span className="muted quick-unsaved__detail">{draftDetail(draft, today)}</span>
+            </span>
+            <button type="button" className="button button--secondary button--small" aria-label={`繼續：${draft.caseName} ${quickKinds[draft.kind]}`} onClick={() => onContinue(draft)}>
+              繼續
+            </button>
+            <ProposalDelete
+              label={`還沒存的${quickKinds[draft.kind]}`}
+              action="刪除"
+              actionLabel={`刪除還沒存的${quickKinds[draft.kind]}：${draft.caseName}`}
+              consequence={photoCount(draft) > 0 ? '照片也會一起刪除。' : ''}
+              onDelete={async () => {
+                await dropQuickDraft(draft.id)
+                setDrafts(listQuickDrafts())
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function QuickMenu({ caseId, today, onStart, onContinue }: Props) {
+  const waiting = caseId === undefined
+
+  function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])]
+    if (files.length > 0) {
+      onStart('log', files)
+    }
+  }
+
+  return (
+    <>
+      <UnsavedDrafts today={today} onContinue={onContinue} />
+      <div className="quick-tiles">
+        <label className={`quick-tile quick-tile--main${waiting ? ' is-disabled' : ''}`}>
+          <QuickIcon shape="camera" />
+          拍照記日誌
+          <input className="visually-hidden" type="file" accept="image/*" capture="environment" multiple disabled={waiting} onChange={handlePhotos} />
+        </label>
+        <button type="button" className="quick-tile" disabled={waiting} onClick={() => onStart('log')}>
+          <QuickIcon shape="log" />
+          寫日誌
+        </button>
+        {smallTiles.map(({ kind, label, shape }) => (
+          <button key={kind} type="button" className="quick-tile" disabled={waiting} onClick={() => onStart(kind)}>
+            <QuickIcon shape={shape} />
+            {label}
+          </button>
+        ))}
+        {!waiting && (
+          <Link className="quick-tile" to={`/cases/${caseId}/change-orders/new`} replace>
+            <QuickIcon shape="change" />
+            開變更單
+          </Link>
+        )}
+      </div>
+      <Link className="button button--quiet button--block" to="/cases/new" replace>
+        ＋ 新增案件
+      </Link>
+    </>
+  )
+}
+
+export default QuickMenu
