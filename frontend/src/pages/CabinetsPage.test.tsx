@@ -98,7 +98,7 @@ describe('CabinetsPage', () => {
     const crews = [carpenter, { ...carpenter, id: 4, trade: '廚具', crewName: '阿廚' }]
     const told = { name: /告訴/ }
     showPage({ ...list, shareToken: 'tok', sentAt: '2026-12-21T01:00:00Z', confirmations: [confirmed] }, [], crews)
-    expect(await screen.findByText('木作 阿木、廚具 阿廚還沒看過修改。等業主確認這一版，再一起告訴他們。')).toBeInTheDocument()
+    expect(await screen.findByText('木作 阿木、廚具 阿廚還沒看過修改，等業主確認再告訴他們')).toBeInTheDocument()
     expect(screen.queryByRole('button', told)).toBeNull()
     cleanup()
     showPage({ ...list, awaiting: false, shareToken: 'tok', sentAt: '2026-12-21T01:00:00Z', confirmations: [confirmed] }, [], crews)

@@ -12,29 +12,6 @@
   min-height: 48px;
 }
 
-.sheet-gaps {
-  border-left: 4px solid var(--tape);
-}
-
-.sheet-gaps__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sheet-gaps__row:active,
 .sheet-row__main:active {
   background: var(--paper);
 }
@@ -194,4 +171,8 @@
 .action-bar__inner > .item-menu:first-child > .item-menu__list {
   right: auto;
   left: 0;
+}
+
+.action-bar__inner > .sheet-send {
+  flex: 1;
 }

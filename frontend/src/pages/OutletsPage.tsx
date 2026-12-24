@@ -5,7 +5,6 @@ import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.t
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
 import ListCopy from '../components/ListCopy.tsx'
-import ListCrewNews from '../components/ListCrewNews.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import ItemSizesReference from '../components/ItemSizesReference.tsx'
 import PlanSpots from '../components/plan/PlanSpots.tsx'
@@ -54,7 +53,6 @@ function OutletsPage() {
         imports={(list, run) => (
           <>
             <ItemSizesReference caseId={caseId} />
-            <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />
             <ListCopy
               name="開關插座"
               unit="項"
@@ -84,7 +82,8 @@ function OutletsPage() {
         )}
         version={(lines) => <OutletVersion lines={lines} />}
         onListed={setListed}
-        notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" held={held} />}
+        crew={{ news: crewNews, redo: '封牆前要請他回來補做。', held }}
+        quote={(list) => <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />}
       />
     </PlanSpots>
   )

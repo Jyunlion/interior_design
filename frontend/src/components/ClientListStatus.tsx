@@ -1,29 +1,13 @@
 import type { ReactNode } from 'react'
-import type { LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
-import { editedSinceSent, listStatus, type SharedListState } from '../lib/clientList.ts'
+import type { LinkOpen, ListConfirmation } from '../api/types.ts'
+import { listStatus, type SharedListState } from '../lib/clientList.ts'
 import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
-type AskedProps = { ask: ListAsk<unknown>; asked: string[] }
+type StatusProps = { list: SharedListState; summary: string; opened?: LinkOpen; children?: ReactNode }
 
-function AskedNotice({ ask, asked }: AskedProps) {
-  return (
-    <section className="notice notice--warning need-notice" aria-label="業主請你修改">
-      <p>
-        <strong>{ask.askedBy} 請你修改，還沒確認</strong>
-        <span className="muted">（{formatNearDateTime(ask.askedAt)}）</span>
-      </p>
-      {ask.message && <p className="pre-wrap">{ask.message}</p>}
-      {asked.length > 0 && <ListChanges changes={asked} />}
-      <p>改好按「傳給業主」，業主會看到改了哪裡，再重新確認。</p>
-    </section>
-  )
-}
-
-type StatusProps = { asked?: string[]; list: SharedListState; summary: string; changes: string[]; editedHint?: string; opened?: LinkOpen }
-
-export function ClientListStatus({ list, summary, asked = [], changes, editedHint, opened }: StatusProps) {
+export function ClientListStatus({ list, summary, opened, children }: StatusProps) {
   const [latest] = list.confirmations
   const { status, label } = listStatus(list)
   return (
@@ -38,14 +22,7 @@ export function ClientListStatus({ list, summary, asked = [], changes, editedHin
         )}
       </p>
       {summary && <p className="muted">{summary}</p>}
-      {list.ask && !list.ask.answered && <AskedNotice ask={list.ask} asked={asked} />}
-      {changes.length > 0 && (
-        <div className="notice notice--warning need-notice">
-          <p>{editedSinceSent(list) ? '業主的連結還是上次傳的內容，這些修改還沒傳：' : `第 ${latest?.version} 版確認後有修改，要再請業主確認：`}</p>
-          <ListChanges changes={changes} />
-          {editedSinceSent(list) && editedHint && <p>{editedHint}</p>}
-        </div>
-      )}
+      {children}
     </section>
   )
 }

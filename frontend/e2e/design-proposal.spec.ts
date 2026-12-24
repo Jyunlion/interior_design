@@ -111,6 +111,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
 
   await test.step('designer turns what the client liked into selections once', async () => {
     const picks = page.getByRole('region', { name: '轉成選材' })
+    await picks.getByRole('heading', { name: '轉成選材' }).click()
     await expect(picks.getByRole('checkbox', { name: /布沙發/ })).toBeChecked()
     await expect(picks.getByRole('checkbox', { name: new RegExp(floor) })).not.toBeChecked()
     await picks.getByText('業主不要或沒寫品名的 1 張').click()
@@ -122,6 +123,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(picks.getByText('材料庫已經有這項')).toBeVisible()
     await page.reload()
     await expect(picks.getByText('已轉選材')).toHaveCount(2)
+    await picks.getByRole('heading', { name: '轉成選材' }).click()
     await picks.getByRole('link', { name: '到選材傳給業主' }).click()
     await expect(page.getByRole('img', { name: '整體風格・木地板 樣品照片' })).toBeVisible()
     await expect(page.getByText('2 項待業主確認', { exact: true })).toBeVisible()

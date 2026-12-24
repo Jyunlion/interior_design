@@ -125,6 +125,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     await expect(update).toContainText('改成「寬 150 × 深 40 cm × 高到頂」')
     await update.getByRole('button', { name: '知道改了哪裡' }).click()
     await expect(update).toHaveCount(0)
+    await page.getByText(/報價草稿不一樣/).click()
     await page.getByRole('region', { name: '和報價的差異' }).getByRole('link', { name: '到報價更新' }).click()
     await page.getByRole('region', { name: '櫃體表改過了' }).getByRole('button', { name: '更新報價' }).click()
     await expect(page.getByText('12 尺 × NT$ 6,000')).toBeVisible()

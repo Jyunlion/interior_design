@@ -1,0 +1,133 @@
+.notice-stack {
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-left: none;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.notice-stack:empty {
+  display: none;
+}
+
+.notice-stack > * + * {
+  border-top: 1px solid var(--rule);
+}
+
+.notice-stack > .notice {
+  padding: 12px;
+  border-radius: 0;
+}
+
+.notice-row,
+.notice-lead {
+  overflow-wrap: anywhere;
+}
+
+.notice-lead,
+.notice-row__more {
+  display: grid;
+  gap: 8px;
+}
+
+.notice-lead p,
+.notice-row__more p,
+.notice-lead ul,
+.notice-row__more ul {
+  margin: 0;
+}
+
+.notice-lead__title {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.notice-lead > details {
+  margin-bottom: -6px;
+}
+
+.notice-lead > details[open] {
+  margin-bottom: 0;
+}
+
+.notice-row {
+  width: 100%;
+  margin: 0;
+  border-left: 4px solid var(--tape);
+}
+
+.notice-row__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+}
+
+button.notice-row {
+  border-width: 0 0 0 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.notice-stack > * + button.notice-row {
+  border-top-width: 1px;
+}
+
+button.notice-row:active,
+.notice-row > summary:active {
+  background: var(--paper);
+}
+
+.notice-row__title {
+  min-width: 0;
+}
+
+.notice-row__does {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.notice-row > summary {
+  list-style: none;
+}
+
+.notice-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notice-row > summary::after {
+  content: "▾";
+  flex: none;
+  color: var(--primary);
+}
+
+.notice-row[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.notice-row__more {
+  padding: 0 12px 12px;
+  font-size: 0.9375rem;
+}
+
+.notice-stack .quote-validity p {
+  margin: 0;
+}
+
+.notice-stack .quote-validity .button-row {
+  margin-top: 4px;
+}

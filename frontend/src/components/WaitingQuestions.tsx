@@ -1,4 +1,5 @@
 import { revealHeading } from '../lib/reveal.ts'
+import NoticeRow from './sheet/NoticeRow.tsx'
 
 function WaitingQuestions({ count }: { count: number }) {
   if (count === 0) {
@@ -11,14 +12,7 @@ function WaitingQuestions({ count }: { count: number }) {
     revealHeading(questions)
   }
 
-  return (
-    <div className="notice notice--warning notice--action">
-      <span>業主有 {count} 個提問還沒回覆</span>
-      <button type="button" className="button button--secondary button--small" onClick={goAnswer}>
-        去回覆
-      </button>
-    </div>
-  )
+  return <NoticeRow title={`業主有 ${count} 個提問還沒回覆`} does="去回覆" onSelect={goAnswer} />
 }
 
 export default WaitingQuestions

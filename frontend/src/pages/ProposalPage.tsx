@@ -14,6 +14,7 @@ import ProposalOverview from '../components/ProposalOverview.tsx'
 import ProposalRevisionNotice from '../components/ProposalRevisionNotice.tsx'
 import ProposalPreviousReply from '../components/ProposalPreviousReply.tsx'
 import ProposalSelections from '../components/ProposalSelections.tsx'
+import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
@@ -113,7 +114,9 @@ function ProposalPage() {
           <span className="muted">{caseData?.name}</span>
         </p>
         {proposal.version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
-        <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />
+        <NoticeStack>
+          <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} open onBilled={reloadRevision} />
+        </NoticeStack>
         <ProposalEditor key={proposal.id} proposal={proposal} onSent={setLoaded} onDeleted={backToList}>
           {proposal.version > 1 && <ProposalPreviousReply proposal={proposal} />}
           <CaseNeeds notes={caseData?.notes} />
@@ -154,23 +157,25 @@ function ProposalPage() {
         <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('proposal', proposal.id))} />
       )}
       {!awaiting && (
-        <p className="row">
+        <p className="row proposal-reply">
           <StatusBadge status={proposal.status} label={proposal.status === 'sent' ? '已換新版' : undefined} />
           <span className="muted">{repliedAt(proposal) ? `${proposal.confirmedBy || proposal.askedBy} 於 ${formatDateTime(repliedAt(proposal))} 回覆` : '業主沒有回覆這一版'}</span>
         </p>
       )}
-      {repliedAt(proposal) && (
-        <div className={`notice ${asked ? 'notice--warning' : 'notice--done'} stack`}>
-          <p>
-            {asked ? <strong>業主都不要，想再調整</strong> : <>業主選了「<strong>{chosenOptionName(proposal)}</strong>」</>}
-            {marked && `，照片${marked}`}
-          </p>
-          {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
-        </div>
-      )}
+      <NoticeStack>
+        {repliedAt(proposal) && (
+          <div className={`notice ${asked ? 'notice--warning' : 'notice--done'} notice-lead`}>
+            <p>
+              {asked ? <strong>業主都不要，想再調整</strong> : <>業主選了「<strong>{chosenOptionName(proposal)}</strong>」</>}
+              {marked && `，照片${marked}`}
+            </p>
+            {proposal.comment && <p className="pre-wrap">業主留言：{proposal.comment}</p>}
+          </div>
+        )}
+        {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
+      </NoticeStack>
       {awaiting && !inPerson && marked && <p>簡報時當面標了{marked}</p>}
       {(proposal.status === 'confirmed' || inPerson) && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
-      {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
       <ErrorText message={error || caseInfo.error} />
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/proposals/${newerId}`}>
