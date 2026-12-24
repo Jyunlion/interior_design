@@ -669,7 +669,9 @@ describe('CaseDetailPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('tab', { name: '驗收' }))
+    const punchTab = await screen.findByRole('tab', { name: '驗收' })
+    expect(document.querySelector('.case-tab-panel')).not.toHaveTextContent('載入中…')
+    fireEvent.click(punchTab)
     expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
     expect(document.querySelector('.case-tab-panel')).not.toBeEmptyDOMElement()
   })

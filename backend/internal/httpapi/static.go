@@ -34,11 +34,11 @@ type gzipEntry struct {
 }
 
 type staticSite struct {
-	root       *os.Root
-	shareMetas shareMetaLookup
-	mu         sync.Mutex
-	gzipped    map[string]gzipEntry
-	shareIndex shareIndexEntry
+	root         *os.Root
+	shareMetas   shareMetaLookup
+	mu           sync.Mutex
+	gzipped      map[string]gzipEntry
+	preloadIndex preloadIndexEntry
 }
 
 func spaHandler(dir string, shareMetas shareMetaLookup) http.Handler {
@@ -65,6 +65,10 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	header.Set("Cache-Control", cacheControlFor(name))
 	if name == spaIndex && strings.HasPrefix(r.URL.Path, sharePathPrefix) {
 		s.serveShareIndex(w, r, info)
+		return
+	}
+	if source := caseTabSource(r); name == spaIndex && source != "" {
+		s.serveCaseTabIndex(w, r, info, source)
 		return
 	}
 	if compressibleExtensions[path.Ext(name)] {
