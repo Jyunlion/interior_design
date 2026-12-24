@@ -1,6 +1,7 @@
 import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
 import { unbrokenMoney, formatQuantity, wholeAmounts } from '../lib/format.ts'
 import { spaceLabel } from '../lib/itemSpaces.ts'
+import InstallmentChanges from './InstallmentChanges.tsx'
 import { designCreditChanged, nothingChanged, totalDeltaText } from '../lib/quoteDiff.ts'
 
 function itemLabel(item: QuoteDiffItem): string {
@@ -68,7 +69,7 @@ function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }
         <strong className="quote-diff__delta">{wholeAmounts(totalDeltaText(diff.totalDelta))}</strong>
       </summary>
       <div className="stack quote-diff__body">
-        {nothingChanged(diff) && <p className="muted">項目、金額與條款都和上一版相同。</p>}
+        {nothingChanged(diff) && <p className="muted">項目、金額、條款與付款分期都和上一版相同。</p>}
         <DiffList title={`新增 ${diff.added.length} 項`} items={diff.added} />
         <DiffList title={`移除 ${diff.removed.length} 項`} items={diff.removed} />
         {diff.changed.length > 0 && (
@@ -104,6 +105,7 @@ function QuoteVersionDiff({ diff, open = false }: { diff: Diff; open?: boolean }
           </p>
         )}
         {diff.termsChanged && <p>備註與條款有修改</p>}
+        {diff.installments && <InstallmentChanges changes={diff.installments} />}
         <p className="quote-diff__total">
           總計 {unbrokenMoney(diff.totalBefore)} → {unbrokenMoney(diff.totalAfter)}，{wholeAmounts(totalDeltaText(diff.totalDelta))}
         </p>

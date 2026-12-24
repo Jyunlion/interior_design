@@ -370,6 +370,7 @@ export type QuoteVersionDiff = {
   totalAfter: number
   totalDelta: number
   termsChanged?: boolean
+  installments?: QuoteInstallmentDiff
 }
 
 export type QuoteAreaCheck = {
@@ -922,6 +923,7 @@ export type ClientTodo = {
   dismissedReport?: DismissedTransferReport
   decisions?: OpenDecision[]
   asked?: boolean
+  revising?: boolean
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -3997,7 +3999,7 @@ export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepS
 
 export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean; clientTurn?: boolean }
 
-export type ClientDesignStage = 'talking' | 'planning' | 'proposal' | 'detailing' | 'quote' | 'signed'
+export type ClientDesignStage = 'talking' | 'planning' | 'proposal' | 'detailing' | 'quote' | 'revising' | 'signed'
 
 export type DesignStageSkipInput = { step: DesignStageStepKey; skipped: boolean }
 
@@ -4006,3 +4008,20 @@ export type CrewPayMoment = 'entry' | 'finish' | 'acceptance'
 export type WorkOrderStage = { at: CrewPayMoment; percent: number }
 
 export type CrewPayStage = WorkOrderStage & { amount: number }
+
+export type QuoteDiffInstallment = {
+  number: number
+  name: string
+  amount: number
+  percent: number
+  retentionMonths?: number
+  after?: ShareMoneyExpected['after']
+  trade?: string
+}
+
+export type QuoteInstallmentDiff = {
+  added: QuoteDiffInstallment[]
+  removed: QuoteDiffInstallment[]
+  changed: { before: QuoteDiffInstallment; after: QuoteDiffInstallment; moved?: boolean }[]
+  rescaled?: number
+}

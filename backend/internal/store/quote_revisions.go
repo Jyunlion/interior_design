@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,11 +21,11 @@ func (newer *QuoteVersion) ReachedClient() bool {
 	return newer != nil && newer.Status != QuoteDraft
 }
 
-type shownInstallment struct {
-	ID              int64  `json:"id"`
-	Name            string `json:"name"`
-	Amount          int64  `json:"amount"`
-	RetentionMonths int    `json:"retentionMonths"`
+func QuoteBeingRevised(newestFirst []Quote) *Quote {
+	if len(newestFirst) < 2 || newestFirst[0].Status != QuoteDraft || newestFirst[0].SentAt != nil || newestFirst[1].Status != QuoteSuperseded {
+		return nil
+	}
+	return &newestFirst[1]
 }
 
 func quotesReplacedBefore(version string) string {
@@ -56,12 +55,8 @@ func (s *Store) newerQuote(ctx context.Context, caseID, version int64) (*QuoteVe
 }
 
 func (s *Store) ReviseQuote(ctx context.Context, id int64) (Quote, error) {
-	shown, err := s.installmentsShownOn(ctx, id)
-	if err != nil {
-		return Quote{}, err
-	}
 	var nextID int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -72,6 +67,13 @@ func (s *Store) ReviseQuote(ctx context.Context, id int64) (Quote, error) {
 		}
 		if status != QuoteSent {
 			return fmt.Errorf("%w: only a sent quote can become the next version", ErrWrongState)
+		}
+		if err := keepInstallmentChanges(ctx, tx, id); err != nil {
+			return err
+		}
+		shown, err := installmentsShownOn(ctx, tx, caseID, id)
+		if err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, shown_installments = ? WHERE id = ?`, QuoteSuperseded, shown, id); err != nil {
 			return fmt.Errorf("supersede quote: %w", err)
@@ -129,7 +131,7 @@ func (s *Store) DropQuoteRevision(ctx context.Context, id int64) (Quote, error) 
 		}{
 			{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, []any{ownerQuote, id}},
 			{`DELETE FROM quotes WHERE id = ?`, []any{id}},
-			{`UPDATE quotes SET status = ?, shown_installments = '' WHERE id = ?`, []any{QuoteSent, restoredID}},
+			{`UPDATE quotes SET status = ?, shown_installments = '', installment_changes = '' WHERE id = ?`, []any{QuoteSent, restoredID}},
 		} {
 			if _, err := tx.ExecContext(ctx, change.statement, change.args...); err != nil {
 				return fmt.Errorf("drop quote revision: %w", err)
@@ -167,7 +169,7 @@ func restoreShownInstallments(ctx context.Context, tx *Tx, caseID, droppedID, re
 	if err != nil || len(planned) == 0 {
 		return err
 	}
-	if !slices.EqualFunc(planned, shown, func(milestone openMilestone, before shownInstallment) bool { return milestone.id == before.ID }) {
+	if !slices.EqualFunc(planned, shown, func(milestone openMilestone, before domain.QuoteInstallment) bool { return milestone.id == before.ID }) {
 		return followQuoteTotal(ctx, tx, caseID, droppedID, restoredID)
 	}
 	amounts := make([]int64, len(shown))
@@ -175,54 +177,6 @@ func restoreShownInstallments(ctx context.Context, tx *Tx, caseID, droppedID, re
 		amounts[i] = installment.Amount
 	}
 	return setPlannedAmounts(ctx, tx, planned, amounts)
-}
-
-func (s *Store) installmentsShownOn(ctx context.Context, id int64) (string, error) {
-	quote, err := s.loadQuote(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	payments, err := s.ListPaymentsForQuote(ctx, quote)
-	if err != nil {
-		return "", err
-	}
-	shown := make([]shownInstallment, len(payments))
-	for i, payment := range payments {
-		shown[i] = shownInstallment{ID: payment.ID, Name: payment.Name, Amount: payment.Amount, RetentionMonths: payment.RetentionMonths}
-	}
-	encoded, err := json.Marshal(shown)
-	if err != nil {
-		return "", fmt.Errorf("encode shown installments: %w", err)
-	}
-	return string(encoded), nil
-}
-
-func decodeShownInstallments(encoded string) ([]shownInstallment, error) {
-	if encoded == "" {
-		return nil, nil
-	}
-	var shown []shownInstallment
-	if err := json.Unmarshal([]byte(encoded), &shown); err != nil {
-		return nil, fmt.Errorf("decode shown installments: %w", err)
-	}
-	return shown, nil
-}
-
-func (s *Store) shownInstallments(ctx context.Context, quote Quote) ([]PaymentMilestone, error) {
-	var encoded string
-	if err := s.db.QueryRowContext(ctx, `SELECT shown_installments FROM quotes WHERE id = ?`, quote.ID).Scan(&encoded); err != nil {
-		return nil, fmt.Errorf("read shown installments: %w", notFoundIfNoRows(err))
-	}
-	shown, err := decodeShownInstallments(encoded)
-	if err != nil {
-		return nil, err
-	}
-	payments := make([]PaymentMilestone, len(shown))
-	for i, installment := range shown {
-		payments[i] = PaymentMilestone{ID: installment.ID, CaseID: quote.CaseID, Kind: MilestoneConstruction, Name: installment.Name, Amount: installment.Amount,
-			RetentionMonths: installment.RetentionMonths, Status: domain.PaymentPending}
-	}
-	return payments, nil
 }
 
 func revokeSupersededQuoteLinks(ctx context.Context, tx *Tx, caseID int64, now string) error {

@@ -59,9 +59,11 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	var payments []store.PaymentMilestone
 	var money shareMoneyReads
 	var questions []store.ClientRequest
+	var installmentChanges *domain.QuoteInstallmentDiff
 	reads := append([]viewRead{
 		readByID(&payments, c.ID, a.store.ListPayments),
-		readByID(&quote, link.TargetID, a.store.GetQuote),
+		readByID(&quote, link.TargetID, a.store.QuoteWithoutInstallmentChanges),
+		readByID(&installmentChanges, link.TargetID, a.store.QuoteInstallmentChanges),
 		readInto(&questions, func(ctx context.Context) ([]store.ClientRequest, error) {
 			return a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
 		}),
@@ -72,7 +74,7 @@ func (a *api) attachQuote(ctx context.Context, view *shareView, c store.Case, li
 	view.SeparateDesignFee = separateDesignFee(quote.SignedDesignFee)
 	view.QuoteRevision = quoteRevision(quote)
 	askable := quoteTakesQuestions(quote)
-	quote = quote.ForClient()
+	quote = quote.WithInstallmentChanges(installmentChanges).ForClient()
 	view.Quote = &quote
 	view.Case.AcceptedAt = c.AcceptedAt
 	view.Questions = shareQuestionsFor(c, questions, askable)

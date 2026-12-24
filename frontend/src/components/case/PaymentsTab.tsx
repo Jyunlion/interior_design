@@ -16,6 +16,7 @@ import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '..
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
 import { combinedRequestLabel, unpaidRequested, dismissedReportMessage, installmentLabel, latestPayment, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
 import { revealField, revealWhenSettled, scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
@@ -83,9 +84,9 @@ function presetMatches(preset: SplitPreset, drafts: DraftMilestone[], total: num
   return split.length === drafts.length && split.every((part, index) => part.name === drafts[index].name.trim() && part.amount === parseMoney(drafts[index].amount))
 }
 
-function differenceText(difference: number): string {
+function differenceText(difference: number, base: string): string {
   if (difference === 0) {
-    return '剛好等於合約'
+    return `剛好等於${base}`
   }
   return difference > 0 ? `還差 ${formatMoney(difference)}` : `超過 ${formatMoney(-difference)}`
 }
@@ -100,6 +101,7 @@ function splitOf({ milestones, suggested }: Payments) {
 function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
+  const [savedDrafts, setSavedDrafts] = useState<DraftMilestone[] | null>(null)
   const quoteInfo = useLoaded(`quotes:${caseData.id}`, () => api.listQuotes(caseData.id).then((quotes) => agreedQuote(quotes) ?? null))
   const quoteTerms = quoteInfo.value?.terms ?? ''
   const quoteTradeItems: QuoteTradeAmount[] = (quoteInfo.value?.items ?? []).map((item) => ({ trade: item.trade, amount: item.amount }))
@@ -201,7 +203,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     try {
       const result = await api.replacePayments(caseData.id, inputs)
       setPayments(result)
-      setDrafts(toDrafts(result.milestones))
+      const saved = toDrafts(result.milestones)
+      setDrafts(saved)
+      setSavedDrafts(saved)
       changed()
       setError('')
       onChanged()
@@ -541,7 +545,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           ))}
           <UndoNotice removal={removal} />
           <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
-            合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal)}
+            合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal, baseLabel)}
           </p>
           <div className="button-row">
             <button type="button" className="button button--secondary button--small" onClick={() => setDrafts([...drafts, { name: '', amount: '0' }])}>
@@ -559,6 +563,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           <button type="button" className="button button--primary" disabled={savingMilestones} aria-busy={savingMilestones} onClick={saveOnceTermsKnown}>
             {savingMilestones ? '處理中…' : '儲存節點'}
           </button>
+          {savedDrafts === drafts && !savingMilestones && (
+            <div className="row">
+              <span role="status">✓ 已儲存付款分期</span>
+              {beforeConfirm && quoteInfo.value && (
+                <Link className="button button--secondary button--small" to={quotePath(quoteInfo.value.id, caseData.id)}>
+                  回第 {quoteInfo.value.version} 版報價
+                </Link>
+              )}
+            </div>
+          )}
         </details>
       )}
       {milestones.length > 0 && (
