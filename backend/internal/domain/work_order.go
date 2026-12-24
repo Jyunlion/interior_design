@@ -33,6 +33,7 @@ type WorkOrderTerms struct {
 	StartsOn      string           `json:"startsOn"`
 	EndsOn        string           `json:"endsOn"`
 	Payment       WorkOrderPayment `json:"payment"`
+	PayStages     []WorkOrderStage `json:"payStages,omitempty"`
 	PaymentNote   string           `json:"paymentNote"`
 	Note          string           `json:"note"`
 }
@@ -50,28 +51,35 @@ func (terms WorkOrderTerms) Total() int64 {
 
 func (terms WorkOrderTerms) Equal(other WorkOrderTerms) bool {
 	return slices.Equal(terms.Lines, other.Lines) && terms.Mode == other.Mode && terms.LumpSum == other.LumpSum && terms.WithMaterials == other.WithMaterials &&
-		terms.StartsOn == other.StartsOn && terms.EndsOn == other.EndsOn && terms.Payment == other.Payment && terms.PaymentNote == other.PaymentNote && terms.Note == other.Note
+		terms.StartsOn == other.StartsOn && terms.EndsOn == other.EndsOn && terms.Payment == other.Payment && slices.Equal(terms.PayStages, other.PayStages) && terms.PaymentNote == other.PaymentNote && terms.Note == other.Note
 }
 
 type WorkOrderState struct {
 	Series    int
 	Total     int64
 	Confirmed bool
+	Payment   WorkOrderPayment
+	PayStages []WorkOrderStage
+}
+
+func latestConfirmed(oldestFirst []WorkOrderState) map[int]WorkOrderState {
+	confirmed := map[int]WorkOrderState{}
+	for _, order := range oldestFirst {
+		if order.Confirmed {
+			confirmed[order.Series] = order
+		}
+	}
+	return confirmed
 }
 
 func AgreedWorkOrderPay(oldestFirst []WorkOrderState) (int64, bool) {
-	confirmed := map[int]int64{}
-	for _, order := range oldestFirst {
-		if order.Confirmed {
-			confirmed[order.Series] = order.Total
-		}
-	}
+	confirmed := latestConfirmed(oldestFirst)
 	if _, agreed := confirmed[0]; !agreed {
 		return 0, false
 	}
 	var total int64
-	for _, amount := range confirmed {
-		total += amount
+	for _, order := range confirmed {
+		total += order.Total
 	}
 	return total, true
 }

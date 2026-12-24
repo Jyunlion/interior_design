@@ -41,8 +41,7 @@ type payVisit struct {
 	leavesOn    string
 	workingDays int
 	doneOn      string
-	payment     domain.WorkOrderPayment
-	paymentNote string
+	terms       domain.WorkOrderTerms
 	claimDueOn  string
 }
 
@@ -107,11 +106,11 @@ func (t tradePayments) agreedItems() []CashFlowItem {
 	for _, crew := range t.outgoing.Crews {
 		visit := t.visits[crew.AssignmentID]
 		items = append(items, t.itemsOn(visit.claimDueOn, CashFlowItem{Kind: CashFlowCrewClaim, Label: visit.label(), Amount: crew.Claimed})...)
-		shares, understood := domain.CrewPayShares(visit.payment, visit.paymentNote, crew.Agreed, crew.AgreedLeft)
+		shares, understood := visit.terms.CrewPayShares(crew.Agreed, crew.AgreedLeft)
 		for _, share := range shares {
 			item := CashFlowItem{Kind: CashFlowCrewAgreed, Label: visit.label(), Amount: share.Amount, PayAt: share.At}
 			if !understood {
-				item.PaymentNote = visit.paymentNote
+				item.PaymentNote = visit.terms.PaymentNote
 			}
 			payOn := visit.finishedOn()
 			if share.At == domain.CrewPayAtEntry {
@@ -222,12 +221,11 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			var sundayWork bool
 			var doneAt, claimedAt sql.NullString
 			var calendar crewCalendarScan
-			var terms domain.WorkOrderTerms
 			if err := row.Scan(&id, &visit.trade, &visit.crewName, &startsOn, &endsOn, &sundayWork, &doneAt,
 				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &rawTerms, &claimedAt); err != nil {
 				return err
 			}
-			if err := json.Unmarshal([]byte(rawTerms), &terms); err != nil {
+			if err := json.Unmarshal([]byte(rawTerms), &visit.terms); err != nil {
 				return fmt.Errorf("decode work order terms: %w", err)
 			}
 			workCalendar := calendar.workCalendar()
@@ -236,7 +234,6 @@ func (s *Store) listPayVisits(ctx context.Context) (map[int64]payVisit, error) {
 			visit.leavesOn = workCalendar.CrewLeavesOn(startsOn, endsOn, sundayWork)
 			visit.workingDays = workCalendar.CrewWorkingDaysBetween(startsOn, endsOn, sundayWork)
 			visit.doneOn, visit.claimDueOn = daysAfter(doneAt, 0), daysAfter(claimedAt, crewClaimPayDueDays)
-			visit.payment, visit.paymentNote = terms.Payment, terms.PaymentNote
 			visits[id] = visit
 			return nil
 		})

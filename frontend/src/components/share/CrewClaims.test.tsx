@@ -271,6 +271,81 @@ describe('CrewClaims description', () => {
   })
 })
 
+describe('CrewClaims pay stages', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const staged = {
+    agreed: 65001,
+    claimed: 0,
+    stages: [
+      { at: 'entry' as const, percent: 30, amount: 19500 },
+      { at: 'finish' as const, percent: 70, amount: 45501 },
+    ],
+  }
+
+  function openForm(on: string, fields: Partial<ShareCrew>) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${on}T04:00:00Z`) })
+    const amounts: number[] = []
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      amounts.push((JSON.parse(String(init?.body)) as { amount: number }).amount)
+      return json({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }, 201)
+    }))
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, ...fields }} onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    return amounts
+  }
+
+  it('offers the stage that is due and names it as the amount changes', async () => {
+    const amounts = openForm('2026-12-15', { pay: staged })
+    const amount = screen.getByLabelText('這次要請多少（NT$）')
+    expect(amount).toHaveValue('19500')
+    expect(screen.getByText(/^這筆是進場 30%/)).toBeInTheDocument()
+    fireEvent.change(amount, { target: { value: '15000' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    await vi.waitFor(() => expect(amounts).toEqual([15000]))
+  })
+
+  it('warns before the entry day and still sends', async () => {
+    const amounts = openForm('2026-12-10', { pay: staged })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    const warning = screen.getByRole('alertdialog', { name: '還沒到請款的時候' })
+    expect(warning).toHaveTextContent('還沒進場，進場日是 12/14（一）。')
+    expect(amounts).toEqual([])
+    fireEvent.click(within(warning).getByRole('button', { name: '先不送' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    fireEvent.click(screen.getByRole('button', { name: '還是要送' }))
+    await vi.waitFor(() => expect(amounts).toEqual([19500]))
+  })
+
+  it('warns when the next stage waits for the work to finish, and asks again for another amount', () => {
+    const amounts = openForm('2026-12-15', { pay: { ...staged, claimed: 19500 } })
+    expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('45501')
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('裡面有完工 70%那期，您還沒回報完工。')
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '20000' } })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(amounts).toEqual([])
+  })
+
+  it('does not warn again when only the words of a waiting claim are corrected', async () => {
+    const waiting: ShareCrewClaim = { ...claim, amount: 19500, status: 'pending' }
+    const amounts = openForm('2026-12-10', { pay: { ...staged, claimed: 19500 }, claims: [waiting] })
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: /^修改請款/ }))
+    fireEvent.click(screen.getByRole('button', { name: '送出修改' }))
+    await vi.waitFor(() => expect(amounts).toEqual([19500]))
+  })
+
+  it('leaves the amount blank when only words say how it is split', () => {
+    openForm('2026-12-15', { pay: { agreed: 65000, claimed: 0, splitUnknown: true } })
+    expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('')
+  })
+})
+
 describe('CrewClaims agreed pay', () => {
   it('shows what is left of the agreed pay and warns without blocking a bigger claim', () => {
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)

@@ -2,7 +2,6 @@ import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } fro
 import { crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
-import { crewClaimable } from '../../lib/crewClaims.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
@@ -41,6 +40,7 @@ import CrewIssues, { CrewIssueEntry } from './CrewIssues.tsx'
 import CrewRequests from './CrewRequests.tsx'
 import CrewMaterials from './CrewMaterials.tsx'
 import CrewSelections from './CrewSelections.tsx'
+import { claimableOnceDone } from '../../lib/claimStages.ts'
 import CrewClaims, { ClaimNow, ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import PunchFixList from './PunchFixList.tsx'
@@ -246,7 +246,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   const beenThere = crew.doneAt !== null || crew.startsOn < today
   const done = crew.doneAt !== null
   const punchItems = crew.punchItems ?? []
-  const offeringClaim = claimOffered && crew.unfinished.length === 0 && crewClaimable(crew) > 0
+  const offeringClaim = claimOffered && crew.unfinished.length === 0 && claimableOnceDone(crew) > 0
   const page = { token, crew, onUpdated }
   const blocks: Record<CrewBlock, ReactNode> = {
     holds: <CrewHolds holds={crewHolds(crew, today, focus === 'drawing')} />,

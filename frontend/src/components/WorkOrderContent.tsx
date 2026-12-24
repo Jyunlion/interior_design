@@ -1,4 +1,4 @@
-import type { WorkOrderLine, WorkOrderPayment } from '../api/types.ts'
+import type { WorkOrderLine, WorkOrderPayment, WorkOrderStage } from '../api/types.ts'
 import { lineTitle, quantityText } from '../lib/crewPrices.ts'
 import { lineAmount, unbrokenMoney } from '../lib/format.ts'
 import { materialsText, orderDatesText, paymentText } from '../lib/workOrders.ts'
@@ -12,6 +12,7 @@ type Content = {
   startsOn: string
   endsOn: string
   payment: WorkOrderPayment
+  payStages?: WorkOrderStage[]
   paymentNote: string
   note: string
 }
