@@ -57,12 +57,14 @@ export function notLookedAt(rooms: WalkRoom[]): string[] {
 
 export type ItemGroup = { name: string; items: PunchItem[] }
 
+const noPlace = '沒填位置'
+
 export function itemsByRoom(items: PunchItem[], rooms: PunchRoom[]): ItemGroup[] {
-  const groups = rooms.map(({ name, itemIds }) => ({ name, items: items.filter(({ id }) => itemIds.includes(id)) }))
+  const groups = rooms.map(({ name, itemIds }) => ({ name: name || noPlace, items: items.filter(({ id }) => itemIds.includes(id)) }))
   const placed = new Set(rooms.flatMap(({ itemIds }) => itemIds))
   const others = new Map<string, PunchItem[]>()
   for (const item of items.filter(({ id }) => !placed.has(id))) {
-    const name = item.location.trim() || '沒填位置'
+    const name = item.location.trim() || noPlace
     others.set(name, [...(others.get(name) ?? []), item])
   }
   return [...groups, ...[...others].map(([name, own]) => ({ name, items: own }))].filter((group) => group.items.length > 0)
