@@ -25,6 +25,7 @@ type Props = {
   markup?: boolean
   persistKey?: string
   initialFiles?: File[]
+  takeChosen?: () => File[]
   waitingAction?: string
 }
 
@@ -81,6 +82,7 @@ function PhotoUploader({
   markup = upload === undefined,
   persistKey,
   initialFiles = noFiles,
+  takeChosen,
   waitingAction = '儲存',
 }: Props) {
   const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
@@ -139,6 +141,14 @@ function PhotoUploader({
     }
   }, [persistKey])
 
+  const addChosen = useEffectEvent(() => {
+    const chosen = takeChosen?.() ?? []
+    if (chosen.length > 0) {
+      void enqueue(chosen)
+    }
+  })
+
+  useEffect(() => addChosen(), [])
   const enqueueInitial = useEffectEvent(() => void enqueue(initialFiles))
 
   useEffect(() => {

@@ -17,6 +17,8 @@ import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import LineShareLink from '../LineShareLink.tsx'
+import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
+import { useKeptPhotos } from '../../lib/useKeptPhotos.ts'
 
 function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
@@ -28,6 +30,7 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
   const concealed = useConcealedPhotos(caseData.id)
   const [recorded, setRecorded] = useState(0)
   useWhenRecorded(caseData.id, () => setRecorded((count) => count + 1))
+  const kept = useKeptPhotos(caseData.id)
 
   useEffect(() => {
     api
@@ -102,13 +105,17 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
               {!isAutoStopSummary(log) && <p className="pre-wrap">{log.summary}</p>}
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
-                  {log.photoIds.map((id) => (
-                    <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
-                    </a>
+                  {log.photoIds.map((id, index) => (
+                    <span key={id} className="keep-photo-spot">
+                      <a href={photoUrl(id)} target="_blank" rel="noreferrer">
+                        <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                      </a>
+                      <KeepPhoto kept={kept} photoId={id} label={`${log.logDate} 照片 ${index + 1}`} />
+                    </span>
                   ))}
                 </div>
               )}
+              <KeepPhotoNotice kept={kept} photoIds={log.photoIds} />
             </li>
           ))}
         </ul>

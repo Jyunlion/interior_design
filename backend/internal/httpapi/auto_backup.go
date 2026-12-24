@@ -54,11 +54,11 @@ func (a *api) pruneStaleShareUploads(ctx context.Context) *store.ShareUploadClea
 	cleanup, err := a.store.PruneStaleShareUploads(ctx)
 	if err != nil {
 		slog.Error("stale share upload cleanup failed", "event", "share_upload_cleanup_failed",
-			"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "material_photos", cleanup.MaterialPhotos, "failed_files", cleanup.FailedFiles, "error", err)
+			"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "material_photos", cleanup.MaterialPhotos, "inspirations", cleanup.Inspirations, "failed_files", cleanup.FailedFiles, "error", err)
 		return nil
 	}
 	slog.Info("stale share upload cleanup finished", "event", "share_upload_cleanup",
-		"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "material_photos", cleanup.MaterialPhotos, "failed_files", cleanup.FailedFiles)
+		"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "material_photos", cleanup.MaterialPhotos, "inspirations", cleanup.Inspirations, "failed_files", cleanup.FailedFiles)
 	return &cleanup
 }
 

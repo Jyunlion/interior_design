@@ -37,7 +37,7 @@ function stubApi(pairs: BeforeAfterPair[]) {
       if (method === 'PUT') {
         return Promise.resolve(jsonResponse([]))
       }
-      return Promise.resolve(jsonResponse({ pairs, photos }))
+      return Promise.resolve(jsonResponse(url.endsWith('/inspirations') ? [] : { pairs, photos }))
     }),
   )
   return requests

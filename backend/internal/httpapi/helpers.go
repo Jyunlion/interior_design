@@ -49,6 +49,15 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"the inspiration library is full":                         "靈感圖庫最多 1000 張，先刪掉用不到的再加",
+	"too many unsaved inspiration photos":                     "太多照片上傳後還沒存，先按「存到圖庫」再繼續加",
+	"inspiration text is too long":                            "備註最多 300 字，出處最多 100 字",
+	"inspiration photo is missing":                            "照片找不到了，請重新選照片",
+	"add 1 to 60 inspiration photos":                          "一次請加 1 到 60 張照片",
+	"pick 1 to 30 inspirations":                               "一次請選 1 到 30 張照片",
+	"pick photos and a tag":                                   "請先選照片，再選空間或風格",
+	"unknown inspiration room":                                "請重新選空間",
+	"unknown inspiration style":                               "請重新選風格",
 	"a work order needs 1 to 100 lines":                       "發包單請列 1 到 100 個項目",
 	"unknown work order mode":                                 "請選「每項單價」或「一個總價」",
 	"a work order line needs a name of reasonable length":     "每個項目都要有名稱，最多 200 字；空間最多 20 字",

@@ -6,7 +6,7 @@ const typesText = /target\.value(?! = )|<textarea|<MoneyField|\.inputProps\}/
 const keepsTyping = /\buse(?:UnsavedEdit|KeepTyping)(?:<\w+>)?\(/
 
 const theParentHoldsTheValue: readonly string[] = [
-  'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/FirstMeetingCard.tsx', 'components/FirstMeetingReview.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemNameField.tsx',
+  'components/AgendaLineRow.tsx', 'components/CabinetFields.tsx', 'components/DrawingTradesField.tsx', 'components/ExpectedPayOnField.tsx', 'components/FirstMeetingCard.tsx', 'components/FirstMeetingReview.tsx', 'components/InspirationNoteFields.tsx', 'components/InvoiceInfoFields.tsx', 'components/ItemNameField.tsx',
   'components/ItemSizeFields.tsx', 'components/ItemSpaceField.tsx', 'components/LineItemsEditor.tsx', 'components/ListPlanRow.tsx', 'components/MeasurementOpenings.tsx', 'components/MoneyInput.tsx', 'components/NeedFields.tsx',
   'components/OutletFields.tsx', 'components/PaidOnField.tsx', 'components/PaymentMethodFields.tsx', 'components/ProposalSectionCard.tsx', 'components/SelectionPriceField.tsx',
   'components/SelectionTradeField.tsx', 'components/SpacePicker.tsx', 'components/SurfaceMaterialFields.tsx', 'components/case/NewSelectionDeadline.tsx', 'components/case/WarrantyItemsEditor.tsx',
@@ -19,7 +19,7 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/CatalogPicker.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
+  'components/CatalogPicker.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx',
   'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
 ]
 

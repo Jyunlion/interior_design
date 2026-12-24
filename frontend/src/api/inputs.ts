@@ -320,3 +320,9 @@ import type { TransferBatchInput } from './types.ts'
 export const transferBatchInput = only<TransferBatchInput>({ amount: true, paidOn: true, accountLast5: true, parts: true })
 import type { CaseCoverInput } from './types.ts'
 export const caseCoverInput = only<CaseCoverInput>({ photoId: true })
+import type { InspirationBatchInput, InspirationFromPhotoInput, InspirationInput, InspirationPicksInput, InspirationTagsInput } from './types.ts'
+export const inspirationInput = only<InspirationInput>({ room: true, styles: true, note: true, source: true, favourite: true })
+export const inspirationBatchInput = only<InspirationBatchInput>({ photoIds: true, room: true, styles: true, note: true, source: true })
+export const inspirationTagsInput = only<InspirationTagsInput>({ ids: true, room: true, styles: true })
+export const inspirationFromPhotoInput = only<InspirationFromPhotoInput>({ room: true })
+export const inspirationPicksInput = only<InspirationPicksInput>({ ids: true })

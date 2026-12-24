@@ -89,6 +89,8 @@ const (
 	canaryLibraryPhone  leakCanary = "library material vendor contact"
 	canaryLibraryPrice  leakCanary = "library material price"
 	canaryLibraryNote   leakCanary = "library material note"
+	canaryInspireNote   leakCanary = "inspiration note"
+	canaryInspireSource leakCanary = "inspiration source"
 	canaryProposal      leakCanary = "design proposal content"
 	canaryProposalNote  leakCanary = "design proposal designer note"
 	canaryAgreement     leakCanary = "design agreement terms"
@@ -144,6 +146,7 @@ var commonDeniedKeys = []string{
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 	"profitDrop", "profitLevelSeen", "unknownTrades", "materialsExcluded", "materialsMissing", "materialTrades", "crewPrices", "crewPricesBack", "crewPricesOpenIn", "usedTotal", "changedAfterUse",
 	"workOrderExtras", "workOrdersQuestioned", "addedAfterDone", "sourceKey",
+	"inspirationId", "styles", "room", "favourite", "proposedCases", "likedByCases", "dislikedByCases", "withoutConsent",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -226,6 +229,7 @@ type leakSweepSeed struct {
 	handoffPhoto        int64
 	reworkPhoto         int64
 	proposalPhoto       int64
+	inspirationPhoto    int64
 	selectionPhoto      int64
 	otherSelectionPhoto int64
 	draftSelectionPhoto int64
@@ -300,7 +304,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCaseBudget:   "2468013",
 			canaryOtherNotice:  "OTHERNOTICECANARY",
 			canaryCrewCHandoff: "CREWCHANDOFFCANARY", canaryOtherHandoff: "OTHERHANDOFFCANARY",
-			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY",
+			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY", canaryInspireNote: "INSPIRENOTECANARY", canaryInspireSource: "INSPIRESOURCECANARY",
 			canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
 			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryContract:  "CONTRACTCANARY",
@@ -545,7 +549,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		Added: []store.CabinetAddition{{Space: "陽台", Name: "放清潔用品的櫃子"}}}, http.StatusOK)
 	seed.link(store.ShareCabinets, cabinets)
 
-	seed.proposalPhoto = tc.uploadPhoto(caseID).ID
+	inspiration := tc.newInspiration("leak sweep", store.InspirationBatchInput{Room: "living", Styles: []string{"japanese"}, Note: value(canaryInspireNote), Source: value(canaryInspireSource)})
+	seed.inspirationPhoto = inspiration.ID
+	seed.proposalPhoto = tc.proposalItemsFromInspirations(caseID, inspiration.ID)[0].PhotoID
 	proposal := tc.sentProposal(caseID, store.ProposalInput{Title: "客廳風格", DesignerNote: value(canaryProposalNote), Options: []store.ProposalOptionInput{
 		{Name: "木質", Sections: []store.ProposalSectionInput{{Name: "客廳", Items: []store.ProposalItemInput{{PhotoID: seed.proposalPhoto, Title: value(canaryProposal)}}}}},
 	}})
@@ -772,6 +778,7 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		proposalPhotoStatus = http.StatusOK
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.proposalPhoto), proposalPhotoStatus)
+	fetch(fmt.Sprintf("/api/inspiration-photos/%d", seed.inspirationPhoto), http.StatusUnauthorized)
 	todoPhotoStatus := http.StatusNotFound
 	if kind == store.SharePeer || kind == store.ShareProgress {
 		todoPhotoStatus = http.StatusOK

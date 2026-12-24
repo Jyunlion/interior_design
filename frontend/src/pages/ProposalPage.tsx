@@ -5,6 +5,7 @@ import type { Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseNeeds from '../components/CaseNeeds.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import KeepPhoto, { KeepPhotoNotice } from '../components/KeepPhoto.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProposalBoard from '../components/ProposalBoard.tsx'
@@ -18,9 +19,21 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { chosenOptionName, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
+import { roomOfSpace } from '../lib/roomOfSpace.ts'
 import { messageWithLink } from '../lib/share.ts'
+import { useKeptPhotos } from '../lib/useKeptPhotos.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
+
+function SentProposalBoard({ proposal: { caseId, options } }: { proposal: Proposal }) {
+  const kept = useKeptPhotos(caseId)
+  return (
+    <>
+      <ProposalBoard options={options} photoSrc={photoUrl} photoAction={(photoId, label, space) => <KeepPhoto kept={kept} photoId={photoId} label={label} room={roomOfSpace(space)} />} />
+      <KeepPhotoNotice kept={kept} photoIds={options.flatMap(({ sections }) => sections).flatMap(({ items }) => items.map(({ photoId }) => photoId))} />
+    </>
+  )
+}
 
 function ProposalPage() {
   const proposalId = Number(useParams().proposalId)
@@ -144,7 +157,7 @@ function ProposalPage() {
       )}
       <h2>{proposal.title}</h2>
       {proposal.designerNote && <p className="hint pre-wrap">內部備註（業主看不到）：{proposal.designerNote}</p>}
-      <ProposalBoard options={proposal.options} photoSrc={photoUrl} />
+      <SentProposalBoard proposal={proposal} />
       {proposal.status === 'sent' && !newerId && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (
         <ActionBar>
