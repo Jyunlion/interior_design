@@ -326,6 +326,7 @@ func TestTwoTapsAtOnceMakeOneChangeOrder(t *testing.T) {
 	sc := newSelectionCase(t)
 	floor := sc.addSelection(sc.caseID, store.SelectionInput{Item: "地板", Spec: "海島型", PriceDelta: delta(12000)})
 	sc.confirmSelections(sc.caseID)
+	sc.useProductionPool()
 	ids := make(chan int64, 2)
 	for range 2 {
 		go func() { ids <- sc.toChangeOrder(http.StatusOK, floor.ID).ID }()

@@ -38,7 +38,7 @@ func clonedDatabaseURL(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("parse %s: %v", databaseURLEnv, err)
 	}
-	return cloneURL
+	return withParameter(t, cloneURL, "jit", "off")
 }
 
 func ensureTemplate(ctx context.Context, baseURL string) (name string, err error) {

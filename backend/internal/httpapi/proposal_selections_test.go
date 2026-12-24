@@ -113,6 +113,7 @@ func TestProposalSelectionsSurviveDoubleTapsAndNewVersions(t *testing.T) {
 		}
 		return picked
 	}
+	tc.useProductionPool()
 	var taps sync.WaitGroup
 	for range 4 {
 		taps.Go(func() { tc.selectionsFromProposal(first.ID, http.StatusOK, pick(first)...) })

@@ -205,6 +205,7 @@ func TestSelectionIsSavedToTheLibraryOnlyOnce(t *testing.T) {
 	selection := tc.newSelection(caseID, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "冠軍 60x60 霧面灰", Note: "貼法 1/3 錯縫", PhotoIDs: []int64{photo.ID}})
 	path := fmt.Sprintf("/api/selections/%d/material", selection.ID)
 
+	tc.useProductionPool()
 	var taps sync.WaitGroup
 	for range 4 {
 		taps.Go(func() {

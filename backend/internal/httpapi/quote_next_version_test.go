@@ -243,6 +243,7 @@ func TestSigningAndRevisingAtOnceLeavesOneOutcome(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
+	tc.useProductionPool()
 	for round := range 6 {
 		caseID, first := tc.sentQuote(fmt.Sprintf("同時 %d", round))
 		client := tc.anonymous()
