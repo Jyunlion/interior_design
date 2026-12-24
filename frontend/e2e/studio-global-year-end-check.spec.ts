@@ -71,7 +71,7 @@ test('year-end check lists an un-invoiced payment, an unpaid billing and an expe
 
     await test.step('filling the invoice number on the money page clears the un-invoiced payment', async () => {
       await page.goto('/money')
-      await page.getByRole('button', { name: '去填號碼' }).click()
+      await page.getByRole('heading', { name: '還沒開發票' }).click()
       const input = page.getByRole('textbox', { name: `${caseName}・工程款（中期款） 發票號碼`, exact: true })
       await input.fill('AB-12345678')
       await input.locator('xpath=ancestor::form').getByRole('button', { name: '儲存', exact: true }).click()

@@ -28,15 +28,11 @@ export function triggerSettingLabel(trigger: MilestoneTrigger): string {
   return `請款時機：${triggerName(trigger)}${trigger.reported ? reportedText : met}`
 }
 
-export function billingReadyLabel(milestone: PaymentMilestone): string {
-  const trigger = milestone.trigger
-  if (milestone.retentionDue && milestone.retentionDueOn) {
-    return `可以請款：${installmentLabel(milestone)}（保留款到期 ${monthDay(milestone.retentionDueOn)}）`
+export function metConditionText({ trigger, retentionDue, retentionDueOn }: PaymentMilestone): string {
+  if (retentionDue && retentionDueOn) {
+    return `保留款到期 ${monthDay(retentionDueOn)}`
   }
-  if (!trigger?.metOn) {
-    return `可以請款：${installmentLabel(milestone)}`
-  }
-  return `可以請款：${installmentLabel(milestone)}（${triggerName(trigger)} ${monthDay(trigger.metOn)}）`
+  return trigger?.metOn ? `${triggerName(trigger)} ${monthDay(trigger.metOn)}` : ''
 }
 
 export const billingDueAnchor = 'billing-due'
@@ -45,6 +41,14 @@ export const milestoneSplitAnchor = 'milestone-split'
 
 export function billingDuePath(caseId: number): string {
   return `/cases/${caseId}?tab=payments#${billingDueAnchor}`
+}
+
+export function installmentAnchor(id: number): string {
+  return `payment-${id}`
+}
+
+export function installmentPath(caseId: number, id: number): string {
+  return `/cases/${caseId}?tab=payments#${installmentAnchor(id)}`
 }
 
 export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {

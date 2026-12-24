@@ -3,9 +3,12 @@ import { Link } from 'react-router'
 import type { CrewContact, Payable } from '../api/types.ts'
 import '../styles/payables-list.css'
 import { duePayables, duePayableText, payableMessage, payablesByPayee, validPaidOn, type PayeeDues } from '../lib/expenses.ts'
-import { formatNearDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatNearDate, formatMoney, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
+import { foldRows } from '../lib/foldRows.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import Money from './Money.tsx'
+import MoneyFold from './MoneyFold.tsx'
+import MoreRows from './MoreRows.tsx'
 import PaidOnField from './PaidOnField.tsx'
 import PayeeContactLink from './PayeeContactLink.tsx'
 
@@ -88,7 +91,10 @@ function PayeeFold({ dues, due, contacts, today, open, onOpenChange, onPaid }: {
           <span className="group__main">
             <strong>{dues.payee}</strong>
             {due.length > 0 ? (
-              <span className="text-danger">{due.length} 筆到付款日了</span>
+              <span className="text-danger">
+                {due.length} 筆到付款日了
+                {due.length < dues.items.length && `，${unbrokenMoney(sumOf(due))}`}
+              </span>
             ) : (
               <span className="muted">{dues.items.length} 筆</span>
             )}
@@ -120,36 +126,51 @@ function PayeeFold({ dues, due, contacts, today, open, onOpenChange, onPaid }: {
   )
 }
 
-type Props = { payables: Payable[]; contacts: CrewContact[] | null; today: string; openDue: boolean; onPaid: MarkPaid }
+type Props = { payables: Payable[]; contacts: CrewContact[] | null; today: string; arrived: boolean; onPaid: MarkPaid }
 
-function PayablesList({ payables, contacts, today, openDue, onPaid }: Props) {
+function PayablesList({ payables, contacts, today, arrived, onPaid }: Props) {
   const due = duePayables(payables, today)
   const dueOf = (payee: string) => due.filter((item) => item.payee === payee)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
-  const firstDue = (payee: string) => {
-    const index = due.findIndex((item) => item.payee === payee)
-    return index < 0 ? due.length : index
-  }
-  const payees = payablesByPayee(payables).sort((a, b) => firstDue(a.payee) - firstDue(b.payee))
+  const [laterShown, setLaterShown] = useState(false)
+  const firstDue = (payee: string) => due.findIndex((item) => item.payee === payee)
+  const payees = payablesByPayee(payables)
+  const duePayees = payees.filter(({ payee }) => firstDue(payee) >= 0).sort((a, b) => firstDue(a.payee) - firstDue(b.payee))
+  const { first: firstDuePayees, hidden: hiddenDue } = arrived ? { first: duePayees, hidden: 0 } : foldRows(duePayees, 3)
+  const laterPayees = payees.filter((dues) => !duePayees.includes(dues))
+  const fold = (dues: PayeeDues) => (
+    <PayeeFold
+      key={dues.payee}
+      dues={dues}
+      due={dueOf(dues.payee)}
+      contacts={contacts}
+      today={today}
+      open={toggled[dues.payee] ?? (arrived && dueOf(dues.payee).length > 0)}
+      onOpenChange={(open) => setToggled((current) => ({ ...current, [dues.payee]: open }))}
+      onPaid={onPaid}
+    />
+  )
+
   return (
-    <section className="stack" aria-label="應付款" id="payables">
-      <h2 className="section-title">
-        應付款 <span className="muted">{due.length > 0 ? `${due.length} 筆到付款日了，共 ${formatMoney(sumOf(due))}` : '點開看每一筆'}</span>
-      </h2>
-      <ul className="group">
-        {payees.map((dues) => (
-          <PayeeFold
-            key={dues.payee}
-            dues={dues}
-            due={dueOf(dues.payee)}
-            contacts={contacts}
-            today={today}
-            open={toggled[dues.payee] ?? (openDue && dueOf(dues.payee).length > 0)}
-            onOpenChange={(open) => setToggled((current) => ({ ...current, [dues.payee]: open }))}
-            onPaid={onPaid}
-          />
-        ))}
-      </ul>
+    <section className="stack" aria-label="該付的錢" id="payables">
+      {due.length > 0 ? (
+        <>
+          <h2 className="section-title">
+            該付的錢{' '}
+            <span className="muted">
+              {due.length} 筆到付款日了，共 {formatMoney(sumOf(due))}
+            </span>
+          </h2>
+          <ul className="group money-act">
+            {(laterShown ? [...duePayees, ...laterPayees] : firstDuePayees).map(fold)}
+            <MoreRows hidden={hiddenDue + laterPayees.length} open={laterShown} onToggle={() => setLaterShown(!laterShown)} unit={hiddenDue > 0 ? '位' : '位還沒到付款日'} />
+          </ul>
+        </>
+      ) : (
+        <MoneyFold title="應付款，還沒到付款日" count={payables.length} total={sumOf(payables)} open={arrived || undefined}>
+          <ul className="group">{laterPayees.map(fold)}</ul>
+        </MoneyFold>
+      )}
     </section>
   )
 }

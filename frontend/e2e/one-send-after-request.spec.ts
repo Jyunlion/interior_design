@@ -90,7 +90,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.getByRole('link', { name: '填工作室資料' }).click()
       await page.getByLabel('帳號', { exact: true }).fill('123456789012')
       await page.getByRole('button', { name: '儲存並回到剛才的頁面' }).click()
-      await expect(page.getByText(/^可以請款：設計費（簽約）/)).toBeInViewport()
+      await expect(page.locator('.timeline__step--due').filter({ hasText: '設計費（簽約）' })).toBeInViewport()
       await ask.click()
       await expectOnlySend(page, feeSend)
       await expectStoppedAt(page, '設計費（簽約）')

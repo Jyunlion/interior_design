@@ -29,8 +29,8 @@ test('the case page lists what home counts, with what can be billed and repeated
   await accessibilityChecker(page).check('案件頁完整提醒')
 
   await alerts.getByRole('link', { name: /^可以請款 2 期/ }).click()
-  await expect(page.getByText(/^可以請款：設計費（設計簽約）（業主簽設計委託單/)).toBeInViewport()
-  await expect(page.getByText(/^可以請款：工程款（簽約）（業主確認報價/)).toBeVisible()
+  await expect(page.locator('.timeline__step--due').filter({ hasText: '設計費（設計簽約）' })).toBeInViewport()
+  await expect(page.locator('.timeline__step--due').filter({ hasText: '工程款（簽約）' })).toBeVisible()
 
   await alerts.getByRole('button', { name: /^還有 1 件/ }).click()
   await alerts.getByRole('button', { name: /^待辦：矽利康 10 件/ }).click()

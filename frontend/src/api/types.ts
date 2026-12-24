@@ -1525,6 +1525,7 @@ export type Receivable = {
   dueOn?: string
   daysOverdue?: number
   transferReported?: boolean
+  reportedAmount?: number
   lastRemindedAt?: string | null
   remindCount?: number
   shareToken?: string
@@ -1538,6 +1539,7 @@ export type RetentionReceivable = {
   amount: number
   retentionMonths: number
   dueOn: string
+  clientName?: string
 }
 
 export type Collection = {
@@ -1598,8 +1600,11 @@ export type CaseProfit = {
   seenLevel: ProfitLevel
 }
 
+export type MonthMoney = { month: string; received: number; spent: number }
+
 export type ReceivablesOverview = {
   month: string
+  months: MonthMoney[]
   collectedThisMonth: number
   collectedLastMonth: number
   outstanding: number

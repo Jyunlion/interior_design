@@ -1,4 +1,4 @@
-import type { Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
+import type { CaseMargin, Expense, Payable, ReportAcceptedCase, TradeProfit } from '../api/types.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
@@ -222,4 +222,23 @@ export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTot
     return { ...totals, ...margins, estimate: null, overCost: false }
   }
   return { ...totals, ...margins }
+}
+
+export type MarginRow = { note: string; figure: ExpectedMargin | null }
+
+function missingCostNote({ unknownTrades, materialTrades = [] }: Pick<CaseMargin, 'unknownTrades' | 'materialTrades'>): string {
+  if (unknownTrades > 0) {
+    return `少算 ${unknownTrades} 個工種`
+  }
+  return materialTrades.length > 0 ? '材料費未齊' : ''
+}
+
+export function marginRow(margin: CaseMargin): MarginRow {
+  const revenue = margin.contractTotal - (margin.contractTax ?? 0)
+  if (!margin.completed) {
+    return { note: ['預估毛利', missingCostNote(margin)].filter(Boolean).join('・'), figure: expectedMargin(revenue, margin.expectedCost, margin.atMost ?? false) }
+  }
+  const quoted = expectedMargin(revenue, margin.estimatedCost, (margin.missingCostItems ?? 0) > 0)
+  const comparison = missingCostNote({ ...margin, unknownTrades: 0 }) || (quoted?.percent != null ? `報價${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : '')
+  return { note: ['實際毛利', comparison].filter(Boolean).join('・'), figure: { ...grossMargin(revenue, margin.expenseTotal), atMost: false } }
 }

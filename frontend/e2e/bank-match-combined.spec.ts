@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openInstallment, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 type Payments = { milestones: { id: number; shareToken: string }[] }
@@ -62,6 +62,7 @@ test('designer pastes a bank statement, sees three match states, confirms one an
     await page.goto(`/cases/${withTail.caseId}?tab=payments`)
     const milestone = page.getByRole('listitem').filter({ hasText: '簽約' })
     await expect(milestone.getByText('已收款', { exact: true })).toBeVisible()
+    await openInstallment(page, '工程款（簽約）')
     await expect(milestone.getByLabel('收款紀錄')).toContainText(`收 NT$ ${twd(amounts.tail)}`)
   })
 
