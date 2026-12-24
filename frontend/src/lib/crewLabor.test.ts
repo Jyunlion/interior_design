@@ -46,6 +46,8 @@ describe('crewLabor', () => {
     expect(laborPayDue(2500, days, 5000)).toEqual({ workerDays: 5, payable: 12500, due: 7500 })
     expect(laborPayDue(2500, days, 13000).due).toBe(0)
     expect(laborPayDue(2500, [], 0).due).toBe(0)
+    expect(crewLaborLine({ dayRate: 2500, claimed: 5000, direct: 1000, days })).toBe('已出工 5 工、應計 NT$ 12,500、已請 NT$ 5,000、設計師另外記 NT$ 1,000、還可請 NT$ 6,500')
+    expect(designerLaborLine(2500, days, 5000, 8000)).toMatchObject({ over: true, text: expect.stringContaining('另外記 NT$ 8,000・超過 NT$ 500') })
   })
 
   it('accepts whole workers from 1 to 20', () => {

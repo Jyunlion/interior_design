@@ -83,6 +83,13 @@ func (claim CrewClaim) CrewStatus() CrewClaimStatus {
 	return claim.Status
 }
 
+func (claim CrewClaim) AdjustedAmount() *int64 {
+	if claim.ExpenseAmount == nil || *claim.ExpenseAmount == claim.Amount {
+		return nil
+	}
+	return claim.ExpenseAmount
+}
+
 func (claim CrewClaim) Payee() string {
 	if name := strings.TrimSpace(claim.CrewName); name != "" {
 		return name
@@ -129,7 +136,7 @@ func scanCrewClaim(row interface{ Scan(...any) error }) (CrewClaim, error) {
 		return CrewClaim{}, err
 	}
 	var err error
-	if claim.Pay, err = pay.of(claim.Trade); err != nil {
+	if claim.Pay, err = pay.of(tradedVisit{ID: claim.CrewAssignmentID, Trade: claim.Trade}); err != nil {
 		return CrewClaim{}, err
 	}
 	claim.ExpenseAmount = nullableID(expenseAmount)
@@ -476,7 +483,7 @@ func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewC
 			&claim.ReturnReason, &paid, &createdAt}, pay.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan crew contact claim: %w", err)
 		}
-		if claim.Pay, err = pay.of(claim.Trade); err != nil {
+		if claim.Pay, err = pay.of(tradedVisit{ID: claim.CrewAssignmentID, Trade: claim.Trade}); err != nil {
 			return nil, err
 		}
 		claim.Status = CrewClaim{Status: claim.Status, ExpensePaid: paid}.CrewStatus()

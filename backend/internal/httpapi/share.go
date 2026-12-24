@@ -209,6 +209,7 @@ type shareCrew struct {
 type shareCrewLabor struct {
 	DayRate int64                 `json:"dayRate"`
 	Claimed int64                 `json:"claimed"`
+	Direct  int64                 `json:"direct,omitempty"`
 	Days    []shareCrewLaborEntry `json:"days"`
 	Ack     *store.CrewPayAck     `json:"ack"`
 }
@@ -227,12 +228,13 @@ func crewLabor(assignment store.CrewAssignment) *shareCrewLabor {
 	for i, day := range assignment.LaborDays {
 		days[i] = shareCrewLaborEntry{WorkOn: day.WorkOn, Workers: day.Workers, Note: day.Note}
 	}
-	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ClaimedPay, Days: days, Ack: assignment.PayAck}
+	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ChargedPay, Direct: assignment.DirectPay, Days: days, Ack: assignment.PayAck}
 }
 
 type shareCrewPay struct {
 	Agreed  int64             `json:"agreed"`
 	Claimed int64             `json:"claimed"`
+	Direct  int64             `json:"direct,omitempty"`
 	Ack     *store.CrewPayAck `json:"ack"`
 
 	Stages       []domain.CrewPayStage `json:"stages,omitempty"`
@@ -245,7 +247,7 @@ func crewPay(assignment store.CrewAssignment, caseAccepted bool) *shareCrewPay {
 		return nil
 	}
 	split := assignment.PaySplit()
-	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay, Ack: assignment.PayAck,
+	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ChargedPay, Direct: assignment.DirectPay, Ack: assignment.PayAck,
 		Stages: split.Stages, SplitUnknown: split.Unknown, CaseAccepted: caseAccepted && len(split.Stages) > 0}
 }
 

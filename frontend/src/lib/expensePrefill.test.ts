@@ -27,6 +27,8 @@ describe('crewPayExpense', () => {
 
   it('prefills the lump sum left after the crew claims', () => {
     expect(crewPayExpense({ agreedPay: 65000, dayRate: null, claimedPay: 20000 })).toEqual({ amount: 45000, note: '包工 議定 NT$ 65,000，已扣師傅請款 NT$ 20,000' })
+    expect(crewPayExpense({ agreedPay: 65000, dayRate: null, claimedPay: 30000, chargedPay: 25000, directPay: 5000 })).toEqual({ amount: 35000, note: '包工 議定 NT$ 65,000，已扣師傅請款 NT$ 25,000、另外記的 NT$ 5,000' })
+    expect(crewPayExpense({ agreedPay: 65000, dayRate: null, claimedPay: 0, directPay: 65000 })).toBeNull()
     expect(crewPayExpense({ agreedPay: 65000, dayRate: null, claimedPay: 0 })).toEqual({ amount: 65000, note: '包工 議定 NT$ 65,000' })
   })
 

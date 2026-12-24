@@ -96,6 +96,8 @@ describe('labels', () => {
     expect(outgoing('crew_agreed', { payAt: 'entry' })).toBe('談好的工錢，12/16 進場付')
     expect(outgoing('crew_agreed', { payAt: 'finish', paymentNote: '看進度付' })).toBe('談好的工錢，12/16 完工後付，發包單寫「看進度付」，先全排在完工日')
     expect(outgoing('crew_agreed', { payAt: 'finish', on: '2026-12-20' })).toBe('談好的工錢，12/16 完工該付，還沒付清')
+    expect(outgoing('crew_agreed', { payAt: 'acceptance' })).toBe('談好的工錢，預計 12/16 驗收後付')
+    expect(outgoing('crew_agreed', { payAt: 'acceptance', on: '2026-12-20' })).toBe('談好的工錢，12/16 驗收後該付，還沒付清')
     expect(itemLink({ caseId: 3, kind: 'crew_claim' })).toBe('/cases/3?tab=expenses#crew-claims')
     expect(itemLink({ caseId: 3, kind: 'crew_agreed' })).toBe('/cases/3?tab=schedule')
     expect(itemLink({ caseId: 3, kind: 'material' })).toBe('/cases/3?tab=selections#material-orders')

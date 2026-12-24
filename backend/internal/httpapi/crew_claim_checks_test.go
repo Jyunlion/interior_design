@@ -51,10 +51,10 @@ func TestDesignerClaimCarriesWhatWasAgreed(t *testing.T) {
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "泥作", Amount: 700})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈具行", Trade: "水電", Amount: 900})
 
-	want := store.CrewClaimPay{Agreed: agreedPay(158000), Charged: 160000, Paid: 90000, Elsewhere: 5000}
+	want := store.CrewClaimPay{Agreed: agreedPay(158000), Charged: 160000, Direct: 5000, Paid: 90000, Elsewhere: 0}
 	check := func(name string, got store.CrewClaimPay) {
 		t.Helper()
-		if got.Agreed == nil || *got.Agreed != *want.Agreed || got.DayRate != nil || got.Charged != want.Charged || got.Paid != want.Paid || got.Elsewhere != want.Elsewhere {
+		if got.Agreed == nil || *got.Agreed != *want.Agreed || got.DayRate != nil || got.Charged != want.Charged || got.Direct != want.Direct || got.Paid != want.Paid || got.Elsewhere != want.Elsewhere {
 			t.Errorf("%s pay = %+v, want %+v", name, got, want)
 		}
 	}
@@ -73,8 +73,8 @@ func TestDesignerClaimCarriesWhatWasAgreed(t *testing.T) {
 	if scheduled := tc.scheduled(caseID, visit); scheduled.ChargedPay != 158000 {
 		t.Errorf("schedule still says over after recording the agreed amount: %d", scheduled.ChargedPay)
 	}
-	if body := tc.anonymous().rawGet("/api/share/" + token); strings.Contains(body, "68000") || strings.Contains(body, "chargedPay") || strings.Contains(body, "elsewhere") {
-		t.Errorf("crew link shows what the designer recorded: %s", body)
+	if body := tc.anonymous().rawGet("/api/share/" + token); strings.Contains(body, "chargedPay") || strings.Contains(body, "expense") || strings.Contains(body, "elsewhere") {
+		t.Errorf("crew link shows the designer's own bookkeeping: %s", body)
 	}
 }
 
