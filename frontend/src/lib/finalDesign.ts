@@ -111,35 +111,47 @@ export function finalHeadline({ open, settled, unsigned }: FinalDesign): string 
 
 export const startableKinds: FinalKind[] = ['needs', 'outlets', 'cabinets', 'sizes']
 
-function settledBy(kind: FinalKind, { by, at, inPerson }: Pick<FinalRecord, 'by' | 'at' | 'inPerson'>): string {
+export type SettledText = { title: string; version: string; note: string; day: string }
+
+function settledBy(kind: FinalKind, { by, inPerson }: Pick<FinalRecord, 'by' | 'inPerson'>): string {
   if (inPerson) {
-    return [at && formatShortDate(at), '當面選定'].filter(Boolean).join(' ')
+    return '當面選定'
   }
-  const name = kind === 'sizes' ? { client: '業主', designer: '設計師' }[by] ?? by : by
-  return [name, at && formatShortDate(at), settledWords[kind]].filter(Boolean).join(' ')
+  const name = kind === 'sizes' ? ({ client: '業主', designer: '設計師' }[by] ?? by) : by
+  return [name, settledWords[kind]].filter(Boolean).join(kind === 'sizes' ? '' : ' ')
 }
 
-export function recordText(kind: FinalKind, record: FinalRecord): { title: string; note: string } {
-  return { title: [record.title || finalKindNames[kind], record.version && `第 ${record.version} 版`].filter(Boolean).join(' '), note: [record.detail, settledBy(kind, record)].filter(Boolean).join('・') }
+export function recordText(kind: FinalKind, record: FinalRecord): SettledText {
+  return {
+    title: record.title || finalKindNames[kind],
+    version: record.version ? `第 ${record.version} 版` : '',
+    note: [record.detail, settledBy(kind, record)].filter(Boolean).join('・'),
+    day: record.at ? formatShortDate(record.at) : '',
+  }
 }
 
 export function groupTitle({ kind, records }: FinalGroup): string {
   return `${finalKindNames[kind]} ${records.length} ${units[kind] ?? '份'}`
 }
 
-export function latestText({ kind, records }: FinalGroup): string {
-  const latest = records.reduce((newest, record) => ((record.at ?? '') > (newest.at ?? '') ? record : newest))
-  return `最近 ${settledBy(kind, latest)}`
+export function latestDay({ records }: FinalGroup): string {
+  const newest = records.map(({ at }) => at ?? '').sort().at(-1)
+  return newest ? `最近 ${formatShortDate(newest)}` : ''
 }
 
 export function hasClientPage(design: FinalDesign): boolean {
   return design.settled.some(({ kind }) => clientPageKinds.includes(kind))
 }
 
+function listTitle({ kind, records: [record] }: FinalGroup): string {
+  const { title, version } = recordText(kind, record)
+  return [title, version].filter(Boolean).join(' ')
+}
+
 export function finalDesignMessage(caseData: MessageCase, design: FinalDesign, link: string): string {
   const parts = design.settled
     .filter(({ kind }) => clientPageKinds.includes(kind))
-    .map((group) => (units[group.kind] ? groupTitle(group) : recordText(group.kind, group.records[0]).title))
+    .map((group) => (units[group.kind] ? groupTitle(group) : listTitle(group)))
   const later = design.open.length > 0 ? '還沒定的，等您確認後也會出現在同一頁。' : ''
   return `${clientGreeting(caseData)}，「${caseData.name}」目前定案的內容整理好了：${parts.join('、')}。每個空間選了什麼、做多大都在這一頁，可以列印留存。${later}\n${link}`
 }

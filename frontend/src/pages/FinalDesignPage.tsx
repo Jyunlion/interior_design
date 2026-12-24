@@ -1,43 +1,25 @@
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, finalDesignApi } from '../api/client.ts'
-import type { Case, FinalDesign, FinalGroup, FinalKind } from '../api/types.ts'
+import type { Case, CaseClientTodo, FinalDesign, FinalKind } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
-import ReadinessGapRow from '../components/case/ReadinessGapRow.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import OpenItems from '../components/final/OpenItems.tsx'
+import SettledList from '../components/final/SettledList.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
-import { finalDesignMessage, finalHeadline, finalKindNames, gapScreen, groupByCrew, groupTitle, hasClientPage, kindScreen, latestText, neededText, recordScreen, recordText, startableKinds } from '../lib/finalDesign.ts'
+import { useCombinedReminder } from '../components/useCombinedReminder.tsx'
+import { reminderList } from '../lib/combinedReminder.ts'
+import { finalDesignMessage, finalHeadline, finalKindNames, hasClientPage, kindScreen, startableKinds } from '../lib/finalDesign.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
+import { openByOwner } from '../lib/openFinal.ts'
 import { agreedDesignPath } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/crew-readiness.css'
 import '../styles/final-design.css'
 
 type PlaceProps = { caseId: number; from: ListEntry }
-
-function OpenItems({ caseData, design, from, onChanged }: { caseData: Case; design: FinalDesign; from: ListEntry; onChanged: () => void }) {
-  const today = todayInTaipei()
-  return groupByCrew(design.open).map(({ crew, items }) => (
-    <section key={crew?.assignmentId ?? 0} className="final-open" aria-label={neededText(crew, today)}>
-      <h3>{neededText(crew, today)}</h3>
-      <ul className="group">
-        {items.map((item) => (
-          <ReadinessGapRow
-            key={`${item.kind}-${item.id ?? 0}`}
-            caseData={caseData}
-            assignmentId={crew?.assignmentId ?? 0}
-            gap={item}
-            startsOn={crew?.startsOn ?? ''}
-            screen={gapScreen(caseData.id, item, from)}
-            onChanged={onChanged}
-          />
-        ))}
-      </ul>
-    </section>
-  ))
-}
 
 function UnsignedDrawings({ caseId, from, drawings }: PlaceProps & { drawings: FinalDesign['unsigned'] }) {
   return (
@@ -57,38 +39,6 @@ function UnsignedDrawings({ caseId, from, drawings }: PlaceProps & { drawings: F
         <span aria-hidden="true">›</span>
       </Link>
     </section>
-  )
-}
-
-function SettledGroup({ caseId, from, group }: PlaceProps & { group: FinalGroup }) {
-  const { kind, records } = group
-  const lines = records.map((record) => {
-    const { title, note } = recordText(kind, record)
-    return (
-      <Link key={record.id} className="group__link" to={recordScreen(caseId, kind, record, from)}>
-        <span className="group__main">
-          <span className={records.length > 1 ? undefined : 'group__title'}>{title}</span>
-          <span className="muted">{note}</span>
-        </span>
-        <span aria-hidden="true">›</span>
-      </Link>
-    )
-  })
-  if (records.length === 1) {
-    return <li>{lines}</li>
-  }
-  return (
-    <li>
-      <details className="final-settled">
-        <summary>
-          <span className="group__main">
-            <span className="group__title">{groupTitle(group)}</span>
-            <span className="muted">{latestText(group)}</span>
-          </span>
-        </summary>
-        {lines}
-      </details>
-    </li>
   )
 }
 
@@ -114,28 +64,18 @@ function AbsentKinds({ caseId, from, title, kinds }: PlaceProps & { title: strin
   )
 }
 
-function FinalDesignPage() {
-  const caseId = Number(useParams().caseId)
-  const from = finalEntry(useSearchParams()[0])
-  const [caseData, setCaseData] = useState<Case | null>(null)
-  const [design, setDesign] = useState<FinalDesign | null>(null)
+type Loaded = { caseData: Case; design: FinalDesign; todos: CaseClientTodo[] }
+
+function FinalDesignView({ loaded: { caseData, design, todos }, from, header, error: loadError, onChanged }: { loaded: Loaded; from: ListEntry; header: ReactNode; error: string; onChanged: () => void }) {
   const [clientLink, setClientLink] = useState('')
   const [error, setError] = useState('')
-
-  const { load: reload } = useFreshLoad(
-    caseId,
-    () => Promise.all([api.getCase(caseId), finalDesignApi.get(caseId)]),
-    ([foundCase, foundDesign]) => {
-      setCaseData(foundCase)
-      setDesign(foundDesign)
-      setError('')
-    },
-    (failure) => setError(errorMessage(failure)),
-  )
+  const { client, designer, waiting } = openByOwner(design.open, todos, caseData.summary)
+  const reminder = useCombinedReminder({ caseData, list: reminderList(waiting, todayInTaipei()), unit: '件', onReminded: onChanged, className: 'button--block' })
+  const place = { caseId: caseData.id, from }
 
   async function share() {
     try {
-      const { token } = await api.progressLink(caseId)
+      const { token } = await api.progressLink(caseData.id)
       setClientLink(`${window.location.origin}${agreedDesignPath(token)}`)
       setError('')
     } catch (failure) {
@@ -143,8 +83,56 @@ function FinalDesignPage() {
     }
   }
 
+  const sendFinal = (style: string) =>
+    hasClientPage(design) && (
+      <button type="button" className={`button ${style}`} onClick={() => void share()}>
+        把定案內容傳給業主
+      </button>
+    )
+  const bar = reminder.button ?? sendFinal('button--secondary button--block')
+  const rows = { caseData, todos, from, onChanged }
+
+  return (
+    <main className={`page page--wide desk desk--right final-page${bar ? ' page--with-bar' : ''}`}>
+      {header}
+      <p className="sheet-case">{caseData.name}</p>
+      <div className="desk__main">
+        <ErrorText message={error || loadError} />
+        <h2 className="final-headline">{finalHeadline(design)}</h2>
+        {reminder.panel}
+        <OpenItems {...rows} owner="client" items={client} />
+        <OpenItems {...rows} owner="designer" items={designer} />
+      </div>
+      <div className="desk__side">
+        {design.settled.length > 0 && <SettledList {...place} groups={design.settled} action={reminder.button && sendFinal('button--quiet button--small')} />}
+        {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
+        {design.unsigned.length > 0 && <UnsignedDrawings {...place} drawings={design.unsigned} />}
+        <AbsentKinds {...place} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />
+        <AbsentKinds {...place} title="這案沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
+      </div>
+      {bar && <ActionBar>{bar}</ActionBar>}
+    </main>
+  )
+}
+
+function FinalDesignPage() {
+  const caseId = Number(useParams().caseId)
+  const from = finalEntry(useSearchParams()[0])
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [error, setError] = useState('')
+
+  const { load: reload } = useFreshLoad(
+    caseId,
+    () => Promise.all([api.getCase(caseId), finalDesignApi.get(caseId), api.clientTodos(caseId)]),
+    ([caseData, design, todos]) => {
+      setLoaded({ caseData, design, todos })
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
+
   const header = <PageHeader title="定案總覽" backTo={`/cases/${caseId}?tab=${from}`} />
-  if (!caseData || !design) {
+  if (!loaded) {
     return (
       <main className="page">
         {header}
@@ -152,38 +140,7 @@ function FinalDesignPage() {
       </main>
     )
   }
-  return (
-    <main className={`page${hasClientPage(design) ? ' page--with-bar' : ''}`}>
-      {header}
-      <p className="muted">{caseData.name}</p>
-      <ErrorText message={error} />
-      <h2 className="final-headline">{finalHeadline(design)}</h2>
-      <OpenItems caseData={caseData} design={design} from={from} onChanged={reload} />
-      {design.unsigned.length > 0 && <UnsignedDrawings caseId={caseId} from={from} drawings={design.unsigned} />}
-      {design.settled.length > 0 && (
-        <section className="stack" aria-labelledby="final-settled">
-          <h2 id="final-settled" className="section-title">
-            已定案
-          </h2>
-          <ul className="group">
-            {design.settled.map((group) => (
-              <SettledGroup key={group.kind} caseId={caseId} from={from} group={group} />
-            ))}
-          </ul>
-        </section>
-      )}
-      <AbsentKinds caseId={caseId} from={from} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />
-      <AbsentKinds caseId={caseId} from={from} title="這案沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
-      {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
-      {hasClientPage(design) && (
-        <ActionBar>
-          <button type="button" className="button button--secondary button--block" onClick={() => void share()}>
-            把定案內容傳給業主
-          </button>
-        </ActionBar>
-      )}
-    </main>
-  )
+  return <FinalDesignView key={loaded.caseData.id} loaded={loaded} from={from} header={header} error={error} onChanged={() => void reload()} />
 }
 
 export default FinalDesignPage

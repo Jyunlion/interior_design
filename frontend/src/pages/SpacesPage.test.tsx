@@ -55,9 +55,22 @@ afterEach(() => vi.unstubAllGlobals())
 describe('SpacesPage', () => {
   it('lists every space with its size, how much is settled and what is missing', async () => {
     open('/cases/7/spaces')
-    expect(await screen.findByRole('link', { name: /^主臥/ })).toHaveTextContent('主臥定了 1／34.2 坪・高 270 cm還差 冷氣高度、1 項需求')
+    expect(await screen.findByRole('link', { name: /^主臥/ })).toHaveTextContent('主臥4.2 坪・高 270 cm定了 1／3還差 冷氣高度、1 項需求')
     expect(screen.getByRole('link', { name: /^客廳/ })).toHaveTextContent('還沒開始')
     expect(screen.getByRole('link', { name: /^未分空間/ })).toHaveTextContent('1 項沒寫空間')
+  })
+
+  it('shows a space by its photo, else its outline, else its name on a plate, and lists bare names last', async () => {
+    const hall = spaceOf('玄關', { outlets: [outletOf(40, '感應燈', 110)] })
+    const balcony = spaceOf('陽台', { needs: [needOf(70, '曬衣桿')] })
+    const photographed = spaceOf('主臥', { rooms: [room('主臥')], sitePhotos: [{ id: 9, takenOn: '2026-12-02', summary: '' }] })
+    open('/cases/7/spaces', caseSpacesOf([living, balcony, photographed, hall]))
+    await screen.findByRole('link', { name: /^主臥/ })
+    const names = screen.getAllByRole('link').map(({ textContent }) => textContent).filter((text) => /主臥|客廳|玄關|陽台/.test(text ?? ''))
+    expect(names.map((text) => text?.slice(0, 2))).toEqual(['主臥', '玄關', '客廳', '陽台'])
+    expect(screen.getByRole('link', { name: /^主臥/ }).querySelector('img')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /^客廳/ }).querySelector('svg')).not.toBeNull()
+    expect(within(screen.getByRole('list', { name: '其他空間' })).getByRole('link')).toHaveTextContent('陽台定了 0／1')
   })
 
   it('gathers one space and links each thing to its own list with the way back', async () => {

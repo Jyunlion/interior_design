@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
 import { cabinetOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
-import { coverOf, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
+import { coverOf, missingInShort, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
 const wood: SpaceChoice = { id: 1, location: '全室', item: '木地板', spec: '橡木', trade: '木作', options: 1, status: 'confirmed', photoIds: [91] }
 const lamp: SpaceChoice = { id: 2, location: '主臥', item: '壁燈', spec: '', trade: '水電', options: 2, status: 'waiting', photoIds: [] }
@@ -39,6 +39,12 @@ describe('space sheet', () => {
     expect(missingText(view)).toBe('牆面、壁燈、床頭櫃尺寸等 7 項')
     expect(view.absent).toEqual(['photo'])
     expect(view.surfaces[0].photo).toBe(91)
+  })
+
+  it('keeps a number in a name apart and sums up several of one kind in short', () => {
+    const view = viewIn(caseSpacesOf([spaceOf('主臥', { outlets: [outletOf(1, '用途 5', null), outletOf(2, '用途 25', null)], needs: [needOf(51, '化妝桌')] })]))
+    expect(missingText(view)).toBe('用途 5 高度、用途 25 高度、1 項需求')
+    expect(missingInShort(view)).toBe('插座高度、1 項需求')
   })
 
   it('counts a material only once when it is already on a surface of the room', () => {

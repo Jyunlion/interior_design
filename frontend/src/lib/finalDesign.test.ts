@@ -37,8 +37,8 @@ describe('final design overview', () => {
   })
 
   it('names who confirmed what and when', () => {
-    expect(recordText('quote', quote.records[0])).toEqual({ title: '報價單 第 2 版', note: '林小姐 12/20 確認' })
-    expect(recordText('sizes', { id: 1, title: '冰箱', detail: '70×70×180 cm', at: signed.at, by: 'client' })).toEqual({ title: '冰箱', note: '70×70×180 cm・業主 12/20 填寫' })
+    expect(recordText('quote', quote.records[0])).toEqual({ title: '報價單', version: '第 2 版', note: '林小姐 確認', day: '12/20' })
+    expect(recordText('sizes', { id: 1, title: '冰箱', detail: '70×70×180 cm', at: signed.at, by: 'client' })).toEqual({ title: '冰箱', version: '', note: '70×70×180 cm・業主填寫', day: '12/20' })
   })
 
   it('writes a LINE text that lists only what the client page shows', () => {
