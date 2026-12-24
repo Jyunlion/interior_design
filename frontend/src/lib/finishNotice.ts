@@ -26,7 +26,7 @@ function shiftText(caseData: NoticeCase, change: FinishChange): string {
   const [from, to] = later ? [change.fromOn, change.toOn] : [change.toOn, change.fromOn]
   const days = workingDaysBetween(caseData.workCalendar, addDays(from, 1), to)
   const verb = later ? '改到' : '提前到'
-  const amount = days > 0 ? `（${later ? '多' : '少'} ${days} 個工作天）` : ''
+  const amount = days > 0 ? `（${later ? '晚' : '提早'} ${days} 個工作天）` : ''
   return `${verb} ${formatPlanDay(change.toOn)}${amount}`
 }
 

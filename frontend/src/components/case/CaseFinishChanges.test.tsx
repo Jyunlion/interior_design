@@ -33,7 +33,7 @@ describe('CaseFinishChanges', () => {
     fireEvent.click(screen.getByRole('button', { name: '傳延期說明給業主' }))
     const link = await screen.findByRole('link', { name: '傳到 LINE' })
     const text = decodeURIComponent(link.getAttribute('href') ?? '')
-    expect(text).toContain('王先生您好，「林宅」預計完工從 2027/2/10 改到 2027/2/17（多 6 個工作天），原因：連日下雨。')
+    expect(text).toContain('王先生您好，「林宅」預計完工從 2027/2/10 改到 2027/2/17（晚 6 個工作天），原因：連日下雨。')
     expect(text).toContain('進度隨時看：')
     expect(text).toContain('tok123')
     expect(screen.queryByLabelText('完工日已調整')).not.toBeInTheDocument()

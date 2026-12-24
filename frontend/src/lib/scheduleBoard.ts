@@ -13,7 +13,7 @@ export type BoardMeeting = Placed & { appointment: Appointment }
 
 export type BoardDelivery = Placed & { orders: OpenMaterialOrder[] }
 
-export type BoardRow = { caseId: number; name: string; days: BoardDay[]; visits: BoardVisit[]; meetings: BoardMeeting[]; deliveries: BoardDelivery[]; lanes: number }
+export type BoardRow = { caseId: number; name: string; unbooked: boolean; days: BoardDay[]; visits: BoardVisit[]; meetings: BoardMeeting[]; deliveries: BoardDelivery[]; lanes: number }
 
 export type Clash = { who: string; crews: ScheduledCrew[]; days: string[] }
 
@@ -122,7 +122,8 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
   deliveries.filter((order) => dates.includes(order.expectedOn)).forEach((order) => names.set(order.caseId, order.caseName))
 
   function row(caseId: number, name: string, meetings: Appointment[]): BoardRow {
-    const calendar = sites.find((site) => site.caseId === caseId)?.workCalendar
+    const site = sites.find((each) => each.caseId === caseId)
+    const calendar = site?.workCalendar
     const visits = crews.filter((crew) => crew.caseId === caseId).flatMap((crew) => visitDays(crew, dates, clashes) ?? [])
     const arrivals = dates.map((day) => deliveries.filter((order) => order.caseId === caseId && order.expectedOn === day))
     const items = placed(
@@ -135,6 +136,7 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
     return {
       caseId,
       name,
+      unbooked: site?.unbooked === true && visits.length === 0,
       visits: items.flatMap(({ visit, lane }) => (visit ? { ...visit, lane } : [])),
       meetings: items.flatMap(({ appointment, start, span, lane }) => (appointment ? { appointment, start, span, lane } : [])),
       deliveries: items.flatMap(({ orders, start, span, lane }) => (orders ? { orders, start, span, lane } : [])),
@@ -147,7 +149,6 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
     }
   }
 
-  const firstUse = ({ visits, meetings }: BoardRow) => Math.min(days, ...visits.map(({ start }) => start), ...meetings.map(({ start }) => days + start / days))
   const rows = [...names].map(([caseId, name]) =>
     row(
       caseId,
@@ -156,7 +157,7 @@ export function boardRows({ from, today, days, sites, crews, appointments, deliv
     ),
   )
   const visitors = appointments.filter(newClient)
-  return [...rows.sort((a, b) => firstUse(a) - firstUse(b) || a.caseId - b.caseId), ...(visitors.length > 0 ? [row(0, newClientsRow, visitors)] : [])]
+  return [...rows.sort((a, b) => a.caseId - b.caseId), ...(visitors.length > 0 ? [row(0, newClientsRow, visitors)] : [])]
 }
 
 export function bookCrewPath(caseId: number, day: string): string {

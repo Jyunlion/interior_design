@@ -7,6 +7,7 @@ import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { daysText } from '../../lib/scheduleBoard.ts'
 import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import { keepShiftNotice, type ShiftNotice } from '../../lib/shiftNotices.ts'
+import { shiftReason, shiftWords } from '../../lib/shiftWords.ts'
 import { skippedText } from '../../lib/skippedDays.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
@@ -20,7 +21,7 @@ type Props = { target: ShiftTarget; today: string; typing: RefObject<HTMLElement
 
 type Finish = { on: string | null; reason: string }
 
-const usualReason = ({ moved, workdays }: CrewShiftPlan) => `${moved.trade}多 ${workdays} 個工作天，後面的工種一起順延`
+const usualReason = ({ moved, workCalendar }: CrewShiftPlan) => shiftReason(moved, workCalendar)
 
 const whoOf = ({ trade, crewName }: Pick<CrewShiftVisit, 'trade' | 'crewName'>) => [trade, crewName].filter(Boolean).join('・')
 
@@ -99,7 +100,7 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, 
       <section className="shift-first" aria-label="先改這一組">
         <p className="shift-first__who">
           <strong>{whoOf(plan.moved)}</strong>
-          <span className="shift-first__days">晚 {plan.workdays} 個工作天</span>
+          <span className="shift-first__days">{shiftWords(plan.workCalendar, plan.moved)}</span>
         </p>
         <DateMove visit={plan.moved} calendar={plan.workCalendar} />
         <Clashes visit={plan.moved} />

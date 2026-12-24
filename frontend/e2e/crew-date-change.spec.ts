@@ -116,6 +116,12 @@ test('designer moves a visit on the two-week board and the crew sees the new dat
   const sheet = page.getByRole('dialog', { name: `泥作・${crewName}` })
   await sheet.getByRole('button', { name: '延後一天' }).click()
   await sheet.getByRole('button', { name: '儲存新日期' }).click()
+  await sheet.getByRole('button', { name: '復原' }).click()
+  await expect(sheet.getByText('師傅已確認進場')).toBeVisible()
+  await clientPage.reload()
+  await expect(clientPage.getByText('已確認進場')).toBeVisible()
+  await sheet.getByRole('button', { name: '延後一天' }).click()
+  await sheet.getByRole('button', { name: '儲存新日期' }).click()
   await expect(sheet.getByText(/^✓ 已改到/)).toBeVisible()
   await expectLinkText(sheet.getByRole('link', { name: '傳到 LINE' }), '重新確認')
   await sheet.getByRole('button', { name: '關閉' }).click()
@@ -128,6 +134,38 @@ test('designer moves a visit on the two-week board and the crew sees the new dat
 
   await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}`, exact: false }).click()
   await expect(page.getByRole('group', { name: '排工班' }).getByLabel('進場日')).toHaveValue(moved)
+})
+
+test('a case signed today goes from an empty row to a whole schedule and back in one step each', async ({ page }) => {
+  const suffix = uniqueSuffix()
+  const item = (trade: string, unitPrice: number) => ({ trade, name: `${trade}工程`, unit: '式', quantity: 1, unitPrice })
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, `剛簽${suffix}`, [item('清潔', 10_000), item('木作', 200_000), item('拆除', 60_000)], '', worksEveryDay)
+  const visits = async () => (await (await page.request.get(`/api/cases/${caseId}/schedule`)).json()) as { trade: string; startsOn: string; endsOn: string }[]
+
+  await page.goto('/schedule')
+  const site = page.getByRole('list', { name: '各工地這兩週的行程' }).getByRole('listitem').filter({ hasText: `剛簽${suffix}` })
+  await expect(site).toContainText('還沒排')
+  await site.getByRole('link', { name: `剛簽${suffix} 還沒排` }).click()
+
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.getByRole('button', { name: '依報價排初稿' }).click()
+  const sheet = page.getByRole('dialog', { name: '依報價排初稿' })
+  await expect(sheet.getByRole('list', { name: '工種和日期' }).getByRole('listitem')).toHaveCount(3)
+  await sheet.getByRole('button', { name: '木作多一天' }).click()
+  await expect(sheet.getByRole('button', { name: '排進 3 組' })).toBeInViewport({ ratio: 1 })
+  await expectNoSidewaysScroll(page)
+  await sheet.getByRole('button', { name: '排進 3 組' }).click()
+
+  const undo = page.getByRole('button', { name: '復原' })
+  await expect(undo).toBeInViewport({ ratio: 1 })
+  const [first, second, third] = await visits()
+  expect([first, second, third].map(({ trade }) => trade)).toEqual(['拆除', '木作', '清潔'])
+  expect(first.startsOn).toBe(taipeiDaysFromToday(1))
+  expect(second.startsOn > first.endsOn && third.startsOn > second.endsOn).toBe(true)
+  await undo.click()
+  await expect(page.getByRole('button', { name: '依報價排初稿' })).toBeVisible()
+  expect(await visits()).toEqual([])
 })
 
 test('designer shifts every later trade from the board, takes it back, and tells each crew the second time', async ({ page, browser }) => {

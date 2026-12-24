@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn, openAddItems } from './designer.ts'
-import { apiCall, designAgreementInput, estimateInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, estimateInput, openClient, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -197,6 +197,10 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await page.getByRole('button', { name: new RegExp(`^木作，阿木${suffix}`) }).click()
     await designer.check('工班行程四週看板與旁邊的面板')
     await page.setViewportSize(phone)
+    await designer.open('還沒排的工班', `/cases/${await seedConfirmedQuote(page, `E2E 初稿 ${suffix}`, quoteItems)}?tab=schedule`)
+    await page.getByRole('button', { name: '依報價排初稿' }).click()
+    await page.getByRole('list', { name: '工種和日期' }).getByRole('button', { expanded: false }).first().click()
+    await designer.check('依報價排初稿')
     await designer.open('材料庫', '/catalog/materials')
     await designer.open('材料編輯', `/catalog/materials/${material.id}`)
     await designer.open('靈感圖庫', '/catalog/inspiration')

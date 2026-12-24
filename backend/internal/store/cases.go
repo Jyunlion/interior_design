@@ -191,7 +191,7 @@ type CaseWithSummary struct {
 	Case
 	Summary      CaseSummary `json:"summary"`
 	CoverPhotoID int64       `json:"coverPhotoId,omitempty"`
-	CrewCame     bool        `json:"-"`
+	CrewCame     bool        `json:"crewCame,omitempty"`
 
 	upcoming     *upcomingWork
 	drawingViews []CrewDrawingStatus

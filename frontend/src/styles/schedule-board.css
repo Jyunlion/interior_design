@@ -57,7 +57,9 @@
   grid-row: 1 / -1;
   grid-column: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   padding: 2px 6px 2px 8px;
   color: var(--ink);
   text-decoration: none;
@@ -72,6 +74,16 @@
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.board__name:has(+ .board__unbooked) {
+  -webkit-line-clamp: 1;
+}
+
+.board__unbooked {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
 }
 
 .board__day {

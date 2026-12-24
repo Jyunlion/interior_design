@@ -360,3 +360,6 @@ export const weeklyReportPhotoInput = only<WeeklyReportPhotoInput>({ photoId: tr
 const weeklyReportFields = only<WeeklyReportInput>({ photos: true, words: true, done: true, progress: true, coming: true, asks: true })
 export const weeklyReportInput = (input: WeeklyReportInput) => weeklyReportFields({ ...input, photos: input.photos.map(weeklyReportPhotoInput) })
 export const weeklyReportReminderInput = only<WeeklyReportReminderInput>({ off: true })
+import type { ScheduleDraftInput } from './types.ts'
+const scheduleDraftFields = only<ScheduleDraftInput>({ visits: true })
+export const scheduleDraftInput = (input: ScheduleDraftInput) => scheduleDraftFields({ visits: input.visits.map(crewAssignmentInput) })

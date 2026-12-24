@@ -69,6 +69,21 @@ describe('boardRows', () => {
   })
 })
 
+describe('the order of the sites', () => {
+  it('follows the cases, not who works first in the days shown', () => {
+    const crews = [crew(1, 1, '2027-01-02', '2027-01-02'), crew(2, 12, today, today)]
+    const order = (from: string) => boardRows({ from, today, days: 14, sites: [{ caseId: 9, caseName: '空案', workCalendar: calendar }], crews, appointments: [], clashes: [] }).map(({ caseId }) => caseId)
+    expect(order(today)).toEqual([1, 9, 12])
+    expect(order('2027-01-01')).toEqual([1, 9, 12])
+    expect(boardRows({ from: today, today, days: 14, sites: [], crews: [{ ...crews[0], startsOn: today }, crews[1]], appointments: [], clashes: [] }).map(({ caseId }) => caseId)).toEqual([1, 12])
+  })
+
+  it('marks a signed case nobody is booked for', () => {
+    const sites = [{ caseId: 9, caseName: '空案', workCalendar: calendar, unbooked: true }]
+    expect(boardRows({ from: today, today, days: 14, sites, crews: [crew(1, 1, today, today)], appointments: [], clashes: [] }).map(({ unbooked }) => unbooked)).toEqual([false, true])
+  })
+})
+
 describe('movedDates', () => {
   it('counts working days and keeps the number of days the crew works', () => {
     const visit = crew(1, 1, '2026-12-23', '2026-12-24')

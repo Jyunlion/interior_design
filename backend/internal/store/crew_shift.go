@@ -310,7 +310,7 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 		if finishChangeID != 0 {
 			before.FinishFrom, before.FinishTo, before.FinishChangeID = plan.FinishOn, input.FinishOn, finishChangeID
 		}
-		if err := before.save(ctx, tx, plan.CaseID, plan.Version, now); err != nil {
+		if err := before.save(ctx, tx, groupShifts, plan.CaseID, plan.Version, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, plan.CaseID, now)

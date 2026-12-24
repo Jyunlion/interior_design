@@ -273,6 +273,7 @@ export type Case = CaseInput & {
   acceptedAt: string | null
   acceptedBy: string
   acceptanceSigned: boolean
+  crewCame?: boolean
   handoverSignedAt?: string | null
   warrantyCheckinSentAt?: string | null
   warranty: Warranty | null
@@ -1487,6 +1488,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   photosMissingReason?: string
   workOrders?: CrewWorkOrder[]
   workOrderExtras?: WorkOrderLine[]
+  draftKey?: string
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -2847,7 +2849,7 @@ export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | 
 
 export type ClientTodoDoneInput = { name: string; reply: string; photoIds: number[] }
 
-export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }
+export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string; undoKey?: string }
 
 export type ProgressStageItem = { trade: string; startsOn: string; endsOn: string }
 
@@ -4276,7 +4278,7 @@ export type PlanSpots = { drawings: PlanDrawing[]; spots: PlanSpot[]; unplaced: 
 
 export type SharedPlan = { documentId: number; image: string; marks: PlanPin[]; items: PlanItem[] }
 
-export type ScheduleSite = { caseId: number; caseName: string; workCalendar: WorkCalendar }
+export type ScheduleSite = { caseId: number; caseName: string; workCalendar: WorkCalendar; unbooked?: boolean }
 
 export type ProposalInPersonMarkInput = { itemId: number; reaction: ProposalReaction | '' }
 
@@ -4547,3 +4549,13 @@ export type WeeklyReportState = { due?: boolean; lastSentOn?: string; opened?: b
 export type PastExclusion = { text: string; quotes: number }
 
 export type TextLinesDiff = { added: string[]; removed: string[]; changed: { before: string; after: string }[]; moved?: string[] }
+
+export type UsualCrew = { name: string; phone: string; cases: number }
+
+export type DraftTrade = { trade: string; days: number; pastWorks: number; crews: UsualCrew[] }
+
+export type ScheduleDraft = { trades: DraftTrade[] }
+
+export type ScheduleDraftInput = { visits: CrewAssignmentInput[] }
+
+export type ScheduleDraftResult = { key: string; visits: number }

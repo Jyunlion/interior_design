@@ -1,6 +1,6 @@
 import { Suspense, useState } from 'react'
 import type { Case } from '../../api/types.ts'
-import { caseStage, caseStageLabel } from '../../lib/attention.ts'
+import { caseStage, caseStageText } from '../../lib/attention.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import CaseCover from '../CaseCover.tsx'
 import { CallLink, MapLink } from './CaseContact.tsx'
@@ -24,7 +24,7 @@ function CaseHead({ caseData, progressLink, onChanged }: Props) {
         </button>
         <div className="case-head__who">
           <p className="case-head__where">
-            <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageLabel(stage)}</span>{' '}
+            <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageText(caseData)}</span>{' '}
             {clientName && <strong className="case-head__client">{clientName}</strong>} {address && <span className="muted">{address}</span>}
           </p>
           <div className="case-head__contact">
