@@ -57,6 +57,7 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await page.getByRole('link', { name: '返回' }).click()
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(page.getByRole('img', { name: /合約 NT\$ 89,000/ })).toBeVisible()
+    await page.getByRole('region', { name: '進度與收款' }).locator('summary').click()
     await expect(page.getByText(/^追加減 NT\$ 9,000/)).toBeVisible()
   })
 
