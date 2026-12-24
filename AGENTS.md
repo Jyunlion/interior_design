@@ -21,7 +21,7 @@ only point here. Keep it short: every line costs context in every session.
 | E2E       | `cd frontend && E2E_DATABASE_URL=<throwaway postgres url> npm run e2e` (Playwright, phone viewport; builds the SPA and Go server itself; CI job `e2e`). The `studio-global` specs change studio-wide settings and are skipped when a `main` spec fails; run them alone with `-- --project=studio-global --no-deps`. `E2E_BROWSER=webkit` runs only the tests tagged `@iphone` on WebKit with an iPhone profile (needs `npx playwright install --with-deps webkit`) |
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` (oxlint + stylelint CSS syntax and undefined-variable rules) |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
-| Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build && npm run size` (gzip budget: entry JS ≤ 110 kB, CSS ≤ 20 kB, first load of home ≤ 207 kB and case page ≤ 225 kB) |
+| Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build && npm run size` (gzip budget: entry JS ≤ 103 kB, CSS ≤ 20 kB, first load of home ≤ 207 kB and case page ≤ 225 kB) |
 | Audit     | `cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` (needs vuln.go.dev; CI job `security` runs it with the latest Go 1.26 patch) · `cd frontend && npm audit --audit-level=high` |
 
 ### Project rules
@@ -31,7 +31,7 @@ only point here. Keep it short: every line costs context in every session.
 - Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
 - Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production stays inside the free tiers of Cloud Run, Neon and GCS, all in US regions. Go is 1.26 (`go.mod` `toolchain` pins the patch; Dockerfile `golang:1.26-alpine`); golangci-lint is v2.16.0 (built with Go 1.26). `backend/internal/repocheck` fails if these Go/golangci-lint versions drift apart. When raising Go, raise golangci-lint in `ci.yml` to a release built with that Go, and keep Go on a supported release so `govulncheck` stays green.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
-- The backend rejects unknown JSON fields, so frontend create/update payloads go through the field lists in `frontend/src/api/inputs.ts`; `frontend_contract_test.go` checks them against the Go input structs. Add new input types to both.
+- The backend rejects unknown JSON fields, so frontend create/update payloads go through the field lists in `frontend/src/api/inputs.ts` (portfolio: `portfolioInputs.ts`); `frontend_contract_test.go` checks them against the Go input structs. Add new input types to both.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous <!-- autonomous | involved -->

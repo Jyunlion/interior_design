@@ -177,7 +177,7 @@ func lockPortfolio(ctx context.Context, tx *Tx) error {
 }
 
 const portfolioWorkColumns = `w.id, w.title, w.styles, w.area_ping, w.district, w.story, COALESCE(w.source_case_id, 0), COALESCE(c.name, ''),
-	w.agreed_by, w.agreed_on, w.agreed_how, w.agreed_at, w.withdrawn_at, `+feedbackDecidedAt+`, COALESCE(f.consent_photos, FALSE), COALESCE(f.display_name, ''),
+	w.agreed_by, w.agreed_on, w.agreed_how, w.agreed_at, w.withdrawn_at, ` + feedbackDecidedAt + `, COALESCE(f.consent_photos, FALSE), COALESCE(f.display_name, ''),
 	w.published_at IS NOT NULL, w.updated_at`
 
 func portfolioWorks(ctx context.Context, q queryer, where string, args ...any) ([]PortfolioWork, error) {
