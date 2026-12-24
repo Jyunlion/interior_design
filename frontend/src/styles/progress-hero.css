@@ -1,0 +1,276 @@
+.progress-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-inline: -16px;
+}
+
+.progress-hero > .share-top-bar {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: 0;
+  z-index: 1;
+  align-items: flex-start;
+}
+
+.progress-hero .share-top-bar__name {
+  padding: 12px 16px;
+  background: var(--paper);
+}
+
+.progress-hero .studio-logo {
+  box-sizing: content-box;
+  border: solid var(--paper);
+  border-width: 12px 16px;
+  background: var(--paper);
+  max-width: min(60vw, 11rem);
+  max-height: 2.25rem;
+}
+
+.progress-hero .large-text-toggle {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+.progress-hero__photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.progress-hero__photo:focus-visible {
+  outline-offset: -4px;
+}
+
+.progress-hero__photo > img {
+  display: block;
+  width: 100%;
+  height: clamp(11rem, 33svh, 24rem);
+  background-color: var(--rule);
+  background-position: center;
+  background-size: cover;
+  object-fit: cover;
+}
+
+.progress-hero__plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.progress-hero__plate > :not(.progress-hero__name) {
+  margin-inline: 16px;
+}
+
+.progress-hero__plate :is(h1, p) {
+  margin-block: 0;
+}
+
+.progress-hero__name {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: -2.75rem;
+  pointer-events: none;
+}
+
+.progress-hero__name > h1 {
+  padding: 0.75rem 20px 0 16px;
+  background: var(--paper);
+  font-size: 1.5rem;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.progress-hero__name > .progress-hero__caption {
+  flex: 0 1 auto;
+  min-width: min(8.5rem, 45%);
+  max-width: 55%;
+  margin-top: 0.875rem;
+  padding: 4px 12px;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.progress-hero__plate h1:focus {
+  outline: none;
+}
+
+.progress-hero__small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.progress-hero__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.progress-hero--plain {
+  padding-inline: 16px;
+}
+
+.progress-hero--plain > .share-top-bar {
+  position: static;
+}
+
+.progress-hero--plain .share-top-bar__name {
+  padding-inline: 0;
+}
+
+.progress-hero--plain .studio-logo {
+  border-inline-width: 0;
+}
+
+.progress-hero--plain .progress-hero__plate {
+  padding: 8px 0 14px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.progress-hero--plain .progress-hero__name {
+  margin-top: 0;
+}
+
+.progress-hero--plain .progress-hero__name > h1 {
+  padding: 0;
+}
+
+.progress-hero--plain .progress-hero__plate > * {
+  margin-inline: 0;
+}
+
+.progress-page > .client-todos {
+  margin-top: 10px;
+}
+
+.progress-page > :is(.money-card, .progress-page__papers) {
+  margin-top: 14px;
+}
+
+.progress-page .client-todos__signer .field {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.progress-page .client-todos__signer .field > .input {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+.progress-page .client-todos__signer {
+  padding: 8px 12px;
+}
+
+.progress-page .client-todos__signer .signer-name {
+  margin: 0;
+}
+
+.progress-page .client-todos__list .decide-by:not(:first-child) {
+  font-size: 0.9375rem;
+}
+
+.pay-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: var(--radius-control);
+  background: var(--tape-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.pay-now__when {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.site-strip {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-padding-inline: 16px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.site-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.site-strip > li {
+  flex: 0 0 auto;
+  width: min(42vw, 11rem);
+  scroll-snap-align: start;
+}
+
+.site-strip__photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.site-strip__photo:focus-visible {
+  outline-offset: -4px;
+}
+
+.site-strip__photo > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--rule);
+  object-fit: cover;
+}
+
+.site-strip__photo > span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 3px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+@media print {
+  .site-strip {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .progress-hero__photo > img {
+    height: 80mm;
+  }
+}

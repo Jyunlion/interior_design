@@ -1,0 +1,52 @@
+import type { ClientPhoto, ShareDesignStep, SiteLog } from '../api/types.ts'
+import { clientStepDate, currentStepIndex } from './designSchedule.ts'
+import type { SpreadPhoto } from './proposalSpread.ts'
+import { formatDay } from './schedule.ts'
+
+const stripLength = 10
+
+export type SitePhoto = { id: number; day: string }
+
+function photosOf(logs: SiteLog[]): SitePhoto[] {
+  return logs.flatMap((log) => log.photoIds.map((id) => ({ id, day: log.logDate })))
+}
+
+export function latestSitePhotos(logs: SiteLog[]): SitePhoto[] {
+  return photosOf(logs.filter((log) => !log.concealedWork && !log.stopReason)).slice(0, stripLength)
+}
+
+export function clientPhotoCaption({ source, label }: ClientPhoto): string {
+  switch (source) {
+    case 'scheme':
+      return label ? `您選的「${label}」` : '您選的方案'
+    case 'finished':
+      return `完工後的${label}`
+    case 'drawing':
+      return label
+    case 'site':
+      return `${formatDay(label)}的工地`
+    default:
+      return ''
+  }
+}
+
+function viewable(photoId: number, place: string): SpreadPhoto {
+  return { item: { id: photoId, photoId, title: '', spec: '', reaction: '' }, label: `${place}的照片`, title: '', spec: '', place }
+}
+
+export function progressPhotos(home: ClientPhoto | undefined, logs: SiteLog[]): SpreadPhoto[] {
+  const site = photosOf(logs).filter(({ id }) => id !== home?.id)
+  return [...(home ? [viewable(home.id, clientPhotoCaption(home) || '您的新家')] : []), ...site.map(({ id, day }) => viewable(id, `${formatDay(day)}工地`))]
+}
+
+export function designLines(steps: ShareDesignStep[], today: string): { now: string; next: string } | null {
+  if (steps.length === 0) {
+    return null
+  }
+  const current = currentStepIndex(steps)
+  if (current < 0) {
+    return { now: '設計都完成了', next: '接著準備開工' }
+  }
+  const following = steps.slice(current + 1).find((step) => !step.done)
+  return { now: `目前：${steps[current].name}`, next: following ? `接著：${following.name}，${clientStepDate(following, today)}` : '' }
+}

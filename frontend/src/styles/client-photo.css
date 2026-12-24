@@ -1,0 +1,34 @@
+.client-photo {
+  margin: 0;
+}
+
+.client-photo > img,
+.client-photo__none {
+  display: block;
+  width: 100%;
+  height: 11rem;
+  margin: 0;
+  background: var(--paper);
+  object-fit: cover;
+}
+
+.client-photo__none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.client-photo > figcaption {
+  min-height: 1.75rem;
+  padding-top: 6px;
+  font-size: 0.875rem;
+}
+
+.client-photo__group {
+  gap: 8px;
+}
+
+.client-photo__group > h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}

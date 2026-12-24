@@ -16,7 +16,7 @@ export type ClientTodoEntry = { key: string; date: string; alwaysShown?: boolean
 export const clientTodosTitleId = 'client-todos-title'
 
 const urgentDays = 7
-const shownWhenFolded = 4
+const shownWhenFolded = 2
 const passedText = '，日期已過'
 const expiringKinds = new Set<ClientTodo['kind']>(['quote', 'design_agreement'])
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientTodo, ShareAppointment, ShareTodosLeft } from '../api/types.ts'
 import { clientTodoDueText, clientTodoEntries, foldedEntryKeys, stepsLeft, todosHeading, waitingForDesigner } from './clientTodoList.ts'
+import { foldedText } from './foldedTodos.ts'
 
 const today = '2026-12-22'
 const change = { stepId: 1, name: '施工圖', from: '2026-12-20', dueOn: '2026-12-28' }
@@ -73,9 +74,9 @@ describe('todosHeading', () => {
 
   it('says the rest can wait only when none of it is due within a week', () => {
     const undated = Array.from({ length: 6 }, (_, index) => todo({ token: `d${index}` }))
-    expect(heading(undated)).toBe('先處理這 4 件，其他不急')
-    expect(heading(undated.map((entry) => ({ ...entry, kind: 'payment', dueOn: '2026-12-24' })))).toBe('先處理這 4 件')
-    expect(heading(undated.slice(0, 5))).toBe('待您處理')
+    expect(heading(undated)).toBe('先處理這 2 件，其他不急')
+    expect(heading(undated.map((entry) => ({ ...entry, kind: 'payment', dueOn: '2026-12-24' })))).toBe('先處理這 2 件')
+    expect(heading(undated.slice(0, 3))).toBe('待您處理')
   })
 })
 
@@ -110,14 +111,25 @@ describe('nextStep', () => {
 describe('foldedEntryKeys', () => {
   const dated = (count: number) => Array.from({ length: count }, (_, index) => todo({ kind: 'payment', token: `p${index}`, dueOn: `2026-12-2${index}` }))
 
-  it('shows up to five, and four plus a count beyond that', () => {
-    expect(foldedEntryKeys(clientTodoEntries(dated(5), [], [], today)).size).toBe(0)
-    expect([...foldedEntryKeys(clientTodoEntries(dated(7), [], [], today))]).toEqual(['payment-p4', 'payment-p5', 'payment-p6'])
+  it('shows up to three, and two plus a count beyond that', () => {
+    expect(foldedEntryKeys(clientTodoEntries(dated(3), [], [], today)).size).toBe(0)
+    expect([...foldedEntryKeys(clientTodoEntries(dated(5), [], [], today))]).toEqual(['payment-p1', 'payment-p3', 'payment-p4'])
   })
 
   it('never folds a selection whose decision day was changed, because opening the page counts as having seen it', () => {
     const changed = todo({ kind: 'selections', token: 's', decisions: [{ location: '', item: '磁磚', by: '2027-02-01', changedFrom: '2027-01-20' }] })
-    expect([...foldedEntryKeys(clientTodoEntries([changed, ...dated(6)], [], [], today))]).toEqual(['payment-p4', 'payment-p5'])
+    expect([...foldedEntryKeys(clientTodoEntries([changed, ...dated(4)], [], [], today))]).toEqual(['payment-p1', 'payment-p3'])
+  })
+
+  it('says how many of the folded ones have a date, and which comes first', () => {
+    const text = (todos: ClientTodo[]) => {
+      const entries = clientTodoEntries(todos, [], [], today)
+      return foldedText(entries, foldedEntryKeys(entries), today)
+    }
+    const undated = Array.from({ length: 3 }, (_, index) => todo({ token: `d${index}` }))
+    expect(text([...undated, todo({ token: 'x' })])).toBe('還有 2 件')
+    expect(text([...undated, ...dated(4)])).toBe('還有 5 件，2 件有期限：1 件日期已過，最近 12/23（三）')
+    expect(text(['a', 'b', 'c', 'd'].map((token) => todo({ kind: 'payment', token, dueOn: '2026-12-20' })))).toBe('還有 2 件，2 件有期限：2 件日期已過')
   })
 })
 

@@ -3726,13 +3726,13 @@ html {
 .stage-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  border-left: 4px solid var(--primary);
+  gap: 2px;
 }
 
-.stage-card--finished,
-.stage-card--accepted {
-  border-left-color: var(--ok);
+.stage-card--quiet .stage-card__headline {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
 }
 
 .stage-card__headline {

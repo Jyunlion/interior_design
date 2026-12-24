@@ -20,7 +20,7 @@
 
 ## 技術設計
 - 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|unscheduled|finished|accepted, startsOn?, current[], next[], percent, design? }`。
-- 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 的「待您處理」之後；開工前有設計時程時排在「設計進度」之後（[design-schedule](2026-12-22-design-schedule.md)）。
+- 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 頁首的照片下方，不再是獨立卡片（#553，[progress-page-hero](2026-12-24-progress-page-hero.md)）。
 
 ## 後續（需求 #375，使用者測試第 16 輪）
 - 問題：案件預計開工 12/15、第一個工班排 12/23 時，業主連結頁首寫「預計工期 12/15～3/15」，階段卡卻寫「尚未開工，預計 12/23 開工」；驗收後案件頁又回到「預計 2026/12/15 開工，…完工」。

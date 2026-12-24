@@ -40,7 +40,7 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		 LEFT JOIN crew_assignments ca ON ca.id = i.crew_assignment_id
 		 WHERE p.case_id = ? AND p.expense_id IS NULL
 		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR i.id IS NOT NULL
-		        OR `+inProposal+` OR `+isCover+`)
+		        OR `+inProposal+` OR `+isCover+` OR `+isClientPhoto+`)
 		 ORDER BY COALESCE(l.log_date, ''), p.id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list archive photos: %w", err)

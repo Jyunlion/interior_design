@@ -343,3 +343,5 @@ import type { FirstMeetingPhoto, FirstMeetingPhotosInput } from './types.ts'
 export const firstMeetingPhotoInput = only<FirstMeetingPhoto>({ inspirationId: true, reaction: true })
 const firstMeetingPhotosFields = only<FirstMeetingPhotosInput>({ photos: true, replace: true, stylesLiked: true, stylesDisliked: true, needs: true })
 export const firstMeetingPhotosInput = (input: FirstMeetingPhotosInput) => firstMeetingPhotosFields({ ...input, photos: input.photos.map(firstMeetingPhotoInput), needs: input.needs.map(needInput) })
+import type { ClientPhotoInput } from './types.ts'
+export const clientPhotoInput = only<ClientPhotoInput>({ photoId: true, documentId: true })

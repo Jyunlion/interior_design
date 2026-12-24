@@ -28,7 +28,8 @@ describe('ClientTodos', () => {
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
 
     const section = screen.getByRole('region', { name: /待您處理/ })
-    expect(within(section).getByText('5')).toBeInTheDocument()
+    expect(within(section).getByText('共 5 件')).toBeInTheDocument()
+    fireEvent.click(within(section).getByRole('button', { name: '還有 3 件，1 件有期限：最近 12/31（四）' }))
     const links = within(section).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/c3', '/s/p1', '/s/s1', '/s/q1'])
     expect(links[0]).toHaveTextContent('回覆期限 12/4（五），日期已過')
@@ -44,17 +45,17 @@ describe('ClientTodos', () => {
     vi.useRealTimers()
   })
 
-  it('shows the four most urgent and keeps the rest behind a count', () => {
+  it('shows the two most urgent and keeps the rest behind a count', () => {
     const todos: ClientTodo[] = Array.from({ length: 7 }, (_, index) => ({ kind: 'drawing', title: `圖 ${index + 1}`, overdue: false, token: `d${index}` }))
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
-    expect(screen.getByRole('heading', { name: '先處理這 4 件，其他不急 共 7 件' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '先處理這 2 件，其他不急 共 7 件' })).toBeInTheDocument()
     expect(document.querySelector('.badge--attention')).toBeNull()
-    expect(screen.getAllByRole('link')).toHaveLength(4)
-    fireEvent.click(screen.getByRole('button', { name: '還有 3 件' }))
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '還有 5 件' }))
     expect(screen.getAllByRole('link')).toHaveLength(7)
     expect(screen.getByRole('heading', { name: '待您處理 共 7 件' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '只看最急的' }))
-    expect(screen.getAllByRole('link')).toHaveLength(4)
+    expect(screen.getAllByRole('link')).toHaveLength(2)
   })
 
   it('keeps an expired quote out of the count, in one calm place with a way to ask', () => {

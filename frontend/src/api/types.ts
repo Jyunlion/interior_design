@@ -1006,6 +1006,7 @@ export type ShareView = {
     designSteps?: ShareDesignStep[]
     openDesignSteps?: ShareDesignStep[]
     designDateChanges?: DesignDateChange[]
+    photo?: ClientPhoto
   }
   handover?: Handover
   acceptance?: {
@@ -4335,3 +4336,16 @@ export type CrewShiftResult = { key: string; visits: ShiftedCrewVisit[]; finishC
 export type FirstMeetingPhoto = { inspirationId: number; reaction: ProposalReaction }
 
 export type FirstMeetingPhotosInput = { photos: FirstMeetingPhoto[]; replace: boolean; stylesLiked: string[]; stylesDisliked: string[]; needs: NeedInput[] }
+
+export type ClientPhotoSource = 'scheme' | 'finished' | 'drawing' | 'upload' | 'site'
+
+export type ClientPhoto = { id: number; source: ClientPhotoSource; label: string }
+
+export type ClientPhotoInput = { photoId?: number | null; documentId?: number }
+
+export type ClientPhotoChoices = {
+  mode: CaseCoverChoices['mode']
+  shown: ClientPhoto | null
+  photos: ClientPhoto[]
+  drawings: { documentId: number; title: string; preview: string }[]
+}
