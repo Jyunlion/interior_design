@@ -580,21 +580,21 @@ func showQuantitiesOf(lines []domain.CrewPriceLine, answer *domain.CrewPriceAnsw
 }
 
 func (s *Store) CaseCrewPrices(ctx context.Context, caseID int64) (CaseCrewPrices, error) {
-	c, err := s.GetCase(ctx, caseID)
-	if err != nil {
-		return CaseCrewPrices{}, err
-	}
-	var selections []Selection
+	var c Case
+	var selections byCase[Selection]
 	var requests byCase[CrewPriceRequest]
-	err = s.Together(ctx,
-		readOf(&selections, caseID, s.ListSelections),
+	err := s.Together(ctx,
+		readOf(&c, caseID, s.GetCase),
+		readInto(&selections, func(ctx context.Context) (byCase[Selection], error) {
+			return s.listSelections(ctx, oneCase(caseID))
+		}),
 		readInto(&requests, func(ctx context.Context) (byCase[CrewPriceRequest], error) {
 			return s.listCrewPrices(ctx, oneCase(caseID))
 		}))
 	if err != nil {
 		return CaseCrewPrices{}, err
 	}
-	return CaseCrewPrices{Location: domain.PricingLocation(c.Address), Requests: requests.of(caseID), Materials: crewPriceMaterialsOf(selections, c)}, nil
+	return CaseCrewPrices{Location: domain.PricingLocation(c.Address), Requests: requests.of(caseID), Materials: crewPriceMaterialsOf(selections.of(caseID), c)}, nil
 }
 
 func (s *Store) listCrewPrices(ctx context.Context, scope caseScope) (byCase[CrewPriceRequest], error) {
