@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -147,6 +147,20 @@ describe('CrewPricePanel', () => {
     expect(screen.getByText('這個價錢是照舊的材料報的。')).toBeInTheDocument()
     expect(screen.getByText('報價時是 插座：舊款')).toBeInTheDocument()
     expect(screen.getByText(/材料更新過，師傅的連結已經是新的/)).toBeInTheDocument()
+  })
+
+  it('keeps a new quantity when the answer to an earlier opening arrives after it', async () => {
+    let arrive: (seen: CaseCrewPrices) => void = () => undefined
+    markSeen.mockReturnValueOnce(new Promise((done) => (arrive = done)))
+    list.mockResolvedValue(prices(quote(1, '阿明', 450)))
+    updateQuantities.mockResolvedValue(prices(quote(1, '阿明', 450, { unseen: false }), quote(2, '阿土', 400, { unseen: false })))
+    show([{ ...draft, quantity: '15' }])
+    fireEvent.click(await screen.findByText('師傅報價'))
+    await waitFor(() => expect(markSeen).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: '更新師傅看到的數量' }))
+    expect(await screen.findByRole('button', { name: '帶入成本：阿土' })).toBeInTheDocument()
+    await act(async () => arrive(prices(quote(1, '阿明', 450, { unseen: false }))))
+    expect(screen.getByRole('button', { name: '帶入成本：阿土' })).toBeInTheDocument()
   })
 
   it('only shows prices once the quote is sent', async () => {

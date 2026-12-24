@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
@@ -7,12 +7,12 @@ import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointment
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
-import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 
 
@@ -33,22 +33,15 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   const [error, setError] = useState('')
   const today = todayInTaipei()
 
-  const startRequest = useLatestRequest()
-
-  const load = useCallback(() => {
-    const isLatest = startRequest()
-    api
-      .listCaseAppointments(caseData.id)
-      .then((result) => {
-        if (isLatest()) {
-          setAppointments(result.appointments)
-          setProgressToken(result.progressToken)
-        }
-      })
-      .catch((failure) => isLatest() && setError(errorMessage(failure)))
-  }, [caseData.id, startRequest])
-
-  useEffect(load, [load])
+  const { load, changed } = useFreshLoad(
+    caseData.id,
+    () => api.listCaseAppointments(caseData.id),
+    (result) => {
+      setAppointments(result.appointments)
+      setProgressToken(result.progressToken)
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -65,6 +58,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   async function ensureProgressLink() {
     try {
       setProgressToken((await api.progressLink(caseData.id)).token)
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

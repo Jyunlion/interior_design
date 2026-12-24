@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
@@ -21,7 +21,7 @@ import {
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
-import { useLatestRequest } from '../../lib/useLatestRequest.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -184,26 +184,20 @@ function CaseHandover({ caseData }: Props) {
   const [data, setData] = useState<CaseHandoverData | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
-  const startRequest = useLatestRequest()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
   const loaded = data !== null
 
-  const load = useCallback(() => {
-    const isLatest = startRequest()
-    api
-      .caseHandover(caseData.id)
-      .then((result) => {
-        if (isLatest()) {
-          setData(result)
-          setError('')
-        }
-      })
-      .catch((failure) => isLatest() && setError(errorMessage(failure)))
-  }, [caseData.id, startRequest])
-
-  useEffect(load, [load])
+  const { load, changed } = useFreshLoad(
+    caseData.id,
+    () => api.caseHandover(caseData.id),
+    (result) => {
+      setData(result)
+      setError('')
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   useEffect(() => {
     if (targeted && loaded) {
@@ -233,6 +227,7 @@ function CaseHandover({ caseData }: Props) {
     try {
       const { token } = await api.handoverLink(caseData.id)
       setData((current) => current && { ...current, token })
+      changed()
       setLinkCreated(true)
       setError('')
     } catch (failure) {
@@ -244,6 +239,7 @@ function CaseHandover({ caseData }: Props) {
     try {
       const reminder = await api.recordHandoverReminder(caseData.id)
       setData((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? null, remindCount: reminder.remindCount })
+      changed()
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))

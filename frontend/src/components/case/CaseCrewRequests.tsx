@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
@@ -9,6 +9,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 
 const maxReply = 200
 
@@ -224,14 +225,7 @@ function CaseCrewRequests({ caseId, open: shown = true, onChanged, onAlerts }: P
   const [requests, setRequests] = useState<CrewRequest[]>([])
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    api
-      .listCrewRequests(caseId)
-      .then(setRequests)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(caseId, () => api.listCrewRequests(caseId), setRequests, (failure) => setError(errorMessage(failure)))
   useEffect(() => onAlerts?.(crewRequestsAnchor, crewRequestAlerts(requests)), [requests, onAlerts])
 
   const waiting = openCount(requests)

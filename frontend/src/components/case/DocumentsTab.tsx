@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
 import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
@@ -32,6 +32,7 @@ import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
@@ -53,21 +54,17 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
 
-  const load = useCallback(() => {
-    api
-      .listDocuments(caseData.id)
-      .then((result) => {
-        setDocuments(result)
-        setLoaded(true)
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .listDrawingViews(caseData.id)
-      .then((result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
-
-  useEffect(load, [load])
+  const showFailure = (failure: unknown) => setError(errorMessage(failure))
+  const { load: loadDocuments } = useFreshLoad(
+    caseData.id,
+    () => api.listDocuments(caseData.id),
+    (result) => {
+      setDocuments(result)
+      setLoaded(true)
+    },
+    showFailure,
+  )
+  const { load: loadCrewViews } = useFreshLoad(caseData.id, () => api.listDrawingViews(caseData.id), (result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }), showFailure)
 
   const revealId = uploaded || (isDrawingAnchor(anchor) ? anchor : '')
   useEffect(() => {
@@ -78,7 +75,8 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   }, [loaded, uploads.anyOpen, revealId])
 
   function reloadAll() {
-    load()
+    void loadDocuments()
+    void loadCrewViews()
     onChanged?.()
   }
 

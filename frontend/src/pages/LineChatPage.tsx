@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -260,19 +261,17 @@ function LineChatPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [error, setError] = useState('')
 
-  const reload = useCallback(() => {
-    api
-      .listLineDays(caseId)
-      .then((result) => {
-        setDays(result)
-        if (result.length === 0) {
-          setImportOpen(true)
-        }
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(reload, [reload])
+  const { load: reload } = useFreshLoad(
+    caseId,
+    () => api.listLineDays(caseId),
+    (result) => {
+      setDays(result)
+      if (result.length === 0) {
+        setImportOpen(true)
+      }
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const pending = days?.filter((day) => day.digest?.status === 'draft').length ?? 0
 

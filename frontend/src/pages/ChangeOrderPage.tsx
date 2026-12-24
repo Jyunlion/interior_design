@@ -164,13 +164,6 @@ function ChangeOrderPage() {
     void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
-  function refreshSelections(id: number) {
-    api
-      .listSelections(id)
-      .then((listed) => selectionsInfo.set(Array.isArray(listed) ? listed : []))
-      .catch(() => undefined)
-  }
-
   useEffect(() => {
     if (caseId) {
       api
@@ -183,10 +176,6 @@ function ChangeOrderPage() {
         .catch(() => undefined)
     }
   }, [caseId])
-
-  function refreshCase() {
-    api.getCase(caseId).then(caseInfo.set).catch(() => undefined)
-  }
 
   function blockUnpriced(): boolean {
     const unpriced = unpricedItems(drafts)
@@ -231,10 +220,10 @@ function ChangeOrderPage() {
     const released = order?.items.some((item) => item.selectionId && !billed.has(item.selectionId)) ?? false
     setNotice(released ? '已儲存，拿掉的價差已放回選材頁' : '已儲存')
     if (released || input.items.some((item) => item.selectionId)) {
-      refreshSelections(caseId)
+      selectionsInfo.reload()
     }
     if (order?.parked) {
-      refreshCase()
+      caseInfo.reload()
     }
     if (target === null) {
       createdHere.current = saved.id
@@ -307,7 +296,7 @@ function ChangeOrderPage() {
       await store(input, refused.deleted ? null : orderId)
       setOpened(JSON.stringify({ title, ...recovery, photoIds, extraDays, replyDays }))
       setNotice(refused.deleted ? '已存成新的草稿' : '已儲存')
-      refreshSelections(caseId)
+      selectionsInfo.reload()
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -343,7 +332,7 @@ function ChangeOrderPage() {
   }
 
   function settleCrewResult() {
-    refreshCase()
+    caseInfo.reload()
     setNotice('已記下，首頁不再提醒')
   }
 
@@ -353,7 +342,7 @@ function ChangeOrderPage() {
     }
     try {
       setOrder(await api.parkChangeOrder(order.id))
-      refreshCase()
+      caseInfo.reload()
       setError('')
       setNotice('首頁不再提醒這張，再按儲存或送出就會恢復')
     } catch (failure) {
@@ -381,7 +370,7 @@ function ChangeOrderPage() {
     }
     try {
       setOrder(await api.withdrawChangeOrder(order.id))
-      refreshCase()
+      caseInfo.reload()
       setNotice('')
       setTakenBackToEdit(true)
     } catch (failure) {

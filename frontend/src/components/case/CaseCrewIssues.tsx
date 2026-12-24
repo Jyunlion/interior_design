@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewIssue } from '../../api/types.ts'
@@ -14,6 +14,7 @@ import MoreRows from '../MoreRows.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 
 type ReplyFormProps = { issue: CrewIssue; busy: boolean; onSubmit: (reply: string) => void; onCancel: () => void }
 
@@ -214,14 +215,12 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
   const [choice, setChoice] = useState<{ visit: string; open: boolean } | null>(null)
   const section = useRef<HTMLElement>(null)
 
-  const load = useCallback(() => {
-    api
-      .listCrewIssues(caseId)
-      .then((listed) => setIssues(Array.isArray(listed) ? listed : []))
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
-
-  useEffect(load, [load])
+  const { changed } = useFreshLoad(
+    caseId,
+    () => api.listCrewIssues(caseId),
+    (listed) => setIssues(Array.isArray(listed) ? listed : []),
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = issues.length > 0
   useEffect(() => {
@@ -236,6 +235,7 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
 
   function updated(issue: CrewIssue) {
     setIssues((current) => current.map((listed) => (listed.id === issue.id ? issue : listed)))
+    changed()
     setHandledHere((current) => [...current, issue.id])
     onChanged?.()
   }

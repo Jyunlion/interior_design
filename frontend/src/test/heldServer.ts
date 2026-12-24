@@ -11,6 +11,7 @@ function pathOf(input: RequestInfo | URL): string {
 export function heldServer(answers: Record<string, Answer>) {
   const calls: Call[] = []
   const held = new Map<string, Promise<void>>()
+  const late = new Map<string, Promise<void>>()
   const failing = new Set<string>()
   const keyOf = (method: string, path: string) => Object.keys(answers).find((key) => key === `${method} ${path}`) ?? Object.keys(answers).find((key) => `${method} ${path}`.startsWith(key))
 
@@ -21,6 +22,14 @@ export function heldServer(answers: Record<string, Answer>) {
       const path = pathOf(input)
       calls.push({ method, path, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       const key = keyOf(method, path)
+      const lateArrival = key && late.get(key)
+      if (key && lateArrival) {
+        late.delete(key)
+        const answer = answers[key]
+        const old = JSON.stringify((typeof answer === 'function' ? answer() : answer).body)
+        await lateArrival
+        return new Response(old, { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
       if (key) {
         await held.get(key)
       }
@@ -42,6 +51,11 @@ export function heldServer(answers: Record<string, Answer>) {
         held.delete(key)
         release()
       }
+    },
+    delayNext: (key: string) => {
+      let arrive: () => void = () => undefined
+      late.set(key, new Promise((done) => (arrive = done)))
+      return () => arrive()
     },
     fail: (key: string) => {
       failing.add(key)

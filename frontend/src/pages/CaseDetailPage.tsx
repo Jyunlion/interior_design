@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
@@ -51,6 +51,7 @@ import { progressMessage } from '../lib/clientMessages.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { selectionsToOrderCount } from '../lib/todayTasks.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
+import { useFreshLoad } from '../lib/useFreshLoad.ts'
 
 const tabLoading = <p className="muted">載入中…</p>
 
@@ -174,16 +175,10 @@ function CaseDetailPage() {
     setSearchParams({ tab: param }, { replace: true })
   }
 
-  const reload = useCallback(() => {
-    api
-      .getCase(caseId)
-      .then(setCaseData)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+  const { load: reload } = useFreshLoad(caseId, () => api.getCase(caseId), setCaseData, (failure) => setError(errorMessage(failure)))
 
   useEffect(() => preloadCaseTab(firstView), [firstView])
   useEffect(() => prefetchCasePage(caseId, firstView), [caseId, firstView])
-  useEffect(reload, [reload])
 
   if (!caseData) {
     return (

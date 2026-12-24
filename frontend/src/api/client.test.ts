@@ -76,6 +76,17 @@ describe('shared GET requests', () => {
     expect(getCalls(fetchMock)).toHaveLength(2)
   })
 
+  it('does not reuse a read that started while a change was being saved', async () => {
+    const fetchMock = jsonFetch()
+    vi.stubGlobal('fetch', fetchMock)
+    const saving = api.setTodoDone(5, true)
+    const during = api.listTodos(1)
+    await saving
+    const after = api.listTodos(1)
+    await Promise.all([during, after])
+    expect(getCalls(fetchMock)).toHaveLength(2)
+  })
+
   it('hands a prefetched answer to the screen that mounts right after, and fetches again later', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const fetchMock = jsonFetch()

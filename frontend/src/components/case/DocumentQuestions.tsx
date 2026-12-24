@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ClientRequest } from '../../api/types.ts'
 import { type DocumentKind, questionTitle } from '../../lib/clientRequests.ts'
+import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { RequestItem } from './CaseClientRequests.tsx'
 
@@ -23,20 +24,18 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
   const [shownIds, setShownIds] = useState<number[]>([])
   const [error, setError] = useState('')
 
-  const load = useCallback(() => {
-    const documentIds = askedOn.split(',').map(Number)
-    api
-      .listClientRequests(caseId)
-      .then((listed) => {
-        const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
-        const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
-        setQuestions(asked)
-        setShownIds((shown) => [...new Set([...shown, ...waiting])])
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId, kind, askedOn])
-
-  useEffect(load, [load])
+  const { load } = useFreshLoad(
+    `${caseId}:${kind}:${askedOn}`,
+    () => api.listClientRequests(caseId),
+    (listed) => {
+      const documentIds = askedOn.split(',').map(Number)
+      const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
+      const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
+      setQuestions(asked)
+      setShownIds((shown) => [...new Set([...shown, ...waiting])])
+    },
+    (failure) => setError(errorMessage(failure)),
+  )
 
   const shown = questions.filter((question) => shownIds.includes(question.id))
   if (shown.length === 0) {
