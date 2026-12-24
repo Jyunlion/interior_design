@@ -59,6 +59,14 @@ export function sortCaseAlerts(alerts: CaseAlert[], today: string): CaseAlert[] 
   return [...alerts].sort((a, b) => compareRank(ranked(a), ranked(b), today))
 }
 
+export function urgentAlerts(alerts: CaseAlert[], today: string): CaseAlert[] {
+  return sortCaseAlerts(alerts, today).filter((alert) => urgencyOf(ranked(alert), today) !== 'later')
+}
+
+export function leadingAlerts(alerts: CaseAlert[], today: string): CaseAlert[] {
+  return urgentAlerts(alerts, today).slice(0, shownAlerts)
+}
+
 type SplitAlerts = { all: CaseAlert[]; shown: CaseAlert[]; folded: CaseAlert[]; foldedUrgent: number }
 
 export function splitCaseAlerts(alerts: CaseAlert[], today: string): SplitAlerts {

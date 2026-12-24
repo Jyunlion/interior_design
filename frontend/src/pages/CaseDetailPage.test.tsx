@@ -44,7 +44,10 @@ const caseData = {
   },
 }
 
+const wholeCaseOnQuotes = { pathname: '/cases/1', search: '?tab=quotes', state: { whole: 'head' } }
+
 const blankOverview = {
+  firstMeeting: { asked: 17, settled: 0, answered: 0 },
   final: { open: [], unsigned: [], settled: [], absent: ['needs', 'drawings', 'selections', 'outlets', 'cabinets', 'sizes'] },
   nextVisit: null,
   meetings: 0,
@@ -91,7 +94,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -131,7 +134,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -162,7 +165,7 @@ describe('CaseDetailPage', () => {
     )
     HTMLElement.prototype.scrollIntoView = vi.fn()
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -193,7 +196,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -251,7 +254,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -276,7 +279,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -297,7 +300,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     const page = (
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -326,7 +329,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -347,7 +350,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -357,25 +360,40 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByText('已簽收交屋（2026/12/19）')).toBeInTheDocument()
   })
 
-  it('marks the site tab when crews are waiting on requested materials', async () => {
-    const withRequests = { ...caseData, summary: { ...caseData.summary, openCrewRequests: 2 } }
+  it('puts the picked tab first and keeps the case one tap away in its bar', async () => {
+    const busy = { ...caseData, clientPhone: '0912-000-111', summary: { ...caseData.summary, openCrewIssues: 1, waitingCrewIssues: 1, openRepairs: 1 } }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
-        const body = String(input).endsWith('/api/cases/1') ? withRequests : []
+        const url = String(input)
+        const body = url.endsWith('/api/cases/1') ? busy : url.endsWith('/design-overview') ? blankOverview : []
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),
     )
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={['/cases/1']}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
       </MemoryRouter>,
     )
+    const overview = () => screen.queryByRole('region', { name: '業主與地點' })
+    await screen.findByRole('tab', { name: /^設計/ })
+    expect(overview()).toHaveTextContent('報價中')
+    fireEvent.click(screen.getByRole('tab', { name: /^設計/ }))
+    expect(overview()).toBeNull()
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(screen.getByRole('heading', { level: 1, name: '王宅' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '電話' })).toHaveAttribute('href', 'tel:0912000111')
 
-    const siteTab = await screen.findByRole('tab', { name: /工地/ })
-    expect(siteTab).toContainElement(screen.getByLabelText('師傅要的東西 2 項待處理'))
+    fireEvent.click(screen.getByRole('button', { name: '1 件先處理，打開案件概況' }))
+    expect(overview()).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '這個案件要處理的事' })).getByText(/師傅停下來等你回覆/)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^設計/, selected: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /工地/ }))
+    expect(overview()).toBeNull()
+    scrollTo.mockRestore()
   })
 
   it('points the designer to 帳務 when the client reported a transfer that is not overdue', async () => {
@@ -389,7 +407,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -398,7 +416,7 @@ describe('CaseDetailPage', () => {
 
     expect(await screen.findByText('業主已回報匯款，待確認（2 筆）')).toBeInTheDocument()
     const paymentsTab = screen.getByRole('tab', { name: /帳務/ })
-    expect(paymentsTab).toContainElement(screen.getByLabelText('業主已回報匯款，待確認'))
+    expect(paymentsTab).toContainElement(screen.getByLabelText('先處理：業主已回報匯款，待確認（2 筆）'))
     fireEvent.click(screen.getByRole('button', { name: /^業主已回報匯款/ }))
     expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
@@ -437,7 +455,7 @@ describe('CaseDetailPage', () => {
     )
     try {
       render(
-        <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+        <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
           <Routes>
             <Route path="/cases/:caseId" element={<CaseDetailPage />} />
           </Routes>
@@ -571,7 +589,7 @@ describe('CaseDetailPage', () => {
       }),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>
@@ -588,44 +606,6 @@ describe('CaseDetailPage', () => {
     expect(caseLoads).toHaveLength(2)
   })
 
-  it('marks pending selections on the case page right after one is added', async () => {
-    let added = false
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input)
-        let body: unknown = []
-        if (init?.method === 'POST' && url.endsWith('/selections')) {
-          added = true
-          body = { id: 2, caseId: 1, location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
-        } else if (url.endsWith('/api/cases/1')) {
-          body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
-        } else if (url.endsWith('/client-items')) {
-          body = { items: [], progressToken: '', trades: [] }
-        } else if (url.endsWith('/material-orders')) {
-          body = { orders: [], trades: [] }
-        }
-        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-      }),
-    )
-    render(
-      <MemoryRouter initialEntries={['/cases/1?tab=selections']}>
-        <Routes>
-          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
-    expect(screen.queryByLabelText('有待業主確認的選材')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客浴' } })
-    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
-    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
-    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
-
-    expect(await screen.findByLabelText('有待業主確認的選材')).toBeInTheDocument()
-  })
-
   it.each([
     ['新客需求調查\n同住成員：大人 2 位\n喜歡的風格：日式無印', true],
     ['', false],
@@ -637,7 +617,7 @@ describe('CaseDetailPage', () => {
       ),
     )
     render(
-      <MemoryRouter initialEntries={['/cases/1?tab=quotes']}>
+      <MemoryRouter initialEntries={[wholeCaseOnQuotes]}>
         <Routes>
           <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         </Routes>

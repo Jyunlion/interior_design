@@ -12,7 +12,7 @@ function show(photos: { id: number; takenOn: string }[], status = 200) {
       bodies.push(JSON.parse(String(init.body)))
       return Promise.resolve(new Response(JSON.stringify(status === 200 ? saved : { error: 'invalid', message: '這張照片已經不在這個案件' }), { status, headers: { 'Content-Type': 'application/json' } }))
     }
-    return Promise.resolve(new Response(JSON.stringify({ mode: 'newest', photos }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    return Promise.resolve(new Response(JSON.stringify({ mode: 'auto', photos }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   }))
   const onSaved = vi.fn()
   const onClose = vi.fn()
@@ -23,7 +23,7 @@ function show(photos: { id: number; takenOn: string }[], status = 200) {
 describe('CoverSheet', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('saves the tapped photo, the newest one, or none', async () => {
+  it('saves the tapped photo, the automatic one, or none', async () => {
     const { bodies, onSaved } = show([{ id: 12, takenOn: '2026-12-20' }, { id: 9, takenOn: '2026-12-18' }])
     expect(await screen.findByRole('button', { name: '用 2026/12/20 的照片', pressed: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '用 2026/12/18 的照片' }))

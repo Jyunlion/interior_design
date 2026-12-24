@@ -183,12 +183,15 @@ type CaseSummary struct {
 
 	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
 	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
+
+	StillDesigning bool `json:"stillDesigning,omitempty"`
 }
 
 type CaseWithSummary struct {
 	Case
 	Summary      CaseSummary `json:"summary"`
 	CoverPhotoID int64       `json:"coverPhotoId,omitempty"`
+	CrewCame     bool        `json:"-"`
 
 	upcoming     *upcomingWork
 	drawingViews []CrewDrawingStatus
@@ -458,7 +461,8 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn + `,` + coverPhotoColumn + `,
+	EXISTS (SELECT 1 FROM crew_assignments ca WHERE ca.case_id = cases.id AND (ca.done_at IS NOT NULL OR ca.starts_on <= ?))`
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 
@@ -539,6 +543,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
 	summaryArgs = append(summaryArgs, upcomingWorkArgs(today, crewReadinessUntil(scope, today))...)
 	summaryArgs = append(summaryArgs, s.designStepsDueArgs()...)
+	summaryArgs = append(summaryArgs, today)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -549,6 +554,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	for rows.Next() {
 		var summary CaseSummary
 		var coverPhotoID int64
+		var crewCame bool
 		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps, drawingChanges, unpaidExpenses, crewContent, nextRequest sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
@@ -556,7 +562,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.OpenQuoteQuestions, &summary.OpenAgreementQuestions, &summary.OpenContractQuestions, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps, &drawingChanges, &unpaidExpenses, &crewContent, &nextRequest, &coverPhotoID, &crewCame)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
@@ -593,7 +599,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		if summary.UnseenCrewChanges, err = unseenCrewChanges(crewContent, today); err != nil {
 			return nil, err
 		}
-		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary), CoverPhotoID: coverPhotoID, upcoming: work, drawingViews: drawingViews})
+		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary), CoverPhotoID: coverPhotoID, CrewCame: crewCame, upcoming: work, drawingViews: drawingViews})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)

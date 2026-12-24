@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openWholeCase } from './designer.ts'
 import { apiCall, failedApiCalls, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Outlets = { outlets: { id: number; purpose: string }[] }
@@ -92,10 +92,12 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
   })
 
   await test.step('a half typed todo stays while tabs change, and is asked about when leaving the case', async () => {
+    await openWholeCase(page)
     await page.getByRole('button', { name: '＋ 新增待辦' }).click()
     await page.getByRole('textbox', { name: '新增待辦' }).fill('問磁磚顏色')
     await tab('工地').click()
     await expect(tab('工地')).toHaveAttribute('aria-selected', 'true')
+    await openWholeCase(page)
     await expect(page.getByRole('textbox', { name: '新增待辦' })).toHaveValue('問磁磚顏色')
     await page.getByRole('link', { name: '編輯', exact: true }).first().click()
     await asking(page).getByRole('button', { name: '儲存後離開' }).click()

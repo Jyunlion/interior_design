@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openAddItems, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openAddItems, openWholeCase, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
 const sitePhoto = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') })
@@ -101,6 +101,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   })
 
   await test.step('designer edits the case', async () => {
+    await openWholeCase(page)
     await page.getByRole('link', { name: '編輯' }).click()
     await expect(page.getByRole('heading', { name: '編輯案件' })).toBeVisible()
     await page.getByLabel('地址').fill('台北市大安區和平東路一段 1 號')

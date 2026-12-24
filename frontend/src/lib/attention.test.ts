@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseClientTodo } from '../api/types.ts'
-import { caseCardPath, caseStage, clientTodosWaiting, matchesQuery, sentTodos } from './attention.ts'
+import { caseCardPath, caseStage, caseStageLabel, clientTodosWaiting, landingTab, matchesQuery, sentTodos } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -157,6 +157,12 @@ describe('matchesQuery', () => {
     expect(matchesQuery(base, '0912')).toBe(true)
     expect(matchesQuery(base, '板橋')).toBe(false)
     expect(matchesQuery(base, '  ')).toBe(true)
+  })
+
+  it('calls a case without a quote on its way 設計中, but opens it on the design work either way', () => {
+    const designing: Case = { ...base, summary: { ...base.summary, stillDesigning: true } }
+    expect([caseStage(designing), caseStageLabel(caseStage(designing)), caseStageLabel(caseStage(base))]).toEqual(['designing', '設計中', '報價中'])
+    expect([landingTab(designing), landingTab(base)]).toEqual(['design', 'design'])
   })
 
   it('places a case in the quoting, building or done stage', () => {

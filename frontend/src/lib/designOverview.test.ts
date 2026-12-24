@@ -6,6 +6,7 @@ const today = '2026-12-24'
 const signed = { at: '2026-12-01T00:00:00Z', by: '林小姐' }
 
 const blank: DesignOverview = {
+  firstMeeting: { asked: 17, settled: 0, answered: 0 },
   final: { open: [], unsigned: [], settled: [], absent: ['needs', 'proposal', 'drawings', 'selections', 'outlets', 'cabinets', 'sizes'] },
   nextVisit: null,
   meetings: 0,
@@ -28,6 +29,15 @@ function states(overview: Partial<DesignOverview>, summary: Partial<Case['summar
 const final = (change: Partial<DesignOverview['final']>) => ({ final: { ...blank.final, absent: [], ...change } })
 
 describe('design overview', () => {
+  it.each([
+    [{ asked: 17, settled: 0, answered: 0 }, 'none:還沒問'],
+    [{ asked: 18, settled: 13, answered: 12 }, 'started:答了 12 題'],
+    [{ asked: 18, settled: 18, answered: 15 }, 'done:都問過了'],
+    [{ asked: 18, settled: 13, answered: 12, done: true }, 'done:已整理成需求'],
+  ])('says how far the first meeting questions are (%j)', (firstMeeting, state) => {
+    expect(states({ firstMeeting })['first-meeting']).toBe(state)
+  })
+
   it('lists the design work in the order it happens, each row leading to its screen', () => {
     const groups = designRows(caseOf(), null, today, false)
     expect(groups.map(({ title, rows }) => [title, ...rows.map((row) => row.title)])).toEqual([

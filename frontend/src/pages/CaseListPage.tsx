@@ -15,7 +15,7 @@ import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
-import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
@@ -32,7 +32,7 @@ function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: 
   const stage = caseStage(c)
   return (
     <li>
-      <Link className="case-card" to={caseCardPath(c)}>
+      <Link className="case-card" to={caseCardPath(c)} state={wholeCase}>
         <span className="case-card__top">
           <CaseCover lazy photoId={c.coverPhotoId} size={56}>
             <span aria-hidden="true">{(c.clientName || c.name).trim().charAt(0)}</span>

@@ -1,6 +1,6 @@
 import type { Case, CaseSummary, DesignOverview, FinalKind, OpenFinalItem } from '../api/types.ts'
 import { firstMeetingPath } from './agendaPath.ts'
-import { caseStage } from './attention.ts'
+import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { type ListKind, listPath } from './clientList.ts'
 import { finalHeadline, gapKind } from './finalDesign.ts'
@@ -97,6 +97,16 @@ export function agreementState({ agreement }: DesignOverview, questions: number)
     return act('已過期')
   }
   return started(agreement.status === 'sent' ? '等業主簽名' : '還沒傳給業主')
+}
+
+export function firstMeetingState({ firstMeeting: { asked, settled, answered, done: sorted } }: DesignOverview): RowState {
+  if (sorted) {
+    return done('已整理成需求')
+  }
+  if (settled >= asked) {
+    return done('都問過了')
+  }
+  return answered > 0 ? started(`答了 ${answered} 題`) : { text: '還沒問', mark: 'none' }
 }
 
 export function meetingsState({ nextVisit, meetings, meetingsWaiting }: DesignOverview): RowState {
@@ -203,7 +213,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
   const read = (state: (loaded: DesignOverview) => RowState) => (overview ? state(overview) : notLoaded)
   const list = (kind: ListKind, title: string): DesignRow => ({ key: kind, title, opens: { to: listPath(kind, id) }, ...read((loaded) => listState(loaded, kind, summary)) })
   const askFirst: DesignRow[] =
-    caseStage(caseData) === 'quoting' && !caseData.archivedAt ? [{ key: 'first-meeting', title: '第一次見面要問的', opens: { to: firstMeetingPath(id) }, text: '', mark: 'none' }] : []
+    beforeSigning(caseData) && !caseData.archivedAt ? [{ key: 'first-meeting', title: '第一次見面要問的', opens: { to: firstMeetingPath(id) }, ...read(firstMeetingState) }] : []
   return [
     {
       title: '見面與約定',

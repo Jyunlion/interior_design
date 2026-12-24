@@ -6,7 +6,7 @@ import { saveLocalMeasurements } from '../../lib/localDrafts.ts'
 import { blankMeasurement } from '../../lib/measurements.ts'
 import DesignOverview from './DesignOverview.tsx'
 
-const overview = { final: { open: [], unsigned: [], settled: [], absent: [] }, nextVisit: null, meetings: 0, meetingsWaiting: 0, agreement: null, steps: { total: 0, finished: 0 }, measuredSpaces: 0, surfaceSpaces: 0 }
+const overview = { firstMeeting: { asked: 17, settled: 0, answered: 0 }, final: { open: [], unsigned: [], settled: [], absent: [] }, nextVisit: null, meetings: 0, meetingsWaiting: 0, agreement: null, steps: { total: 0, finished: 0 }, measuredSpaces: 0, surfaceSpaces: 0 }
 
 const caseData = {
   id: 7,

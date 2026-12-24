@@ -24,7 +24,15 @@ type DesignStepsOverview struct {
 	NextOn   string `json:"nextOn,omitempty"`
 }
 
+type FirstMeetingOverview struct {
+	Asked    int  `json:"asked"`
+	Settled  int  `json:"settled"`
+	Answered int  `json:"answered"`
+	Done     bool `json:"done,omitempty"`
+}
+
 type DesignOverview struct {
+	FirstMeeting    FirstMeetingOverview     `json:"firstMeeting"`
 	Final           FinalDesign              `json:"final"`
 	NextVisit       *DesignVisit             `json:"nextVisit"`
 	Meetings        int                      `json:"meetings"`
@@ -61,15 +69,18 @@ func (s *Store) readDesignOverview(ctx context.Context, caseID int64, overview *
 			(SELECT COUNT(*) FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL AND ds.done_at IS NOT NULL),
 			step.name, step.due_on,
 			(SELECT COUNT(*) FROM case_measurements cm WHERE cm.case_id = c.id),
-			(SELECT COUNT(DISTINCT cs.space) FROM case_surfaces cs WHERE cs.case_id = c.id)
+			(SELECT COUNT(DISTINCT cs.space) FROM case_surfaces cs WHERE cs.case_id = c.id),
+			`+firstMeetingAskedColumn+`, asked.settled, asked.answered, c.first_meeting_done_at IS NOT NULL
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT ap.starts_on, ap.starts_at, ap.title FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?
 			ORDER BY ap.starts_on, ap.starts_at, ap.id LIMIT 1) visit ON true
 		 LEFT JOIN LATERAL (SELECT da.status, da.valid_until FROM design_agreements da WHERE da.case_id = c.id ORDER BY da.version DESC LIMIT 1) agreement ON true
 		 LEFT JOIN LATERAL (SELECT ds.name, ds.due_on FROM design_steps ds WHERE ds.case_id = c.id AND ds.skipped_at IS NULL AND ds.done_at IS NULL
 			ORDER BY ds.due_on, ds.id LIMIT 1) step ON true
+		 LEFT JOIN LATERAL (`+firstMeetingAnswerCounts+`) asked ON true
 		 WHERE c.id = ?`, MeetingSent, today, caseID).Scan(&visitOn, &visitAt, &visitTitle, &overview.Meetings, &overview.MeetingsWaiting, &agreementStatus, &validUntil,
-		&overview.Steps.Total, &overview.Steps.Finished, &stepName, &stepOn, &overview.MeasuredSpaces, &overview.SurfaceSpaces)
+		&overview.Steps.Total, &overview.Steps.Finished, &stepName, &stepOn, &overview.MeasuredSpaces, &overview.SurfaceSpaces,
+		&overview.FirstMeeting.Asked, &overview.FirstMeeting.Settled, &overview.FirstMeeting.Answered, &overview.FirstMeeting.Done)
 	if err != nil {
 		return fmt.Errorf("read design overview: %w", err)
 	}

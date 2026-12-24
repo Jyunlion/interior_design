@@ -377,3 +377,55 @@ func TestAgendaDoesNotAskWhatTheIntakeAnswered(t *testing.T) {
 		}
 	}
 }
+
+func TestACaseIsStillDesigningUntilTheQuoteTakesOver(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	draft, sent := store.Quote{ID: 7, Status: store.QuoteDraft}, store.Quote{ID: 6, Status: store.QuoteSent, SentAt: &at}
+	proposal := func(status store.ProposalStatus) []store.ProposalBrief {
+		return []store.ProposalBrief{{Status: status}}
+	}
+	for name, tt := range map[string]struct {
+		c       store.CaseWithSummary
+		sources clientTodoSources
+		want    bool
+	}{
+		"a new case":                                              {want: true},
+		"a proposal at the client":                                {sources: clientTodoSources{Proposals: proposal(store.ProposalSent)}, want: true},
+		"a quote started before the client chose":                 {sources: clientTodoSources{Proposals: proposal(store.ProposalSent), Quotes: []store.Quote{draft}}, want: true},
+		"a quote started while the client wants another proposal": {sources: clientTodoSources{Proposals: proposal(store.ProposalAsked), Quotes: []store.Quote{draft}}, want: true},
+		"a quote being written after the choice":                  {sources: clientTodoSources{Proposals: proposal(store.ProposalConfirmed), Quotes: []store.Quote{draft}}},
+		"a sent quote even with an open proposal":                 {sources: clientTodoSources{Proposals: proposal(store.ProposalSent), Quotes: []store.Quote{sent}}},
+		"a new version of a sent quote":                           {sources: clientTodoSources{Quotes: []store.Quote{draft, sent}}},
+		"trades at work without a quote":                          {c: store.CaseWithSummary{CrewCame: true}},
+		"an accepted case":                                        {c: store.CaseWithSummary{Case: store.Case{AcceptedAt: &at}}},
+	} {
+		if got := stillDesigning(tt.c, tt.sources); got != tt.want {
+			t.Errorf("%s: still designing = %v, want %v", name, got, tt.want)
+		}
+	}
+}
+
+func TestHomeAndCasePageAgreeOnWhetherACaseIsStillDesigning(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	expect := func(want bool, when string) {
+		t.Helper()
+		var listed []store.CaseWithSummary
+		tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &listed)
+		var single store.CaseWithSummary
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &single)
+		if listed[0].Summary.StillDesigning != want || single.Summary.StillDesigning != want {
+			t.Fatalf("%s: home %v, case page %v, want %v", when, listed[0].Summary.StillDesigning, single.Summary.StillDesigning, want)
+		}
+	}
+	expect(true, "new")
+	quote := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 120000))
+	expect(false, "writing the quote")
+	tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
+	expect(true, "the client is choosing a scheme")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, nil)
+	expect(false, "quote sent")
+}

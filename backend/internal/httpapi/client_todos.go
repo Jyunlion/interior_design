@@ -135,6 +135,7 @@ func (a *api) countTodosFromSources(ctx context.Context, cases []store.CaseWithS
 		cases[i].Summary.CabinetRemindsDue = reminds.cabinets
 		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
+		cases[i].Summary.StillDesigning = stillDesigning(cases[i], *sources[cases[i].ID])
 	}
 	return sources, nil
 }

@@ -5342,3 +5342,9 @@ html.share-large .items-table tfoot tr {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.case-card__stage--designing {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
