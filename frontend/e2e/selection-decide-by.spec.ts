@@ -34,7 +34,7 @@ test('the client is told when to decide each selection, sees the day move with t
 
   await test.step('the client sees the day on both pages, dated items first', async () => {
     await clientPage.goto(`/s/${progress.token}`)
-    await expect(todo).toContainText(`客浴・地磚請在 ${firstDay}前決定，要先訂貨`)
+    await expect(todo).toContainText(`客浴・地磚還有 1 項請在 ${firstDay}前決定，要先訂貨`)
     await expect(todo).not.toContainText('鏡櫃')
     await clientPage.goto(`/s/${token}`)
     await expect(items.first()).toContainText(`請在 ${firstDay}前決定，地磚要先訂貨`)
@@ -57,7 +57,7 @@ test('the client is told when to decide each selection, sees the day move with t
     await apiCall(page, 'PUT', `/schedule/${crewId}`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(22), endsOn: taipeiDaysFromToday(24) })
     await clientPage.goto(`/s/${progress.token}`)
     await expect(todo).toContainText(`請在 ${movedDay}前決定，要先訂貨`)
-    await expect(todo).toContainText(`日期改了，原本是 ${firstDay}`)
+    await expect(todo).not.toContainText(firstDay)
     await clientPage.goto(`/s/${token}`)
     await expect(items.first()).toContainText(`日期改了，原本是 ${firstDay}`)
     await accessibilityChecker(clientPage).check('selections with a day to decide')

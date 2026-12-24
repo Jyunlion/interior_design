@@ -1,20 +1,22 @@
 import { type ReactNode, type RefObject, useState } from 'react'
 import { ApiError, errorMessage } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { CrewShiftPlan, CrewShiftVisit } from '../../api/types.ts'
+import type { CrewShiftPlan, CrewShiftVisit, WorkCalendar } from '../../api/types.ts'
 import { shortRange } from '../../lib/crewDateChange.ts'
 import type { ShiftTarget } from '../../lib/crewShift.ts'
 import { daysText } from '../../lib/scheduleBoard.ts'
 import { formatDay, formatDayRange } from '../../lib/schedule.ts'
 import { keepShiftNotice, type ShiftNotice } from '../../lib/shiftNotices.ts'
+import { skippedText } from '../../lib/skippedDays.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
+import { crewCalendar } from '../../lib/workCalendar.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
 
-type Props = { target: ShiftTarget; today: string; finishCard: RefObject<HTMLElement | null>; onShifted: (notice: ShiftNotice) => void }
+type Props = { target: ShiftTarget; today: string; typing: RefObject<HTMLElement | null>; onShifted: (notice: ShiftNotice) => void }
 
 type Finish = { on: string | null; reason: string }
 
@@ -22,7 +24,7 @@ const usualReason = ({ moved, workdays }: CrewShiftPlan) => `${moved.trade}多 $
 
 const whoOf = ({ trade, crewName }: Pick<CrewShiftVisit, 'trade' | 'crewName'>) => [trade, crewName].filter(Boolean).join('・')
 
-function ShiftPlan({ target: { visit, dates, crewName, edited }, today, finishCard, onShifted }: Props) {
+function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, onShifted }: Props) {
   const [picked, setPicked] = useState<number[]>()
   const [attempt, setAttempt] = useState(0)
   const [plan, setPlan] = useState<CrewShiftPlan | null>(null)
@@ -35,7 +37,7 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, finishCa
     setPlan(preview.value)
   }
 
-  useUnsavedEdit({ dirty: plan !== null && finish !== null && (finish.on !== null || finish.reason !== usualReason(plan)), what: '新的完工日', element: finishCard, notSent: true })
+  useUnsavedEdit({ dirty: plan !== null && finish !== null && (finish.on !== null || finish.reason !== usualReason(plan)), what: '新的完工日', element: typing, notSent: true })
 
   if (!plan) {
     return preview.phase === 'failed' ? <LoadRetryNotice text={preview.error} onRetry={preview.reload} /> : <p className="muted">正在算新的日期…</p>
@@ -76,7 +78,7 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, finishCa
         finishReason: moving?.reason.trim() ?? '',
         visit: edited ?? null,
       })
-      const notice = { ...result, caseId: current.caseId, caseName: current.caseName, savedAt: Date.now(), appointments: current.appointments, deliveries: current.deliveries, sent: [] }
+      const notice = { ...result, caseId: current.caseId, caseName: current.caseName, savedAt: Date.now(), appointments: current.appointments, deliveries: current.deliveries, sent: [], reason: usualReason(current), ...(current.finishOn && { late: late && !moving }) }
       keepShiftNotice(notice)
       onShifted(notice)
     } catch (failure) {
@@ -89,7 +91,7 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, finishCa
     }
   }
 
-  const row = (later: CrewShiftVisit) => <ShiftRow key={later.id} visit={later} picked={isPicked(later)} disabled={saving} onToggle={() => toggle(later)} />
+  const row = (later: CrewShiftVisit) => <ShiftRow key={later.id} visit={later} calendar={plan.workCalendar} picked={isPicked(later)} disabled={saving} onToggle={() => toggle(later)} />
 
   return (
     <>
@@ -99,14 +101,14 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, finishCa
           <strong>{whoOf(plan.moved)}</strong>
           <span className="shift-first__days">晚 {plan.workdays} 個工作天</span>
         </p>
-        <DateMove visit={plan.moved} />
+        <DateMove visit={plan.moved} calendar={plan.workCalendar} />
         <Clashes visit={plan.moved} />
       </section>
       {after.length > 0 && <ShiftGroup title="後面的">{after.map(row)}</ShiftGroup>}
       {alongside.length > 0 && <ShiftGroup title="同時進行">{alongside.map(row)}</ShiftGroup>}
       <ShiftMisfits appointments={plan.appointments} deliveries={plan.deliveries} />
       {plan.finishOn && (
-        <section ref={finishCard} className="shift-finish stack" aria-label="預計完工">
+        <section ref={typing} className="shift-finish stack" aria-label="預計完工">
           <p>
             <strong>預計完工 {formatDay(plan.finishOn)}</strong>
             <span className={late ? 'text-danger' : 'muted'}>{late ? `最後一組做到 ${formatDay(plan.lastEndsOn)}` : `來得及，最後一組做到 ${formatDay(plan.lastEndsOn)}`}</span>
@@ -188,7 +190,8 @@ function ShiftGroup({ title, children }: { title: string; children: ReactNode })
   )
 }
 
-function DateMove({ visit: { from, to } }: { visit: CrewShiftVisit }) {
+function DateMove({ visit: { from, to, sundayWork }, calendar }: { visit: CrewShiftVisit; calendar: WorkCalendar }) {
+  const skipped = skippedText(crewCalendar(calendar, sundayWork), from, to)
   return (
     <span className="shift-dates">
       <s>
@@ -200,6 +203,7 @@ function DateMove({ visit: { from, to } }: { visit: CrewShiftVisit }) {
         <span className="visually-hidden">改到 </span>
         <strong>{formatDayRange(to.startsOn, to.endsOn)}</strong>
       </span>
+      {skipped && <span className="shift-dates__why">{skipped}</span>}
     </span>
   )
 }
@@ -212,7 +216,7 @@ function Clashes({ visit: { clashes } }: { visit: CrewShiftVisit }) {
   ))
 }
 
-function ShiftRow({ visit, picked, disabled, onToggle }: { visit: CrewShiftVisit; picked: boolean; disabled: boolean; onToggle: () => void }) {
+function ShiftRow({ visit, calendar, picked, disabled, onToggle }: { visit: CrewShiftVisit; calendar: WorkCalendar; picked: boolean; disabled: boolean; onToggle: () => void }) {
   const moves = picked && visit.picked
   return (
     <li>
@@ -223,7 +227,7 @@ function ShiftRow({ visit, picked, disabled, onToggle }: { visit: CrewShiftVisit
             <span className="group__title">{whoOf(visit)}</span>
             {moves && visit.confirmed && <span className="shift-row__aside">要重新確認</span>}
           </span>
-          {moves ? <DateMove visit={visit} /> : <span className="muted">{formatDayRange(visit.from.startsOn, visit.from.endsOn)}{picked ? '' : '，不動'}</span>}
+          {moves ? <DateMove visit={visit} calendar={calendar} /> : <span className="muted">{formatDayRange(visit.from.startsOn, visit.from.endsOn)}{picked ? '' : '，不動'}</span>}
           {visit.asked && <span className="text-warning">師傅要求改期，先回覆他</span>}
           {moves && <Clashes visit={visit} />}
           {!picked && visit.overlaps.length > 0 && <span className="text-warning">進場時{visit.overlaps.join('、')}還沒做完</span>}

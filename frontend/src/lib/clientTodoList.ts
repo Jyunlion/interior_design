@@ -7,7 +7,7 @@ import { todayInTaipei, unbrokenMoney } from './format.ts'
 import { remainingAfterReports } from './payments.ts'
 import { addDays, compareDue, formatDay } from './schedule.ts'
 
-export type ClientTodoEntry = { key: string; date: string; alwaysShown?: boolean } & (
+export type ClientTodoEntry = { key: string; date: string } & (
   | { type: 'todo'; todo: ClientTodo }
   | { type: 'appointment'; appointment: ShareAppointment }
   | { type: 'design_dates'; changes: DesignDateChange[] }
@@ -16,8 +16,6 @@ export type ClientTodoEntry = { key: string; date: string; alwaysShown?: boolean
 export const clientTodosTitleId = 'client-todos-title'
 
 const urgentDays = 7
-const shownWhenFolded = 2
-const passedText = '，日期已過'
 const expiringKinds = new Set<ClientTodo['kind']>(['quote', 'design_agreement'])
 
 export function awaitsReply({ reply, agreed }: Pick<ShareAppointment, 'reply' | 'agreed'>): boolean {
@@ -49,7 +47,6 @@ function todoEntry(todo: ClientTodo, index: number): ClientTodoEntry {
     type: 'todo',
     key: `${todo.kind}-${todo.token ?? todo.id ?? index}`,
     date: todo.dueOn || earliestDecision(todo),
-    alwaysShown: todo.decisions?.some((decision) => decision.changedFrom),
     todo,
   }
 }
@@ -60,8 +57,12 @@ function appointmentEntry(appointment: ShareAppointment): ClientTodoEntry {
 
 const urgencies = ['on-site', 'soon', 'undated', 'later', 'optional'] as const
 
+export function isOptional(entry: ClientTodoEntry): boolean {
+  return entry.type === 'todo' && entry.todo.kind === 'feedback'
+}
+
 function urgencyOf(entry: ClientTodoEntry, today: string): (typeof urgencies)[number] {
-  if (entry.type === 'todo' && entry.todo.kind === 'feedback') {
+  if (isOptional(entry)) {
     return 'optional'
   }
   if (entry.type === 'appointment' && entry.date === today) {
@@ -92,21 +93,6 @@ export function clientTodoEntries(todos: ClientTodo[], appointments: ShareAppoin
   return [...dates, ...todos.filter((todo) => !waitsForDesigner(todo)).map(todoEntry), ...upcomingAppointments(appointments, today).filter(awaitsReply).map(appointmentEntry)].sort(
     (a, b) => compareEntries(a, b, today),
   )
-}
-
-export function foldedEntryKeys(entries: ClientTodoEntry[]): Set<string> {
-  if (entries.length <= shownWhenFolded + 1) {
-    return new Set()
-  }
-  return new Set(entries.slice(shownWhenFolded).filter((entry) => !entry.alwaysShown).map((entry) => entry.key))
-}
-
-export function todosHeading(entries: ClientTodoEntry[], folded: Set<string>, today: string): string {
-  if (folded.size === 0) {
-    return '待您處理'
-  }
-  const restCanWait = entries.every((entry) => !folded.has(entry.key) || !['on-site', 'soon'].includes(urgencyOf(entry, today)))
-  return `先處理這 ${entries.length - folded.size} 件${restCanWait ? '，其他不急' : ''}`
 }
 
 export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revising'>): string {
@@ -183,20 +169,23 @@ export function clientTodoDueText(todo: ClientTodo): string {
   if (isExpired(todo)) {
     return `有效期限 ${day}已過，要簽的話請先請設計師更新`
   }
-  const passed = todo.overdue ? passedText : ''
-  const changed = todo.dueChangedFrom ? `，原訂 ${formatDay(todo.dueChangedFrom)}` : ''
   switch (todo.kind) {
     case 'quote':
       return `報價有效至 ${day}`
     case 'design_agreement':
       return `委託單有效至 ${day}`
     case 'client_item':
-      return `請於 ${day}前送到工地${passed}`
+      return todo.overdue ? '請儘快送到工地' : `請於 ${day}前送到工地`
     case 'task':
-      return `請於 ${day}前完成${passed}`
+      return todo.overdue ? '請儘快完成，有困難請跟設計師說' : `請於 ${day}前完成`
     case 'change_order':
-      return `回覆期限 ${day}${passed}`
+      return todo.overdue ? '請儘快回覆，工地才能接著做' : `請於 ${day}前回覆`
     default:
-      return `付款期限 ${day}${passed}${changed}`
+      return `付款期限 ${day}${paymentDayNote(todo)}`
   }
+}
+
+function paymentDayNote({ overdue, dueOn = '', dueChangedFrom = '' }: ClientTodo): string {
+  const note = overdue ? '，付過了請回報' : ''
+  return dueChangedFrom > dueOn ? `${note}，原訂 ${formatDay(dueChangedFrom)}` : note
 }

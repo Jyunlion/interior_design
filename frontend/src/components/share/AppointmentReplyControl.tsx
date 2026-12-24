@@ -20,6 +20,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
   const { name } = signer
   const reloadWhenChanged = useReloadWhenChanged()
   const [changing, setChanging] = useState(false)
+  const [signing, setSigning] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const reply = appointment.reply
@@ -67,6 +68,40 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
     )
   }
 
+  if (signing) {
+    return (
+      <form
+        className="stack onsite__reply no-print"
+        aria-label={`可以到：${appointment.title}`}
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (await send('ok')) {
+            setSigning(false)
+          }
+        }}
+      >
+        <SignerNameField field={signer} focused />
+        <ErrorText message={error} />
+        <div className="button-row button-row--split">
+          <button
+            type="button"
+            className="button button--secondary button--small"
+            disabled={busy}
+            onClick={() => {
+              setSigning(false)
+              setError('')
+            }}
+          >
+            取消
+          </button>
+          <button type="submit" className="button button--primary button--small" disabled={busy}>
+            送出，可以到
+          </button>
+        </div>
+      </form>
+    )
+  }
+
   return (
     <div className="stack onsite__reply no-print">
       {reply && (
@@ -83,7 +118,7 @@ function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent,
       )}
       <div className="button-row button-row--split">
         {reply?.status !== 'ok' && !agreed && (
-          <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => send('ok')}>
+          <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => (signer.editing ? setSigning(true) : void send('ok'))}>
             可以到
           </button>
         )}

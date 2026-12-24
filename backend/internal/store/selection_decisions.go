@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -204,6 +205,16 @@ func UnseenDecideDays(selections []Selection) []ShownDecideDay {
 		}
 	}
 	return unseen
+}
+
+func UnseenFirstDecideDay(selections []Selection) []ShownDecideDay {
+	open := OpenDecisions(selections)
+	if len(open) == 0 {
+		return nil
+	}
+	return UnseenDecideDays(slices.DeleteFunc(slices.Clone(selections), func(selection Selection) bool {
+		return selection.Location != open[0].Location || selection.Item != open[0].Item
+	}))
 }
 
 func (s *Store) RecordDecideDaysSeen(ctx context.Context, shown []ShownDecideDay) error {

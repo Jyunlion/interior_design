@@ -73,7 +73,7 @@ function showOpened(opened: string): void {
   heading?.focus({ preventScroll: true })
 }
 
-export function useReturnedFrom(): string {
+export function useReturnedFrom(): void {
   const [arrival] = useState(useLocation())
   const navigate = useNavigate()
   const opened = stateText(arrival.state, 'opened')
@@ -83,5 +83,4 @@ export function useReturnedFrom(): string {
       showOpened(opened)
     }
   }, [arrival, opened, navigate])
-  return opened
 }

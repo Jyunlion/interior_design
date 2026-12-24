@@ -64,13 +64,13 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('heading', { name: '施工日誌' })).toBeNull()
   })
 
-  it('says what to pay now when the bill is folded, and not twice when it is listed', () => {
+  it('says what to pay now once: in the amount due, or among the urgent ones when its day has come', () => {
     const urgent = [1, 2].map((id) => ({ kind: 'task' as const, id, title: `待辦 ${id}`, dueOn: '2020-01-01', overdue: true }))
     const payment = { kind: 'payment' as const, title: '工程款（木作）', amount: 90000, dueOn: '2099-01-05', overdue: false, token: 'p1' }
     const { unmount } = show({ todos: [...urgent, payment, { ...payment, kind: 'needs', token: 'n1', dueOn: '' }] }, [bill('木作', 90000, 'p1')])
     expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 90,000/ })).toHaveAttribute('href', '/s/p1')
     unmount()
-    const listed = show({ todos: [payment] }, [bill('木作', 90000, 'p1')])
+    const listed = show({ todos: [{ ...payment, dueOn: '2020-01-05', overdue: true }] }, [bill('木作', 90000, 'p1')])
     expect(screen.queryByRole('link', { name: /這次要付/ })).toBeNull()
     listed.unmount()
     show({ todos: [payment] }, [bill('木作', 90000, 'p1'), bill('油漆', 10000, 'p2')])

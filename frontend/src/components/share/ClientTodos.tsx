@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
-import { type AnsweredEntry, shownEntries } from '../../lib/answeredEntries.ts'
+import { type ReactNode, useEffect, useState } from 'react'
+import { type AnsweredEntry, type ShownEntry, shownEntries } from '../../lib/answeredEntries.ts'
 import type { ClientDoneTask, ClientTodo, DesignDateChange, ShareAppointment, ShareMoney } from '../../api/types.ts'
-import { clientTodoEntries, clientTodosTitleId, foldedEntryKeys, todosHeading, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
-import { foldedText } from '../../lib/foldedTodos.ts'
+import { clientTodoEntries, clientTodosTitleId, waitingForDesigner, type ClientTodoEntry } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { openedKey } from '../../lib/progressVisit.ts'
-import { SharedSignerFieldContext, sharedSignerInputId, useSignerField } from '../../lib/signerName.ts'
+import { groupTodos, restHeading, restWhen, urgentHeading } from '../../lib/todoGroups.ts'
 import AppointmentReplyControl from './AppointmentReplyControl.tsx'
 import AppointmentSummary from './AppointmentSummary.tsx'
 import ClientTaskItem from './ClientTaskItem.tsx'
@@ -13,7 +11,6 @@ import ClientTodoRow from './ClientTodoRow.tsx'
 import DesignDateChanges from './DesignDateChanges.tsx'
 import DoneTaskItem from './DoneTaskItem.tsx'
 import PayNow from './PayNow.tsx'
-import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WaitingForDesigner from './WaitingForDesigner.tsx'
 import '../../styles/client-progress.css'
@@ -25,8 +22,12 @@ type Props = UpdateProps & {
   designChanges?: DesignDateChange[]
   money?: ShareMoney
   accepted?: boolean
-  returnedFrom?: string
+  children?: ReactNode
 }
+
+type Group = 'urgent' | 'rest'
+
+type AnsweredInGroup = AnsweredEntry & { group: Group }
 
 type EntryProps = UpdateProps & { entry: ClientTodoEntry; answered?: string; today: string; onSent: (text: string) => void }
 
@@ -55,25 +56,14 @@ function EntryBody({ token, entry, answered, today, onUpdated, onSent }: EntryPr
   return entry.todo.kind === 'task' ? <ClientTaskItem token={token} todo={entry.todo} onUpdated={onUpdated} onSent={onSent} /> : <ClientTodoRow todo={entry.todo} />
 }
 
-function answersHere(entry: ClientTodoEntry): boolean {
-  return entry.type === 'appointment' || (entry.type === 'todo' && entry.todo.kind === 'task')
-}
-
-function isReturnedFrom(entry: ClientTodoEntry, returnedFrom: string): boolean {
-  return entry.type === 'todo' && Boolean(entry.todo.token) && openedKey('todo', entry.todo.token ?? '') === returnedFrom
-}
-
-function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], money, accepted = false, returnedFrom = '', onUpdated }: Props) {
-  const signer = useSignerField()
-  const [answered, setAnswered] = useState<AnsweredEntry[]>([])
+function ClientTodos({ token, todos, doneTasks = [], appointments = [], designChanges = [], money, accepted = false, children, onUpdated }: Props) {
+  const [answered, setAnswered] = useState<AnsweredInGroup[]>([])
   const today = todayInTaipei()
   const entries = clientTodoEntries(todos, appointments, designChanges, today)
-  const folded = foldedEntryKeys(entries)
+  const { urgent, rest } = groupTodos(entries, today, money)
   const waiting = waitingForDesigner(todos)
-  const shown = shownEntries(entries, answered)
-  const shownTokens = new Set(entries.flatMap((entry) => (entry.type === 'todo' && entry.todo.token && !folded.has(entry.key) ? [entry.todo.token] : [])))
   const lastAnswered = answered.at(-1)
-  const [expanded, setExpanded] = useState(() => entries.some((entry) => folded.has(entry.key) && isReturnedFrom(entry, returnedFrom)))
+  const urgentTokens = new Set(urgent.flatMap((entry) => (entry.type === 'todo' && entry.todo.token ? [entry.todo.token] : [])))
 
   useEffect(() => {
     if (lastAnswered) {
@@ -81,62 +71,104 @@ function ClientTodos({ token, todos, doneTasks = [], appointments = [], designCh
     }
   }, [lastAnswered])
 
-  function keepAnswered(added: AnsweredEntry) {
-    setAnswered((before) => [...before.filter(({ entry }) => entry.key !== added.entry.key), added])
-  }
-
   function latest(entry: ClientTodoEntry): ClientTodoEntry {
     const appointment = entry.type === 'appointment' && appointments.find(({ id }) => id === entry.appointment.id)
     return appointment ? { ...entry, appointment } : entry
   }
 
-  if (entries.length === 0 && waiting.length === 0 && doneTasks.length === 0 && accepted && answered.length === 0) {
-    return null
+  function shownIn(group: Group, open: ClientTodoEntry[]): ShownEntry[] {
+    const elsewhere = group === 'urgent' ? rest : urgent
+    return shownEntries(open, answered.filter((sent) => sent.group === group && !elsewhere.some(({ key }) => key === sent.entry.key)))
   }
+
+  const listOf = (group: Group, shown: ShownEntry[]) => (
+    <ul className="group client-todos__list">
+      {shown.map(({ entry, answered: text }, position) => (
+        <li key={entry.key} id={`client-todo-${entry.key}`}>
+          <EntryBody
+            token={token}
+            entry={latest(entry)}
+            answered={text}
+            today={today}
+            onUpdated={onUpdated}
+            onSent={(sent) => setAnswered((before) => [...before.filter(({ entry: { key } }) => key !== entry.key), { entry, position, text: sent, group }])}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+
+  const urgentShown = shownIn('urgent', urgent)
+  const restShown = shownIn('rest', rest)
+  const nothingLeft = entries.length === 0 && answered.length === 0 && !accepted
   return (
-    <section className="client-todos" aria-label="待您處理">
-      <h2 id={clientTodosTitleId} tabIndex={-1}>
-        {folded.size > 0 && !expanded ? todosHeading(entries, folded, today) : '待您處理'}{' '}
-        {folded.size > 0 && <span className="client-todos__total">共 {entries.length} 件</span>}
-        {folded.size === 0 && entries.length > 0 && <span className="badge badge--attention">{entries.length}</span>}
-      </h2>
-      {money && <PayNow money={money} shownTokens={shownTokens} />}
-      {shown.some(({ entry }) => answersHere(entry)) && (
-        <div className="client-todos__signer no-print">
-          <SignerNameField field={signer} id={sharedSignerInputId} />
-        </div>
+    <>
+      {urgentShown.length > 0 && (
+        <section className="client-todos client-todos--urgent" aria-labelledby="client-todos-urgent">
+          <h2 id="client-todos-urgent">{urgent.length > 0 ? urgentHeading(urgent) : '收到了，謝謝您'}</h2>
+          {listOf('urgent', urgentShown)}
+        </section>
       )}
-      {shown.length > 0 && (
-        <SharedSignerFieldContext.Provider value={{ ...signer, shared: true }}>
-          <ul className="group client-todos__list">
-            {shown.map(({ entry, answered: text }, position) => (
-              <li key={entry.key} id={`client-todo-${entry.key}`} hidden={!expanded && folded.has(entry.key)}>
-                <EntryBody token={token} entry={latest(entry)} answered={text} today={today} onUpdated={onUpdated} onSent={(sent) => keepAnswered({ entry, position, text: sent })} />
-              </li>
-            ))}
-          </ul>
-        </SharedSignerFieldContext.Provider>
+      {children}
+      {(restShown.length > 0 || nothingLeft || waiting.length > 0 || doneTasks.length > 0) && (
+        <section className="client-todos" aria-label="待您處理">
+          {restShown.length > 0 && <RestOfTodos open={rest} shown={restShown.length} today={today}>{listOf('rest', restShown)}</RestOfTodos>}
+          {nothingLeft && (
+            <p id={clientTodosTitleId} className="muted" tabIndex={-1}>
+              目前沒有需要您處理的事。
+            </p>
+          )}
+          {(waiting.length > 0 || doneTasks.length > 0) && (
+            <details className="client-todos__quiet" open={(entries.length === 0 && waiting.length > 0) || undefined}>
+              <summary>{[waiting.length > 0 && `等設計師 ${waiting.length} 件`, doneTasks.length > 0 && `已完成 ${doneTasks.length} 件`].filter(Boolean).join('・')}</summary>
+              <WaitingForDesigner todos={waiting} />
+              {doneTasks.length > 0 && (
+                <ul className="group">
+                  {doneTasks.map((task) => (
+                    <li key={task.id}>
+                      <DoneTaskItem token={token} task={task} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          )}
+        </section>
       )}
-      {entries.length === 0 && <p className="muted">目前沒有需要您處理的事。</p>}
-      {folded.size > 0 && (
-        <button type="button" className="button button--secondary no-print" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? '只看最急的' : foldedText(entries, folded, today)}
-        </button>
-      )}
-      <WaitingForDesigner todos={waiting} />
-      {doneTasks.length > 0 && (
-        <details className="client-fold__list">
-          <summary>已完成 {doneTasks.length} 件</summary>
-          <ul className="group">
-            {doneTasks.map((task) => (
-              <li key={task.id}>
-                <DoneTaskItem token={token} task={task} />
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
+      {money && <PayNow money={money} shownTokens={urgentTokens} />}
+    </>
+  )
+}
+
+function RestOfTodos({ open, shown, today, children }: { open: ClientTodoEntry[]; shown: number; today: string; children: ReactNode }) {
+  const [folds, setFolds] = useState(shown > 1)
+  if (shown > 1 && !folds) {
+    setFolds(true)
+  }
+  const heading = (
+    <h2 id={clientTodosTitleId} tabIndex={-1}>
+      {restHeading(open)}
+    </h2>
+  )
+  if (!folds) {
+    return (
+      <>
+        {heading}
+        {children}
+      </>
+    )
+  }
+  const when = restWhen(open, today)
+  return (
+    <details className="client-todos__fold">
+      <summary>
+        <span className="client-todos__line">
+          {heading}
+          {when && <span className="client-todos__when">{when}</span>}
+        </span>
+      </summary>
+      {children}
+    </details>
   )
 }
 

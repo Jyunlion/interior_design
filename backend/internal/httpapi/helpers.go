@@ -445,6 +445,8 @@ var messages = map[string]string{
 	"end date must not be before start date":                  "完工日期不能早於進場日期",
 	"the visit does not end later":                            "這樣改沒有比原本晚做完，後面的不用順延",
 	"a finished visit cannot be moved":                        "師傅已經回報完工，不能再改日期",
+	"text for the client page is too long":                    "標題與照片說明最多 30 字，想說的話最多 80 字",
+	"this photo cannot have its own caption":                  "這張照片不能自己寫說明，請重新整理再試一次",
 	"the schedule changed since the preview":                  "排程剛剛改過，日期都還沒改。請看過最新的內容再按一次",
 	"the schedule changed since the shift":                    "順延之後排程又改過，不能一次復原，請個別改回日期",
 	"schedule range must be YYYY-MM-DD and at most 62 days":   "查詢期間格式錯誤",

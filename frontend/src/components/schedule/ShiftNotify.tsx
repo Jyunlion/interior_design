@@ -1,24 +1,32 @@
-import { useState } from 'react'
+import { type ReactNode, type RefObject, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import { crewShiftApi } from '../../api/crewShift.ts'
-import type { FinishChange } from '../../api/types.ts'
+import type { ShiftedCrewVisit } from '../../api/types.ts'
+import { sameDates, shortRange } from '../../lib/crewDateChange.ts'
 import { type CrewToTell, crewsToTell, withCurrentVisits } from '../../lib/crewShift.ts'
-import { finishDelayMessage } from '../../lib/finishNotice.ts'
-import { formatDay, formatDayRange } from '../../lib/schedule.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
 import { messageWithLink } from '../../lib/share.ts'
+import { clientRowText, shiftClientMessage } from '../../lib/shiftClientMessage.ts'
 import { crewShiftMessage } from '../../lib/shiftMessages.ts'
 import { clientKey, forgetShiftNotice, keepShiftNotice, leftToTell, type ShiftNotice } from '../../lib/shiftNotices.ts'
+import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { type Needed, useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
 
-type Props = { notice: ShiftNotice; today: string; onChanged: () => void; onClose: () => void }
+type Props = { notice: ShiftNotice; today: string; typing: RefObject<HTMLElement | null>; onChanged: () => void; onClose: () => void }
 
-function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
+function olderDatesNote(visits: ShiftedCrewVisit[]): string {
+  const older = visits.find(({ dateChange, movedFrom }) => dateChange && !sameDates(dateChange, movedFrom))
+  return older?.dateChange ? `訊息寫原本 ${shortRange(older.dateChange)}，是師傅上次看的` : ''
+}
+
+function ShiftNotify({ notice, today, typing, onChanged, onClose }: Props) {
   const { caseId } = notice
   const [sent, setSent] = useState(notice.sent)
   const [tokens, setTokens] = useState<Record<number, string>>({})
+  const [prepared, setPrepared] = useState('')
   const [clientMessage, setClientMessage] = useState('')
   const [busy, setBusy] = useState('')
   const [undone, setUndone] = useState(false)
@@ -28,6 +36,8 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
   const crews = crewsToTell(visits)
   const left = leftToTell({ visits, finishChange: notice.finishChange, sent })
   const next = crews.find(({ key, confirmed }) => !confirmed && !sent.includes(key))?.key ?? clientKey
+
+  useUnsavedEdit({ dirty: clientMessage !== prepared && !sent.includes(clientKey), what: '給業主的訊息', element: typing, notSent: true })
 
   async function run(key: string, action: () => Promise<void>) {
     setBusy(key)
@@ -65,10 +75,12 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
       setTokens((known) => ({ ...known, ...Object.fromEntries(missing.map(({ id }, index) => [id, links[index].token])) }))
     })
 
-  const prepareClient = (change: FinishChange) =>
+  const prepareClient = () =>
     run(clientKey, async () => {
-      const [link, caseData, assignments] = await Promise.all([api.progressLink(caseId), api.getCase(caseId), api.listCaseSchedule(caseId)])
-      setClientMessage(messageWithLink(finishDelayMessage(caseData, change, assignments, today), link.token))
+      const [link, caseData, assignments, todos] = await Promise.all([api.progressLink(caseId), api.getCase(caseId), api.listCaseSchedule(caseId), api.clientTodos(caseId)])
+      const message = messageWithLink(shiftClientMessage({ caseData, notice, assignments, todos, today }), link.token)
+      setPrepared(message)
+      setClientMessage(message)
     })
 
   if (undone) {
@@ -97,7 +109,7 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
         )}
       </div>
       <ErrorText message={error} />
-      <section className="shift-group" aria-label="通知名單">
+      <section ref={typing} className="shift-group" aria-label="通知名單">
         <h3>
           通知名單 <span className="muted">{left > 0 ? `還有 ${left} 位沒傳` : '都通知了'}</span>
         </h3>
@@ -107,6 +119,7 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
               key={crew.key}
               title={[crew.visits.map(({ trade }) => trade).join('、'), crew.visits[0].crewName].filter(Boolean).join('・')}
               details={crew.visits.map(({ startsOn, endsOn }) => formatDayRange(startsOn, endsOn))}
+              note={crew.confirmed ? '' : olderDatesNote(crew.visits)}
               done={crew.confirmed ? '師傅已確認' : sent.includes(crew.key) ? '已傳' : ''}
               who={crew.who}
               message={crew.visits.every(({ shareToken }) => shareToken) ? crewShiftMessage(crew.visits) : ''}
@@ -117,20 +130,26 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
               onSent={() => markSent(crew.key)}
             />
           ))}
-          {notice.finishChange && (
-            <NotifyRow
-              title="業主"
-              details={[`預計完工改到 ${formatDay(notice.finishChange.toOn)}`]}
-              done={sent.includes(clientKey) ? '已傳' : ''}
-              who="業主"
-              message={clientMessage}
-              needs={[]}
-              lead={next === clientKey}
-              busy={busy !== ''}
-              onPrepare={() => notice.finishChange && void prepareClient(notice.finishChange)}
-              onSent={() => markSent(clientKey)}
-            />
-          )}
+          <NotifyRow
+            title="業主"
+            details={[clientRowText(notice)]}
+            done={sent.includes(clientKey) ? '已傳' : ''}
+            who="業主"
+            message={clientMessage}
+            needs={[]}
+            lead={next === clientKey}
+            busy={busy !== ''}
+            prepare="寫好訊息"
+            onPrepare={() => void prepareClient()}
+            onSent={() => markSent(clientKey)}
+          >
+            {prepared && (
+              <label className="field shift-notify__message">
+                <span>給業主的訊息</span>
+                <textarea className="input" rows={7} value={clientMessage} onChange={(event) => setClientMessage(event.target.value)} />
+              </label>
+            )}
+          </NotifyRow>
         </ul>
       </section>
       <ShiftMisfits appointments={notice.appointments} deliveries={notice.deliveries} caseId={caseId} />
@@ -150,9 +169,9 @@ function ShiftNotify({ notice, today, onChanged, onClose }: Props) {
   )
 }
 
-type RowProps = { title: string; details: string[]; done: string; who: string; message: string; needs: Needed[]; lead: boolean; busy: boolean; onPrepare: () => void; onSent: () => void }
+type RowProps = { title: string; details: string[]; note?: string; prepare?: string; children?: ReactNode; done: string; who: string; message: string; needs: Needed[]; lead: boolean; busy: boolean; onPrepare: () => void; onSent: () => void }
 
-function NotifyRow({ title, details, done, who, message, needs, lead, busy, onPrepare, onSent }: RowProps) {
+function NotifyRow({ title, details, note, prepare = '產生連結', children, done, who, message, needs, lead, busy, onPrepare, onSent }: RowProps) {
   const tone = `button button--small ${lead ? 'button--line' : 'button--secondary'}`
   return (
     <li className="shift-notify">
@@ -163,6 +182,7 @@ function NotifyRow({ title, details, done, who, message, needs, lead, busy, onPr
             {detail}
           </span>
         ))}
+        {note && <span className="shift-notify__note">{note}</span>}
         {done && <span className="reminder-done">✓ {done}</span>}
       </span>
       {message ? (
@@ -170,10 +190,11 @@ function NotifyRow({ title, details, done, who, message, needs, lead, busy, onPr
           {done ? '再傳' : '傳 LINE'}
         </LineShareLink>
       ) : (
-        <button type="button" className={tone} disabled={busy} aria-label={`產生連結給${who}`} onClick={onPrepare}>
-          產生連結
+        <button type="button" className={tone} disabled={busy} aria-label={`${prepare}給${who}`} onClick={onPrepare}>
+          {prepare}
         </button>
       )}
+      {children}
     </li>
   )
 }

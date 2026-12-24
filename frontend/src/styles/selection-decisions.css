@@ -13,14 +13,13 @@
   color: var(--muted);
 }
 
-.decide-by__list {
-  display: grid;
-  gap: 6px;
-  margin: 2px 0;
+.decide-by__when {
+  display: block;
 }
 
-.decide-by__list strong {
-  display: block;
+.decide-by__more {
+  margin-left: 8px;
+  color: var(--muted);
 }
 
 .decide-by__edit {

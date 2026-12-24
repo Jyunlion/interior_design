@@ -56,6 +56,12 @@
   font-size: 0.875rem;
 }
 
+.shift-dates__why {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .shift-row {
   display: flex;
   align-items: flex-start;
@@ -147,11 +153,25 @@
 
 .shift-notify {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 64px;
   padding: 10px 12px 10px 16px;
+}
+
+.shift-notify > .group__main {
+  flex: 1 1 10rem;
+}
+
+.shift-notify__note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.shift-notify__message {
+  flex-basis: 100%;
 }
 
 .shift-notify .button {

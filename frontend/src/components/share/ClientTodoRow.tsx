@@ -7,7 +7,7 @@ import { changeAmountText } from '../../lib/clientMessages.ts'
 import { wholeAmounts } from '../../lib/format.ts'
 import { dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
-import { OpenDecisions } from './DecideBy.tsx'
+import { NextDecision } from './DecideBy.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
 
@@ -19,13 +19,13 @@ function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) 
 
 function TodoBody({ todo }: { todo: ClientTodo }) {
   const due = clientTodoDeadline(todo)
+  const decision = todo.decisions?.find(({ by }) => by)
   const amount = todo.transferReported ? stillDue(todo) || todo.amount : todo.amount
   return (
     <>
       <span className="group__main">
         <span className="group__title">{clientTodoTitle(todo)}</span>
-        <span>{todo.asked ? '改好會再請您確認' : clientTodoSubject(todo)}</span>
-        {todo.decisions && todo.decisions.length > 0 && <OpenDecisions decisions={todo.decisions} />}
+        {decision && !todo.asked ? <NextDecision decision={decision} count={todo.count ?? 1} /> : <span>{todo.asked ? '改好會再請您確認' : clientTodoSubject(todo)}</span>}
         {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
         {todo.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(todo.dismissedReport))}{todo.token && '，可打開重新回報'}</span>}
         {due && (

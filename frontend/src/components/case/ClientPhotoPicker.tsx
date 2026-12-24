@@ -7,6 +7,7 @@ import { screenUrl } from '../../lib/photoSizes.ts'
 import { clientPhotoCaption } from '../../lib/progressPhotos.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import ClientCoverWords, { type CoverWords } from './ClientCoverWords.tsx'
 import '../../styles/client-photo.css'
 
 const noPhoto = 0
@@ -35,8 +36,13 @@ function PhotoGroup({ title, photos, shown, busy, onPick }: { title: string; pho
   )
 }
 
+function savedWords({ title, words, shown }: ClientPhotoChoices): CoverWords {
+  return { title, words, caption: shown?.caption ?? '' }
+}
+
 function ClientPhotoPicker({ caseId }: { caseId: number }) {
   const [choices, setChoices] = useState<ClientPhotoChoices | null>(null)
+  const [typed, setTyped] = useState<CoverWords | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -49,34 +55,61 @@ function ClientPhotoPicker({ caseId }: { caseId: number }) {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
-  async function show(input: ClientPhotoInput) {
+  async function update(send: () => Promise<ClientPhotoChoices>, keep: (typed: CoverWords, after: ClientPhotoChoices) => CoverWords | null): Promise<boolean> {
     setBusy(true)
     setSaved(false)
     try {
-      setChoices(await clientPhotoApi.show(caseId, input))
+      const after = await send()
+      setChoices(after)
+      setTyped((before) => before && keep(before, after))
       setSaved(true)
       setError('')
       preview.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      return true
     } catch (failure) {
       setError(errorMessage(failure))
+      return false
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
 
+  const show = (input: ClientPhotoInput) => update(() => clientPhotoApi.show(caseId, input), (before, after) => ({ ...before, caption: after.shown?.id === shown?.id ? before.caption : (after.shown?.caption ?? '') }))
+  const saveWords = (words: CoverWords) => update(() => clientPhotoApi.write(caseId, { ...words, captionPhotoId: shown && shown.source !== 'scheme' ? shown.id : noPhoto }), () => null)
+
   const shown = choices?.shown
-  const caption = shown ? clientPhotoCaption(shown) : ''
+  const words = typed ?? (choices ? savedWords(choices) : { title: '', words: '', caption: '' })
+  const caption = shown ? clientPhotoCaption({ ...shown, caption: words.caption.trim() }) : ''
   return (
     <>
       <ErrorText reveal message={error} />
       {choices ? (
         <>
-          <figure ref={preview} className="client-photo">
+          <figure ref={preview} className="client-photo" aria-label="業主打開時的樣子">
             {shown ? <img src={screenUrl(photoUrl(shown.id))} alt="業主打開進度頁看到的照片" /> : <p className="client-photo__none">{choices.mode === 'none' ? '進度頁不放照片' : '還沒有適合的照片，進度頁先不放'}</p>}
-            <figcaption role="status">
-              {saved && '✓ 已更新　'}
-              {caption}
+            <figcaption>
+              <span className="client-photo__plate">
+                <strong>{words.title.trim() || choices.caseName}</strong>
+                {caption && <span>{caption}</span>}
+              </span>
+              {words.words.trim() && <span>{words.words.trim()}</span>}
             </figcaption>
           </figure>
+          <p role="status" className="client-photo__saved">
+            {saved && !typed && '✓ 已更新'}
+          </p>
+          <ClientCoverWords
+            choices={choices}
+            words={words}
+            saved={savedWords(choices)}
+            busy={busy}
+            onChange={(changed) => {
+              setTyped(changed)
+              setSaved(false)
+            }}
+            onSave={() => saveWords(words)}
+          />
+          <h3 className="client-photo__heading">照片</h3>
           <div className="segmented" role="group" aria-label="業主看到的照片怎麼選">
             <button type="button" aria-pressed={choices.mode === 'auto'} className={`segmented__option${choices.mode === 'auto' ? ' segmented__option--active' : ''}`} disabled={busy} onClick={() => void show({ photoId: null })}>
               自動挑選

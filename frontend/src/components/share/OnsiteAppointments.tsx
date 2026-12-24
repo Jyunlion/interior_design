@@ -1,7 +1,7 @@
 import { appointmentCalendarUrl } from '../../api/client.ts'
 import type { ShareAppointment } from '../../api/types.ts'
 import { appointmentWhen, upcomingAppointments } from '../../lib/appointments.ts'
-import { awaitsReply, clientTodosTitleId } from '../../lib/clientTodoList.ts'
+import { awaitsReply } from '../../lib/clientTodoList.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import AppointmentReplyControl from './AppointmentReplyControl.tsx'
@@ -26,8 +26,8 @@ function OnsiteAppointments({ token, appointments, onUpdated }: Props) {
             <AppointmentSummary appointment={appointment} today={today} />
             <AddToCalendarLink href={appointmentCalendarUrl(token, appointment.id)} label={`把「${appointment.title}」加入行事曆`} />
             {awaitsReply(appointment) ? (
-              <FoldLink to={clientTodosTitleId} className="client-fold__back no-print">
-                還沒回覆，到「待您處理」回覆
+              <FoldLink to={`client-todo-appointment-${appointment.id}`} className="client-fold__back no-print">
+                還沒回覆，到上面回覆
               </FoldLink>
             ) : (
               <AppointmentReplyControl token={token} appointment={appointment} today={today} onUpdated={onUpdated} />

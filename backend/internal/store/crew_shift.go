@@ -45,7 +45,7 @@ type CrewShiftVisit struct {
 	Clashes   []CrewShiftClash `json:"clashes"`
 	Overlaps  []string         `json:"overlaps"`
 
-	sundayWork bool
+	SundayWork bool `json:"sundayWork,omitempty"`
 }
 
 type CrewShiftPlan struct {
@@ -59,10 +59,10 @@ type CrewShiftPlan struct {
 	Deliveries   []ShiftedDelivery    `json:"deliveries"`
 	FinishOn     string               `json:"finishOn"`
 	LastEndsOn   string               `json:"lastEndsOn"`
+	WorkCalendar domain.WorkCalendar  `json:"workCalendar"`
 
-	address  string
-	calendar domain.WorkCalendar
-	visits   []CrewShiftVisit
+	address string
+	visits  []CrewShiftVisit
 }
 
 type ShiftedCrewVisit struct {
@@ -78,7 +78,7 @@ type CrewShiftResult struct {
 }
 
 func (v CrewShiftVisit) span(dates CrewDates) domain.VisitSpan {
-	return domain.VisitSpan{ID: v.ID, StartsOn: dates.StartsOn, EndsOn: dates.EndsOn, SundayWork: v.sundayWork}
+	return domain.VisitSpan{ID: v.ID, StartsOn: dates.StartsOn, EndsOn: dates.EndsOn, SundayWork: v.SundayWork}
 }
 
 func (v CrewShiftVisit) move() domain.VisitMove {
@@ -131,10 +131,10 @@ func (s *Store) crewShiftPlan(ctx context.Context, q scopeQueryer, id int64, que
 	if err != nil {
 		return CrewShiftPlan{}, notFoundIfNoRows(err)
 	}
-	if plan.calendar, err = s.caseCalendar(ctx, q, plan.CaseID); err != nil {
+	if plan.WorkCalendar, err = s.caseCalendar(ctx, q, plan.CaseID); err != nil {
 		return CrewShiftPlan{}, err
 	}
-	if plan.visits, err = openCaseVisits(ctx, q, plan.CaseID, plan.calendar); err != nil {
+	if plan.visits, err = openCaseVisits(ctx, q, plan.CaseID, plan.WorkCalendar); err != nil {
 		return CrewShiftPlan{}, err
 	}
 	index := slices.IndexFunc(plan.visits, func(visit CrewShiftVisit) bool { return visit.ID == id })
@@ -144,10 +144,10 @@ func (s *Store) crewShiftPlan(ctx context.Context, q scopeQueryer, id int64, que
 	plan.Moved = plan.visits[index]
 	plan.Moved.Picked = true
 	if query.SundayWork != nil {
-		plan.Moved.sundayWork = *query.SundayWork
+		plan.Moved.SundayWork = *query.SundayWork
 	}
-	plan.Moved.To = CrewDates{StartsOn: plan.calendar.CrewEntersOn(query.StartsOn, query.EndsOn, plan.Moved.sundayWork), EndsOn: query.EndsOn}
-	plan.Workdays = plan.calendar.WorkdaysLater(plan.Moved.From.EndsOn, plan.Moved.To.EndsOn)
+	plan.Moved.To = CrewDates{StartsOn: plan.WorkCalendar.CrewEntersOn(query.StartsOn, query.EndsOn, plan.Moved.SundayWork), EndsOn: query.EndsOn}
+	plan.Workdays = plan.WorkCalendar.WorkdaysLater(plan.Moved.From.EndsOn, plan.Moved.To.EndsOn)
 	if plan.Workdays == 0 {
 		return CrewShiftPlan{}, fmt.Errorf("%w: the visit does not end later", ErrInvalid)
 	}
@@ -168,10 +168,10 @@ func openCaseVisits(ctx context.Context, q scopeQueryer, caseID int64, calendar 
 		 FROM crew_assignments WHERE case_id = ? AND done_at IS NULL ORDER BY starts_on, ends_on, id`, []any{caseID},
 		func(row rowScanner) error {
 			visit := CrewShiftVisit{Clashes: []CrewShiftClash{}, Overlaps: []string{}}
-			if err := row.Scan(&visit.ID, &visit.Trade, &visit.CrewName, &visit.From.StartsOn, &visit.From.EndsOn, &visit.sundayWork, &visit.Confirmed, &visit.Asked); err != nil {
+			if err := row.Scan(&visit.ID, &visit.Trade, &visit.CrewName, &visit.From.StartsOn, &visit.From.EndsOn, &visit.SundayWork, &visit.Confirmed, &visit.Asked); err != nil {
 				return err
 			}
-			visit.From.StartsOn = calendar.CrewEntersOn(visit.From.StartsOn, visit.From.EndsOn, visit.sundayWork)
+			visit.From.StartsOn = calendar.CrewEntersOn(visit.From.StartsOn, visit.From.EndsOn, visit.SundayWork)
 			visit.To = visit.From
 			visits = append(visits, visit)
 			return nil
@@ -206,7 +206,7 @@ func (p *CrewShiftPlan) moveLater() error {
 	for _, visit := range picked[1:] {
 		spans = append(spans, visit.span(visit.From))
 	}
-	moves, err := p.calendar.ShiftLaterVisits(p.Moved.move(), spans)
+	moves, err := p.WorkCalendar.ShiftLaterVisits(p.Moved.move(), spans)
 	if err != nil {
 		return fmt.Errorf("shift later visits: %w", err)
 	}

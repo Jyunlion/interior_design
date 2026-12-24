@@ -13,6 +13,7 @@ const nothingHereIsSent: readonly string[] = [
   'components/portfolio/SendPortfolio.tsx', 'components/quick/QuickLogForm.tsx', 'components/spots/SpotRename.tsx',
   'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
   'pages/StudioPage.tsx', 'pages/TodoTemplatesPage.tsx',
+  'components/case/ClientCoverWords.tsx',
 ]
 
 const formTakesThePlaceOfTheSendButton: readonly string[] = [

@@ -10,6 +10,7 @@ import { handoverSignedLine } from '../../lib/handover.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { designLines, progressPhotos } from '../../lib/progressPhotos.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
+import { finishCountdown, scheduleNews } from '../../lib/homeProgress.ts'
 import { longestWarranty } from '../../lib/warranty.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useReturnedFrom } from '../../lib/progressVisit.ts'
@@ -25,6 +26,7 @@ import ClientTodos from './ClientTodos.tsx'
 import ConfirmedSelections from './ConfirmedSelections.tsx'
 import DesignProgress from './DesignProgress.tsx'
 import DocumentList from './DocumentList.tsx'
+import FoldLink from './FoldLink.tsx'
 import FinishChangeSummary from './FinishChangeSummary.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import OpenDesignSteps from './OpenDesignSteps.tsx'
@@ -51,6 +53,7 @@ type ProgressViewProps = UpdateProps & {
   finishOn?: string
   calendar?: WorkCalendar
   masthead: ProgressMasthead
+  clientName?: string
   children?: ReactNode
 }
 
@@ -67,12 +70,12 @@ function warrantyLine({ warranty }: Progress): string {
   return longest && longest.status !== 'expired' ? `保固到 ${formatPlanDay(longest.endsOn)}` : ''
 }
 
-function ProgressView({ token, progress, studio, finishOn, calendar, masthead, children, onUpdated }: ProgressViewProps) {
+function ProgressView({ token, progress, studio, finishOn, calendar, masthead, clientName = '', children, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
   const [opened, openDocument, closeDocument] = useOpenedDocument()
-  const signer = useClientSignerFieldState(repliedName(progress))
+  const signer = useClientSignerFieldState(repliedName(progress), clientName)
   useSectionHash(!opened)
-  const returnedFrom = useReturnedFrom()
+  useReturnedFrom()
   const viewing = usePhotoViewing()
   const startReport = () => {
     flushSync(() => setReporting(true))
@@ -94,6 +97,8 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const today = todayInTaipei()
   const accepted = Boolean(progress.acceptedAt)
   const design = designLines(designSteps, today)
+  const home = { ...progress, finishOn }
+  const news = scheduleNews(home, today)
   const photos = progressPhotos(progress.photo, progress.siteLogs)
   const viewed = photos.findIndex(({ item }) => item.id === viewing.viewed)
   const building = progress.stage?.phase !== 'not_started' && designSteps.length === 0
@@ -137,7 +142,13 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
                 {design.next && <p>{design.next}</p>}
               </>
             )}
-            {stage && <StageCard stage={stage} note={warrantyLine(progress)} className={design ? 'stage-card--quiet' : ''} />}
+            {stage && <StageCard stage={stage} note={warrantyLine(progress)} countdown={design ? '' : finishCountdown(home, today)} className={design ? 'stage-card--quiet' : ''} />}
+            {news && (
+              <p className="progress-hero__news">
+                {news}
+                {progress.schedule.length > 0 && <FoldLink to="schedule-chart-title">看新的日期</FoldLink>}
+              </p>
+            )}
           </div>
         </ProgressHero>
         {children}
@@ -149,14 +160,14 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
           designChanges={progress.designDateChanges}
           money={progress.money}
           accepted={accepted}
-          returnedFrom={returnedFrom}
           onUpdated={onUpdated}
-        />
+        >
+          {accepted ? album : progress.siteLogs.length > 0 && logs}
+        </ClientTodos>
         {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
         {accepted ? (
           <>
             {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
-            {album}
             {warranty}
             <Link className="button button--secondary" to={`/s/${token}/closing`}>
               結案資料（保固卡、點交、圖面、付款紀錄）
@@ -166,7 +177,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
           </>
         ) : (
           <>
-            {logs}
+            {progress.siteLogs.length === 0 && logs}
             <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={today} />
             {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
             <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />

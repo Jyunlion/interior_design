@@ -12,6 +12,8 @@ export type ShiftNotice = {
   appointments: ShiftedAppointment[]
   deliveries: ShiftedDelivery[]
   sent: string[]
+  reason?: string
+  late?: boolean
 }
 
 export const clientKey = 'client'

@@ -71,7 +71,10 @@ type shareProgress struct {
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
 	AcceptedBy       string     `json:"acceptedBy,omitempty"`
 
-	Photo *store.ClientPhoto `json:"photo,omitempty"`
+	Photo     *store.ClientPhoto `json:"photo,omitempty"`
+	Title     string             `json:"title,omitempty"`
+	Words     string             `json:"words,omitempty"`
+	ShiftedOn string             `json:"shiftedOn,omitempty"`
 
 	unseenDecideDays []store.ShownDecideDay
 }
@@ -667,7 +670,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		feedback      *shareFeedback
 		stageFacts    store.DesignStageFacts
 		planContent   store.ClientPlanContent
-		photo         *store.ClientPhoto
+		cover         store.ClientCover
 	)
 	reads := append([]viewRead{
 		readByID(&milestones, caseID, a.store.ListCaseMilestones),
@@ -686,7 +689,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		readByID(&requests, caseID, a.store.ListClientRequests),
 		readByID(&documents, caseID, a.store.ListClientDocuments),
 		readByID(&planContent, caseID, a.store.ClientPlanContent),
-		readByID(&photo, caseID, a.store.ShownClientPhoto),
+		readByID(&cover, caseID, a.store.ClientCover),
 		func(ctx context.Context) (err error) {
 			openTasks, doneTasks, err = a.store.ListShareClientTodos(ctx, caseID)
 			return err
@@ -730,11 +733,14 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	var unseenDecideDays []store.ShownDecideDay
 	if sources.SelectionsShare.Token != "" {
-		unseenDecideDays = store.UnseenDecideDays(selections)
+		unseenDecideDays = store.UnseenFirstDecideDay(selections)
+	}
+	if c.AcceptedAt != nil {
+		cover.ShiftedOn = ""
 	}
 	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: photo}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

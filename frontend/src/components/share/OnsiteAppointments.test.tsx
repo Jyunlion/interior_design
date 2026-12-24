@@ -31,7 +31,7 @@ describe('OnsiteAppointments', () => {
     const section = screen.getByRole('region', { name: '需要您到場' })
     expect(within(section).queryByText('已過的丈量')).toBeNull()
     expect(within(section).queryByRole('button', { name: '可以到' })).toBeNull()
-    expect(within(section).getAllByRole('link', { name: '還沒回覆，到「待您處理」回覆' })).toHaveLength(2)
+    expect(within(section).getAllByRole('link', { name: '還沒回覆，到上面回覆' })).toHaveLength(2)
     expect(within(section).getByText('今天')).toBeTruthy()
     expect(within(section).getByText('地點：案場')).toBeTruthy()
     expect(within(section).getByText('地點：冠軍建材')).toBeTruthy()

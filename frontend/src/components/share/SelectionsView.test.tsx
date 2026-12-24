@@ -51,7 +51,7 @@ describe('SelectionsView', () => {
     render(<SelectionsView token="tok" selections={[selection(1, '客浴', '鏡櫃', '白'), dated(2, '門檻', '2027-01-20', '2027-01-18'), dated(3, '地磚', '2027-01-10'), dated(4, '壁磚', '2027-01-04')]} onUpdated={vi.fn()} />)
     const items = screen.getAllByRole('group')
     expect(items.map((item) => item.querySelector('legend')?.textContent)).toEqual(['客浴・壁磚 請確認', '客浴・地磚 請確認', '客浴・門檻 請確認', '客浴・鏡櫃 請確認'])
-    expect(items[0]).toHaveTextContent('最好在 1/4（一）前決定，壁磚要先訂貨。現在可能會影響進度，請跟設計師說一聲')
+    expect(items[0]).toHaveTextContent('壁磚要先訂貨，麻煩您先選這項')
     expect(items[1]).toHaveTextContent('請在 1/10（日）前決定，地磚要先訂貨')
     expect(items[2]).toHaveTextContent('日期改了，原本是 1/18（一）')
     expect(items[3]).not.toHaveTextContent('前決定')

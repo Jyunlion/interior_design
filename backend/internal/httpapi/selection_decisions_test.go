@@ -205,6 +205,12 @@ func TestProgressLinkListsOpenDecisionsByDay(t *testing.T) {
 	if got := decisions(); !slices.Equal(got, []store.OpenDecision{floor, {Location: "客浴", Item: "地磚", By: "2027-01-10"}}) {
 		t.Fatalf("decisions = %+v", got)
 	}
+	sc.moveCrew(tiler, "2027-01-20", "2027-01-22")
+	if got := decisions(); got[0] != floor || got[1].ChangedFrom != "" {
+		t.Fatalf("a day the progress page only counted was taken as seen: %+v", got)
+	}
+	sc.moveCrew(tiler, "2027-01-27", "2027-01-29")
+	sc.anonymous().shareView(sc.link)
 	sc.moveCrew(tiler, "2027-01-18", "2027-01-20")
 	if got := decisions(); !slices.Equal(got, []store.OpenDecision{{Location: "客浴", Item: "地磚", By: "2027-01-01", ChangedFrom: "2027-01-10"}, floor}) {
 		t.Fatalf("after the crew moved = %+v", got)

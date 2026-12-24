@@ -1011,6 +1011,9 @@ export type ShareView = {
     openDesignSteps?: ShareDesignStep[]
     designDateChanges?: DesignDateChange[]
     photo?: ClientPhoto
+    title?: string
+    words?: string
+    shiftedOn?: string
   }
   handover?: Handover
   acceptance?: {
@@ -4305,6 +4308,7 @@ export type CrewShiftVisit = {
   picked: boolean
   clashes: CrewShiftClash[]
   overlaps: string[]
+  sundayWork?: boolean
 }
 
 export type ShiftedTrade = { trade: string; startsOn: string; endsOn: string; working: boolean }
@@ -4324,6 +4328,7 @@ export type CrewShiftPlan = {
   deliveries: ShiftedDelivery[]
   finishOn: string
   lastEndsOn: string
+  workCalendar: WorkCalendar
 }
 
 export type CrewShiftInput = {
@@ -4348,7 +4353,7 @@ export type FirstMeetingPhotosInput = { photos: FirstMeetingPhoto[]; replace: bo
 
 export type ClientPhotoSource = 'scheme' | 'finished' | 'drawing' | 'upload' | 'site'
 
-export type ClientPhoto = { id: number; source: ClientPhotoSource; label: string }
+export type ClientPhoto = { id: number; source: ClientPhotoSource; label: string; caption?: string }
 
 export type ClientPhotoInput = { photoId?: number | null; documentId?: number }
 
@@ -4357,7 +4362,13 @@ export type ClientPhotoChoices = {
   shown: ClientPhoto | null
   photos: ClientPhoto[]
   drawings: { documentId: number; title: string; preview: string }[]
+  title: string
+  words: string
+  caseName: string
+  clientName: string
 }
+
+export type ClientCoverInput = { title: string; words: string; captionPhotoId: number; caption: string }
 
 export type PortfolioPhotoRef = { id: number; casePhotoId: number; inspirationId: number }
 
