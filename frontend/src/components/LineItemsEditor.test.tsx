@@ -10,6 +10,24 @@ function Harness({ initial = [blankItem('木作')] }: { initial?: DraftItem[] })
   return <LineItemsEditor items={items} onChange={setItems} allowDeduction />
 }
 
+function openAddSheet() {
+  fireEvent.click(screen.getByRole('button', { name: '＋ 加項目' }))
+  return within(screen.getByRole('dialog', { name: '加項目' }))
+}
+
+function addBlankItem() {
+  fireEvent.click(openAddSheet().getByRole('button', { name: '空白項目' }))
+}
+
+function pickFromListMenu(action: string) {
+  fireEvent.click(screen.getByRole('button', { name: '項目清單的其他動作' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: action }))
+}
+
+function pickedTrade() {
+  return within(screen.getByRole('group', { name: '換工種' })).getByRole('button', { pressed: true })
+}
+
 describe('LineItemsEditor', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -53,7 +71,7 @@ describe('LineItemsEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /全室乳膠漆/ }))
     expect(scrolled).toEqual(['row', '完成這一項'])
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    addBlankItem()
     expect(scrolled).toEqual(['row', '完成這一項', 'row', '完成這一項'])
   })
 
@@ -74,10 +92,8 @@ describe('LineItemsEditor', () => {
 
   it('adds a blank item that keeps the previous trade and opens only that item', () => {
     render(<Harness initial={[{ ...blankItem('木作'), name: '天花板' }]} />)
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-    const trades = screen.getAllByLabelText('工種') as HTMLInputElement[]
-    expect(trades).toHaveLength(1)
-    expect(trades[0].value).toBe('木作')
+    addBlankItem()
+    expect(pickedTrade()).toHaveTextContent('木作')
     expect(document.querySelectorAll('.item-row__summary[aria-expanded="false"]')).toHaveLength(1)
   })
 
@@ -87,20 +103,17 @@ describe('LineItemsEditor', () => {
     render(<Harness initial={[blank, tiles]} />)
     expect(screen.getByRole('button', { name: /第 1 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    addBlankItem()
     expect(document.querySelectorAll('.item-row')).toHaveLength(2)
     expect(screen.getByRole('button', { name: /第 1 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByLabelText('項目名稱')).toHaveFocus()
 
-    screen.getByLabelText('項目名稱').blur()
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-    expect(document.querySelectorAll('.item-row')).toHaveLength(2)
-    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
-
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '900' } })
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    addBlankItem()
     expect(document.querySelectorAll('.item-row')).toHaveLength(3)
     expect(screen.getByRole('button', { name: /第 3 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
   })
 
   it('keeps rows closed after a restore and labels how to open and close a row', () => {
@@ -117,58 +130,59 @@ describe('LineItemsEditor', () => {
     expect(row).not.toHaveAccessibleName(expect.stringContaining('點開編輯'))
   })
 
-  it('shows the inherited trade with quick changes and focuses the name', () => {
+  it('says the trade is inherited until another one is picked', () => {
     const cabinet = { ...blankItem('系統櫃'), name: '衣櫃' }
     const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
     render(<Harness initial={[tiles, cabinet]} />)
-    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-    const inherited = screen.getByText('沿用上一項')
-    const tradeField = inherited.closest('.trade-field') as HTMLElement
-    expect(tradeField).toHaveClass('trade-field--inherited')
-    expect(within(tradeField).getByLabelText('工種')).toHaveValue('系統櫃')
-    expect(within(tradeField).getByRole('group', { name: '換工種' })).toBeInTheDocument()
-    expect(screen.getAllByText('工種')).toHaveLength(1)
+    addBlankItem()
+    expect(screen.getByText('沿用上一項')).toBeInTheDocument()
+    expect(pickedTrade()).toHaveTextContent('系統櫃')
+    expect(screen.queryByLabelText('工種')).not.toBeInTheDocument()
     expect(screen.getByLabelText('項目名稱')).toHaveFocus()
     const picks = within(screen.getByRole('group', { name: '換工種' }))
     expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual(['泥作', '系統櫃', '其他'])
-    expect(picks.getByRole('button', { name: '系統櫃' })).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(picks.getByRole('button', { name: '泥作' }))
-    expect(screen.getByLabelText('工種')).toHaveValue('泥作')
+    expect(pickedTrade()).toHaveTextContent('泥作')
     expect(screen.queryByText('沿用上一項')).not.toBeInTheDocument()
-
-    fireEvent.click(picks.getByRole('button', { name: '其他' }))
-    expect(screen.getByLabelText('工種')).toHaveValue('')
-    expect(screen.getByLabelText('工種')).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
     fireEvent.click(screen.getByRole('button', { name: /衣櫃/ }))
-    expect(screen.queryByText(/沿用上一項/)).not.toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '換工種' })).toBeInTheDocument()
+    expect(screen.queryByText('沿用上一項')).not.toBeInTheDocument()
   })
 
-  it('offers the quote trades as quick changes on any open item', () => {
+  it('keeps an item in place while its trade is changed and moves it once closed', () => {
     const cabinet = { ...blankItem('系統櫃'), name: '衣櫃' }
     const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
-    render(<Harness initial={[tiles, cabinet]} />)
+    const floor = { ...blankItem('泥作'), name: '地磚' }
+    render(<Harness initial={[tiles, floor, cabinet]} />)
     fireEvent.click(screen.getByRole('button', { name: /浴室壁磚/ }))
-    const picks = within(screen.getByRole('group', { name: '換工種' }))
-    expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual(['泥作', '系統櫃', '其他'])
-    expect(picks.getByRole('button', { name: '泥作' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(screen.getByRole('group', { name: '換工種' })).getByRole('button', { name: '系統櫃' }))
+    expect(within(screen.getByRole('region', { name: '泥作' })).getByText('改到 系統櫃')).toBeInTheDocument()
 
-    fireEvent.click(picks.getByRole('button', { name: '系統櫃' }))
-    expect(screen.getByLabelText('工種')).toHaveValue('系統櫃')
-    expect(screen.getByRole('button', { name: /系統櫃.*浴室壁磚/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    expect(within(screen.getByRole('region', { name: '泥作' })).queryByText('浴室壁磚')).toBeNull()
+    expect(within(screen.getByRole('region', { name: '系統櫃' })).getByText('浴室壁磚')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('已移到系統櫃')
+  })
 
-    fireEvent.click(picks.getByRole('button', { name: '其他' }))
-    expect(screen.getByLabelText('工種')).toHaveValue('')
-    expect(screen.getByLabelText('工種')).toHaveFocus()
+  it('takes a trade typed by hand behind 其他', () => {
+    render(<Harness initial={[{ ...blankItem('泥作'), name: '浴室壁磚' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /浴室壁磚/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: '換工種' })).getByRole('button', { name: '其他' }))
+    const typed = screen.getByLabelText('工種')
+    expect(typed).toHaveValue('泥作')
+    expect(typed).toHaveFocus()
+    fireEvent.change(typed, { target: { value: '防水' } })
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    expect(screen.getByRole('region', { name: '防水' })).toHaveTextContent('浴室壁磚')
   })
 
   it('hides the trade quick changes until some item has a trade', () => {
     render(<Harness initial={[{ ...blankItem(''), name: '天花板' }]} />)
     fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
     expect(screen.queryByRole('group', { name: '換工種' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('工種')).toHaveValue('')
   })
 
   it('folds spec, note and cost behind 更多 until asked for', () => {
@@ -191,19 +205,86 @@ describe('LineItemsEditor', () => {
     expect(more).toHaveTextContent('規格：Panasonic F-1・成本 NT$ 1,200')
   })
 
-  it('opens 更多 by itself when an item already has a spec, note or cost', () => {
-    const plain = { ...blankItem('油漆'), name: '全室乳膠漆' }
-    const noted = { ...blankItem('木作'), name: '系統櫃', note: '含五金' }
-    render(<Harness initial={[plain, noted]} />)
+  it('sums up what is behind 更多 and shows the margin once a cost is known', () => {
+    const cabinet = { ...blankItem('木作'), name: '系統櫃', note: '含五金', quantity: '2', unitPrice: '1000', unitCost: '700' }
+    render(<Harness initial={[cabinet]} />)
     fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
-    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByLabelText('備註')).toHaveValue('含五金')
+    const more = screen.getByRole('button', { name: /更多（規格、備註、成本）/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveTextContent('備註：含五金・成本 NT$ 700')
+    const margin = () => document.querySelector('.item-row__margin')?.textContent
+    expect(margin()).toBe('這項毛利（30%） NT$ 600')
 
-    fireEvent.click(screen.getByRole('button', { name: /更多（規格、備註、成本）/ }))
-    fireEvent.click(screen.getByRole('button', { name: /全室乳膠漆/ }))
-    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
-    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(more)
+    fireEvent.change(screen.getByLabelText('成本單價（元，只有你看得到）'), { target: { value: '' } })
+    expect(margin()).toBeUndefined()
+  })
+
+  it('goes through the items with 下一項 and offers to add one after the last', () => {
+    const named = (trade: string, name: string): DraftItem => ({ ...blankItem(trade), name, unitPrice: '1000' })
+    render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板')]} />)
+    fireEvent.click(screen.getByRole('button', { name: /拆地磚/ }))
+    expect(screen.queryByRole('button', { name: '＋ 加項目' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '下一項' }))
+    expect(screen.getByRole('button', { name: /拆地磚/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /天花板/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('button', { name: '下一項' })).toBeNull()
+    openAddSheet()
+  })
+
+  describe('a long quote', () => {
+    const trades = ['拆除', '水電', '木作']
+    const long = Array.from({ length: 12 }, (_, index): DraftItem => ({ ...blankItem(trades[index % 3]), name: `項目${index + 1}`, unitPrice: '1000', space: index === 4 ? '主浴' : '' }))
+    const shown = () => Array.from(document.querySelectorAll('.item-row__name')).map((name) => name.textContent)
+
+    it('opens one trade at a time, each with its count and subtotal', () => {
+      render(<Harness initial={long} />)
+      expect(shown()).toEqual([])
+      const demolition = screen.getByRole('button', { name: /^拆除/ })
+      expect(demolition).toHaveTextContent('4 項')
+      expect(demolition).toHaveTextContent('NT$ 4,000')
+      fireEvent.click(demolition)
+      expect(shown()).toEqual(['項目1', '項目4', '項目7', '項目10'])
+      fireEvent.click(screen.getByRole('button', { name: /^木作/ }))
+      expect(shown()).toEqual(['項目3', '項目6', '項目9', '項目12'])
+      fireEvent.click(screen.getByRole('button', { name: /^木作/ }))
+      expect(shown()).toEqual([])
+
+      pickFromListMenu('全部展開')
+      expect(shown()).toHaveLength(12)
+      pickFromListMenu('一次只展開一個工種')
+      expect(shown()).toEqual([])
+    })
+
+    it('says on a folded trade what still needs attention', () => {
+      const items = long.map((item, index) => (index === 0 ? { ...item, unitPrice: '' } : index === 1 ? { ...item, quantity: '' } : item))
+      render(<LineItemsEditor items={items} onChange={() => undefined} needsCheck={(item) => item.trade === '木作'} />)
+      expect(screen.getByRole('button', { name: /^拆除/ })).toHaveTextContent('1 項未定價')
+      expect(screen.getByRole('button', { name: /^水電/ })).toHaveTextContent('1 項未填數量')
+      expect(screen.getByRole('button', { name: /^木作/ })).toHaveTextContent('4 項請檢查數量')
+    })
+
+    it('finds items by name, trade or room, and offers to add what is not there', () => {
+      render(<Harness initial={long} />)
+      const search = screen.getByRole('searchbox', { name: '找項目' })
+      fireEvent.change(search, { target: { value: '主浴' } })
+      expect(shown()).toEqual(['項目5'])
+      expect(screen.getByRole('button', { name: /^水電/ })).toHaveTextContent('找到 1 項')
+      fireEvent.change(search, { target: { value: '木作' } })
+      expect(shown()).toHaveLength(4)
+      fireEvent.change(search, { target: { value: '冷氣' } })
+      expect(screen.getByText('報價裡沒有「冷氣」')).toBeInTheDocument()
+      const sheet = openAddSheet()
+      expect(sheet.getByRole('searchbox', { name: '搜尋項目庫' })).toHaveValue('冷氣')
+    })
+
+    it('shows an added blank item in the trade that was open', () => {
+      render(<Harness initial={long} />)
+      fireEvent.click(screen.getByRole('button', { name: /^水電/ }))
+      addBlankItem()
+      expect(within(screen.getByRole('region', { name: '水電' })).getByLabelText('項目名稱')).toHaveFocus()
+      expect(document.querySelectorAll('.trade-group__toggle[aria-expanded="true"]')).toHaveLength(1)
+    })
   })
 
   it('keeps named items collapsed until tapped and can duplicate one', () => {
@@ -219,13 +300,23 @@ describe('LineItemsEditor', () => {
     expect(screen.getByText('合計').textContent).toContain('NT$ 140,800')
   })
 
-  it('offers to put items in the order the client will see', () => {
-    const named = (trade: string, name: string): DraftItem => ({ ...blankItem(trade), name })
-    render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板'), named('拆除', '拆櫃子')]} />)
-    fireEvent.click(screen.getByRole('button', { name: '依工種排列（業主看到的順序）' }))
-    const names = screen.getAllByRole('button', { expanded: false }).map((row) => row.textContent ?? '')
-    expect(names.map((text) => text.includes('拆櫃子'))).toEqual([false, true, false])
-    expect(screen.queryByRole('button', { name: '依工種排列（業主看到的順序）' })).not.toBeInTheDocument()
+  it('lists items by trade the way the client sees them and lets the designer reorder the trades', () => {
+    const named = (trade: string, name: string): DraftItem => ({ ...blankItem(trade), name, unitPrice: '1000' })
+    render(<Harness initial={[named('木作', '天花板'), named('拆除', '拆地磚'), named('木作', '電視櫃')]} />)
+    const sections = () => Array.from(document.querySelectorAll('.trade-group__name')).map((name) => name.textContent)
+    const names = () => Array.from(document.querySelectorAll('.item-row__name')).map((name) => name.textContent)
+    expect(sections()).toEqual(['木作', '拆除'])
+    expect(names()).toEqual(['天花板', '電視櫃', '拆地磚'])
+
+    pickFromListMenu('工種順序')
+    const sheet = within(screen.getByRole('dialog', { name: '工種順序' }))
+    expect(sheet.getByRole('button', { name: '木作上移' })).toBeDisabled()
+    fireEvent.click(sheet.getByRole('button', { name: '依施工順序排' }))
+    expect(sections()).toEqual(['拆除', '木作'])
+    fireEvent.click(sheet.getByRole('button', { name: '木作上移' }))
+    expect(sections()).toEqual(['木作', '拆除'])
+    fireEvent.click(sheet.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('adds several catalog items before closing the picker, dropping the untouched blank row', async () => {
@@ -239,16 +330,21 @@ describe('LineItemsEditor', () => {
     )
     render(<Harness />)
     expect(screen.getByText(/未命名/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
-    const sheet = within(screen.getByRole('dialog'))
-    fireEvent.click(await sheet.findByRole('button', { name: /天花板/ }))
-    fireEvent.click(sheet.getByRole('button', { name: /乳膠漆/ }))
-    fireEvent.click(sheet.getByRole('button', { name: /天花板/ }))
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    const sheet = openAddSheet()
+    fireEvent.click(await sheet.findByRole('button', { name: /^天花板/ }))
+    fireEvent.click(sheet.getByRole('button', { name: /^乳膠漆/ }))
+    fireEvent.click(sheet.getByRole('button', { name: /^天花板/ }))
     expect(sheet.getByText('已加入 ×2')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '完成（3）' }))
+    fireEvent.change(sheet.getByLabelText('天花板的數量'), { target: { value: '10' } })
+    fireEvent.click(sheet.getByRole('button', { name: '復原：不加「乳膠漆」' }))
+    fireEvent.click(sheet.getByRole('button', { name: /^乳膠漆/ }))
+    fireEvent.click(sheet.getByRole('button', { name: '完成（3）' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('已加入 3 項')
+    expect(within(screen.getByRole('region', { name: '油漆' })).getByText('乳膠漆')).toBeInTheDocument()
     expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
-    expect(screen.getByText('合計').textContent).toContain('NT$ 8,800')
+    expect(screen.getByText('合計').textContent).toContain('NT$ 43,000')
   })
 
   it('suggests library items while typing a name and fills the row from the picked one', async () => {
@@ -275,8 +371,7 @@ describe('LineItemsEditor', () => {
     expect(name).toHaveValue('插座開關新增')
     expect(screen.getByLabelText('單位')).toHaveValue('處')
     expect(screen.getByLabelText('單價（元）')).toHaveValue('1500')
-    expect(screen.getByLabelText('品牌／型號／規格')).toHaveValue('Panasonic 星光')
-    expect(screen.getByLabelText('成本單價（元，只有你看得到）')).toHaveValue('800')
+    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveTextContent('規格：Panasonic 星光・成本 NT$ 800')
     expect(screen.getByText('合計').textContent).toContain('NT$ 1,500')
   })
 
@@ -338,7 +433,7 @@ describe('LineItemsEditor', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     fireEvent.change(name, { target: { value: '天花板維' } })
     fireEvent.click(await screen.findByRole('option', { name: /天花板維修/ }))
-    expect(screen.getByLabelText('工種')).toHaveValue('木作')
+    expect(pickedTrade()).toHaveTextContent('木作')
     expect(name).toHaveValue('天花板維修')
   })
 
@@ -361,9 +456,11 @@ describe('LineItemsEditor', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness />)
-    fireEvent.click(screen.getByRole('button', { name: '加入套組' }))
-    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /浴室翻新/ }))
-    expect(await screen.findByText('已加入「浴室翻新」2 項，其中 1 項單價已更新為項目庫最新價。點項目改數量。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    fireEvent.click(await openAddSheet().findByRole('button', { name: '套組' }))
+    fireEvent.click(await screen.findByRole('button', { name: /浴室翻新/ }))
+    expect(await screen.findByText('已加入「浴室翻新」2 項，其中 1 項單價已更新為項目庫最新價。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成（2）' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
     expect(screen.getByText('合計').textContent).toContain('NT$ 22,000')
@@ -380,7 +477,7 @@ describe('LineItemsEditor', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板'), named('木作', '退掉的櫃子', true)]} />)
-    fireEvent.click(screen.getByRole('button', { name: '存成套組' }))
+    pickFromListMenu('存成套組')
     const sheet = within(screen.getByRole('dialog'))
     expect(sheet.queryByText(/退掉的櫃子/)).not.toBeInTheDocument()
     expect(sheet.getByText(/減項和沒有名稱的項目不會存（1 項）/)).toBeInTheDocument()
@@ -400,7 +497,7 @@ describe('LineItemsEditor', () => {
   it('starts the bundle sheet with nothing checked and selects by trade or all', () => {
     const named = (trade: string, name: string): DraftItem => ({ ...blankItem(trade), name, unitPrice: '1000' })
     render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板'), named('木作', '電視櫃')]} />)
-    fireEvent.click(screen.getByRole('button', { name: '存成套組' }))
+    pickFromListMenu('存成套組')
     const sheet = within(screen.getByRole('dialog'))
     expect(sheet.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked)).toHaveLength(0)
     expect(sheet.getByRole('button', { name: '存成套組（0 項）' })).toBeDisabled()
@@ -419,13 +516,11 @@ describe('LineItemsEditor', () => {
     expect(sheet.getAllByRole('checkbox').some((box) => (box as HTMLInputElement).checked)).toBe(false)
   })
 
-  it('shows 完成 with the count on the catalog button once an item is added', async () => {
+  it('counts what was added on the button that closes the sheet once an item is added', async () => {
     const catalog = [{ id: 1, trade: '燈具', name: '崁燈', unit: '盞', unitPrice: 800, brandModel: '', unitCost: 0, useCount: 5 }]
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))))
     render(<Harness initial={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
-    const sheet = within(screen.getByRole('dialog'))
-    expect(sheet.getByText('可以連續選多項。')).toBeInTheDocument()
+    const sheet = openAddSheet()
     expect(sheet.getByRole('button', { name: '關閉' })).toBeInTheDocument()
     fireEvent.click(await sheet.findByRole('button', { name: /崁燈/ }))
     expect(sheet.getByRole('button', { name: '完成（1）' })).toBeInTheDocument()
@@ -444,8 +539,7 @@ describe('LineItemsEditor', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness initial={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
-    const sheet = within(screen.getByRole('dialog'))
+    const sheet = openAddSheet()
     fireEvent.click(await sheet.findByRole('button', { name: /加入常用項目範本/ }))
     expect(await sheet.findByText(/已加入 50 項常用項目/)).toBeInTheDocument()
     const pick = await sheet.findByRole('button', { name: /地坪磁磚打除/ })
@@ -572,7 +666,7 @@ describe('LineItemsEditor measurements', () => {
   it('adds several measured items at once and asks about the one already quoted', async () => {
     stubCatalog([{ id: 1, trade: '木作', name: '平釘天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 3 }])
     render(<RoomsHarness start={[{ ...blankItem('木作'), name: '平釘天花板', unit: '坪', quantity: '6', unitPrice: '3600' }]} />)
-    fireEvent.click(screen.getByRole('button', { name: '從丈量一次加入多項' }))
+    fireEvent.click(openAddSheet().getByRole('button', { name: '丈量' }))
     const sheet = within(screen.getByRole('dialog', { name: '從丈量加入項目' }))
     fireEvent.click(await sheet.findByRole('checkbox', { name: /平釘天花板/ }))
     expect(sheet.getByText('報價已有：6 坪')).toBeInTheDocument()
@@ -581,16 +675,18 @@ describe('LineItemsEditor measurements', () => {
     expect(sheet.getByText('客廳：61.4＋主臥：51.5＝112.9 尺')).toBeInTheDocument()
     fireEvent.click(sheet.getByRole('button', { name: '加入 1 項、更新 1 項' }))
 
+    const added = within(screen.getByRole('dialog', { name: '加項目' }))
+    expect(added.getByRole('status')).toHaveTextContent('已從丈量加入 1 項、更新 1 項。')
+    fireEvent.click(added.getByRole('button', { name: '完成（1）' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('已從丈量加入 1 項、更新 1 項。')
     expect(screen.getByRole('button', { name: /平釘天花板.*11 坪 × NT\$ 3,600/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /踢腳板.*未定價.*112.9 尺/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /踢腳板.*112.9 尺/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('says what is missing instead of adding nothing', async () => {
     stubCatalog([{ id: 1, trade: '泥作', name: '浴室地壁磁磚', unit: '坪', unitPrice: 5000, brandModel: '', unitCost: 0, useCount: 3 }])
     render(<RoomsHarness start={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: '從丈量一次加入多項' }))
+    fireEvent.click(openAddSheet().getByRole('button', { name: '丈量' }))
     const sheet = within(screen.getByRole('dialog', { name: '從丈量加入項目' }))
     const tile = await sheet.findByRole('checkbox', { name: /浴室地壁磁磚/ })
     fireEvent.click(sheet.getByRole('button', { name: '加入報價' }))
@@ -610,7 +706,7 @@ describe('LineItemsEditor measurements', () => {
   it('offers the batch only where the page asks for it', () => {
     stubCatalog([])
     render(<LineItemsEditor items={[]} onChange={() => undefined} spaces={measuredRooms} />)
-    expect(screen.queryByRole('button', { name: '從丈量一次加入多項' })).toBeNull()
+    expect(openAddSheet().queryByRole('button', { name: '丈量' })).toBeNull()
   })
 
   it('hides the picker when the case has no measurements', () => {
@@ -694,7 +790,7 @@ describe('LineItemsEditor measurements', () => {
     it('offers rooms used in the quote, measured and in the needs list, and keeps the last one for the next item', () => {
       render(<RoomHarness initial={[{ ...blankItem('木作'), name: '書櫃', space: '書房' }]} needSpaces={['全室', '主臥', '廚房']} />)
       expect(screen.getByRole('button', { name: /書櫃/ })).toHaveTextContent('書房・1 式')
-      fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+      addBlankItem()
       expect(picks().getAllByRole('button').map((chip) => chip.textContent)).toEqual(['全室／未分', '客廳', '主臥', '廚房', '書房', '其他'])
       expect(picks().getByRole('button', { name: '書房' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.queryByLabelText('空間名稱')).toBeNull()
@@ -713,10 +809,10 @@ describe('LineItemsEditor measurements', () => {
       expect(typed).toHaveFocus()
       fireEvent.change(typed, { target: { value: '更衣室' } })
       expect(saved()).toBe('更衣室')
-      fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
-      fireEvent.click(await screen.findByRole('button', { name: /崁燈/ }))
+      const sheet = openAddSheet()
+      fireEvent.click(await sheet.findByRole('button', { name: /崁燈/ }))
       expect(saved()).toBe('更衣室')
-      expect(screen.getByLabelText('空間名稱')).toHaveValue('更衣室')
+      expect(sheet.getByText('盞・更衣室')).toBeInTheDocument()
     })
 
     it('moves the item to the room its quantity was measured in', () => {

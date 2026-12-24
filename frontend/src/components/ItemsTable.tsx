@@ -5,6 +5,7 @@ import { groupByTrade, listDetailText, sectionNumber, tradeHeading } from '../li
 import { groupItemsBySpace, usesSpaces } from '../lib/itemSpaces.ts'
 import Money from './Money.tsx'
 import '../styles/items-table-space.css'
+import '../styles/items-table.css'
 
 function SignedMoney({ amount }: { amount: number }) {
   return amount < 0 ? <span className="money">減 {formatMoney(-amount)}</span> : <Money amount={amount} />

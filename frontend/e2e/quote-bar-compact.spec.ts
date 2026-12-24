@@ -18,6 +18,13 @@ test('the draft quote bar stays slim and a split can be chosen before every quan
   await page.getByRole('button', { name: '完成這一項' }).click()
   await expect(bar.getByRole('button', { name: /還有 1 項未填數量/ })).toBeVisible()
   await expect.poll(barHeight).toBeLessThanOrEqual(844 * 0.16)
+  const add = page.getByRole('button', { name: '＋ 加項目' })
+  await expect(add).toBeInViewport({ ratio: 1 })
+  const addBottom = async () => {
+    const [button, below] = [await add.boundingBox(), await bar.boundingBox()]
+    return (below?.y ?? 0) - (button?.y ?? 0) - (button?.height ?? 0)
+  }
+  expect(await addBottom()).toBeGreaterThanOrEqual(0)
 
   await page.getByRole('button', { name: '3 期 30/40/30' }).click()
   await expect(page.getByText('第 2 期 木作進場')).toBeInViewport()

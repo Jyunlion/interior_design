@@ -1,46 +1,68 @@
-import MoneyField from './MoneyField.tsx'
-import UndoNotice from './UndoNotice.tsx'
-import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { api } from '../api/client.ts'
-import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
-import { formatMoney, formatQuantity, parseMoney } from '../lib/format.ts'
+import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
+import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
+import { formatMoney, parseMoney } from '../lib/format.ts'
+import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, isUnpriced, isUntouchedBlank, lacksQuantity, listDetailOf, listDetailText, sectionOf, sectionsOf, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
+import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, lacksQuantity, listDetailOf, listDetailText, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
-import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
-import { revealField } from '../lib/reveal.ts'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import AddItemsSheet, { type ItemSource } from './AddItemsSheet.tsx'
 import BundlePicker from './BundlePicker.tsx'
-import CatalogPicker from './CatalogPicker.tsx'
-import ItemActionsMenu from './ItemActionsMenu.tsx'
-import ItemNameField from './ItemNameField.tsx'
-import ItemSpaceField from './ItemSpaceField.tsx'
+import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
+import ItemForm, { type FieldAlert } from './ItemForm.tsx'
+import ListItemsSheet from './ListItemsSheet.tsx'
 import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
-import MeasurementPicker from './MeasurementPicker.tsx'
-import SaveBundleSheet from './SaveBundleSheet.tsx'
-import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
-import MoneyReading from './MoneyReading.tsx'
+import PastQuoteSheet from './PastQuoteSheet.tsx'
+import SaveBundleSheet from './SaveBundleSheet.tsx'
+import TradeOrderSheet from './TradeOrderSheet.tsx'
+import UndoNotice from './UndoNotice.tsx'
+import '../styles/items-editor.css'
 
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
 }
 
+export type ListSource = { list: QuoteList; listed: ListedForQuote | null }
+
 type Props = {
   items: DraftItem[]
   onChange: (items: DraftItem[]) => void
+  caseId?: number
   allowDeduction?: boolean
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
   needSpaces?: string[]
   addsFromMeasurements?: boolean
-  imports?: ReactNode
+  lists?: ListSource[]
+  menu?: ItemAction[]
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
 }
 
-function usedTrades(items: DraftItem[]): string[] {
-  return [...new Set(items.map((item) => item.trade.trim()).filter(Boolean))]
+type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'order' | QuoteList
+
+const noSpaces: Measurement[] = []
+const noNames: string[] = []
+const noLists: ListSource[] = []
+const noActions: ItemAction[] = []
+const offeredCatalogTrades = 12
+
+function tradeChoices(items: DraftItem[], catalog: CatalogItem[]): string[] {
+  const used = [...new Set(items.map((item) => item.trade.trim()).filter(Boolean))]
+  const known = new Set(used.map(tradeKey))
+  const others: string[] = []
+  for (const trade of catalog.map((item) => item.trade.trim())) {
+    if (trade && !known.has(tradeKey(trade)) && others.length < offeredCatalogTrades) {
+      known.add(tradeKey(trade))
+      others.push(trade)
+    }
+  }
+  return [...used, ...others]
 }
 
 function itemDetail(item: DraftItem): string {
@@ -50,149 +72,198 @@ function itemDetail(item: DraftItem): string {
   return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
-const fieldHints: Record<ItemField, string> = {
-  name: '請填項目名稱；不需要這一項，按「⋯」刪除',
-  unit: '請填單位',
-  quantity: '數量要大於 0，最多三位小數',
-  unitPrice: '單價要是整數元，免費贈送請填 0',
-  unitCost: '成本單價要是整數元，不確定可以留空',
+function groupGaps({ unpriced, withoutQuantity }: ItemGroup, toCheck: number): string[] {
+  return [unpriced > 0 ? `${unpriced} 項未定價` : '', withoutQuantity > 0 ? `${withoutQuantity} 項未填數量` : '', toCheck > 0 ? `${toCheck} 項請檢查數量` : ''].filter(Boolean)
 }
 
-function fieldIssue(item: DraftItem, field: ItemField): string {
-  if (field === 'unitPrice' && isUnpriced(item)) {
-    return '送出前要填單價，免費贈送請填 0'
-  }
-  if (field === 'quantity' && lacksQuantity(item)) {
-    return '請填這案的數量'
-  }
-  return itemProblem(item)?.field === field ? fieldHints[field] : ''
-}
-
-function hasExtras(item: DraftItem): boolean {
-  return [item.brandModel, item.note, item.unitCost ?? ''].some((value) => value.trim() !== '')
-}
-
-function extrasSummary(item: DraftItem): string {
-  const parts: string[] = []
-  if (item.brandModel.trim()) {
-    parts.push(`規格：${item.brandModel.trim()}`)
-  }
-  if (item.note.trim()) {
-    parts.push(`備註：${item.note.trim()}`)
-  }
-  const cost = parseMoney(item.unitCost ?? '')
-  if ((item.unitCost ?? '').trim()) {
-    parts.push(`成本 ${cost === null ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
-  }
-  return parts.join('・')
-}
-
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], needSpaces = [], addsFromMeasurements = false, imports, editorRef, restored = false }: Props) {
-  const [picking, setPicking] = useState(false)
-  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle' | 'measured'>('none')
+function LineItemsEditor({
+  items,
+  onChange,
+  caseId = 0,
+  allowDeduction = false,
+  areaPing = 0,
+  needsCheck,
+  spaces = noSpaces,
+  needSpaces = noNames,
+  addsFromMeasurements = false,
+  lists = noLists,
+  menu = noActions,
+  editorRef,
+  restored = false,
+}: Props) {
+  const [firstOpen] = useState(() => (restored ? undefined : items.find((item) => !item.name.trim())))
+  const [openKey, setOpenKey] = useState<string | null>(firstOpen?.key ?? null)
+  const [held, setHeld] = useState<HeldItem | null>(firstOpen ? { key: firstOpen.key, section: sectionOf(firstOpen) } : null)
+  const [shownSection, setShownSection] = useState<string | null>(firstOpen ? sectionOf(firstOpen) : null)
+  const [foldedSections, setFoldedSections] = useState<string[]>([])
+  const [showAll, setShowAll] = useState(false)
+  const [workingKey, setWorkingKey] = useState<string | null>(null)
+  const [landed, setLanded] = useState<string[]>([])
   const [notice, setNotice] = useState('')
-  const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
-  const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
-  const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const [query, setQuery] = useState('')
+  const [sheet, setSheet] = useState<Sheet>('none')
+  const [session, setSession] = useState<AddSession>(newSession)
+  const [startQuery, setStartQuery] = useState('')
   const [catalog, setCatalog] = useState<CatalogItem[]>([])
+  const [bundles, setBundles] = useState<QuoteBundle[] | 'failed' | null>(null)
+  const [pastQuotes, setPastQuotes] = useState<QuoteSource[] | 'failed' | null>(null)
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
+  const [nameFocus, setNameFocus] = useState<{ key: string; seq: number } | null>(null)
+  const [fieldAlert, setFieldAlert] = useState<FieldAlert | null>(null)
+  const [undoSection, setUndoSection] = useState('')
   const catalogRequested = useRef(false)
-  const revealOpen = useRef(false)
-  const openRowRef = useRef<HTMLLIElement>(null)
-  const doneButtonRef = useRef<HTMLButtonElement>(null)
-  const fieldRefs = useRef<Partial<Record<ItemField, HTMLInputElement | null>>>({})
-  const tradeInputRef = useRef<HTMLInputElement>(null)
-  const focusName = useRef(false)
-  const [fieldAlert, setFieldAlert] = useState<{ key: string; field: ItemField; seq: number } | null>(null)
-  const revealedFieldAlert = useRef(0)
-  const lastSpace = items.at(-1)?.space
-  const rooms = spaces.map((space) => space.name)
+  const sourcesRequested = useRef(false)
+  const reveal = useRef<'open' | 'summary' | 'landed' | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+
+  const openItem = items.find(({ key }) => key === openKey)
+  const heldNow = openItem ? held : null
+  const groups = groupItems(items, heldNow)
+  const ordered = groups.flatMap((group) => group.items)
+  const position = new Map(ordered.map((item, index) => [item.key, index + 1]))
+  const long = items.length > openAllUpTo
+  const folds = long && !showAll
+  const searching = long && query.trim() !== ''
+  const visible = (item: DraftItem) => !searching || item.key === openKey || matchesSearch(item, query)
+  const shownGroups = groups.map((group) => ({ group, rows: group.items.filter(visible) })).filter(({ rows }) => rows.length > 0)
+  const shownItems = shownGroups.flatMap(({ rows }) => rows)
+  const headed = groups.length > 1 || sectionsOf(items).some((section) => section !== sectionOf({ trade: '' }))
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
+  const working = items.find(({ key }) => key === workingKey) ?? items.findLast((item) => sectionOf(item) === shownSection) ?? items.at(-1)
+  const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
+
+  const removal = useUndoableRemoval(items, onChange)
 
   useEffect(() => {
-    if (openKey === null || catalogRequested.current) {
+    if ((openKey === null && sheet !== 'add') || catalogRequested.current) {
       return
     }
     catalogRequested.current = true
     api
       .listCatalog('')
-      .then((catalog) => {
-        if (Array.isArray(catalog)) {
-          setUnits(quickUnits(catalog))
-          setCatalog(catalog)
-        }
-      })
+      .then((listed) => Array.isArray(listed) && setCatalog(listed))
       .catch(() => undefined)
-  }, [openKey])
+  }, [openKey, sheet])
 
   useEffect(() => {
-    if (openKey === null || !revealOpen.current) {
+    if (sheet !== 'add' || sourcesRequested.current) {
       return
     }
-    revealOpen.current = false
-    revealOpenRow()
-  }, [openKey])
+    sourcesRequested.current = true
+    api
+      .listQuoteBundles()
+      .then((listed) => setBundles(Array.isArray(listed) ? listed : []))
+      .catch(() => setBundles('failed'))
+    if (caseId) {
+      api
+        .listQuoteSources(caseId)
+        .then((listed) => setPastQuotes(Array.isArray(listed) ? listed : []))
+        .catch(() => setPastQuotes('failed'))
+    }
+  }, [sheet, caseId])
 
   useEffect(() => {
-    if (!fieldAlert || fieldAlert.key !== openKey || revealedFieldAlert.current === fieldAlert.seq) {
+    const wanted = reveal.current
+    if (!wanted) {
       return
     }
-    const input = fieldRefs.current[fieldAlert.field]
-    if (!input) {
+    reveal.current = null
+    if (wanted === 'landed') {
+      root.current?.querySelector('.item-row--landed')?.scrollIntoView?.({ block: 'center' })
       return
     }
-    revealedFieldAlert.current = fieldAlert.seq
-    revealField(input)
-  }, [fieldAlert, openKey, moreOverride])
+    const row = root.current?.querySelector('.item-row--open')
+    row?.scrollIntoView?.({ block: 'nearest' })
+    row?.querySelector('.item-row__done')?.scrollIntoView?.({ block: 'nearest' })
+    const head = row?.closest('.trade-group')?.querySelector('.trade-group__head')
+    if (row && row.getBoundingClientRect().top < (head?.getBoundingClientRect().bottom ?? 0)) {
+      row.scrollIntoView?.({ block: 'start' })
+    }
+    if (wanted === 'summary') {
+      row?.querySelector<HTMLElement>('.item-row__summary')?.focus({ preventScroll: true })
+    }
+  }, [openKey, landed, nameFocus])
 
   useImperativeHandle(editorRef, () => ({
     revealItem(key: string, field: ItemField) {
-      setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
       if (openKey !== key) {
-        openItem(key)
+        show(key, settled())
       }
-      if (field === 'unitCost') {
-        setMoreOverride(true)
-      }
+      setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
     },
   }))
 
-  function revealOpenRow() {
-    openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
-    doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
-    if (focusName.current) {
-      focusName.current = false
-      fieldRefs.current.name?.focus({ preventScroll: true })
+  function settled(): DraftItem[] {
+    return settleHeld(items, heldNow)
+  }
+
+  function commit(next: DraftItem[]) {
+    if (next !== items) {
+      onChange(next)
     }
   }
 
-  function bindField(field: ItemField) {
-    return (input: HTMLInputElement | null) => {
-      fieldRefs.current[field] = input
+  function show(key: string, next: DraftItem[], how: 'open' | 'summary' = 'open') {
+    const item = next.find((candidate) => candidate.key === key)
+    if (!item) {
+      return
     }
-  }
-
-  function fieldError(item: DraftItem, field: ItemField): string {
-    return fieldAlert?.key === item.key && fieldAlert.field === field ? fieldIssue(item, field) : ''
-  }
-
-  function errorProps(item: DraftItem, field: ItemField) {
-    return fieldError(item, field) ? { 'aria-invalid': true, 'aria-describedby': `item-${field}-error-${item.key}` } : {}
-  }
-
-  function fieldErrorText(item: DraftItem, field: ItemField) {
-    return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(item, field)} />
-  }
-
-  const removal = useUndoableRemoval(items, onChange)
-
-  function openItem(key: string | null) {
-    revealOpen.current = key !== null
-    if (inherited && key !== inherited.key) {
-      setInherited(null)
-    }
-    setMoreOverride(null)
+    commit(next)
+    reveal.current = how
+    setInherited(null)
     setOpenKey(key)
+    setHeld({ key, section: sectionOf(item) })
+    setWorkingKey(key)
+    showSection(sectionOf(item))
+    setLanded([])
+    setNotice('')
+    setFieldAlert((current) => current && { ...current, key: '' })
+  }
+
+  function focusNameOf(key: string) {
+    setNameFocus((current) => ({ key, seq: (current?.seq ?? 0) + 1 }))
+  }
+
+  function showSection(section: string) {
+    setShownSection(section)
+    setFoldedSections((folded) => folded.filter((name) => name !== section))
+  }
+
+  function close() {
+    const next = settled()
+    commit(next)
+    setOpenKey(null)
+    setInherited(null)
+    if (next !== items && openItem) {
+      land([openItem.key], next, `已移到${sectionOf(openItem)}`)
+    }
+  }
+
+  function land(keys: string[], next: DraftItem[], message: string) {
+    const last = next.findLast(({ key }) => keys.includes(key))
+    if (!last) {
+      return
+    }
+    reveal.current = 'landed'
+    setWorkingKey(last.key)
+    showSection(sectionOf(last))
+    setLanded(keys)
+    setNotice(message)
+  }
+
+  function sectionOpen(section: string): boolean {
+    return searching || heldNow?.section === section || (folds ? shownSection === section : !foldedSections.includes(section))
+  }
+
+  function toggleSection(section: string, head: HTMLElement) {
+    const opening = !sectionOpen(section)
+    if (openItem && (folds || heldNow?.section === section)) {
+      commit(settled())
+      setOpenKey(null)
+    }
+    setShownSection(opening ? section : null)
+    setFoldedSections(opening ? foldedSections.filter((name) => name !== section) : [...foldedSections, section])
+    requestAnimationFrame(() => head.closest('section')?.scrollIntoView?.({ block: 'nearest' }))
   }
 
   function update(key: string, patch: Partial<DraftItem>) {
@@ -200,61 +271,86 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function remove(item: DraftItem) {
+    const section = heldNow?.section ?? sectionOf(item)
+    setUndoSection(items.some((other) => other !== item && sectionOf(other) === section) ? section : '')
     removal.remove(item, item.name.trim() || (isUntouchedBlank(item) ? '' : '沒有名稱的項目'))
-    openItem(null)
+    setOpenKey(null)
+    setInherited(null)
   }
 
-  function move(index: number, offset: number) {
-    const target = index + offset
-    if (target < 0 || target >= items.length) {
-      return
-    }
-    const next = [...items]
-    const [moved] = next.splice(index, 1)
-    next.splice(target, 0, moved)
-    onChange(next)
+  function duplicate(item: DraftItem) {
+    const base = settled()
+    const copy = duplicateItem(item)
+    show(copy.key, base.toSpliced(base.indexOf(item) + 1, 0, copy))
   }
 
-  function append(item: DraftItem) {
-    onChange([...items, item])
-    openItem(item.key)
+  function placed(item: DraftItem): DraftItem {
+    return { ...item, space: working?.space }
   }
 
-  function duplicate(index: number) {
-    const copy = duplicateItem(items[index])
-    const next = [...items]
-    next.splice(index + 1, 0, copy)
-    onChange(next)
-    openItem(copy.key)
-  }
-
-  function addBlank() {
+  function addBlank(name: string) {
+    setSheet('none')
+    setSession(newSession)
+    setQuery('')
     const untouched = items.find(isUntouchedBlank)
     if (untouched) {
-      focusName.current = true
-      if (openKey === untouched.key) {
-        revealOpenRow()
-      } else {
-        openItem(untouched.key)
-      }
+      focusNameOf(untouched.key)
+      show(untouched.key, name ? items.map((item) => (item === untouched ? { ...item, name } : item)) : items)
       return
     }
-    const trade = items.at(-1)?.trade.trim() ?? ''
-    const item = { ...blankItem(trade), space: lastSpace }
-    focusName.current = true
-    append(item)
+    const base = settled()
+    const trade = working?.trade.trim() ?? ''
+    const item = { ...placed(blankItem(trade)), name }
+    show(item.key, insertInSiteOrder(base, [item]))
+    focusNameOf(item.key)
     setInherited(trade ? { key: item.key, trade } : null)
   }
 
-  function pickOtherTrade(key: string) {
-    update(key, { trade: '' })
-    tradeInputRef.current?.focus()
+  function openAdd(search = '') {
+    commit(settled())
+    setOpenKey(null)
+    setInherited(null)
+    setStartQuery(search)
+    setSession(newSession)
+    setNotice('')
+    setSheet('add')
   }
 
-  function addFromCatalog(item: CatalogItem) {
-    const added = { ...fromCatalog(item, areaPing), space: lastSpace }
-    onChange(appendReplacingBlanks(items, [added]))
-    openItem(added.key)
+  function finishAdding() {
+    setSheet('none')
+    setQuery('')
+    const added = items.filter(({ key }) => session.keys.includes(key))
+    const unfinished = groupItems(added).flatMap((group) => group.items).find((item) => isUnpriced(item) || lacksQuantity(item))
+    if (unfinished) {
+      show(unfinished.key, items)
+      setLanded(session.keys)
+    } else {
+      land(session.keys, items, `已加入 ${added.length} 項`)
+    }
+  }
+
+  function addFromCatalog(picked: CatalogItem) {
+    const item = placed(fromCatalog(picked, areaPing))
+    onChange(insertInSiteOrder(items, [item]))
+    setWorkingKey(item.key)
+    setSession(withCatalogItem(session, picked.id, item.key))
+  }
+
+  function undoAdd(item: DraftItem) {
+    const next = items.filter((other) => other !== item)
+    onChange(next)
+    setSession(stillThere(session, next))
+  }
+
+  function addedFrom(next: DraftItem[], message: string) {
+    onChange(next)
+    setSession(withNewItems(session, items, next, message))
+    setSheet('add')
+  }
+
+  function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
+    const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
+    addedFrom(insertInSiteOrder(items, toDraftItems(expanded.items)), `已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。`)
   }
 
   function fillFromCatalog(item: DraftItem, picked: CatalogItem) {
@@ -263,285 +359,227 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     update(item.key, { trade: trade.trim() ? trade : item.trade, name, unit, unitPrice, brandModel, unitCost, quantity: keepQuantity ? item.quantity : quantity })
   }
 
-  function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
-    onChange(appendReplacingBlanks(items, toDraftItems(expanded.items)))
-    openItem(null)
-    setSheet('none')
-    const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
-    setNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
+  const listSources = lists.flatMap(({ list, listed }): ItemSource[] => {
+    if (!listed || listed.counts.length === 0) {
+      return []
+    }
+    const left = hasLinesFrom(list, items) ? missingFrom(list, items, listed.counts).length : 0
+    return [{ label: list.name, note: left > 0 ? `${left} 種還沒加` : undefined, onOpen: () => setSheet(list) }]
+  })
+  const sources: ItemSource[] = [
+    ...(addsFromMeasurements && spaces.length > 0 ? [{ label: '丈量', onOpen: () => setSheet('measured' as const) }] : []),
+    ...listSources,
+    ...(bundles && bundles.length > 0 ? [{ label: '套組', onOpen: () => setSheet('bundle' as const) }] : []),
+    ...(pastQuotes && pastQuotes.length > 0 ? [{ label: '過去的案件', onOpen: () => setSheet('past' as const) }] : []),
+  ]
+  const shownList = typeof sheet === 'object' ? lists.find(({ list }) => list === sheet) : undefined
+
+  const menuActions: ItemAction[] = [
+    ...menu,
+    ...(sectionsOf(items).length > 1 ? [{ label: '工種順序', onSelect: () => openSheetSettled('order') }] : []),
+    ...(long && !searching ? [{ label: showAll ? '一次只展開一個工種' : '全部展開', onSelect: toggleShowAll }] : []),
+    ...(canSaveBundle ? [{ label: '存成套組', onSelect: () => openSheetSettled('saveBundle') }] : []),
+  ]
+
+  function toggleShowAll() {
+    setShowAll(!showAll)
+    setFoldedSections([])
   }
 
-  function bundleSaved(bundle: QuoteBundle) {
-    setSheet('none')
-    setNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+  function openSheetSettled(next: Sheet) {
+    commit(settled())
+    setOpenKey(null)
+    setNotice('')
+    setSheet(next)
   }
 
-  function addMeasured(next: DraftItem[], summary: string) {
-    onChange(next)
-    openItem(null)
-    setSheet('none')
-    setNotice(`已從丈量${summary}。`)
-  }
-
-  const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
-  const tradeChoices = usedTrades(items)
-
-  function tradeField(item: DraftItem) {
-    const current = item.trade.trim()
-    const keptPrevious = inherited?.key === item.key && current !== '' && current === inherited.trade
-    const inputId = `item-trade-${item.key}`
+  function footer(item: DraftItem) {
+    const next = shownItems[shownItems.indexOf(item) + 1]
+    const number = position.get(item.key)
     return (
-      <div className={`trade-field${keptPrevious ? ' trade-field--inherited' : ''}`}>
-        <div className="trade-field__head">
-          <label htmlFor={inputId}>工種</label>
-          {keptPrevious && <span className="trade-field__inherited">沿用上一項</span>}
-        </div>
-        {tradeChoices.length > 0 && (
-          <div className="unit-picks" role="group" aria-label="換工種">
-            {tradeChoices.map((trade) => (
-              <button
-                key={trade}
-                type="button"
-                className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
-                aria-pressed={current === trade}
-                onClick={() => update(item.key, { trade })}
-              >
-                {trade}
-              </button>
-            ))}
-            <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
-              其他
-            </button>
-          </div>
+      <>
+        <button type="button" className="button button--secondary item-row__done" onClick={close}>
+          完成這一項
+        </button>
+        {next ? (
+          <button type="button" className="button button--secondary" onClick={() => show(next.key, settled(), 'summary')}>
+            下一項
+          </button>
+        ) : (
+          <button type="button" className="button button--secondary" onClick={() => openAdd()}>
+            ＋ 加項目
+          </button>
         )}
-        <input
-          id={inputId}
-          ref={tradeInputRef}
-          className="input"
-          value={item.trade}
-          placeholder="拆除、水電、木作…"
-          onChange={(e) => update(item.key, { trade: e.target.value })}
+        <ItemActionsMenu
+          label={`第 ${number} 項其他動作`}
+          actions={[
+            { label: '上移', disabled: !canMove(items, item.key, -1), onSelect: () => onChange(moveInSection(items, item.key, -1)) },
+            { label: '下移', disabled: !canMove(items, item.key, 1), onSelect: () => onChange(moveInSection(items, item.key, 1)) },
+            { label: '複製一項', onSelect: () => duplicate(item) },
+            { label: '刪除', danger: true, onSelect: () => remove(item) },
+          ]}
         />
-      </div>
+      </>
+    )
+  }
+
+  function row(item: DraftItem) {
+    const open = openKey === item.key
+    const number = position.get(item.key) ?? 0
+    const flagged = needsCheck?.(item) ?? false
+    const moving = open && heldNow !== null && item.trade.trim() !== '' && sectionOf(item) !== heldNow.section
+    const states = [item.deduction && 'item-row--deduction', open && 'item-row--open', flagged && 'item-row--check', landed.includes(item.key) && 'item-row--landed'].filter(Boolean)
+    return (
+      <li key={item.key} className={['item-row', ...states].join(' ')}>
+        <button type="button" className="item-row__summary" aria-expanded={open} onClick={() => (open ? close() : show(item.key, settled()))}>
+          <span className="item-row__name">
+            {item.name.trim() || `第 ${number} 項（未命名）`}
+            {moving && <span className="badge">改到 {sectionOf(item)}</span>}
+            {item.deduction && <span className="badge badge--warning">減項</span>}
+            {flagged && <span className="badge badge--warning">請檢查數量</span>}
+            {isUnpriced(item) && !open && <span className="badge badge--warning">未定價</span>}
+            {lacksQuantity(item) && !open && <span className="badge badge--warning">未填數量</span>}
+          </span>
+          <Money amount={draftAmount(item)} />
+          <span className="item-row__detail">
+            {itemDetail(item)}
+            {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
+          </span>
+          <span className={open ? 'item-row__toggle item-row__toggle--open' : 'item-row__toggle'}>
+            {open ? '收起 ' : <span className="visually-hidden">點開編輯</span>}
+            <span aria-hidden="true">{open ? '︿' : '﹀'}</span>
+          </span>
+        </button>
+        {open && (
+          <ItemForm
+            item={item}
+            position={number}
+            catalog={catalog}
+            units={quickUnits(catalog)}
+            trades={tradeChoices(items, catalog)}
+            rooms={[...spaces.map((space) => space.name), ...needSpaces]}
+            otherItems={items}
+            spaces={spaces}
+            allowDeduction={allowDeduction}
+            inheritedTrade={inherited?.key === item.key ? inherited.trade : ''}
+            alert={fieldAlert?.key === item.key ? fieldAlert : null}
+            nameFocus={nameFocus?.key === item.key ? nameFocus.seq : 0}
+            footer={footer(item)}
+            onUpdate={(patch) => update(item.key, patch)}
+            onPickCatalog={(picked) => fillFromCatalog(item, picked)}
+          />
+        )}
+      </li>
     )
   }
 
   return (
-    <div className="items-editor">
-      {items.length > 0 && (
-        <ul className="group">
-          {items.map((item, index) => {
-            const open = openKey === item.key
-            const moreOpen = open && (moreOverride ?? hasExtras(item))
-            const moreId = `item-more-${item.key}`
-            const flagged = needsCheck?.(item) ?? false
-            const unpriced = isUnpriced(item)
-            return (
-              <li
-                key={item.key}
-                ref={open ? openRowRef : undefined}
-                className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}${flagged ? ' item-row--check' : ''}`}
-              >
-                <button
-                  type="button"
-                  className="item-row__summary"
-                  aria-expanded={open}
-                  onClick={() => openItem(open ? null : item.key)}
-                >
-                  <span className="item-row__name">
-                    {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
-                    {item.deduction && <span className="badge badge--warning">減項</span>}
-                    {flagged && <span className="badge badge--warning">請檢查數量</span>}
-                    {unpriced && !open && <span className="badge badge--warning">未定價</span>}
-                    {lacksQuantity(item) && !open && <span className="badge badge--warning">未填數量</span>}
-                  </span>
-                  <Money amount={draftAmount(item)} />
-                  <span className="item-row__detail">
-                    {itemDetail(item)}
-                    {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
-                  </span>
-                  {open ? (
-                    <span className="item-row__toggle item-row__toggle--open">
-                      收起 <span aria-hidden="true">︿</span>
-                    </span>
-                  ) : (
-                    <span className="item-row__toggle">
-                      <span className="visually-hidden">點開編輯</span>
-                      <span aria-hidden="true">﹀</span>
+    <div ref={root} className="items-editor">
+      {(long || (menuActions.length > 0 && items.some((item) => item.name.trim()))) && (
+        <div className="items-editor__head">
+          {long ? (
+            <input className="input" type="search" aria-label="找項目" placeholder={`在 ${items.length} 項裡找項目、工種、空間`} value={query} onChange={(event) => setQuery(event.target.value)} />
+          ) : (
+            <h2>項目</h2>
+          )}
+          {menuActions.length > 0 && <ItemActionsMenu label="項目清單的其他動作" actions={menuActions} bare />}
+        </div>
+      )}
+      {shownGroups.map(({ group, rows }) => {
+        const { section } = group
+        const open = !headed || sectionOpen(section)
+        const gaps = groupGaps(group, needsCheck ? group.items.filter(needsCheck).length : 0)
+        return (
+          <section key={section} className="trade-group" aria-label={headed ? section : '項目'}>
+            {headed && (
+              <h3 className="trade-group__head">
+                <button type="button" className="trade-group__toggle" aria-expanded={open} disabled={searching} onClick={(event) => toggleSection(section, event.currentTarget)}>
+                  <span className="trade-group__name">{section}</span>
+                  <span className="trade-group__count">{searching ? `找到 ${rows.length} 項` : `${group.count} 項`}</span>
+                  <Money amount={group.subtotal} />
+                  <span className="trade-group__chevron" aria-hidden="true" />
+                  {gaps.length > 0 && (
+                    <span className="trade-group__gaps">
+                      {gaps.map((gap) => (
+                        <span key={gap} className="badge badge--warning">
+                          {gap}
+                        </span>
+                      ))}
                     </span>
                   )}
                 </button>
-                {open && (
-                  <fieldset className="item-row__form">
-                    <legend className="visually-hidden">第 {index + 1} 項</legend>
-                    <ItemNameField
-                      itemKey={item.key}
-                      value={item.name}
-                      trade={item.trade}
-                      catalog={catalog}
-                      inputRef={bindField('name')}
-                      errorProps={errorProps(item, 'name')}
-                      onChange={(name) => update(item.key, { name })}
-                      onPick={(picked) => fillFromCatalog(item, picked)}
-                    />
-                    {fieldErrorText(item, 'name')}
-                    {tradeField(item)}
-                    <ItemSpaceField
-                      itemKey={item.key}
-                      value={item.space ?? ''}
-                      choices={itemSpaceChoices(items, item.key, [...rooms, ...needSpaces])}
-                      onChange={(space) => update(item.key, { space })}
-                    />
-                    <div className="grid-2">
-                      <label className="field">
-                        <span>數量</span>
-                        <input
-                          ref={bindField('quantity')}
-                          className="input"
-                          inputMode="decimal"
-                          value={item.quantity}
-                          {...errorProps(item, 'quantity')}
-                          onChange={(e) => update(item.key, { quantity: e.target.value })}
-                        />
-                      </label>
-                      <label className="field">
-                        <span>單位</span>
-                        <input ref={bindField('unit')} className="input" value={item.unit} {...errorProps(item, 'unit')} onChange={(e) => update(item.key, { unit: e.target.value })} />
-                      </label>
-                    </div>
-                    {fieldErrorText(item, 'quantity')}
-                    {fieldErrorText(item, 'unit')}
-                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => update(item.key, { ...patch, space: measuredSpace(item.space, measured, rooms) })} />}
-                    <div className="unit-picks" role="group" aria-label="常用單位">
-                      {units.map((unit) => (
-                        <button
-                          key={unit}
-                          type="button"
-                          className={`chip-link${item.unit.trim() === unit ? ' chip-link--active' : ''}`}
-                          aria-pressed={item.unit.trim() === unit}
-                          onClick={() => update(item.key, { unit })}
-                        >
-                          {unit}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="item-row__price">
-                      <MoneyField
-                        label="單價（元）"
-                        inputRef={bindField('unitPrice')}
-                        value={item.unitPrice}
-                        {...errorProps(item, 'unitPrice')}
-                        onChange={(unitPrice) => update(item.key, { unitPrice })}
-                      />
-                      {allowDeduction && (
-                        <button
-                          type="button"
-                          className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
-                          aria-pressed={item.deduction}
-                          onClick={() => update(item.key, { deduction: !item.deduction })}
-                        >
-                          減項
-                        </button>
-                      )}
-                    </div>
-                    {fieldErrorText(item, 'unitPrice')}
-                    <MoneyReading text={item.unitPrice} explained={fieldError(item, 'unitPrice') !== ''} />
-                    <button
-                      type="button"
-                      className="item-row__more"
-                      aria-expanded={moreOpen}
-                      aria-controls={moreOpen ? moreId : undefined}
-                      onClick={() => setMoreOverride(!moreOpen)}
-                    >
-                      <span className="item-row__more-label">更多（規格、備註、成本）</span>
-                      {!moreOpen && hasExtras(item) && <span className="item-row__more-summary">{extrasSummary(item)}</span>}
-                    </button>
-                    {moreOpen && (
-                      <div id={moreId} className="item-row__extras">
-                        <label className="field">
-                          <span>品牌／型號／規格</span>
-                          <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
-                        </label>
-                        <label className="field">
-                          <span>備註</span>
-                          <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
-                        </label>
-                        <MoneyField
-                          label="成本單價（元，只有你看得到）"
-                          inputRef={bindField('unitCost')}
-                          value={item.unitCost ?? ''}
-                          placeholder="工班或材料報價"
-                          {...errorProps(item, 'unitCost')}
-                          onChange={(unitCost) => update(item.key, { unitCost })}
-                        />
-                        {fieldErrorText(item, 'unitCost')}
-                        <MoneyReading text={item.unitCost ?? ''} explained={fieldError(item, 'unitCost') !== ''} />
-                      </div>
-                    )}
-                    <div className="item-row__finish">
-                      <button ref={doneButtonRef} type="button" className="button button--secondary item-row__done" onClick={() => openItem(null)}>
-                        完成這一項
-                      </button>
-                      <ItemActionsMenu
-                        label={`第 ${index + 1} 項其他動作`}
-                        actions={[
-                          { label: '上移', disabled: index === 0, onSelect: () => move(index, -1) },
-                          { label: '下移', disabled: index === items.length - 1, onSelect: () => move(index, 1) },
-                          { label: '複製一項', onSelect: () => duplicate(index) },
-                          { label: '刪除', danger: true, onSelect: () => remove(item) },
-                        ]}
-                      />
-                    </div>
-                  </fieldset>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <UndoNotice removal={removal} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
-          從項目庫加入
-        </button>
-        <button type="button" className="button button--secondary" onClick={addBlank}>
-          新增空白項目
-        </button>
-      </div>
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={() => setSheet('addBundle')}>
-          加入套組
-        </button>
-        <button type="button" className="button button--secondary" disabled={!canSaveBundle} onClick={() => setSheet('saveBundle')}>
-          存成套組
-        </button>
-      </div>
-      {addsFromMeasurements && spaces.length > 0 && (
-        <button type="button" className="button button--secondary button--block" onClick={() => setSheet('measured')}>
-          從丈量一次加入多項
-        </button>
-      )}
-      {imports}
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {!isOrderedByTrade(items) && (
-        <button type="button" className="button button--quiet" onClick={() => onChange(orderByTrade(items))}>
-          依工種排列（業主看到的順序）
-        </button>
-      )}
+              </h3>
+            )}
+            {open && <ul className="trade-group__items">{rows.map(row)}</ul>}
+            {undoSection === section && <UndoNotice removal={removal} />}
+          </section>
+        )
+      })}
+      {searching && shownGroups.length === 0 && <p className="empty">{`報價裡沒有「${query.trim()}」`}</p>}
+      {!groups.some(({ section }) => section === undoSection) && <UndoNotice removal={removal} />}
       <p className="items-editor__total">
         合計 <Money amount={total} />
       </p>
-      {areaPing > 0 && (
-        <p className="hint">地坪、天花類的「坪」項目會先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
+      {(!openItem || notice) && (
+        <div className="items-editor__add">
+          {notice && (
+            <p className="items-editor__notice" role="status">
+              {notice}
+            </p>
+          )}
+          {!openItem && (
+            <button type="button" className="button items-editor__add-button" onClick={() => openAdd(searching && shownGroups.length === 0 ? query.trim() : '')}>
+              ＋ 加項目
+            </button>
+          )}
+        </div>
       )}
-      {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
-      {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}
-      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={addMeasured} onClose={() => setSheet('none')} />}
-      {sheet === 'saveBundle' && <SaveBundleSheet items={items} onSaved={bundleSaved} onClose={() => setSheet('none')} />}
+      {sheet === 'add' && (
+        <AddItemsSheet
+          items={items}
+          areaPing={areaPing}
+          session={session}
+          sources={sources}
+          startQuery={startQuery}
+          onAdd={addFromCatalog}
+          onUndo={undoAdd}
+          onQuantity={(key, quantity) => update(key, { quantity })}
+          onBlank={addBlank}
+          onClose={finishAdding}
+        />
+      )}
+      {sheet === 'bundle' && <BundlePicker known={bundles === 'failed' ? null : bundles} onPick={addBundle} onClose={() => setSheet('add')} />}
+      {sheet === 'past' && (
+        <PastQuoteSheet
+          caseId={caseId}
+          known={pastQuotes === 'failed' ? null : pastQuotes}
+          items={items}
+          onAdd={(added, caseName) => addedFrom(insertInSiteOrder(items, added), `已從「${caseName}」加入 ${added.length} 項。`)}
+          onClose={() => setSheet('add')}
+        />
+      )}
+      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={(next, summary) => addedFrom(next, `已從丈量${summary}。`)} onClose={() => setSheet('add')} />}
+      {shownList?.listed && (
+        <ListItemsSheet
+          list={shownList.list}
+          listed={shownList.listed}
+          items={items}
+          onApply={(next, summary) => addedFrom(next, `已從${shownList.list.name}${summary}。`)}
+          onClose={() => setSheet('add')}
+        />
+      )}
+      {sheet === 'saveBundle' && (
+        <SaveBundleSheet
+          items={items}
+          onSaved={(bundle) => {
+            setSheet('none')
+            setBundles((known) => (Array.isArray(known) ? [...known, bundle] : known))
+            setNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+          }}
+          onClose={() => setSheet('none')}
+        />
+      )}
+      {sheet === 'order' && <TradeOrderSheet items={items} onChange={onChange} onClose={() => setSheet('none')} />}
     </div>
   )
 }

@@ -412,7 +412,7 @@ function ChangeOrderPage() {
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
       <div className="held-while-sending" inert={sending}>
       {order && awaitingClient && (
-        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('change_order', order.id))} />
+        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('change_order', order.id))} sentFromBar />
       )}
       {order && !awaitingClient && (
         <p className="row">
@@ -457,6 +457,14 @@ function ChangeOrderPage() {
             <span>標題</span>
             <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
           </label>
+          {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} allowDeduction spaces={spaces} needSpaces={needSpaces} />
+          {draftBillingText && <p className="notice">{draftBillingText}</p>}
+          {afterSign && (
+            <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
+              {afterSignText(afterSign)}
+            </p>
+          )}
           <label className="field">
             <span>原因說明</span>
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -476,14 +484,6 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
-          {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} needSpaces={needSpaces} />
-          {draftBillingText && <p className="notice">{draftBillingText}</p>}
-          {afterSign && (
-            <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
-              {afterSignText(afterSign)}
-            </p>
-          )}
           <h2>現場照片</h2>
           <p className="hint">業主簽認時看得到。</p>
           {caseId > 0 && (

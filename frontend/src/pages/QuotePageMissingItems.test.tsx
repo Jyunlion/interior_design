@@ -103,7 +103,7 @@ describe('QuotePage missing items', () => {
     renderQuote()
     fireEvent.click(await screen.findByRole('button', { name: '加入報價：清潔' }))
     fireEvent.click(screen.getByRole('button', { name: '加入報價：保護' }))
-    expect([...document.querySelectorAll('.item-row__name .badge:first-child')].map((badge) => badge.textContent)).toEqual(['保護', '水電', '清潔'])
+    expect([...document.querySelectorAll('.trade-group__name')].map((badge) => badge.textContent)).toEqual(['保護', '水電', '清潔'])
   })
 
   it('never blocks sending', async () => {

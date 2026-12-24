@@ -86,3 +86,24 @@ export async function pickFromMore(area: Page | Locator, action: string, about =
   await area.getByRole('button', { name: new RegExp(`^更多：.*${about}`) }).click()
   await area.getByRole('menuitem', { name: action }).click()
 }
+
+export async function openAddItems(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: '＋ 加項目' }).click()
+  const sheet = page.getByRole('dialog', { name: '加項目' })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
+
+export async function addBlankItem(page: Page) {
+  await (await openAddItems(page)).getByRole('button', { name: '空白項目' }).click()
+}
+
+export async function fillItemTrade(page: Page, trade: string) {
+  const other = page.getByRole('group', { name: '換工種' }).getByRole('button', { name: '其他' })
+  await expect(async () => {
+    if (await other.isVisible()) {
+      await other.click({ timeout: 1000 })
+    }
+    await page.getByRole('textbox', { name: '工種', exact: true }).fill(trade, { timeout: 1000 })
+  }).toPass()
+}

@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
+import { addBlankItem, homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -75,7 +75,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await reports.getByRole('link', { name: '看變更單' }).click()
     await expect(page.getByText('師傅停工等這張變更單，還沒傳給業主。')).toBeVisible()
     await expect(page.getByLabel('原因說明')).toHaveValue(new RegExp(leak))
-    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await addBlankItem(page)
     await page.getByLabel('項目名稱').fill('更換牆內水管')
     await page.getByLabel('單價（元）').fill('6000')
     await page.getByRole('button', { name: '送給業主簽認' }).click()

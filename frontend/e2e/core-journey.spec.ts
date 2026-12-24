@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openAddItems, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
 const sitePhoto = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') })
@@ -41,8 +41,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await page.getByLabel('單價（元）').fill('6500')
     await page.getByRole('button', { name: '完成這一項' }).click()
 
-    await page.getByRole('button', { name: '從項目庫加入' }).click()
-    const picker = page.getByRole('dialog', { name: '從項目庫加入' })
+    const picker = await openAddItems(page)
     await picker.getByRole('searchbox', { name: '搜尋項目庫' }).fill(catalogName)
     await picker.getByRole('button', { name: new RegExp(catalogName) }).click()
     await picker.getByRole('button', { name: '完成（1）' }).click()
