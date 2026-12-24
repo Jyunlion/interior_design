@@ -4001,7 +4001,7 @@ export type DesignStageStepState = 'todo' | 'draft' | 'unsent' | 'asked' | 'wait
 
 export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepState; on?: string; targetId?: number; skippable?: boolean }
 
-export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean; clientTurn?: boolean }
+export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean; clientTurn?: boolean; building?: boolean; dismissed?: boolean }
 
 export type ClientDesignStage = 'talking' | 'planning' | 'proposal' | 'detailing' | 'quote' | 'revising' | 'signed'
 

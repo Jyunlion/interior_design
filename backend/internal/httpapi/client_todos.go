@@ -235,9 +235,10 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 	}
 	today := a.store.Now().In(taipei)
 	detail := caseDetail{CaseWithSummary: c, ConstructionScope: scope, BudgetQuote: budgetQuote}
-	design := designStageOf(facts, *sources, c.Summary.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly))
 	detail.Stage = progressStage(c.Case, assignments, scope.UnscheduledTrades, c.Summary.ConfirmedQuoteTotal > 0, today.Format(time.DateOnly))
-	if c.AcceptedAt == nil && !sources.ConfirmedQuote() && !constructionBegan(detail.Stage) {
+	facts.Building = constructionBegan(detail.Stage)
+	design := designStageOf(facts, *sources, c.Summary.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly))
+	if c.AcceptedAt == nil && !sources.ConfirmedQuote() {
 		detail.DesignStage = &design
 	}
 	detail.Stage = progressStageWithDesign(detail.Stage, c.StartOn, design.forClient())

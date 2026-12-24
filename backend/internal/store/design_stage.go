@@ -23,8 +23,8 @@ const (
 
 var skippableStageSteps = []DesignStageStep{StageMeet, StageEstimate, StageAgreement, StageMeasure, StageNeeds, StageProposal, StageChoices}
 
-func (step DesignStageStep) Skippable() bool {
-	return slices.Contains(skippableStageSteps, step)
+func (step DesignStageStep) SkippableWhile(building bool) bool {
+	return slices.Contains(skippableStageSteps, step) || (building && step == StageQuote)
 }
 
 type DesignStageSkipInput struct {
@@ -43,6 +43,7 @@ type DesignStageFacts struct {
 	DraftAgreementID int64
 	DraftProposalID  int64
 	IntakeAnswered   bool
+	Building         bool
 }
 
 const designStageColumns = `c.design_steps_skipped,
@@ -94,7 +95,7 @@ func (s *Store) ConstructionScopeAndDesignStage(ctx context.Context, caseID int6
 }
 
 func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input DesignStageSkipInput) error {
-	if !input.Step.Skippable() {
+	if !input.Step.SkippableWhile(true) {
 		return fmt.Errorf("%w: this design step cannot be skipped", ErrInvalid)
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
@@ -109,6 +110,15 @@ func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input D
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
+}
+
+func wantQuoteAgain(ctx context.Context, tx *Tx, caseID int64, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE cases SET updated_at = ?, design_steps_skipped = CAST(design_steps_skipped::jsonb - CAST(? AS TEXT) AS TEXT) WHERE id = ?`, now, StageQuote, caseID)
+	if err != nil {
+		return fmt.Errorf("want the quote again: %w", err)
+	}
+	return nil
 }
 
 func (sources ClientTodoSources) ConfirmedQuote() bool {

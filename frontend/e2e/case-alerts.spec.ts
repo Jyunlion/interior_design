@@ -81,6 +81,18 @@ test('a new case shows the next design step in one row, skips what it does not n
     await expect(page.getByRole('region', { name: '業主到場' })).toBeVisible()
   })
 
+  await test.step('a booked meeting is confirmed in view, and the row goes on without a reload', async () => {
+    const visits = page.getByRole('region', { name: '業主到場' })
+    await visits.getByRole('button', { name: '＋ 新增' }).click()
+    await visits.getByLabel('要業主到場做什麼').fill('第一次見面')
+    await visits.getByRole('button', { name: '下週', exact: true }).click()
+    await visits.getByRole('button', { name: '加入行程' }).click()
+    await expect(visits.getByRole('status').filter({ hasText: /^已加入 .+ 第一次見面$/ })).toBeInViewport()
+    await expect(visits.getByRole('listitem').filter({ hasText: '第一次見面' })).toBeInViewport()
+    await expect(block.getByRole('link', { name: /下一步：抓概算/ })).toHaveCount(1)
+    await expect(block.getByRole('link', { name: /已約：.+ 見面/ })).toHaveCount(1)
+  })
+
   await test.step('steps she does not need are passed over and can come back', async () => {
     await toggle.click()
     await expect(block.getByRole('listitem')).toHaveCount(9)
@@ -91,15 +103,24 @@ test('a new case shows the next design step in one row, skips what it does not n
     await expectNoSidewaysScroll(page)
   })
 
-  await test.step('a sent quote waits for the client, and a confirmed one ends the design stage', async () => {
+  await test.step('started trades keep the unsent quote in sight, a sent quote waits for the client, and a confirmed one ends the design stage', async () => {
     const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
     await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: [{ trade: '水電', name: '配管', unit: '式', quantityMilli: 1000, unitPrice: 50000, unitCost: 0, brandModel: '', note: '' }], terms: '', discount: 0 })
     await page.reload()
     await expect(block.getByRole('link', { name: /下一步：把報價單傳給業主/ })).toHaveAttribute('href', new RegExp(`/quotes/${quote.id}`))
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
+    await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '油漆', crewName: '阿明', crewPhone: '', startsOn: today, endsOn: today, note: '', agreedPay: null, dayRate: null, sundayWork: true })
+    await page.reload()
+    await expect(block.getByRole('link', { name: /報價還沒簽：把報價單傳給業主/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: '工程階段' })).toBeVisible()
+    await toggle.click()
+    await block.getByRole('button', { name: '報價不需要' }).click()
+    await block.getByRole('button', { name: '恢復報價' }).click()
+    await expect(block.getByRole('link', { name: /報價還沒簽：把報價單傳給業主/ })).toBeVisible()
     const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
     await page.reload()
     await expect(toggle).toHaveAccessibleName('設計階段 8/9，全部步驟')
-    await expect(block.getByText('等業主回覆')).toBeVisible()
+    await expect(block.getByText('報價還沒簽：等業主回覆')).toBeVisible()
     await apiCall(page, 'POST', `/share/${encodeURIComponent(shareToken)}/confirm`, { name: '林美華' })
     await page.reload()
     await expect(page.getByRole('img', { name: /^已收工程款/ })).toBeVisible()

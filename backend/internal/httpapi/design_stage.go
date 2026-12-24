@@ -34,6 +34,8 @@ type designStage struct {
 	Next           store.DesignStageStep `json:"next,omitempty"`
 	IntakeAnswered bool                  `json:"intakeAnswered,omitempty"`
 	ClientTurn     bool                  `json:"clientTurn,omitempty"`
+	Building       bool                  `json:"building,omitempty"`
+	Dismissed      bool                  `json:"dismissed,omitempty"`
 
 	quoteRevising bool
 }
@@ -50,6 +52,8 @@ const (
 	clientSigned    clientDesignStage = "signed"
 )
 
+const contractPhase = 5
+
 var stageStepOrder = []struct {
 	key   store.DesignStageStep
 	phase int
@@ -61,7 +65,7 @@ var stageStepOrder = []struct {
 	{store.StageNeeds, 2},
 	{store.StageProposal, 3},
 	{store.StageChoices, 4},
-	{store.StageQuote, 5},
+	{store.StageQuote, contractPhase},
 	{store.StageSign, 6},
 }
 
@@ -72,7 +76,7 @@ var stageStepOfSchedule = map[domain.DesignStepKind]store.DesignStageStep{
 }
 
 func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due []store.DueDesignStep, tomorrow string) designStage {
-	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered,
+	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered, Building: facts.Building,
 		quoteRevising: store.QuoteBeingRevised(sources.Quotes) != nil}
 	reached := -1
 	quoteSent := slices.ContainsFunc(sources.Quotes, func(quote store.Quote) bool { return quote.SentAt != nil })
@@ -84,20 +88,25 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 		}
 		stage.Steps = append(stage.Steps, found)
 	}
+	if facts.Building {
+		reached = max(reached, contractPhase)
+	}
 	for i := range stage.Steps {
 		step := &stage.Steps[i]
 		if !step.openForDesigner() {
 			continue
 		}
+		skippable := step.Key.SkippableWhile(facts.Building)
 		switch {
-		case slices.Contains(facts.Skipped, step.Key):
+		case skippable && slices.Contains(facts.Skipped, step.Key):
 			step.State = stepSkipped
-		case step.On == "" && step.Key != store.StageQuote && stageStepOrder[i].phase < reached:
+		case (step.On == "" || facts.Building) && step.Key != store.StageQuote && stageStepOrder[i].phase < reached:
 			step.State = stepPassed
 		}
-		step.Skippable = step.Key.Skippable() && step.State != stepPassed
+		step.Skippable = skippable && step.State != stepPassed
 	}
 	stage.Next = stage.nextStep(due, tomorrow)
+	stage.Dismissed = stage.step(store.StageQuote).State == stepSkipped && stage.step(store.StageSign).State == stepTodo
 	stage.ClientTurn = stage.Next == "" && len(due) == 0 && stage.has(stepWaiting) && !stage.has(stepAsked) && !stage.has(stepUnsent)
 	return stage
 }
@@ -119,10 +128,10 @@ func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) st
 		func(step stageStep) bool { return step.On != "" && step.On <= tomorrow },
 		stageStep.asksNewProposal,
 		func(step stageStep) bool { return step.State == stepDraft },
-		func(stageStep) bool { return true },
+		func(step stageStep) bool { return step.On == "" },
 	} {
 		i := slices.IndexFunc(stage.Steps, func(step stageStep) bool {
-			return (step.openForDesigner() || step.asksNewProposal()) && step.Key != store.StageSign && comesFirst(step)
+			return stage.leadsOnTo(step) && comesFirst(step)
 		})
 		if i < 0 {
 			continue
@@ -134,6 +143,13 @@ func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) st
 		return next
 	}
 	return ""
+}
+
+func (stage designStage) leadsOnTo(step stageStep) bool {
+	if stage.Building {
+		return step.Key == store.StageQuote && step.openForDesigner()
+	}
+	return (step.openForDesigner() || step.asksNewProposal()) && step.Key != store.StageSign
 }
 
 func (stage designStage) has(state stageStepState) bool {

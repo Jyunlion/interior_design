@@ -324,7 +324,7 @@ func (s *Store) insertNextQuote(ctx context.Context, tx *Tx, caseID int64, sourc
 	if err := saveAreaCheck(ctx, tx, id, areaCheck); err != nil {
 		return 0, err
 	}
-	return id, touchCase(ctx, tx, caseID, now)
+	return id, wantQuoteAgain(ctx, tx, caseID, now)
 }
 
 type QuoteUpdate struct {

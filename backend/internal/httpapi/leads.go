@@ -86,6 +86,7 @@ type lead struct {
 
 	planned        bool
 	needsAttention bool
+	dismissed      bool
 }
 
 type leadBoard struct {
@@ -163,7 +164,9 @@ func leadsOf(open store.OpenLeads, today string) []lead {
 		leads = append(leads, intakeLead(intake, day))
 	}
 	for _, c := range open.Cases {
-		leads = append(leads, caseLead(c, day))
+		if found := caseLead(c, day); !found.dismissed {
+			leads = append(leads, found)
+		}
 	}
 	slices.SortStableFunc(leads, func(a, b lead) int {
 		if a.needsAttention != b.needsAttention {
@@ -229,9 +232,8 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 	step, waiting := caseLeadStep(c, today)
 	result.Step = step
 	result.WaitingFor, result.Action = leadWaitsForDesigner, leadAction{Kind: leadOpenCase}
-	if !c.CrewCame {
-		result = result.onDesignStage(designStageOf(c.DesignStage, c.Sources, c.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly)))
-	}
+	c.DesignStage.Building = c.CrewCame
+	result = result.onDesignStage(designStageOf(c.DesignStage, c.Sources, c.DesignStepsDue, today.AddDate(0, 0, 1).Format(time.DateOnly)))
 	if step == leadEstimateSent && clientReadsEstimate(c, today) {
 		result.WaitingFor = leadWaitsForClient
 	}
@@ -248,6 +250,7 @@ func caseLead(c store.CaseLead, today time.Time) lead {
 }
 
 func (l lead) onDesignStage(stage designStage) lead {
+	l.dismissed = stage.Dismissed
 	if stage.ClientTurn {
 		l.WaitingFor = leadWaitsForClient
 	}

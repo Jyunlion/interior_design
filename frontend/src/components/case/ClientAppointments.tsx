@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
@@ -12,9 +12,10 @@ import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
+import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
-
+import { revealWhenSettled } from '../../lib/reveal.ts'
 
 function emptyInput(today: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title: '', place: '', note: '', agreed: false }
@@ -25,13 +26,18 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed }
 }
 
-function ClientAppointments({ caseData }: { caseData: Case }) {
+function ClientAppointments({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
   const rows = useRowEditors()
+  const isEditing = useLatestCallback(() => rows.anyOpen)
   const [showPast, setShowPast] = useState(false)
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState<{ text: string } | null>(null)
+  const section = useRef<HTMLElement>(null)
   const today = todayInTaipei()
+
+  useEffect(() => (saved && section.current ? revealWhenSettled(section.current) : undefined), [saved])
 
   const { load, changed } = useFreshLoad(
     caseData.id,
@@ -43,11 +49,17 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
     (failure) => setError(errorMessage(failure)),
   )
 
+  function reload() {
+    void load()
+    onChanged?.()
+  }
+
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setSaved(null)
     try {
       await action()
       setError('')
-      load()
+      reload()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -65,12 +77,16 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
     }
   }
 
-  async function save(row: RowKey, action: () => Promise<unknown>): Promise<boolean> {
-    const saved = await run(action)
-    if (saved) {
+  async function save(row: RowKey, verb: string, action: () => Promise<Appointment>): Promise<boolean> {
+    return run(async () => {
+      const stored = await action()
       rows.close(row)
-    }
-    return saved
+      if (isEditing()) {
+        return
+      }
+      setShowPast((shown) => shown || stored.startsOn < today)
+      setSaved({ text: `${verb} ${appointmentWhen(stored)} ${stored.title}` })
+    })
   }
 
   const upcoming = upcomingAppointments(appointments, today)
@@ -78,7 +94,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   const link = progressToken ? shareUrl(progressToken) : ''
 
   return (
-    <section className="appointments stack" aria-label="業主到場">
+    <section ref={section} className="appointments stack" aria-label="業主到場">
       <div className="row">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
@@ -90,8 +106,13 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
         )}
       </div>
       <ErrorText message={error} />
+      {saved && (
+        <p className="notice" role="status">
+          {saved.text}
+        </p>
+      )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm today={today} initial={emptyInput(today)} submitLabel="加入行程" onSubmit={(input) => save('new', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm today={today} initial={emptyInput(today)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => api.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
       {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">丈量、選材、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
       {upcoming.length > 0 && (
@@ -105,7 +126,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                     initial={toInput(appointment)}
                     submitLabel="儲存"
                     replyNotice={appointment.reply !== null}
-                    onSubmit={(input) => save(appointment.id, () => api.updateAppointment(appointment.id, input))}
+                    onSubmit={(input) => save(appointment.id, '已儲存', () => api.updateAppointment(appointment.id, input))}
                     onCancel={() => rows.close(appointment.id)}
                   />
                 </RowEditor>
@@ -113,7 +134,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
             ) : (
               <li key={appointment.id} className="group__item appointment">
                 <AppointmentSummary appointment={appointment} today={today} />
-                <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
+                <AppointmentReplyActions appointment={appointment} onResolved={reload} />
                 <div className="appointment__actions">
                   {link || appointment.agreed ? (
                     <a
@@ -149,7 +170,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
           {past.map((appointment) => (
             <li key={appointment.id} className="group__item appointment appointment--past">
               <AppointmentSummary appointment={appointment} today={today} />
-              <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
+              <AppointmentReplyActions appointment={appointment} onResolved={reload} />
               <div className="appointment__actions">
                 <AppointmentDelete appointment={appointment} run={run} />
               </div>

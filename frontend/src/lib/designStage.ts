@@ -62,7 +62,7 @@ export function isSettledStep({ state }: DesignStageStep): boolean {
 }
 
 export function designStepStatus({ state, on }: DesignStageStep): string {
-  return on ? formatDay(on) : stateTexts[state]
+  return on && state === 'todo' ? formatDay(on) : stateTexts[state]
 }
 
 export function designStepTarget(caseId: number, step: DesignStageStep): DesignStepTarget {
@@ -97,6 +97,18 @@ export function nextStepText(step: DesignStageStep, intakeAnswered = false): str
   return (step.state === 'draft' && sendTexts[step.key]) || startTexts[step.key]
 }
 
-export function noNextStepText({ clientTurn }: Pick<DesignStage, 'clientTurn'>): string {
+export function bookedLater({ steps, next }: DesignStage): DesignStageStep | undefined {
+  const nextOn = steps.find(({ key }) => key === next)?.on
+  return steps.find(({ key, state, on }) => on && state === 'todo' && key !== next && on !== nextOn)
+}
+
+export function nextStepLabel({ building }: Pick<DesignStage, 'building'>): string {
+  return building ? '報價還沒簽：' : '下一步：'
+}
+
+export function noNextStepText({ clientTurn, dismissed }: Pick<DesignStage, 'clientTurn' | 'dismissed'>): string {
+  if (dismissed) {
+    return '報價不需要'
+  }
   return clientTurn ? '等業主回覆' : '先處理上面列的事'
 }

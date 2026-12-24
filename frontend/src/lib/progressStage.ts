@@ -52,7 +52,7 @@ function notStartedLine(stage: ProgressStage): string {
 }
 
 export function firstCrewStage(stage: ProgressStage): ProgressStage | null {
-  return stage.firstEntryOn ? stageDates(stage) : null
+  return stage.phase !== 'not_started' || stage.firstEntryOn ? stageDates(stage) : null
 }
 
 export function stageDates(stage: ProgressStage): ProgressStage | null {
