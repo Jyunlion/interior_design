@@ -71,22 +71,22 @@ frontend/
 
 Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx`、`drawingreview` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
 
-前端：`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。非同步完成才改清單的元件（`PhotoUploader` 的 `onChange`）傳出「怎麼改」的函式，呼叫端一律套在最新的 state 上（`setX((current) => change(current))`），不要用畫面當下的清單。
+前端：會重讀的清單用 `useFreshLoad`（只收最後一次請求；直接套用伺服器回覆時呼叫 `changed()`），`staleLoads.test.ts` 擋下沒防護的寫法。`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。非同步完成才改清單的元件（`PhotoUploader` 的 `onChange`）傳出「怎麼改」的函式，呼叫端一律套在最新的 state 上（`setX((current) => change(current))`），不要用畫面當下的清單。
 
 ## 資料模型
 
 97 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
 
 - **報價與金流**：
-  - `quotes`（版本）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
-  - `crew_price_requests`（向師傅詢價，屬於案件不屬於某一版報價，項目為 JSON）→ `crew_price_quotes`（一位師傅一列；`draft` 是還沒送的，`revision`、`seen_revision`、`used_revision` 比出「新的」與「帶入後改價」；每列一個 `crew_price` 連結，頁面不帶案名、業主與地址）。
-  - `crew_work_orders`（發包單，一個版本一列，內容在 `terms` JSON；`series` 0 是原本那份、1 起是各筆追加，確認過的列不再改寫。工錢仍只看 `crew_assignments.agreed_pay`：有發包單時由它寫入，等於各 `series` 最新確認版的合計，其他路徑不能直接改）。
+  - `quotes`（版本；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
+  - `crew_price_requests`（向師傅詢價，屬於案件不屬於某一版報價，項目為 JSON）→ `crew_price_quotes`（一位師傅一列；`draft` 是還沒送的，`revision`、`seen_revision`、`used_revision` 比出「新的」與「帶入後改價」；項目可帶 `selectionId` 與 `material`（業主確認的材料文字快照），改選後由設計師更新並算進指紋；每列一個 `crew_price` 連結，頁面不帶案名、業主與地址）。
+  - `crew_work_orders`（發包單，一個版本一列，內容在 `terms` JSON；`series` 0 是原本那份、1 起是各筆追加，確認過的列不再改寫。工錢仍只看 `crew_assignments.agreed_pay`：有發包單時由它寫入，等於各 `series` 最新確認版的合計，其他路徑不能直接改；`terms.payStages` 是選填的分期 %，各期金額由 `domain.AgreedPaySplit` 算，不存）。
   - `change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號）。
   - `payment_milestones`／`milestone_payments`、`case_expenses`、`settlements`、`client_refunds`／`deleted_client_refunds`（溢收退款與刪除稽核）。`cases.profit_level_seen` 記設計師看過的預估毛利警示等級，毛利本身不存，每次由 `store/case_profit.go` 算。
 - **概算**：`case_estimates`（每版一列，`lines` 為 JSON，傳出後鎖定）；`estimate_defaults` 跨案，記住設計師自己填過的金額（主鍵 `trade_key, house_type, level`）。
 - **開會前準備單**：`meeting_agenda_lines` 只存設計師改過的（要談或不談、決定、下次再談、位置與自己加的），沒改過的由 `AgendaEdit.picks` 決定要不要先選，清單本身每次由 `store/meeting_agenda.go` 從定案總覽、需求、業主提問與上次會議紀錄算出；`settled_at` 是已經寫進會議紀錄的時間。
 - **設計階段**：
-  - 需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好）。
+  - 需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好；`seen_lines` 是業主上次打開過的內容，三張清單都有，改過再傳時已讀歸零）。
   - 業主請設計師修改記在 `client_list_asks`（三張清單共用，一次一列：`answered_at` 是設計師之後傳了新版，`settled_at` 是業主重新確認，沒結束前一律算未確認）。
   - 開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists` 與櫃體表 `case_cabinets`、`case_cabinet_confirmations`、`case_cabinet_lists`（同一套確認流程，共用 `store/client_lists.go`；師傅只看確認過的櫃體表）。
   - 面材表 `case_surfaces`（只存哪一面連到哪一項選材、自己寫的材料、損耗與分出來的塊；面積、狀態讀取時由丈量與選材算，不存）。
@@ -102,6 +102,8 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
 - **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（三張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
+
+- **設計階段清單**：不存，由 `httpapi/design_stage.go` 的 `designStageOf` 從現有資料算，案件頁與業主進度共用；只有「不需要」的步驟存在 `cases.design_steps_skipped`。
 
 ## 資料庫規範
 
@@ -120,7 +122,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 路由：Go 1.22 `ServeMux` 樣式 `"METHOD /api/<資源複數>/{id}/<子資源>"`；設計師 API 在 `/api/...`（cookie 登入），分享連結在 `/api/share/{token}/...`，排程工作在 `/api/jobs/...`（`X-Job-Token`）。
 - 壓縮：`withCompressedAPI` 把 1 KB 以上的 JSON GET 回應用 gzip 送出（Cloud Run 不會代壓）；處理器照常寫 JSON，不要自己壓。
 - JSON：欄位 camelCase；伺服器拒絕未知欄位（`DisallowUnknownFields`），前端送出一律經過 `src/api/inputs.ts`，`frontend_contract_test.go` 對照 Go 輸入結構。
-- 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單與提案的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
+- 錯誤格式：`{"error": "<code>", "message": "<zh-TW 說明>"}`；已停用的分享連結另附 `studio`（名稱、電話、LINE ID），不附案件資料與新連結的 token（撤回可能是傳錯人；設計委託單、提案與報價的舊版連結沒被撤銷，才會指向新版），內部錯誤只寫日誌、不回傳細節。
 - 分享頁的同意動作：傳出後同一連結的內容還會變的，頁面帶 `fingerprint`，送出時以 `seen` 帶回，不同就回 409 `content_changed`（`store/agreed_content.go`；選材逐項比對，在 `selection_fingerprints.go`）。新的同意按鈕要嘛鎖定內容，要嘛用這套，並加進 `stale_page_confirm_test.go`（發包單用鎖定：每次修改都是新的列，確認時帶那一列的 id）；在頁面上多顯示會變的同意內容時，指紋也要加。
 - 分頁：單一設計師資料量小，列表多數不分頁；大量資料的地方（搜尋、活動）用 `LIMIT`。
 - 相容性：只做加法；改形狀時前後端同一個 PR 一起改（同一次部署）。
