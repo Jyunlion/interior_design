@@ -13,7 +13,7 @@
 - 包含：Go 靜態檔處理在 `/s/...` 回 `index.html` 時，於 `</head>` 前加上分享頁 chunk 與其靜態相依 chunk 的 `<link rel="modulepreload">`（若有 CSS 則加 stylesheet）；chunk 名稱從 Vite manifest（`build.manifest: true`，`dist/.vite/manifest.json`）讀取，不寫死 hash。
 - 包含：不存在的 `assets/` 檔回 404（`Cache-Control: no-cache`），其他路徑照舊回 `index.html`。
 - 包含：前端在 `/s/` 路徑先等分享頁模組載入（已預載，只差編譯）再 render，`lazyPage` 已載入的模組同步回傳，不再閃過 Suspense 載入畫面。
-- 不包含：設計師頁面、API 資料預先抓取、Service Worker。
+- 不包含：設計師頁面（後來做成 [first-load-by-page](2026-12-24-first-load-by-page.md)）、API 資料預先抓取、Service Worker。
 
 ## 設計方向
 - 不適用（無介面變更）。

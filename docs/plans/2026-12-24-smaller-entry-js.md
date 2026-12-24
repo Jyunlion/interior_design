@@ -10,7 +10,7 @@
 
 ## 規則
 - 「業主請款」和支出、押金一樣延遲載入，登入後閒置時第一個預載。
-- 直接開 `/cases/:id?tab=payments` 時，伺服器在 HTML 加上這個分頁程式檔的 `modulepreload`，和入口 JS 一起下載。其他案件頁網址的 HTML 不變。
+- 直接開 `/cases/:id?tab=payments` 時，伺服器在 HTML 加上這個分頁程式檔的 `modulepreload`，和入口 JS 一起下載。其他頁面的預載見 [first-load-by-page](2026-12-24-first-load-by-page.md)（#536），入口預算也改在那裡。
 - manifest 缺少或壞掉時照舊回原本的 `index.html`；舊程式檔不見時照舊自動重新整理一次。
 
 ## 重大決策（已照建議處理）

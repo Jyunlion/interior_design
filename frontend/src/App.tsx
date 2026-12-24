@@ -5,12 +5,11 @@ import RequireLogin from './components/RequireLogin.tsx'
 import SiteBanner from './components/SiteBanner.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
 import ScrollToTop from './components/ScrollToTop.tsx'
-import CaseDetailPage from './pages/CaseDetailPage.tsx'
-import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { lazyPage } from './lib/lazyPage.ts'
+import { CaseDetailPage, CaseListPage } from './homePages.ts'
 import { AgreedDesignPage, ClosingPackPage, SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
@@ -58,7 +57,7 @@ const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx
 const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, CabinetsPage, SurfacesPage, FinalDesignPage, MeetingAgendaPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage]
 
 function preloadDesignerPages() {
-  for (const page of [...lazyCaseTabs, ...designerPages]) {
+  for (const page of [CaseDetailPage, CaseListPage, ...lazyCaseTabs, ...designerPages]) {
     page.preload()
   }
 }

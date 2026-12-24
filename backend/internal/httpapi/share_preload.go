@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,8 +20,13 @@ import (
 const (
 	viteManifestPath = ".vite/manifest.json"
 	sharePageSource  = "src/pages/SharePage.tsx"
-	casePathPrefix   = "/cases/"
+
+	homeChunk     = "home"
+	caseChunk     = "case"
+	designerChunk = "designer"
 )
+
+var casePagePath = regexp.MustCompile(`^/cases/\d+/?$`)
 
 var caseTabSources = map[string]string{
 	"payments": "src/components/case/PaymentsTab.tsx",
@@ -86,22 +92,35 @@ func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, inf
 	serveIndexBody(w, r, withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage)))
 }
 
-func caseTabSource(r *http.Request) string {
-	if !strings.HasPrefix(r.URL.Path, casePathPrefix) {
-		return ""
+func designerPageTarget(r *http.Request) (string, string) {
+	if r.URL.Path == "/" || r.URL.Path == "/login" {
+		return homeChunk, ""
 	}
-	return caseTabSources[r.URL.Query().Get("tab")]
+	if !casePagePath.MatchString(r.URL.Path) {
+		return designerChunk, ""
+	}
+	return caseChunk, caseTabSources[r.URL.Query().Get("tab")]
 }
 
-func (s *staticSite) serveCaseTabIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo, source string) {
-	index, ok := s.loadPreloadIndex(info, source, func(manifest map[string]viteChunk) []string {
-		return chunkAssets(manifest, source)
+func (s *staticSite) serveDesignerIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
+	chunk, tabSource := designerPageTarget(r)
+	index, ok := s.loadPreloadIndex(info, chunk+":"+tabSource, func(manifest map[string]viteChunk) []string {
+		return chunkAssets(manifest, chunkKey(manifest, chunk), tabSource)
 	})
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	serveIndexBody(w, r, index)
+}
+
+func chunkKey(manifest map[string]viteChunk, name string) string {
+	for key, chunk := range manifest {
+		if chunk.Name == name && strings.HasPrefix(key, "_") {
+			return key
+		}
+	}
+	return ""
 }
 
 func serveIndexBody(w http.ResponseWriter, r *http.Request, body []byte) {
@@ -192,6 +211,9 @@ func withPreloadLinks(index []byte, assets []string) []byte {
 	var links bytes.Buffer
 	for _, asset := range assets {
 		href := html.EscapeString("/" + asset)
+		if bytes.Contains(index, []byte(`"`+href+`"`)) {
+			continue
+		}
 		if path.Ext(asset) == ".css" {
 			links.WriteString(`<link rel="stylesheet" crossorigin href="` + href + `">` + "\n")
 			continue
