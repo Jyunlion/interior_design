@@ -55,6 +55,15 @@ describe('OwnDrawings', () => {
     expect(pdf.querySelector('img')).toBeNull()
   })
 
+  it('shows the picture of a PDF whose page was already turned into one, without opening the PDF', () => {
+    const turned = { ...drawing(4, '弱電圖', ['水電']), preview: 'ab12' }
+    render(<OwnDrawings token="t" crew={{ drawings: [turned], trade: '水電', doneAt: null }} />)
+    expect(screen.getByRole('link').querySelector('img')).toHaveAttribute('src', '/api/share/t/documents/4?size=thumb&v=ab12')
+    const fold = show([{ ...drawing(6, '立面圖'), preview: 'cd34' }, drawing(7, '剖面圖')])
+    expect([...fold.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual(['/api/share/t/documents/6?size=thumb&v=cd34'])
+    expect(within(fold).getByText('PDF')).toBeInTheDocument()
+  })
+
   it('stays away without a tagged drawing or after the work is done', () => {
     const { container, rerender } = render(<OwnDrawings token="t" crew={{ drawings: [drawing(5, '平面圖')], trade: '水電', doneAt: null }} />)
     expect(container).toBeEmptyDOMElement()

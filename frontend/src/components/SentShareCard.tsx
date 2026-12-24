@@ -51,7 +51,7 @@ function SentShareCard({ token, message, needs, opened, status = 'sent', statusL
           {copied ? '已複製連結' : '複製連結'}
         </button>
       </div>
-      {copied === false && <p className="hint">這支手機不讓網頁複製，請長按下方連結複製：{url}</p>}
+      {copied === false && <p className="hint">這台裝置不讓網頁複製，請選取下方連結複製：{url}</p>}
       {!sentFromBar && (
         <a className="sent-card__preview" href={url} target="_blank" rel="noreferrer">
           預覽業主畫面

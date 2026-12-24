@@ -83,7 +83,10 @@ func blankWebPExif(out *photoWriter, in io.Reader, header []byte, size int64) er
 	if err != nil {
 		return err
 	}
-	blank := orientationTIFF(exifOrientation(exif))
+	blank := out.keptTIFF(exif)
+	if blank == nil || size < int64(len(blank)) {
+		blank = orientationTIFF(exifOrientation(exif))
+	}
 	if size < int64(len(blank)) {
 		blank = nil
 	}

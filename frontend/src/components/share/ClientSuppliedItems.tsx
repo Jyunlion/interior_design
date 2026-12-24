@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ClientItemStatus, ShareClientItem } from '../../api/types.ts'
-import { clientItemsAnchor, clientItemStatusLabels, quantityText } from '../../lib/clientItems.ts'
+import { clientItemAnchor, clientItemsAnchor, clientItemStatusLabels, quantityText } from '../../lib/clientItems.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -35,7 +35,7 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
 
   const delivered = item.status === 'delivered'
   return (
-    <li className={`group__item client-item stack${delivered ? ' client-item--delivered' : ''}`}>
+    <li id={clientItemAnchor(item.id)} className={`group__item client-item stack${delivered ? ' client-item--delivered' : ''}`}>
       <div className="row">
         <span className="group__title">
           {item.name}
@@ -48,8 +48,8 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
       {item.specNote && <span>規格提醒：{item.specNote}</span>}
       {!delivered && item.neededBy && (
         <span className={deadlineClass(item)}>
-          請於 {formatDay(item.neededBy)}前送到工地{item.trade && `（${item.trade}進場要用）`}
-          {item.overdue && '・日期已過'}
+          {item.overdue ? '請儘快送到工地' : `請於 ${formatDay(item.neededBy)}前送到工地`}
+          {item.trade && `（${item.trade}進場要用）`}
         </span>
       )}
       {!delivered && !item.neededBy && item.trade && <span className="muted">{item.trade}進場要用</span>}

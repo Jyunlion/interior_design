@@ -31,7 +31,7 @@ function ChangeOrderReminder({ order, caseData, needs, onReminded, onError }: Pr
 
   const message = changeOrderReminderMessage(
     caseData,
-    { label: `#${order.number} ${order.title}`, total: order.total, replyBy: order.replyBy, extraDays: order.extraDays },
+    { label: `#${order.number} ${order.title}`, total: order.total, extraDays: order.extraDays },
     shareUrl(order.shareToken),
   )
   return (

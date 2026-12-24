@@ -124,7 +124,7 @@ export function useFirstMeeting(caseId: number) {
 
   async function apply(input: FirstMeetingApplyInput): Promise<FirstMeeting | null> {
     if (!(await flush())) {
-      setError('答案還沒傳上去，先存在這支手機。連上網路後再按一次。')
+      setError('答案還沒傳上去，先存在這台裝置。連上網路後再按一次。')
       return null
     }
     const applied = await attempt(() => firstMeetingApi.apply(caseId, input))

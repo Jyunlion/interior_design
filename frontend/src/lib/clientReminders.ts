@@ -26,7 +26,7 @@ export function intakeReminderMessage(label: string, link: string): string {
   return `${greeting}，之前傳給您的裝修需求調查不知道方便填了嗎？大約 3 分鐘就能填完，見面時就能直接討論細節；如果還在考慮或有任何問題，也歡迎直接跟我說：\n${link}`
 }
 
-type ReminderChangeOrder = { label: string; total: number; replyBy: string; extraDays: number }
+type ReminderChangeOrder = { label: string; total: number; extraDays: number }
 
 export function changeOrderNeedsReminder(order: { status?: string; replyBy: string }, today: string): boolean {
   return (order.status === undefined || order.status === 'sent') && Boolean(order.replyBy) && order.replyBy < today
@@ -34,7 +34,7 @@ export function changeOrderNeedsReminder(order: { status?: string; replyBy: stri
 
 export function changeOrderReminderMessage(caseData: MessageCase, order: ReminderChangeOrder, link: string): string {
   const delay = order.extraDays > 0 ? `，完工日會延後 ${order.extraDays} 天` : ''
-  return `${clientGreeting(caseData)}，之前傳給您的變更單「${order.label}」回覆期限是 ${formatDay(order.replyBy)}，不知道您看過了嗎？這張變更單${changeAmountText(order.total)}${delay}。有任何疑問或想調整的地方都歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
+  return `${clientGreeting(caseData)}，之前傳給您的變更單「${order.label}」，不知道您看過了嗎？這張變更單${changeAmountText(order.total)}${delay}，麻煩您儘快回覆，工地才能接著做。有任何疑問或想調整的地方都歡迎跟我說，確認沒問題的話可以點連結簽名：\n${link}`
 }
 
 export function remindedOnText(iso: string | null | undefined, count = 0): string {
@@ -73,14 +73,16 @@ export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeet
 export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string, decisions: OpenDecision[] = [], today = todayInTaipei()): string {
   const dated = datedDecisions(decisions)
   if (dated.length > 0) {
+    const late = dated.filter(({ by }) => by < today)
+    const dayOf = ({ by }: OpenDecision) => (by < today ? (late.length < dated.length ? '：請先選這項' : '') : `：${formatDay(by)}${late.length > 0 ? '前' : ''}`)
     return [
-      `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，麻煩在這天前決定：`,
-      ...dated.map((decision, index) => `${index + 1}. ${[decision.location, decision.item].filter(Boolean).join(' ')}：${formatDay(decision.by)}${decision.by < today ? '，現在可能會影響進度' : ''}`),
+      `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，${late.length > 0 ? '麻煩您先選' : '麻煩在這天前決定'}：`,
+      ...dated.map((decision, index) => `${index + 1}. ${[decision.location, decision.item].filter(Boolean).join(' ')}${dayOf(decision)}`),
       '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
       link,
     ].join('\n')
   }
-  return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料需要提早訂貨，早點確認比較不會影響工期；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
+  return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料要提早訂貨，麻煩您有空時先選；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
 }
 
 export function acceptanceReminderMessage(caseData: MessageCase, fixedCount: number, link: string): string {

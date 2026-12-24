@@ -195,8 +195,19 @@ export function hasInPersonNotes({ inPersonAt, options }: Pick<Proposal, 'inPers
   return Boolean(inPersonAt) || options.some(({ sections }) => sections.some(({ items }) => items.some(({ reactionInPerson }) => reactionInPerson)))
 }
 
-export function chosenOptionName(proposal: Pick<Proposal, 'options'>): string {
-  return chosenOption(proposal.options)?.name ?? ''
+const unnamedOption = /^方案 [A-Z]$/
+
+export function shownOptionName(name: string, single: boolean): string {
+  return single && unnamedOption.test(name) ? '' : name
+}
+
+export function choiceText(name: string, single: boolean): string {
+  const shown = shownOptionName(name, single)
+  return shown ? `選了「${shown}」` : '同意照這個方向'
+}
+
+export function chosenText({ options }: Pick<Proposal, 'options'>): string {
+  return choiceText(chosenOption(options)?.name ?? '', options.length === 1)
 }
 
 export function revisionCountText({ number, included }: ProposalRevision): string {
@@ -205,7 +216,7 @@ export function revisionCountText({ number, included }: ProposalRevision): strin
 
 export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 'title' | 'version' | 'options' | 'revision' | 'status' | 'inPersonAt'>): string {
   if (decidedInPerson(proposal)) {
-    return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}，當面看的時候選了「${chosenOptionName(proposal)}」，請點連結再確認一次：`
+    return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}，當面看的時候${chosenText(proposal)}，請點連結再確認一次：`
   }
   const count = proposal.options.length
   const revised = `${proposal.version > 1 ? '更新好了' : '整理好了'}${proposal.revision ? `（${revisionCountText(proposal.revision)}）` : ''}`

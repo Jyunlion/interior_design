@@ -22,7 +22,7 @@ export function crewNotices({ news: { crews, finished, news, busy, tell }, caseI
       action: telling
         ? undefined
         : () => (
-            <button type="button" className={`button ${news || sending ? 'button--secondary' : 'button--line'} button--small`} disabled={busy} aria-label={`LINE 告訴${crewLabel(crew)}改了什麼`} onClick={() => tell(crew)}>
+            <button type="button" className={`button ${news || sending ? 'button--secondary' : 'button--line'} button--small`} disabled={busy} aria-label={`LINE 告訴師傅：${crewLabel(crew)}改了什麼`} onClick={() => tell(crew)}>
               LINE 告訴師傅
             </button>
           ),

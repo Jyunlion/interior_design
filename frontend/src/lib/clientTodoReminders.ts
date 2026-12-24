@@ -17,14 +17,14 @@ import {
 } from './clientReminders.ts'
 import type { MessageCase } from './clientMessages.ts'
 import { handoverReminderMessage } from './handover.ts'
-import { sizesReminderMessage } from './itemSizes.ts'
+import { itemSizesAnchor, sizesReminderMessage } from './itemSizes.ts'
 import { needsReminderMessage } from './needs.ts'
 import { cabinetsReminderMessage } from './cabinets.ts'
 import { contractReminderMessage } from './contractMessages.ts'
 import { outletsReminderMessage } from './outlets.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { dueDecisions } from './selectionDecisions.ts'
-import { shareUrl } from './share.ts'
+import { shareUrl, shareUrlAt } from './share.ts'
 
 export const remindAgainDays = 3
 
@@ -93,7 +93,7 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
     case 'cabinets':
       return cabinetsReminderMessage(caseData, link)
     case 'item_sizes':
-      return sizesReminderMessage(caseData, todo.count ?? 0, link)
+      return sizesReminderMessage(caseData, todo.count ?? 0, shareUrlAt(todo.token ?? '', itemSizesAnchor))
     case 'design_agreement':
       return designAgreementReminderMessage(caseData, { total: todo.amount ?? 0, validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
     case 'construction_contract':
@@ -101,7 +101,7 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
     case 'change_order':
       return changeOrderReminderMessage(
         caseData,
-        { label: todo.title, total: todo.amount ?? 0, replyBy: todo.dueOn ?? '', extraDays: todo.extraDays ?? 0 },
+        { label: todo.title, total: todo.amount ?? 0, extraDays: todo.extraDays ?? 0 },
         link,
       )
     default:

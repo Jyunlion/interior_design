@@ -37,7 +37,7 @@ function UnseenCrew({ assignmentId, name, status, title, message }: UnseenProps)
           <span className="muted">{status}</span>
         </span>
         {!token && (
-          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`LINE 傳給${name}`} onClick={() => void prepare()}>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`LINE 傳給師傅：${name}`} onClick={() => void prepare()}>
             LINE 傳給師傅
           </button>
         )}

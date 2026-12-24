@@ -390,7 +390,7 @@ function PhotoUploader({
           {online
             ? `照片上傳中（${busy} 張），${saveFirst ? '可以先按儲存' : `完成後才能${waitingAction}`}`
             : allKept
-              ? `目前離線，${busy} 張照片已暫存在這支手機，恢復連線後會自動上傳`
+              ? `目前離線，${busy} 張照片已暫存在這台裝置，恢復連線後會自動上傳`
               : `目前離線，${busy} 張照片會在恢復連線後自動上傳，請先不要關閉頁面`}
         </p>
       )}

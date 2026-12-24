@@ -26,9 +26,9 @@ describe('client items', () => {
   })
 
   it('marks overdue items in the LINE reminder', () => {
-    const message = clientItemsReminder({ name: '信義區 陳宅', clientName: '王太太' }, [{ name: '冰箱', quantity: 1, specNote: '', neededBy: '2026-12-18', status: 'pending' }], '2026-12-19')
-    expect(message).toContain('有 1 項您自備的物品已到或快到送工地的日期了')
-    expect(message).toContain('・冰箱，請於 12/18（五）前送到工地（日期已過）')
+    const message = clientItemsReminder({ name: '信義區 陳宅', clientName: '王太太' }, [{ name: '冰箱', quantity: 1, specNote: '', neededBy: '2026-12-18', status: 'pending' }], 'https://x/s/p#client-item-3', '2026-12-19')
+    expect(message).toContain('有 1 項您自備的物品要送到工地了')
+    expect(message).toContain('・冰箱，請儘快送到工地\n')
   })
 
   it('suggests two days before the trade starts', () => {
@@ -40,9 +40,9 @@ describe('client items', () => {
     const message = clientItemsReminder({ name: '信義區 陳宅', clientName: '王太太' }, [
       { name: '嵌燈', quantity: 12, specNote: '', neededBy: '2026-12-16' },
       { name: '冰箱', quantity: 1, specNote: '', neededBy: '' },
-    ])
+    ], 'https://x/s/p#client-items')
     expect(message).toBe(
-      '王太太您好，「信義區 陳宅」有 2 項您自備的物品快到送工地的日期了：\n・嵌燈 ×12，請於 12/16（三）前送到工地\n・冰箱\n買好或送到後，可以在進度連結按「已買」或「已送到工地」，謝謝！',
+      '王太太您好，「信義區 陳宅」有 2 項您自備的物品快到送工地的日期了：\n・嵌燈 ×12，請於 12/16（三）前送到工地\n・冰箱\n買好或送到後，可以在這個連結按「我買好了」或「已送到工地」，謝謝！\nhttps://x/s/p#client-items',
     )
   })
 })

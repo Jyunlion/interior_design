@@ -22,7 +22,7 @@ test('a sent quote becomes version 2, and the link the client already has leads 
 
   await test.step('designer turns the sent quote into version 2', async () => {
     await page.goto(`/cases/${caseId}?tab=quotes`)
-    await page.getByRole('link', { name: '查看第 1 版報價' }).click()
+    await page.getByRole('link', { name: '看第 1 版報價' }).click()
     await page.getByRole('button', { name: '改成第 2 版' }).click()
     await expect(page.getByRole('heading', { name: '第 2 版報價' })).toBeVisible()
     await expect(page.getByText('業主的連結還是第 1 版，現在不能簽')).toBeVisible()

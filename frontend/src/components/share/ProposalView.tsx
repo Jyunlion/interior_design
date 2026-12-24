@@ -3,7 +3,7 @@ import { api, sharePhotoUrl } from '../../api/client.ts'
 import type { ProposalReaction, ShareProposal, StudioLogo } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { clearLocalProposalReply, loadLocalProposalReply, saveLocalProposalReply } from '../../lib/localDrafts.ts'
-import { changeComment, chosenOptionName, noneFits, proposalOptionAnchor, reactionSummary, revisionCountText } from '../../lib/proposals.ts'
+import { changeComment, chosenText, noneFits, proposalOptionAnchor, reactionSummary, revisionCountText, shownOptionName } from '../../lib/proposals.ts'
 import { coverPhoto } from '../../lib/proposalSpread.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -24,7 +24,8 @@ export type Masthead = { caseName: string; address: string; studioName?: string;
 type Props = UpdateProps & { proposal: ShareProposal; masthead: Masthead; children?: ReactNode }
 
 function ProposalView({ token, proposal, masthead, children, onUpdated }: Props) {
-  const { options, superseded, latestVersion, latestToken } = proposal
+  const { superseded, latestVersion, latestToken } = proposal
+  const options = proposal.options.map((option) => ({ ...option, name: shownOptionName(option.name, proposal.options.length === 1) }))
   const answering = proposal.status === 'sent' && !superseded
   const [saved] = useState(() => (answering ? loadLocalProposalReply(token) : null))
   const [marks, setMarks] = useState<Record<string, ProposalReaction>>(saved?.marks ?? {})
@@ -83,7 +84,6 @@ function ProposalView({ token, proposal, masthead, children, onUpdated }: Props)
     ...option,
     sections: option.sections.map((section) => ({ ...section, items: section.items.map((item) => ({ ...item, reaction: marks[item.id] ?? '' })) })),
   })))
-  const chosen = chosenOptionName(proposal)
   const photoSrc = (id: number) => sharePhotoUrl(token, id)
   const { caseName, address, studioName, logo, titleRef } = masthead
 
@@ -111,7 +111,7 @@ function ProposalView({ token, proposal, masthead, children, onUpdated }: Props)
       {proposal.confirmedAt && (
         <div ref={result} className="notice notice--done stack" role="status">
           <p>
-            {proposal.confirmedBy} 已於 {formatDateTime(proposal.confirmedAt)} 選了「{chosen}」
+            {proposal.confirmedBy} 已於 {formatDateTime(proposal.confirmedAt)} {chosenText(proposal)}
           </p>
           {proposal.comment && <p className="pre-wrap">留言：{proposal.comment}</p>}
         </div>

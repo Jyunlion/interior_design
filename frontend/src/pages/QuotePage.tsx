@@ -43,6 +43,7 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WaitingQuestions from '../components/WaitingQuestions.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
@@ -524,7 +525,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   async function revise() {
     try {
       const next = await api.reviseQuote(quoteId)
-      void navigate(quotePath(next.id, next.caseId), { replace: true })
+      void navigate(keepAgenda(quotePath(next.id, next.caseId), params), { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -533,7 +534,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   async function dropRevision() {
     const restored = await api.dropQuoteRevision(quoteId)
     clearLocalQuote(quoteId)
-    void navigate(quotePath(restored.id, restored.caseId), { replace: true })
+    void navigate(keepAgenda(quotePath(restored.id, restored.caseId), params), { replace: true })
   }
 
   function explainedNow(): string {
@@ -557,7 +558,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     )
   }
 
-  const backTo = spaceBackPath(params, quote.caseId) ?? `/cases/${quote.caseId}?tab=quotes`
+  const backTo = spaceBackPath(params, quote.caseId) ?? caseTabBack(params, quote.caseId, 'quotes')
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote, note.text)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
   const messageNeeds = [caseInfo, estimatesInfo, paymentsInfo]

@@ -785,7 +785,7 @@ export type DrawingViewState = 'waiting' | 'unopened' | 'unlinked' | 'seen'
 
 export type DrawingChange = { version: number; updatedAt: string; note: string }
 
-export type DrawingVersionRef = { documentId: number; version: number; updatedAt: string; contentType: string }
+export type DrawingVersionRef = { documentId: number; version: number; updatedAt: string; contentType: string; preview?: string }
 
 export type CrewDrawingStatus = DrawingVersionRef & {
   groupId: number
@@ -4177,6 +4177,7 @@ export type ProposalSince = {
   version: number
   answeredAt?: string
   option?: string
+  single?: boolean
   comment?: string
   disliked?: number
   addedPhotos?: number

@@ -1,4 +1,5 @@
 import type { ProposalColor, ProposalSince } from '../../api/types.ts'
+import { choiceText } from '../../lib/proposals.ts'
 
 function quoted(names: string[] = []): string {
   return names.map((name) => `「${name}」`).join('')
@@ -30,7 +31,7 @@ function ProposalSinceNote({ since }: { since: ProposalSince }) {
     <section className="card stack" aria-label={`和第 ${since.version} 版比`}>
       {since.answeredAt && (
         <div>
-          <strong>{since.option ? `第 ${since.version} 版您選了「${since.option}」` : `第 ${since.version} 版您想再調整`}</strong>
+          <strong>{since.option ? `第 ${since.version} 版您${choiceText(since.option, Boolean(since.single))}` : `第 ${since.version} 版您想再調整`}</strong>
           {since.comment && <p className="pre-wrap">{since.comment}</p>}
           {(since.disliked ?? 0) > 0 && <p>標了不要 {since.disliked} 張</p>}
         </div>

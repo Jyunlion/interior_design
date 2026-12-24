@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { photoUrl } from '../../api/client.ts'
-import { type DraftOption, previewOptions, proposalOptionAnchor } from '../../lib/proposals.ts'
+import { type DraftOption, previewOptions, proposalOptionAnchor, shownOptionName } from '../../lib/proposals.ts'
 import { coverPhoto } from '../../lib/proposalSpread.ts'
 import { bringIntoView, scrollBehavior } from '../../lib/reveal.ts'
 import ProposalBoard from '../ProposalBoard.tsx'
@@ -9,7 +9,7 @@ import ProposalHero from '../ProposalHero.tsx'
 type Props = { title: string; options: DraftOption[]; follow?: number }
 
 function DraftPreview({ title, options, follow }: Props) {
-  const previewed = useMemo(() => previewOptions({ options }), [options])
+  const previewed = useMemo(() => previewOptions({ options }).map((option) => ({ ...option, name: shownOptionName(option.name, options.length === 1) })), [options])
   const box = useRef<HTMLDivElement>(null)
   const followed = useRef(follow)
 

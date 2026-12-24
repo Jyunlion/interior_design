@@ -136,7 +136,7 @@ export function stepsState({ steps }: DesignOverview, today: string): RowState {
 
 export function measurementState({ measuredSpaces }: DesignOverview, unsaved: boolean): RowState {
   if (unsaved) {
-    return act('這支手機有沒儲存的')
+    return act('這台裝置有沒儲存的')
   }
   return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
 }

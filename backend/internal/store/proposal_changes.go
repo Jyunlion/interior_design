@@ -9,6 +9,7 @@ type ProposalSince struct {
 	Version  int        `json:"version"`
 	Answered *time.Time `json:"answeredAt,omitempty"`
 	Option   string     `json:"option,omitempty"`
+	Single   bool       `json:"single,omitempty"`
 	Comment  string     `json:"comment,omitempty"`
 	Disliked int        `json:"disliked,omitempty"`
 
@@ -43,7 +44,7 @@ func (s *Store) ProposalSinceLastAnswer(ctx context.Context, proposal Proposal) 
 func (p Proposal) since(earlier Proposal) *ProposalSince {
 	before, after := earlier.content(), p.content()
 	since := &ProposalSince{
-		Version: earlier.Version, Answered: earlier.ConfirmedAt, Option: earlier.chosenOptionName(), Comment: earlier.Comment, Disliked: before.disliked,
+		Version: earlier.Version, Answered: earlier.ConfirmedAt, Option: earlier.chosenOptionName(), Single: len(earlier.Options) == 1, Comment: earlier.Comment, Disliked: before.disliked,
 		AddedPhotos: len(missingFrom(before.photos, after.photos)), RemovedPhotos: len(missingFrom(after.photos, before.photos)),
 		AddedColors: missingFrom(before.colors, after.colors), RemovedColors: missingFrom(after.colors, before.colors),
 	}

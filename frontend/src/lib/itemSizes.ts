@@ -122,11 +122,12 @@ export function sharedSizedItems(items: ShareClientItem[]): SharedSizedItem[] {
   return items.filter((item): item is SharedSizedItem => item.size !== undefined).sort((a, b) => a.id - b.id)
 }
 
-export function sizesAskMessage(caseData: MessageCase, items: SizedItem[]): string {
+export function sizesAskMessage(caseData: MessageCase, items: SizedItem[], link: string): string {
   return [
     `${clientGreeting(caseData)}，「${caseData.name}」的櫃子和插座要照家電家具的尺寸做，想請您填這 ${items.length} 項：`,
     ...items.map((item) => `・${item.name}：${gapsText(item.size.gaps, item.size)}`),
     '請點連結，在「家電家具尺寸」一項一項填，不確定的可以先空著，之後再補，謝謝！',
+    link,
   ].join('\n')
 }
 

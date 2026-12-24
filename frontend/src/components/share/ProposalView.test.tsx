@@ -164,6 +164,18 @@ describe('ProposalView', () => {
     expect(screen.getByRole('radio', { name: '還要再調整' })).toBeInTheDocument()
   })
 
+  it('never names a lone scheme that only has the default name', () => {
+    const agreed = { status: 'confirmed' as const, confirmedAt: '2026-12-21T02:00:00Z', confirmedBy: '林小姐' }
+    const { unmount } = renderView({ ...agreed, options: [{ ...option(1, '方案 A'), description: '木質調', chosen: true }] })
+    expect(screen.getByText(/林小姐 已於 .+ 同意照這個方向/)).toBeInTheDocument()
+    expect(screen.queryByText('您選這個')).toBeNull()
+    expect(screen.queryByText('方案 A')).toBeNull()
+    expect(screen.getByText('木質調')).toBeInTheDocument()
+    unmount()
+    renderView({ ...agreed, options: [{ ...option(1, '純白'), chosen: true }] })
+    expect(screen.getByText(/選了「純白」/)).toBeInTheDocument()
+  })
+
   it('shows what the client asked for and takes no second reply', () => {
     renderView({ status: 'asked', askedAt: '2026-12-21T02:00:00Z', askedBy: '林小姐', comment: '想調整：顏色' })
     expect(screen.getByRole('status')).toHaveTextContent(/已請設計師修改，還沒選方案您寫的：想調整：顏色改好會再傳新的一版給您選。林小姐 於 .+ 送出/)

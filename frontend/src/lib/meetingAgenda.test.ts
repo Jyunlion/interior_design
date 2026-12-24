@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgendaLine } from '../api/types.ts'
-import { meetsSoon } from './agendaPath.ts'
+import { caseTabBack, keepAgenda, meetsSoon } from './agendaPath.ts'
 import { listBackPath } from './listEntry.ts'
 import { agendaBackPath, agendaGroups, choosable, firstAgendaView, lineDetail, lineInShort, lineResult, lineScreen, talkGroups, withOutcome, withTyped } from './meetingAgenda.ts'
 
@@ -20,18 +20,31 @@ describe('meeting agenda', () => {
   })
 
   it('takes what the questionnaire left open to the screen that holds the answer', () => {
+    const caseData = '/cases/7/edit?return=%2Fcases%2F7%2Fagenda%3Fview%3Drecord'
     const asked = (key: string) => line({ key: `intake:${key}`, kind: 'intake' })
     expect(lineDetail(asked('budget'), today)).toBe('問卷')
-    expect(['budget', 'finish', 'house', 'spaces'].map((key) => lineScreen(7, asked(key))?.to)).toEqual(['/cases/7/edit', '/cases/7/edit', undefined, '/cases/7/needs?via=agenda'])
+    expect(['budget', 'finish', 'house', 'spaces'].map((key) => lineScreen(7, asked(key))?.to)).toEqual([caseData, caseData, undefined, '/cases/7/needs?via=agenda'])
   })
 
   it('opens the screen where the decision is recorded', () => {
     expect(lineScreen(7, line({ kind: 'need', id: 3 }))?.to).toBe('/cases/7/needs?via=agenda')
-    expect(lineScreen(7, line({ kind: 'quote', id: 3 }))?.to).toBe('/quotes/3')
+    expect(lineScreen(7, line({ kind: 'quote', id: 3 }))?.to).toBe('/quotes/3?via=agenda')
+    expect(lineScreen(7, line({ kind: 'change_orders', id: 4 }))?.to).toBe('/change-orders/4?via=agenda')
+    expect(lineScreen(7, line({ kind: 'proposal', id: 5 }))?.to).toBe('/proposals/5?via=agenda')
+    expect(lineScreen(7, line({ kind: 'design_agreement', id: 6 }))?.to).toBe('/design-agreements/6?via=agenda')
     expect(lineScreen(7, line({ kind: 'request', id: 3 }))?.to).toBe('/cases/7?tab=changes&via=agenda')
     expect(lineScreen(7, line({ kind: 'own', closed: true }))).toBeNull()
     expect(listBackPath(new URLSearchParams('via=agenda'), 7)).toBe('/cases/7/agenda?view=record')
     expect(agendaBackPath(new URLSearchParams('from=home'), 7)).toBe('/')
+  })
+
+  it('goes back to the agenda from a document opened there, also after moving to its next version', () => {
+    const [fromAgenda, fromCase] = [new URLSearchParams('case=7&via=agenda'), new URLSearchParams('case=7')]
+    expect(caseTabBack(fromAgenda, 7, 'quotes')).toBe('/cases/7/agenda?view=record')
+    expect(caseTabBack(fromCase, 7, 'quotes')).toBe('/cases/7?tab=quotes')
+    expect(keepAgenda('/quotes/9?case=7', fromAgenda)).toBe('/quotes/9?case=7&via=agenda')
+    expect(keepAgenda('/proposals/9', fromAgenda)).toBe('/proposals/9?via=agenda')
+    expect(keepAgenda('/proposals/9', fromCase)).toBe('/proposals/9')
   })
 
   it('counts a typed line as talked, and keeps one that was put off', () => {
@@ -58,7 +71,7 @@ describe('meeting agenda', () => {
     expect(lineResult({ ...chosen, decision: '貼到頂' })).toBe('霧面灰，貼到頂')
     expect(lineResult(line({ outcome: 'talked' }))).toBe('談過了，還沒有決定')
     expect(lineResult(line({ outcome: 'later', decision: '量尺寸' }))).toBe('下次再談：量尺寸')
-    expect(lineScreen(7, chosen)?.to).toBe('/cases/7?via=agenda&tab=selections')
+    expect(lineScreen(7, chosen)?.to).toBe('/cases/7?tab=selections&via=agenda')
     expect(lineDetail(chosen, today)).toBe('當面選定')
   })
 

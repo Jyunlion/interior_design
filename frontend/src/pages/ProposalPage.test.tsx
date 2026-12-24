@@ -268,7 +268,7 @@ describe('ProposalPage', () => {
       throw new Error('reply is not a fold')
     }
     expect(reply).toHaveAttribute('open')
-    expect(reply).toHaveTextContent('選了「方案 A」')
+    expect(reply).toHaveTextContent('同意照這個方向')
     expect(within(reply).getByText('留言：沙發想要淺一點')).toBeInTheDocument()
     expect(within(within(reply).getByRole('list', { name: '不要' })).getByRole('img', { name: '布沙發' })).toBeInTheDocument()
     expect(within(within(reply).getByRole('list', { name: '喜歡' })).getAllByRole('img')).toHaveLength(1)

@@ -128,7 +128,7 @@ it('adds a whole group with one tap and sends only what is picked', async () => 
   const calls = show({ lines: [{ ...outlets, picked: false }, ...tiles] })
   const send = await screen.findByRole('button', { name: '先傳給業主' })
   expect(send).toBeDisabled()
-  expect(screen.queryByRole('button', { name: /^壁磚 1的價差/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { pressed: false, name: /^壁磚 1的價差/ })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '整組加入：選材價差' }))
   expect(screen.getByRole('button', { name: '開會時記（6）' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /一件一件挑/ }))

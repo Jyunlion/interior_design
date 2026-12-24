@@ -202,3 +202,9 @@
     display: none;
   }
 }
+
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  .page--wide.inspirations:not(.desk) .inspiration-board {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}

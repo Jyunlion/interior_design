@@ -212,3 +212,16 @@ func TestAChosenSchemeKeepsSayingItIsAScheme(t *testing.T) {
 	p.expect(store.ClientPhoto{ID: white, Source: store.ClientPhotoScheme, Label: "純白"}, "after the client chose it")
 	p.write(store.ClientCoverInput{CaptionPhotoID: white, Caption: "完工照"}, http.StatusBadRequest)
 }
+
+func TestALoneSchemeWithTheDefaultNameIsNotNamed(t *testing.T) {
+	t.Parallel()
+	p := newClientPhotoPage(t)
+	white := p.uploadPhoto(p.caseID).ID
+	p.chooseOption(p.sentProposal(p.caseID, proposalInput(proposalOption("方案 A", white))), 0)
+	p.expect(store.ClientPhoto{ID: white, Source: store.ClientPhotoScheme}, "with a single scheme")
+
+	two := newClientPhotoPage(t)
+	white, wood := two.uploadPhoto(two.caseID).ID, two.uploadPhoto(two.caseID).ID
+	two.chooseOption(two.sentProposal(two.caseID, proposalInput(proposalOption("方案 A", white), proposalOption("方案 B", wood))), 0)
+	two.expect(store.ClientPhoto{ID: white, Source: store.ClientPhotoScheme, Label: "方案 A"}, "with two schemes")
+}

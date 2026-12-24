@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/photometa/photometatest"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -239,6 +240,10 @@ func TestScheduleListsDrawingsTheCrewHasNotConfirmed(t *testing.T) {
 	next := f.tc.uploadDocument(f.caseID, map[string]string{"title": "配電圖", "category": "drawing", "groupId": fmt.Sprint(drawing.GroupID), "note": "插座移到右邊", "affectsCrews": "true"}, "application/pdf", "%PDF-1.4 two", http.StatusCreated)
 	if updates := f.row().DrawingUpdates; len(updates) != 1 || updates[0].DocumentID != next.ID || updates[0].Changes[0].Note != "插座移到右邊" {
 		t.Fatalf("drawing updates = %+v", updates)
+	}
+	turned := f.tc.savePlanImage(next.ID, 1, "image/jpeg", string(photometatest.JPEG(40, 30)), http.StatusOK)
+	if update := f.open().Updates[0]; turned.Image == "" || update.Preview != turned.Image {
+		t.Fatalf("the crew sees no picture of the turned page %q: %+v", turned.Image, update)
 	}
 	f.crew.do(http.MethodPost, "/api/share/"+f.caseLink+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: next.ID}, http.StatusOK, nil)
 	if updates := f.row().DrawingUpdates; len(updates) != 0 {

@@ -1,11 +1,13 @@
 package quotexlsx
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -50,6 +52,7 @@ type Installment struct {
 type Document struct {
 	Title        string
 	Studio       Studio
+	IssuedAt     time.Time
 	Fields       []Field
 	Lines        []Line
 	Subtotal     int64
@@ -92,6 +95,8 @@ const (
 	firstColumn = "A"
 	otherTrade  = "其他"
 	quantityOne = 1000
+
+	unnamedStudio = "設計師"
 
 	logoRowPoints       = 42
 	logoTopPixels       = 4
@@ -167,7 +172,16 @@ func (d Document) Write(w io.Writer) error {
 	if err := b.pageSetup(); err != nil {
 		return err
 	}
+	if err := file.SetDocProps(d.properties()); err != nil {
+		return err
+	}
 	return file.Write(w)
+}
+
+func (d Document) properties() *excelize.DocProperties {
+	author := cmp.Or(strings.TrimSpace(d.Studio.Name), unnamedStudio)
+	issued := d.IssuedAt.UTC().Format(time.RFC3339)
+	return &excelize.DocProperties{Title: d.Title, Creator: author, LastModifiedBy: author, Created: issued, Modified: issued}
 }
 
 type styles struct {

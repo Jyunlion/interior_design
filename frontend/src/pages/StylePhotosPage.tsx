@@ -194,7 +194,7 @@ function StylePhotosPage() {
             }}
           />
         ) : meeting.phase === 'failed' ? (
-          <LoadRetryNotice text={`看過的 ${draft.marks.length} 張先存在這支手機，連上網路再存到案件。`} onRetry={meeting.reload} />
+          <LoadRetryNotice text={`看過的 ${draft.marks.length} 張先存在這台裝置，連上網路再存到案件。`} onRetry={meeting.reload} />
         ) : (
           <p className="muted">載入中…</p>
         )}

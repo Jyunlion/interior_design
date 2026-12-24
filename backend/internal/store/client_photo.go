@@ -60,7 +60,7 @@ const uploadedByDesignerOnly = `p.site_log_id IS NULL AND p.expense_id IS NULL A
 const notDefectOrChange = viewablePhoto + ` AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL`
 
 const clientPhotoRows = `
-	SELECT p.id, '` + string(ClientPhotoScheme) + `' AS source, o.name AS label, 1 AS source_rank,
+	SELECT p.id, '` + string(ClientPhotoScheme) + `' AS source, ` + schemeName + ` AS label, 1 AS source_rank,
 	       ROW_NUMBER() OVER (ORDER BY pi.reaction = '` + ProposalDisliked + `', pi.spec <> '', dp.group_id, ps.position, pi.position) AS place
 	FROM cases JOIN design_proposals dp ON dp.case_id = cases.id
 	JOIN design_proposal_options o ON o.proposal_id = dp.id

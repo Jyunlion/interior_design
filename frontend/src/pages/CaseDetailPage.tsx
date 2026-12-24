@@ -22,7 +22,7 @@ import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
-import { agendaRecordPath } from '../lib/agendaPath.ts'
+import { agendaRecordPath, openedFromAgenda } from '../lib/agendaPath.ts'
 import { landingTab, waitingClientAnchor, type CaseView } from '../lib/attention.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
@@ -87,7 +87,7 @@ function CaseDetailPage() {
   const shownTab = searchParams.get('tab') ?? ''
   const opened = (state as Partial<CaseView> | null)?.whole
   const wide = useWideScreen()
-  const fromAgenda = searchParams.get('via') === 'agenda'
+  const fromAgenda = openedFromAgenda(searchParams)
   const space = searchParams.get('space')
   const tabParams = (tab: string) => ({ tab, ...(fromAgenda && { via: 'agenda' }), ...(space && tab === shownTab && { space }) })
   const contentFirst = !wide && shownTab !== '' && !opened && !sectionInHash(hash)

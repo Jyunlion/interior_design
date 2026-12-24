@@ -2,6 +2,7 @@ import type { AgreedDesignEnd, DesignDateChange, DesignSchedule, DesignStep, Des
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
 import { formatDay } from './schedule.ts'
+import { shareUrlAt } from './share.ts'
 import { daysBetween } from './todos.ts'
 import { shiftLater } from './workCalendar.ts'
 
@@ -119,7 +120,11 @@ export function designerStepDate(step: DesignStep, today: string): string {
   return `${day}${state}${changed}`
 }
 
-export function designScheduleMessage(caseData: MessageCase, schedule: ClientSchedule, today: string): string {
+export const designProgressAnchor = 'design-progress-title'
+
+export const openDesignAnchor = 'design-open-title'
+
+export function designScheduleMessage(caseData: MessageCase, schedule: ClientSchedule, today: string, progressToken: string): string {
   const visible = clientVisibleSteps(schedule)
   const openOnly = showsOpenOnly(schedule)
   const shared = visible.map(toClientStep)
@@ -132,7 +137,7 @@ export function designScheduleMessage(caseData: MessageCase, schedule: ClientSch
   const title = openOnly ? '還在進行的設計' : '設計時程'
   const changes = visible.flatMap((step) => (step.unseenChangeFrom ? [`・${designDateChangeText({ name: step.name, from: step.unseenChangeFrom, dueOn: step.dueOn })}`] : []))
   if (changes.length > 0) {
-    return `${greeting}設計日期有調整：\n${changes.join('\n')}\n\n${title}：\n${lines.join('\n')}\n看過後請在這個連結按「知道了」：`
+    return `${greeting}設計日期有調整：\n${changes.join('\n')}\n\n${title}：\n${lines.join('\n')}\n看過後請在這個連結按「知道了」：\n${shareUrlAt(progressToken, 'client-todo-design-dates')}`
   }
-  return `${greeting}${title}：\n${lines.join('\n')}\n日期有調整會更新在這個連結，隨時可以點開看：`
+  return `${greeting}${title}：\n${lines.join('\n')}\n日期有調整會更新在這個連結，隨時可以點開看：\n${shareUrlAt(progressToken, openOnly ? openDesignAnchor : designProgressAnchor)}`
 }

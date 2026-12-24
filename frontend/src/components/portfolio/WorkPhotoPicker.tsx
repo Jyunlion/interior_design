@@ -24,7 +24,7 @@ type Props = {
   onClose: () => void
 }
 
-const sourceLabels: Record<Source, string> = { case: '這個案件', upload: '手機相簿', library: '靈感圖庫' }
+const sourceLabels: Record<Source, string> = { case: '這個案件', upload: '上傳照片', library: '靈感圖庫' }
 
 function toggled(ids: number[], id: number): number[] {
   return ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]

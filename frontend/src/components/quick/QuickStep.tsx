@@ -43,7 +43,7 @@ function QuickStep({ draft, files, target, onSaved }: Props) {
       return false
     }
     if ('refused' in outcome) {
-      setError(`還沒存進去：${outcome.refused}。內容留在這支手機，關掉也不會不見。`)
+      setError(`還沒存進去：${outcome.refused}。內容留在這台裝置，關掉也不會不見。`)
       return false
     }
     store(lastCaseKey, { id: target.id })
@@ -57,7 +57,7 @@ function QuickStep({ draft, files, target, onSaved }: Props) {
       {draft.kind === 'expense' && <QuickExpense target={target} day={today} kept={keptAs<ExpenseDraft>()} submitLabel={submitLabel} onSubmit={submit} />}
       {draft.kind === 'todo' && <TodoForm today={today} kept={keptAs<TodoDraft>()} submitLabel={submitLabel} onSubmit={submit} />}
       {draft.kind === 'punch' && <PunchForm caseId={target.id} kept={keptAs<PunchItemInput>()} submitLabel={submitLabel} onSubmit={submit} />}
-      {phase === 'offline' && <p className="hint">{canSendLater() ? '這支手機存不下，存好前請不要關掉' : '關掉的話，之後要自己按「繼續」再存'}</p>}
+      {phase === 'offline' && <p className="hint">{canSendLater() ? '這台裝置存不下，存好前請不要關掉' : '關掉的話，之後要自己按「繼續」再存'}</p>}
       <ErrorText message={error} reveal />
     </>
   )

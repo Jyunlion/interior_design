@@ -20,9 +20,17 @@ var (
 )
 
 func Strip(dst io.Writer, src io.Reader) error {
+	return strip(dst, src, false)
+}
+
+func StripKeepingTime(dst io.Writer, src io.Reader) error {
+	return strip(dst, src, true)
+}
+
+func strip(dst io.Writer, src io.Reader, keepTime bool) error {
 	source := &sourceReader{reader: src}
 	in := bufio.NewReaderSize(source, bufferBytes)
-	out := &photoWriter{dst: bufio.NewWriterSize(dst, bufferBytes)}
+	out := &photoWriter{dst: bufio.NewWriterSize(dst, bufferBytes), keepTime: keepTime}
 	err := stripperFor(in)(out, in)
 	switch {
 	case source.err != nil:
@@ -75,6 +83,8 @@ type photoWriter struct {
 	head    bytes.Buffer
 	started bool
 	err     error
+
+	keepTime bool
 }
 
 func (w *photoWriter) Write(p []byte) (int, error) {

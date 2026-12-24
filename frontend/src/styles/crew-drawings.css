@@ -56,6 +56,21 @@
   font-weight: 700;
 }
 
+.drawing-with-thumb {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+
+.drawing-with-thumb > .own-drawing__preview {
+  grid-row: 1 / span 4;
+}
+
+.drawing-with-thumb > :not(.own-drawing__preview) {
+  grid-column: 2;
+}
+
 .own-drawing__text {
   display: flex;
   flex: 1;
