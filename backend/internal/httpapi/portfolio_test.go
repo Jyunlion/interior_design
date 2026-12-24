@@ -391,3 +391,23 @@ func TestPortfolioLinksForEveryoneAndForOneProspect(t *testing.T) {
 		t.Fatalf("overview after closing = %+v", overview)
 	}
 }
+
+func TestPortfolioAsksAgainWhenTheClientOnlyAgreedToBeforeAndAfterPhotos(t *testing.T) {
+	t.Parallel()
+	env := newBackupTestEnv(t)
+	tc := env.testClient
+	tc.login()
+	finished := tc.finishedCase()
+	tc.giveFeedback(finished.id, true)
+	if _, err := env.db.Exec(`UPDATE client_feedback SET consent_finish_photos = FALSE`); err != nil {
+		t.Fatal(err)
+	}
+	work := tc.newWork(finished.id, workInput("信義區 28 坪", finished.after))
+	if work.Consent.State != store.PortfolioNotAsked || tc.caseSource(finished.id).Consent.State != store.PortfolioNotAsked {
+		t.Fatalf("consent = %+v", work.Consent)
+	}
+	tc.publishWork(work.ID, store.PortfolioAgreementInput{}, http.StatusConflict)
+	if work = tc.publishWork(work.ID, agreedOnLine, http.StatusOK); !work.Visible {
+		t.Fatalf("work = %+v", work)
+	}
+}

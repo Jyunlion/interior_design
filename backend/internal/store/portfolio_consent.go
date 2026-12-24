@@ -138,6 +138,8 @@ func (s *Store) changePortfolioWork(ctx context.Context, id int64, query string,
 	return s.GetPortfolioWork(ctx, id)
 }
 
+const feedbackDecidedAt = `CASE WHEN f.consent_finish_photos OR NOT f.consent_photos THEN f.updated_at END`
+
 const keepFeedbackConsent = `UPDATE portfolio_works SET
 	agreed_by = CASE WHEN f.consent_photos THEN '' ELSE agreed_by END,
 	agreed_on = CASE WHEN f.consent_photos THEN to_char(CAST(f.updated_at AS TIMESTAMPTZ) AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD') ELSE agreed_on END,
@@ -145,4 +147,4 @@ const keepFeedbackConsent = `UPDATE portfolio_works SET
 	agreed_at = CASE WHEN f.consent_photos THEN f.updated_at END,
 	withdrawn_at = CASE WHEN NOT f.consent_photos THEN f.updated_at END
 	FROM client_feedback f
-	WHERE f.case_id = portfolio_works.source_case_id AND portfolio_works.source_case_id = ? AND f.updated_at > GREATEST(agreed_at, withdrawn_at, '')`
+	WHERE f.case_id = portfolio_works.source_case_id AND portfolio_works.source_case_id = ? AND (f.consent_finish_photos OR NOT f.consent_photos) AND f.updated_at > GREATEST(agreed_at, withdrawn_at, '')`
