@@ -1,0 +1,122 @@
+.desk__main,
+.desk__side:not(.case-overview) {
+  display: contents;
+}
+
+@media screen and (min-width: 1024px) {
+  :root:has(.side-nav) {
+    --rail-width: 176px;
+  }
+
+  body {
+    padding-left: var(--rail-width);
+  }
+
+  .side-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 6;
+    width: var(--rail-width);
+    border-right: 1px solid var(--rule);
+    background: var(--surface);
+  }
+
+  :root:has(.present, .deck, .plan-view--over, .inspiration-viewer) .side-nav {
+    visibility: hidden;
+  }
+
+  :where(.side-nav ~ .page) .action-bar__inner {
+    justify-content: flex-end;
+  }
+
+  :where(.side-nav ~ .page) .action-bar__inner > :is(.button, .sheet-send) {
+    max-width: 360px;
+  }
+
+  :where(.side-nav ~ .page) .action-bar__total {
+    margin-right: auto;
+  }
+
+  .page .inspirations__add {
+    bottom: 24px;
+  }
+
+  .sheet[aria-modal] {
+    inset: 0 0 var(--keyboard, 0) var(--rail-width);
+    width: min(640px, 100% - var(--rail-width) - 48px);
+    height: min(720px, 84dvh);
+    max-height: calc(100dvh - var(--keyboard, 0px) - 32px);
+    margin: auto;
+    padding-block: 16px;
+    border-radius: 18px;
+  }
+
+  .sheet[aria-modal]:is(.sheet--short, .quick) {
+    height: fit-content;
+  }
+
+  .sheet[aria-modal]::before {
+    content: none;
+  }
+
+  .sheet[aria-modal] > :is(.group, .unit-picks) {
+    flex: none;
+  }
+
+  .page.desk {
+    --desk-side: clamp(328px, 29vw, 392px);
+    --desk-gap: 24px;
+
+    display: grid;
+    grid-template-columns: var(--desk-side) minmax(0, 1fr);
+    column-gap: var(--desk-gap);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .desk > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .desk > .desk__side,
+  .desk > .desk__main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 12px;
+  }
+
+  .desk > .desk__side {
+    position: sticky;
+    top: var(--header-height);
+    grid-column: 1;
+    max-height: calc(100dvh - var(--header-height));
+    margin-inline: -6px;
+    padding-inline: 6px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .desk > .desk__side:has([aria-modal]) {
+    z-index: 9;
+  }
+
+  .desk > .desk__main {
+    grid-column: 2;
+  }
+
+  .desk:has(.action-bar) > .desk__side {
+    max-height: calc(100dvh - var(--header-height) - var(--bar-height));
+  }
+
+  .desk:not(:has(.action-bar)) {
+    padding-bottom: 24px;
+  }
+
+  .desk .action-bar {
+    --desk-edge: calc(16px + max(0px, (100% - var(--rail-width) - var(--page-width)) / 2));
+
+    padding-inline: calc(var(--desk-edge) + var(--desk-side) + var(--desk-gap)) var(--desk-edge);
+  }
+}

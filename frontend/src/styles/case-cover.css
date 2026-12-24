@@ -1,8 +1,12 @@
 .case-cover {
+  --cover-size: 56px;
+
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
+  width: var(--cover-size);
+  height: var(--cover-size);
   overflow: hidden;
   border-radius: var(--radius-control);
   background: var(--primary-soft);

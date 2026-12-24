@@ -1,6 +1,19 @@
+import { isWideScreen } from './useWideScreen.ts'
+
 export function scrollBehavior(): ScrollBehavior {
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return reduced ? 'auto' : 'smooth'
+}
+
+const sideColumnGap = 12
+
+export function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition, behavior: ScrollBehavior) {
+  const side = isWideScreen() ? element.closest('.desk__side') : null
+  if (side) {
+    side.scrollTo({ top: side.scrollTop + element.getBoundingClientRect().top - side.getBoundingClientRect().top - sideColumnGap, behavior })
+    return
+  }
+  element.scrollIntoView?.({ block, behavior })
 }
 
 const userScrollEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
@@ -16,11 +29,11 @@ let stopLanding: () => void = () => undefined
 
 function landOn(element: HTMLElement) {
   stopLanding()
-  element.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+  bringIntoView(element, 'center', scrollBehavior())
   const timer = window.setTimeout(() => {
     stop()
     if (element.isConnected && isOffScreen(element)) {
-      element.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+      bringIntoView(element, 'center', 'auto')
     }
   }, smoothScrollMs)
   userScrollEvents.forEach((name) => window.addEventListener(name, stop, { passive: true }))
@@ -43,7 +56,7 @@ export function revealHeading(element: HTMLElement | null | undefined) {
   if (!element) {
     return
   }
-  element.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+  bringIntoView(element, 'start', scrollBehavior())
   element.focus({ preventScroll: true })
 }
 
@@ -72,7 +85,7 @@ let stopFollowing: () => void = () => undefined
 
 export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => void {
   stopFollowing()
-  element.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+  bringIntoView(element, 'start', scrollBehavior())
   if (typeof ResizeObserver !== 'function') {
     return () => undefined
   }
@@ -80,7 +93,7 @@ export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => 
   const observer = new ResizeObserver(() => {
     if (document.body.scrollHeight !== height) {
       height = document.body.scrollHeight
-      element.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+      bringIntoView(element, 'start', 'auto')
     }
   })
   observer.observe(document.body)

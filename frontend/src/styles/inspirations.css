@@ -147,7 +147,7 @@
 
 .inspirations__add {
   position: fixed;
-  right: max(16px, calc(50vw - 304px));
+  right: max(16px, calc((100vw - var(--rail-width)) / 2 - 304px));
   bottom: calc(76px + env(safe-area-inset-bottom));
   z-index: 5;
   min-height: 52px;

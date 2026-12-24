@@ -1,9 +1,12 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { sessionApi } from '../api/request.ts'
-import { whenIdle } from '../lib/lazyPage.ts'
+import { lazyPage, whenIdle } from '../lib/lazyPage.ts'
 import { probablySignedIn } from '../lib/sessionHint.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import UnsavedEdits from './UnsavedEdits.tsx'
+
+const SideNav = lazyPage(() => import('./SideNav.tsx'))
 
 type AuthState = 'checking' | 'in' | 'out'
 
@@ -13,6 +16,7 @@ function RequireLogin({ onSignedIn }: Props) {
   const [state, setState] = useState<AuthState>('checking')
   const [optimistic] = useState(probablySignedIn)
   const [Sender, setSender] = useState<ComponentType | null>(null)
+  const wide = useWideScreen()
   const location = useLocation()
 
   useEffect(() => {
@@ -47,6 +51,11 @@ function RequireLogin({ onSignedIn }: Props) {
   }
   return (
     <UnsavedEdits page>
+      {wide && (
+        <Suspense fallback={<div className="side-nav" />}>
+          <SideNav />
+        </Suspense>
+      )}
       <Outlet />
       {Sender && <Sender />}
     </UnsavedEdits>

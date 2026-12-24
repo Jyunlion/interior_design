@@ -18,6 +18,7 @@
   --radius-control: 10px;
   --header-height: 56px;
   --bar-height: 76px;
+  --rail-width: 0px;
   --page-width: 640px;
   --content-width: calc(var(--page-width) - 32px);
 
@@ -373,7 +374,7 @@ textarea.input {
 
 .action-bar {
   position: fixed;
-  left: 0;
+  left: var(--rail-width);
   right: 0;
   bottom: 0;
   z-index: 6;

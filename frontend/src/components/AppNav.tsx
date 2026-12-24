@@ -1,7 +1,11 @@
 import { NavLink } from 'react-router'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import QuickCaptureButton from './quick/QuickCaptureButton.tsx'
 
 function AppNav() {
+  if (useWideScreen()) {
+    return null
+  }
   return (
     <nav className="app-nav" aria-label="主要導覽">
       <div className="app-nav__inner">

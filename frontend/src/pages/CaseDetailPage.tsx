@@ -41,7 +41,9 @@ import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import QuickCaptureButton from '../components/quick/QuickCaptureButton.tsx'
 import { useWhenRecorded } from '../lib/recorded.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/case-tabs.css'
+import '../styles/case-desk.css'
 
 const tabLoading = <p className="muted">載入中…</p>
 
@@ -82,7 +84,8 @@ function CaseDetailPage() {
 
   const shownTab = searchParams.get('tab') ?? ''
   const opened = (state as Partial<CaseView> | null)?.whole
-  const contentFirst = shownTab !== '' && !opened && !sectionInHash(hash)
+  const wide = useWideScreen()
+  const contentFirst = !wide && shownTab !== '' && !opened && !sectionInHash(hash)
   const wasContentFirst = useRef(contentFirst)
   const wholeCase = useRef<HTMLDivElement>(null)
   const goingBack = useNavigationType() === 'POP'
@@ -144,7 +147,7 @@ function CaseDetailPage() {
 
   if (!caseData) {
     return (
-      <main className="page">
+      <main className="page page--wide desk">
         <PageHeader title="案件" backTo="/" />
         <ErrorText message={error} />
       </main>
@@ -161,7 +164,7 @@ function CaseDetailPage() {
   const backTo = caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar page--wide desk">
       {contentFirst ? (
         <CaseBar caseData={caseData} backTo={backTo} urgent={urgent} onOpen={() => showWholeCase(urgent > 0 ? 'alerts' : 'head')} />
       ) : (
@@ -176,7 +179,7 @@ function CaseDetailPage() {
         />
       )}
       {contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
-      <div ref={wholeCase} className="case-overview" hidden={contentFirst} tabIndex={-1}>
+      <div ref={wholeCase} className="case-overview desk__side" hidden={contentFirst} tabIndex={-1}>
         {caseData.archivedAt && (
           <p className="notice notice--warning">
             此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit`}>到編輯頁還原或永久刪除</Link>
@@ -220,63 +223,65 @@ function CaseDetailPage() {
           />
         )}
       </div>
-      <div ref={tabsAnchor} className="tabs-anchor" />
-      <nav className="tabs tabs--case" role="tablist">
-        {caseTabs.map((t) => {
-          const dot = dots.tab(t.key)
-          return (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.key}
-              className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-              onClick={() => showTab(tab === t.key && t.key !== 'design' && shownTab ? shownTab : caseTabParam(t.key, summary.confirmedQuoteTotal > 0))}
-            >
-              {t.label}
-              {dot && <span className="tabs__dot" role="img" aria-label={dot} />}
-            </button>
-          )
-        })}
-      </nav>
-      <div className="case-tab-panel" data-tab-content>
-        <Suspense key={tab === 'design' ? designView : tab} fallback={tabLoading}>
-          {tab === 'design' && (
-            <>
-              {designView !== 'design' && <DesignViewHead view={designView} onBack={backToOverview} />}
-              {designView === 'design' && <DesignOverview caseData={caseData} onShowTab={openDesignView} onChanged={setCaseData} />}
-              {designView === 'meetings' && <MeetingsTab caseData={caseData} onChanged={reload} />}
-              {designView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
-              {designView === 'design-steps' && <DesignScheduleTab caseData={caseData} onChanged={reload} />}
-              {designView === 'proposals' && <ProposalsTab caseData={caseData} />}
-              {designView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} onTodosAdded={todosAdded} />}
-              {designView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
-            </>
-          )}
-          {tab === 'quotes' && (
-            <>
-              <ViewBar label="報價與變更" views={quoteViews} shown={quoteView} dot={dots.view} onShow={showTab} />
-              {quoteView === 'quotes' ? <QuotesTab caseData={caseData} onChanged={reload} /> : <ChangeOrdersTab caseData={caseData} onChanged={reload} />}
-            </>
-          )}
-          {tab === 'payments' && (
-            <>
-              <ViewBar label="帳務" views={moneyViews} shown={moneyView} dot={dots.view} onShow={showTab} />
-              {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
-              {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
-              {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
-            </>
-          )}
-          {tab === 'site' && (
-            <>
-              <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
-              <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />
-              {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
-              {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
-            </>
-          )}
-          {tab === 'punch' && <PunchPanel caseData={caseData} onChanged={reload} />}
-        </Suspense>
+      <div className="desk__main">
+        <div ref={tabsAnchor} className="tabs-anchor" />
+        <nav className="tabs tabs--case" role="tablist">
+          {caseTabs.map((t) => {
+            const dot = dots.tab(t.key)
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
+                onClick={() => showTab(tab === t.key && t.key !== 'design' && shownTab ? shownTab : caseTabParam(t.key, summary.confirmedQuoteTotal > 0))}
+              >
+                {t.label}
+                {dot && <span className="tabs__dot" role="img" aria-label={dot} />}
+              </button>
+            )
+          })}
+        </nav>
+        <div className="case-tab-panel" data-tab-content>
+          <Suspense key={tab === 'design' ? designView : tab} fallback={tabLoading}>
+            {tab === 'design' && (
+              <>
+                {designView !== 'design' && <DesignViewHead view={designView} onBack={backToOverview} />}
+                {designView === 'design' && <DesignOverview caseData={caseData} onShowTab={openDesignView} onChanged={setCaseData} />}
+                {designView === 'meetings' && <MeetingsTab caseData={caseData} onChanged={reload} />}
+                {designView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
+                {designView === 'design-steps' && <DesignScheduleTab caseData={caseData} onChanged={reload} />}
+                {designView === 'proposals' && <ProposalsTab caseData={caseData} />}
+                {designView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} onTodosAdded={todosAdded} />}
+                {designView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
+              </>
+            )}
+            {tab === 'quotes' && (
+              <>
+                <ViewBar label="報價與變更" views={quoteViews} shown={quoteView} dot={dots.view} onShow={showTab} />
+                {quoteView === 'quotes' ? <QuotesTab caseData={caseData} onChanged={reload} /> : <ChangeOrdersTab caseData={caseData} onChanged={reload} />}
+              </>
+            )}
+            {tab === 'payments' && (
+              <>
+                <ViewBar label="帳務" views={moneyViews} shown={moneyView} dot={dots.view} onShow={showTab} />
+                {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
+                {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
+                {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
+              </>
+            )}
+            {tab === 'site' && (
+              <>
+                <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
+                <SiteShortcuts caseId={caseData.id} from={siteView} onShowTab={showTab} />
+                {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} />}
+                {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
+              </>
+            )}
+            {tab === 'punch' && <PunchPanel caseData={caseData} onChanged={reload} />}
+          </Suspense>
+        </div>
       </div>
       {!caseData.archivedAt && <QuickCaptureButton pageCase={caseData} />}
     </main>
