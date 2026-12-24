@@ -11,7 +11,7 @@ const nothingHereIsSent: readonly string[] = [
   'components/case/DepositsTab.tsx', 'components/case/DismissReportForm.tsx', 'components/case/DrawingReviewPanel.tsx', 'components/case/ExpensesTab.tsx', 'components/case/PaymentDeleteConfirm.tsx',
   'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/desk/TradeSheet.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/LeadRow.tsx', 'components/leads/MeetingForm.tsx',
   'components/portfolio/SendPortfolio.tsx', 'components/quick/QuickLogForm.tsx', 'components/spots/SpotRename.tsx',
-  'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'pages/MaterialPage.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
+  'pages/CareGuidesPage.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/MeasurementsPage.tsx', 'pages/SiteLogFormPage.tsx',
   'pages/StudioPage.tsx', 'pages/TodoTemplatesPage.tsx',
 ]
 

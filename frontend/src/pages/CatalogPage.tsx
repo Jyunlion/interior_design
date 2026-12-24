@@ -7,16 +7,23 @@ import { type CatalogMark, CatalogRows, CatalogTrades } from '../components/Cata
 import CatalogPriceAdjust from '../components/CatalogPriceAdjust.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
+import LoadedPart from '../components/LoadedPart.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
 import { catalogGroupKey, catalogGroups, catalogRowId, recentlyUsed, searchCatalog } from '../lib/catalogList.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
+import type { CatalogView } from '../lib/catalogGrid.ts'
+import { deskPart } from '../lib/deskPart.ts'
+import type { CatalogDeskProps } from '../components/desk/CatalogDesk.tsx'
+import type { SaveCatalogItem } from '../components/desk/CatalogGridRow.tsx'
 import '../styles/catalog.css'
 import '../styles/list-cards.css'
 
 type Editing = { item: CatalogItem | null; place: string }
+
+const useCatalogDesk = deskPart<CatalogDeskProps>(() => import('../components/desk/CatalogDesk.tsx'))
 
 const recentCount = 6
 const smallCatalog = 12
@@ -37,6 +44,8 @@ function CatalogPage() {
   const [confirmingBulk, setConfirmingBulk] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
   const startRequest = useLatestRequest()
+  const desk = useCatalogDesk()
+  const [view, setView] = useState<CatalogView>('all')
 
   const load = useCallback(() => {
     const isLatest = startRequest()
@@ -74,7 +83,7 @@ function CatalogPage() {
     const { item, place } = editing
     try {
       const saved = item ? await api.updateCatalogItem(item.id, input) : await api.createCatalogItem(input)
-      const savedPlace = item && !place.startsWith('trade-') ? place : tradePlace(saved)
+      const savedPlace = desk ? 'desk' : item && !place.startsWith('trade-') ? place : tradePlace(saved)
       const known = items.some(({ id }) => id === saved.id)
       setItems((current) => (known ? current.map((one) => (one.id === saved.id ? saved : one)) : [saved, ...current]))
       setMark({ id: saved.id, place: savedPlace, text: item ? '已儲存' : '已加入' })
@@ -82,6 +91,7 @@ function CatalogPage() {
       if (!item) {
         setQuery('')
         setOnlyUnpriced(false)
+        setView({ trade: catalogGroupKey(saved) })
       }
       close()
       if (loaded) {
@@ -93,6 +103,17 @@ function CatalogPage() {
     } catch (failure) {
       setError(errorMessage(failure))
       return false
+    }
+  }
+
+  const saveInPlace: SaveCatalogItem = async (id, input) => {
+    try {
+      const saved = await api.updateCatalogItem(id, input)
+      startRequest()
+      setItems((current) => current.map((one) => (one.id === id ? saved : one)))
+      return { saved }
+    } catch (failure) {
+      return { error: errorMessage(failure) }
     }
   }
 
@@ -138,16 +159,111 @@ function CatalogPage() {
   const kept = unpriced.length - deletable
   const edit = (item: CatalogItem, place: string) => setEditing({ item, place })
 
+  function search(text: string) {
+    setQuery(text)
+    setView('all')
+  }
+
+  function showView(next: CatalogView) {
+    setOnlyUnpriced(next === 'unpriced')
+    setConfirmingBulk(false)
+    setView(next === 'unpriced' ? 'all' : next)
+  }
+
+  const findRow = (
+    <div className="catalog-find">
+      <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => search(e.target.value)} />
+      <button ref={addButton} type="button" className="button button--secondary" onClick={() => setEditing({ item: null, place: '' })}>
+        ＋ 新增項目
+      </button>
+    </div>
+  )
+  const bulkDelete = filtering && !searching && deletable > 0 && (
+    <div className="stack">
+      {confirmingBulk ? (
+        <>
+          <p className="notice notice--warning" role="status">
+            刪除 {deletable} 個還沒用過的未定價項目？{kept > 0 ? `用過的 ${kept} 項會保留。` : ''}之後需要可以再「補上常用項目範本」。
+          </p>
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setConfirmingBulk(false)}>
+              不刪了
+            </button>
+            <button type="button" className="button button--danger" onClick={() => void deleteUnpriced()}>
+              確定刪除
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="button button--danger-text button--block" onClick={() => setConfirmingBulk(true)}>
+          刪除這些未定價項目
+        </button>
+      )}
+    </div>
+  )
+  const tools = (
+    <>
+      <QuoteBundleManager />
+      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={reloaded} />}
+      {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
+      <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
+    </>
+  )
+  const sheet = editing && (
+    <CatalogItemSheet
+      key={editing.item?.id ?? 'new'}
+      item={editing.item}
+      error={error}
+      onSubmit={save}
+      onDelete={() => editing.item && void handleDelete(editing.item.id)}
+      onClose={close}
+    />
+  )
+
+  if (desk && !(loaded && items.length === 0)) {
+    return (
+      <main className="page page--with-bar page--wide desk catalog-desk">
+        <PageHeader title="報價項目庫" />
+        <LibrarySwitch />
+        {desk === 'loading' || (!loaded && !error) ? (
+          <p className="muted">載入中…</p>
+        ) : (
+          <LoadedPart
+            part={desk}
+            with={{
+              items,
+              view: filtering ? 'unpriced' : view,
+              query,
+              find: findRow,
+              tools: <div className="stack catalog-tools">{tools}</div>,
+              notices: (
+                <>
+                  {!editing && <ErrorText message={error} />}
+                  {notice && (
+                    <p className="notice" role="status">
+                      {notice}
+                    </p>
+                  )}
+                  {bulkDelete}
+                </>
+              ),
+              onView: showView,
+              onSave: saveInPlace,
+              onOpen: edit,
+            }}
+          />
+        )}
+        {sheet}
+        <AppNav />
+      </main>
+    )
+  }
+
   return (
     <main className="page page--with-bar">
       <PageHeader title="報價項目庫" />
       <LibrarySwitch />
-      <div className="catalog-find">
-        <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button ref={addButton} type="button" className="button button--secondary" onClick={() => setEditing({ item: null, place: '' })}>
-          ＋ 新增項目
-        </button>
-      </div>
+      {findRow}
       {unpriced.length > 0 && (
         <div className="chip-row" role="group" aria-label="篩選項目庫">
           <button
@@ -191,45 +307,11 @@ function CatalogPage() {
           <CatalogTrades groups={groups} isOpen={isOpen} onToggle={(key) => setToggled({ ...toggled, [key]: !isOpen(key) })} mark={mark} onEdit={edit} />
         </>
       )}
-      {filtering && !searching && deletable > 0 && (
-        <div className="stack">
-          {confirmingBulk ? (
-            <>
-              <p className="notice notice--warning" role="status">
-                刪除 {deletable} 個還沒用過的未定價項目？{kept > 0 ? `用過的 ${kept} 項會保留。` : ''}之後需要可以再「補上常用項目範本」。
-              </p>
-              <div className="button-row button-row--split">
-                <button type="button" className="button button--secondary" onClick={() => setConfirmingBulk(false)}>
-                  不刪了
-                </button>
-                <button type="button" className="button button--danger" onClick={() => void deleteUnpriced()}>
-                  確定刪除
-                </button>
-              </div>
-            </>
-          ) : (
-            <button type="button" className="button button--danger-text button--block" onClick={() => setConfirmingBulk(true)}>
-              刪除這些未定價項目
-            </button>
-          )}
-        </div>
-      )}
+      {bulkDelete}
       <div className="stack catalog-tools" hidden={searching || filtering}>
-        <QuoteBundleManager />
-        {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={reloaded} />}
-        {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
-        <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
+        {tools}
       </div>
-      {editing && (
-        <CatalogItemSheet
-          key={editing.item?.id ?? 'new'}
-          item={editing.item}
-          error={error}
-          onSubmit={save}
-          onDelete={() => editing.item && void handleDelete(editing.item.id)}
-          onClose={close}
-        />
-      )}
+      {sheet}
       <AppNav />
     </main>
   )

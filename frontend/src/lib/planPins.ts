@@ -1,4 +1,4 @@
-import type { DrawingPlan, PlanItem, PlanPin, PlanPinKind, PlanSpots, PlanViewer } from '../api/types.ts'
+import type { DrawingPlan, PlanDrawing, PlanItem, PlanPin, PlanPinKind, PlanSpot, PlanSpots, PlanViewer } from '../api/types.ts'
 import { kindLabel, planKinds } from './planKinds.ts'
 import { selectionPath } from './selections.ts'
 
@@ -65,13 +65,23 @@ export const punchAnchor = (id: number | '') => `punch-${id}`
 
 export const pinsPath = (caseId: number, groupId: number, query = '') => `/cases/${caseId}/drawings/${groupId}/pins${query}`
 
+const spotsOn = (spots: PlanSpot[], kind: PlanPinKind, groupId: number) => spots.filter((spot) => spot.kind === kind && spot.groupId === groupId).length
+
+function byPinsOf({ drawings, spots }: Pick<PlanSpots, 'drawings' | 'spots'>, kind: PlanPinKind): PlanDrawing[] {
+  return [...drawings].sort((a, b) => spotsOn(spots, kind, b.groupId) - spotsOn(spots, kind, a.groupId) || b.pins - a.pins)
+}
+
+export function drawingWithMost(found: Pick<PlanSpots, 'drawings' | 'spots'>, kind: PlanPinKind): number | undefined {
+  const [best] = byPinsOf(found, kind)
+  return best && spotsOn(found.spots, kind, best.groupId) > 0 ? best.groupId : undefined
+}
+
 export function spotLink(caseId: number, { drawings, spots }: PlanSpots, item: Pick<PlanItem, 'kind' | 'id'>): { to: string; placed: boolean } | null {
   const spot = spots.find(({ kind, itemId }) => kind === item.kind && itemId === item.id)
   if (spot) {
     return { to: pinsPath(caseId, spot.groupId, `?pin=${spot.pinId}`), placed: true }
   }
-  const alike = (groupId: number) => spots.filter((other) => other.kind === item.kind && other.groupId === groupId).length
-  const [best] = [...drawings].sort((a, b) => alike(b.groupId) - alike(a.groupId) || b.pins - a.pins)
+  const [best] = byPinsOf({ drawings, spots }, item.kind)
   return best ? { to: pinsPath(caseId, best.groupId, `?item=${itemKey(item)}`), placed: false } : null
 }
 

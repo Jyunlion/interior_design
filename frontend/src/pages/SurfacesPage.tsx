@@ -17,6 +17,7 @@ import { revealPanel, scrollBehavior } from '../lib/reveal.ts'
 import { surfaceQuote, surfacesForQuote } from '../lib/surfaceQuote.ts'
 import { suggestedInputs, suggestionKey, suggestSurfaces } from '../lib/surfaceSuggestions.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
+import { isWideScreen, useWideScreen } from '../lib/useWideScreen.ts'
 import { choiceSpec, choiceTitle, firstUnchosen, scheduleRooms, scheduleSummary, sharedSurfaceSpecs, surfaceLabels, surfaceRowKey, type SurfaceView } from '../lib/surfaces.ts'
 import '../styles/needs.css'
 import '../styles/surfaces.css'
@@ -46,6 +47,8 @@ function SurfacesPage() {
   }, [caseId])
 
   const editors = useRowEditors()
+  const wide = useWideScreen()
+  const [opensAll] = useState(isWideScreen)
   const loaded = schedule !== null
   const linkedSpace = schedule?.finishes.find(({ id }) => id === linkedFinish)?.space
   const [firstLinked, setFirstLinked] = useState<string>()
@@ -93,9 +96,20 @@ function SurfacesPage() {
   const rooms = scheduleRooms(schedule)
   const shared = sharedSurfaceSpecs(rooms)
   const upcoming = firstUnchosen(rooms)
+  const help = (
+    <>
+      <p className="hint">
+        連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先
+        <Link to={`/cases/${caseId}?tab=selections`}>加到選材</Link>。
+      </p>
+      <HelpFold topic="數量怎麼算">
+        地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
+      </HelpFold>
+    </>
+  )
   return (
     <SheetActions>
-      <main className="page page--with-bar">
+      <main className="page page--with-bar page--wide desk">
         {header}
         <p className="sheet-case">{caseData?.name}</p>
         <ErrorText message={error} reveal />
@@ -108,40 +122,39 @@ function SurfacesPage() {
           </>
         ) : (
           <>
-            <p className="surface-summary">{scheduleSummary(schedule)}</p>
-            <ListImport
-              name="從選材對上"
-              openLabel="從選材對上"
-              hint="照選材的位置和名稱猜的，貼錯面的取消勾選。"
-              suggestions={suggestSurfaces(schedule)}
-              keyOf={suggestionKey}
-              line={({ surface, choice }) => (
-                <>
-                  {surfaceLabels[surface]}：{choiceTitle(choice)}
-                  <span className="muted">（{choiceSpec(choice)}）</span>
-                </>
-              )}
-              onAdd={(picked) => save(suggestedInputs(schedule, picked))}
-              offeredIn="bar"
-            />
-            {upcoming && <SheetActionItem label={`選下一面：${upcoming.space} ${surfaceLabels[upcoming.surface]}`} order={4} main onSelect={() => choose(upcoming)} />}
-            <SheetActionItem label="改丈量尺寸" order={5} onSelect={() => navigate(`/cases/${caseId}/measurements`)} />
-            <NoticeStack>
-              <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} main={!upcoming} open />
-            </NoticeStack>
-            <SharedSpecsCard name="共用面材" shared={shared} />
-            <div className="group surface-rooms">
-              {rooms.map((room) => (
-                <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} shared={shared.specs} startsOpen={rooms.length === 1 || room.space === firstLinked} onSave={save} />
-              ))}
+            <div className="desk__side">
+              <p className="surface-summary">{scheduleSummary(schedule)}</p>
+              <ListImport
+                name="從選材對上"
+                openLabel="從選材對上"
+                hint="照選材的位置和名稱猜的，貼錯面的取消勾選。"
+                suggestions={suggestSurfaces(schedule)}
+                keyOf={suggestionKey}
+                line={({ surface, choice }) => (
+                  <>
+                    {surfaceLabels[surface]}：{choiceTitle(choice)}
+                    <span className="muted">（{choiceSpec(choice)}）</span>
+                  </>
+                )}
+                onAdd={(picked) => save(suggestedInputs(schedule, picked))}
+                offeredIn="bar"
+              />
+              {upcoming && <SheetActionItem label={`選下一面：${upcoming.space} ${surfaceLabels[upcoming.surface]}`} order={4} main onSelect={() => choose(upcoming)} />}
+              <SheetActionItem label="改丈量尺寸" order={5} onSelect={() => navigate(`/cases/${caseId}/measurements`)} />
+              <NoticeStack>
+                <ListQuoteCard list={surfaceQuote} caseId={caseId} listed={surfacesForQuote(schedule)} main={!upcoming} open />
+              </NoticeStack>
+              {wide && help}
             </div>
-            <p className="hint">
-              連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先
-              <Link to={`/cases/${caseId}?tab=selections`}>加到選材</Link>。
-            </p>
-            <HelpFold topic="數量怎麼算">
-              地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
-            </HelpFold>
+            <div className="desk__main">
+              <SharedSpecsCard name="共用面材" shared={shared} />
+              <div className="group surface-rooms">
+                {rooms.map((room) => (
+                  <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} shared={shared.specs} startsOpen={opensAll || rooms.length === 1 || room.space === firstLinked} onSave={save} />
+                ))}
+              </div>
+              {!wide && help}
+            </div>
           </>
         )}
         <SheetBar name="面材表" />

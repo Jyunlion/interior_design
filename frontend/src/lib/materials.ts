@@ -12,6 +12,10 @@ export function materialPath(id: number): string {
   return `${materialsPath}/${id}`
 }
 
+export function besideMaterialsPath(item: number | 'new'): string {
+  return `${materialsPath}?item=${item}`
+}
+
 export type MaterialForm = Omit<MaterialInput, 'price' | 'leadDays'> & { price: string; leadDays?: string }
 
 export const emptyMaterialForm: MaterialForm = { trade: '', name: '', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [], leadDays: '' }

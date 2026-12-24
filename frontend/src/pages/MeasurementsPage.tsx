@@ -33,6 +33,7 @@ import {
 import { type MeasureStop, nextStop, spaceOf } from '../lib/measureEntry.ts'
 import { keepKeyboard } from '../lib/focus.ts'
 import { keptOnPhoneText } from '../lib/saveStatus.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import { useKeyboardInset } from '../lib/useKeyboardInset.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 
@@ -53,6 +54,7 @@ function MeasurementsPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [last, setLast] = useState<MeasureStop | null>(null)
   const [adding, setAdding] = useState(false)
+  const wide = useWideScreen()
   const landing = useRef<'start' | 'nearest'>('nearest')
   const bar = useRef<HTMLDivElement>(null)
   useKeyboardInset(bar)
@@ -264,8 +266,10 @@ function MeasurementsPage() {
   const picking = drafts !== null && (adding || drafts.length === 0)
   const used = new Set(drafts?.map(({ name }) => name.trim()))
 
+  const help = <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
+
   return (
-    <main className={picking ? 'page page--with-bar page--picking' : 'page page--with-bar'}>
+    <main className={picking ? 'page page--with-bar page--wide desk page--picking' : 'page page--with-bar page--wide desk'}>
       <PageHeader
         title="丈量尺寸"
         backTo={`/cases/${caseId}?tab=design`}
@@ -286,27 +290,32 @@ function MeasurementsPage() {
             <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長，報價時直接帶入數量。不規則的空間可以拆成幾個長方形。</p>
           ) : (
             <>
-              {caseData && <MeasuredCaseArea caseData={caseData} totalTenths={total} count={saved.length} onUpdated={setCaseData} />}
-              <ul className="group measure-rows">
-                {drafts.map((draft) => (
-                  <MeasurementRow
-                    key={draft.key}
-                    draft={draft}
-                    open={draft.key === editing}
-                    error={invalid && spaceOf([draft], invalid.key) ? error : ''}
-                    bind={bind}
-                    onToggle={() => toggle(draft.key)}
-                    onUpdate={(patch) => update(draft.key, patch)}
-                    onAddOpening={(kind) => addOpening(draft, kind)}
-                    onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
-                    removal={removal}
-                  />
-                ))}
-              </ul>
+              <div className="desk__side">
+                {caseData && <MeasuredCaseArea caseData={caseData} totalTenths={total} count={saved.length} onUpdated={setCaseData} />}
+                {wide && help}
+              </div>
+              <div className="desk__main">
+                <ul className="group measure-rows">
+                  {drafts.map((draft) => (
+                    <MeasurementRow
+                      key={draft.key}
+                      draft={draft}
+                      open={draft.key === editing}
+                      error={invalid && spaceOf([draft], invalid.key) ? error : ''}
+                      bind={bind}
+                      onToggle={() => toggle(draft.key)}
+                      onUpdate={(patch) => update(draft.key, patch)}
+                      onAddOpening={(kind) => addOpening(draft, kind)}
+                      onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
+                      removal={removal}
+                    />
+                  ))}
+                </ul>
+              </div>
             </>
           )}
           <UndoNotice removal={removal} reveal />
-          <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；牆面＝周長 × 天花高，扣掉門窗，有填天花高才算；天花面積和地坪相同。都取到小數一位。</HelpFold>
+          {!(wide && drafts.length > 0) && help}
           {!invalid && <ErrorText message={error} reveal />}
           <div ref={bar} className="measure-bar">
             <ActionBar

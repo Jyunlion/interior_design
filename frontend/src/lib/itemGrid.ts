@@ -1,7 +1,6 @@
 import { halfWidth, parseMoney, parseQuantity } from './format.ts'
 import { canMove, moveInSection, type ItemGroup } from './itemGroups.ts'
 import { fieldHints } from './itemIssues.ts'
-import { isComposing, type KeyPress } from './keyPress.ts'
 import { blankItem, insertInSiteOrder, isUntouchedBlank, sectionOf, type DraftItem, type ItemField } from './items.ts'
 
 export type GridField = 'name' | 'brandModel' | 'note' | 'space' | 'quantity' | 'unit' | 'unitPrice' | 'unitCost'
@@ -25,30 +24,7 @@ export function gridFields({ note, cost }: ShownColumns): GridField[] {
   return ['name', 'brandModel', ...(note ? (['note'] as const) : []), 'space', 'quantity', 'unit', 'unitPrice', ...(cost ? (['unitCost'] as const) : [])]
 }
 
-export type GridAction = 'next' | 'up' | 'down' | 'moveUp' | 'moveDown' | 'restore' | 'menu'
-
-export function gridAction(press: KeyPress): GridAction | null {
-  if (isComposing(press) || press.ctrlKey || press.metaKey) {
-    return null
-  }
-  if (press.key === 'ArrowUp' || press.key === 'ArrowDown') {
-    const up = press.key === 'ArrowUp'
-    if (press.shiftKey) {
-      return null
-    }
-    return press.altKey ? (up ? 'moveUp' : 'moveDown') : up ? 'up' : 'down'
-  }
-  if (press.key === 'ContextMenu' || (press.key === 'F10' && press.shiftKey)) {
-    return 'menu'
-  }
-  if (press.altKey) {
-    return null
-  }
-  if (press.key === 'Enter') {
-    return press.shiftKey ? 'up' : 'next'
-  }
-  return press.key === 'Escape' ? 'restore' : null
-}
+export { gridAction, type GridAction } from './gridKeys.ts'
 
 type Rows = Pick<ItemGroup, 'section'> & { rows: DraftItem[] }
 

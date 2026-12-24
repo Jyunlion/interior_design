@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import OutletsPage from './OutletsPage.tsx'
 
@@ -7,12 +8,26 @@ const outlet = { id: 1, space: '客廳', kind: '雙插', quantity: 3, heightCm: 
 const list = { outlets: [outlet], awaiting: false, confirmations: [], shareToken: '', sentAt: null, rooms: [] }
 const electrician = { id: 4, caseId: 7, caseName: '陳宅', trade: '水電', crewName: '阿明', startsOn: '2099-12-28', endsOn: '2099-12-28', datesSeenAt: '2026-12-01T02:00:00Z', doneAt: null, contentChange: { outlets: { before: [{ ...outlet, quantity: 2 }], after: [outlet] } } }
 
+const drawing = { documentId: 9, groupId: 3, title: '水電圖', version: 1, pins: 2 }
+const spots = { drawings: [drawing], spots: [{ kind: 'outlet', itemId: 1, groupId: 3, pinId: 5 }], unplaced: 0 }
+const plan = {
+  ...drawing,
+  contentType: 'image/png',
+  image: 'a',
+  page: 1,
+  signed: false,
+  marks: [{ id: 5, number: 1, kind: 'outlet', itemId: 1, x: 0.5, y: 0.5 }, { id: 6, number: 2, kind: 'cabinet', itemId: 8, x: 0.2, y: 0.2 }],
+  items: [],
+  elsewhere: [],
+  drawings: [drawing],
+}
+
 function showPage(schedule: object[], shown: object = list, clientTodos: object[] = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.includes('/outlets') ? shown : url.endsWith('/client-todos') ? clientTodos : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
+      const body = init?.method === 'POST' ? { token: 'tok', work: { items: [] } } : url.endsWith('/plan-spots') ? spots : url.endsWith('/drawings/3/plan') ? plan : url.includes('/outlets') ? shown : url.endsWith('/client-todos') ? clientTodos : url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -114,5 +129,15 @@ describe('OutletsPage', () => {
     expect(await screen.findByRole('button', { name: /雙插/ })).toBeInTheDocument()
     expect(screen.queryByText(/師傅還沒看過/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^LINE 告訴水電/ })).toBeNull()
+  })
+
+  it('shows the drawing with only the outlets on it beside the list on a laptop, and not on a phone', async () => {
+    const resize = stubScreenWidth(1280)
+    showPage([])
+    const beside = await screen.findByRole('region', { name: '水電圖上的位置' })
+    expect(within(beside).getByRole('application', { name: /1 個圖釘/ })).toBeInTheDocument()
+    expect(within(beside).getByRole('link', { name: '改圖釘' })).toHaveAttribute('href', '/cases/7/drawings/3/pins')
+    resize(800)
+    expect(screen.queryByRole('region', { name: '水電圖上的位置' })).toBeNull()
   })
 })

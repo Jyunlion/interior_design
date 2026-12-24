@@ -55,15 +55,17 @@ type Props = {
   onChanged: (photo: Inspiration) => void
   onDeleted: (photo: Inspiration) => void
   onClose: () => void
+  beside?: boolean
+  onEnlarge?: () => void
 }
 
-function InspirationViewer({ photo, previous, next, onShow, onChanged, onDeleted, onClose }: Props) {
+function InspirationViewer({ photo, previous, next, onShow, onChanged, onDeleted, onClose, beside = false, onEnlarge }: Props) {
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const show = (other: Inspiration | undefined) => other && onShow(other)
-  const closeButton = useDialogKeys<HTMLButtonElement>({ Escape: onClose, ArrowLeft: () => show(previous), ArrowRight: () => show(next) })
+  const closeButton = useDialogKeys<HTMLButtonElement>({ Escape: onClose, ArrowLeft: () => show(previous), ArrowRight: () => show(next) }, !beside)
   const tags = [roomLabel(photo.room), ...styleLabels(photo.styles)].filter(Boolean)
   const usage = usageText(photo)
 
@@ -92,7 +94,7 @@ function InspirationViewer({ photo, previous, next, onShow, onChanged, onDeleted
   }
 
   return (
-    <div className="inspiration-viewer" role="dialog" aria-modal="true" aria-label="靈感照片">
+    <div className={beside ? 'photo-beside' : 'inspiration-viewer'} role={beside ? 'region' : 'dialog'} aria-modal={beside ? undefined : true} aria-label="靈感照片">
       <div
         className="inspiration-viewer__stage"
         onTouchStart={(event) => {
@@ -105,6 +107,11 @@ function InspirationViewer({ photo, previous, next, onShow, onChanged, onDeleted
         <button ref={closeButton} type="button" className="inspiration-viewer__close" onClick={onClose}>
           關閉
         </button>
+        {beside && (
+          <button type="button" className="inspiration-viewer__close photo-beside__enlarge" onClick={onEnlarge}>
+            放大
+          </button>
+        )}
         {previous && (
           <button type="button" className="inspiration-viewer__turn inspiration-viewer__turn--previous" aria-label="上一張" onClick={() => show(previous)}>
             ‹
@@ -116,7 +123,7 @@ function InspirationViewer({ photo, previous, next, onShow, onChanged, onDeleted
           </button>
         )}
       </div>
-      <div className="inspiration-viewer__panel stack">
+      <div className="inspiration-viewer__panel stack" data-tab-content>
         <ErrorText message={error} />
         {mode === 'edit' ? (
           <EditForm photo={photo} onSave={save} onCancel={() => setMode('view')} />

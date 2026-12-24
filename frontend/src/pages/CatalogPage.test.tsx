@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import CatalogPage from './CatalogPage.tsx'
 
 const ceiling: CatalogItem = { id: 1, trade: '木作', name: '平釘天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 3 }
@@ -264,5 +265,93 @@ describe('CatalogPage', () => {
     expect(await recent.findByRole('status')).toHaveTextContent('已儲存')
     expect(recent.getByRole('button', { name: /^編輯 平釘天花板/ })).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('CatalogPage on a laptop', () => {
+  const paint: CatalogItem = { id: 2, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 0, brandModel: '得利', unitCost: 400, useCount: 0 }
+
+  function serve() {
+    const stored = [ceiling, paint]
+    const sent: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body))
+          const id = Number(String(input).split('/').at(-1))
+          sent.push({ url: String(input), body })
+          const at = stored.findIndex((item) => item.id === id)
+          stored[at] = { ...stored[at], ...body }
+          return Promise.resolve(jsonResponse(stored[at]))
+        }
+        return Promise.resolve(jsonResponse(String(input).includes('/catalog') ? [...stored] : []))
+      }),
+    )
+    return sent
+  }
+
+  beforeEach(() => stubScreenWidth(1280))
+  afterEach(() => vi.unstubAllGlobals())
+
+  const cell = (name: string) => screen.findByRole('textbox', { name })
+  const leaveRow = (input: HTMLElement) => fireEvent.blur(input, { relatedTarget: null })
+
+  it('saves a price typed in the list and takes it back', async () => {
+    const sent = serve()
+    renderPage()
+    const price = await cell('平釘天花板，單價')
+    fireEvent.focus(price)
+    fireEvent.change(price, { target: { value: '4,200' } })
+    leaveRow(price)
+    fireEvent.click(await screen.findByRole('button', { name: '復原' }))
+    expect(await screen.findByText('「平釘天花板」已改回原來的內容')).toBeInTheDocument()
+    expect(sent.map(({ body }) => body)).toEqual([4200, 3800].map((unitPrice) => ({ trade: '木作', name: '平釘天花板', unit: '坪', unitPrice, brandModel: '', unitCost: 0 })))
+  })
+
+  it('goes down the price column with Enter and gives back what was typed with Esc', async () => {
+    const sent = serve()
+    renderPage()
+    const price = await cell('平釘天花板，單價')
+    price.focus()
+    fireEvent.change(price, { target: { value: '9' } })
+    fireEvent.keyDown(price, { key: 'Escape' })
+    fireEvent.keyDown(price, { key: 'Enter' })
+    expect(await cell('乳膠漆，單價')).toHaveFocus()
+    expect(sent).toEqual([])
+  })
+
+  it('keeps a row that cannot be saved in sight, with the reason, when the filter changes', async () => {
+    const sent = serve()
+    renderPage()
+    const name = await cell('平釘天花板，項目')
+    fireEvent.focus(name)
+    fireEvent.change(name, { target: { value: '' } })
+    leaveRow(name)
+    expect(await screen.findByRole('alert')).toHaveTextContent('還沒存：請填項目名稱')
+    fireEvent.click(screen.getByRole('button', { name: /^油漆/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('還沒存：請填項目名稱')
+    expect(sent).toEqual([])
+  })
+
+  it('narrows to one trade or to what has no price, and shows cost only on request', async () => {
+    serve()
+    renderPage()
+    await cell('平釘天花板，單價')
+    expect(screen.queryByRole('textbox', { name: '乳膠漆，成本單價' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '成本' }))
+    expect(screen.getByRole('textbox', { name: '乳膠漆，成本單價' })).toHaveValue('400')
+    fireEvent.click(screen.getByRole('button', { name: /^木作/ }))
+    expect(screen.queryByRole('textbox', { name: '乳膠漆，項目' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^未定價/ }))
+    expect(screen.getByRole('textbox', { name: '乳膠漆，項目' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: '平釘天花板，項目' })).toBeNull()
+  })
+
+  it('opens the whole item to edit or delete it', async () => {
+    serve()
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '編輯或刪除 乳膠漆' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

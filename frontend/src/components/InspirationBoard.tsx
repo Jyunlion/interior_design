@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { thumbUrl } from '../api/client.ts'
 import { inspirationPhotoUrl } from '../api/inspirations.ts'
 import type { Inspiration } from '../api/types.ts'
@@ -16,12 +17,14 @@ type Props<T extends BoardPhoto> = {
   label?: string
   selected?: number[]
   marks?: Map<number, PhotoMark>
+  current?: number
+  ref?: Ref<HTMLUListElement>
   onTap: (photo: T) => void
 }
 
-function InspirationBoard<T extends BoardPhoto>({ photos, label = '靈感照片', selected, marks, onTap }: Props<T>) {
+function InspirationBoard<T extends BoardPhoto>({ photos, label = '靈感照片', selected, marks, current, ref, onTap }: Props<T>) {
   return (
-    <ul className="inspiration-board" aria-label={label}>
+    <ul ref={ref} className="inspiration-board" aria-label={label}>
       {photos.map((photo, index) => {
         const mark = marks?.get(photo.id)
         const order = selected ? selected.indexOf(photo.id) + 1 : 0
@@ -29,7 +32,7 @@ function InspirationBoard<T extends BoardPhoto>({ photos, label = '靈感照片'
         const name = [`照片 ${index + 1}`, tagText(photo) || '沒標籤', mark && markLabels[mark]].filter(Boolean).join('，')
         return (
           <li key={photo.id} className={large ? 'inspiration-board__large' : undefined}>
-            <button type="button" className="inspiration-tile" disabled={mark === 'placed'} aria-pressed={selected && order > 0} aria-label={name} onClick={() => onTap(photo)}>
+            <button type="button" className="inspiration-tile" data-tile={photo.id} aria-current={photo.id === current || undefined} disabled={mark === 'placed'} aria-pressed={selected && order > 0} aria-label={name} onClick={() => onTap(photo)}>
               <img src={thumbUrl(inspirationPhotoUrl(photo.id))} alt="" loading="lazy" decoding="async" />
               {mark && <span className={`inspiration-tile__mark inspiration-tile__mark--${mark}`}>{markLabels[mark]}</span>}
               {!marks && photo.favourite && (

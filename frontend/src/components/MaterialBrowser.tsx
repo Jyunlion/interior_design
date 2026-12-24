@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { errorMessage, materialPhotoUrl, materialsApi, thumbUrl } from '../api/client.ts'
 import type { Material } from '../api/types.ts'
 import { filterMaterials, materialTrades, materialVendorLine } from '../lib/materials.ts'
@@ -28,10 +28,8 @@ type Props = {
   renderRow: (material: Material) => ReactNode
 }
 
-function MaterialBrowser({ empty, renderRow }: Props) {
+function MaterialBrowser(props: Props) {
   const [materials, setMaterials] = useState<Material[] | null>(null)
-  const [query, setQuery] = useState('')
-  const [trade, setTrade] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -48,6 +46,14 @@ function MaterialBrowser({ empty, renderRow }: Props) {
   if (!materials) {
     return error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>
   }
+  return <MaterialList {...props} materials={materials} />
+}
+
+type ListProps = Props & { materials: Material[]; action?: ReactNode; ref?: Ref<HTMLUListElement> }
+
+export function MaterialList({ materials, empty, renderRow, action, ref }: ListProps) {
+  const [query, setQuery] = useState('')
+  const [trade, setTrade] = useState('')
   if (materials.length === 0) {
     return empty
   }
@@ -55,7 +61,10 @@ function MaterialBrowser({ empty, renderRow }: Props) {
   const shown = filterMaterials(materials, query, trade)
   return (
     <>
-      <input className="input" type="search" aria-label="搜尋材料庫" placeholder="搜尋名稱、型號、廠商" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="material-find">
+        <input className="input" type="search" aria-label="搜尋材料庫" placeholder="搜尋名稱、型號、廠商" value={query} onChange={(event) => setQuery(event.target.value)} />
+        {action}
+      </div>
       {trades.length > 1 && (
         <div className="chip-row" role="group" aria-label="用工種篩選">
           {trades.map((filter) => (
@@ -74,7 +83,7 @@ function MaterialBrowser({ empty, renderRow }: Props) {
       {shown.length === 0 ? (
         <p className="empty">找不到符合的材料。</p>
       ) : (
-        <ul className="group" aria-label="材料">
+        <ul ref={ref} className="group material-list" aria-label="材料">
           {shown.map((material) => (
             <li key={material.id}>{renderRow(material)}</li>
           ))}

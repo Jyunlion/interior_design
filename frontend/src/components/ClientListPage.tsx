@@ -13,10 +13,12 @@ import { mostUrgentFirst, type SheetNotice } from '../lib/sheetNotices.ts'
 import type { SharedSpecs, Spec } from '../lib/sharedSpecs.ts'
 import { useGuardedClose, useGuardedSend } from '../lib/unsavedEdits.ts'
 import { type RowEditors, useRowEditors } from '../lib/useRowEditors.ts'
+import { useSheetPlan } from '../lib/useSheetPlan.ts'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
 import { crewNotices } from './crewNotices.tsx'
 import ErrorText from './ErrorText.tsx'
 import { askedNotice, changesNotice, gapNotices, needsClientReminder, reminderNotice, reviewNotice } from './listNotices.tsx'
+import LoadedPart from './LoadedPart.tsx'
 import OpenedForm from './OpenedForm.tsx'
 import PageHeader from './PageHeader.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -28,6 +30,8 @@ import SheetNotices from './sheet/SheetNotices.tsx'
 import SpaceSection from './sheet/SpaceSection.tsx'
 import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
+
+const drawnKinds: Partial<Record<ListKind, 'outlet' | 'cabinet'>> = { outlets: 'outlet', cabinets: 'cabinet' }
 
 type Item = { id: number; space: string; needsReview: boolean }
 
@@ -184,7 +188,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const mainSend = !needsClientReminder(waiting) || waitsForChange(list) || editedSinceSent(list)
   return (
     <SheetActions>
-      <main className="page page--with-bar">
+      <main className="page page--with-bar page--wide desk">
         {header}
         <p className="sheet-case">{caseData?.name}</p>
         <ErrorText message={error} />
@@ -204,8 +208,8 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
           onShowNew={() => showNewVersion(list.shareToken)}
           onReviewed={() => void run(() => calls.markReviewed(caseId))}
           onRemind={() => void remind()}
+          question={asking && question}
         />
-        {asking && question}
         {any && !sends && <SheetActionItem label={sendLabel(list)} order={1} onSelect={() => share()} />}
         <SheetBar name={name}>
           {(any || !adding) && (
@@ -239,6 +243,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   onShowNew: () => void
   onReviewed: () => void
   onRemind: () => void
+  question: ReactNode
 }
 
 function ListBody<L extends { id: number; addedByClient: boolean }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[]; sentLines?: L[]; ask?: ListAsk<L> }>(props: BodyProps<S, I, L>) {
@@ -251,6 +256,8 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
   const toReview = items.filter((item) => item.needsReview)
   const changes = list.awaiting && clientSees ? props.changesSince(clientSees, items) : []
   const crewNews = props.crew?.news.news
+  const plan = useSheetPlan()
+  const drawn = drawnKinds[props.kind]
   const overdue = needsClientReminder(waiting) && !edited
   const goToRow = (id: number) => revealPanel(document.getElementById(`item-${id}`))
   function openRow(id: number) {
@@ -272,54 +279,60 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
 
   return (
     <>
-      {items.length === 0 && !edited ? (
-        <>
-          <p className="empty">{props.empty}</p>
-          {stack}
-        </>
-      ) : (
-        <ClientListStatus list={list} summary={props.summary(items)} opened={props.opened}>
-          {stack}
-        </ClientListStatus>
-      )}
-      {crewNews && <ShareActions reveal token={crewNews.token} title={crewNewsTitle(crewNews)} previewLabel="預覽師傅畫面" message={crewNewsMessage(crewNews, shareUrl(crewNews.token))} />}
-      <ErrorText message={props.crew?.news.error ?? ''} />
-      {props.sharing && list.shareToken && (
-        <ShareActions
-          reveal
-          token={list.shareToken}
-          title={edited ? '把修改傳給業主' : list.awaiting ? '傳給業主確認' : `${name}連結`}
-          message={props.message(messageCase, edited || list.confirmations.length > 0)}
-          previewLabel={list.unsent ? '預覽這一版' : undefined}
-          onShared={props.onSent}
-          after={
-            edited && (
-              <button type="button" className="button button--quiet button--small" onClick={props.onShowNew}>
-                不傳訊息，直接給業主看新版
-              </button>
-            )
-          }
-        />
-      )}
-      {props.imports(list, run)}
-      <div ref={props.composerArea} className="sheet-composer">
-        {props.adding === 'start' && props.composer(list, run)}
-        {props.adding === 'tap' && <OpenedForm label={props.addLabel}>{props.composer(list, run)}</OpenedForm>}
+      <div className="desk__side">
+        {items.length === 0 && !edited ? (
+          <>
+            <p className="empty">{props.empty}</p>
+            {stack}
+          </>
+        ) : (
+          <ClientListStatus list={list} summary={props.summary(items)} opened={props.opened}>
+            {stack}
+          </ClientListStatus>
+        )}
+        {crewNews && <ShareActions reveal token={crewNews.token} title={crewNewsTitle(crewNews)} previewLabel="預覽師傅畫面" message={crewNewsMessage(crewNews, shareUrl(crewNews.token))} />}
+        <ErrorText message={props.crew?.news.error ?? ''} />
+        {props.sharing && list.shareToken && (
+          <ShareActions
+            reveal
+            token={list.shareToken}
+            title={edited ? '把修改傳給業主' : list.awaiting ? '傳給業主確認' : `${name}連結`}
+            message={props.message(messageCase, edited || list.confirmations.length > 0)}
+            previewLabel={list.unsent ? '預覽這一版' : undefined}
+            onShared={props.onSent}
+            after={
+              edited && (
+                <button type="button" className="button button--quiet button--small" onClick={props.onShowNew}>
+                  不傳訊息，直接給業主看新版
+                </button>
+              )
+            }
+          />
+        )}
+        {drawn && plan && plan !== 'loading' && <LoadedPart part={plan} with={{ caseId: props.caseId, kind: drawn, rows, onOpen: openRow }} />}
+        {props.imports(list, run)}
       </div>
-      {shared && <SharedSpecsCard name="共用規格" shared={shared} />}
-      {groupBySpace(items).map((group) => (
-        <SpaceSection key={group.space} space={group.space} count={props.countOf(group.lines)}>
-          {group.lines.map((item) =>
-            props.row(
-              item,
-              list,
-              { rows, confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false, shared: shared?.specs ?? [] },
-              run,
-            ),
-          )}
-        </SpaceSection>
-      ))}
-      <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
+      <div className="desk__main">
+        <div ref={props.composerArea} className="sheet-composer">
+          {props.adding === 'start' && props.composer(list, run)}
+          {props.adding === 'tap' && <OpenedForm label={props.addLabel}>{props.composer(list, run)}</OpenedForm>}
+        </div>
+        {shared && <SharedSpecsCard name="共用規格" shared={shared} />}
+        {groupBySpace(items).map((group) => (
+          <SpaceSection key={group.space} space={group.space} count={props.countOf(group.lines)}>
+            {group.lines.map((item) =>
+              props.row(
+                item,
+                list,
+                { rows, confirmed: latest?.lines.some(({ id }) => id === item.id) ?? false, shared: shared?.specs ?? [] },
+                run,
+              ),
+            )}
+          </SpaceSection>
+        ))}
+        <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
+        {props.question}
+      </div>
     </>
   )
 }

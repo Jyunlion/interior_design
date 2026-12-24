@@ -24,7 +24,7 @@
 | 面板 | 所有 `.sheet` 變成置中的對話框（640px、高 720px 或 84%；`--short` 與快速新增依內容高度）；Escape、焦點與手機相同 |
 
 ### 其他寬螢幕頁面怎麼接
-- 頁面加 `page--wide` 就有 1200px；要左右兩欄再加 `desk`，裡面放 `desk__side` 與 `desk__main`，分欄、固定左欄和操作列對齊都由 `styles/wide-shell.css` 處理。左欄寬是 `--desk-side`，可在頁面上改。
+- 頁面加 `page--wide` 就有 1200px；要左右兩欄再加 `desk`，裡面放 `desk__side` 與 `desk__main`，分欄、固定左欄和操作列對齊都由 `styles/wide-shell.css` 處理。左欄寬是 `--desk-side`，可在頁面上改。側欄要在右邊就再加 `desk--right`；左右兩欄包在同一個 `<form>` 裡也可以。
 - 導覽寬度是 `--rail-width`，沒有導覽時是 0px。`position: fixed` 的列要寫 `left: var(--rail-width)`；`.action-bar` 已經處理。
 - `.desk__side` 自己捲動。程式要捲到裡面的區塊用 `bringIntoView`（`lib/reveal.ts`），只捲左欄，不推動右邊。
 
