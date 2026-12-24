@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
 import { editedSinceSent, listStatus, type SharedListState } from '../lib/clientList.ts'
-import { formatDateTime } from '../lib/format.ts'
+import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
@@ -12,7 +12,7 @@ function AskedNotice({ ask, asked }: AskedProps) {
     <section className="notice notice--warning need-notice" aria-label="業主請你修改">
       <p>
         <strong>{ask.askedBy} 請你修改，還沒確認</strong>
-        <span className="muted">（{formatDateTime(ask.askedAt)}）</span>
+        <span className="muted">（{formatNearDateTime(ask.askedAt)}）</span>
       </p>
       {ask.message && <p className="pre-wrap">{ask.message}</p>}
       {asked.length > 0 && <ListChanges changes={asked} />}
@@ -36,7 +36,7 @@ export function ClientListStatus({ list, summary, asked = [], changes, editedHin
       {list.ask && !list.ask.answered && <AskedNotice ask={list.ask} asked={asked} />}
       {!list.awaiting && latest && (
         <p className="muted">
-          第 {latest.version} 版，{latest.confirmedBy} 於 {formatDateTime(latest.confirmedAt)} 確認
+          第 {latest.version} 版，{latest.confirmedBy} 於 {formatNearDateTime(latest.confirmedAt)} 確認
         </p>
       )}
       {changes.length > 0 && (
@@ -70,7 +70,7 @@ export function ClientListConfirmations<L>({ confirmations, version }: { confirm
       {confirmations.map((confirmation) => (
         <section key={confirmation.version} className="card stack need-record">
           <p className="group__title">
-            第 {confirmation.version} 版・{confirmation.confirmedBy} 於 {formatDateTime(confirmation.confirmedAt)} 確認
+            第 {confirmation.version} 版・{confirmation.confirmedBy} 於 {formatNearDateTime(confirmation.confirmedAt)} 確認
           </p>
           {version(confirmation.lines)}
         </section>

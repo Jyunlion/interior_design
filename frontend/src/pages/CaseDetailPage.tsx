@@ -5,10 +5,9 @@ import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DesignAgreementsTab from '../components/case/DesignAgreementsTab.tsx'
 import ProposalsTab from '../components/case/ProposalsTab.tsx'
-import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
-import { DepositsTab, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, PaymentsTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
+import { DepositsTab, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -369,7 +368,8 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} onChanged={reload} /> : <MeetingsTab caseData={caseData} onChanged={reload} />}
+            {changeView === 'changes' && <ChangeOrdersTab caseData={caseData} onChanged={reload} />}
+            <Suspense fallback={tabLoading}>{changeView === 'meetings' && <MeetingsTab caseData={caseData} onChanged={reload} />}</Suspense>
           </>
         )}
         {tab === 'payments' && (

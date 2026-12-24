@@ -319,6 +319,11 @@ func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) listCatalog(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("all") == "true" {
+		items, err := a.store.WholeCatalog(r.Context())
+		respond(w, http.StatusOK, items, err)
+		return
+	}
 	items, err := a.store.ListCatalog(r.Context(), r.URL.Query().Get("q"))
 	respond(w, http.StatusOK, items, err)
 }

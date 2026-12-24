@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
-import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
-import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { formatMoney, formatNearDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
+import OpenedForm from '../OpenedForm.tsx'
+import SavedLine from '../SavedLine.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { useSavedRow } from '../../lib/useSavedRow.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -20,6 +23,10 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
+  const savedRow = useSavedRow(
+    'deposit',
+    deposits.map(({ id }) => id),
+  )
 
   const { load } = useFreshLoad(
     caseData.id,
@@ -49,7 +56,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   return (
     <section className="stack">
       <ErrorText message={error} reveal />
-      <p className="hint">裝修保證金、房東押金等完工後要拿回來的錢，不算支出、不影響毛利。</p>
+      {loaded && deposits.length === 0 && <p className="hint">裝修保證金、房東押金等完工後要拿回來的錢，不算支出、不影響毛利。</p>}
       {deposits.length > 0 && (
         <dl className="figure-list" aria-label="押金">
           <div>
@@ -71,30 +78,35 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
       {caseData.acceptedAt && totals.missingRefundDateCount > 0 && (
         <p className="notice notice--warning">已驗收，{totals.missingRefundDateCount} 筆押金還沒填預計退還日，補上才會提醒你去要。</p>
       )}
-      {adding ? (
-        <DepositForm
-          submitLabel="儲存"
-          onCancel={() => setAdding(false)}
-          onSubmit={async (input) => {
-            const saved = await run(() => api.createDeposit(caseData.id, input))
-            if (saved) {
-              setAdding(false)
-            }
-            return saved
-          }}
-        />
-      ) : (
-        <button type="button" className="button button--primary button--block" onClick={() => setAdding(true)}>
-          記一筆押金
-        </button>
+      {adding && (
+        <OpenedForm label="記一筆押金">
+          <DepositForm
+            submitLabel="儲存"
+            onCancel={() => setAdding(false)}
+            onSubmit={async (input) => {
+              const saved = await run(async () => savedRow.mark((await api.createDeposit(caseData.id, input)).id, '已記下'))
+              if (saved) {
+                setAdding(false)
+              }
+              return saved
+            }}
+          />
+        </OpenedForm>
       )}
       {loaded && deposits.length === 0 && !adding && <p className="empty">還沒有押金。付了管委會裝修保證金時記一筆，填預計退還日，到期沒退會在首頁提醒你。</p>}
       {deposits.length > 0 && (
         <ul className="group">
           {deposits.map((deposit) => (
-            <DepositRow key={deposit.id} caseId={caseData.id} deposit={deposit} run={run} />
+            <DepositRow key={deposit.id} anchor={savedRow.anchorOf(deposit.id)} savedText={savedRow.textOf(deposit.id)} caseId={caseData.id} deposit={deposit} run={run} />
           ))}
         </ul>
+      )}
+      {!adding && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+            記一筆押金
+          </button>
+        </ActionBar>
       )}
     </section>
   )
@@ -102,7 +114,9 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
 
 const depositPayeeChoices: PayeeChoices = { options: [], tradeOf: () => undefined, contacts: [], onAliasAdded: () => {} }
 
-function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit; run: Run }) {
+type RowProps = { caseId: number; deposit: Deposit; run: Run; anchor: string; savedText: string }
+
+function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [refunding, setRefunding] = useState(false)
   const [expensing, setExpensing] = useState(false)
@@ -110,6 +124,21 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
   const withheld = depositWithheld(deposit)
   const canExpense = withheld > 0 && deposit.expenseId === null
   const showOffer = offeringExpense && canExpense && !expensing && !refunding
+
+  const hasFoot = !refunding && !expensing && (!deposit.refundedOn || (canExpense && !showOffer))
+  const { menu, confirm } = useRowMenu({
+    subject: `${deposit.payee} ${formatMoney(deposit.amount)}`,
+    bare: !hasFoot,
+    actions: [
+      ...(deposit.refundedOn ? [{ label: '取消已退', onSelect: () => void run(() => api.undoDepositRefund(deposit.id)) }] : []),
+      { label: '編輯', onSelect: () => setEditing(true) },
+    ],
+    remove: {
+      label: `${deposit.payee} ${formatMoney(deposit.amount)}`,
+      consequence: deposit.expenseId ? '已經記成支出的部分不會刪。' : '',
+      onDelete: deleteThenReload(run, () => api.deleteDeposit(deposit.id)),
+    },
+  })
 
   function startExpense() {
     setOfferingExpense(false)
@@ -137,8 +166,9 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
   }
 
   return (
-    <li className="group__item">
-      <div className="row">
+    <li id={anchor} className="group__item saved-row">
+      <SavedLine text={savedText} />
+      <div className="card-head">
         <span className="group__title">
           {deposit.payee}
           {deposit.overdue && (
@@ -155,15 +185,16 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           )}
         </span>
         <Money amount={deposit.amount} />
+        {!hasFoot && !refunding && !expensing && menu}
       </div>
       <span className="muted">
-        {formatPlanDay(deposit.paidOn)} 付
-        {deposit.expectedRefundOn && !deposit.refundedOn && `，預計 ${formatPlanDay(deposit.expectedRefundOn)} 退`}
+        {formatNearDate(deposit.paidOn)} 付
+        {deposit.expectedRefundOn && !deposit.refundedOn && `，預計 ${formatNearDate(deposit.expectedRefundOn)} 退`}
         {deposit.note && `，${deposit.note}`}
       </span>
       {deposit.refundedOn && (
         <p>
-          {formatPlanDay(deposit.refundedOn)} 退回 <Money amount={deposit.refundedAmount} />
+          {formatNearDate(deposit.refundedOn)} 退回 <Money amount={deposit.refundedAmount} />
           {withheld > 0 && (
             <>
               ，被扣 <Money amount={withheld} />
@@ -223,34 +254,21 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           </div>
         </div>
       )}
-      {!refunding && !expensing && (
-        <div className="button-row">
-          {canExpense && !showOffer && (
-            <button type="button" className="button button--primary button--small" onClick={startExpense}>
+      {hasFoot && (
+        <div className="card-foot">
+          {canExpense ? (
+            <button type="button" className="button button--secondary button--small" onClick={startExpense}>
               記成支出
             </button>
-          )}
-          {!deposit.refundedOn && (
-            <button type="button" className="button button--primary button--small" onClick={() => setRefunding(true)}>
+          ) : (
+            <button type="button" className="button button--secondary button--small" onClick={() => setRefunding(true)}>
               標記已退
             </button>
           )}
-          {deposit.refundedOn && (
-            <button type="button" className="button button--quiet button--small" onClick={() => run(() => api.undoDepositRefund(deposit.id))}>
-              取消已退
-            </button>
-          )}
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
-            編輯
-          </button>
-          <ProposalDelete
-            label={`${deposit.payee} ${formatMoney(deposit.amount)}`}
-            action="刪除"
-            consequence={deposit.expenseId ? '已經記成支出的部分不會刪。' : ''}
-            onDelete={deleteThenReload(run, () => api.deleteDeposit(deposit.id))}
-          />
+          {menu}
         </div>
       )}
+      {confirm}
     </li>
   )
 }

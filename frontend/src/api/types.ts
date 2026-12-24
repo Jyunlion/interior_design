@@ -304,6 +304,7 @@ export type CatalogInput = {
 export type CatalogItem = CatalogInput & {
   id: number
   useCount: number
+  lastUsedAt?: string | null
 }
 
 export type QuoteStatus = 'draft' | 'sent' | 'confirmed' | 'superseded'

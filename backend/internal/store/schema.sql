@@ -1738,3 +1738,5 @@ CREATE TABLE IF NOT EXISTS first_meeting_questions (
 );
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS first_meeting_done_at TEXT;
 ALTER TABLE crew_claims ADD COLUMN IF NOT EXISTS adjust_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS last_used_at TEXT;
+UPDATE catalog_items SET last_used_at = updated_at WHERE last_used_at IS NULL AND use_count > 0;

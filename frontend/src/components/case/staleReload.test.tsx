@@ -96,9 +96,10 @@ describe('a list asked for before an edit that arrives after it', () => {
     const arrive = server.delayNext(list)
     view.rerender(<CaseMaterialOrders caseData={caseData} refresh={1} onChanged={nothing} />)
     fireEvent.click(arrived)
-    expect(await screen.findByRole('button', { name: '改回未到：地磚' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: '記成支出：地磚' })).toBeVisible()
     await arriveLate(arrive)
-    expect(screen.getByRole('button', { name: '改回未到：地磚' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '記成支出：地磚' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: '已到貨：地磚' })).toBeNull()
   })
 
   it('keeps a selection that goes back to be ordered', async () => {

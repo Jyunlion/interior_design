@@ -4,7 +4,7 @@ import type { CrewClaim } from '../../api/types.ts'
 import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimsAnchor, designerClaimStatus, shortfallReason } from '../../lib/crewClaims.ts'
-import { formatDateTime, unbrokenMoney } from '../../lib/format.ts'
+import { formatNearDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -29,11 +29,11 @@ function ClaimItem({ claim: listed, before, resolved, onResolved, onChanged, onC
       </div>
       <span className="pre-wrap">{claim.description}</span>
       <span className="muted">
-        {claim.trade}・{claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmittedFrom ? '修改後重送' : '從進場連結請款'}
+        {claim.trade}・{claim.claimant} {formatNearDateTime(claim.createdAt)} {claim.resubmittedFrom ? '修改後重送' : '從進場連結請款'}
         {before && before.amount !== claim.amount && `，原本請 ${unbrokenMoney(before.amount)}`}
       </span>
       {recorded !== claim.amount && <span className="muted">記成支出 {unbrokenMoney(recorded)}{why && `：${why}`}</span>}
-      {claim.status === 'withdrawn' && claim.resolvedAt && <span className="muted">師傅 {formatDateTime(claim.resolvedAt)} {claim.resubmitted ? '改好重送' : '撤回'}</span>}
+      {claim.status === 'withdrawn' && claim.resolvedAt && <span className="muted">師傅 {formatNearDateTime(claim.resolvedAt)} {claim.resubmitted ? '改好重送' : '撤回'}</span>}
       {claim.status === 'returned' && <span className="muted">退回原因：{claim.returnReason}</span>}
       {claim.status === 'returned' && claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
       {claim.photoIds.length > 0 && (

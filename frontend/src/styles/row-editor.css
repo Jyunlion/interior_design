@@ -1,3 +1,7 @@
+.row-editor:empty {
+  display: none;
+}
+
 .row-editor__saved {
   display: flex;
   align-items: center;

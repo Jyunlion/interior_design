@@ -117,6 +117,52 @@ describe('PunchTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '退回請師傅再修' }))
     await vi.waitFor(() => expect(calls).toContain('/api/punch-items/2/reopen'))
   })
+
+  it('keeps the open items first, folds earlier fixes and only opens the form when asked, again and again', async () => {
+    const old: PunchItem = { ...crack, id: 3, description: '開關面板歪', status: 'fixed', fixedAt: '2026-12-05T00:00:00Z' }
+    let items = [crack, old]
+    const created: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/punch-items')) {
+          const body = JSON.parse(String(init.body))
+          created.push(body)
+          items = [...items, { ...crack, ...body, id: 10 + created.length }]
+          return json(items.at(-1))
+        }
+        if (init?.method === 'POST') {
+          items = items.map((item) => (url.includes(`/punch-items/${item.id}/`) ? { ...item, status: 'fixed', fixedAt: '2026-12-13T00:00:00Z' } : item))
+          return json({})
+        }
+        return json(url.includes('/punch-items') ? items : [])
+      }),
+    )
+    render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    const open = (await screen.findByText('天花板裂縫')).closest('ul') as HTMLElement
+    expect(within(open).queryByText('開關面板歪')).toBeNull()
+    expect(screen.getByText('已改善 1 項').closest('details')).not.toHaveAttribute('open')
+    expect(screen.queryByRole('group', { name: '新增缺失' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '新增缺失' }))
+    const form = within(screen.getByRole('group', { name: '新增缺失' }))
+    fireEvent.change(form.getByLabelText('位置'), { target: { value: '客浴' } })
+    fireEvent.change(form.getByLabelText('缺失說明'), { target: { value: '磁磚空心' } })
+    fireEvent.click(form.getByRole('button', { name: '新增缺失' }))
+    expect(await form.findByText(/已記下 1 項/)).toBeInTheDocument()
+    expect(form.getByLabelText('位置')).toHaveValue('客浴')
+    expect(form.getByLabelText('缺失說明')).toHaveValue('')
+    fireEvent.click(form.getByRole('button', { name: '完成' }))
+    expect(created).toHaveLength(1)
+    expect(screen.queryByRole('group', { name: '新增缺失' })).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button', { name: '已改善' })[0])
+    expect(await within(open).findByRole('button', { name: '重新列為待改善' })).toBeVisible()
+    expect(within(open).getByText('天花板裂縫')).toBeInTheDocument()
+    expect(screen.getByText('已改善 1 項')).toBeInTheDocument()
+  })
+
   it('ignores a reload that answers after a newer one when marking items fixed quickly', async () => {
     let items: PunchItem[] = [crack, { ...crack, id: 2, location: '客浴', description: '門關不緊' }]
     const reloads: (() => void)[] = []

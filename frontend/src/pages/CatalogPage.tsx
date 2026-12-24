@@ -1,65 +1,94 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CatalogInput, CatalogItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
-import CatalogItemForm from '../components/CatalogItemForm.tsx'
-import ErrorText from '../components/ErrorText.tsx'
-import CatalogPrice from '../components/CatalogPrice.tsx'
+import CatalogItemSheet from '../components/CatalogItemSheet.tsx'
+import { type CatalogMark, CatalogRows, CatalogTrades } from '../components/CatalogList.tsx'
 import CatalogPriceAdjust from '../components/CatalogPriceAdjust.tsx'
+import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
+import { catalogGroupKey, catalogGroups, catalogRowId, recentlyUsed, searchCatalog } from '../lib/catalogList.ts'
+import { revealWhenSettled } from '../lib/reveal.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
-import { type RowKey, useRowEditors } from '../lib/useRowEditors.ts'
-import RowEditor from '../components/RowEditor.tsx'
+import '../styles/catalog.css'
+import '../styles/list-cards.css'
 
+type Editing = { item: CatalogItem | null; place: string }
+
+const recentCount = 6
+const smallCatalog = 12
+
+const tradePlace = (item: CatalogItem) => `trade-${catalogGroupKey(item)}`
+const isUnpriced = (item: CatalogItem) => item.unitPrice === 0
 
 function CatalogPage() {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<CatalogItem[]>([])
   const [error, setError] = useState('')
-  const rows = useRowEditors()
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [mark, setMark] = useState<CatalogMark | null>(null)
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const [loaded, setLoaded] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
   const [notice, setNotice] = useState('')
   const [onlyUnpriced, setOnlyUnpriced] = useState(false)
   const [confirmingBulk, setConfirmingBulk] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
   const startRequest = useLatestRequest()
 
-  const showListed = useEffectEvent((listed: CatalogItem[]) => {
-    setItems((current) => [...current.filter((item) => rows.isOpen(item.id) && !listed.some(({ id }) => id === item.id)), ...listed])
-    setLoaded(true)
-  })
+  const load = useCallback(() => {
+    const isLatest = startRequest()
+    api
+      .wholeCatalog()
+      .then((listed) => {
+        if (isLatest()) {
+          setItems(listed)
+          setLoaded(true)
+        }
+      })
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+  }, [startRequest])
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const isLatest = startRequest()
-      api
-        .listCatalog(query)
-        .then((listed) => {
-          if (isLatest()) {
-            showListed(listed)
-          }
-        })
-        .catch((failure) => isLatest() && setError(errorMessage(failure)))
-    }, 200)
-    return () => clearTimeout(timer)
-  }, [query, reloadKey, startRequest])
+  useEffect(load, [load])
 
-  function starterAdded(message: string) {
+  function reloaded(message: string) {
     setNotice(message)
     setError('')
-    setReloadKey((key) => key + 1)
+    load()
   }
 
-  async function save(row: RowKey, action: () => Promise<CatalogItem>): Promise<boolean> {
+  function close() {
+    const at = editing
+    setEditing(null)
+    setError('')
+    const opener = at?.item ? document.getElementById(catalogRowId(at.place, at.item.id)) : addButton.current
+    opener?.focus({ preventScroll: true })
+  }
+
+  async function save(input: CatalogInput): Promise<boolean> {
+    if (!editing) {
+      return false
+    }
+    const { item, place } = editing
     try {
-      const saved = await action()
-      startRequest()
-      setItems((current) => (current.some((item) => item.id === saved.id) ? current.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...current]))
-      rows.close(row)
-      setError('')
+      const saved = item ? await api.updateCatalogItem(item.id, input) : await api.createCatalogItem(input)
+      const savedPlace = item && !place.startsWith('trade-') ? place : tradePlace(saved)
+      const known = items.some(({ id }) => id === saved.id)
+      setItems((current) => (known ? current.map((one) => (one.id === saved.id ? saved : one)) : [saved, ...current]))
+      setMark({ id: saved.id, place: savedPlace, text: item ? '已儲存' : '已加入' })
+      setToggled((current) => (savedPlace === tradePlace(saved) ? { ...current, [catalogGroupKey(saved)]: true } : current))
+      if (!item) {
+        setQuery('')
+        setOnlyUnpriced(false)
+      }
+      close()
+      if (loaded) {
+        startRequest()
+      } else {
+        load()
+      }
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -72,7 +101,7 @@ function CatalogPage() {
       await api.deleteCatalogItem(id)
       startRequest()
       setItems((current) => current.filter((item) => item.id !== id))
-      rows.close(id)
+      setEditing(null)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -82,33 +111,43 @@ function CatalogPage() {
   async function deleteUnpriced() {
     try {
       const { deleted } = await api.deleteUnpricedCatalog()
-      startRequest()
-      setItems((current) => current.filter((item) => item.unitPrice > 0 || item.useCount > 0))
-      setNotice(`已刪除 ${deleted} 個未定價項目`)
       setConfirmingBulk(false)
       setOnlyUnpriced(false)
-      setError('')
-      setReloadKey((key) => key + 1)
+      reloaded(`已刪除 ${deleted} 個未定價項目`)
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
-  const unpriced = items.filter((item) => item.unitPrice === 0)
+  useEffect(() => {
+    const row = mark ? document.getElementById(catalogRowId(mark.place, mark.id)) : null
+    row?.focus({ preventScroll: true })
+    return row ? revealWhenSettled(row) : undefined
+  }, [mark])
+
+  const unpriced = items.filter(isUnpriced)
   const filtering = onlyUnpriced && unpriced.length > 0
-  const adding = rows.isOpen('new')
-  const shown = filtering ? items.filter((item) => item.unitPrice === 0 || rows.isOpen(item.id)) : items
+  const searching = query.trim() !== ''
+  const pool = filtering ? unpriced : items
+  const found = useMemo(() => searchCatalog(pool, query), [pool, query])
+  const recent = filtering || items.length <= smallCatalog ? [] : recentlyUsed(items, recentCount)
+  const groups = catalogGroups(pool)
+  const openAtFirst = filtering || items.length <= smallCatalog || groups.length === 1
+  const isOpen = (key: string) => toggled[key] ?? openAtFirst
   const deletable = unpriced.filter((item) => item.useCount === 0).length
   const kept = unpriced.length - deletable
+  const edit = (item: CatalogItem, place: string) => setEditing({ item, place })
 
   return (
     <main className="page page--with-bar">
       <PageHeader title="項目庫" />
       <LibrarySwitch />
-      <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
-      <QuoteBundleManager />
-      {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={starterAdded} />}
-      <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="catalog-find">
+        <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button ref={addButton} type="button" className="button button--secondary" onClick={() => setEditing({ item: null, place: '' })}>
+          ＋ 新增項目
+        </button>
+      </div>
       {unpriced.length > 0 && (
         <div className="chip-row" role="group" aria-label="篩選項目庫">
           <button
@@ -118,74 +157,41 @@ function CatalogPage() {
             onClick={() => {
               setOnlyUnpriced(!filtering)
               setConfirmingBulk(false)
+              setToggled({})
             }}
           >
             未定價（{unpriced.length}）
           </button>
         </div>
       )}
-      <ErrorText message={error} />
-      {!adding && (
-        <button type="button" className="button button--secondary button--block" onClick={() => rows.open('new')}>
-          ＋ 新增項目
-        </button>
-      )}
-      <RowEditor rows={rows} row="new">
-        <CatalogItemForm submitLabel="加入項目庫" onSubmit={(input: CatalogInput) => save('new', () => api.createCatalogItem(input))} onCancel={() => rows.close('new')} />
-      </RowEditor>
+      {!editing && <ErrorText message={error} />}
       {notice && (
         <p className="notice" role="status">
           {notice}
         </p>
       )}
-      {loaded && items.length === 0 && !error && !adding && (
-        <p className="empty">{query.trim() ? `找不到「${query.trim()}」。` : '項目庫還是空的。先加入常用項目範本，報價時點選就好，不用每項手打；之後送出的報價也會自動存進來。'}</p>
-      )}
-      {loaded && items.length === 0 && !query.trim() && !error && !adding && (
-        <StarterCatalogButton prominent onAdded={starterAdded} onError={setError} />
+      {!loaded && !error && items.length === 0 && <p className="muted">載入中…</p>}
+      {loaded && items.length === 0 && !error && (
+        <>
+          <p className="empty">項目庫還是空的。先加入常用項目範本，報價時點選就好，不用每項手打；之後送出的報價也會自動存進來。</p>
+          <StarterCatalogButton prominent onAdded={reloaded} onError={setError} />
+        </>
       )}
       {filtering && <p className="hint">未定價項目加入報價後，送出前要填單價。</p>}
-      {shown.length > 0 && (
-        <ul className="group">
-          {shown.map((item) =>
-            rows.isOpen(item.id) ? (
-              <li key={item.id} className="group__item">
-                <RowEditor rows={rows} row={item.id}>
-                  <CatalogItemForm
-                    initial={item}
-                    framed={false}
-                    submitLabel="儲存"
-                    onSubmit={(input) => save(item.id, () => api.updateCatalogItem(item.id, input))}
-                    onCancel={() => rows.close(item.id)}
-                    onDelete={() => handleDelete(item.id)}
-                  />
-                </RowEditor>
-              </li>
-            ) : (
-              <li key={item.id} className="group__link">
-                <span className="group__main">
-                  <span className="group__title">{item.name}</span>
-                  <span className="muted">
-                    {[item.trade, item.unit, item.brandModel].filter(Boolean).join('，')}，用過 {item.useCount} 次
-                  </span>
-                </span>
-                <span className="group__aside">
-                  <CatalogPrice amount={item.unitPrice} />
-                  <button
-                    type="button"
-                    className="button button--small button--quiet"
-                    onClick={() => rows.open(item.id)}
-                    aria-label={`編輯 ${item.name}`}
-                  >
-                    編輯
-                  </button>
-                </span>
-              </li>
-            ),
+      {searching && items.length > 0 && (found.length > 0 ? <CatalogRows key={query} place="found" items={found} mark={mark} withTrade onEdit={edit} /> : <p className="empty">找不到「{query.trim()}」。</p>)}
+      {!searching && (
+        <>
+          {recent.length > 0 && (
+            <section className="stack" aria-label="最近用過">
+              <h2 className="section-title">最近用過</h2>
+              <CatalogRows place="recent" items={recent} mark={mark} withTrade onEdit={edit} />
+            </section>
           )}
-        </ul>
+          {recent.length > 0 && <h2 className="section-title">依工種</h2>}
+          <CatalogTrades groups={groups} isOpen={isOpen} onToggle={(key) => setToggled({ ...toggled, [key]: !isOpen(key) })} mark={mark} onEdit={edit} />
+        </>
       )}
-      {filtering && !query.trim() && deletable > 0 && (
+      {filtering && !searching && deletable > 0 && (
         <div className="stack">
           {confirmingBulk ? (
             <>
@@ -208,7 +214,22 @@ function CatalogPage() {
           )}
         </div>
       )}
-      {items.length > 0 && !query.trim() && !filtering && <StarterCatalogButton onAdded={starterAdded} onError={setError} />}
+      <div className="stack catalog-tools" hidden={searching || filtering}>
+        <QuoteBundleManager />
+        {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={reloaded} />}
+        {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
+        <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
+      </div>
+      {editing && (
+        <CatalogItemSheet
+          key={editing.item?.id ?? 'new'}
+          item={editing.item}
+          error={error}
+          onSubmit={save}
+          onDelete={() => editing.item && void handleDelete(editing.item.id)}
+          onClose={close}
+        />
+      )}
       <AppNav />
     </main>
   )

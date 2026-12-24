@@ -5,7 +5,7 @@ import type { CrewIssue } from '../../api/types.ts'
 import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
 import { foldRows } from '../../lib/foldRows.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatNearDateTime } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
@@ -136,7 +136,7 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
         <StatusBadge status={badge.badge} label={badge.text} />
       </div>
       <p className="pre-wrap">{issue.description}</p>
-      <span className="muted">{formatDateTime(issue.createdAt)} 回報</span>
+      <span className="muted">{formatNearDateTime(issue.createdAt)} 回報</span>
       {issue.photoIds.length > 0 && (
         <div className="photo-grid">
           {issue.photoIds.map((id) => (

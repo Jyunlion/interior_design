@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openHome } from './designer.ts'
+import { homeTask, logIn, openHome, pickFromMore } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix, worksEveryDay } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -92,11 +92,11 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
     await upload('木作立面圖', ['木作'])
     await upload('平面配置圖', [])
     await upload('配電圖', [])
-    await documentRow('配電圖').getByRole('button', { name: '標工種' }).click()
+    await pickFromMore(documentRow('配電圖'), '標工種')
     await documentRow('配電圖').getByRole('button', { name: '水電', exact: true }).click()
     await documentRow('配電圖').getByRole('button', { name: '儲存工種' }).click()
     await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
-    await documentRow('配電圖').getByRole('button', { name: '上傳新版本' }).click()
+    await pickFromMore(documentRow('配電圖'), '上傳新版本')
     await page.locator('input[type="file"]').setInputFiles({ name: 'v2.png', mimeType: 'image/png', buffer: png })
     await page.getByRole('button', { name: '上傳', exact: true }).click()
     await expect(documentRow('配電圖').getByText('第 2 版').first()).toBeVisible()

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestSourceName, clientRequestTitle, convertedRequestMessage, declineReplyMessage } from '../../lib/clientRequests.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatNearDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -177,7 +177,7 @@ export function RequestItem({ request, context, title = clientRequestTitle(reque
       </div>
       <p className="pre-wrap">{request.description}</p>
       <span className="muted">
-        {request.requester} {formatDate(request.createdAt)} 從{clientRequestSourceName(request) || '進度'}連結提出
+        {request.requester} {formatNearDate(request.createdAt)} 從{clientRequestSourceName(request) || '進度'}連結提出
       </span>
       {request.photoIds.length > 0 && (
         <div className="photo-grid">

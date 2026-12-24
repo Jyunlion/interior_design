@@ -8,7 +8,7 @@ import { type ListKind, listPath } from '../lib/clientList.ts'
 import { crewClaimsAnchor } from '../lib/crewClaims.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { crewRequestsAnchor } from '../lib/crewRequests.ts'
-import { formatDateTime } from '../lib/format.ts'
+import { formatNearDateTime } from '../lib/format.ts'
 import { itemSizesPath } from '../lib/itemSizes.ts'
 import { groupActivities, withoutListed, type ActivityGroup } from '../lib/recentActivity.ts'
 import { caseTodosAnchor } from '../lib/todos.ts'
@@ -205,7 +205,7 @@ function ActivityRow({ activity, grouped }: { activity: Activity; grouped: boole
           </span>
           {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
           {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
-          <span className="muted">{[grouped ? '' : activity.caseName, formatDateTime(activity.at)].filter(Boolean).join('・')}</span>
+          <span className="muted">{[grouped ? '' : activity.caseName, formatNearDateTime(activity.at)].filter(Boolean).join('・')}</span>
         </span>
         <span className="chevron" aria-hidden="true">
           ›

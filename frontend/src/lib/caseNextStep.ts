@@ -24,5 +24,5 @@ export function nextStepAfterSigning({ caseId, payments: { designFees, milestone
   if (milestones.length === 0) {
     return { label: '設定付款分期，才能請款', to: `/cases/${caseId}?tab=payments` }
   }
-  return scheduled ? null : { label: '排工班', to: `/cases/${caseId}?tab=schedule` }
+  return scheduled ? null : { label: '排工班', to: `/cases/${caseId}?tab=schedule&add=crew` }
 }

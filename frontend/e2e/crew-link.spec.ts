@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
@@ -39,6 +39,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))

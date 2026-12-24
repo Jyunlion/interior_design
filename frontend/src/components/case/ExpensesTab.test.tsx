@@ -6,6 +6,7 @@ import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptN
 import type { Case, Expense } from '../../api/types.ts'
 import { makeProfit, makeTrade } from '../../test/caseProfit.ts'
 import ExpensesTab from './ExpensesTab.tsx'
+import { findRowMenu, openRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 7, name: '陳宅', summary: { contractTotal: 300000, paidTotal: 90000 } } as Case
 
@@ -39,7 +40,7 @@ describe('ExpensesTab', () => {
       }),
     )
     const { unmount } = render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '10500' } })
     const invoiceNo = screen.getByLabelText(/進項發票號碼/)
@@ -63,7 +64,7 @@ describe('ExpensesTab', () => {
     rememberIssuesInvoices(false)
     list = []
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     expect(screen.queryByLabelText(/進項發票號碼/)).toBeNull()
   })
 
@@ -88,7 +89,7 @@ describe('ExpensesTab', () => {
     const figures = await screen.findByLabelText('收支')
     await waitFor(() => expect(within(figures).getByText('支出合計').nextSibling).toHaveTextContent('NT$ 120,000'))
 
-    fireEvent.click(screen.getByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(screen.getByRole('button', { name: '記一筆支出' }))
     fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '0' } })
     expect(screen.getByRole('alert').textContent).toContain('大於 0')
@@ -122,7 +123,7 @@ describe('ExpensesTab', () => {
       }),
     )
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     const payee = screen.getByLabelText('付給誰') as HTMLInputElement
     fireEvent.change(payee, { target: { value: '水電阿明' } })
     expect(await screen.findByText('是不是阿明？')).toBeTruthy()
@@ -157,7 +158,8 @@ describe('ExpensesTab', () => {
       }),
     )
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    await findRowMenu('阿明')
+    pickFromRowMenu('編輯')
     const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
     expect(paidOn.value).toBe('2026-12-01')
     fireEvent.change(paidOn, { target: { value: '2026-11-28' } })
@@ -165,7 +167,8 @@ describe('ExpensesTab', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ paid: true, paidOn: '2026-11-28' })
 
-    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    await findRowMenu('阿明')
+    pickFromRowMenu('編輯')
     fireEvent.click(screen.getByLabelText(/還沒付/))
     expect(screen.queryByLabelText(/^付款日/)).toBeNull()
     const expected = screen.getByLabelText(/預計付款日/)
@@ -250,7 +253,7 @@ describe('ExpensesTab', () => {
       }),
     )
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
     const payee = screen.getByLabelText('付給誰')
     await vi.waitFor(() => expect(document.querySelectorAll('#expense-payees option')).toHaveLength(2))
     const options = [...document.querySelectorAll('#expense-payees option')].map((option) => [option.getAttribute('value'), option.getAttribute('label')])
@@ -368,9 +371,11 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('status')).toHaveTextContent('還有 1 筆代墊款 NT$ 32,000 沒向業主請款')
     expect(screen.getByRole('link', { name: '到「業主請款」請款' })).toHaveAttribute('href', '/cases/7?tab=payments')
     expect(screen.getByText('代墊・未請款')).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: '刪除' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /^更多：/ })).toHaveLength(3)
+    expect(within(openRowMenu({ about: '冠軍建材' })).queryByRole('menuitem', { name: '刪除' })).toBeNull()
+    expect(within(openRowMenu({ about: '全國電子' })).getByRole('menuitem', { name: '刪除' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.click(screen.getByRole('button', { name: '記一筆支出' }))
     fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '全國電子' } })
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '25000' } })
     fireEvent.click(screen.getByLabelText(/代墊（/))

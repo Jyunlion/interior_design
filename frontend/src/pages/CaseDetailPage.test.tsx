@@ -600,7 +600,7 @@ describe('CaseDetailPage', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
     expect(screen.queryByLabelText('有待業主確認的選材')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客浴' } })
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })

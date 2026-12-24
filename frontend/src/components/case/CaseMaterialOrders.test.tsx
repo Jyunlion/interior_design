@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, MaterialOrder, Selection } from '../../api/types.ts'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
+import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const tile: MaterialOrder = {
   id: 1,
@@ -112,7 +113,7 @@ describe('CaseMaterialOrders', () => {
     const arrivedRow = screen.getByText('龍頭').closest('li') as HTMLElement
     expect(within(arrivedRow).getByText('12/18（五）到貨')).toBeInTheDocument()
     expect(within(arrivedRow).queryByRole('link', { name: 'LINE 問廠商' })).toBeNull()
-    fireEvent.click(within(arrivedRow).getByRole('button', { name: '改回未到：龍頭' }))
+    pickFromRowMenu('改回未到', { within: arrivedRow })
     await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/material-orders/2/reopen'))).toBe(true))
   })
 
@@ -183,7 +184,7 @@ describe('CaseMaterialOrders', () => {
     renderOrders()
     expect(await screen.findByText('業主改選「白色亮面」，要跟廠商改單')).toBeInTheDocument()
     expect(screen.getByText('業主還在重選這項，先跟廠商說暫緩')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '編輯：霧面灰地磚' }))
+    pickFromRowMenu('編輯', { about: '霧面灰地磚' })
     fireEvent.change(await screen.findByRole('combobox', { name: /^對應的選材/ }), { target: { value: '5' } })
     expect(screen.getByRole('textbox', { name: '品項' })).toHaveValue('壁磚 白色亮面')
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
@@ -194,7 +195,8 @@ describe('CaseMaterialOrders', () => {
   it('asks before deleting an order', async () => {
     const calls = stubApi([tile])
     renderOrders()
-    fireEvent.click(await screen.findByRole('button', { name: '編輯：霧面灰地磚' }))
+    await findRowMenu('霧面灰地磚')
+    pickFromRowMenu('編輯')
     fireEvent.click(screen.getByRole('button', { name: '刪除' }))
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定刪除「霧面灰地磚」' }))

@@ -33,7 +33,7 @@ function UnseenCrew({ caseData, crew }: { caseData: Case; crew: CrewDrawingStatu
           <span className="muted">{crewDrawingStatusText(crew, todayInTaipei())}</span>
         </span>
         {!token && (
-          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`LINE 傳給${name}`} onClick={() => void prepare()}>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`LINE 傳給${name}`} onClick={() => void prepare()}>
             LINE 傳給師傅
           </button>
         )}

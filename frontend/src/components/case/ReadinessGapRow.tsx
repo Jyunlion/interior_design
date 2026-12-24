@@ -186,7 +186,7 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, onChan
           </Link>
         )}
         {action && 'prepare' in action && !share && (
-          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`${action.label}：${text}`} onClick={() => void attempt(async () => setShare(await action.prepare()))}>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`${action.label}：${text}`} onClick={() => void attempt(async () => setShare(await action.prepare()))}>
             {action.label}
           </button>
         )}

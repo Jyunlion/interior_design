@@ -1,5 +1,5 @@
 import type { SelectionTakeBack } from '../../api/types.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatNearDateTime } from '../../lib/format.ts'
 import { priceDeltaText } from '../../lib/selectionPrice.ts'
 import { selectionTitle } from '../../lib/selections.ts'
 
@@ -23,8 +23,8 @@ function TakenBackAnswers({ takeBacks, titled = false }: Props) {
         <li key={entry.id}>
           <p>
             {titled && <strong>{selectionTitle(entry)} </strong>}
-            {entry.answeredBy} 於 {formatDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
-            {formatDateTime(entry.takenBackAt)} 收回{entry.changeOrderNumber ? `，變更單 #${entry.changeOrderNumber} 草稿已拿掉這一行` : ''}
+            {entry.answeredBy} 於 {formatNearDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
+            {formatNearDateTime(entry.takenBackAt)} 收回{entry.changeOrderNumber ? `，變更單 #${entry.changeOrderNumber} 草稿已拿掉這一行` : ''}
           </p>
           {entry.clientComment && <p className="pre-wrap">當時留言：{entry.clientComment}</p>}
         </li>

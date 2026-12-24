@@ -87,7 +87,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(picks.getByText('已轉選材')).toHaveCount(2)
     await picks.getByRole('link', { name: '到選材傳給業主' }).click()
     await expect(page.getByRole('img', { name: '整體風格・木地板 樣品照片' })).toBeVisible()
-    await expect(page.getByText('目前有 2 項待業主確認')).toBeVisible()
+    await expect(page.getByText('2 項待業主確認', { exact: true })).toBeVisible()
     await page.goBack()
   })
 

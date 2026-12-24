@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseDocument, CrewDrawingStatus } from '../../api/types.ts'
 import DocumentsTab from './DocumentsTab.tsx'
+import { findRowMenu, openRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 7, name: '陳宅', clientName: '陳先生' } as Case
 
@@ -48,7 +49,7 @@ describe('DocumentsTab', () => {
     render(<DocumentsTab caseData={caseData} />)
 
     expect(await screen.findByText('第 1 版')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '上傳新版本' }))
+    pickFromRowMenu('上傳新版本')
     expect(screen.queryByLabelText('名稱')).not.toBeInTheDocument()
     const file = new File(['%PDF-1.4'], 'v2.pdf', { type: 'application/pdf' })
     fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [file] } })
@@ -58,7 +59,7 @@ describe('DocumentsTab', () => {
     expect(await screen.findByText('第 2 版')).toBeInTheDocument()
     expect(uploads[0].get('groupId')).toBe('1')
     expect(uploads[0].get('title')).toBe('水電配置圖')
-    expect(screen.getByText('舊版本（1）與刪除')).toBeInTheDocument()
+    expect(within(openRowMenu()).getByRole('menuitem', { name: '舊版本（1）與刪除' })).toBeInTheDocument()
   })
 
   it('tags a drawing with several trades, including one typed by hand', async () => {
@@ -79,7 +80,7 @@ describe('DocumentsTab', () => {
     render(<DocumentsTab caseData={caseData} />)
 
     expect(await screen.findByText('給水電工程看')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '改工種' }))
+    pickFromRowMenu('改工種')
     fireEvent.click(await screen.findByRole('button', { name: '弱電' }))
     expect(screen.getByRole('button', { name: '水電工程' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '水電工程' }))
@@ -119,7 +120,8 @@ describe('DocumentsTab', () => {
     const onChanged = vi.fn()
     render(<DocumentsTab caseData={caseData} onChanged={onChanged} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '上傳新版本' }))
+    await findRowMenu()
+    pickFromRowMenu('上傳新版本')
     expect(screen.getByRole('button', { name: '水電' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '木作' }))
     fireEvent.click(screen.getByRole('button', { name: '位置' }))
@@ -156,8 +158,9 @@ describe('DocumentsTab', () => {
     render(<DocumentsTab caseData={caseData} />)
 
     expect(await screen.findByText('師傅看過的紀錄（1）')).toBeInTheDocument()
+    pickFromRowMenu('舊版本（1）與刪除')
     expect(screen.getAllByRole('button', { name: /^刪除 .+ 第 \d+ 版$/, hidden: true })).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: '上傳新版本' }))
+    pickFromRowMenu('上傳新版本')
     fireEvent.click(screen.getByLabelText('不影響施工，師傅不用重看'))
     expect(screen.queryByLabelText('這次改版影響哪些工種（可複選）')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('檔案（PDF 或照片，20 MB 以內）'), { target: { files: [new File(['x'], 'v3.pdf', { type: 'application/pdf' })] } })
@@ -232,7 +235,8 @@ describe('DocumentsTab', () => {
     )
     render(<DocumentsTab caseData={caseData} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '傳檔案連結' }))
+    await findRowMenu()
+    pickFromRowMenu('傳檔案連結')
     expect(await screen.findByText('檔案連結：只能看圖，傳給師傅或業主')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'LINE 傳檔案連結' })).toHaveAttribute('href', expect.stringContaining('filetok'))
     expect(screen.getByRole('button', { name: '請業主確認這一版' })).toBeInTheDocument()
@@ -247,7 +251,7 @@ describe('DocumentsTab', () => {
 
     expect(await screen.findByText('業主已確認 v3（12/20）')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王先生 的簽名' })).toHaveAttribute('src', '/api/signatures/drawing/3')
-    expect(screen.getByRole('region', { name: '圖面確認提醒' })).toHaveTextContent('業主還沒簽名確認')
+    expect(screen.getByRole('region', { name: '圖面確認提醒' })).toHaveTextContent('還沒簽名')
   })
 })
 

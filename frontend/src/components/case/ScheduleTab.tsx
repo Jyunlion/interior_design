@@ -43,10 +43,12 @@ import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import CrewNewsNotice from '../CrewNewsNotice.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
+import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
-import ItemActionsMenu from '../ItemActionsMenu.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
+import OpenedForm from '../OpenedForm.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
 import ShareActions from '../ShareActions.tsx'
 import UnsavedEdits from '../UnsavedEdits.tsx'
@@ -64,7 +66,6 @@ import PhotoListField from './PhotoListField.tsx'
 import StandardsField from './StandardsField.tsx'
 import { useTradeChoice } from './tradeChoice.ts'
 import { usePhotoChoice } from './photoChoice.ts'
-import DeleteConfirm from '../DeleteConfirm.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
@@ -158,15 +159,23 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderVisitId = orderVisit?.id
   const { hash, key: arrival } = useLocation()
   const asksToBook = params.get('visit') === 'meet'
+  const asksToAdd = params.get('add') === 'crew'
+  const [adding, setAdding] = useState(false)
+  const [addArrival, setAddArrival] = useState('')
+  const [dismissedStart, setDismissedStart] = useState('')
   const [booking, setBooking] = useState('')
   if (asksToBook && booking !== arrival) {
     setBooking(arrival)
   }
+  if (asksToAdd && addArrival !== arrival) {
+    setAddArrival(arrival)
+    setAdding(true)
+  }
   useEffect(() => {
-    if (asksToBook) {
-      setParams((current) => new URLSearchParams([...current].filter(([name]) => name !== 'visit')), { replace: true })
+    if (asksToBook || asksToAdd) {
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => name !== 'visit' && name !== 'add')), { replace: true })
     }
-  }, [asksToBook, setParams])
+  }, [asksToBook, asksToAdd, setParams])
   const loaded = assignments !== null
   useEffect(() => {
     const target = loaded && hash.startsWith('#schedule-') ? document.getElementById(hash.slice(1)) : null
@@ -193,16 +202,25 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     }
   }
 
-  const startWith = orderCrew && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
-  const addForm = useRef<HTMLDivElement>(null)
-  const startsWithForm = startWith !== undefined
-  useEffect(() => (startsWithForm && addForm.current ? revealWhenSettled(addForm.current) : undefined), [startsWithForm])
-
+  const startWith = orderCrew && orderCrew !== dismissedStart && assignments && contactsReady && !orderVisit ? { trade: orderTrade, crewName: orderCrew, crewPhone: contacts.find((contact) => contact.name === orderCrew)?.phone ?? '' } : undefined
   const today = todayInTaipei()
   const readiness = withoutRepeatedIssues(caseData.summary?.crewReadiness ?? [])
   const nothingMissing = nothingMissingText(caseData, assignments ?? [], today)
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
   const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
+
+  const leading = assignments && leadingCrew(assignments, today)
+  const showsForm = adding || startWith !== undefined
+
+  function startAdding() {
+    setCreated(null)
+    setAdding(true)
+  }
+
+  function stopAdding() {
+    setAdding(false)
+    setDismissedStart(orderCrew)
+  }
 
   function contactAdded(contact: CrewContact) {
     setAdded(contact)
@@ -218,30 +236,37 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <CaseCrewIssues caseId={caseData.id} onChanged={onChanged} onTodosAdded={onTodosAdded} />
       <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
       <ClientAppointments key={booking} caseData={caseData} bookMeeting={booking !== ''} onChanged={onChanged} />
-      <h2 className="section-title">工班排程</h2>
+      <h2 className="section-title">
+        <span>
+          工班排程 {assignments && assignments.length > 0 && <span className="muted">{assignments.length} 組</span>}
+        </span>
+      </h2>
       <ErrorText message={error} reveal />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
-      <div ref={addForm} id="schedule-form" className="stack">
-        {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
-        <AssignmentForm
-          key={startWith ? `order-${startWith.crewPhone}` : 'add'}
-          startWith={startWith}
-          caseId={caseData.id}
-          calendar={caseData.workCalendar}
-          crews={crews}
-          contacts={contacts}
-          photoLists={photoLists}
-          workStandards={workStandards}
-          listedElsewhere={listedPhotoNames(assignments ?? [])}
-          needs={formNeeds}
-          submitLabel="加入排程"
-          onSubmit={async (input) => {
-            const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
-            setCreated(result.value ?? null)
-            return result.ok
-          }}
-        />
-      </div>
+      {showsForm && (
+        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : 'add'} label="排工班">
+          {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
+          <AssignmentForm
+            startWith={startWith}
+            caseId={caseData.id}
+            calendar={caseData.workCalendar}
+            crews={crews}
+            contacts={contacts}
+            photoLists={photoLists}
+            workStandards={workStandards}
+            listedElsewhere={listedPhotoNames(assignments ?? [])}
+            needs={formNeeds}
+            submitLabel="加入排程"
+            onClose={stopAdding}
+            closeLabel={created ? '完成' : '取消'}
+            onSubmit={async (input) => {
+              const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+              setCreated(result.value ?? null)
+              return result.ok
+            }}
+          />
+        </OpenedForm>
+      )}
       {created && (
         <p className="notice notice--action" role="status">
           <span>
@@ -261,15 +286,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           </Link>
         </p>
       )}
-      {unlisted.length > 0 && (
-        <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
-          {unlisted.map((contact) => (
-            <DirectoryHint key={contact.name} contact={contact} onAdded={contactAdded} onDismissed={nameDismissed} />
-          ))}
-        </ul>
-      )}
-      {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
-      {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments?.length === 0 && !showsForm && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
@@ -291,6 +308,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
                 readiness={readiness.find((crew) => crew.assignmentId === assignment.id)}
                 crews={assignments}
                 today={today}
+                leads={assignment.id === leading}
                 justAdded={created?.id === assignment.id}
                 startOrder={orderVisitId === assignment.id}
                 onReminded={onChanged}
@@ -299,8 +317,28 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           ))}
         </ul>
       )}
+      {unlisted.length > 0 && (
+        <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
+          {unlisted.map((contact) => (
+            <DirectoryHint key={contact.name} contact={contact} onAdded={contactAdded} onDismissed={nameDismissed} />
+          ))}
+        </ul>
+      )}
+      {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
+      {!showsForm && (
+        <ActionBar>
+          <button type="button" className="button button--primary" onClick={startAdding}>
+            排工班
+          </button>
+        </ActionBar>
+      )}
     </section>
   )
+}
+
+function leadingCrew(assignments: CaseCrewAssignment[], today: string): number | undefined {
+  const coming = assignments.filter((assignment) => assignment.doneAt === null && assignment.endsOn >= today)
+  return (coming.find((assignment) => unseenChangeText(assignment) !== '') ?? coming[0])?.id
 }
 
 type BookingCheck = Needed & { conflicts: CrewAssignment[] }
@@ -329,9 +367,11 @@ type FormProps = {
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   onCancel?: () => void
+  onClose?: () => void
+  closeLabel?: string
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, needs, editingId, initial, startWith, submitLabel, onSubmit, onCancel, onClose, closeLabel = '取消' }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -401,6 +441,8 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
     what: `${input.trade.trim() || '新'}的排程`,
     save: storeOnceChecked,
   })
+
+  const close = useGuardedClose(form, () => onClose?.())
 
   async function store(): Promise<boolean> {
     if (amount === undefined) {
@@ -572,11 +614,9 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
         <LoadRetryNotice text="資料沒載入完（施作規範、拍照清單、通訊錄、撞期或上次的工錢），現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
       <div className="button-row button-row--split">
-        {onCancel && (
-          <button type="button" className="button button--secondary" onClick={onCancel}>
-            取消
-          </button>
-        )}
+        <button type="button" className="button button--secondary" onClick={onCancel ?? close}>
+          {closeLabel}
+        </button>
         <button type="submit" className="button button--primary" disabled={handling || amount === undefined || !input.trade.trim() || !input.startsOn} aria-busy={handling}>
           {handling ? '處理中…' : submitLabel}
         </button>
@@ -676,6 +716,7 @@ type RowProps = {
   crews: CaseCrewAssignment[]
   today: string
   justAdded: boolean
+  leads: boolean
   startOrder: boolean
   knownCrews: Crew[]
   contacts: CrewContact[]
@@ -746,9 +787,8 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
+function AssignmentRow({ assignment, crews, today, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
@@ -776,6 +816,10 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const canSendToCrew = !sharing && !unseen && (!past || payWaiting)
   const payable = (past || assignment.doneAt !== null || Boolean(assignment.dayRate)) && crewPayExpense(assignment) !== null
   const who = crewWho(assignment)
+  const sendsHere = canSendToCrew && !askedInReadiness
+  const showsSend = sendsHere && (!payable || payWaiting)
+  const dial = assignment.crewPhone && `tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`
+  const showsDial = dial !== '' && !(showsSend && payable)
   const payChoice = terms && !payOnly ? (
     <label className="checkbox">
       <input type="checkbox" checked={withPay} onChange={(e) => setPayIncluded(e.target.checked)} />
@@ -786,6 +830,21 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
   const startEditing = useGuardedClose(item, () => {
     setSaves(0)
     setEditing(true)
+  })
+
+  const { menu, confirm } = useRowMenu({
+    subject: `${assignment.trade} ${who}`,
+    actions: [
+      { label: '改期、編輯', onSelect: startEditing },
+      ...(sendsHere && !showsSend ? [{ label: '傳給師傅', onSelect: () => askThenSend() }] : []),
+      ...(dial && !showsDial ? [{ label: '撥打', onSelect: () => window.location.assign(dial) }] : []),
+      ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
+    ],
+    remove: {
+      label: `${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`,
+      consequence: crewDeleteConsequence(assignment),
+      onDelete: deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id)),
+    },
   })
 
   function stopSharing() {
@@ -916,11 +975,12 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
           caseData={caseData}
           readiness={missing}
           crewStatus={status}
+          leads={leads}
           onSendToCrew={canSendToCrew ? askThenSend : undefined}
           onChanged={onReminded}
         />
       )}
-      {unseen && <CrewNewsNotice text={unseen} who={who} onTell={sharing ? undefined : askThenSend} action={{ text: '傳給師傅', label: `傳給師傅：${unseen}` }} />}
+      {unseen && <CrewNewsNotice text={unseen} who={who} quiet={!leads} onTell={sharing ? undefined : askThenSend} action={{ text: '傳給師傅', label: `傳給師傅：${unseen}` }} />}
       <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
@@ -950,43 +1010,25 @@ function AssignmentRow({ assignment, crews, today, justAdded, startOrder, knownC
       <CrewPhotoChecklist assignment={assignment} run={run} />
       <CrewHandoffReview assignment={assignment} run={run} />
       <CrewDoneReview assignment={assignment} run={run} />
-      <div className="button-row crew-card__actions">
-        {canSendToCrew && !askedInReadiness && (
-          <button type="button" className={`button ${past ? 'button--secondary' : 'button--line'} button--small`} onClick={() => askThenSend()}>
+      <div className="card-foot">
+        {showsSend && (
+          <button type="button" className={`button ${leads ? 'button--line' : 'button--secondary'} button--small`} onClick={() => askThenSend()}>
             傳給師傅
           </button>
-        )}
-        {assignment.crewPhone && (
-          <a className="button button--secondary button--small" href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}>
-            撥打
-          </a>
         )}
         {payable && (
           <Link className="button button--secondary button--small" to={expenseLink(assignment)}>
             記工資
           </Link>
         )}
-        <ItemActionsMenu
-          text="更多"
-          label={`更多：${assignment.trade} ${who}`}
-          actions={[
-            { label: '改期、編輯', onSelect: startEditing },
-            ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
-            { label: '刪除', danger: true, onSelect: () => setDeleting(true) },
-          ]}
-        />
+        {showsDial && (
+          <a className="button button--secondary button--small" href={dial}>
+            撥打
+          </a>
+        )}
+        {menu}
       </div>
-      {deleting && (
-        <DeleteConfirm
-          label={`${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`}
-          consequence={crewDeleteConsequence(assignment)}
-          onDelete={deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id))}
-          onCancel={() => {
-            setDeleting(false)
-            document.getElementById(scheduleAnchor(assignment.id))?.querySelector<HTMLElement>('.item-menu > button')?.focus()
-          }}
-        />
-      )}
+      {confirm}
       {assignment.nextTrade && <NextTradeNotify key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions

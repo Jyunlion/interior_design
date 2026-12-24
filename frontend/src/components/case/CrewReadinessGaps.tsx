@@ -8,11 +8,12 @@ type Props = {
   caseData: Case
   readiness: CrewReadiness
   crewStatus?: string
+  leads?: boolean
   onSendToCrew?: () => void
   onChanged?: () => void
 }
 
-function CrewReadinessGaps({ caseData, readiness, crewStatus, onSendToCrew, onChanged }: Props) {
+function CrewReadinessGaps({ caseData, readiness, crewStatus, leads = true, onSendToCrew, onChanged }: Props) {
   return (
     <section className={`crew-readiness notice stack${startsSoon(readiness.startsOn, todayInTaipei()) ? ' notice--warning' : ''}`} aria-label={`${readiness.trade}進場前還缺`}>
       <strong>進場前還缺 {readiness.gaps.length} 項</strong>
@@ -22,7 +23,7 @@ function CrewReadinessGaps({ caseData, readiness, crewStatus, onSendToCrew, onCh
             <li key="crew" className="crew-readiness__line">
               <span className="crew-readiness__text">{crewStatus || readinessGapText(gap, readiness.startsOn, '')}</span>
               {onSendToCrew && (
-                <button type="button" className="button button--line button--small" onClick={onSendToCrew}>
+                <button type="button" className={`button ${leads ? 'button--line' : 'button--secondary'} button--small`} onClick={onSendToCrew}>
                   傳給師傅
                 </button>
               )}

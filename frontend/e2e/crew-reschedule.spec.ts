@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -43,6 +43,7 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('泥作')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(plannedStart)

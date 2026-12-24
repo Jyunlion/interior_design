@@ -93,7 +93,9 @@ test('a claim above the agreed pay is checked before it is recorded, and the mar
     await page.goto(`/cases/${caseId}?tab=expenses`)
     const headline = page.locator('#profit summary')
     await expect(headline).toContainText('預估毛利 最多 NT$ 82,000（27.3%）')
-    await expect(headline).toContainText('材料費還沒記齊：水電（不含料）')
+    await expect(headline).toContainText('還缺 1 個工種的材料費')
+    await headline.click()
+    await expect(page.locator('#profit').getByRole('listitem').filter({ hasText: '水電' })).toContainText('材料費還沒記齊：不含料')
     await apiCall(page, 'POST', `/cases/${caseId}/expenses`, {
       spentOn: taipeiToday(), payee: '大同水電材料行', trade: '水電', amount: 20000, note: '', paid: true, paidOn: taipeiToday(), photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '',
     })

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openCrewForm } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('day-labor crew reports two workers today and both sides see the same worker-days and amount', async ({ page, browser }) => {
@@ -13,6 +13,7 @@ test('day-labor crew reports two workers today and both sides see the same worke
 
   const crewLink = await test.step('designer schedules a day-labor crew and generates the link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await openCrewForm(page)
     await page.getByLabel('工種', { exact: true }).fill('拆除')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))

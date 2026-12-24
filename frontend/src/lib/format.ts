@@ -76,7 +76,11 @@ export function formatDateTime(iso: string | null): string {
   if (!iso) {
     return ''
   }
-  return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })
+  return `${formatDate(iso)} ${timeInTaipei(iso)}`
+}
+
+function timeInTaipei(iso: string): string {
+  return formatShortDateTime(iso).split(' ')[1]
 }
 
 export function formatShortDateTime(iso: string): string {
@@ -101,6 +105,16 @@ export function formatDate(iso: string | null): string {
     return ''
   }
   return new Date(iso).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })
+}
+
+export function formatNearDate(iso: string | null): string {
+  const date = formatDate(iso)
+  const thisYear = `${todayInTaipei().slice(0, 4)}/`
+  return date.startsWith(thisYear) ? date.slice(thisYear.length) : date
+}
+
+export function formatNearDateTime(iso: string | null): string {
+  return iso ? `${formatNearDate(iso)} ${timeInTaipei(iso)}` : ''
 }
 
 export function todayInTaipei(): string {

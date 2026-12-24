@@ -27,6 +27,7 @@ import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LookupNote from '../LookupNote.tsx'
@@ -203,6 +204,14 @@ type RowProps = {
 function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
   const arrived = materialOrderArrived(order)
   const warnings = arrived ? [] : materialOrderWarningLines(order, today)
+  const { menu } = useRowMenu({
+    subject: order.item,
+    actions: [
+      { label: '編輯', onSelect: onEdit },
+      ...(!arrived && materialOrderCanExpense(order) ? [{ label: '記成支出', onSelect: () => onExpense(true) }] : []),
+      ...(arrived ? [{ label: '改回未到', disabled: busy, onSelect: onReopen }] : []),
+    ],
+  })
   return (
     <li className="group__item material-order stack">
       <div className="row">
@@ -221,29 +230,24 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
       ) : (
-        <div className="button-row material-order__actions">
-          {materialOrderCanExpense(order) && (
-            <button type="button" className="button button--primary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
-              記成支出
-            </button>
-          )}
+        <div className="card-foot">
           {arrived ? (
-            <button type="button" className="button button--secondary button--small" aria-label={`改回未到：${order.item}`} disabled={busy} onClick={onReopen}>
-              改回未到
-            </button>
+            materialOrderCanExpense(order) && (
+              <button type="button" className="button button--secondary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
+                記成支出
+              </button>
+            )
           ) : (
             <>
-              <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+              <button type="button" className="button button--secondary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
                 已到貨
               </button>
-              <a className="button button--line button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
+              <a className="button button--quiet button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
                 LINE 問廠商
               </a>
             </>
           )}
-          <button type="button" className="button button--quiet button--small" aria-label={`編輯：${order.item}`} onClick={onEdit}>
-            編輯
-          </button>
+          {menu}
         </div>
       )}
     </li>

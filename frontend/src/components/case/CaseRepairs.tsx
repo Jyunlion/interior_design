@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, RepairRequest } from '../../api/types.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatNearDate } from '../../lib/format.ts'
 import { repairCrewMessage } from '../../lib/repairs.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -45,7 +45,7 @@ function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () =>
             </div>
             <p className="pre-wrap">{repair.description}</p>
             <span className="muted">
-              {repair.reporter} {formatDate(repair.createdAt)} 從進度連結回報
+              {repair.reporter} {formatNearDate(repair.createdAt)} 從進度連結回報
             </span>
             {repair.photoIds.length > 0 && (
               <div className="photo-grid">

@@ -5,6 +5,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { addDays, formatDay } from '../../lib/schedule.ts'
 import { settleEffects } from '../../test/settle.ts'
 import ClientAppointments from './ClientAppointments.tsx'
+import { findRowMenu, pickFromRowMenu } from '../../test/rowMenu.ts'
 
 const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
 
@@ -154,7 +155,8 @@ describe('ClientAppointments', () => {
     stubApi([{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 4), startsAt: '14:00', title: '初次見面', place: '', note: '', agreed: true, reply: null }], 'tok')
     render(<ClientAppointments caseData={caseData} />)
     const section = await screen.findByRole('region', { name: '業主到場' })
-    fireEvent.click(await within(section).findByRole('button', { name: '修改' }))
+    await findRowMenu('初次見面')
+    pickFromRowMenu('修改')
     const tick = within(section).getByLabelText('已經跟業主約好了')
     expect(tick).toBeChecked()
     fireEvent.change(within(section).getByLabelText('時間（選填）'), { target: { value: '15:00' } })

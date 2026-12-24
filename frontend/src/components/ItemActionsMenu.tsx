@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import '../styles/list-cards.css'
 
 export type ItemAction = {
   label: string
@@ -11,20 +12,31 @@ type Props = {
   label: string
   actions: ItemAction[]
   text?: string
+  bare?: boolean
+  id?: string
 }
 
-function ItemActionsMenu({ label, actions, text }: Props) {
+const spaceForHeader = 120
+
+function ItemActionsMenu({ label, actions, text, bare = false, id }: Props) {
   const [open, setOpen] = useState(false)
+  const [below, setBelow] = useState(false)
   const menuId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
+  useLayoutEffect(() => {
+    if (open && triggerRef.current && menuRef.current) {
+      setBelow(triggerRef.current.getBoundingClientRect().top - menuRef.current.offsetHeight < spaceForHeader)
+    }
+  }, [open])
+
   useEffect(() => {
     if (!open) {
       return
     }
-    menuItems()[0]?.focus()
+    menuItems()[0]?.focus({ preventScroll: true })
     function closeOnOutside(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false)
@@ -75,7 +87,7 @@ function ItemActionsMenu({ label, actions, text }: Props) {
   }
 
   return (
-    <div ref={rootRef} className="item-menu">
+    <div ref={rootRef} id={id} className={bare ? 'item-menu item-menu--bare' : 'item-menu'}>
       <button
         ref={triggerRef}
         type="button"
@@ -95,7 +107,7 @@ function ItemActionsMenu({ label, actions, text }: Props) {
         {text ?? '⋯'}
       </button>
       {open && (
-        <div ref={menuRef} id={menuId} role="menu" aria-label={label} className="item-menu__list" onKeyDown={onMenuKeyDown}>
+        <div ref={menuRef} id={menuId} role="menu" aria-label={label} className={below ? 'item-menu__list item-menu__list--below' : 'item-menu__list'} onKeyDown={onMenuKeyDown}>
           {actions.map((action) => (
             <button
               key={action.label}

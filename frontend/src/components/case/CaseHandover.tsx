@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
 import { daysWaitingSince, waitedTooLong } from '../../lib/clientReminders.ts'
-import { formatDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import {
   emptyHandoverItem,
   handoverAnchor,
@@ -20,13 +19,15 @@ import {
 } from '../../lib/handover.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { differs, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import OpenedForm from '../OpenedForm.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 
 type Props = { caseData: Case }
 
@@ -35,10 +36,11 @@ type FormProps = {
   initial?: HandoverItemInput
   submitLabel: string
   onSubmit: (input: HandoverItemInput) => Promise<boolean>
-  onCancel?: () => void
+  onCancel: () => void
+  keepsOpen?: boolean
 }
 
-function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubmit, onCancel }: FormProps) {
+function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubmit, onCancel, keepsOpen = false }: FormProps) {
   const [input, setInput] = useState<HandoverItemInput>(initial)
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -50,12 +52,14 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
     setBusy(true)
     const saved = await onSubmit({ ...input, name: input.name.trim(), note: input.note.trim() })
     setBusy(false)
-    if (saved && !onCancel) {
+    if (saved && keepsOpen) {
       setInput(emptyHandoverItem)
       setRound((current) => current + 1)
     }
     return saved
   }
+
+  const finish = useGuardedClose(form, onCancel)
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -111,11 +115,9 @@ function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubm
         alt="點交品項照片"
       />
       <div className="button-row button-row--split">
-        {onCancel && (
-          <button type="button" className="button button--secondary" onClick={onCancel}>
-            取消
-          </button>
-        )}
+        <button type="button" className="button button--secondary" onClick={keepsOpen ? () => finish() : onCancel}>
+          {keepsOpen ? '完成' : '取消'}
+        </button>
         <button type="submit" className="button button--primary" disabled={busy || !complete}>
           {submitLabel}
         </button>
@@ -133,6 +135,13 @@ type RowProps = {
 
 function HandoverRow({ caseId, item, locked, run }: RowProps) {
   const [editing, setEditing] = useState(false)
+  const label = handoverItemLabel(item)
+  const { menu, confirm } = useRowMenu({
+    subject: label,
+    bare: true,
+    actions: [{ label: '編輯', onSelect: () => setEditing(true) }],
+    remove: { label, consequence: '業主的點交清單也不會再列出。', onDelete: deleteThenReload(run, () => api.deleteHandoverItem(item.id)) },
+  })
 
   if (editing) {
     return (
@@ -156,9 +165,10 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
 
   return (
     <li className="group__item handover-item">
-      <div className="row">
-        <span className="group__title">{handoverItemLabel(item)}</span>
+      <div className="card-head">
+        <span className="group__title">{label}</span>
         <span className={`badge ${item.receivedAt ? 'badge--paid' : ''}`}>{item.receivedAt ? '業主已收到' : '業主未勾'}</span>
+        {!locked && menu}
       </div>
       {item.note && <p className="pre-wrap muted">{item.note}</p>}
       {item.photoId && (
@@ -168,14 +178,7 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
           </a>
         </div>
       )}
-      {!locked && (
-        <div className="button-row">
-          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
-            編輯
-          </button>
-          <ProposalDelete label={handoverItemLabel(item)} action="刪除" consequence="業主的點交清單也不會再列出。" onDelete={deleteThenReload(run, () => api.deleteHandoverItem(item.id))} />
-        </div>
-      )}
+      {confirm}
     </li>
   )
 }
@@ -184,6 +187,7 @@ function CaseHandover({ caseData }: Props) {
   const [data, setData] = useState<CaseHandoverData | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
+  const [writing, setWriting] = useState(false)
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
@@ -263,7 +267,7 @@ function CaseHandover({ caseData }: Props) {
       {data.signedAt ? (
         <>
           <p className="notice">
-            {data.signedBy} 已於 {formatDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
+            {data.signedBy} 已於 {formatNearDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
           </p>
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
         </>
@@ -309,7 +313,15 @@ function CaseHandover({ caseData }: Props) {
               </div>
             </div>
           )}
-          <HandoverForm caseId={caseData.id} submitLabel="加入點交清單" onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
+          {writing ? (
+            <OpenedForm label="自己填品項">
+              <HandoverForm keepsOpen caseId={caseData.id} submitLabel="加入點交清單" onCancel={() => setWriting(false)} onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
+            </OpenedForm>
+          ) : (
+            <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
+              自己填品項
+            </button>
+          )}
           {data.items.length > 0 &&
             (data.token ? (
               <ShareActions
