@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Lead, LeadActionKind } from '../api/types.ts'
-import { leadAction } from './leadActions.ts'
-import { leadDetails, leadIdleText, leadYearText } from './leads.ts'
+import { leadAction, leadNextText } from './leadActions.ts'
+import { answeredIntakeIds, leadDetails, leadIdleText, leadYearText, nextLeadMeeting, staleLeads } from './leads.ts'
 
 const base: Lead = {
   kind: 'case', id: 7, name: '林宅', clientName: '林小姐', step: 'measured', waitingFor: 'designer', idleDays: 3, stale: false, action: { kind: 'design_step' }, nextStep: { key: 'agreement', state: 'todo' },
@@ -68,5 +68,22 @@ describe('lead texts', () => {
     expect(leadIdleText({ idleDays: 9 })).toBe('9 天沒動')
     expect(leadYearText({ came: 18, design: 7, construction: 5 })).toBe('近 12 個月來了 18 位新客，其中 7 位簽了設計委託單，5 位簽了工程報價。')
     expect(leadYearText({ came: 0, design: 0, construction: 0 })).toBe('')
+  })
+
+  it('leaves filled questionnaires to their own home task', () => {
+    const board: Lead[] = [
+      { ...base, id: 1, stale: true },
+      { ...base, id: 2, kind: 'intake', step: 'intake_submitted', stale: true, action: { kind: 'create_case', targetId: 2 } },
+      { ...base, id: 3 },
+    ]
+    expect(staleLeads(board).map(({ id }) => id)).toEqual([1])
+    expect(answeredIntakeIds(board)).toEqual([2])
+    expect(leadNextText(board[1])).toBe('約見面或建立案件')
+  })
+
+  it('tells the next meeting after tomorrow, which today and tomorrow do not list', () => {
+    const meeting = (startsOn: string, name: string): Lead => ({ ...base, name, nextAppointment: { startsOn, startsAt: '14:00', title: '第一次見面' } as Lead['nextAppointment'] })
+    expect(nextLeadMeeting([meeting('2026-12-30', '王宅'), meeting('2026-12-28', '林宅'), meeting('2026-12-23', '張宅')], '2026-12-22')).toBe('12/28（一） 14:00 林宅')
+    expect(nextLeadMeeting([meeting('2026-12-23', '張宅'), base], '2026-12-22')).toBe('')
   })
 })

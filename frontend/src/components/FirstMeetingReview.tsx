@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import type { FirstMeeting, FirstMeetingFields, NeedPriority } from '../api/types.ts'
 import { groupBySpace } from '../lib/clientList.ts'
 import { type MeetingConflict, type MeetingOutcome, pickedNeedsOf, type ReviewChoices } from '../lib/firstMeetingNeeds.ts'
-import { needsPath, priorityLabel } from '../lib/needs.ts'
+import { needsPath, isAvoided, priorityLabel } from '../lib/needs.ts'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
 
 const priorityCycle: NeedPriority[] = ['must', 'want', 'budget']
@@ -97,8 +97,8 @@ function FirstMeetingReview({ caseId, meeting, outcome: { needs, fills, conflict
                       <input type="checkbox" checked={picked.some(({ sourceKey }) => sourceKey === key)} onChange={() => flip(key)} />
                       <span>{need.text}</span>
                     </label>
-                    {priority === 'fact' ? (
-                      <NeedPriorityBadge priority={priority} />
+                    {priority === 'fact' || isAvoided({ ...need, priority }) ? (
+                      <NeedPriorityBadge need={{ ...need, priority }} />
                     ) : (
                       <button
                         type="button"
@@ -106,7 +106,7 @@ function FirstMeetingReview({ caseId, meeting, outcome: { needs, fills, conflict
                         aria-label={`${need.text}：${priorityLabel(priority)}，改成${priorityLabel(next)}`}
                         onClick={() => onChoose({ ...choices, priorities: { ...choices.priorities, [key]: next } })}
                       >
-                        <NeedPriorityBadge priority={priority} />
+                        <NeedPriorityBadge need={{ ...need, priority }} />
                       </button>
                     )}
                   </div>

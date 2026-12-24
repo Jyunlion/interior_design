@@ -95,16 +95,9 @@ type leadBoard struct {
 	Year   store.LeadYear     `json:"year"`
 }
 
-type staleLead struct {
-	Kind store.LeadKind `json:"kind"`
-	ID   int64          `json:"id"`
-	Name string         `json:"name"`
-}
-
 func (a *api) registerLeads(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/leads":                       a.listLeads,
-		"GET /api/leads/stale":                 a.listStaleLeads,
 		"POST /api/client-intakes/{id}/pause":  a.pauseLead(a.store.PauseClientIntake),
 		"POST /api/client-intakes/{id}/resume": a.resumeClientIntake,
 		"POST /api/cases/{id}/pause":           a.pauseLead(a.store.PauseCaseLead),
@@ -117,11 +110,6 @@ func (a *api) registerLeads(mux *http.ServeMux) {
 func (a *api) listLeads(w http.ResponseWriter, r *http.Request) {
 	board, err := a.store.LeadBoard(r.Context())
 	respond(w, http.StatusOK, leadBoard{Leads: leadsOf(board.OpenLeads, a.todayInTaipei()), Paused: board.Paused, Year: board.Year}, err)
-}
-
-func (a *api) listStaleLeads(w http.ResponseWriter, r *http.Request) {
-	open, err := a.store.OpenLeads(r.Context())
-	respond(w, http.StatusOK, staleLeads(leadsOf(open, a.todayInTaipei())), err)
 }
 
 func (a *api) pauseLead(pause func(context.Context, int64, store.LeadPauseInput) error) http.HandlerFunc {
@@ -178,16 +166,6 @@ func leadsOf(open store.OpenLeads, today string) []lead {
 		return cmp.Compare(b.IdleDays, a.IdleDays)
 	})
 	return leads
-}
-
-func staleLeads(leads []lead) []staleLead {
-	stale := []staleLead{}
-	for _, l := range leads {
-		if l.Stale && l.Step != leadIntakeSubmitted {
-			stale = append(stale, staleLead{Kind: l.Kind, ID: l.ID, Name: l.Name})
-		}
-	}
-	return stale
 }
 
 func intakeLead(intake store.IntakeLead, today time.Time) lead {

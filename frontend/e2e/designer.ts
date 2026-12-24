@@ -22,7 +22,7 @@ export async function openHome(page: Page): Promise<Locator> {
   return today
 }
 
-export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人' | '新客'): Promise<Locator> {
+export async function openHomeFold(page: Page, name: '業主與師傅最近的回覆' | '明天要提醒的人'): Promise<Locator> {
   await page.goto('/')
   const fold = page.getByRole('region', { name, exact: true })
   await fold.getByRole('heading').first().click()

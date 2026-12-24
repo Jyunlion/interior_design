@@ -99,4 +99,12 @@ describe('NeedsGateNotice', () => {
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))
     expect(onSend).toHaveBeenCalledOnce()
   })
+
+  it('asks to avoid a dislike instead of putting it into the design', async () => {
+    stubNeeds([need(1, { text: '不要開放式' })], [need(1, { text: '不要開放式', status: 'planned' })])
+    pressSend()
+    expect(await screen.findByText(/業主「不要」的需求/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '已避開：廚房：不要開放式' }))
+    expect(await screen.findByText(/需求都處理好了/)).toBeVisible()
+  })
 })

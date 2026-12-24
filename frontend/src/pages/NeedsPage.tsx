@@ -64,7 +64,7 @@ function NeedsPage() {
             keyOf={(need) => need.sourceKey}
             line={(need) => (
               <>
-                {need.text} <NeedPriorityBadge priority={need.priority} />
+                {need.text} <NeedPriorityBadge need={need} />
               </>
             )}
             onAdd={async (picked, left) => {

@@ -7,7 +7,7 @@ const optionClass = ({ isActive }: { isActive: boolean }) => `segmented__option 
 
 function LibrarySwitch() {
   return (
-    <nav className="segmented library-switch" aria-label="項目庫分類">
+    <nav className="segmented library-switch" aria-label="素材庫分類">
       <NavLink className={optionClass} to="/catalog" end>
         報價項目
       </NavLink>

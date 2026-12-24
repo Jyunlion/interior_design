@@ -1,6 +1,6 @@
 import type { CabinetInput, Need, Outlet, OutletInput } from '../api/types.ts'
 import { cabinetDetails, isRequested, sizeMissing } from './cabinets.ts'
-import { unsettledMusts } from './needs.ts'
+import { mustsText, unsettledMusts } from './needs.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
 
@@ -41,7 +41,8 @@ export function outletNoteSpecs({ note }: Pick<OutletInput, 'note'>): Spec[] {
 }
 
 export function needGaps(needs: Need[]): SheetGap[] {
-  return sheetGap(idsOf(unsettledMusts(needs)), (count) => `「一定要」還有 ${count} 項沒處理`)
+  const musts = unsettledMusts(needs)
+  return sheetGap(idsOf(musts), (count) => `${mustsText(musts)}還有 ${count} 項沒處理`)
 }
 
 export function needsCount(needs: Need[]): string {

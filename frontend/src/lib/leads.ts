@@ -2,7 +2,7 @@ import type { Lead, LeadStep, LeadYear, StaleLead } from '../api/types.ts'
 import { remindedOnText } from './clientReminders.ts'
 import { rangeText } from './estimates.ts'
 import { intakeBudgetText } from './intakeBudget.ts'
-import { formatDay } from './schedule.ts'
+import { addDays, formatDay } from './schedule.ts'
 
 export const leadsPath = '/intakes'
 
@@ -24,6 +24,24 @@ export function leadTitle(lead: Pick<StaleLead, 'name'>): string {
   return lead.name || '未命名的新客'
 }
 
+export function staleLeads(leads: Lead[]): StaleLead[] {
+  return leads.filter(({ stale, step }) => stale && step !== 'intake_submitted')
+}
+
+export function answeredIntakeIds(leads: Lead[]): number[] {
+  return leads.filter(({ step }) => step === 'intake_submitted').map(({ id }) => id)
+}
+
+function appointmentText({ startsOn, startsAt }: NonNullable<Lead['nextAppointment']>): string {
+  return [formatDay(startsOn), startsAt].filter(Boolean).join(' ')
+}
+
+export function nextLeadMeeting(leads: Lead[], today: string): string {
+  const day = (lead: Lead) => `${lead.nextAppointment?.startsOn} ${lead.nextAppointment?.startsAt}`
+  const [next] = leads.filter(({ nextAppointment }) => nextAppointment && nextAppointment.startsOn > addDays(today, 1)).sort((a, b) => day(a).localeCompare(day(b)))
+  return next?.nextAppointment ? `${appointmentText(next.nextAppointment)} ${leadTitle(next)}` : ''
+}
+
 export function leadIdleText(lead: Pick<Lead, 'idleDays'>): string {
   return lead.idleDays > 0 ? `${lead.idleDays} 天沒動` : '今天有動靜'
 }
@@ -37,7 +55,7 @@ export function leadDetails(lead: Lead): string[] {
   const { nextAppointment } = lead
   return [
     lead.expired ? (expiredTexts[lead.step] ?? '') : '',
-    nextAppointment ? [formatDay(nextAppointment.startsOn), nextAppointment.startsAt, nextAppointment.title].filter(Boolean).join(' ') : '',
+    nextAppointment ? `${appointmentText(nextAppointment)} ${nextAppointment.title}`.trim() : '',
     intakeBudgetText({ budget: lead.budget ?? 0, budgetText: lead.budgetText }),
     lead.estimate ? `概算 ${rangeText(lead.estimate)}` : '',
     remindedOnText(lead.lastRemindedAt, lead.remindCount),

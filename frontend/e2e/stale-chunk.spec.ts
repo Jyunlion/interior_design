@@ -23,7 +23,7 @@ test('a page chunk removed by a new deploy answers 404, reloads the app once and
   })
 
   await page.goto('/catalog')
-  await expect(page.getByRole('heading', { name: '項目庫', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '報價項目庫', level: 1 })).toBeVisible()
   expect(staleStatus).toBe(404)
   expect(documentRequests).toBe(2)
 })

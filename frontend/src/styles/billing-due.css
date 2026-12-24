@@ -23,6 +23,20 @@
   font-size: 0.8125rem;
 }
 
+.action-bar__inner > .button:has(> .action-bar__installment),
+.action-bar__installment {
+  min-width: 0;
+}
+
+.action-bar__installment > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
 #milestone-split {
   scroll-margin-top: calc(var(--header-height) + 16px);
 }

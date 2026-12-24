@@ -52,7 +52,7 @@ function InspirationAddPage() {
     try {
       const result = await inspirationsApi.add(batch)
       clearLocalInspirations()
-      navigate(inspirationsPath, { replace: true, state: { notice: addedText(result) } })
+      navigate(inspirationsPath, { replace: true, state: { notice: addedText(result), added: batch.photoIds } })
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)

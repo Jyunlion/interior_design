@@ -13,10 +13,10 @@ import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { handOverChosenPhotos } from '../lib/inspirationBatch.ts'
 import { inspirationPath, newInspirationsPath } from '../lib/inspirationPlaces.ts'
-import { everyInspiration, filterInspirations, type InspirationFilter } from '../lib/inspirations.ts'
+import { everyInspiration, filterInspirations, newestFirst, type InspirationFilter } from '../lib/inspirations.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 
-type PageState = { notice?: string; opened?: boolean } | null
+type PageState = { notice?: string; added?: number[]; opened?: boolean } | null
 
 const nearlyFull = 0.9
 
@@ -29,7 +29,8 @@ function InspirationsPage() {
   const [selected, setSelected] = useState<number[] | null>(null)
   const [tagging, setTagging] = useState(false)
   const [notice, setNotice] = useState(state?.notice ?? '')
-  const photos = library.value?.photos ?? []
+  const [added] = useState(state?.added ?? [])
+  const photos = newestFirst(library.value?.photos ?? [], added)
   const limit = library.value?.limit ?? 0
   const matching = filterInspirations(photos, filter)
   const openId = Number(params.get('photo'))

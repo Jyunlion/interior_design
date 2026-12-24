@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Need, NeedLine } from '../api/types.ts'
 import { groupBySpace, spaceChoices } from './clientList.ts'
-import { alreadyListed, needChanges, needsMessage, needsProgressText, unsettledMusts } from './needs.ts'
+import { alreadyListed, mustsText, needBadge, needChanges, needsMessage, needStatusLabel, needsProgressText, unsettledMusts } from './needs.ts'
 import { needGaps, needsCount } from './sheetSummaries.ts'
 
 const line = (id: number, change: Partial<NeedLine> = {}): NeedLine => ({ id, space: '客廳', text: '大收納櫃', priority: 'must', note: '', addedByClient: false, skipReason: '', ...change })
@@ -64,5 +64,21 @@ describe('needs list', () => {
     const caseData = { name: '王宅', clientName: '王太太' }
     expect(needsMessage(caseData, false)).toContain('有沒有漏掉或寫錯')
     expect(needsMessage(caseData, true)).toContain('需求清單有更新')
+  })
+
+  it('words a dislike as something to avoid, never as something to have', () => {
+    const dislike = need(5, { text: '不要開放式廚房' })
+    expect(needBadge(dislike)).toEqual({ tone: 'avoid', label: '不要' })
+    expect(needStatusLabel(dislike, 'planned')).toBe('已避開')
+    expect(needStatusLabel(dislike, 'skipped')).toBe('避不開')
+    expect(needBadge(need(1))).toEqual({ tone: 'must', label: '一定要' })
+    expect(needStatusLabel(need(1), 'planned')).toBe('已排進設計')
+    expect(needBadge({ text: '不喜歡太亮的家', priority: 'fact' }).label).toBe('家裡狀況')
+    expect(needBadge({ text: '有預算再做的不鏽鋼檯面', priority: 'budget' }).label).toBe('有預算再做')
+  })
+
+  it('names what the open musts are', () => {
+    const dislike = need(5, { text: '不要開放式廚房' })
+    expect([mustsText([need(1)]), mustsText([dislike]), mustsText([need(1), dislike])]).toEqual(['「一定要」', '「不要」', '「一定要」和「不要」'])
   })
 })

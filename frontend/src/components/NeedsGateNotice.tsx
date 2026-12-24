@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { needsPath, needTitle } from '../lib/needs.ts'
+import { mustsText, needsPath, needTitle, plannedLabel } from '../lib/needs.ts'
 import { revealMessage } from '../lib/reveal.ts'
 import type { NeedsGate } from '../lib/useNeedsGate.ts'
 import ErrorText from './ErrorText.tsx'
@@ -32,13 +32,13 @@ function NeedsGateNotice({ gate, caseId, document, from, onSend }: Props) {
   }
   return (
     <div ref={element} className="notice notice--warning stack" role="alert">
-      <p>{open.length > 0 ? `業主「一定要」的需求，還有 ${open.length} 項沒處理。先確認這份${document}有沒有做到：` : `「一定要」的需求都排進設計了，可以傳這份${document}。`}</p>
+      <p>{open.length > 0 ? `業主${mustsText(open)}的需求，還有 ${open.length} 項沒處理。先確認這份${document}有沒有做到：` : `需求都處理好了，可以傳這份${document}。`}</p>
       <ul className="need-gate">
         {open.map((need) => (
           <li key={need.id}>
             <span>{needTitle(need)}</span>
-            <button type="button" className="button button--secondary button--small" aria-label={`已排進設計：${needTitle(need)}`} onClick={() => void gate.plan(need.id)}>
-              已排進設計
+            <button type="button" className="button button--secondary button--small" aria-label={`${plannedLabel(need)}：${needTitle(need)}`} onClick={() => void gate.plan(need.id)}>
+              {plannedLabel(need)}
             </button>
           </li>
         ))}

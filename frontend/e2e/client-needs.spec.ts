@@ -114,7 +114,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
     await expect(notice).not.toContainText('家裡有養貓')
     await expect(notice).not.toContainText('六人份洗碗機')
     await notice.getByRole('button', { name: '已排進設計：客廳：保留或沿用鋼琴' }).click()
-    const settled = page.getByRole('alert').filter({ hasText: '「一定要」的需求都排進設計了' })
+    const settled = page.getByRole('alert').filter({ hasText: '需求都處理好了' })
     await expect(settled).toBeVisible()
     await settled.getByRole('button', { name: '繼續傳' }).click()
     await expect(settled).toHaveCount(0)

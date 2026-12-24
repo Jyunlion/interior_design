@@ -12,14 +12,41 @@ export const needPriorities: { key: NeedPriority; label: string }[] = [
 
 export const needKinds: typeof needPriorities = [...needPriorities, { key: 'fact', label: '家裡狀況' }]
 
-export const needStatuses: { key: NeedStatus; label: string }[] = [
-  { key: 'open', label: '還沒處理' },
-  { key: 'planned', label: '已排進設計' },
-  { key: 'skipped', label: '這次不做' },
-]
+export const needStatuses: readonly NeedStatus[] = ['open', 'planned', 'skipped']
+
+export function isNeedStatus(status: string): status is NeedStatus {
+  return needStatuses.some((known) => known === status)
+}
 
 export function priorityLabel(priority: NeedPriority): string {
   return needKinds.find(({ key }) => key === priority)?.label ?? ''
+}
+
+const avoidedStart = /^(不要|不喜歡|不想|避免|討厭)/
+
+export function isAvoided({ text, priority }: Pick<NeedLine, 'text' | 'priority'>): boolean {
+  return (priority === 'must' || priority === 'want') && avoidedStart.test(text.trim())
+}
+
+export function needBadge(need: Pick<NeedLine, 'text' | 'priority'>): { tone: string; label: string } {
+  return isAvoided(need) ? { tone: 'avoid', label: '不要' } : { tone: need.priority, label: priorityLabel(need.priority) }
+}
+
+export function plannedLabel(need: Pick<NeedLine, 'text' | 'priority'>): string {
+  return isAvoided(need) ? '已避開' : '已排進設計'
+}
+
+export function skippedLabel(need: Pick<NeedLine, 'text' | 'priority'>): string {
+  return isAvoided(need) ? '避不開' : '這次不做'
+}
+
+export function needStatusLabel(need: Pick<NeedLine, 'text' | 'priority'>, status: NeedStatus): string {
+  return { open: '還沒處理', planned: plannedLabel(need), skipped: skippedLabel(need) }[status]
+}
+
+export function mustsText(musts: Pick<NeedLine, 'text' | 'priority'>[]): string {
+  const avoided = musts.filter(isAvoided).length
+  return [avoided < musts.length && '「一定要」', avoided > 0 && '「不要」'].filter(Boolean).join('和')
 }
 
 export function needsPath(caseId: number, from?: 'proposals' | 'quotes'): string {
@@ -83,7 +110,7 @@ function lineChanges(before: NeedLine, after: NeedLine): string[] {
     changes.push(`「${needTitle(after)}」從「${priorityLabel(before.priority)}」改成「${priorityLabel(after.priority)}」`)
   }
   if (before.skipReason !== after.skipReason) {
-    changes.push(after.skipReason ? `「${needTitle(after)}」這次不做：${after.skipReason}` : `「${needTitle(after)}」改成會做`)
+    changes.push(after.skipReason ? `「${needTitle(after)}」${skippedLabel(after)}：${after.skipReason}` : `「${needTitle(after)}」改成會${isAvoided(after) ? '避開' : '做'}`)
   }
   return changes
 }

@@ -32,11 +32,11 @@ func (tc *testClient) leadNamed(name string) lead {
 
 func (tc *testClient) staleLeadNames() []string {
 	tc.t.Helper()
-	var stale []staleLead
-	tc.do(http.MethodGet, "/api/leads/stale", nil, http.StatusOK, &stale)
 	names := []string{}
-	for _, l := range stale {
-		names = append(names, l.Name)
+	for _, l := range tc.leadBoard().Leads {
+		if l.Stale && l.Step != leadIntakeSubmitted {
+			names = append(names, l.Name)
+		}
 	}
 	return names
 }
@@ -367,16 +367,12 @@ func TestLeadQueriesDoNotGrowWithLeads(t *testing.T) {
 		return counter.count.Load() - before
 	}
 	addLeads("甲")
-	board, stale := queries("/api/leads"), queries("/api/leads/stale")
+	board := queries("/api/leads")
 	addLeads("乙")
 	addLeads("丙")
 	if again := queries("/api/leads"); again != board {
 		t.Errorf("GET /api/leads ran %d queries with 2 leads and %d with 6", board, again)
 	}
-	if again := queries("/api/leads/stale"); again != stale {
-		t.Errorf("GET /api/leads/stale ran %d queries with 2 leads and %d with 6", stale, again)
-	}
-	t.Logf("leads %d queries, stale leads %d queries", board, stale)
 }
 
 func TestLeadWithoutADesignStepSaysWhoseTurnItIs(t *testing.T) {

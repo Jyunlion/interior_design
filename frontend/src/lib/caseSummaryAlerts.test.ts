@@ -97,7 +97,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   refundedTotal: notAReminder, changeOpened: notAReminder, changeWaitingDays: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
   openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, openContractQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, cabinetRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
-  payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder,
+  payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder, waitingSince: notAReminder,
   pendingChangeTotal: { pendingChangeTotal: 3000, clientTodos: 1 },
   changeOrderWarning: { changeOrderWarning: true },
   overduePaymentsCount: { overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 },

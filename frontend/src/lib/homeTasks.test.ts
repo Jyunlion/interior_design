@@ -211,4 +211,15 @@ describe('keepItems', () => {
     expect(row(kept, 'payables')?.task.label).toContain('阿德')
     expect(keepItems(all, () => false, sources, today)).toEqual([])
   })
+
+  it('puts who waited longest first within the same urgency, whatever kind of answer is missing', () => {
+    const cases = [
+      makeCase(1, '張宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-20' } }),
+      makeCase(2, '王宅', { openClientRequests: 1, waitingSince: { clientReplies: '2026-12-05' } }),
+      makeCase(3, '陳宅', { openCrewIssues: 1, waitingSince: { crewIssues: '2026-12-14' } }),
+    ]
+    const now = homeTasks({ cases }, today)
+    expect(now.map(({ group }) => group)).toEqual(['clientReplies', 'crewIssues'])
+    expect(now[0].items.map(({ caseId, waitingDays }) => [caseId, waitingDays])).toEqual([[2, 17], [1, 2]])
+  })
 })

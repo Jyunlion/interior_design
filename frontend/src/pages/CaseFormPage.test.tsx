@@ -180,7 +180,7 @@ describe('CaseFormPage', () => {
     expect(screen.getByLabelText('業主電話')).toHaveValue('0912345678')
     expect(screen.getByLabelText('坪數')).toHaveValue('32.5')
     expect(screen.getByLabelText(/業主預算/)).toHaveValue('150')
-    expect((screen.getByLabelText('備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
+    expect((screen.getByLabelText('想怎麼住、備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
     expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌，1 張參考照片會另放一篇/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
 
@@ -204,6 +204,7 @@ describe('CaseFormPage', () => {
       </MemoryRouter>,
     )
     await screen.findByText(/已帶入新客需求調查/)
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '王宅' } })
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
     expect(await screen.findByText('概算頁')).toBeInTheDocument()
   })
@@ -318,6 +319,7 @@ describe('CaseFormPage', () => {
       </MemoryRouter>,
     )
 
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '林宅' } })
     const area = screen.getByRole('textbox', { name: /^坪數/ })
     expect(area).toHaveAttribute('inputmode', 'decimal')
     fireEvent.change(area, { target: { value: '約3' } })
@@ -607,5 +609,46 @@ describe('CaseFormPage', () => {
     fireEvent.change(screen.getByLabelText(/為什麼調整完工日/), { target: { value: '連日下雨' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('{"finishChangeSaved":true}')).toBeInTheDocument()
+  })
+
+  function renderForm(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('asks a new case about the client first and leaves the site for later', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderForm('/cases/new')
+    const place = (label: RegExp) => screen.getAllByLabelText(label)[0]
+    const order = [/^業主姓名/, /電話/, /^地址/, /^案件名稱/, /^坪數/, /預算/, /^想怎麼住、備註/, /^工地須知/].map(place)
+    order.slice(1).forEach((field, index) => expect(order[index].compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+    expect(place(/^工地須知/).closest('details')).not.toHaveAttribute('open')
+  })
+
+  it('names the case after its district until the designer names it', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderForm('/cases/new')
+    const name = screen.getByLabelText('案件名稱')
+    const address = screen.getAllByLabelText(/^地址/)[0]
+    fireEvent.change(address, { target: { value: '台北市信義區松仁路 100 號' } })
+    expect(name).toHaveValue('信義區住宅')
+    fireEvent.change(address, { target: { value: '台北市大安區和平東路 1 號' } })
+    expect(name).toHaveValue('大安區住宅')
+    fireEvent.change(name, { target: { value: '林宅' } })
+    fireEvent.change(address, { target: { value: '台北市信義區松仁路 100 號' } })
+    expect(name).toHaveValue('林宅')
+  })
+
+  it('points at the name when a case has none', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderForm('/cases/new')
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    expect(await screen.findByText('請填寫案件名稱')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^案件名稱/ })).toHaveFocus()
   })
 })

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, OpenOverpayment } from '../api/types.ts'
@@ -13,17 +13,20 @@ import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
-import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import { caseCardPath, caseStage, caseStageLabel, caseStages, matchesQuery, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, homeTasks, type CaseCounts } from '../lib/homeTasks.ts'
+import { answeredIntakeIds } from '../lib/leads.ts'
 import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { netReceived } from '../lib/settlement.ts'
+import { lazyPage } from '../lib/lazyPage.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
+
+const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
   const stage = caseStage(c)
@@ -72,7 +75,6 @@ function CaseListPage() {
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [setupShown, setSetupShown] = useState(false)
   const [backupShown, setBackupShown] = useState(false)
-  const [waitingIntakes, setWaitingIntakes] = useState<number[]>([])
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -102,6 +104,7 @@ function CaseListPage() {
   const visible = listed.filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
   const cardTasks = archived ? ownTasks : tasks.visible
   const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
+  const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
   const firstDay = useFirstDay(cases, showHomeWidgets)
 
   return (
@@ -124,7 +127,11 @@ function CaseListPage() {
           <BackupReminder onShown={setBackupShown} />
         </TodayTasks>
       )}
-      {showHomeWidgets && <IntakeNotice onWaiting={setWaitingIntakes} />}
+      {showHomeWidgets && cases && (
+        <Suspense fallback={<div className="home-fold home-entry" />}>
+          <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={todayInTaipei()} />
+        </Suspense>
+      )}
       {showHomeWidgets && <TomorrowReminders />}
       {showHomeWidgets && <RecentActivity cases={listed} waitingIntakes={waitingIntakes} />}
       {showHomeWidgets && listed.length > 0 && (
@@ -193,11 +200,6 @@ function CaseListPage() {
         {!archived && (
           <Link className="button button--quiet" to="/crews">
             師傅通訊錄
-          </Link>
-        )}
-        {!archived && (
-          <Link className="button button--quiet" to="/intakes">
-            洽談中的客人
           </Link>
         )}
         {!archived && (

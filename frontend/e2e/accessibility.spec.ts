@@ -168,7 +168,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     await designer.check('丈量展開一個空間')
     await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
     await designer.open('收支', '/money')
-    await designer.open('項目庫', '/catalog')
+    await designer.open('報價項目庫', '/catalog')
     await designer.open('工班行程看板', '/schedule')
     await page.getByRole('button', { name: '逐日清單' }).click()
     await designer.check('工班行程逐日清單')

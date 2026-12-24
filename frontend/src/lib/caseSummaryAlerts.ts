@@ -20,6 +20,7 @@ import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
 import { drawingRemindCount, focusCounts, focusLabels, focusPath, focusReason, remindCount, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
+import { waitedDays, waitedText } from './waitingSince.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 
 type AlertSource = (caseData: Case, today: string) => CaseAlert[]
@@ -468,7 +469,12 @@ const caseOnlyAlerts: readonly AlertSource[] = [otherWaitingAlert]
 
 const summarySources: readonly AlertSource[] = [...Object.values(homeTaskAlerts).filter((source) => typeof source === 'function'), ...caseOnlyAlerts]
 
+function withWait(alert: CaseAlert, summary: CaseSummary, today: string): CaseAlert {
+  const waitingDays = waitedDays(summary, alert.like, today)
+  return waitingDays ? { ...alert, waitingDays, timing: alert.timing ?? waitedText(waitingDays, false) } : alert
+}
+
 export function caseSummaryAlerts(caseData: Case, today = todayInTaipei()): CaseAlert[] {
   const alerts = summarySources.flatMap((source) => source(caseData, today)).filter((alert) => !caseData.archivedAt || !alert.until)
-  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index)
+  return alerts.filter((alert, index) => alerts.findIndex(({ key }) => key === alert.key) === index).map((alert) => withWait(alert, caseData.summary, today))
 }

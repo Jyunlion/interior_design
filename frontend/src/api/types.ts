@@ -155,6 +155,7 @@ export type CaseSummary = {
   payablesDueAmount?: number
   payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
+  waitingSince?: Record<string, string>
 }
 
 export type MaterialDelivery = { id: number; item: string; vendor?: string }
@@ -2716,7 +2717,7 @@ export type LeadYear = { came: number; design: number; construction: number }
 
 export type LeadBoard = { leads: Lead[]; paused: PausedLead[]; year: LeadYear }
 
-export type StaleLead = { kind: LeadKind; id: number; name: string }
+export type StaleLead = Pick<Lead, 'kind' | 'id' | 'name'>
 
 export type LeadPauseInput = { reason: string }
 

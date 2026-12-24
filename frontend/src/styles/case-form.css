@@ -1,0 +1,33 @@
+.form-fold {
+  border-top: 1px solid var(--rule);
+}
+
+.form-fold > summary {
+  min-height: 56px;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.form-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-fold > summary::after {
+  content: "▾";
+}
+
+.form-fold[open] > summary::after {
+  content: "▴";
+}
+
+.form-fold__later {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.form-fold[open] .form-fold__later {
+  display: none;
+}

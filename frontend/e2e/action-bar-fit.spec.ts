@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, uniqueSuffix } from './journey.ts'
 
 const lineItem = (unitPrice: number) => ({ trade: '木作', name: '全室木作', unit: '式', quantityMilli: 1000, unitPrice, brandModel: '', note: '' })
 
@@ -20,13 +20,20 @@ for (const { width, amount } of sizes) {
 
     const checkBar = async (name: string, button: string) => {
       const bar = page.locator('.action-bar__inner')
-      await expect(bar.getByRole('button', { name: button })).toBeVisible()
+      await expect(bar.getByRole('button', { name: button }).or(bar.getByRole('link', { name: button })).first()).toBeVisible()
       const problems = await bar.evaluate((element) => {
+        const linesOf = (child: Element) => {
+          const { lineHeight, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(child)
+          const range = document.createRange()
+          range.selectNodeContents(child)
+          const height = Math.min(range.getBoundingClientRect().height, child.getBoundingClientRect().height - [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth].reduce((sum, size) => sum + parseFloat(size), 0))
+          return height / parseFloat(lineHeight)
+        }
         const bounds = element.getBoundingClientRect()
         return [...element.children]
           .filter((child) => {
             const box = child.getBoundingClientRect()
-            return box.left < bounds.left - 1 || box.right > bounds.right + 1 || child.scrollWidth > child.clientWidth + 1 || child.scrollHeight > child.clientHeight + 1
+            return box.left < bounds.left - 1 || box.right > bounds.right + 1 || child.scrollWidth > child.clientWidth + 1 || child.scrollHeight > child.clientHeight + 1 || (child.matches('.button') && linesOf(child) > 2.2)
           })
           .map((child) => child.textContent)
       })
@@ -47,6 +54,15 @@ for (const { width, amount } of sizes) {
 
     await page.goto(`/cases/${caseId}?tab=payments`)
     await checkBar('payments', '請款：')
+
+    const agreement = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
+    await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, { ...designAgreementInput, feeMode: 'lump', lumpSum: amount, taxRate: 0, installments: [{ name: '簽約', percent: 100 }] })
+    const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/design-agreements/${agreement.id}/send`)
+    await apiCall(page, 'POST', `/share/${shareToken}/confirm`, { name: '林美華', signature: await drawnSignature(page) })
+    await page.goto(`/cases/${caseId}?tab=quotes`)
+    await checkBar('case-quotes', '去請款')
+    await page.goto(`/cases/${caseId}?tab=payments`)
+    await checkBar('case-design-fee', '請款')
 
     await page.goto(`/cases/${caseId}/settlement`)
     await checkBar('settlement', '結算單')

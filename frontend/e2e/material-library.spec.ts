@@ -15,7 +15,7 @@ test('designer photographs a material in a showroom, reuses it in a case and an 
 
   await test.step('add a material, photo first', async () => {
     await page.goto('/catalog')
-    await page.getByRole('navigation', { name: '項目庫分類' }).getByRole('link', { name: '材料' }).click()
+    await page.getByRole('navigation', { name: '素材庫分類' }).getByRole('link', { name: '材料' }).click()
     await expect(page.getByRole('heading', { name: '材料庫' })).toBeVisible()
     await page.getByRole('link', { name: '＋ 新增材料' }).click()
     await page.locator('input[type="file"]').setInputFiles({ name: 'tile.png', mimeType: 'image/png', buffer: png })

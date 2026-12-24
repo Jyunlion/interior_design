@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { createIntakeLink, leadRow, logIn, openHomeFold } from './designer.ts'
+import { createIntakeLink, leadRow, logIn } from './designer.ts'
 import { failedApiCalls, openClient, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -66,10 +66,10 @@ test('prospect fills the intake link with a photo and the designer turns it into
   const caseName = `${contactName} ${address}`
 
   const caseId = await test.step('designer sees the submitted intake from home and creates the prefilled case', async () => {
-    await openHomeFold(page, '新客')
-    const notice = page.locator('.notice').filter({ hasText: '填好需求調查了' })
-    await expect(notice).toBeVisible()
-    await notice.getByRole('link', { name: '查看' }).click()
+    await page.goto('/')
+    const prospects = page.getByRole('link', { name: /^洽談中的客人/ })
+    await expect(prospects).toContainText(/\d+ 位換你處理/)
+    await prospects.click()
     await expect(page).toHaveURL(/\/intakes/)
     const item = leadRow(page, contactName)
     await expect(item.getByText('換你處理')).toBeVisible()
@@ -95,8 +95,8 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(page.getByLabel('業主電話')).toHaveValue('0922-111-333')
     await expect(page.getByLabel('地址')).toHaveValue(address)
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28.5')
-    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
-    await expect(page.getByRole('textbox', { name: '備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
     await page.getByRole('button', { name: '建立案件' }).click()
     await expect(page).toHaveURL(/\/cases\/\d+$/)
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()

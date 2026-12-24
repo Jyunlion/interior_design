@@ -62,6 +62,21 @@ describe('TodayTasks snooze', () => {
     expect(screen.queryByRole('link', { name: /準備這次要談的/ })).toBeNull()
   })
 
+  it('says how long the oldest answer has been missing, apart from the words a snooze remembers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
+    const calls = stubApi([])
+    const asked = (id: number, name: string, since: string) => ({ ...billingCase(name, { openClientRequests: 1, waitingSince: { clientReplies: since } }), id })
+    renderTasks([asked(1, '林宅', '2026-12-16'), asked(2, '王宅', '2026-12-02')])
+    expect(await screen.findByText('最久等了 17 天')).toHaveClass('text-warning')
+    fireEvent.click(screen.getByRole('button', { name: /^還有 1 案/ }))
+    expect(screen.getByText('等了 3 天')).not.toHaveClass('text-warning')
+    fireEvent.click(screen.getByRole('button', { name: /^稍後再提醒：.*林宅/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^明天 .*林宅/ }))
+    await waitFor(() => expect(calls.some(({ method }) => method === 'PUT')).toBe(true))
+    expect(calls.find(({ method }) => method === 'PUT')?.body).not.toMatch(/等了/)
+  })
+
   it('snoozes a row until tomorrow or next Monday and lists it under 已延後', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))

@@ -134,12 +134,6 @@ var clientLeadLinks = []string{
 	string(ShareQuote), string(ShareProposal), string(ShareDesignAgreement), string(ShareEstimate), string(ShareNeeds), string(ShareOutlets), string(ShareCabinets), string(ShareProgress), string(ShareMeeting), string(ShareSelections), string(ShareDrawingApproval),
 }
 
-func (s *Store) OpenLeads(ctx context.Context) (OpenLeads, error) {
-	var leads OpenLeads
-	err := s.concurrently(ctx, s.openLeadSteps(&leads)...)
-	return leads, err
-}
-
 func (s *Store) LeadBoard(ctx context.Context) (LeadBoard, error) {
 	var board LeadBoard
 	steps := append(s.openLeadSteps(&board.OpenLeads),

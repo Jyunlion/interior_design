@@ -33,6 +33,8 @@ type pendingFollowUps struct {
 	WorkAddedAfterDone *constructionWork `json:"workAddedAfterDone"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
+
+	WaitingSince map[string]string `json:"waitingSince"`
 }
 
 const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
@@ -73,7 +75,8 @@ var pendingFollowUpsColumn = `
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
-		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed))
+		'sizesReview', (SELECT COUNT(*) FROM client_supplied_items i WHERE i.case_id = cases.id AND i.size_changed),
+		'waitingSince', ` + waitingSinceColumn + `)
 	END`
 
 func (pending pendingFollowUps) unlessAsked(list ShareKind, toReview int) int {
@@ -98,6 +101,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	if pending.WorkAddedAfterDone != nil {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}
+	summary.WaitingSince = pending.WaitingSince
 	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice
