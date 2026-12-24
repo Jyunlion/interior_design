@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -305,6 +306,29 @@ func TestPreviewOfANewSelectionMatchesWhatIsSaved(t *testing.T) {
 	sc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selection-decision?item=x&leadDays=-1", sc.caseID), nil, http.StatusBadRequest, nil)
 	sc.do(http.MethodGet, "/api/cases/999999/selection-decision?item=x", nil, http.StatusNotFound, nil)
 	sc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selection-decision?item=x", sc.caseID), nil, http.StatusUnauthorized, nil)
+}
+
+func TestDesignerSeesTheLeadTimeOfEachOption(t *testing.T) {
+	t.Parallel()
+	sc, _ := newDecidingCase(t)
+	days := func(days int) *int { return &days }
+	want := map[string]string{"霧面灰": "14", "進口花磚": "none", "庫存磚": "0"}
+	for spec, leadDays := range map[string]*int{"霧面灰": nil, "進口花磚": nil, "庫存磚": days(0)} {
+		sc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", sc.caseID),
+			store.NewSelectionInput{SelectionInput: store.SelectionInput{Location: "客浴", Item: "地磚", Spec: spec, Trade: "泥作"}, LeadDays: leadDays}, http.StatusCreated, nil)
+	}
+	var listed []store.Selection
+	sc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selections", sc.caseID), nil, http.StatusOK, &listed)
+	got := map[string]string{}
+	for _, selection := range listed {
+		got[selection.Spec] = "none"
+		if selection.LeadDays != nil {
+			got[selection.Spec] = strconv.Itoa(*selection.LeadDays)
+		}
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("lead times = %v, want %v", got, want)
+	}
 }
 
 func TestNewSelectionCarriesTheDayTheDesignerChose(t *testing.T) {

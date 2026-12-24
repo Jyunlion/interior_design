@@ -74,6 +74,7 @@ type Selection struct {
 	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
 
 	Decision     *SelectionDecision `json:"decision,omitempty"`
+	LeadDays     *int               `json:"leadDays,omitempty"`
 	decideSeenOn string
 }
 
@@ -91,6 +92,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
 		selection.PriceSettled = false
 		selection.Decision = selection.Decision.forClient()
+		selection.LeadDays = nil
 		shown[i] = selection
 	}
 	return shown

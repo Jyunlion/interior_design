@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Case } from '../../api/types.ts'
+import { useLocation } from 'react-router'
+import type { Case, MaterialOrder, SelectionOrders } from '../../api/types.ts'
 import { materialOrdersAnchor } from '../../lib/materialOrders.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
+import { selectionOrdersAnchor } from '../../lib/selectionOrders.ts'
 import CaseClientItems from './CaseClientItems.tsx'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
@@ -12,10 +14,15 @@ type Props = { caseData: Case; onChanged: () => void }
 function SelectionsPanel({ caseData, onChanged }: Props) {
   const [selectionsVersion, setSelectionsVersion] = useState(0)
   const [ordersVersion, setOrdersVersion] = useState(0)
+  const [orders, setOrders] = useState<MaterialOrder[]>()
+  const [toOrder, setToOrder] = useState<SelectionOrders | null>(null)
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const targeted = useLocation().hash === `#${selectionOrdersAnchor}`
+  const ordering = (asked ?? targeted) && (toOrder?.toOrder.length ?? 0) > 0
 
   useEffect(() => {
-    const orders = ordersVersion > 0 ? document.getElementById(materialOrdersAnchor) : null
-    return orders ? revealWhenSettled(orders) : undefined
+    const section = ordersVersion > 0 ? document.getElementById(materialOrdersAnchor) : null
+    return section ? revealWhenSettled(section) : undefined
   }, [ordersVersion])
 
   function selectionsChanged() {
@@ -23,20 +30,37 @@ function SelectionsPanel({ caseData, onChanged }: Props) {
     onChanged()
   }
 
+  function toOrderLoaded(next: SelectionOrders) {
+    setToOrder(next)
+    if (next.toOrder.length === 0) {
+      setAsked(false)
+    }
+  }
+
   function ordersCreated(ordered: boolean) {
     if (ordered) {
+      setAsked(false)
       setOrdersVersion((version) => version + 1)
     }
     onChanged()
   }
 
+  if (caseData.archivedAt) {
+    return <SelectionsTab caseData={caseData} onChanged={selectionsChanged} />
+  }
   return (
-    <>
-      {!caseData.archivedAt && <SelectionsToOrder caseId={caseData.id} refresh={selectionsVersion} onChanged={ordersCreated} />}
-      <SelectionsTab caseData={caseData} onChanged={selectionsChanged} />
-      {!caseData.archivedAt && <CaseClientItems caseData={caseData} onChanged={onChanged} />}
-      {!caseData.archivedAt && <CaseMaterialOrders caseData={caseData} refresh={ordersVersion} onChanged={selectionsChanged} />}
-    </>
+    <SelectionsTab
+      caseData={caseData}
+      onChanged={selectionsChanged}
+      orders={orders}
+      toOrder={toOrder}
+      ordering={ordering}
+      onOrder={() => setAsked(true)}
+      orderPanel={<SelectionsToOrder caseId={caseData.id} refresh={selectionsVersion} open={ordering} onClose={() => setAsked(false)} onLoaded={toOrderLoaded} onChanged={ordersCreated} />}
+    >
+      <CaseMaterialOrders caseData={caseData} refresh={ordersVersion} onLoaded={setOrders} onChanged={selectionsChanged} />
+      <CaseClientItems caseData={caseData} onChanged={onChanged} />
+    </SelectionsTab>
   )
 }
 

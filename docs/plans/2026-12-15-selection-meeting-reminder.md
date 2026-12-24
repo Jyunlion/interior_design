@@ -12,7 +12,7 @@
 - 不包含：自動排程提醒、首頁卡片按鈕、回覆期限（兩者都沒有期限欄位）。
 
 ## 設計方向
-沿用 #240 變更單提醒：分頁用 `notice--warning` 區塊（「傳出 N 天，業主還沒確認」）＋ `button--line button--small`；等業主處理列沿用既有按鈕列。共用元件 `components/ClientWaitReminder.tsx`。
+沿用 #240 變更單提醒：分頁用 `notice--warning` 區塊（「傳出 N 天，業主還沒確認」）＋ `button--line button--small`；等業主處理列沿用既有按鈕列。共用元件 `components/ClientWaitReminder.tsx`。選材頁改成一行提醒與下方按鈕（[material-wall](2026-12-24-material-wall.md)）。
 
 ## 假設
 - 「等太久」沿用首頁的 `followUpDays`（3 天）：會議紀錄從送出日、選材從「選材連結傳出」「最早一筆待選項目建立」「業主最後一次回覆」最晚的時間起算（以台北日期計）。後端只檢查狀態，與報價提醒一樣不擋未滿 3 天。

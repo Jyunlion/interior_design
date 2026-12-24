@@ -113,10 +113,10 @@ describe('a list asked for before an edit that arrives after it', () => {
         return { body: null }
       },
     })
-    const view = show(<SelectionsToOrder caseId={7} refresh={0} onChanged={nothing} />)
+    const view = show(<SelectionsToOrder caseId={7} refresh={0} open onClose={nothing} onChanged={nothing} />)
     fireEvent.click(await screen.findByText('師傅自備 1 項'))
     const arrive = server.delayNext(list)
-    view.rerender(<SelectionsToOrder caseId={7} refresh={1} onChanged={nothing} />)
+    view.rerender(<SelectionsToOrder caseId={7} refresh={1} open onClose={nothing} onChanged={nothing} />)
     fireEvent.click(screen.getByRole('button', { name: /^改成要訂/ }))
     expect(await screen.findByText('還沒下訂 1 項')).toBeVisible()
     await arriveLate(arrive)

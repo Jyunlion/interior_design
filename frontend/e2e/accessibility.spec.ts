@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn, openAddItems } from './designer.ts'
+import { logIn, openAddItems, openSelection } from './designer.ts'
 import { apiCall, designAgreementInput, estimateInput, openClient, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -146,6 +146,9 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
     for (const tab of ['design', 'quotes', 'design-agreement', 'design-steps', 'proposals', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
     }
+    await designer.open('一項選材', `/cases/${caseId}?tab=selections`)
+    await openSelection(page, '浴室・壁磚')
+    await designer.check('一項選材')
     const colors = [{ name: '橡木', hex: '#c8a27a' }]
     const scheme = (name: string) => ({ name, description: '', sections: [{ name: '客廳', description: '採光留給沙發區', colors, items: [{ photoId: photo.id, title: '布沙發', spec: '', reaction: 'like' }] }] })
     const board = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/proposals`, { title: '客廳風格', designerNote: '', options: [scheme('木質'), scheme('純白')] })

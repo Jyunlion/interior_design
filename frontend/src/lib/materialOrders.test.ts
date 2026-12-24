@@ -5,7 +5,6 @@ import {
   materialOrderCanExpense,
   materialOrderExpenseDraft,
   materialOrderDatesLine,
-  materialOrdersWarningSummary,
   materialOrderUrgency,
   materialOrderVendors,
   materialOrderWarningLines,
@@ -50,9 +49,7 @@ describe('materialOrders', () => {
     expect(materialOrderDatesLine({ ...order, arrivedOn: '2026-12-20' })).toBe('12/20（日）到貨')
   })
 
-  it('counts warnings for the section notice and the home row', () => {
-    expect(materialOrdersWarningSummary([order, { warnings: ['overdue', 'late_for_crew'] }, { warnings: [] }])).toBe('1 項材料逾期未到、2 項到貨晚於師傅進場')
-    expect(materialOrdersWarningSummary([{ warnings: [] }])).toBe('')
+  it('counts warnings for the home row', () => {
     expect(materialOrderAlertCount({ materialOrdersOverdue: 2, materialOrdersLate: 1 } as never)).toBe(3)
   })
 

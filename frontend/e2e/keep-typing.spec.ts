@@ -77,14 +77,26 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5) })
   const tab = (name: string) => page.getByRole('tab', { name })
 
-  await test.step('switching tabs asks; not saving leaves, and nothing is asked twice', async () => {
+  await test.step('closing a new selection asks', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
     await page.getByRole('button', { name: '新增選材' }).click()
     await page.getByLabel('項目', { exact: true }).fill('地磚')
-    await tab('帳務').click()
+    await page.getByRole('button', { name: '選材', exact: true }).click()
     await expect(asking(page)).toContainText('地磚')
     await asking(page).getByRole('button', { name: '留下' }).click()
     await expect(page.getByLabel('項目', { exact: true })).toHaveValue('地磚')
+    await page.getByRole('button', { name: '選材', exact: true }).click()
+    await asking(page).getByRole('button', { name: '不存' }).click()
+    await expect(page.getByLabel('項目', { exact: true })).toHaveCount(0)
+  })
+
+  await test.step('switching tabs asks; not saving leaves, and nothing is asked twice', async () => {
+    await page.getByRole('button', { name: '＋ 新增下訂' }).click()
+    await page.getByLabel('品項', { exact: true }).fill('木皮')
+    await tab('帳務').click()
+    await expect(asking(page)).toContainText('木皮')
+    await asking(page).getByRole('button', { name: '留下' }).click()
+    await expect(page.getByLabel('品項', { exact: true })).toHaveValue('木皮')
     await tab('帳務').click()
     await asking(page).getByRole('button', { name: '不存' }).click()
     await expect(tab('帳務')).toHaveAttribute('aria-selected', 'true')

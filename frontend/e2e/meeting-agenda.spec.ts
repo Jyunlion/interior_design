@@ -1,5 +1,5 @@
 import { accessibilityChecker } from './accessibility.ts'
-import { logIn, openHome } from './designer.ts'
+import { backToSelections, logIn, openHome, openSelection } from './designer.ts'
 import { expect, test } from './fixtures.ts'
 import { apiCall, drawnPhotos, expectLinkText, expectNoSidewaysScroll, failedApiCalls, linkText, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
@@ -107,7 +107,8 @@ for (const viewport of [
       await expect(floor.getByText('✓ 當面選定')).toBeVisible()
       await expectNoSidewaysScroll(page)
       await floor.getByRole('link', { name: '去選材' }).click()
-      await expect(page.getByRole('button', { name: /^客廳・地板 .*✓ 當面選定$/ })).toBeVisible()
+      await expect((await openSelection(page, '客廳・地板')).getByText('已定・當面選定')).toBeVisible()
+      await backToSelections(page)
       await page.getByRole('link', { name: '返回' }).click()
       await expect(row('客廳 地板').getByRole('button', { name: '改回還沒選' })).toBeVisible()
     })
