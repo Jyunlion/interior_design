@@ -129,7 +129,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [unpaid-claim-reminder](2026-12-15-unpaid-claim-reminder.md) | 師傅請款未付時記帳 7 天後提醒付款 | #280 |
 | [route-code-splitting](2026-12-15-route-code-splitting.md) | 除首頁、案件頁、登入頁外的頁面改為延遲載入 | #287 |
 | [item-name-suggestions](2026-12-15-item-name-suggestions.md) | 打品名時跳出項目庫建議 | #282 |
-| [quote-version-diff](2026-12-15-quote-version-diff.md) | 報價「和上一版比較」；撤回重傳標示更新 | #286、#428、#517 |
+| [quote-version-diff](2026-12-15-quote-version-diff.md) | 報價「和上一版比較」；撤回重傳標示更新 | #286、#428、#517、#527 |
 | [schedule-hide-done](2026-12-15-schedule-hide-done.md) | 完工後行程不列與週日規則 | #283 |
 | [share-page-preload](2026-12-16-share-page-preload.md) | `/s/` 分享連結的 HTML 依 Vite manifest 預載分享頁程式檔 | #292 |
 | [default-unit-warning](2026-12-16-default-unit-warning.md) | 送出前提醒仍是預設單位「式」的項目 | #289 |
@@ -262,3 +262,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-claim-agreed-split](2026-12-24-crew-claim-agreed-split.md) | 師傅請款照講好的分期帶金額，詢價帶業主選的材料 | #521 |
 | [margin-wording-match](2026-12-24-margin-wording-match.md) | 毛利名稱與「最多」規則統一，折抵訊息只寫一個總計 | #522 |
 | [stale-list-reload](2026-12-24-stale-list-reload.md) | 慢網路時晚到的舊清單不再蓋掉剛改的內容 | #524 |
+| [proposal-none-fits](2026-12-24-proposal-none-fits.md) | 業主可回「都不要，想再調整」，清單改稱「這份還要改」，定案總覽列出提案 | #519 |
+| [designer-daily-small-fixes](2026-12-24-designer-daily-small-fixes.md) | 需求漏加提醒、概算傳出才算傳過、天花高沿用、時程照委託單、插座同算法、洽談列表與案件頁同一個下一步 | #520、#523、#528 |
+| [smaller-entry-js](2026-12-24-smaller-entry-js.md) | 業主請款分頁延遲載入並預載，入口 JS 降到 231 kB | #525 |
+| [faster-db-tests](2026-12-24-faster-db-tests.md) | 資料庫測試不重套 schema、減少連線 | #525 |
+| [crew-stage-pay-accuracy](2026-12-24-crew-stage-pay-accuracy.md) | 師傅請款以設計師實際記的金額計算、確定屬於這趟的支出先扣；驗收後那期排在預計驗收日 | #526 |
+| [quote-revision-installment-diff](2026-12-24-quote-revision-installment-diff.md) | 改版比較列出付款分期、改版期間進度連結寫明等設計師、折抵過期改成下一版 | #527 |
