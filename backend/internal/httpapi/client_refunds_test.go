@@ -121,6 +121,9 @@ func TestClientRefundCountsAsNegativeIncome(t *testing.T) {
 	refund := tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 6000, Method: store.PaymentMethodTransfer, Note: "退溢收"}, http.StatusCreated)
 
 	overview := tc.receivables()
+	if latest := overview.Months[len(overview.Months)-1]; latest.Received != overview.CollectedThisMonth {
+		t.Fatalf("trend shows %d received this month, want %d after the refund", latest.Received, overview.CollectedThisMonth)
+	}
 	if overview.CollectedThisMonth != 94000 {
 		t.Fatalf("collected this month = %d, want 94000", overview.CollectedThisMonth)
 	}

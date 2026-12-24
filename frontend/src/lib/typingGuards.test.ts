@@ -19,8 +19,8 @@ const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
 ]
 
 const onlySearchesOrChoosesWhatToShow: readonly string[] = [
-  'components/AddItemsSheet.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
-  'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/ReceivablesPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
+  'components/AddItemsSheet.tsx', 'components/InspirationFilters.tsx', 'components/MaterialBrowser.tsx', 'components/MeasuredItemsSheet.tsx', 'components/money/MoneyTools.tsx', 'components/quick/QuickCaseBar.tsx', 'pages/AnnualSummaryPage.tsx', 'pages/CaseListPage.tsx', 'pages/CatalogPage.tsx', 'pages/CrewsPage.tsx', 'pages/DrawingPinsPage.tsx',
+  'pages/MonthlyReportPage.tsx', 'pages/PayeeAnnualPage.tsx', 'pages/SearchPage.tsx', 'pages/TaxPeriodPage.tsx', 'pages/YearEndCheckPage.tsx',
 ]
 
 const confirmsOneAction: readonly string[] = ['components/case/CaseLifecycle.tsx', 'pages/LoginPage.tsx']

@@ -41,7 +41,6 @@ const nothingDependsOnThese: readonly string[] = [
   'pages/QuotePage.tsx: getQuote',
   'pages/QuotePage.tsx: listMeasurements',
   'pages/QuotePage.tsx: listPayments',
-  'pages/ReceivablesPage.tsx: listCases',
   'pages/ReceivablesPage.tsx: listCrewContacts',
   'pages/ReceivablesPage.tsx: listOpenOverpayments',
   'pages/ReceivablesPage.tsx: listStopNotices',

@@ -464,10 +464,6 @@ textarea.input {
   font-size: 0.8125rem;
 }
 
-.figure--wide {
-  grid-column: 1 / -1;
-}
-
 .figure__label {
   color: var(--muted);
   font-weight: 700;
@@ -477,11 +473,11 @@ textarea.input {
   font-size: 1.375rem;
 }
 
-.figures > .figure:not(.figure--wide) {
+.figures > .figure {
   padding-inline: 12px;
 }
 
-.figures > .figure:not(.figure--wide) .figure__value {
+.figures > .figure .figure__value {
   font-size: 1.125rem;
   white-space: normal;
 }
@@ -3401,13 +3397,6 @@ html {
   color: var(--ink);
 }
 
-.overdue-nudge {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 0 16px 12px;
-}
-
 .add-to-calendar {
   align-self: flex-start;
 }
@@ -3801,11 +3790,6 @@ html {
 .client-task__done {
   color: var(--ok);
   font-weight: 600;
-}
-
-.margin-variance-link {
-  font-size: 0.8125rem;
-  color: var(--primary);
 }
 
 .cost-variance {

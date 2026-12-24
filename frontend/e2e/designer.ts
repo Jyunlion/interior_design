@@ -107,3 +107,7 @@ export async function fillItemTrade(page: Page, trade: string) {
     await page.getByRole('textbox', { name: '工種', exact: true }).fill(trade, { timeout: 1000 })
   }).toPass()
 }
+
+export async function openInstallment(page: Page, name: string) {
+  await page.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
+}

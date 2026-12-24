@@ -417,16 +417,6 @@ func (s *Store) refundMoves(ctx context.Context, from, to string) ([]refundMove,
 	return moves, err
 }
 
-func (s *Store) refundedBetween(ctx context.Context, from, to string) (int64, error) {
-	var total int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM client_refunds WHERE refunded_on >= ? AND refunded_on < ?`, from, to).Scan(&total)
-	if err != nil {
-		return 0, fmt.Errorf("sum client refunds: %w", err)
-	}
-	return total, nil
-}
-
 func (s *Store) caseInvoiceNumbers(ctx context.Context, caseID int64) ([]string, error) {
 	numbers := []string{}
 	err := eachRow(ctx, s.db, "case invoice numbers",

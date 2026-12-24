@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { logIn, openInstallment, skipStudioGateIfShown } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const validTaxId = '22099131'
@@ -67,7 +67,7 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('uninvoiced list shows the client-filled buyer and copies the invoicing data', async () => {
       await page.goto('/money')
-      await page.getByRole('button', { name: '去填號碼' }).click()
+      await page.getByRole('heading', { name: '還沒開發票' }).click()
       const row = page.getByRole('listitem').filter({ hasText: caseName })
       await expect(row.getByText(`公司・${company}・統編 ${validTaxId}（業主填寫）`)).toBeVisible()
       await row.getByRole('button', { name: `複製開票資料：${caseName}・工程款（簽約）` }).click()
@@ -85,6 +85,8 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('the case payments tab offers the same copy button', async () => {
       await page.goto(`/cases/${caseId}?tab=payments`)
+      await expect(page.getByRole('button', { name: /^工程款（簽約）.*沒填發票/ })).toBeVisible()
+      await openInstallment(page, '工程款（簽約）')
       await expect(page.getByRole('button', { name: /^複製開票資料：/ })).toBeVisible()
     })
 
