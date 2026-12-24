@@ -1,15 +1,9 @@
 import type { CaseProfit, ProfitDrop, TradeProfit } from '../api/types.ts'
-import { grossMargin, type Margin } from './expenses.ts'
+import { grossMargin, type Margin, quotedMarginName } from './expenses.ts'
 import { formatMoney, unbrokenMoney } from './format.ts'
 import { siteStage } from './items.ts'
 
 export const untradedLabel = '未分工種'
-
-export type ExpectedMargin = Margin & { atMost: boolean }
-
-export function expectedMargin(revenue: number, cost: number, atMost: boolean): ExpectedMargin | null {
-  return cost > 0 ? { ...grossMargin(revenue, cost), atMost } : null
-}
 
 export function marginFigure({ amount, percent }: Margin): string {
   return percent === null ? unbrokenMoney(amount) : `${unbrokenMoney(amount)}（${percent}%）`
@@ -24,6 +18,10 @@ export function profitTrades({ trades }: CaseProfit): TradeProfit[] {
     .filter((t) => t.quoted !== 0 || t.cost !== 0 || t.spent !== 0 || t.estimatedCost !== 0 || t.missingCost > 0 || t.unknown)
     .map((t) => ({ ...t, trade: tradeName(t.trade) }))
     .sort((a, b) => siteStage(a.trade) - siteStage(b.trade) || b.quoted - a.quoted || b.cost - a.cost || a.trade.localeCompare(b.trade))
+}
+
+export function uncostedItemsText(count: number, trades: string[]): string {
+  return count > 0 ? `還有 ${count} 項沒填成本：${[...new Set(trades.map(tradeName))].join('、')}` : ''
 }
 
 export function unknownTradesText({ unknownTrades }: CaseProfit): string {
@@ -79,7 +77,7 @@ export function sinceSigning({ signing, atMost, profit, changeProfit }: CaseProf
 }
 
 export function signingText(since: SinceSigning): string {
-  const signed = `簽約時預估 ${marginFigure(since.signed)}`
+  const signed = `簽約時${quotedMarginName} ${marginFigure(since.signed)}`
   if (since.total === 0) {
     return `${signed}，現在一樣`
   }

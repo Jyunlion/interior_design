@@ -8,7 +8,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-var acceptedMarginsHeader = []string{"案件", "驗收日", "合約", "預估成本", "實際支出", "預估毛利", "實際毛利", "備註"}
+var acceptedMarginsHeader = []string{"案件", "驗收日", "合約", "預估成本", "實際支出", "報價毛利", "實際毛利", "備註"}
 
 func (a *api) exportAcceptedMargins(w http.ResponseWriter, r *http.Request) {
 	month := r.URL.Query().Get("month")

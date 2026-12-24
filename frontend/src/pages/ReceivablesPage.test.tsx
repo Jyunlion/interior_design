@@ -107,7 +107,7 @@ describe('ReceivablesPage', () => {
     const margins: ReceivablesOverview = {
       ...overview,
       margins: [
-        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true },
+        { caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 750000, estimatedCost: 700000, expectedCost: 750000, unknownTrades: 0, completed: true, missingCostItems: 2 },
         { caseId: 2, caseName: '林宅', contractTotal: 300000, expenseTotal: 0, estimatedCost: 0, expectedCost: 0, unknownTrades: 2, atMost: true, completed: false },
         { caseId: 3, caseName: '張宅', contractTotal: 315000, contractTax: 15000, expenseTotal: 60000, estimatedCost: 90000, expectedCost: 120000, unknownTrades: 1, atMost: true, materialTrades: ['水電'], completed: false },
       ],
@@ -125,7 +125,7 @@ describe('ReceivablesPage', () => {
     const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利（25%）/ })
     expect(accepted).toHaveAttribute('href', '/cases/1?tab=expenses#cost-variance')
     expect(within(accepted).getByText('看各工種預估成本對照')).toBeInTheDocument()
-    expect(within(accepted).getByText(/預估毛利（30%）/)).toBeInTheDocument()
+    expect(within(accepted).getByText(/報價毛利最多（30%）/)).toBeInTheDocument()
     const uncosted = screen.getByRole('link', { name: /林宅/ })
     expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
     expect(within(uncosted).queryByText('看各工種預估成本對照')).toBeNull()

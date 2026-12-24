@@ -32,7 +32,7 @@ func TestAcceptedMarginsCSVListsCasesAcceptedThatMonth(t *testing.T) {
 
 	body := tc.downloadCSV("/api/reports/accepted-margins.csv?month=2026-11", `filename="accepted-margins-2026-11.csv"`)
 	want := [][]string{
-		{"案件", "驗收日", "合約", "預估成本", "實際支出", "預估毛利", "實際毛利", "備註"},
+		{"案件", "驗收日", "合約", "預估成本", "實際支出", "報價毛利", "實際毛利", "備註"},
 		{"毛利測試", "2026-11-10", "400000", "200000", "250000", "200000", "150000", "1 項沒填成本"},
 		{"毛利測試", "2026-11-10", "200000", "", "120000", "", "80000", "報價沒填成本"},
 	}

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CaseMargin } from '../api/types.ts'
-import { expectedMargin, tradeName } from '../lib/caseProfit.ts'
-import { caseMarginPath, grossMargin, missingEstimateLabel, withPercent } from '../lib/expenses.ts'
+import { tradeName } from '../lib/caseProfit.ts'
+import { caseMarginPath, expectedMargin, grossMargin, marginTitle, missingEstimateLabel, quotedMarginName, withPercent } from '../lib/expenses.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import Money from './Money.tsx'
 import MoreRows from './MoreRows.tsx'
@@ -19,7 +19,7 @@ function ExpectedCaseMargin({ margin: m }: { margin: CaseMargin }) {
     <>
       <span className="group__main">
         <span className="group__title">{m.caseName}</span>
-        <span className="muted">{expected ? withPercent(expected.atMost ? '預估毛利最多' : '預估毛利', expected) : '預估毛利：還算不出來'}</span>
+        <span className="muted">{expected ? marginTitle('預估毛利', expected) : '預估毛利：還算不出來'}</span>
         <span className="muted">
           {m.unknownTrades > 0 && `少算 ${m.unknownTrades} 個工種，`}
           {materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
@@ -33,7 +33,7 @@ function ExpectedCaseMargin({ margin: m }: { margin: CaseMargin }) {
 function FinishedCaseMargin({ margin: m }: { margin: CaseMargin }) {
   const revenue = m.contractTotal - (m.contractTax ?? 0)
   const actual = grossMargin(revenue, m.expenseTotal)
-  const estimate = m.estimatedCost > 0 ? grossMargin(revenue, m.estimatedCost) : null
+  const estimate = expectedMargin(revenue, m.estimatedCost, (m.missingCostItems ?? 0) > 0)
   return (
     <>
       <span className="group__main">
@@ -42,10 +42,10 @@ function FinishedCaseMargin({ margin: m }: { margin: CaseMargin }) {
         <span className="muted">
           {estimate ? (
             <>
-              {withPercent('預估毛利', estimate)} <Money amount={estimate.amount} />
+              {marginTitle(quotedMarginName, estimate)} <Money amount={estimate.amount} />
             </>
           ) : (
-            `預估毛利：${missingEstimateLabel}`
+            `${quotedMarginName}：${missingEstimateLabel}`
           )}
           ，{materialsPending(m)}已記支出 <Money amount={m.expenseTotal} />
         </span>
