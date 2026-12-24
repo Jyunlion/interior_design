@@ -23,7 +23,7 @@ function currentLine(current: ProgressStageItem[]): string {
   return `目前：${current.map((item) => `${item.trade}（${dayRange(item)}）`).join('、')}進行中`
 }
 
-const designStageLabels: Record<Exclude<ClientDesignStage, 'signed'>, string> = {
+export const designStageLabels: Record<Exclude<ClientDesignStage, 'signed'>, string> = {
   talking: '了解需求',
   planning: '規劃設計',
   proposal: '確認設計提案',
@@ -32,11 +32,11 @@ const designStageLabels: Record<Exclude<ClientDesignStage, 'signed'>, string> = 
   revising: '調整報價',
 }
 
-function plannedStart({ startsOn, firstEntryOn }: ProgressStage): string {
+export function plannedStart({ startsOn, firstEntryOn }: ProgressStage): string {
   return [startsOn && `預計 ${monthDay(startsOn)} 開工`, firstEntryOn && firstEntryOn !== startsOn && `第一個工班 ${monthDay(firstEntryOn)} 進場`].filter(Boolean).join('・')
 }
 
-function inDesign(stage: ProgressStage): stage is ProgressStage & { design: Exclude<ClientDesignStage, 'signed'> } {
+export function inDesign(stage: ProgressStage): stage is ProgressStage & { design: Exclude<ClientDesignStage, 'signed'> } {
   return stage.phase === 'not_started' && stage.design !== undefined && stage.design !== 'signed'
 }
 

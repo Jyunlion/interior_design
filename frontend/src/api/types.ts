@@ -107,6 +107,7 @@ export type CaseSummary = {
   depositsMissingRefundDate?: number
   openCrewRequests?: number
   nextCrewRequest?: NextCrewRequest
+  weeklyReport?: WeeklyReportState
   deliveriesToday?: MaterialDelivery[]
   openCrewIssues?: number
   waitingCrewIssues?: number
@@ -1015,6 +1016,7 @@ export type ShareView = {
     title?: string
     words?: string
     shiftedOn?: string
+    weekly?: WeeklyReport[]
   }
   handover?: Handover
   acceptance?: {
@@ -4514,3 +4516,21 @@ export type CaseSpaces = {
   choices: SpaceChoice[]
   spaces: SpaceSheet[]
 }
+
+export type WeeklyReportText = { words: string; done: string; progress: string; coming: string; asks: string }
+
+export type WeeklyReportPhotoInput = { photoId: number; beforePhotoId: number; caption: string }
+
+export type WeeklyReportInput = WeeklyReportText & { photos: WeeklyReportPhotoInput[] }
+
+export type WeeklyReportReminderInput = { off: boolean }
+
+export type WeeklyReportPhoto = { photoId: number; takenOn: string; beforePhotoId?: number; beforeTakenOn?: string; caption?: string }
+
+export type WeeklyReport = WeeklyReportText & { id: number; weekNo?: number; from: string; to: string; photos: WeeklyReportPhoto[]; sentAt?: string; openedAt?: string }
+
+export type WeeklyPhotoChoice = { photoId: number; takenOn: string; spot?: string; beforePhotoId?: number; beforeTakenOn?: string; saved?: boolean }
+
+export type WeeklyReports = { from: string; to: string; weekNo?: number; off?: boolean; photos: WeeklyPhotoChoice[]; draft: WeeklyReport | null; sent: WeeklyReport[] }
+
+export type WeeklyReportState = { due?: boolean; lastSentOn?: string; opened?: boolean }

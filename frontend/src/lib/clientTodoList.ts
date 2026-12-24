@@ -140,7 +140,7 @@ export type NextStep = { key: string; title: string; detail: string; token?: str
 
 const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'item_sizes', 'feedback'])
 
-function stepFor(entry: ClientTodoEntry): NextStep {
+export function stepFor(entry: ClientTodoEntry): NextStep {
   if (entry.type === 'design_dates') {
     return { key: entry.key, title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
   }

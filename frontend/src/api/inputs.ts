@@ -355,3 +355,8 @@ export const agendaMinutesInput = only<AgendaMinutesInput>({ changes: true })
 export const selectionInPersonInput = only<SelectionInPersonInput>({ chosen: true })
 import type { ClientCoverInput } from './types.ts'
 export const clientCoverInput = only<ClientCoverInput>({ title: true, words: true, captionPhotoId: true, caption: true })
+import type { WeeklyReportInput, WeeklyReportPhotoInput, WeeklyReportReminderInput } from './types.ts'
+export const weeklyReportPhotoInput = only<WeeklyReportPhotoInput>({ photoId: true, beforePhotoId: true, caption: true })
+const weeklyReportFields = only<WeeklyReportInput>({ photos: true, words: true, done: true, progress: true, coming: true, asks: true })
+export const weeklyReportInput = (input: WeeklyReportInput) => weeklyReportFields({ ...input, photos: input.photos.map(weeklyReportPhotoInput) })
+export const weeklyReportReminderInput = only<WeeklyReportReminderInput>({ off: true })

@@ -87,5 +87,5 @@ func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo
 	if photo.ExpenseID == nil && photo.SelectionID != nil && a.selectionConfirmed(ctx, *photo.SelectionID) {
 		return true
 	}
-	return a.beforeAfterPhotoVisible(ctx, link, photo) || a.store.ClientPhotoVisible(ctx, link.CaseID, photo.ID)
+	return a.beforeAfterPhotoVisible(ctx, link, photo) || a.store.ClientPhotoVisible(ctx, link.CaseID, photo.ID) || a.store.WeeklyReportPhotoVisible(ctx, link.CaseID, photo.ID)
 }

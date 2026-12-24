@@ -13,6 +13,7 @@ const theParentHoldsTheValue: readonly string[] = [
   'components/desk/ChoiceCell.tsx', 'components/desk/GridRow.tsx', 'components/desk/MoneyCell.tsx',
   'components/portfolio/ConsentBlock.tsx', 'components/portfolio/WorkPhotos.tsx', 'components/portfolio/WorkTextFields.tsx',
   'components/proposal/GrowingText.tsx', 'components/proposal/PhotoSheet.tsx', 'components/proposal/SpaceLayout.tsx',
+  'components/weekly/WeekField.tsx',
 ]
 
 const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']

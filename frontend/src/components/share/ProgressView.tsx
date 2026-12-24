@@ -12,6 +12,7 @@ import { designLines, progressPhotos } from '../../lib/progressPhotos.ts'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { finishCountdown, scheduleNews } from '../../lib/homeProgress.ts'
 import { longestWarranty } from '../../lib/warranty.ts'
+import { isFresh } from '../../lib/weekStory.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useReturnedFrom } from '../../lib/progressVisit.ts'
 import { SharedSignerFieldContext, useClientSignerFieldState } from '../../lib/signerName.ts'
@@ -42,6 +43,7 @@ import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import WeekAhead from './WeekAhead.tsx'
+import WeeklyStories from './WeeklyStories.tsx'
 
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
@@ -99,10 +101,13 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const design = designLines(designSteps, today)
   const home = { ...progress, finishOn }
   const news = scheduleNews(home, today)
-  const photos = progressPhotos(progress.photo, progress.siteLogs)
+  const weekly = progress.weekly ?? []
+  const inStory = new Set(!accepted && weekly[0] && isFresh(weekly[0], today) ? weekly[0].photos.map(({ photoId }) => photoId) : [])
+  const stories = weekly.length > 0 && <WeeklyStories token={token} reports={weekly} today={today} accepted={accepted} onOpen={viewing.open} />
+  const photos = progressPhotos(progress.photo, progress.siteLogs, weekly)
   const viewed = photos.findIndex(({ item }) => item.id === viewing.viewed)
   const building = progress.stage?.phase !== 'not_started' && designSteps.length === 0
-  const logs = (building || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} onOpen={viewing.open} />
+  const logs = (building || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} shownAbove={inStory} onOpen={viewing.open} />
   const visits = <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
   const album = <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
   const feedback = <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />
@@ -162,7 +167,14 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
           accepted={accepted}
           onUpdated={onUpdated}
         >
-          {accepted ? album : progress.siteLogs.length > 0 && logs}
+          {accepted ? (
+            album
+          ) : (
+            <>
+              {stories}
+              {progress.siteLogs.length > 0 && logs}
+            </>
+          )}
         </ClientTodos>
         {designSteps.length > 0 && <DesignProgress steps={designSteps} today={today} />}
         {accepted ? (
@@ -192,6 +204,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
         <ClientRequestSection token={token} requests={progress.requests} changeOrders={progress.changeOrders} canRequest={progress.canRequest} onUpdated={onUpdated} />
         {accepted ? (
           <>
+            {stories}
             {logs}
             <ScheduleChart items={progress.schedule} today={today} />
           </>

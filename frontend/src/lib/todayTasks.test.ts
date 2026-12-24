@@ -171,6 +171,7 @@ describe('todayTasks', () => {
     ['crewReadiness', { crewReadiness: [{ assignmentId: 1, trade: '木作', crewName: '阿德', startsOn: '2026-12-20', gaps: [{ kind: 'selections', names: ['客廳地板'] }] }] }, '木作 12/20（日）進場，還缺 1 項選材'],
     ['selectionsToOrder', { selectionsToOrder: [{ name: '客浴 地磚', trade: '泥作', crewStartsOn: '2026-12-30', orderBy: '2026-12-16' }] }, '選材該下訂：客浴 地磚，12/16（三）就該訂了'],
     ['feedback', { feedbackDue: 1 }, '驗收滿 7 天還沒留回饋'],
+    ['weeklyReport', { weeklyReport: { due: true } }, '本週進度還沒傳'],
   ] as [TodayFocus, Partial<Case['summary']>, string][])('says why a case is listed under %s', (focus, summary, reason) => {
     expect(focusReason(makeCase(7, '林宅', summary), focus, '2026-12-18')).toBe(reason)
   })
@@ -393,7 +394,7 @@ describe('todayTasks order', () => {
     expect(todayTaskOrder.slice(5, 12)).toEqual(['overduePayments', 'transferReports', 'billing', 'todos', 'clientLate', 'overpayments', 'overdueDeposits'])
     expect(todayTaskOrder.slice(12, 18)).toEqual(['crewIssues', 'drawingUpdates', 'crewReadiness', 'selectionsToOrder', 'workOrders', 'addedWork'])
     expect(todayTaskOrder.slice(18, 25)).toEqual(['quoteCredit', 'unsentShares', 'remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
-    expect(todayTaskOrder.slice(-11)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady', 'permit', 'depositDates', 'changeTotal'])
+    expect(todayTaskOrder.slice(-12)).toEqual(['stopNotice', 'resume', 'lateFinish', 'punch', 'warrantyCheckin', 'crewInsurance', 'weeklyReport', 'feedback', 'invoiceReady', 'permit', 'depositDates', 'changeTotal'])
   })
 })
 

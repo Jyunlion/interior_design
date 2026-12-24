@@ -48,9 +48,9 @@ function LogList({ token, logs, shownAbove, onOpen }: Photos & { logs: SiteLog[]
   )
 }
 
-function ProgressSiteLogs({ token, logs, onOpen }: Photos & { logs: SiteLog[] }) {
+function ProgressSiteLogs({ token, logs, shownAbove, onOpen }: Photos & { logs: SiteLog[]; shownAbove?: ReadonlySet<number> }) {
   const [latest, ...older] = logs
-  const recent = latestSitePhotos(logs)
+  const recent = latestSitePhotos(logs, shownAbove)
   return (
     <section className="stack" aria-labelledby="site-logs-title">
       <h2 id="site-logs-title">施工日誌</h2>

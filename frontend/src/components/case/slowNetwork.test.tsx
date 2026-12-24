@@ -14,7 +14,6 @@ import FinishChangeNotice from './FinishChangeNotice.tsx'
 import PaymentsTab from './PaymentsTab.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
-import SiteLogsTab from './SiteLogsTab.tsx'
 
 const caseData = { id: 7, name: '王宅', clientName: '王小姐', finishOn: '2027-01-20', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 const noPayments = { milestones: [], suggested: [{ name: '簽約', amount: 100000 }], designFees: [], advances: [], unbilledAdvances: [], splitBase: { basis: 'contract', total: 100000 } }
@@ -235,18 +234,6 @@ describe('hints that did not load', () => {
     recover()
     fireEvent.click(screen.getByRole('button', { name: '再試一次' }))
     expect(await screen.findByLabelText('從已確認選材帶入（選填）')).toBeVisible()
-  })
-
-  it('does not send a weekly report that silently leaves out the schedule', async () => {
-    const log = { id: 1, caseId: 7, logDate: '2026-12-22', summary: '配管', photoIds: [], concealedWork: false }
-    const server = heldServer({ 'GET /cases/7/site-logs': { body: [log] }, 'GET /cases/7/schedule': { body: [] }, 'GET /cases/7/': { body: [] } })
-    const recover = server.fail('GET /cases/7/schedule')
-    show(<SiteLogsTab caseData={caseData} progressLink={{ token: '', shown: false, error: '', show: async () => undefined } as never} />)
-    const retry = await screen.findByRole('button', { name: '沒載入，重試' })
-    expect(screen.queryByRole('link', { name: '本週進度傳 LINE 給業主' })).toBeNull()
-    recover()
-    fireEvent.click(retry)
-    expect(await screen.findByRole('link', { name: '本週進度傳 LINE 給業主' })).toBeVisible()
   })
 })
 

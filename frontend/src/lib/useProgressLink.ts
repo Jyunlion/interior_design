@@ -5,7 +5,6 @@ export type ProgressLink = {
   token: string
   shown: boolean
   error: string
-  prepare: () => Promise<void>
   show: () => Promise<void>
   hide: () => void
   revoke: () => Promise<void>
@@ -24,10 +23,10 @@ export function useProgressLink(caseId: number): ProgressLink {
     }
   }
 
-  function open(show: boolean) {
+  function show() {
     return attempt(async () => {
       const { token } = await api.progressLink(caseId)
-      setLink({ caseId, token, shown: show })
+      setLink({ caseId, token, shown: true })
     })
   }
 
@@ -37,8 +36,7 @@ export function useProgressLink(caseId: number): ProgressLink {
     token,
     shown,
     error,
-    prepare: () => open(shown),
-    show: () => open(true),
+    show,
     hide: () => setLink({ caseId, token, shown: false }),
     revoke: () =>
       attempt(async () => {

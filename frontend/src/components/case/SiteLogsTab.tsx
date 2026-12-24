@@ -2,22 +2,18 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, SiteLog } from '../../api/types.ts'
-import { todayInTaipei } from '../../lib/format.ts'
-import { shareUrl } from '../../lib/share.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
-import { weeklyReport } from '../../lib/weeklyReport.ts'
+import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { SpotStrip } from './lazyTabs.ts'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
-import { useLoaded } from '../../lib/useLoaded.ts'
-import LineShareLink from '../LineShareLink.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { useKeptPhotos } from '../../lib/useKeptPhotos.ts'
@@ -27,9 +23,6 @@ const SiteLogViewer = lazyPage(() => import('./SiteLogViewer.tsx'))
 
 function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
-  const scheduleInfo = useLoaded(`schedule:${caseData.id}`, () => api.listCaseSchedule(caseData.id))
-  const clientTodosInfo = useLoaded(`client-todos:${caseData.id}`, () => api.clientTodos(caseData.id))
-  const clientTodos = clientTodosInfo.value ?? []
   const [pendingDigests, setPendingDigests] = useState(0)
   const [error, setError] = useState('')
   const concealed = useConcealedPhotos(caseData.id)
@@ -56,9 +49,7 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
     return written ? revealWhenSettled(written) : undefined
   }, [loaded, hash])
 
-  const hasProgressLogs = logs.some((log) => !log.fromIntake)
-  const reportUrl = progressLink.token ? shareUrl(progressLink.token) : undefined
-  const needsReportLink = clientTodos.length > 0 && !progressLink.token
+  const lastWeekly = weeklySentText(caseData.summary)
 
   return (
     <section className="stack">
@@ -73,19 +64,16 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
           </button>
         )}
       </div>
-      {hasProgressLogs && needsReportLink && (
-        <button type="button" className="button button--line button--block" onClick={() => void progressLink.prepare()}>
-          準備本週進度（含待您處理 {clientTodos.length} 項）
-        </button>
-      )}
-      {hasProgressLogs && !needsReportLink && (
-        <LineShareLink
-          className="button button--line button--block"
-          needs={[scheduleInfo, clientTodosInfo]}
-          message={weeklyReport(caseData, logs, scheduleInfo.value ?? [], todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl })}
-        >
-          {`本週進度傳 LINE 給業主${clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}`}
-        </LineShareLink>
+      {!caseData.archivedAt && (
+        <Link className="group__link measure-link" to={`/cases/${caseData.id}/weekly`}>
+          <span className="group__main">
+            <span className="group__title">準備本週進度</span>
+            {lastWeekly && <span className="muted">{lastWeekly}</span>}
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </Link>
       )}
       <Suspense>
         <SpotStrip caseData={caseData} />

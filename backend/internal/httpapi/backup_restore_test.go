@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -255,6 +256,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/before-after", caseID), store.BeforeAfterPairInput{Space: "客浴", BeforePhotoID: photo.ID, AfterPhotoID: fixPhoto["id"]}, http.StatusCreated, nil)
 	bathSpot := tc.addSpotPhoto(caseID, store.SpotPhotoInput{Name: "客浴角落", TakenOn: "2026-11-02"})
 	tc.addSpotPhoto(caseID, store.SpotPhotoInput{SpotID: bathSpot, Name: "客浴角落", TakenOn: "2026-12-01"})
+	choices := tc.weekly(caseID).Photos
+	sameAngle := choices[slices.IndexFunc(choices, func(choice store.WeeklyPhotoChoice) bool { return choice.BeforePhotoID != 0 })]
+	tc.sendWeekly(caseID, store.WeeklyReportInput{Words: "浴室的顏色出來了", Photos: []store.WeeklyReportPhotoInput{{PhotoID: sameAngle.PhotoID, BeforePhotoID: sameAngle.BeforePhotoID, Caption: "客浴"}}}, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-spots/%d/before-after", bathSpot), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	var appointment store.Appointment
@@ -473,6 +477,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["before_after_pairs"], "space", "客浴") {
 		t.Fatal("seed data must include a before-after pair")
+	}
+	if !anyRowContains(t, tables["weekly_reports"], "words", "浴室的顏色出來了") || !anyRowHas(t, tables["weekly_report_photos"], "before_photo_id") {
+		t.Fatal("seed data must include a weekly report with a same-angle pair")
 	}
 	if !anyRowContains(t, tables["photo_spots"], "name", "客浴角落") || !anyRowContains(t, tables["photos"], "spot_taken_on", "2026-11-02") || !anyRowHas(t, tables["before_after_pairs"], "photo_spot_id") {
 		t.Fatal("seed data must include a photo spot whose first and last photos became a before-after pair")
