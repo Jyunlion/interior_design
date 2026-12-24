@@ -126,7 +126,7 @@ function listHeading(name: string, { confirmed, awaiting, ask }: ClientList<unkn
 }
 
 function ClientListView<L extends ListLine, A extends { space: string }>({ token, list, desk, onUpdated }: UpdateProps & { list: ClientList<L>; desk: ClientListDesk<L, A> }) {
-  const { lines, awaiting, confirmed, unsent, ask } = list
+  const { lines, awaiting, confirmed, unsent, ask, previous } = list
   const asked = Boolean(ask && !ask.answered)
   const [saved] = useState(() => loadLocalListReply(desk.storage, token, desk.blank))
   const [notes, setNotes] = useState<Record<string, string>>(saved?.notes ?? {})
@@ -148,7 +148,8 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
   const editing = !unsent && ((awaiting && !asked) || amending)
   const additions = withDraft(added, draft)
   const noteInputs = changedNotes(lines, notes, desk.noteOf)
-  const changes = awaiting && confirmed && !ask ? desk.changes(confirmed.lines, lines) : []
+  const base = confirmed?.lines ?? previous
+  const changes = awaiting && base && !ask ? desk.changes(base, lines) : []
 
   useEffect(() => {
     saveLocalListReply(desk.storage, token, { notes, added, draft, message }, !message && added.length === 0 && desk.isBlank(draft) && Object.keys(notes).length === 0)
@@ -224,9 +225,9 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       {((confirmed && !awaiting) || asked) && <NextStep />}
       {ask?.answered && !refused && <AnsweredAsk message={ask.message} changes={desk.changes(ask.lines, lines)} />}
       {awaiting && !refused && !confirmed && !ask && <p>{desk.intro}</p>}
-      {changes.length > 0 && !refused && confirmed && (
+      {changes.length > 0 && !refused && (
         <div className="notice notice--warning need-notice">
-          <p>您上次確認（第 {confirmed.version} 版）之後，設計師改了：</p>
+          <p>{confirmed ? `您上次確認（第 ${confirmed.version} 版）之後，設計師改了：` : '您上次看過之後，設計師改了：'}</p>
           <ListChanges changes={changes} />
         </div>
       )}

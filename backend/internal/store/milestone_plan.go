@@ -76,21 +76,29 @@ func rescalePlannedMilestones(ctx context.Context, tx *Tx, caseID, oldTotal, new
 	if oldTotal == newTotal {
 		return nil
 	}
+	planned, err := milestonesFollowingQuote(ctx, tx, caseID)
+	if err != nil || len(planned) == 0 {
+		return err
+	}
+	return setPlannedAmounts(ctx, tx, planned, replannedAmounts(planned, oldTotal, newTotal))
+}
+
+func milestonesFollowingQuote(ctx context.Context, tx *Tx, caseID int64) ([]openMilestone, error) {
 	var confirmed, billed int
 	if err := tx.QueryRowContext(ctx,
 		`SELECT (SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status = ?),
 		        (SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ? AND (requested_at IS NOT NULL OR paid_at IS NOT NULL OR paid_amount > 0))`,
 		caseID, QuoteConfirmed, caseID, MilestoneConstruction).Scan(&confirmed, &billed); err != nil {
-		return fmt.Errorf("check planned milestones: %w", err)
+		return nil, fmt.Errorf("check planned milestones: %w", err)
 	}
 	if confirmed > 0 || billed > 0 {
-		return nil
+		return nil, nil
 	}
-	planned, err := openMilestones(ctx, tx, caseID)
-	if err != nil || len(planned) == 0 {
-		return err
-	}
-	for i, amount := range replannedAmounts(planned, oldTotal, newTotal) {
+	return openMilestones(ctx, tx, caseID)
+}
+
+func setPlannedAmounts(ctx context.Context, tx *Tx, planned []openMilestone, amounts []int64) error {
+	for i, amount := range amounts {
 		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET amount = ? WHERE id = ?`, amount, planned[i].id); err != nil {
 			return fmt.Errorf("rescale milestone: %w", err)
 		}

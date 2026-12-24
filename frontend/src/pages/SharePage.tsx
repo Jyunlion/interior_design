@@ -252,7 +252,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {visit.token && !visit.here && <BackToProgress token={visit.token} className="back-to-progress" label="‹ 回進度頁" />}
           <ContentChangedNotice />
           <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
-          {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} priorEstimate={view.priorEstimate} onUpdated={setView} />}
+          {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} revision={view.quoteRevision} priorEstimate={view.priorEstimate} onUpdated={setView} />}
           {view.kind === 'change_order' && view.changeOrder && (
             <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />
           )}

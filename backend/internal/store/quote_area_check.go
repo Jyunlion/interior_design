@@ -25,6 +25,8 @@ func (quote Quote) ForClient() Quote {
 	quote.Items = ItemsForClient(quote.Items)
 	quote.AreaCheck = nil
 	quote.SignedDesignFee = nil
+	quote.ReplacedIDs = nil
+	quote.Newer = nil
 	quote.LastRemindedAt = nil
 	quote.RemindCount = 0
 	return quote
@@ -87,4 +89,11 @@ func (s *Store) DismissQuoteAreaCheck(ctx context.Context, id int64) (Quote, err
 		return Quote{}, ErrNotFound
 	}
 	return s.loadQuote(ctx, id)
+}
+
+func keepAreaCheck(ctx context.Context, tx *Tx, fromQuoteID, quoteID int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE quotes n SET copied_from_area_ping = p.copied_from_area_ping, area_check_items = p.area_check_items FROM quotes p WHERE n.id = ? AND p.id = ?`, quoteID, fromQuoteID); err != nil {
+		return fmt.Errorf("keep area check: %w", err)
+	}
+	return nil
 }
