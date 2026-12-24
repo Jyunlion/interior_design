@@ -138,7 +138,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest.Open` 每個測試從已套用 `schema.sql` 的範本資料庫複製一個獨立資料庫（範本名稱帶 schema 雜湊，schema 改了會自動重建；測試帳號需要 `CREATEDB`），測舊資料遷移才用 `storetest.SchemaURL` 的空 schema；所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
-- 前端測試檔共用同一個 jsdom（`isolate: false`）。`src/test/setup.ts` 在每個檔案前重置模組，每個測試後卸載畫面、取消還在等的計時器、清掉瀏覽器儲存、標題與 `scrollIntoView`；測試改了其他全域物件（例如 `navigator`、`document.body` 的屬性）要自己還原。懷疑測試互相影響時跑 `npx vitest run --sequence.shuffle.files`。
+- 前端測試檔共用同一個 jsdom（`isolate: false`）。`src/test/setup.ts` 在每個檔案前重置模組，每個測試後卸載畫面、取消還在等的計時器、清掉瀏覽器儲存、標題與 `scrollIntoView`；每個檔案結束後還原假日期與 `vi.stubGlobal`；測試改了其他全域物件（例如 `navigator`、`document.body` 的屬性）要自己還原。懷疑測試互相影響時跑 `npx vitest run --sequence.shuffle.files`。
 - 測試要等「正要檢查的那個結果」（`findBy…`、`waitFor(() => expect(…))`），不能等到別的東西出現就直接檢查：CI 較慢，焦點、捲動、回呼與第二支 API 的結果常晚一拍。檢查「不會發生」用 `test/settle.ts`，要控制回應先後用 `test/heldServer.ts`。
 - 端對端測試操作後不用 `expect(await …)` 讀一次就判斷，改用 `expect(locator)`、`expect.poll` 或 `e2e/journey.ts` 的 `expectLinkText`、`expectNoSidewaysScroll`。
 - 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時關掉使用者剛打開的下一張。
