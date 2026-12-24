@@ -1,0 +1,101 @@
+.reminders {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+}
+
+.reminders__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reminders__texts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-width: 0;
+  max-height: 1.5em;
+  overflow: hidden;
+}
+
+.reminders__more {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.reminders__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminders__list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.reminders__list p {
+  margin: 0;
+}
+
+.reminders__list .button {
+  flex: none;
+}
+
+.reminders__list .notice {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.reminders .delay-risks,
+.reminders .directory-hints {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminders .directory-hint {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.reminders__list > li:empty {
+  display: none;
+}
+
+.reminders__why {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.reminders__rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -30,10 +30,34 @@ function wageForm(crew: string) {
   return Object.fromEntries(searchParams)
 }
 
+async function openReminders() {
+  fireEvent.click(within(await screen.findByRole('region', { name: '工地要處理的事' })).getAllByRole('button')[0])
+}
+
 describe('ScheduleTab', () => {
   afterEach(() => {
     localStorage.clear()
     vi.unstubAllGlobals()
+  })
+
+  it('shows who is on site first, then who comes next, and keeps finished crews with their photos in one line', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const doneAt = `${addDays(today, -8)}T08:00:00Z`
+    const visits = [
+      { ...base, id: 1, trade: '拆除', crewName: '阿忠', startsOn: addDays(today, -9), endsOn: addDays(today, -8), doneAt, doneConfirmedAt: doneAt, photoIds: [5, 6] },
+      { ...base, id: 2, trade: '水電', crewName: '阿明', startsOn: today, endsOn: today },
+      { ...base, id: 3, trade: '木作', crewName: '阿華', startsOn: addDays(today, 1), endsOn: addDays(today, 2) },
+    ]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/cases/7/schedule') ? visits : []))))
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await screen.findByRole('heading', { name: '今天在場' })
+    expect(screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent)).toEqual(['今天在場 ', '接著來 1 組・木作 明天進場', '做完了1 組・2 張照片 ▾'])
+    expect(screen.queryByRole('button', { name: /^拆除・阿忠/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^做完了/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^拆除・阿忠/ }))
+    fireEvent.click(screen.getByRole('button', { name: '取消確認' }))
+    expect(screen.getByRole('button', { name: /^做完了/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('warns about expired accident insurance and copies the crew roster for the building office', async () => {
@@ -54,7 +78,8 @@ describe('ScheduleTab', () => {
     expect(await screen.findByRole('link', { name: '意外險 12/15（二）到期，排程到 12/16（三） ›' })).toHaveAttribute('href', '/crews/3')
     expect(screen.getByText('還沒記意外險到期日')).toBeInTheDocument()
     expect(screen.getByText('1 位未提供意外險：阿華')).toBeInTheDocument()
-    expect(screen.getByText('1 位師傅的意外險在排程期間過期，請師傅續保後更新到期日。')).toBeInTheDocument()
+    await openReminders()
+    expect(screen.getByRole('link', { name: '更新意外險：水電・阿明' })).toHaveAttribute('href', '/crews/3')
     fireEvent.click(screen.getByRole('button', { name: '複製施工人員名冊' }))
     await screen.findByRole('button', { name: '已複製名冊' })
     const copied = (writeText.mock.calls[0] as unknown as string[])[0]
@@ -261,6 +286,7 @@ describe('ScheduleTab', () => {
         <ScheduleTab caseData={caseData} />
       </MemoryRouter>,
     )
+    await openReminders()
     const hints = await screen.findByRole('list', { name: '還沒在師傅通訊錄' })
     await vi.waitFor(() => expect(hints.querySelectorAll('li')).toHaveLength(2))
     expect(hints.textContent).toContain('阿忠 還沒在師傅通訊錄（水電、冷氣・0912-345-678）')
@@ -289,6 +315,7 @@ describe('ScheduleTab', () => {
     })
     const release = api.hold('GET /crew-name-dismissals')
     render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    await openReminders()
     fireEvent.click(await screen.findByRole('button', { name: '阿忠不用加入師傅通訊錄' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: '阿忠不用加入師傅通訊錄' })).toBeNull())
     release()
@@ -1253,6 +1280,7 @@ describe('ScheduleTab', () => {
     expect(posted).toEqual([expect.objectContaining({ endsOn: '2099-12-18', visit: expect.objectContaining({ trade: '泥作', note: '停後巷', agreedPay: 5000, endsOn: '2099-12-18' }) })])
     fireEvent.click(screen.getByRole('button', { name: '關閉' }))
     expect(screen.queryByLabelText('備註（會一起傳給師傅）')).not.toBeInTheDocument()
+    await openReminders()
     expect(await screen.findByText('陳宅順延，還有 1 位沒通知')).toBeInTheDocument()
   })
 })

@@ -189,7 +189,7 @@ test('crew fills insurance from my-schedule, the designer sees it, an expired da
     await page.goto(`/cases/${caseId}?tab=schedule`)
     const row = page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` })
     await expect(row.getByText('意外險已於 6/30（二）到期')).toBeVisible()
-    await expect(page.getByText('1 位師傅的意外險在排程期間過期')).toBeVisible()
+    await expect(page.getByText('1 位意外險會過期')).toBeVisible()
   })
 
   await test.step('the roster copy contains the crew', async () => {

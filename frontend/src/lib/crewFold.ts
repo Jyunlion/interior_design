@@ -1,14 +1,14 @@
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
-import { startsSoon } from './crewReadiness.ts'
 import { crewPayExpense } from './expensePrefill.ts'
 import { owedPhotoItems } from './photoLists.ts'
+import { photosOf } from './siteVisits.ts'
 import { pendingWorkOrders } from './workOrders.ts'
 
 const alwaysOpenCrews = 3
 
-export type CrewFold = { kind: 'done' | 'later'; note: string }
+export type CrewFold = { kind: 'done' | 'ahead'; note: string }
 
 function tellsNextTrade(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], today: string): boolean {
   const next = crew.nextTrade
@@ -37,15 +37,16 @@ export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], 
     return null
   }
   if (settled(crew)) {
-    return { kind: 'done', note: joined(['✓ 已確認完工', crewPayExpense(crew) !== null && '工錢還沒記完']) }
+    return { kind: 'done', note: joined(['✓ 已確認完工', photosOf(crew) > 0 && `${photosOf(crew)} 張照片`, crewPayExpense(crew) !== null && '工錢還沒記完']) }
   }
-  if (crew.doneAt || crews.length <= alwaysOpenCrews || startsSoon(crew.startsOn, today)) {
+  if (crew.doneAt || crews.length <= alwaysOpenCrews) {
     return null
   }
   return {
-    kind: 'later',
+    kind: 'ahead',
     note:
       joined([
+        crew.endsOn < today && '過了預定完工日還沒回報',
         readiness && `還缺 ${readiness.gaps.length} 項`,
         unseen && '改過的內容師傅還沒看過',
         assignmentInsuranceWarning(crew, today)?.level === 'danger' && '意外險會過期',

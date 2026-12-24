@@ -50,6 +50,10 @@
   font-weight: 700;
 }
 
+.appointments .section-title {
+  gap: 8px;
+}
+
 .appointments {
   scroll-margin-top: calc(var(--header-height) + 72px);
 }

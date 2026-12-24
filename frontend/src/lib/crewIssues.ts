@@ -55,7 +55,7 @@ export const crewIssueStatusLabels: Record<CrewIssueStatus, string> = {
 
 type FollowUpState = Pick<CrewIssue, 'status' | 'changeOrderStatus' | 'changeOrderParked' | 'resultUntold'>
 
-function draftUnsent(issue: FollowUpState): boolean {
+export function draftUnsent(issue: FollowUpState): boolean {
   return issue.status === 'handled' && issue.changeOrderStatus === 'draft' && !issue.changeOrderParked
 }
 
@@ -63,9 +63,16 @@ export function needsFollowUp(issue: FollowUpState): boolean {
   return issue.status === 'open' || draftUnsent(issue) || Boolean(issue.resultUntold)
 }
 
+export function answerOrder(issue: FollowUpState & Pick<CrewIssue, 'waiting'>): number {
+  if (issue.status === 'open') {
+    return issue.waiting ? 0 : 1
+  }
+  return draftUnsent(issue) ? 2 : 3
+}
+
 export function crewIssueBadge(issue: FollowUpState & Pick<CrewIssue, 'waiting'>): CrewIssueLabel {
   if (draftUnsent(issue)) {
-    return { text: '草稿還沒傳', badge: issue.waiting ? 'overdue' : 'open' }
+    return { text: '草稿還沒傳', badge: 'open' }
   }
   if (issue.resultUntold) {
     return { text: '還沒告訴師傅', badge: 'open' }

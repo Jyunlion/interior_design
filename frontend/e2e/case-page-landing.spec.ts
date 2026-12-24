@@ -121,6 +121,7 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
   })
 
   await test.step('finished and far-off crews take one line and open in place', async () => {
+    await page.getByRole('button', { name: /^做完了/ }).click()
     const done = page.getByRole('button', { name: new RegExp(`^清運・阿清${suffix}`) })
     await expect(done).toHaveAttribute('aria-expanded', 'false')
     await expect(done).toContainText('✓ 已確認完工')

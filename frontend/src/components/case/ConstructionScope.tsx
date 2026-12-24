@@ -5,7 +5,7 @@ import { unscheduledLine } from '../../lib/progressStage.ts'
 
 type Props = { caseData: Pick<Case, 'id' | 'stage' | 'unscheduledTrades' | 'constructionFinishedAt'>; added?: AddedWork[]; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
-function AddedAfterDone({ caseId, added, run }: { caseId: number; added: AddedWork[]; run: Props['run'] }) {
+export function AddedAfterDone({ caseId, added, run }: { caseId: number; added: AddedWork[]; run: Props['run'] }) {
   return (
     <section className="notice notice--warning stack" aria-label="做完後又追加的工種">
       <p>
@@ -35,7 +35,7 @@ function ConstructionScope({ caseData, added = [], run }: Props) {
   )
 }
 
-function NeverScheduled({ caseData, added = [], run }: Props) {
+export function NeverScheduled({ caseData, added = [], run }: Props) {
   const { id, stage, constructionFinishedAt } = caseData
   const unscheduledTrades = (caseData.unscheduledTrades ?? []).filter((trade) => !added.some((work) => work.trade === trade))
   if (stage?.phase === 'unscheduled' && unscheduledTrades.length > 0) {

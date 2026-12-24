@@ -12,12 +12,21 @@ function workDays({ startsOn, endsOn, sundayWork }: Omit<Moved, 'id'>, calendar:
   return datesBetween(startsOn, endsOn || startsOn).filter((day) => !offReason(own, day))
 }
 
-export function siteOverlapText(visits: SiteVisit[], moved: Moved, calendar: WorkCalendar | undefined): string {
+type RangeText = (startsOn: string, endsOn: string) => string
+
+type SharedDays = { id: number; trade: string; days: (range: RangeText) => string }
+
+export function sharedSiteDays(visits: SiteVisit[], moved: Moved, calendar: WorkCalendar | undefined): SharedDays[] {
   const days = workDays(moved, calendar)
   return visits
     .filter(({ id, doneAt }) => id !== moved.id && doneAt === null)
-    .map((visit) => ({ trade: visit.trade, shared: workDays(visit, calendar).filter((day) => days.includes(day)) }))
+    .map((visit) => ({ visit, shared: workDays(visit, calendar).filter((day) => days.includes(day)) }))
     .filter(({ shared }) => shared.length > 0)
-    .map(({ trade, shared }) => `${trade} ${daysText(shared, (startsOn, endsOn) => shortRange({ startsOn, endsOn }))}`)
+    .map(({ visit, shared }) => ({ id: visit.id, trade: visit.trade, days: (range) => daysText(shared, range) }))
+}
+
+export function siteOverlapText(visits: SiteVisit[], moved: Moved, calendar: WorkCalendar | undefined): string {
+  return sharedSiteDays(visits, moved, calendar)
+    .map(({ trade, days }) => `${trade} ${days((startsOn, endsOn) => shortRange({ startsOn, endsOn }))}`)
     .join('；')
 }

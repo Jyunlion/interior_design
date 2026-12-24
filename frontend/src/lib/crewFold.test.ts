@@ -4,7 +4,7 @@ import { crewFold } from './crewFold.ts'
 import { withoutRepeatedIssues } from './crewReadiness.ts'
 
 const today = '2026-12-22'
-const base = { id: 1, trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-10', endsOn: '2026-12-15', doneAt: null, unfinished: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: null, claimedPay: 0 } as unknown as CaseCrewAssignment
+const base = { id: 1, trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-10', endsOn: '2026-12-15', doneAt: null, unfinished: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: null, claimedPay: 0, photoIds: [] } as unknown as CaseCrewAssignment
 const done = { ...base, doneAt: '2026-12-15T08:00:00Z', doneConfirmedAt: '2026-12-16T08:00:00Z' }
 const later = { ...base, startsOn: '2026-12-30', endsOn: '2027-01-03' }
 const gaps = (count: number) => ({ assignmentId: 1, trade: '木作', startsOn: '2026-12-30', gaps: Array.from({ length: count }, (_, id) => ({ kind: 'drawing', id })) }) as unknown as CrewReadiness
@@ -14,6 +14,7 @@ const list = (length: number) => Array.from({ length }, (_, index) => ({ ...base
 describe('crewFold', () => {
   it('folds a crew whose work is confirmed, saying when pay is still open', () => {
     expect(crewFold(done, list(1), today, '')).toEqual({ kind: 'done', note: '✓ 已確認完工' })
+    expect(crewFold({ ...done, photoIds: [3, 4] }, list(1), today, '')?.note).toBe('✓ 已確認完工・2 張照片')
     expect(crewFold({ ...done, agreedPay: 60000, claimedPay: 20000 }, list(1), today, '')?.note).toBe('✓ 已確認完工・工錢還沒記完')
   })
 
@@ -37,17 +38,17 @@ describe('crewFold', () => {
     expect(crewFold(started, [started], today, '')?.kind).toBe('done')
   })
 
-  it('folds crews coming after a week once the list is long, saying what they still wait for', () => {
-    expect(crewFold(later, list(4), today, '改了日期，師傅還沒看過', gaps(3))).toEqual({ kind: 'later', note: '還缺 3 項・改過的內容師傅還沒看過' })
-    expect(crewFold({ ...later, confirmedAt: '2026-12-20T08:00:00Z' }, list(4), today, '')).toEqual({ kind: 'later', note: '師傅已確認進場' })
+  it('folds crews on site or still to come once the list is long, saying what they still wait for', () => {
+    expect(crewFold(later, list(4), today, '改了日期，師傅還沒看過', gaps(3))).toEqual({ kind: 'ahead', note: '還缺 3 項・改過的內容師傅還沒看過' })
+    expect(crewFold({ ...later, confirmedAt: '2026-12-20T08:00:00Z' }, list(4), today, '')).toEqual({ kind: 'ahead', note: '師傅已確認進場' })
     expect(crewFold(later, list(3), today, '')).toBeNull()
-    expect(crewFold({ ...later, startsOn: '2026-12-29' }, list(9), today, '')).toBeNull()
     expect(crewFold({ ...later, reschedule: { startsOn: '2027-01-05' } } as unknown as CaseCrewAssignment, list(9), today, '')).toBeNull()
   })
 
-  it('keeps today’s crew and one that is late open', () => {
-    expect(crewFold({ ...base, startsOn: today, endsOn: today }, list(9), today, '')).toBeNull()
-    expect(crewFold(base, list(9), today, '')).toBeNull()
+  it('folds today’s crew too, and says when one is late', () => {
+    expect(crewFold({ ...base, startsOn: today, endsOn: today }, list(9), today, '')).toEqual({ kind: 'ahead', note: '' })
+    expect(crewFold(base, list(9), today, '')?.note).toBe('過了預定完工日還沒回報')
+    expect(crewFold(base, list(3), today, '')).toBeNull()
   })
 })
 

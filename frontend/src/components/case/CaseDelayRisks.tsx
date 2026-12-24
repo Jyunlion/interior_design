@@ -39,10 +39,10 @@ function CaseDelayRisks({ caseData, assignments, onChanged }: Props) {
   }
   const finishAtRisk = risks.some((risk) => risk.kind !== 'unreported')
   return (
-    <section ref={ref} id={delayRiskAnchor} className="notice notice--warning stack" aria-label="可能延誤">
+    <section ref={ref} id={delayRiskAnchor} className="stack" aria-label="可能延誤">
       <strong>可能延誤</strong>
       {risks.length > 0 && (
-        <ul className="group">
+        <ul className="delay-risks">
           {risks.map((risk) => (
             <DelayRiskRow key={`${risk.kind}-${risk.assignmentId ?? 0}`} caseData={caseData} risk={risk} />
           ))}
@@ -191,7 +191,7 @@ function DelayRiskRow({ caseData, risk }: { caseData: Case; risk: DelayRisk }) {
 
   const assignmentId = risk.assignmentId
   return (
-    <li className="group__item stack">
+    <li className="stack">
       <span>{delayRiskText(risk)}</span>
       {assignmentId !== undefined && (
         <div className="button-row">

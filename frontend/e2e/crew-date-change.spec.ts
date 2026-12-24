@@ -217,6 +217,7 @@ test('designer shifts every later trade from the board, takes it back, and tells
     await expect(clientPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
     await notify.getByRole('button', { name: '關閉' }).click()
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByRole('region', { name: '工地要處理的事' }).getByRole('button').first().click()
     await page.getByRole('button', { name: `繼續通知：順延${suffix}` }).click()
     await expect(notify.getByText('✓ 師傅已確認')).toBeVisible()
     await expect(notify.getByText('還有 2 位沒傳')).toBeVisible()
