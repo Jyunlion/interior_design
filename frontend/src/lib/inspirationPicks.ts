@@ -16,8 +16,10 @@ export function suggestedFilter(photos: Inspiration[], space: string, likedStyle
 
 export type ClientStyles = { liked: string[]; disliked: string[] }
 
-export function clientStyles({ answers, intake }: Pick<FirstMeeting, 'answers' | 'intake'>): ClientStyles {
-  const surveyed = intakeAnswers(intake)
+type StyleAnswers = Pick<FirstMeeting, 'answers' | 'intake' | 'stylesFromPhotos'>
+
+export function clientStyles({ answers, intake, stylesFromPhotos }: StyleAnswers): ClientStyles {
+  const surveyed = stylesFromPhotos ? {} : intakeAnswers(intake)
   const picked = (key: string) => {
     const asked = answers.find((answer) => answer.key === key)
     return (hasAnswer(asked) ? asked : surveyed[key])?.picked ?? []
@@ -28,6 +30,22 @@ export function clientStyles({ answers, intake }: Pick<FirstMeeting, 'answers' |
 export function clientStylesText({ liked, disliked }: ClientStyles): string {
   const line = (title: string, styles: string[]) => (styles.length > 0 ? `${title}${styleLabels(styles).join('、')}` : '')
   return [line('業主喜歡', liked), line('不喜歡', disliked)].filter(Boolean).join('；')
+}
+
+export function reactionCountText(photos: Pick<FirstMeetingPhoto, 'reaction'>[]): string {
+  const liked = photos.filter(({ reaction }) => reaction === 'like').length
+  return [liked > 0 && `喜歡 ${liked} 張`, liked < photos.length && `不喜歡 ${photos.length - liked} 張`].filter(Boolean).join('、')
+}
+
+export function clientStylesSource({ answers, intake, stylesFromPhotos, photos }: StyleAnswers & Pick<FirstMeeting, 'photos'>): string {
+  if (stylesFromPhotos) {
+    return `一起看照片選的（${reactionCountText(photos)}）`
+  }
+  const surveyed = intakeAnswers(intake)
+  const keys = ['stylesLiked', 'stylesDisliked']
+  const told = keys.filter((key) => hasAnswer(answers.find((answer) => answer.key === key)))
+  const filled = keys.some((key) => !told.includes(key) && surveyed[key]?.picked.length)
+  return [told.length > 0 && '見面時說的', filled && '需求調查填的'].filter(Boolean).join('、')
 }
 
 export type PhotoMark = 'placed' | 'disliked' | 'liked'

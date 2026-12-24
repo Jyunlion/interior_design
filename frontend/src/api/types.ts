@@ -3377,7 +3377,7 @@ export type OpenMaterialOrders = { orders: OpenMaterialOrder[] }
 
 export type ProposalColor = { name: string; hex: string }
 
-export type ProposalItemInput = { photoId: number; title: string; spec: string; reaction?: ProposalReaction | '' }
+export type ProposalItemInput = { photoId: number; title: string; spec: string; reaction?: ProposalReaction | ''; cover?: boolean }
 
 export type ProposalSectionInput = { name: string; description: string; colors: ProposalColor[]; items: ProposalItemInput[] }
 
@@ -4144,6 +4144,7 @@ export type FirstMeeting = {
   intake: FirstMeetingIntake | null
   photos: FirstMeetingPhoto[]
   done: boolean
+  stylesFromPhotos?: boolean
 }
 
 export type TransferBillInput = { milestoneId: number; amount: number }

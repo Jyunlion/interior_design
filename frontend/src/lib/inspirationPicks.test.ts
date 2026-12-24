@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FirstMeeting, FirstMeetingAnswer } from '../api/types.ts'
 import { inspiration } from '../test/inspirations.ts'
 import { emptyLifestyle } from './intakeLifestyle.ts'
-import { clientStyles, clientStylesText, likedFirst, photoMarks, suggestedFilter } from './inspirationPicks.ts'
+import { clientStyles, clientStylesSource, clientStylesText, likedFirst, photoMarks, suggestedFilter } from './inspirationPicks.ts'
 
 const photos = [inspiration(1, { room: 'living', styles: ['nordic'] }), inspiration(2, { room: 'bath', styles: ['cream'] })]
 
@@ -28,6 +28,15 @@ describe('clientStyles', () => {
   it('prefers what was answered at the first meeting over the survey', () => {
     expect(clientStyles({ answers: [answer('stylesLiked', ['cream'])], intake })).toEqual({ liked: ['cream'], disliked: ['industrial'] })
     expect(clientStyles({ answers: [], intake: null })).toEqual({ liked: [], disliked: [] })
+  })
+
+  it('lets the photos they looked at replace the survey and says where the styles came from', () => {
+    const seen: FirstMeeting['photos'] = [{ inspirationId: 1, reaction: 'like' }, { inspirationId: 2, reaction: 'dislike' }]
+    const fromPhotos = { answers: [answer('stylesLiked', ['cream'])], intake, stylesFromPhotos: true, photos: seen }
+    expect(clientStyles(fromPhotos)).toEqual({ liked: ['cream'], disliked: [] })
+    expect(clientStylesSource(fromPhotos)).toBe('一起看照片選的（喜歡 1 張、不喜歡 1 張）')
+    expect(clientStylesSource({ answers: [answer('stylesLiked', ['cream'])], intake, photos: [] })).toBe('見面時說的、需求調查填的')
+    expect(clientStylesSource({ answers: [], intake, photos: [] })).toBe('需求調查填的')
   })
 
   it('says it in one line', () => {

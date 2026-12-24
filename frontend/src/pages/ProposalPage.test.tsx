@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Proposal, ProposalItem, ProposalSelection } from '../api/types.ts'
+import type { FirstMeeting, Inspiration, Proposal, ProposalItem, ProposalSelection } from '../api/types.ts'
+import { inspiration } from '../test/inspirations.ts'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import ProposalPage from './ProposalPage.tsx'
 
 const draft: Proposal = {
@@ -14,10 +16,36 @@ type Call = { method: string; url: string; body?: { items?: unknown; title: stri
 
 const calls: Call[] = []
 
+const noMeeting: FirstMeeting = { case: { name: '王宅', budget: 0, areaPing: 0, startOn: '', finishOn: '', siteRules: '' }, answers: [], ownQuestions: [], needs: [], rooms: [], intake: null, photos: [], done: false }
+
+let library: Inspiration[] = []
+let meeting: FirstMeeting = noMeeting
+
+function tasteAnswer(method: string, url: string, body?: { ids?: number[] }): unknown {
+  if (url.endsWith('/api/inspirations')) {
+    return { photos: library, limit: 1000 }
+  }
+  if (url.endsWith('/first-meeting')) {
+    return meeting
+  }
+  if (method === 'POST' && url.endsWith('/proposal-items-from-inspirations')) {
+    return body?.ids?.map((id) => ({ photoId: 100 + id, title: '', spec: '' }))
+  }
+  if (url.endsWith('/cases/1/inspirations')) {
+    const copied = calls.some((call) => call.url.endsWith('/proposal-items-from-inspirations'))
+    return copied ? library.map(({ id }) => ({ photoId: 100 + id, inspirationId: id, liked: false, disliked: false })) : []
+  }
+  return undefined
+}
+
 function serve(proposal: Proposal, sendStatus = 200, created: ProposalSelection[] = []) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    const taste = tasteAnswer(method, url, init?.body ? JSON.parse(String(init.body)) : undefined)
+    if (taste) {
+      return new Response(JSON.stringify(taste), { status: 200 })
+    }
     if (method === 'DELETE') {
       return new Response(null, { status: 204 })
     }
@@ -32,9 +60,9 @@ function serve(proposal: Proposal, sendStatus = 200, created: ProposalSelection[
   }))
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   render(
-    <MemoryRouter initialEntries={['/proposals/5']}>
+    <MemoryRouter initialEntries={[{ pathname: '/proposals/5', state }]}>
       <Routes>
         <Route path="/proposals/:proposalId" element={<ProposalPage />} />
         <Route path="/cases/:caseId" element={<p>案件頁</p>} />
@@ -43,11 +71,18 @@ function renderPage() {
   )
 }
 
+function addScheme(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: '＋ 方案' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
+
 const updates = () => calls.filter((call) => call.method === 'PUT')
 
 describe('ProposalPage', () => {
   beforeEach(() => {
     calls.length = 0
+    library = []
+    meeting = noMeeting
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -56,7 +91,8 @@ describe('ProposalPage', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '客廳照片 1：加說明' }))
     fireEvent.change(screen.getByLabelText('品名（選填）'), { target: { value: '布沙發' } })
-    fireEvent.click(screen.getByRole('button', { name: '複製成新方案' }))
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    addScheme('複製成新方案')
     expect(screen.getByRole('button', { name: '方案 B' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
@@ -68,7 +104,8 @@ describe('ProposalPage', () => {
   it('refuses to send an option without content and opens it', async () => {
     serve(draft)
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '空白方案' }))
+    await screen.findByLabelText('提案名稱')
+    addScheme('空白方案')
     fireEvent.click(screen.getByRole('button', { name: '方案 A' }))
     fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
     expect(await screen.findByText(/「方案 B」還沒有內容/)).toBeInTheDocument()
@@ -91,7 +128,8 @@ describe('ProposalPage', () => {
     const colors = [{ name: '米白', hex: '#f3ece0' }, { name: '胡桃', hex: '#5d4432' }]
     serve({ ...draft, options: [{ ...option, sections: [{ ...option.sections[0], colors, items: [{ ...option.sections[0].items[0], title: '布沙發', spec: '亞麻' }] }] }] })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '移除配色 米白' }))
+    fireEvent.click(await screen.findByRole('button', { name: '客廳配色' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除配色 米白' }))
     expect(screen.queryByRole('button', { name: '移除配色 米白' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '復原「米白」' }))
     expect(within(screen.getByRole('list', { name: '客廳配色' })).getAllByRole('button').map((color) => color.getAttribute('aria-label'))).toEqual(['移除配色 米白', '移除配色 胡桃'])
@@ -102,7 +140,7 @@ describe('ProposalPage', () => {
     expect(screen.queryByRole('button', { name: /^客廳照片/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '復原「布沙發」' }))
     expect(screen.getByRole('button', { name: '客廳照片 1：布沙發' })).toBeInTheDocument()
-    expect(screen.getByDisplayValue('亞麻')).toBeInTheDocument()
+    expect(screen.getByText('亞麻')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '客廳' })).toHaveFocus()
   })
 
@@ -219,8 +257,9 @@ describe('ProposalPage', () => {
     }
     const second: Proposal = { ...draft, version: 3 }
     const unrelated: Proposal = { ...replied, id: 3, groupId: 9, comment: '別份提案的留言' }
+    meeting = { ...noMeeting, stylesFromPhotos: true, photos: [{ inspirationId: 1, reaction: 'like' }], answers: [{ key: 'stylesLiked', picked: ['cream'], value: '', note: '', skipped: false }] }
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const body = url.endsWith('/cases/1/proposals') ? [second, { ...draft, id: 6, version: 2, status: 'sent' }, replied, unrelated] : url.includes('/proposals/') ? second : url.endsWith('/cases/1') ? { id: 1, name: '王宅', clientName: '林小姐', notes: '新客需求調查\n不喜歡的風格：工業風' } : []
+      const body = tasteAnswer('GET', url) ?? (url.endsWith('/cases/1/proposals') ? [second, { ...draft, id: 6, version: 2, status: 'sent' }, replied, unrelated] : url.includes('/proposals/') ? second : url.endsWith('/cases/1') ? { id: 1, name: '王宅', clientName: '林小姐', notes: '新客需求調查\n預算：約 180 萬\n不喜歡的風格：工業風' } : [])
       return new Response(JSON.stringify(body), { status: 200 })
     }))
     renderPage()
@@ -236,7 +275,9 @@ describe('ProposalPage', () => {
     expect(screen.queryByText(/別份提案/)).toBeNull()
     const needs = (await screen.findByText('業主需求與備註')).closest('details')
     expect(needs).not.toHaveAttribute('open')
-    expect(needs).toHaveTextContent('不喜歡的風格：工業風')
+    await waitFor(() => expect(needs).toHaveTextContent('業主喜歡奶油風一起看照片選的（喜歡 1 張）'))
+    expect(needs).toHaveTextContent('預算：約 180 萬')
+    expect(needs).not.toHaveTextContent('工業風')
   })
 
   it('says a scheme was picked face to face and lets the designer take that back', async () => {
@@ -277,9 +318,82 @@ describe('ProposalPage', () => {
     renderPage()
     expect(await screen.findByText('當面喜歡')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('提案名稱'), { target: { value: '改名' } })
-    fireEvent.click(screen.getByRole('button', { name: '複製成新方案' }))
+    addScheme('複製成新方案')
     fireEvent.click(screen.getByRole('button', { name: '簡報給業主看' }))
     await waitFor(() => expect(updates()).toHaveLength(1))
     expect(updates()[0].body?.options.map(({ sections }) => sections[0].items[0])).toEqual([{ photoId: 30, title: '', spec: '', reaction: 'like' }, { photoId: 30, title: '', spec: '' }])
+  })
+
+  const emptyDraft: Proposal = { ...draft, options: [{ ...draft.options[0], sections: [] }] }
+
+  function clientLiked() {
+    library = [inspiration(1, { room: 'living' }), inspiration(2), inspiration(3, { room: 'kitchen' }), inspiration(4, { room: 'living', withoutConsent: true }), inspiration(5, { room: 'bath' })]
+    meeting = { ...noMeeting, photos: [1, 2, 3, 4].map((inspirationId) => ({ inspirationId, reaction: 'like' })) }
+  }
+
+  const tiles = () => screen.queryAllByRole('button', { name: /照片 \d+：/ }).map((tile) => tile.getAttribute('aria-label'))
+
+  it('puts the photos the client liked into spaces with one tap and one undo', async () => {
+    clientLiked()
+    serve(emptyDraft)
+    renderPage()
+    const offer = within(await screen.findByRole('region', { name: '業主喜歡的照片' }))
+    expect(offer.getByText('整體風格 1、客廳 1、廚房 1')).toBeInTheDocument()
+    expect(offer.getByText(/另外 1 張原案業主沒同意公開/)).toBeInTheDocument()
+    fireEvent.click(offer.getByRole('button', { name: '放入業主喜歡的 3 張' }))
+    await screen.findByRole('button', { name: '復原「業主喜歡的 3 張」' })
+    expect(tiles()).toEqual(['整體風格照片 1：加說明', '客廳照片 1：加說明', '廚房照片 1：加說明'])
+    expect(calls.find(({ url }) => url.endsWith('/proposal-items-from-inspirations'))?.body).toEqual({ ids: [1, 2, 3] })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^放入業主喜歡的/ })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: '復原「業主喜歡的 3 張」' }))
+    expect(tiles()).toEqual([])
+    expect(await screen.findByRole('button', { name: '放入業主喜歡的 3 張' })).toBeInTheDocument()
+  })
+
+  it('places them on arrival from the photos, but only once', async () => {
+    clientLiked()
+    serve(emptyDraft)
+    renderPage({ putLikedPhotos: true })
+    await screen.findByRole('button', { name: '復原「業主喜歡的 3 張」' })
+    fireEvent.click(screen.getByRole('button', { name: '復原「業主喜歡的 3 張」' }))
+    expect(await screen.findByRole('button', { name: '放入業主喜歡的 3 張' })).toBeInTheDocument()
+    expect(calls.filter(({ url }) => url.endsWith('/proposal-items-from-inspirations'))).toHaveLength(1)
+  })
+
+  it('moves, covers and removes a photo from its own sheet', async () => {
+    const [option] = draft.options
+    const items = [30, 31].map((photoId, id): ProposalItem => ({ id, photoId, title: `照${photoId}`, spec: '', reaction: '' }))
+    serve({ ...draft, options: [{ ...option, sections: [{ ...option.sections[0], items }] }, { ...option, id: 8, name: '方案 B', sections: [] }] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '客廳照片 2：照31' }))
+    const sheet = () => within(screen.getByRole('dialog', { name: /照片 \d$/ }))
+    expect(sheet().getByRole('button', { name: '往後移' })).toBeDisabled()
+    fireEvent.click(sheet().getByRole('button', { name: '往前移' }))
+    fireEvent.click(sheet().getByRole('button', { name: '＋ 廚房' }))
+    fireEvent.click(sheet().getByRole('button', { name: '設成封面' }))
+    expect(sheet().getByRole('button', { name: '這張是封面' })).toBeDisabled()
+    fireEvent.click(sheet().getByRole('button', { name: '方案 B' }))
+    fireEvent.click(sheet().getByRole('button', { name: '完成' }))
+    expect(screen.getByRole('button', { name: '方案 B' })).toHaveAttribute('aria-pressed', 'true')
+    expect(tiles()).toEqual(['廚房照片 1：照31'])
+    fireEvent.click(screen.getByRole('button', { name: '廚房照片 1：照31' }))
+    fireEvent.click(sheet().getByRole('button', { name: '移除照片' }))
+    expect(tiles()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '復原「照31」' }))
+    fireEvent.click(screen.getByRole('button', { name: '簡報給業主看' }))
+    await waitFor(() => expect(updates()).toHaveLength(1))
+    expect(updates()[0].body?.options.map(({ sections }) => sections.map((section) => section.items))).toEqual([
+      [[{ photoId: 30, title: '照30', spec: '' }], []],
+      [[{ photoId: 31, title: '照31', spec: '', cover: true }]],
+    ])
+  })
+
+  it('shows what the client will see beside the layout on a computer', async () => {
+    stubScreenWidth(1280)
+    serve(draft)
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('提案名稱'), { target: { value: '木質的家' } })
+    expect(within(screen.getByRole('complementary', { name: '業主看到的畫面' })).getByText('木質的家')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '預覽' })).toBeNull()
   })
 })

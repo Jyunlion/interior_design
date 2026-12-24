@@ -1,19 +1,22 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
 import { firstMeetingApi } from '../api/firstMeeting.ts'
 import { inspirationsApi } from '../api/inspirations.ts'
 import type { FirstMeeting } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoChooser from '../components/stylePhotos/PhotoChooser.tsx'
 import PhotoDeck from '../components/stylePhotos/PhotoDeck.tsx'
 import StyleResult from '../components/stylePhotos/StyleResult.tsx'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
-import { clientStyles, clientStylesText } from '../lib/inspirationPicks.ts'
+import { clientStyles, clientStylesText, reactionCountText } from '../lib/inspirationPicks.ts'
 import { inspirationsPath, newInspirationsPath } from '../lib/inspirationPlaces.ts'
 import { needsPath } from '../lib/needs.ts'
-import { fewestStylePhotos, reactionCountText, type StyleReaction } from '../lib/stylePhotos.ts'
+import { newestVersions, type ProposalLocation, starterProposal } from '../lib/proposals.ts'
+import { fewestStylePhotos, type StyleReaction } from '../lib/stylePhotos.ts'
 import { loadStylePhotosDraft, saveStylePhotosDraft, type StylePhotosDraft } from '../lib/stylePhotosDraft.ts'
 import { allOf, useLoaded } from '../lib/useLoaded.ts'
 import '../styles/style-photos.css'
@@ -27,6 +30,48 @@ function backPlace(from: string | null, caseId: number): { path: string; label: 
     default:
       return { path: firstMeetingPath(caseId), label: '繼續問問題' }
   }
+}
+
+const proposalLocation: ProposalLocation = { putLikedPhotos: true }
+
+function StartProposal({ caseId, liked }: { caseId: number; liked: number }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
+  async function start() {
+    setBusy(true)
+    setError('')
+    try {
+      const drafts = newestVersions(await api.listProposals(caseId)).filter(({ latest }) => latest.status === 'draft')
+      const draft = drafts.map(({ latest }) => latest).toSorted((a, b) => b.id - a.id)[0] ?? (await api.createProposal(caseId, starterProposal()))
+      void navigate(`/proposals/${draft.id}`, { state: proposalLocation })
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  if (liked === 0) {
+    return (
+      <Link className="group__link" to={`/cases/${caseId}?tab=proposals`}>
+        <span className="group__title">做設計提案</span>
+        <span aria-hidden="true">›</span>
+      </Link>
+    )
+  }
+  return (
+    <>
+      <button type="button" className="group__link style-propose" disabled={busy} aria-busy={busy} onClick={() => void start()}>
+        <span className="group__main">
+          <span className="group__title">做設計提案</span>
+          <span className="muted">{busy ? '開啟中…' : `放入業主喜歡的 ${liked} 張`}</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
+      <ErrorText message={error} />
+    </>
+  )
 }
 
 function StylePhotosPage() {
@@ -99,10 +144,7 @@ function StylePhotosPage() {
             </li>
           )}
           <li>
-            <Link className="group__link" to={`/cases/${caseId}?tab=proposals`}>
-              <span className="group__title">做設計提案</span>
-              <span aria-hidden="true">›</span>
-            </Link>
+            <StartProposal caseId={caseId} liked={saved.photos.filter(({ inspirationId, reaction }) => reaction === 'like' && library.value?.photos.some(({ id, withoutConsent }) => id === inspirationId && !withoutConsent)).length} />
           </li>
         </ul>
         <ActionBar>

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -89,6 +90,29 @@ func TestPhotosSeenTogetherBecomeStyleAnswersAndNeedsWithoutDuplicates(t *testin
 	if gone := tc.saveFirstMeetingPhotos(caseID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{liked(third), liked(first)}}); !slices.Equal(gone.Photos, []store.FirstMeetingPhoto{liked(first)}) {
 		t.Fatalf("a photo deleted in between is left out: %+v", gone.Photos)
 	}
+}
+
+func TestTheLatestStyleAnswerSaysWhereItCameFrom(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	photo := tc.newInspiration("a", store.InspirationBatchInput{}).ID
+	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "stylesLiked", Picked: []string{"nordic"}})
+	expect := func(want bool, when string) {
+		t.Helper()
+		if got := tc.firstMeeting(caseID).StylesFromPhotos; got != want {
+			t.Errorf("%s: styles from photos = %v, want %v", when, got, want)
+		}
+		*tc.clock = tc.clock.Add(time.Minute)
+	}
+	expect(false, "before looking at photos")
+	tc.saveFirstMeetingPhotos(caseID, store.FirstMeetingPhotosInput{Photos: []store.FirstMeetingPhoto{disliked(photo)}, StylesDisliked: []string{"nordic"}})
+	expect(true, "after looking at photos")
+	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "budget", Value: "120-150"})
+	expect(true, "after another question")
+	tc.answerFirstMeeting(caseID, store.FirstMeetingAnswer{Key: "stylesLiked", Picked: []string{"cream"}})
+	expect(false, "after she corrected the styles by hand")
 }
 
 func TestAStyleNeedTheListAlreadyHasIsNotWrittenTwice(t *testing.T) {

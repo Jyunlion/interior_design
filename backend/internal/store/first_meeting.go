@@ -99,6 +99,8 @@ type FirstMeeting struct {
 	Intake       *FirstMeetingIntake    `json:"intake"`
 	Photos       []FirstMeetingPhoto    `json:"photos"`
 	Done         bool                   `json:"done"`
+
+	StylesFromPhotos bool `json:"stylesFromPhotos,omitempty"`
 }
 
 func (answer FirstMeetingAnswer) normalized() (FirstMeetingAnswer, error) {
@@ -230,6 +232,10 @@ func (s *Store) CaseFirstMeeting(ctx context.Context, caseID int64) (FirstMeetin
 		},
 		func(ctx context.Context) (err error) {
 			meeting.Photos, err = s.listFirstMeetingPhotos(ctx, caseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			meeting.StylesFromPhotos, err = s.stylesComeFromPhotos(ctx, caseID)
 			return err
 		})
 	if err != nil {

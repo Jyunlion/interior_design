@@ -54,7 +54,7 @@ const casePhotoOfScheme = `SELECT p.id FROM design_proposals dp
 	JOIN photos p ON p.id = pi.photo_id
 	WHERE dp.case_id = cases.id AND ` + viewablePhoto
 
-const firstPhotoOfScheme = ` ORDER BY dp.group_id, dp.version DESC, pi.reaction = '` + ProposalDisliked + `', o.position, ps.position, pi.position LIMIT 1`
+const firstPhotoOfScheme = ` ORDER BY dp.group_id, dp.version DESC, pi.reaction = '` + ProposalDisliked + `', NOT pi.cover, o.position, ps.position, pi.position LIMIT 1`
 
 const coverWorthy = viewablePhoto + ` AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL AND ` + pairablePhotoFilter
 

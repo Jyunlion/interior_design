@@ -46,6 +46,7 @@ type ProposalItemInput struct {
 	Spec    string `json:"spec"`
 
 	Reaction string `json:"reaction"`
+	Cover    bool   `json:"cover,omitempty"`
 }
 
 type ProposalSectionInput struct {
@@ -166,6 +167,7 @@ func (input ProposalInput) normalized() (ProposalInput, error) {
 	}
 	long := tooLong(input.Title, maxProposalNameRunes) || tooLong(input.DesignerNote, maxProposalNoteRunes)
 	photos := 0
+	covered := false
 	options := make([]ProposalOptionInput, len(input.Options))
 	for i, option := range input.Options {
 		normalized, err := option.normalized(i)
@@ -174,6 +176,11 @@ func (input ProposalInput) normalized() (ProposalInput, error) {
 		}
 		for _, section := range normalized.Sections {
 			photos += len(section.Items)
+			for k := range section.Items {
+				item := &section.Items[k]
+				item.Cover = item.Cover && !covered
+				covered = covered || item.Cover
+			}
 		}
 		options[i] = normalized
 	}
@@ -288,13 +295,13 @@ func scanProposal(row rowScanner) (Proposal, error) {
 func proposalItemsBySection(ctx context.Context, q queryer, where string, args []any) (map[int64][]ProposalItem, error) {
 	bySection := map[int64][]ProposalItem{}
 	err := eachRow(ctx, q, "proposal items",
-		`SELECT i.section_id, i.id, i.photo_id, i.title, i.spec, i.reaction, i.reaction_in_person FROM design_proposal_items i
+		`SELECT i.section_id, i.id, i.photo_id, i.title, i.spec, i.reaction, i.reaction_in_person, i.cover FROM design_proposal_items i
 		 JOIN design_proposal_sections s ON s.id = i.section_id JOIN design_proposal_options o ON o.id = s.option_id
 		 JOIN design_proposals p ON p.id = o.proposal_id WHERE `+where+` ORDER BY i.section_id, i.position`, args,
 		func(row rowScanner) error {
 			var sectionID int64
 			var item ProposalItem
-			if err := row.Scan(&sectionID, &item.ID, &item.PhotoID, &item.Title, &item.Spec, &item.Reaction, &item.ReactionInPerson); err != nil {
+			if err := row.Scan(&sectionID, &item.ID, &item.PhotoID, &item.Title, &item.Spec, &item.Reaction, &item.ReactionInPerson, &item.Cover); err != nil {
 				return err
 			}
 			bySection[sectionID] = append(bySection[sectionID], item)
@@ -548,12 +555,14 @@ func insertProposalContent(ctx context.Context, tx *Tx, caseID, proposalID int64
 	var itemRows proposalRows
 	var photoIDs []int64
 	var reactions []string
+	var covers []bool
 	for i, option := range options {
 		for j, section := range option.Sections {
 			for k, item := range section.Items {
 				itemRows.add(sectionIDs[proposalSlot{optionIDs[proposalSlot{proposalID, i}], j}], k, item.Title, item.Spec)
 				photoIDs = append(photoIDs, item.PhotoID)
 				reactions = append(reactions, item.Reaction)
+				covers = append(covers, item.Cover)
 			}
 		}
 	}
@@ -564,9 +573,9 @@ func insertProposalContent(ctx context.Context, tx *Tx, caseID, proposalID int64
 		return err
 	}
 	_, err = insertProposalRows(ctx, tx,
-		`INSERT INTO design_proposal_items (section_id, position, title, spec, photo_id, reaction, reaction_in_person)
-		 SELECT given.*, given.reaction <> '' FROM unnest(CAST(? AS BIGINT[]), CAST(? AS INTEGER[]), CAST(? AS TEXT[]), CAST(? AS TEXT[]), CAST(? AS BIGINT[]), CAST(? AS TEXT[])) given(section_id, position, title, spec, photo_id, reaction) RETURNING id, section_id, position`,
-		itemRows.parents, itemRows.positions, itemRows.names, itemRows.descriptions, photoIDs, reactions)
+		`INSERT INTO design_proposal_items (section_id, position, title, spec, photo_id, reaction, cover, reaction_in_person)
+		 SELECT given.*, given.reaction <> '' FROM unnest(CAST(? AS BIGINT[]), CAST(? AS INTEGER[]), CAST(? AS TEXT[]), CAST(? AS TEXT[]), CAST(? AS BIGINT[]), CAST(? AS TEXT[]), CAST(? AS BOOLEAN[])) given(section_id, position, title, spec, photo_id, reaction, cover) RETURNING id, section_id, position`,
+		itemRows.parents, itemRows.positions, itemRows.names, itemRows.descriptions, photoIDs, reactions, covers)
 	return err
 }
 
@@ -719,7 +728,7 @@ func (p Proposal) asInput() ProposalInput {
 		for j, section := range option.Sections {
 			items := make([]ProposalItemInput, len(section.Items))
 			for k, item := range section.Items {
-				items[k] = ProposalItemInput{PhotoID: item.PhotoID, Title: item.Title, Spec: item.Spec}
+				items[k] = ProposalItemInput{PhotoID: item.PhotoID, Title: item.Title, Spec: item.Spec, Cover: item.Cover}
 			}
 			sections[j] = ProposalSectionInput{Name: section.Name, Description: section.Description, Colors: section.Colors, Items: items}
 		}

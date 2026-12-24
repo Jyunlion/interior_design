@@ -172,3 +172,16 @@ func (s *Store) listFirstMeetingPhotos(ctx context.Context, caseID int64) ([]Fir
 		})
 	return photos, err
 }
+
+func (s *Store) stylesComeFromPhotos(ctx context.Context, caseID int64) (bool, error) {
+	var fromPhotos bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM first_meeting_photos WHERE case_id = ?) AND NOT EXISTS (
+		   SELECT 1 FROM first_meeting_answers a WHERE a.case_id = ? AND a.question_key = ANY(?)
+		   AND a.updated_at > (SELECT MAX(p.created_at) FROM first_meeting_photos p WHERE p.case_id = a.case_id))`,
+		caseID, caseID, styleQuestions).Scan(&fromPhotos)
+	if err != nil {
+		return false, fmt.Errorf("find where the styles come from: %w", err)
+	}
+	return fromPhotos, nil
+}

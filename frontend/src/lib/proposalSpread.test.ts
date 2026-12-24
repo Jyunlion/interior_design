@@ -57,3 +57,14 @@ describe('coverPhoto', () => {
     expect(coverPhoto([option(1, section(1, item(1))), { ...option(2, section(2, item(2))), chosen: true }])?.id).toBe(2)
   })
 })
+
+describe('coverPhoto', () => {
+  it('uses the photo picked as cover, unless the client chose a scheme', () => {
+    const picked = option(1, section(1, item(1), { ...item(2), cover: true }))
+    const other = option(2, section(2, item(3)))
+    expect(coverPhoto([picked, other])?.id).toBe(2)
+    expect(coverPhoto([other, picked])?.id).toBe(2)
+    expect(coverPhoto([picked, { ...other, chosen: true }])?.id).toBe(3)
+    expect(coverPhoto([other])?.id).toBe(3)
+  })
+})

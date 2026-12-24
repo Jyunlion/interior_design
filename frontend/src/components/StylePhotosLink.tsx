@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { FirstMeetingPhoto } from '../api/types.ts'
 import { stylePhotosPath } from '../lib/agendaPath.ts'
-import { reactionCountText } from '../lib/stylePhotos.ts'
+import { reactionCountText } from '../lib/inspirationPicks.ts'
 
 function StylePhotosLink({ caseId, seen }: { caseId: number; seen: FirstMeetingPhoto[] }) {
   return (
