@@ -20,6 +20,8 @@ const (
 	SignHandover    SignatureKind = "handover"
 
 	SignDesignAgreement SignatureKind = "design_agreement"
+
+	SignConstructionContract SignatureKind = "construction_contract"
 )
 
 const (

@@ -97,14 +97,16 @@ function overpaymentAlert({ id, summary }: Case): CaseAlert[] {
 function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
   const onQuote = summary.openQuoteQuestions ?? 0
   const onAgreement = summary.openAgreementQuestions ?? 0
-  const asked: [string, number, CaseTabKey | QuoteView][] = [
+  const onContract = summary.openContractQuestions ?? 0
+  const asked: [string, number, CaseTabKey | QuoteView, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
-    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement), 'changes'],
+    ['業主對工程合約書的提問', onContract, 'quotes', 'contract'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract), 'changes'],
   ]
   return asked
     .filter(([, count]) => count > 0)
-    .map(([label, count, tab]) => ({ key: `clientRequests-${tab}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
+    .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
 }
 
 function transferReportsAlert({ summary }: Case): CaseAlert[] {

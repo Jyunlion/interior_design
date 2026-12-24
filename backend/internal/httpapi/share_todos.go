@@ -28,6 +28,7 @@ const (
 	todoProposal    clientTodoKind = "proposal"
 
 	todoDesignAgreement clientTodoKind = "design_agreement"
+	todoContract        clientTodoKind = "construction_contract"
 	todoNeeds           clientTodoKind = "needs"
 	todoOutlets         clientTodoKind = "outlets"
 	todoCabinets        clientTodoKind = "cabinets"
@@ -44,6 +45,8 @@ type clientTodo struct {
 	Overdue bool           `json:"overdue"`
 	Count   int            `json:"count,omitempty"`
 	Token   string         `json:"token,omitempty"`
+
+	SignFrom string `json:"signFrom,omitempty"`
 
 	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
 
@@ -98,6 +101,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
+	sources.Contracts = shares.Contracts
 	sources.NeedsShare, sources.OutletsShare, sources.CabinetsShare = shares.NeedsShare, shares.OutletsShare, shares.CabinetsShare
 	sources.SizesShare = shares.SizesShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
@@ -154,6 +158,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, askedProposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
+	todos = append(todos, contractTodos(sources.Contracts)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {

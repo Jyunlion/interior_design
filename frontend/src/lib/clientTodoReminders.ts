@@ -1,4 +1,5 @@
 import { api, cabinetsApi, itemSizesApi, needsApi, outletsApi } from '../api/client.ts'
+import { contractsApi } from '../api/contracts.ts'
 import type { CaseClientTodo, ClientTodoKind } from '../api/types.ts'
 import {
   acceptanceReminderMessage,
@@ -19,6 +20,7 @@ import { handoverReminderMessage } from './handover.ts'
 import { sizesReminderMessage } from './itemSizes.ts'
 import { needsReminderMessage } from './needs.ts'
 import { cabinetsReminderMessage } from './cabinets.ts'
+import { contractReminderMessage } from './contractMessages.ts'
 import { outletsReminderMessage } from './outlets.ts'
 import { extendedValidUntil, quoteExpiresInDays } from './quoteValidity.ts'
 import { dueDecisions } from './selectionDecisions.ts'
@@ -26,7 +28,7 @@ import { shareUrl } from './share.ts'
 
 export const remindAgainDays = 3
 
-const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'needs', 'outlets', 'cabinets', 'item_sizes']
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement', 'drawing', 'handover', 'proposal', 'design_agreement', 'construction_contract', 'needs', 'outlets', 'cabinets', 'item_sizes']
 
 const expiringKinds: ClientTodoKind[] = ['quote', 'design_agreement']
 
@@ -44,7 +46,7 @@ export async function extendTodo(todo: CaseClientTodo, today: string): Promise<{
 }
 
 export function canRemindTodo(todo: CaseClientTodo, today: string): boolean {
-  if (todo.edited || (todo.kind === 'item_sizes' && !todo.token)) {
+  if (todo.edited || (todo.signFrom ?? '') > today || (todo.kind === 'item_sizes' && !todo.token)) {
     return false
   }
   if (canExtendTodo(todo, today)) {
@@ -94,6 +96,8 @@ export function todoReminderMessage(caseData: MessageCase, todo: CaseClientTodo)
       return sizesReminderMessage(caseData, todo.count ?? 0, link)
     case 'design_agreement':
       return designAgreementReminderMessage(caseData, { total: todo.amount ?? 0, validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
+    case 'construction_contract':
+      return contractReminderMessage(caseData, todo.amount ?? 0, link)
     case 'change_order':
       return changeOrderReminderMessage(
         caseData,
@@ -128,6 +132,8 @@ export async function recordTodoReminder(caseId: number, todo: CaseClientTodo): 
       return itemSizesApi.recordAsked(caseId)
     case 'design_agreement':
       return api.recordDesignAgreementReminder(todo.targetId)
+    case 'construction_contract':
+      return contractsApi.recordReminder(todo.targetId)
     case 'settlement':
       return api.recordSettlementReminder(todo.targetId)
     case 'drawing':

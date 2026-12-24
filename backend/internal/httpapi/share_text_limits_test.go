@@ -137,6 +137,7 @@ func (tc *testClient) confirmForms() []shareTextForm {
 		form(store.ShareSettlement, settlement.ShareToken),
 		form(store.ShareDrawingApproval, tc.requestDrawingApproval(drawing.ID, http.StatusOK)),
 		form(store.ShareDesignAgreement, tc.sentAgreement(caseID, agreementInput()).ShareToken),
+		form(store.ShareConstructionContract, tc.sentContract(tc.contractCase("合約業主"), 0).ShareToken),
 	}
 }
 

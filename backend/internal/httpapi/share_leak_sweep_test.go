@@ -89,6 +89,7 @@ const (
 	canaryProposal      leakCanary = "design proposal content"
 	canaryProposalNote  leakCanary = "design proposal designer note"
 	canaryAgreement     leakCanary = "design agreement terms"
+	canaryContract      leakCanary = "construction contract clause"
 	canaryManualFee     leakCanary = "manual design fee name"
 	canaryEstimate      leakCanary = "estimate factors"
 	canaryNeed          leakCanary = "need the client asked for"
@@ -143,7 +144,7 @@ var commonDeniedKeys = []string{
 
 var clientLinkKinds = []store.ShareKind{
 	store.ShareQuote, store.ShareChangeOrder, store.SharePayment, store.ShareProgress, store.ShareAcceptance,
-	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement, store.ShareDrawingApproval, store.ShareHandover, store.ShareProposal, store.ShareDesignAgreement, store.ShareEstimate, store.ShareNeeds, store.ShareOutlets, store.ShareCabinets,
+	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement, store.ShareDrawingApproval, store.ShareHandover, store.ShareProposal, store.ShareDesignAgreement, store.ShareConstructionContract, store.ShareEstimate, store.ShareNeeds, store.ShareOutlets, store.ShareCabinets,
 }
 
 type shareLeakRule struct {
@@ -195,6 +196,8 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 		allowedKeys: []string{"unitCost", "outletKind", "outletCount", "cabinetKind", "cabinetWidthCm", "surfaceKind", "surfaceAmount", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
 	},
+
+	store.ShareConstructionContract: {visible: []leakCanary{canaryClientName, canaryClientPhone, canaryContract}, tokenKinds: clientLinkKinds, shownKeys: []string{"constructionContract", "questions", "signableFrom", "clauses", "facts"}, deniedKeys: []string{"latestId", "expectedOn"}},
 }
 
 type leakSweepSeed struct {
@@ -296,6 +299,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryLibraryVendor: "LIBVENDORCANARY", canaryLibraryPhone: "0933777111", canaryLibraryPrice: "3579246", canaryLibraryNote: "LIBNOTECANARY",
 			canaryCrewCRework: "CREWCREWORKCANARY", canaryCrewARework: "CREWAREWORKCANARY",
 			canaryProposal: "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
+			canaryContract:  "CONTRACTCANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
 			canaryNeed: "NEEDCANARY", canaryNeedSource: "NEEDSOURCECANARY",
 			canaryOutlet: "OUTLETCANARY", canaryOutletNote: "OUTLETNOTECANARY", canaryCabinet: "CABINETCANARY", canaryCabinetNote: "CABINETNOTECANARY",
@@ -348,7 +352,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/reminded", order.ID), nil, http.StatusOK, nil)
 	seed.link(store.ShareChangeOrder, order.ShareToken)
 
-	milestones := tc.setMilestones(caseID, 300000, 400000, 300000)
+	milestones := tc.setMilestones(caseID, 300000, 100000, 62000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-11-28", ReceiptNo: "AB-1"}, http.StatusOK, nil)
 	requested := tc.requestPayment(milestones[1].ID)
 	tc.remindPayment(milestones[1].ID, http.StatusOK)
@@ -496,6 +500,17 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	waiting := tc.sentAgreement(caseID, agreementInput(func(input *store.DesignAgreementInput) { input.Terms = value(canaryAgreement) }))
 	client.do(http.MethodPost, "/api/share/"+waiting.ShareToken+"/requests", map[string]string{"description": "可以分四期付嗎？", "name": "陳小姐"}, http.StatusCreated, nil)
 	seed.link(store.ShareDesignAgreement, waiting.ShareToken)
+
+	contract := tc.startContract(caseID)
+	clauses := contractInput(0)
+	clauses.Clauses[0].Body = value(canaryContract)
+	tc.editContract(contract.ID, clauses, http.StatusOK)
+	contract = tc.contractAction(contract.ID, "send", http.StatusOK)
+	tc.contractAction(contract.ID, "reminded", http.StatusOK)
+	client.do(http.MethodPost, "/api/share/"+contract.ShareToken+"/requests", map[string]string{"description": "保固怎麼算？", "name": "陳小姐"}, http.StatusCreated, nil)
+	tc.signAgreement(contract.ShareToken, http.StatusOK)
+	seed.tokens[contract.ShareToken] = store.ShareConstructionContract
+	seed.link(store.ShareConstructionContract, tc.contractAction(tc.startContract(caseID).ID, "send", http.StatusOK).ShareToken)
 
 	estimate := estimateInput(manualLine("水電", 300000, 400000), store.EstimateLine{Name: "冷氣", Low: *canaryAmount(value(canaryEstimateOff)), High: *canaryAmount(value(canaryEstimateOff)), Basis: store.EstimateManual})
 	estimate.Raises = value(canaryEstimate)

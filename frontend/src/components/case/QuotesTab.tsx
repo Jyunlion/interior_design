@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { contractsApi } from '../../api/contracts.ts'
 import { api, errorMessage, estimatesApi } from '../../api/client.ts'
-import type { Case, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
+import type { Case, ConstructionContract, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
 import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
-import { formatDateTime, wholeAmounts } from '../../lib/format.ts'
+import { contractPath } from '../../lib/contractStatus.ts'
+import { formatDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -12,6 +14,7 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import ContractRow from './ContractRow.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
 import SurfacesLink from './SurfacesLink.tsx'
 import { quotePath } from '../../lib/quoteLinks.ts'
@@ -26,6 +29,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   const [spaces, setSpaces] = useState<Measurement[] | null>(null)
   const [unsavedSpaces, setUnsavedSpaces] = useState(false)
   const [estimate, setEstimate] = useState<Estimate | null>(null)
+  const [contracts, setContracts] = useState<ConstructionContract[] | null>(null)
   const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
 
@@ -53,6 +57,16 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   const revisedVersion = open?.status === 'draft' && !open.sentAt ? open.version - 1 : 0
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
   const canRevise = quotes !== null && hasConfirmed && !open
+
+  useEffect(() => {
+    if (hasConfirmed) {
+      contractsApi
+        .list(caseData.id)
+        .then((listed) => setContracts(Array.isArray(listed) ? listed : []))
+        .catch((failure) => setError(errorMessage(failure)))
+    }
+  }, [caseData.id, hasConfirmed])
+
   const nextStep = useCaseNextStep(caseData, hasConfirmed)
   const quoteTone = nextStep ? 'button--secondary' : 'button--primary'
 
@@ -64,6 +78,18 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       setError(errorMessage(failure))
     }
   }
+
+  async function startContract() {
+    try {
+      const contract = await contractsApi.start(caseData.id)
+      navigate(contractPath(contract.id))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const missesContract = contracts?.length === 0 && !caseData.acceptedAt && !caseData.archivedAt
+  const offersContract = missesContract && canRevise && nextStep !== null
 
   return (
     <section className="stack">
@@ -119,6 +145,10 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
           ))}
         </ul>
       )}
+      {contracts && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="construction_contract" versions={contracts} onChanged={onChanged} />}
+      {contracts && (contracts.length > 0 || (missesContract && !offersContract)) && (
+        <ContractRow contracts={contracts} findOpen={findOpen} today={todayInTaipei()} onStart={() => void startContract()} />
+      )}
       {canRevise && (
         <button type="button" className="button button--secondary button--block" onClick={() => handleCreate()}>
           建立新版本報價（複製已確認版）
@@ -126,7 +156,11 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       )}
       {quotes && (nextStep || !canRevise) && (
         <ActionBar>
-          {canRevise ? null : open ? (
+          {offersContract ? (
+            <button type="button" className="button button--secondary" onClick={() => void startContract()}>
+              做工程合約書
+            </button>
+          ) : canRevise ? null : open ? (
             <Link className={`button ${quoteTone}`} to={quotePath(open.id, caseData.id)}>
               {open.status === 'draft' ? `繼續編輯第 ${open.version} 版報價` : `查看第 ${open.version} 版報價`}
             </Link>

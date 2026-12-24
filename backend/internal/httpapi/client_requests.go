@@ -115,6 +115,9 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 	case store.ShareDesignAgreement:
 		agreement, agreementErr := a.store.GetDesignAgreement(r.Context(), link.TargetID)
 		unsigned, err = agreementOpen(agreement), agreementErr
+	case store.ShareConstructionContract:
+		contract, contractErr := a.store.GetConstructionContract(r.Context(), link.TargetID)
+		unsigned, err = contractOpen(contract), contractErr
 	default:
 		writeError(w, http.StatusBadRequest, "not_askable", "這個連結不能提問")
 		return store.ClientRequestSource{}, false

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
 import { saveLocalMeasurements } from '../../lib/localDrafts.ts'
 import { blankMeasurement } from '../../lib/measurements.ts'
+import { sampleContract } from '../../test/contract.ts'
 import QuotesTab from './QuotesTab.tsx'
 
 const caseData = { id: 7, name: '陳先生 新案' } as Case
@@ -52,11 +53,11 @@ describe('QuotesTab', () => {
     expect(await screen.findByText('業主 12/10 14:05 已讀')).toBeInTheDocument()
   })
 
-  function stubCase(quoteStatuses: string[], payments: object, schedule: object[] = []) {
+  function stubCase(quoteStatuses: string[], payments: object, schedule: object[] = [], contracts: object[] = []) {
     const quotes = quoteStatuses.map((status, i) => ({ id: 40 - i, caseId: 7, version: quoteStatuses.length - i, status, total: 1586110, confirmedBy: '', confirmedAt: null }))
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
-      return Promise.resolve(jsonResponse(url.endsWith('/payments') ? { milestones: [], designFees: [], ...payments } : url.endsWith('/schedule') ? schedule : url.endsWith('/quotes') ? quotes : []))
+      return Promise.resolve(jsonResponse(url.endsWith('/payments') ? { milestones: [], designFees: [], ...payments } : url.endsWith('/schedule') ? schedule : url.endsWith('/construction-contracts') ? contracts : url.endsWith('/quotes') ? quotes : []))
     }))
   }
 
@@ -84,6 +85,33 @@ describe('QuotesTab', () => {
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass('button--secondary')
     expect(document.querySelector('.button--primary')).toBeNull()
+  })
+
+  it('offers the construction contract beside the next step once the quote is signed', async () => {
+    stubCase(['confirmed'], {})
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: '做工程合約書' })).toHaveClass('button--secondary')
+    expect(screen.queryByRole('button', { name: /^工程合約書/ })).toBeNull()
+  })
+
+  it('keeps the contract next to the quote when nothing else is left, and says nothing after acceptance', async () => {
+    stubCase(['confirmed'], { milestones: [requested] }, [{ id: 3 }])
+    const { unmount } = render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /^工程合約書/ })).toBeInTheDocument()
+    unmount()
+    render(<MemoryRouter><QuotesTab caseData={{ ...caseData, acceptedAt: '2026-12-01T00:00:00Z' }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: '建立新版本報價（複製已確認版）' })
+    expect(screen.queryByRole('button', { name: /工程合約書/ })).toBeNull()
+  })
+
+  it('links to the latest contract and keeps the signed version in sight', async () => {
+    const signed = { ...sampleContract, status: 'confirmed', confirmedBy: '林小姐', confirmedAt: '2026-12-10T06:05:00Z' }
+    stubCase(['confirmed'], {}, [], [{ ...signed, id: 6, version: 2, status: 'draft', confirmedAt: null, confirmedBy: '' }, signed])
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    const row = await screen.findByRole('link', { name: /^工程合約書/ })
+    expect(row).toHaveAttribute('href', '/construction-contracts/6')
+    expect(row).toHaveTextContent('第 1 版業主已簽名')
+    expect(screen.queryByRole('button', { name: '做工程合約書' })).toBeNull()
   })
 
   it('puts a due design fee before the quote still being written', async () => {

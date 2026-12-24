@@ -28,6 +28,7 @@ var tableLabels = map[string]string{
 	"line_items":                 "報價／追加減項目",
 	"change_orders":              "追加減單",
 	"design_agreements":          "設計委託單",
+	"construction_contracts":     "工程合約書",
 	"case_estimates":             "概算",
 	"estimate_defaults":          "概算預設金額",
 	"client_needs":               "需求清單",

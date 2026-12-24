@@ -306,3 +306,7 @@ export const agendaPick = only<AgendaPick>({ key: true, title: true })
 export const agendaPicksInput = only<AgendaPicksInput>({ lines: true, picked: true })
 import type { DesignStageSkipInput } from './types.ts'
 export const designStageSkipInput = only<DesignStageSkipInput>({ step: true, skipped: true })
+import type { ConstructionContractInput, ContractClause } from './types.ts'
+const contractClause = only<ContractClause>({ title: true, body: true })
+const constructionContractFields = only<ConstructionContractInput>({ reviewDays: true, payDays: true, delayBasisPoints: true, delayCapPercent: true, clientAddress: true, clauses: true })
+export const constructionContractInput = (input: ConstructionContractInput) => constructionContractFields({ ...input, clauses: input.clauses.map(contractClause) })

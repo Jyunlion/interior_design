@@ -1,0 +1,143 @@
+.contract-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.contract-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.contract-facts dt {
+  color: var(--muted);
+}
+
+.contract-facts dd {
+  margin: 0 0 0 auto;
+  text-align: right;
+}
+
+.contract-facts__total dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.contract-facts small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.contract-party {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.contract-clause {
+  padding: 0;
+}
+
+.contract-clause > summary {
+  min-height: 48px;
+  padding: 12px 16px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.contract-clause > summary::-webkit-details-marker {
+  display: none;
+}
+
+.contract-clause > summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--primary);
+  font-size: 1.25rem;
+  transition: transform 0.15s;
+}
+
+.contract-clause[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.contract-clause__body {
+  margin: 0;
+  padding: 0 16px 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.contract-clause__edit {
+  padding: 0 16px 14px;
+}
+
+.contract-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contract-checks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.contract-checks .button {
+  flex-shrink: 0;
+}
+
+.contract-differences__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.contract-differences {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.contract-signatures {
+  display: grid;
+  gap: 16px;
+}
+
+.contract-seal {
+  display: none;
+}
+
+@media print {
+  .contract-signatures {
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+  }
+
+  .contract-seal {
+    display: block;
+    height: 96px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .contract-clause,
+  .contract-party {
+    break-inside: avoid;
+  }
+
+  .contract-clause > summary::after {
+    content: none;
+  }
+}

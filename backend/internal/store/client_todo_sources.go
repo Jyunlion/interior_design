@@ -28,6 +28,7 @@ type ClientTodoSources struct {
 	Proposals       []ProposalBrief
 
 	DesignAgreements []DesignAgreementBrief
+	Contracts        []ConstructionContractBrief
 	NeedsShare       ListShare
 	OutletsShare     ListShare
 	CabinetsShare    ListShare
@@ -189,7 +190,7 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   hand.token, hand.sent_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
-		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
+		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`, `+clientContractBriefs+`,
 		   `+needList.shareColumns("need")+`, `+outletList.shareColumns("outlet")+`, `+cabinetList.shareColumns("cabinet")+`,
 		   c.sizes_sent_at, c.sizes_reminded_at, c.sizes_remind_count
 		 FROM cases c
@@ -203,13 +204,13 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
 			var handToken, handAt, handReminded, handSigned sql.NullString
-			var proposals, agreements string
+			var proposals, agreements, contracts string
 			var needs, outlets, cabinets listShareScan
 			var sizesSent, sizesReminded sql.NullString
 			var sizesCount int
 			var selCount, accCount, handCount, handItems, handPending int
 			targets := []any{&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
-				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements}
+				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements, &contracts}
 			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets(), cabinets.targets(), []any{&sizesSent, &sizesReminded, &sizesCount})...); err != nil {
 				return err
 			}
@@ -227,6 +228,9 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			}
 			if err := json.Unmarshal([]byte(agreements), &source.DesignAgreements); err != nil {
 				return fmt.Errorf("decode design agreements: %w", err)
+			}
+			if err := json.Unmarshal([]byte(contracts), &source.Contracts); err != nil {
+				return fmt.Errorf("decode construction contracts: %w", err)
 			}
 			return nil
 		})

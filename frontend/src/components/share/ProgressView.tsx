@@ -140,6 +140,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         <ClientDocumentList
           lists={[progress.needs, progress.outlets, progress.cabinets].filter((list) => list !== undefined)}
           designAgreement={progress.designAgreement}
+          constructionContract={progress.constructionContract}
           proposals={progress.proposals ?? []}
           quote={progress.quote ?? null}
           changeOrders={progress.changeOrders}

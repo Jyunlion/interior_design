@@ -88,6 +88,8 @@ var frontendInputTypes = map[string]any{
 	"MeetingInput":                store.MeetingInput{},
 	"DesignAgreementInput":        store.DesignAgreementInput{},
 	"DesignDeliverable":           store.DesignDeliverable{},
+	"ConstructionContractInput":   store.ConstructionContractInput{},
+	"ContractClause":              domain.ContractClause{},
 	"DesignInstallmentInput":      store.DesignInstallmentInput{},
 	"ProposalInput":               store.ProposalInput{},
 	"ProposalOptionInput":         store.ProposalOptionInput{},
