@@ -7,6 +7,7 @@ import { caseBoardPath } from '../../lib/boardPaths.ts'
 import { boardPhotos, sitePhotos } from '../../lib/spacePhotos.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { addPath, spacePath, spacesPath } from '../../lib/spacePaths.ts'
+import { spaceMessage } from '../../lib/spaceMessage.ts'
 import { otherNames, settledText, type SpacePart, type SpaceView } from '../../lib/spaceSheet.ts'
 import { useSwipe } from '../../lib/useSwipe.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
@@ -49,7 +50,7 @@ function SpaceRoom({ caseId, found, view, previous, next, onAdded }: Props) {
         <div className="desk__side">
           {board.length > 0 ? <SpaceHero photos={board} onOpen={setShown} /> : size}
           <SpaceBoards sheet={sheet} />
-          <SpaceGaps space={sheet.name} gaps={view.gaps} settled={settledText(view)} />
+          <SpaceGaps space={sheet.name} gaps={view.gaps} settled={settledText(view)} message={found.archived ? '' : spaceMessage(found, view)} />
           {missing.length > 0 && (
             <div className="space-absent" role="group" aria-label={`${sheet.name}還沒有的`}>
               <span>還沒有</span>

@@ -7,7 +7,7 @@ import { addDays, formatDay } from './schedule.ts'
 import { plainSiteText, tradeWork } from './siteTerms.ts'
 import { stopDaysFromLogs } from './stopDays.ts'
 import { datesBetween, isWeekdayReason, offDaysBetween } from './workCalendar.ts'
-import { isMoneyTodo } from './weeklyReport.ts'
+import { isMoneyTodo, moreAsksLine } from './weeklyReport.ts'
 
 export const maxReportPhotos = 6
 export const maxCaptionLength = 30
@@ -164,10 +164,10 @@ function asksText({ todos, appointments, to }: WeekFacts): string {
   const entries = clientTodoEntries(todos.filter((todo) => !isMoneyTodo(todo)), appointments, [], to).filter((entry) => !isOptional(entry))
   const shown = entries.length > maxAsks ? entries.slice(0, maxAsks - 1) : entries
   const lines = shown.map((entry) => {
-    const { title, detail } = stepFor(entry)
+    const { title, detail } = stepFor(entry, to)
     return entry.type === 'todo' && entry.todo.kind === 'task' ? detail : detail ? `${title}：${detail}` : title
   })
-  return [...lines, ...(shown.length < entries.length ? [`還有 ${entries.length - shown.length} 項，進度頁都有列`] : [])].join('\n')
+  return [...lines, ...(shown.length < entries.length ? [moreAsksLine(entries.length - shown.length)] : [])].join('\n')
 }
 
 const tradeWords: { trade: RegExp; words: string }[] = [

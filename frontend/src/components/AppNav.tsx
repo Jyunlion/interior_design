@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { keepKeyboardForSearch } from '../lib/openSearch.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import QuickCaptureButton from './quick/QuickCaptureButton.tsx'
 
@@ -19,7 +20,7 @@ function AppNav() {
         <NavLink className="app-nav__link" to="/catalog">
           素材庫
         </NavLink>
-        <NavLink className="app-nav__link" to="/search">
+        <NavLink className="app-nav__link" to="/search" onClick={keepKeyboardForSearch}>
           搜尋
         </NavLink>
       </div>

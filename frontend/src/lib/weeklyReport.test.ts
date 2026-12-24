@@ -47,6 +47,13 @@ describe('weeklyMessage', () => {
     )
   })
 
+  it('counts what is really left, not the line that says how many more there are', () => {
+    const asks = ['選材料：3 項待選', '確認需求清單：需求清單', '還有 13 項，進度頁都有列'].join('\n')
+    const text = weeklyMessage({ name: '王宅', clientName: '' }, { ...report, asks }, [payment], url, today)
+    expect(text).toContain('待您處理（16 項）：\n・選材料：3 項待選\n・確認需求清單：需求清單\n・第二期款 NT$ 120,000，請於 12/15（二）前付款\n另外 13 項，進度頁都有列\n')
+    expect(text).not.toContain('・還有')
+  })
+
   it('leaves out what is empty', () => {
     const quiet = { ...report, weekNo: undefined, progress: '', coming: '', asks: '', photos: [] }
     const text = weeklyMessage({ name: '王宅', clientName: '' }, quiet, [], url, today)

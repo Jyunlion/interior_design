@@ -12,7 +12,7 @@ import { hasBoardPieces } from '../lib/boardPieces.ts'
 import { caseBoardPath } from '../lib/boardPaths.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import { spacesPath } from '../lib/spacePaths.ts'
-import { viewSpace } from '../lib/spaceSheet.ts'
+import { spacesAround, viewSpace } from '../lib/spaceSheet.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/spaces.css'
 
@@ -36,7 +36,7 @@ function SpacesPage() {
   const at = found?.spaces.findIndex(({ name, names }) => name === space || names.includes(space ?? '')) ?? -1
   if (found && at >= 0) {
     const sheet = found.spaces[at]
-    return <SpaceRoom key={sheet.name} caseId={caseId} found={found} view={viewSpace(caseId, found, sheet)} previous={found.spaces[at - 1]?.name} next={found.spaces[at + 1]?.name} onAdded={reload} />
+    return <SpaceRoom key={sheet.name} caseId={caseId} found={found} view={viewSpace(caseId, spacesAround(found), sheet)} previous={found.spaces[at - 1]?.name} next={found.spaces[at + 1]?.name} onAdded={reload} />
   }
   return (
     <main className="page page--wide space-index">
@@ -44,7 +44,7 @@ function SpacesPage() {
       {found && <p className="sheet-case">{found.caseName}</p>}
       <ErrorText message={error} />
       {!found && !error && <p className="muted">載入中…</p>}
-      {found && found.spaces.length > 0 && <SpaceList caseId={caseId} views={found.spaces.map((sheet) => viewSpace(caseId, found, sheet))} />}
+      {found && found.spaces.length > 0 && <SpaceList caseId={caseId} views={found.spaces.map((sheet) => viewSpace(caseId, spacesAround(found), sheet))} />}
       {found && found.spaces.length === 0 && (
         <>
           <p className="empty">還沒有空間。量好尺寸，或在需求、選材寫上空間，就會一間一間列在這裡。</p>

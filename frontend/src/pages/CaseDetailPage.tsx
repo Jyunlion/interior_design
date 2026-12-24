@@ -36,6 +36,7 @@ import { caseDots } from '../lib/caseTabDots.ts'
 import { visibleDesignStage } from '../lib/designStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
+import { rememberCase } from '../lib/recents.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
@@ -157,6 +158,11 @@ function CaseDetailPage() {
 
   useWhenRecorded(caseId, reload)
 
+  useEffect(() => {
+    if (caseData) {
+      rememberCase(caseData)
+    }
+  }, [caseData])
   useEffect(() => preloadCaseTab(firstParam), [firstParam])
   useEffect(() => prefetchCasePage(caseId, firstParam), [caseId, firstParam])
 

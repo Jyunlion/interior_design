@@ -4,10 +4,15 @@ type caseScope struct {
 	all      bool
 	realOnly bool
 	id       int64
+	ids      []int64
 }
 
 func oneCase(id int64) caseScope {
 	return caseScope{id: id}
+}
+
+func someCases(ids []int64) caseScope {
+	return caseScope{ids: ids}
 }
 
 var (
@@ -21,6 +26,9 @@ func (c caseScope) filter(column string) (string, []any) {
 	}
 	if c.all {
 		return "TRUE", nil
+	}
+	if c.ids != nil {
+		return column + " = ANY(?)", []any{c.ids}
 	}
 	return column + " = ?", []any{c.id}
 }

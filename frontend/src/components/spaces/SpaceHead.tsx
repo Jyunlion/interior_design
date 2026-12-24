@@ -6,6 +6,7 @@ import { fromSpace } from '../../lib/spacePaths.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import type { SpreadPhoto } from '../../lib/proposalSpread.ts'
 import type { SpaceGap } from '../../lib/spaceSheet.ts'
+import LineShareLink from '../LineShareLink.tsx'
 import PaintBand from '../PaintBand.tsx'
 import '../../styles/proposal-board.css'
 import RoomOutline from './RoomOutline.tsx'
@@ -78,13 +79,22 @@ export function SpaceSize({ caseId, sheet }: { caseId: number; sheet: SpaceSheet
   )
 }
 
-export function SpaceGaps({ space, gaps, settled }: { space: string; gaps: SpaceGap[]; settled: string }) {
+export function SpaceGaps({ space, gaps, settled, message }: { space: string; gaps: SpaceGap[]; settled: string; message: string }) {
   if (!settled && gaps.length === 0) {
     return null
   }
   return (
     <section className="space-gaps" aria-label={`${space}還沒定的`}>
-      {settled && <h2>{settled}</h2>}
+      {(settled || message) && (
+        <div className="space-gaps__head">
+          <h2>{settled}</h2>
+          {message && (
+            <LineShareLink className="button button--line button--small" message={message} label={`傳 LINE：${space}目前的狀況`}>
+              傳 LINE
+            </LineShareLink>
+          )}
+        </div>
+      )}
       {gaps.length > 0 && (
         <ul>
           {gaps.map(({ key, label, names, to }) => (

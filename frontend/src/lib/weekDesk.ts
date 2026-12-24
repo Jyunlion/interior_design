@@ -1,6 +1,7 @@
 import { api } from '../api/client.ts'
 import type { Appointment, Case, ClientTodo, CrewAssignment, SiteLog, WeeklyReport, WeeklyReports } from '../api/types.ts'
 import { weeklyReportsApi } from '../api/weeklyReports.ts'
+import { withoutPassedDays } from './passedDays.ts'
 import { draftPhotosOf, weeklyDraft, type WeekFacts } from './weeklyDraft.ts'
 import { addDays } from './schedule.ts'
 
@@ -26,7 +27,7 @@ export function weekFacts({ caseData, logs, assignments, todos, appointments, we
 
 export function startingReport(desk: WeekDesk): WeeklyReport {
   const { draft, photos, from, to, weekNo } = desk.weekly
-  return draft ? { ...draft, from, to, weekNo } : { id: 0, from, to, weekNo, ...weeklyDraft(weekFacts(desk)), photos: draftPhotosOf(photos, desk.logs, from, to) }
+  return draft ? { ...draft, asks: withoutPassedDays(draft.asks, to), from, to, weekNo } : { id: 0, from, to, weekNo, ...weeklyDraft(weekFacts(desk)), photos: draftPhotosOf(photos, desk.logs, from, to) }
 }
 
 export function justSent({ draft, sent, to }: WeeklyReports): boolean {

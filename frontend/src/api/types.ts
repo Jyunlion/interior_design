@@ -2069,6 +2069,8 @@ export type SearchHit = {
   caseId: number
   caseName: string
   archived: boolean
+  finished?: boolean
+  phone?: string
   title: string
   snippet: string
   date: string
@@ -4215,6 +4217,7 @@ export type DesignOverview = {
   steps: { total: number; finished: number; nextName?: string; nextOn?: string }
   measuredSpaces: number
   surfaceSpaces: number
+  spaces: number
 }
 
 export type InspirationInput = { room: string; styles: string[]; note: string; source: string; favourite: boolean }
@@ -4522,6 +4525,7 @@ export type SpaceSheet = {
 
 export type CaseSpaces = {
   caseName: string
+  clientName: string
   archived: boolean
   quote: { id: number; version: number; status: QuoteStatus; changes: number } | null
   choices: SpaceChoice[]
@@ -4559,3 +4563,19 @@ export type ScheduleDraft = { trades: DraftTrade[] }
 export type ScheduleDraftInput = { visits: CrewAssignmentInput[] }
 
 export type ScheduleDraftResult = { key: string; visits: number }
+
+export type SearchAnswer = {
+  kind: 'space' | 'trade' | 'quote' | 'payment' | 'progress' | 'case'
+  caseId: number
+  caseName: string
+  clientName: string
+  state: 'running' | 'finished' | 'archived'
+  trade?: string
+  space?: { sheet: SpaceSheet; choices: SpaceChoice[]; scheduled: boolean }
+  visits?: { id: number; trade: string; crewName: string; phone: string; startsOn: string; endsOn: string; done: boolean; confirmed: boolean }[]
+  quotes?: { id: number; version: number; status: QuoteStatus; total: number; validUntil: string }[]
+  payments?: { id: number; label: string; amount: number; dueOn: string; daysOverdue: number; requested: boolean; transferReported: boolean }[]
+  progressToken?: string
+}
+
+export type SearchAnswers = { answers: SearchAnswer[] }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseSpaces, SpaceChoice } from '../api/types.ts'
 import { cabinetOf, caseSpacesOf, finishOf, itemOf, needOf, outletOf, room, spaceOf } from '../test/spaces.ts'
-import { coverOf, missingText, settledText, viewSpace } from './spaceSheet.ts'
+import { coverOf, missingText, settledText, spacesAround, viewSpace } from './spaceSheet.ts'
 
 const wood: SpaceChoice = { id: 1, location: '全室', item: '木地板', spec: '橡木', trade: '木作', options: 1, status: 'confirmed', photoIds: [91] }
 const lamp: SpaceChoice = { id: 2, location: '主臥', item: '壁燈', spec: '', trade: '水電', options: 2, status: 'waiting', photoIds: [] }
 
-const viewIn = (found: CaseSpaces, at = 0) => viewSpace(7, found, found.spaces[at])
+const viewIn = (found: CaseSpaces, at = 0) => viewSpace(7, spacesAround(found), found.spaces[at])
 
 describe('space sheet', () => {
   it('counts what is settled and names what is not, each leading to its own list', () => {

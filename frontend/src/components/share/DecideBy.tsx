@@ -1,5 +1,6 @@
 import type { OpenDecision, SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { orderFirst } from '../../lib/decideText.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { selectionTitle } from '../../lib/selections.ts'
 import '../../styles/selection-decisions.css'
@@ -8,6 +9,15 @@ type Decision = Pick<SelectionDecision, 'by' | 'changedFrom'>
 
 function Day({ day }: { day: string }) {
   return <span className="decide-by__day">{formatDay(day)}</span>
+}
+
+function DayMoved({ says, from, to }: { says: string; from: string; to: string }) {
+  return (
+    <>
+      {says}，<Day day={from} />
+      改成 <Day day={to} />
+    </>
+  )
 }
 
 function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decision: Decision }) {
@@ -23,7 +33,7 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
   return (
     <p className="decide-by">
       {passed ? (
-        `${item}要先訂貨，麻煩您先選這項`
+        `${item}${orderFirst}`
       ) : (
         <>
           請在 <Day day={by} />
@@ -32,7 +42,7 @@ function DecideBy({ item, decision: { by, changedFrom } }: { item: string; decis
       )}
       {changedFrom && (
         <span className="decide-by__change">
-          日期改了，原本是 <Day day={changedFrom} />
+          <DayMoved says="日期改了" from={changedFrom} to={by} />
         </span>
       )}
     </p>
@@ -47,7 +57,7 @@ export function NextDecision({ decision, count }: { decision: OpenDecision; coun
       {count > 1 && <span className="decide-by__more">還有 {count - 1} 項</span>}
       <span className="decide-by__when">
         {by < todayInTaipei() ? (
-          '要先訂貨，麻煩您先選這項'
+          orderFirst
         ) : (
           <>
             請在 <Day day={by} />
@@ -57,7 +67,7 @@ export function NextDecision({ decision, count }: { decision: OpenDecision; coun
       </span>
       {changedFrom && by < changedFrom && (
         <span className="decide-by__change">
-          日期提前了，原本 <Day day={changedFrom} />
+          <DayMoved says="日期提前了" from={changedFrom} to={by} />
         </span>
       )}
     </span>

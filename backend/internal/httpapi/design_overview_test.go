@@ -51,3 +51,31 @@ func TestDesignOverviewTellsHowFarEachPieceOfDesignWorkIs(t *testing.T) {
 	tc.do(http.MethodGet, "/api/cases/999999/design-overview", nil, http.StatusNotFound, nil)
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusUnauthorized, nil)
 }
+
+func TestDesignOverviewCountsTheSpacesTheListShows(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	count := func() int {
+		t.Helper()
+		var found store.DesignOverview
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/design-overview", caseID), nil, http.StatusOK, &found)
+		return found.Spaces
+	}
+	if got := count(); got != 0 {
+		t.Fatalf("new case has %d spaces", got)
+	}
+	tc.measureRooms(caseID, store.MeasurementInput{Name: "客廳", LengthCm: 500, WidthCm: 400}, store.MeasurementInput{Name: "主臥", LengthCm: 420, WidthCm: 330})
+	tc.fillSpaces(caseID, "一")
+	tc.addSelection(caseID, store.SelectionInput{Location: "書房窗邊", Item: "捲簾", Spec: "米白"})
+	tc.sentProposal(caseID, proposalInput(boardOf("木質", "小孩房", tc.uploadPhoto(caseID).ID), boardOf("純白", "和室", tc.uploadPhoto(caseID).ID)))
+	tc.confirmedQuoteVersion(caseID, placedItem("後陽台", "防水", 30000), placedItem("主浴", "馬桶", 9000), placedItem("", "清運", 5000))
+	order := map[string]any{"title": "追加", "items": []map[string]any{placedItem("儲藏室", "層板", 4000)}}
+	var added store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), order, http.StatusCreated, &added)
+	listed := tc.spaces(caseID)
+	if got := count(); got != len(listed.Spaces) || got < 8 {
+		t.Fatalf("overview says %d spaces, the list shows %d: %v", got, len(listed.Spaces), spaceNames(listed))
+	}
+}

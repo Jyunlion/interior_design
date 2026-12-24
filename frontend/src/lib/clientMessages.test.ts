@@ -114,9 +114,13 @@ describe('quoteMessage with a previous version', () => {
 
 describe('changeOrderMessage', () => {
   it('says an addition and the reply deadline', () => {
-    expect(changeOrderMessage(wang, { number: 3, title: '追加插座', total: 4500, replyBy: '2026-12-14' })).toBe(
+    expect(changeOrderMessage(wang, { number: 3, title: '追加插座', total: 4500, replyBy: '2026-12-14' }, '2026-12-14')).toBe(
       '王先生您好，「王宅」變更單 #3「追加插座」追加 NT$ 4,500，請於 12/14（一）前點連結確認是否同意：',
     )
+  })
+
+  it('does not ask for an answer before a day that has passed', () => {
+    expect(changeOrderMessage(wang, { number: 3, title: '追加插座', total: 4500, replyBy: '2026-12-14' }, '2026-12-15')).toContain('追加 NT$ 4,500，請儘快點連結確認是否同意：')
   })
 
   it('says a reduction instead of a negative amount', () => {

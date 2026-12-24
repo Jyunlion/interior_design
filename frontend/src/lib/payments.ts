@@ -150,7 +150,7 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
         ? `${greeting}，「${caseData.name}」以下 ${owed.length} 期款項還沒收到，共 ${total}，想跟您確認一下：`
         : `${greeting}，「${caseData.name}」提醒您以下 ${owed.length} 期款項，共 ${total}：`
   const lines = owed.map((m) => {
-    const due = m.dueOn ? `，請於 ${formatDay(m.dueOn)}前付款` : ''
+    const due = m.dueOn ? (m.dueOn < today ? `（付款期限 ${formatDay(m.dueOn)}）` : `，請於 ${formatDay(m.dueOn)}前付款`) : ''
     const late = lateCount > 0 && lateCount < owed.length && m.late ? '，還沒收到，想跟您確認' : ''
     return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
   })

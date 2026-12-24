@@ -137,6 +137,7 @@ func studioWidePaths(realCase, newCase, contact int64) []string {
 		"/api/uninvoiced-payments", "/api/cash-flow?days=60", "/api/reports/annual?year=2026", "/api/reports/annual.csv?year=2026", "/api/reports/payees?year=2026",
 		"/api/reports/payees.csv?year=2026", "/api/reports/year-end?year=2026", "/api/reports/tax-period?period=2026-11", "/api/reports/tax-period.csv?period=2026-11",
 		"/api/reports/accepted-margins.csv?month=2026-11", "/api/cases?archived=true",
+		"/api/search/answers?q=" + url.QueryEscape("主臥"), "/api/search/answers?q=" + url.QueryEscape("老屋 水電"), "/api/search/answers?q=" + url.QueryEscape("老屋 請款"),
 		"/api/schedule?from=2026-11-20&to=2027-01-10", "/api/schedule/sites?from=2026-11-20&to=2027-01-10", "/api/appointments?from=2026-11-20&to=2027-01-10",
 		fmt.Sprintf("/api/cases/%d/crew-last-pay?trade=%s&crewName=%s", newCase, url.QueryEscape("木作"), url.QueryEscape("阿昌師傅（範例）")),
 		fmt.Sprintf("/api/crew-contacts/%d", contact),

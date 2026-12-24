@@ -55,6 +55,7 @@ const blankOverview = {
   steps: { total: 0, finished: 0 },
   measuredSpaces: 0,
   surfaceSpaces: 0,
+  spaces: 0,
 }
 
 describe('CaseDetailPage', () => {

@@ -6,7 +6,7 @@ export function spaceOf(name: string, change: Partial<SpaceSheet> = {}): SpaceSh
   }
 }
 
-export const caseSpacesOf = (spaces: SpaceSheet[], change: Partial<CaseSpaces> = {}): CaseSpaces => ({ caseName: '陳宅', archived: false, quote: null, choices: [], spaces, ...change })
+export const caseSpacesOf = (spaces: SpaceSheet[], change: Partial<CaseSpaces> = {}): CaseSpaces => ({ caseName: '陳宅', clientName: '陳小姐', archived: false, quote: null, choices: [], spaces, ...change })
 
 export const room = (name: string): Measurement => ({ name, lengthCm: 420, widthCm: 330, heightCm: 270, note: '' })
 

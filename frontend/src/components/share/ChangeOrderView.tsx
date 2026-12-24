@@ -10,8 +10,8 @@ import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
-import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
-import { formatDate, formatDateTime, wholeAmounts } from '../../lib/format.ts'
+import { changeAmountText, changeOrderSummary, replyByText } from '../../lib/clientMessages.ts'
+import { formatDate, formatDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
@@ -172,7 +172,7 @@ function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated
       {order.status === 'sent' && readOnly && <ReplyElsewhere order={order} />}
       {order.status === 'sent' && !readOnly && (
         <>
-          {order.replyBy && <p className="notice notice--warning">請於 {formatDay(order.replyBy)}前回覆，以免影響工期</p>}
+          {order.replyBy && <p className="notice notice--warning">請{replyByText(order.replyBy, todayInTaipei())}回覆，以免影響工期</p>}
           <PrintSignatures />
           {mode === 'approve' ? (
             <>

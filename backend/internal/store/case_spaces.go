@@ -84,11 +84,12 @@ type SpacesQuote struct {
 }
 
 type CaseSpaces struct {
-	CaseName string        `json:"caseName"`
-	Archived bool          `json:"archived"`
-	Quote    *SpacesQuote  `json:"quote"`
-	Choices  []SpaceChoice `json:"choices"`
-	Spaces   []SpaceSheet  `json:"spaces"`
+	CaseName   string        `json:"caseName"`
+	ClientName string        `json:"clientName"`
+	Archived   bool          `json:"archived"`
+	Quote      *SpacesQuote  `json:"quote"`
+	Choices    []SpaceChoice `json:"choices"`
+	Spaces     []SpaceSheet  `json:"spaces"`
 }
 
 type spaceSources struct {
@@ -101,10 +102,10 @@ type spaceSources struct {
 	items      byCase[ClientItem]
 	punches    byCase[PunchItem]
 	spots      byCase[PhotoSpot]
-	boards     []SpaceBoard
+	boards     byCase[SpaceBoard]
 	logs       []SiteLog
 	quote      *SpacesQuote
-	lines      []domain.LineItem
+	lines      byCase[domain.LineItem]
 }
 
 func (s *Store) CaseSpaces(ctx context.Context, caseID int64) (CaseSpaces, error) {
@@ -121,7 +122,7 @@ func (s *Store) CaseSpaces(ctx context.Context, caseID int64) (CaseSpaces, error
 		},
 		func(ctx context.Context) (err error) { found.punches, err = s.listPunchItems(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.logs, err = s.siteLogsWithPhotos(ctx, scope); return err },
-		func(ctx context.Context) (err error) { found.boards, err = s.leadingBoards(ctx, caseID); return err },
+		func(ctx context.Context) (err error) { found.boards, err = s.leadingBoards(ctx, scope); return err },
 		func(ctx context.Context) error { return s.readSpacesQuote(ctx, caseID, &found) },
 		func(ctx context.Context) (err error) { found.rooms, err = s.listMeasurements(ctx, scope); return err },
 		func(ctx context.Context) (err error) { found.needs, err = s.listNeeds(ctx, scope); return err },
@@ -156,27 +157,33 @@ func (s *Store) siteLogsWithPhotos(ctx context.Context, scope caseScope) ([]Site
 	return logs, err
 }
 
-const leadingOptions = `o.id IN (SELECT DISTINCT ON (lead.group_id) ao.id FROM design_proposals lead JOIN design_proposal_options ao ON ao.proposal_id = lead.id WHERE lead.case_id = ?
-	ORDER BY lead.group_id, (lead.status = '` + string(ProposalConfirmed) + `' AND ao.chosen) DESC, ao.chosen_in_person DESC, lead.version DESC, ao.position)`
+func leadingOptionsIn(scope caseScope) (string, []any) {
+	where, args := scope.filter("lead.case_id")
+	return `o.id IN (SELECT DISTINCT ON (lead.group_id) ao.id FROM design_proposals lead JOIN design_proposal_options ao ON ao.proposal_id = lead.id WHERE ` + where + `
+	ORDER BY lead.group_id, (lead.status = '` + string(ProposalConfirmed) + `' AND ao.chosen) DESC, ao.chosen_in_person DESC, lead.version DESC, ao.position)`, args
+}
 
-func (s *Store) leadingBoards(ctx context.Context, caseID int64) ([]SpaceBoard, error) {
-	sections, err := proposalSectionsByOption(ctx, s.db, leadingOptions, []any{caseID})
+const settledOption = `((p.status = '` + string(ProposalConfirmed) + `' AND o.chosen) OR o.chosen_in_person)`
+
+func (s *Store) leadingBoards(ctx context.Context, scope caseScope) (byCase[SpaceBoard], error) {
+	leading, args := leadingOptionsIn(scope)
+	sections, err := proposalSectionsByOption(ctx, s.db, leading, args)
 	if err != nil {
 		return nil, err
 	}
-	boards := []SpaceBoard{}
+	boards := byCase[SpaceBoard]{}
 	err = eachRow(ctx, s.db, "leading proposal options",
-		`SELECT o.id, p.id, p.title, o.name, (p.status = ? AND o.chosen) OR o.chosen_in_person AS decided FROM design_proposal_options o JOIN design_proposals p ON p.id = o.proposal_id
-		 WHERE `+leadingOptions+` ORDER BY decided DESC, p.group_id DESC`, []any{ProposalConfirmed, caseID},
+		`SELECT p.case_id, o.id, p.id, p.title, o.name, `+settledOption+` AS decided FROM design_proposal_options o JOIN design_proposals p ON p.id = o.proposal_id
+		 WHERE `+leading+` ORDER BY decided DESC, p.group_id DESC`, args,
 		func(row rowScanner) error {
-			var optionID int64
+			var caseID, optionID int64
 			var board SpaceBoard
-			if err := row.Scan(&optionID, &board.ProposalID, &board.Title, &board.Option, &board.Decided); err != nil {
+			if err := row.Scan(&caseID, &optionID, &board.ProposalID, &board.Title, &board.Option, &board.Decided); err != nil {
 				return err
 			}
 			for _, section := range sections[optionID] {
 				board.Name, board.Description, board.Colors, board.Items = section.Name, section.Description, section.Colors, section.Items
-				boards = append(boards, board)
+				boards.add(caseID, board)
 			}
 			return nil
 		})
@@ -213,7 +220,7 @@ func (s *Store) readSpacesQuote(ctx context.Context, caseID int64, found *spaceS
 			}
 			return err
 		})
-	found.quote, found.lines = &quote, domain.FinalScope(quoted, changes)
+	found.quote, found.lines = &quote, byCase[domain.LineItem]{caseID: domain.FinalScope(quoted, changes)}
 	return err
 }
 
@@ -348,7 +355,7 @@ func (found spaceSources) spacesOf(c Case) CaseSpaces {
 		sheet := sheets.named(finish.Space)
 		sheet.Surfaces = append(sheet.Surfaces, finish)
 	}
-	for _, line := range found.lines {
+	for _, line := range found.lines.of(caseID) {
 		sheet := sheets.named(line.Space)
 		sheet.QuoteLines = append(sheet.QuoteLines, SpaceQuoteLine{Trade: line.Trade, Name: line.Name, Unit: line.Unit, QuantityMilli: line.QuantityMilli, UnitPrice: line.UnitPrice, BrandModel: line.BrandModel, Amount: line.Amount()})
 		sheet.Subtotal += line.Amount()
@@ -359,7 +366,7 @@ func (found spaceSources) spacesOf(c Case) CaseSpaces {
 		sheet := sheets.described(choice.Location)
 		sheet.Choices = append(sheet.Choices, choice.ID)
 	}
-	for _, board := range found.boards {
+	for _, board := range found.boards.of(caseID) {
 		sheet := sheets.ofBoard(board.Name)
 		sheet.Boards = append(sheet.Boards, board)
 	}
@@ -380,7 +387,7 @@ func (found spaceSources) spacesOf(c Case) CaseSpaces {
 			sheets.room(at, true).addPhotos(log)
 		}
 	}
-	return CaseSpaces{CaseName: c.Name, Archived: c.ArchivedAt != nil, Quote: found.quote, Choices: shown, Spaces: sheets.all()}
+	return CaseSpaces{CaseName: c.Name, ClientName: c.ClientName, Archived: c.ArchivedAt != nil, Quote: found.quote, Choices: shown, Spaces: sheets.all()}
 }
 
 func photosOfPlace(selections []Selection, choice SurfaceChoice) []int64 {

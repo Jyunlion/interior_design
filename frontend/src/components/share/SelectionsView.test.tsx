@@ -53,7 +53,7 @@ describe('SelectionsView', () => {
     expect(items.map((item) => item.querySelector('legend')?.textContent)).toEqual(['客浴・壁磚 請確認', '客浴・地磚 請確認', '客浴・門檻 請確認', '客浴・鏡櫃 請確認'])
     expect(items[0]).toHaveTextContent('壁磚要先訂貨，麻煩您先選這項')
     expect(items[1]).toHaveTextContent('請在 1/10（日）前決定，地磚要先訂貨')
-    expect(items[2]).toHaveTextContent('日期改了，原本是 1/18（一）')
+    expect(items[2]).toHaveTextContent('日期改了，1/18（一）改成 1/20（三）')
     expect(items[3]).not.toHaveTextContent('前決定')
     vi.useRealTimers()
   })

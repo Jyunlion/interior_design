@@ -15,6 +15,7 @@ const blank: DesignOverview = {
   steps: { total: 0, finished: 0 },
   measuredSpaces: 0,
   surfaceSpaces: 0,
+  spaces: 0,
 }
 
 const caseOf = (summary: Partial<Case['summary']> = {}, extra: Partial<Case> = {}) => ({ id: 7, archivedAt: null, acceptedAt: null, summary: { confirmedQuoteTotal: 0, ...summary }, ...extra }) as Case
@@ -97,7 +98,7 @@ describe('design overview', () => {
     expect(states({ meetings: 2 }).meetings).toBe('done:2 份紀錄')
     expect(states({ steps: { total: 5, finished: 2, nextName: '平面配置', nextOn: '2026-12-23' } }).steps).toBe('act:12/23 平面配置，過了')
     expect(states({ steps: { total: 5, finished: 5 } }).steps).toBe('done:5 步都完成')
-    expect(states({ measuredSpaces: 7, surfaceSpaces: 3 })).toMatchObject({ measurements: 'done:7 個空間', surfaces: 'started:3/7 個空間', spaces: 'started:7 間' })
+    expect(states({ measuredSpaces: 7, surfaceSpaces: 3, spaces: 16 })).toMatchObject({ measurements: 'done:7 個空間', surfaces: 'started:3/7 個空間', spaces: 'started:16 個空間' })
     expect(states({ measuredSpaces: 7 }, {}, true).measurements).toBe('act:這台裝置有沒儲存的')
   })
 })

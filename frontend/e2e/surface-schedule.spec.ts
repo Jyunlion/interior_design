@@ -107,5 +107,16 @@ test('the finish schedule goes from measurements and selections to the quote, an
     await expect(surface('客廳', '牆面')).toBeVisible()
   })
 
+  await test.step('a call about one room is answered from the home page without opening anything', async () => {
+    await page.goto('/')
+    await page.getByRole('link', { name: '搜尋', exact: true }).click()
+    await expect(page.getByLabel('搜尋所有紀錄')).toBeFocused()
+    await page.keyboard.type(`主臥 ${suffix}`)
+    await expect(page.getByRole('region', { name: '答案' }).getByRole('link', { name: new RegExp(`面材 ${suffix}・主臥`) })).toContainText('定了')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1, name: '主臥' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '傳 LINE：主臥目前的狀況' })).toHaveAttribute('href', /line\.me/)
+  })
+
   expect(failures).toEqual([])
 })
