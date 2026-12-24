@@ -451,7 +451,7 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn("cases") + `,` + drawingUpdatesColumn + `,` + unpaidExpensesColumn + `,` + unseenCrewContentColumn + `,` + nextCrewRequestColumn
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 

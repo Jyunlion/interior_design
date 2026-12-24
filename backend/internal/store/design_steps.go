@@ -130,11 +130,13 @@ func constructionStarted(caseTable string) string {
 		OR (@.start_on <> '' AND @.start_on <= ? AND EXISTS (SELECT 1 FROM quotes sq WHERE sq.case_id = @.id AND sq.status = '`+string(QuoteConfirmed)+`')))`, "@", caseTable)
 }
 
-const designStepsDueColumn = `
-	CASE WHEN archived_at IS NULL AND accepted_at IS NULL THEN
+func designStepsDueColumn(caseTable string) string {
+	return strings.ReplaceAll(`
+	CASE WHEN @.archived_at IS NULL AND @.accepted_at IS NULL THEN
 		(SELECT json_agg(json_build_object('name', ds.name, 'dueOn', ds.due_on, 'kind', ds.kind) ORDER BY ds.due_on, ds.id)
-		FROM design_steps ds WHERE ds.case_id = cases.id AND ` + openDesignStep + ` AND ds.due_on <= ?)
-	END`
+		FROM design_steps ds WHERE ds.case_id = @.id AND `+openDesignStep+` AND ds.due_on <= ?)
+	END`, "@", caseTable)
+}
 
 func (s *Store) designStepsDueArgs() []any {
 	return []any{s.daysFromToday(DesignStepSoonDays)}

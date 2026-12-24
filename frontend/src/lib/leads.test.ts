@@ -1,23 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { Lead, LeadActionKind } from '../api/types.ts'
-import { leadAction, leadDetails, leadIdleText, leadYearText } from './leads.ts'
+import { leadAction } from './leadActions.ts'
+import { leadDetails, leadIdleText, leadYearText } from './leads.ts'
 
 const base: Lead = {
-  kind: 'case', id: 7, name: '林宅', clientName: '林小姐', step: 'measured', waitingFor: 'designer', idleDays: 3, stale: false, action: { kind: 'start_agreement' },
+  kind: 'case', id: 7, name: '林宅', clientName: '林小姐', step: 'measured', waitingFor: 'designer', idleDays: 3, stale: false, action: { kind: 'design_step' }, nextStep: { key: 'agreement', state: 'todo' },
 }
 
 describe('lead actions', () => {
   it('links every designer step to the screen that does it', () => {
     const screens: [LeadActionKind, string][] = [
-      ['measure', '/cases/7/measurements'],
-      ['edit_estimate', '/cases/7/estimate'],
-      ['open_estimate', '/cases/7/estimate'],
-      ['start_agreement', '/cases/7?tab=design-agreement'],
-      ['edit_agreement', '/design-agreements/5'],
-      ['start_proposal', '/cases/7?tab=proposals'],
+      ['open_agreement', '/design-agreements/5'],
       ['open_proposal', '/proposals/5'],
-      ['start_quote', '/cases/7?tab=quotes'],
-      ['edit_quote', '/quotes/5?case=7'],
+      ['open_quote', '/quotes/5?case=7'],
+      ['open_case', '/cases/7'],
       ['answer_client', '/cases/7?tab=changes'],
     ]
     for (const [kind, to] of screens) {
@@ -26,6 +22,19 @@ describe('lead actions', () => {
     expect(leadAction({ ...base, step: 'quote_sent', expired: true, action: { kind: 'open_quote', targetId: 5 } })).toMatchObject({ label: '先延長報價期限' })
     expect(leadAction({ ...base, step: 'agreement_sent', expired: true, action: { kind: 'open_agreement', targetId: 5 } })).toEqual({ label: '先延長委託單期限', to: '/design-agreements/5' })
     expect(leadAction({ ...base, kind: 'intake', id: 4, action: { kind: 'create_case', targetId: 4 } })).toEqual({ label: '建立案件', to: '/cases/new?intake=4' })
+  })
+
+  it('goes on with the design step of the case page in the same words', () => {
+    const step = (nextStep: Lead['nextStep'], extra: Partial<Lead> = {}) => leadAction({ ...base, ...extra, nextStep })
+    expect(step({ key: 'agreement', state: 'todo' })).toEqual({ label: '準備設計委託單', to: '/cases/7?tab=design-agreement' })
+    expect(step({ key: 'agreement', state: 'draft', targetId: 5 })).toEqual({ label: '把設計委託單傳給業主', to: '/design-agreements/5' })
+    expect(step({ key: 'measure', state: 'todo' })).toEqual({ label: '丈量現場', to: '/cases/7/measurements' })
+    expect(step({ key: 'meet', state: 'todo', on: '2026-12-28' }, { intakeAnswered: true })).toEqual({ label: '12/28 見面，問卷要追問', to: '/cases/7/agenda' })
+  })
+
+  it('opens the case when the case page has no next step either', () => {
+    expect(leadAction({ ...base, nextStep: undefined, action: { kind: 'open_case' } })).toEqual({ label: '看要處理的事', to: '/cases/7' })
+    expect(leadAction({ ...base, waitingFor: 'client', nextStep: undefined, action: { kind: 'open_case' } })).toEqual({ label: '看案件', to: '/cases/7' })
   })
 
   it('reuses the reminder texts and only records real reminders', () => {

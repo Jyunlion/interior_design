@@ -133,7 +133,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     const row = leadRow(page, caseName)
     await expect(leadRow(page, contactName)).toHaveCount(1)
     await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
-    await expect(row.getByRole('link', { name: '去丈量' })).toHaveAttribute('href', `/cases/${caseId}/measurements`)
+    await expect(row.getByRole('link', { name: /^\d+\/\d+ 見面，問卷要追問$/ })).toHaveAttribute('href', `/cases/${caseId}/agenda`)
     await row.getByRole('button', { name: `暫不進行：${caseName}` }).click()
     await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
     await row.getByRole('button', { name: '確定暫不進行' }).click()

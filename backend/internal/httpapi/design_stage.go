@@ -33,6 +33,7 @@ type designStage struct {
 	Steps          []stageStep           `json:"steps"`
 	Next           store.DesignStageStep `json:"next,omitempty"`
 	IntakeAnswered bool                  `json:"intakeAnswered,omitempty"`
+	ClientTurn     bool                  `json:"clientTurn,omitempty"`
 }
 
 type clientDesignStage string
@@ -92,6 +93,7 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 		step.Skippable = step.Key.Skippable() && step.State != stepPassed
 	}
 	stage.Next = stage.nextStep(due, tomorrow)
+	stage.ClientTurn = stage.Next == "" && len(due) == 0 && stage.has(stepWaiting) && !stage.has(stepAsked) && !stage.has(stepUnsent)
 	return stage
 }
 
@@ -124,6 +126,10 @@ func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) st
 	return ""
 }
 
+func (stage designStage) has(state stageStepState) bool {
+	return slices.ContainsFunc(stage.Steps, func(step stageStep) bool { return step.State == state })
+}
+
 func (stage designStage) step(key store.DesignStageStep) stageStep {
 	return stage.Steps[slices.IndexFunc(stage.Steps, func(step stageStep) bool { return step.Key == key })]
 }
@@ -131,7 +137,7 @@ func (stage designStage) step(key store.DesignStageStep) stageStep {
 func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sources clientTodoSources) stageStep {
 	switch key {
 	case store.StageMeet:
-		return bookedStep(facts.Visited || len(sources.Meetings) > 0, facts.NextVisitOn)
+		return bookedStep(facts.Visited, facts.NextVisitOn)
 	case store.StageMeasure:
 		return bookedStep(facts.Measured, facts.NextMeasureOn)
 	case store.StageEstimate:
