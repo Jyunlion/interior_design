@@ -1,0 +1,98 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+)
+
+type DesignStageStep string
+
+const (
+	StageMeet      DesignStageStep = "meet"
+	StageEstimate  DesignStageStep = "estimate"
+	StageAgreement DesignStageStep = "agreement"
+	StageMeasure   DesignStageStep = "measure"
+	StageNeeds     DesignStageStep = "needs"
+	StageProposal  DesignStageStep = "proposal"
+	StageChoices   DesignStageStep = "choices"
+	StageQuote     DesignStageStep = "quote"
+	StageSign      DesignStageStep = "sign"
+)
+
+var skippableStageSteps = []DesignStageStep{StageMeet, StageEstimate, StageAgreement, StageMeasure, StageNeeds, StageProposal, StageChoices}
+
+func (step DesignStageStep) Skippable() bool {
+	return slices.Contains(skippableStageSteps, step)
+}
+
+type DesignStageSkipInput struct {
+	Step    DesignStageStep `json:"step"`
+	Skipped bool            `json:"skipped"`
+}
+
+type DesignStageFacts struct {
+	Skipped          []DesignStageStep
+	Visited          bool
+	NextVisitOn      string
+	NextMeasureOn    string
+	Measured         bool
+	EstimateSent     bool
+	EstimateDraft    bool
+	DraftAgreementID int64
+	DraftProposalID  int64
+	IntakeAnswered   bool
+}
+
+const designStageColumns = `c.design_steps_skipped,
+	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ?),
+	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ?), ''),
+	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ap.title LIKE '%丈量%'), ''),
+	EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
+	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.sent_at IS NOT NULL),
+	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.status = ?),
+	COALESCE((SELECT MAX(da.id) FROM design_agreements da WHERE da.case_id = c.id AND da.status = ?), 0),
+	COALESCE((SELECT MAX(dp.id) FROM design_proposals dp WHERE dp.case_id = c.id AND dp.status = ?), 0),
+	EXISTS (SELECT 1 FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL)`
+
+func (s *Store) ConstructionScopeAndDesignStage(ctx context.Context, caseID int64) (ConstructionScope, DesignStageFacts, error) {
+	var facts DesignStageFacts
+	var skipped string
+	today := s.today()
+	scope, err := readConstructionScopeWith(ctx, s.db, caseID, extraColumns{
+		selected: ", " + designStageColumns,
+		args:     []any{today, today, today, EstimateDraft, DesignAgreementDraft, ProposalDraft},
+		targets: []any{&skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateSent, &facts.EstimateDraft,
+			&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered},
+	})
+	if err != nil {
+		return ConstructionScope{}, facts, err
+	}
+	if err := json.Unmarshal([]byte(skipped), &facts.Skipped); err != nil {
+		return ConstructionScope{}, facts, fmt.Errorf("decode skipped design steps: %w", err)
+	}
+	return scope, facts, nil
+}
+
+func (s *Store) SetDesignStageSkipped(ctx context.Context, caseID int64, input DesignStageSkipInput) error {
+	if !input.Step.Skippable() {
+		return fmt.Errorf("%w: this design step cannot be skipped", ErrInvalid)
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		result, err := tx.ExecContext(ctx,
+			`UPDATE cases SET design_steps_skipped = CAST((design_steps_skipped::jsonb - CAST(? AS TEXT)) || CASE WHEN ? THEN jsonb_build_array(CAST(? AS TEXT)) ELSE '[]'::jsonb END AS TEXT) WHERE id = ?`,
+			input.Step, input.Skipped, input.Step, caseID)
+		if err != nil {
+			return fmt.Errorf("skip design step: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return ErrNotFound
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+}
+
+func (sources ClientTodoSources) ConfirmedQuote() bool {
+	return slices.ContainsFunc(sources.Quotes, func(quote Quote) bool { return quote.Status == QuoteConfirmed })
+}

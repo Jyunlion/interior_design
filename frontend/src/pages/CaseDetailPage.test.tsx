@@ -274,6 +274,36 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：水電進行中・下一步：泥作 12/19・約 35%')
   })
 
+  it('replaces the design label and the payment hint with the design stage block until the case is archived', async () => {
+    const inDesign = { ...caseData, stage: { phase: 'not_started', current: [], next: [], design: 'talking' }, designStage: { steps: [{ key: 'meet', state: 'todo' }], next: 'meet' } }
+    let served: object = inDesign
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? served : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const page = (
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const { unmount } = render(page)
+    expect(await screen.findByRole('region', { name: '設計階段' })).toHaveTextContent('下一步：約見面')
+    expect(screen.queryByLabelText('工程階段')).not.toBeInTheDocument()
+    expect(screen.queryByText(/這裡會顯示工程款收款進度/)).not.toBeInTheDocument()
+    unmount()
+
+    served = { ...inDesign, archivedAt: '2026-12-01T00:00:00Z' }
+    render(page)
+    expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：了解需求')
+    await settleEffects()
+    expect(screen.queryByRole('region', { name: '設計階段' })).not.toBeInTheDocument()
+  })
+
   it('replaces the planned start with the acceptance date once the client accepted', async () => {
     const accepted = { ...caseData, startOn: '2026-12-15', finishOn: '2027-03-15', acceptedAt: '2027-03-09T17:00:00Z', stage: { phase: 'accepted', current: [], next: [], percent: 100 } }
     vi.stubGlobal(

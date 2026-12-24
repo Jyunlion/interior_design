@@ -38,6 +38,7 @@ export function firstAgendaView(lines: AgendaLine[]): AgendaView {
 const agendaGroupLabels = {
   asked: '業主問的、想調整的',
   unfinished: '上次沒談完的',
+  intake: '需求調查要追問的',
   selections: '還沒選定的建材',
   prices: '選材價差',
   documents: '報價、圖面與簽名',
@@ -61,6 +62,8 @@ function groupOf(line: AgendaLine): AgendaGroupKey {
   switch (line.kind) {
     case 'request':
       return 'asked'
+    case 'intake':
+      return 'intake'
     case 'selections':
       return line.gap?.kind === 'selection_price' ? 'prices' : 'selections'
     case 'needs':
@@ -127,6 +130,8 @@ function lineStatus(line: AgendaLine): string {
       return '業主還沒選方案'
     case 'design_agreement':
       return '業主還沒簽'
+    case 'intake':
+      return '問卷'
     case 'promise':
       return '上次會議紀錄留下的'
     default:
@@ -138,6 +143,18 @@ export function lineDetail(line: AgendaLine, today: string): string {
   const due = line.dueOn && (line.kind === 'design_agreement' ? `有效至 ${formatDay(line.dueOn)}` : `${formatDay(line.dueOn)}前要決定`)
   const before = (line.deferred || line.talked) && [line.talked ? '上次談過' : '上次說下次再談', line.lastNote].filter(Boolean).join('：')
   return [before, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
+}
+
+function intakeScreen(caseId: number, key: string): { to: string; label: string } | null {
+  switch (key) {
+    case 'intake:house':
+      return null
+    case 'intake:budget':
+    case 'intake:finish':
+      return { to: `/cases/${caseId}/edit`, label: '去案件資料' }
+    default:
+      return { to: `${listPath('needs', caseId)}?via=agenda`, label: `去${finalKindNames.needs}` }
+  }
 }
 
 export function lineScreen(caseId: number, line: AgendaLine): { to: string; label: string } | null {
@@ -152,6 +169,8 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
       const tab = line.source === 'quote' ? 'quotes' : line.source === 'design_agreement' ? 'design-agreement' : 'changes'
       return { to: `/cases/${caseId}?tab=${tab}`, label: '去回覆業主' }
     }
+    case 'intake':
+      return intakeScreen(caseId, line.key)
     case 'proposal':
       return { to: `/proposals/${line.id}`, label: '去設計提案' }
     case 'design_agreement':

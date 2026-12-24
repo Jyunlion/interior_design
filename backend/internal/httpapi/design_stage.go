@@ -1,0 +1,290 @@
+package httpapi
+
+import (
+	"net/http"
+	"slices"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type stageStepState string
+
+const (
+	stepTodo    stageStepState = "todo"
+	stepDraft   stageStepState = "draft"
+	stepUnsent  stageStepState = "unsent"
+	stepAsked   stageStepState = "asked"
+	stepWaiting stageStepState = "waiting"
+	stepDone    stageStepState = "done"
+	stepPassed  stageStepState = "passed"
+	stepSkipped stageStepState = "skipped"
+)
+
+type stageStep struct {
+	Key       store.DesignStageStep `json:"key"`
+	State     stageStepState        `json:"state"`
+	On        string                `json:"on,omitempty"`
+	TargetID  int64                 `json:"targetId,omitempty"`
+	Skippable bool                  `json:"skippable,omitempty"`
+}
+
+type designStage struct {
+	Steps          []stageStep           `json:"steps"`
+	Next           store.DesignStageStep `json:"next,omitempty"`
+	IntakeAnswered bool                  `json:"intakeAnswered,omitempty"`
+}
+
+type clientDesignStage string
+
+const (
+	clientTalking   clientDesignStage = "talking"
+	clientPlanning  clientDesignStage = "planning"
+	clientProposal  clientDesignStage = "proposal"
+	clientDetailing clientDesignStage = "detailing"
+	clientQuote     clientDesignStage = "quote"
+	clientSigned    clientDesignStage = "signed"
+)
+
+var stageStepOrder = []struct {
+	key   store.DesignStageStep
+	phase int
+}{
+	{store.StageMeet, 0},
+	{store.StageEstimate, 1},
+	{store.StageAgreement, 2},
+	{store.StageMeasure, 2},
+	{store.StageNeeds, 2},
+	{store.StageProposal, 3},
+	{store.StageChoices, 4},
+	{store.StageQuote, 5},
+	{store.StageSign, 6},
+}
+
+var stageStepOfSchedule = map[domain.DesignStepKind]store.DesignStageStep{
+	domain.DesignStepMeasure:  store.StageMeasure,
+	domain.DesignStepProposal: store.StageProposal,
+	domain.DesignStepQuote:    store.StageQuote,
+}
+
+func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due []store.DueDesignStep, tomorrow string) designStage {
+	stage := designStage{Steps: make([]stageStep, 0, len(stageStepOrder)), IntakeAnswered: facts.IntakeAnswered}
+	reached := -1
+	for _, step := range stageStepOrder {
+		found := stageStepFrom(step.key, facts, sources)
+		found.Key = step.key
+		if found.reached() {
+			reached = step.phase
+		}
+		stage.Steps = append(stage.Steps, found)
+	}
+	for i := range stage.Steps {
+		step := &stage.Steps[i]
+		if !step.openForDesigner() {
+			continue
+		}
+		switch {
+		case slices.Contains(facts.Skipped, step.Key):
+			step.State = stepSkipped
+		case step.On == "" && step.Key != store.StageQuote && stageStepOrder[i].phase < reached:
+			step.State = stepPassed
+		}
+		step.Skippable = step.Key.Skippable() && step.State != stepPassed
+	}
+	stage.Next = stage.nextStep(due, tomorrow)
+	return stage
+}
+
+func (step stageStep) reached() bool {
+	return step.State == stepDone || step.State == stepWaiting || step.State == stepAsked
+}
+
+func (step stageStep) openForDesigner() bool {
+	return step.State == stepTodo || step.State == stepDraft
+}
+
+func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) store.DesignStageStep {
+	for _, comesFirst := range []func(stageStep) bool{
+		func(step stageStep) bool { return step.On != "" && step.On <= tomorrow },
+		func(step stageStep) bool { return step.State == stepDraft },
+		func(stageStep) bool { return true },
+	} {
+		i := slices.IndexFunc(stage.Steps, func(step stageStep) bool {
+			return step.openForDesigner() && step.Key != store.StageSign && comesFirst(step)
+		})
+		if i < 0 {
+			continue
+		}
+		next := stage.Steps[i].Key
+		if slices.ContainsFunc(due, func(step store.DueDesignStep) bool { return stageStepOfSchedule[step.Kind] == next }) {
+			return ""
+		}
+		return next
+	}
+	return ""
+}
+
+func (stage designStage) step(key store.DesignStageStep) stageStep {
+	return stage.Steps[slices.IndexFunc(stage.Steps, func(step stageStep) bool { return step.Key == key })]
+}
+
+func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sources clientTodoSources) stageStep {
+	switch key {
+	case store.StageMeet:
+		return bookedStep(facts.Visited || len(sources.Meetings) > 0, facts.NextVisitOn)
+	case store.StageMeasure:
+		return bookedStep(facts.Measured, facts.NextMeasureOn)
+	case store.StageEstimate:
+		return documentStep(facts.EstimateSent, false, facts.EstimateDraft, 0)
+	case store.StageAgreement:
+		waiting := slices.ContainsFunc(sources.DesignAgreements, func(brief store.DesignAgreementBrief) bool { return brief.Status == store.DesignAgreementSent })
+		return documentStep(anyAgreementSigned(sources.DesignAgreements), waiting, facts.DraftAgreementID != 0, facts.DraftAgreementID)
+	case store.StageNeeds:
+		return stageStep{State: listStepState(sources.NeedsShare)}
+	case store.StageProposal:
+		waiting := slices.ContainsFunc(sources.Proposals, func(brief store.ProposalBrief) bool { return brief.Status == store.ProposalSent })
+		return documentStep(!waiting && len(sources.Proposals) > 0, waiting, facts.DraftProposalID != 0, facts.DraftProposalID)
+	case store.StageChoices:
+		return stageStep{State: choicesStepState(sources)}
+	case store.StageQuote:
+		return quoteStep(sources.Quotes)
+	default:
+		return signStep(sources.Quotes)
+	}
+}
+
+func bookedStep(done bool, on string) stageStep {
+	if done {
+		return stageStep{State: stepDone}
+	}
+	return stageStep{State: stepTodo, On: on}
+}
+
+func documentStep(done, waiting, draft bool, draftID int64) stageStep {
+	switch {
+	case done:
+		return stageStep{State: stepDone}
+	case waiting:
+		return stageStep{State: stepWaiting}
+	case draft:
+		return stageStep{State: stepDraft, TargetID: draftID}
+	}
+	return stageStep{State: stepTodo}
+}
+
+func listStepState(share store.ListShare) stageStepState {
+	switch {
+	case share.Asked:
+		return stepAsked
+	case !share.Awaiting && !share.Unsent && share.ConfirmedAt != nil:
+		return stepDone
+	case !share.Awaiting && !share.Unsent:
+		return stepTodo
+	case share.Token == "":
+		return stepDraft
+	case share.SharedAt == nil || share.Unsent:
+		return stepUnsent
+	}
+	return stepWaiting
+}
+
+func choicesStepState(sources clientTodoSources) stageStepState {
+	states := []stageStepState{listStepState(sources.OutletsShare), listStepState(sources.CabinetsShare), selectionsStepState(sources)}
+	for _, state := range []stageStepState{stepAsked, stepDraft, stepUnsent, stepWaiting, stepDone} {
+		if slices.Contains(states, state) {
+			return state
+		}
+	}
+	return stepTodo
+}
+
+func selectionsStepState(sources clientTodoSources) stageStepState {
+	share := sources.SelectionsShare
+	hasDraft := slices.ContainsFunc(sources.Selections, func(selection store.Selection) bool { return selection.Status == store.SelectionDraft })
+	switch {
+	case len(sources.Selections) == 0:
+		return stepTodo
+	case store.PlacesNeedingNewOptions(sources.Selections) > 0:
+		return stepAsked
+	case !hasDraft:
+		return stepDone
+	case share.Token == "":
+		return stepDraft
+	case share.SharedAt == nil:
+		return stepUnsent
+	}
+	return stepWaiting
+}
+
+func quoteStep(quotes []store.Quote) stageStep {
+	if len(quotes) == 0 {
+		return stageStep{State: stepTodo}
+	}
+	if quotes[0].Status == store.QuoteDraft {
+		return stageStep{State: stepDraft, TargetID: quotes[0].ID}
+	}
+	return stageStep{State: stepDone}
+}
+
+func signStep(quotes []store.Quote) stageStep {
+	for _, quote := range quotes {
+		switch quote.Status {
+		case store.QuoteConfirmed:
+			return stageStep{State: stepDone}
+		case store.QuoteSent:
+			return stageStep{State: stepWaiting, TargetID: quote.ID}
+		}
+	}
+	return stageStep{State: stepTodo}
+}
+
+func (stage designStage) forClient() clientDesignStage {
+	done := func(key store.DesignStageStep) bool { return stage.step(key).State == stepDone }
+	reached := func(key store.DesignStageStep) bool { return stage.step(key).reached() }
+	switch {
+	case done(store.StageSign):
+		return clientSigned
+	case reached(store.StageSign):
+		return clientQuote
+	case stage.step(store.StageProposal).State == stepWaiting:
+		return clientProposal
+	case done(store.StageProposal) || reached(store.StageChoices):
+		return clientDetailing
+	case done(store.StageMeasure) || done(store.StageAgreement) || done(store.StageNeeds):
+		return clientPlanning
+	case done(store.StageMeet) || done(store.StageEstimate) || reached(store.StageAgreement) || reached(store.StageNeeds):
+		return clientTalking
+	}
+	return ""
+}
+
+func progressStageWithDesign(stage *shareStage, startOn string, design clientDesignStage) *shareStage {
+	if stage == nil && design != "" && (startOn == "" || design != clientSigned) {
+		stage = &shareStage{Phase: stageNotStarted, Current: []shareScheduleItem{}, Next: []shareScheduleItem{}}
+	}
+	if stage != nil && stage.Phase == stageNotStarted {
+		stage.Design = design
+	}
+	return stage
+}
+
+func constructionBegan(stage *shareStage) bool {
+	return stage != nil && stage.Phase != stageNotStarted
+}
+
+func (a *api) setDesignStageSkipped(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.DesignStageSkipInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.SetDesignStageSkipped(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	detail, err := a.caseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, detail, err)
+}

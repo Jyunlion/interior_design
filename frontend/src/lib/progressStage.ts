@@ -1,4 +1,4 @@
-import type { ProgressStage, ProgressStageItem } from '../api/types.ts'
+import type { ClientDesignStage, ProgressStage, ProgressStageItem } from '../api/types.ts'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-')
@@ -23,9 +23,42 @@ function currentLine(current: ProgressStageItem[]): string {
   return `目前：${current.map((item) => `${item.trade}（${dayRange(item)}）`).join('、')}進行中`
 }
 
-function notStartedLine({ startsOn, firstEntryOn }: ProgressStage): string {
-  const parts = [startsOn && `預計 ${monthDay(startsOn)} 開工`, firstEntryOn && firstEntryOn !== startsOn && `第一個工班 ${monthDay(firstEntryOn)} 進場`].filter(Boolean)
-  return parts.length > 0 ? `尚未開工，${parts.join('・')}` : '尚未開工'
+const designStageLabels: Record<Exclude<ClientDesignStage, 'signed'>, string> = {
+  talking: '了解需求',
+  planning: '規劃設計',
+  proposal: '確認設計提案',
+  detailing: '細部設計與選材',
+  quote: '確認報價',
+}
+
+function plannedStart({ startsOn, firstEntryOn }: ProgressStage): string {
+  return [startsOn && `預計 ${monthDay(startsOn)} 開工`, firstEntryOn && firstEntryOn !== startsOn && `第一個工班 ${monthDay(firstEntryOn)} 進場`].filter(Boolean).join('・')
+}
+
+function inDesign(stage: ProgressStage): stage is ProgressStage & { design: Exclude<ClientDesignStage, 'signed'> } {
+  return stage.phase === 'not_started' && stage.design !== undefined && stage.design !== 'signed'
+}
+
+function notStartedLine(stage: ProgressStage): string {
+  if (inDesign(stage)) {
+    return `目前：${designStageLabels[stage.design]}`
+  }
+  const planned = plannedStart(stage)
+  if (planned) {
+    return `尚未開工，${planned}`
+  }
+  return stage.design === 'signed' ? '已簽約，準備開工' : '尚未開工'
+}
+
+export function firstCrewStage(stage: ProgressStage): ProgressStage | null {
+  return stage.firstEntryOn ? stageDates(stage) : null
+}
+
+export function stageDates(stage: ProgressStage): ProgressStage | null {
+  if (!inDesign(stage)) {
+    return stage
+  }
+  return plannedStart(stage) ? { ...stage, design: undefined } : null
 }
 
 export function stageHeadline(stage: ProgressStage): string {
@@ -44,6 +77,9 @@ export function stageHeadline(stage: ProgressStage): string {
 }
 
 export function stageNextLine(stage: ProgressStage): string {
+  if (inDesign(stage)) {
+    return plannedStart(stage)
+  }
   if (stage.phase !== 'working' || stage.next.length === 0) {
     return ''
   }
@@ -73,7 +109,7 @@ export function designerStageLine(stage: ProgressStage, unscheduledTrades: strin
 
 export function stageSummaryLine(stage: ProgressStage): string {
   if (stage.phase !== 'working') {
-    return stageHeadline(stage)
+    return [stageHeadline(stage), stageNextLine(stage)].filter(Boolean).join('・')
   }
   const parts = [shortCurrent(stage.current)]
   if (stage.next.length > 0) {

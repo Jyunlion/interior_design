@@ -12,6 +12,8 @@ export const PunchPanel = lazyPage(() => import('./PunchPanel.tsx'))
 const moneyTabs = { payments: null, expenses: ExpensesTab, deposits: DepositsTab }
 const siteTabs = { logs: null, schedule: ScheduleTab, selections: SelectionsPanel, documents: DocumentsTab }
 
+export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
+
 export const lazyCaseTabs = [ScheduleTab, ExpensesTab, PunchPanel, SelectionsPanel, DocumentsTab, DepositsTab, DesignScheduleTab]
 
 export function preloadCaseTab({ tab, moneyView, siteView, quoteView }: CaseTabState): void {
