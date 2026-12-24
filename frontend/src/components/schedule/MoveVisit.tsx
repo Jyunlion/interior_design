@@ -5,7 +5,8 @@ import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
 import { type CrewNews, crewNewsMessage, crewNewsTitle, newsAfterSaving } from '../../lib/crewChanges.ts'
 import { sameDates } from '../../lib/crewDateChange.ts'
 import { rescheduleConflictNotice } from '../../lib/crews.ts'
-import { canExtend, extendedDates, movedDates, type VisitDates } from '../../lib/scheduleBoard.ts'
+import type { VisitDates } from '../../lib/scheduleBoard.ts'
+import { canChange, changedDates, isAllowed, isChanged, unchanged, type VisitChange, type VisitEdge } from '../../lib/scheduleDrag.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useBookingConflicts } from '../../lib/useBookingConflicts.ts'
@@ -14,25 +15,38 @@ import ErrorText from '../ErrorText.tsx'
 import LookupNote from '../LookupNote.tsx'
 import ShareActions from '../ShareActions.tsx'
 
-type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void }
+export type DeskChange = { start?: VisitChange; onPropose: (dates: VisitDates | null) => void }
+
+type Props = { crew: ScheduledCrew; calendar?: WorkCalendar; today: string; onMoved: (saved?: CrewAssignment) => void; onShift: (target: ShiftTarget) => void; desk?: DeskChange }
 
 type Moved = { dates: VisitDates; news: CrewNews | null }
 
-const maxDays = 60
+const steps: Record<VisitEdge, { less: string; more: string }> = {
+  moved: { less: '提早一天', more: '延後一天' },
+  extended: { less: '少做一天', more: '多做一天' },
+}
 
-function MoveVisit({ crew, calendar, today, onMoved, onShift }: Props) {
-  const [days, setDays] = useState(0)
+function MoveVisit({ crew, calendar, today, onMoved, onShift, desk }: Props) {
+  const [change, setChange] = useState(desk?.start ?? unchanged)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [moved, setMoved] = useState<Moved | null>(null)
-  const extending = canExtend(crew, today)
-  const datesAfter = (count: number) => (extending ? extendedDates : movedDates)(crew, calendar, count)
-  const dates = datesAfter(days)
-  const tooEarly = extending ? datesAfter(days - 1).endsOn < today : datesAfter(days - 1).startsOn < today
-  const changed = days !== 0
+  const allowed = canChange(crew, today)
+  const edges: VisitEdge[] = !allowed.moved ? ['extended'] : desk ? ['moved', 'extended'] : ['moved']
+  const dates = changedDates(crew, calendar, change)
+  const changed = isChanged(change)
+  const later = change.moved > 0 || change.extended > 0
   const conflicts = useBookingConflicts({ crewName: changed ? crew.crewName : '', ...dates, sundayWork: crew.sundayWork }, calendar, crew.id)
-  const siblings = useSettledLoad(days > 0 ? `later-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
-  const shiftable = (days > 0 && siblings.phase === 'failed') || canShiftLater(siblings.value ?? [], crew, dates, calendar, today)
+  const siblings = useSettledLoad(later ? `later-visits:${crew.id}` : null, () => api.listCaseSchedule(crew.caseId))
+  const shiftable = (later && siblings.phase === 'failed') || canShiftLater(siblings.value ?? [], crew, dates, calendar, today)
+
+  function step(edge: VisitEdge, by: number) {
+    const next = { ...change, [edge]: change[edge] + by }
+    setChange(next)
+    desk?.onPropose(isChanged(next) ? changedDates(crew, calendar, next) : null)
+  }
+
+  const stops = (edge: VisitEdge, by: number) => busy || !isAllowed(crew, calendar, { ...change, [edge]: change[edge] + by }, today)
 
   async function save() {
     setBusy(true)
@@ -71,14 +85,16 @@ function MoveVisit({ crew, calendar, today, onMoved, onShift }: Props) {
 
   return (
     <div className="visit-move stack" role="group" aria-label="改日期">
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary button--small" disabled={busy || days <= -maxDays || tooEarly} onClick={() => setDays(days - 1)}>
-          {extending ? '少做一天' : '提早一天'}
-        </button>
-        <button type="button" className="button button--secondary button--small" disabled={busy || days >= maxDays} onClick={() => setDays(days + 1)}>
-          {extending ? '多做一天' : '延後一天'}
-        </button>
-      </div>
+      {edges.map((edge) => (
+        <div key={edge} className="button-row button-row--split">
+          <button type="button" className="button button--secondary button--small" disabled={stops(edge, -1)} onClick={() => step(edge, -1)}>
+            {steps[edge].less}
+          </button>
+          <button type="button" className="button button--secondary button--small" disabled={stops(edge, 1)} onClick={() => step(edge, 1)}>
+            {steps[edge].more}
+          </button>
+        </div>
+      ))}
       {changed && (
         <>
           <p role="status">

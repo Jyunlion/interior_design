@@ -10,6 +10,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ClashNotice from '../components/schedule/ClashNotice.tsx'
 import CrewVisitDetails from '../components/schedule/CrewVisitDetails.tsx'
 import DeliveryList from '../components/schedule/DeliveryList.tsx'
+import { DeskBoard } from '../components/schedule/lazyDesk.ts'
 import { ShiftSheet } from '../components/schedule/lazyShift.ts'
 import ScheduleBoard, { type BoardChoice } from '../components/schedule/ScheduleBoard.tsx'
 import ScheduleDayList from '../components/schedule/ScheduleDayList.tsx'
@@ -20,9 +21,13 @@ import { todayInTaipei } from '../lib/format.ts'
 import { boardDates, boardRows, crewClashes } from '../lib/scheduleBoard.ts'
 import { addDays, formatDay } from '../lib/schedule.ts'
 import { rememberScheduleView, rememberedScheduleView, type ScheduleView } from '../lib/scheduleView.ts'
+import { changedDates, type ProposedVisit } from '../lib/scheduleDrag.ts'
 import { keptShiftNotices } from '../lib/shiftNotices.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
+import '../styles/schedule-desk.css'
 
-const spanDays = 14
+const pageDays = 14
+const deskDays = 28
 const views: { key: ScheduleView; label: string }[] = [
   { key: 'board', label: '看板' },
   { key: 'list', label: '逐日清單' },
@@ -39,14 +44,17 @@ function SchedulePage() {
   const [sites, setSites] = useState<ScheduleSite[] | null>(null)
   const [sitesFailed, setSitesFailed] = useState(false)
   const [reads, setReads] = useState(0)
-  const [choice, setChoice] = useState<BoardChoice | null>(null)
+  const [choice, setChoice] = useState<{ opened: number; shown: BoardChoice } | null>(null)
+  const [proposed, setProposed] = useState<ProposedVisit | null>(null)
   const [shifting, setShifting] = useState<ShiftStart | null>(null)
   const [untold, setUntold] = useState(keptShiftNotices)
   const [shownDay, setShownDay] = useState<{ day: string } | null>(null)
   const [error, setError] = useState('')
   const opener = useRef<HTMLElement>(null)
-  const to = addDays(from, spanDays - 1)
   const onBoard = view === 'board'
+  const onDesk = useWideScreen() && onBoard
+  const spanDays = onDesk ? deskDays : pageDays
+  const to = addDays(from, spanDays - 1)
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual'
@@ -112,22 +120,28 @@ function SchedulePage() {
   }, [onBoard, from, to, reads])
 
   const reload = useCallback(() => setReads((count) => count + 1), [])
-  const close = useCallback(() => setChoice(null), [])
-  const dates = useMemo(() => boardDates(from, spanDays), [from])
+  const close = useCallback(() => {
+    setChoice(null)
+    setProposed(null)
+  }, [])
+  const calendarOf = (caseId: number) => sites?.find((site) => site.caseId === caseId)?.workCalendar
+  const dates = useMemo(() => boardDates(from, spanDays), [from, spanDays])
   const clashes = useMemo(() => crewClashes(assignments ?? [], dates, today), [assignments, dates, today])
   const rows = useMemo(
     () => (onBoard && assignments ? boardRows({ from, today, days: spanDays, sites: sites ?? [], crews: assignments, appointments, deliveries, clashes }) : []),
-    [onBoard, assignments, from, today, sites, appointments, deliveries, clashes],
+    [onBoard, assignments, from, today, spanDays, sites, appointments, deliveries, clashes],
   )
 
   function show(next: ScheduleView) {
+    close()
     setView(next)
     rememberScheduleView(next)
   }
 
   function open(next: BoardChoice, from: HTMLElement) {
     opener.current = from
-    setChoice(next)
+    setChoice((last) => ({ opened: (last?.opened ?? 0) + 1, shown: next }))
+    setProposed('crew' in next && next.change ? { crew: next.crew, dates: changedDates(next.crew, calendarOf(next.crew.caseId), next.change) } : null)
   }
 
   function shift(start: ShiftStart) {
@@ -135,20 +149,32 @@ function SchedulePage() {
     setShifting(start)
   }
 
+  function shifted() {
+    setProposed(null)
+    reload()
+  }
+
   function stopShifting() {
     setShifting(null)
+    setProposed(null)
     setUntold(keptShiftNotices())
   }
 
   function moved(crew: ScheduledCrew, saved?: CrewAssignment) {
     if (saved) {
-      setChoice({ crew: { ...crew, ...saved } })
+      const latest = { ...crew, ...saved }
+      setChoice((current) => current && { ...current, shown: { crew: latest } })
+      setAssignments((current) => current?.map((visit) => (visit.id === crew.id ? latest : visit)) ?? null)
     }
+    setProposed(null)
     reload()
   }
 
+  const board = { rows, dates, today, clashes, shownDay, onOpen: open }
+  const shown = choice?.shown
+
   return (
-    <main className="page page--with-bar">
+    <main className="page page--with-bar page--wide">
       <PageHeader
         title="工班行程"
         backTo="/"
@@ -159,23 +185,30 @@ function SchedulePage() {
         }
       />
       <ErrorText message={error} />
-      <div className="segmented segmented--4" role="group" aria-label="看法">
-        {views.map(({ key, label }) => (
-          <button key={key} type="button" className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} aria-pressed={view === key} onClick={() => show(key)}>
-            {label}
+      <div className="schedule-tools">
+        <div className="segmented segmented--4" role="group" aria-label="看法">
+          {views.map(({ key, label }) => (
+            <button key={key} type="button" className={`segmented__option${view === key ? ' segmented__option--active' : ''}`} aria-pressed={view === key} onClick={() => show(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, -pageDays))}>
+            ‹ 前兩週
           </button>
-        ))}
-      </div>
-      <div className="row">
-        <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, -spanDays))}>
-          ‹ 前兩週
-        </button>
-        <span className="muted">
-          {formatDay(from)}～{formatDay(to)}
-        </span>
-        <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, spanDays))}>
-          後兩週 ›
-        </button>
+          <span className="muted">
+            {formatDay(from)}～{formatDay(to)}
+          </span>
+          <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, pageDays))}>
+            後兩週 ›
+          </button>
+          {onDesk && from !== today && (
+            <button type="button" className="button button--quiet button--small" onClick={() => setFrom(today)}>
+              回到今天
+            </button>
+          )}
+        </div>
       </div>
       <ShiftPending
         notices={untold}
@@ -189,36 +222,43 @@ function SchedulePage() {
       {deliveriesFailed && <LoadRetryNotice text="材料到貨沒載入完，到貨的日子可能沒列出來。" onRetry={reload} />}
       {assignments && !onBoard && <ScheduleDayList dates={dates} today={today} assignments={assignments} appointments={appointments} deliveries={deliveries} clashes={clashes} />}
       {assignments && onBoard && (sites || sitesFailed) && (rows.length > 0 ? (
-        <ScheduleBoard rows={rows} dates={dates} today={today} clashes={clashes} shownDay={shownDay} onOpen={open} />
+        onDesk ? (
+          <Suspense fallback={<ScheduleBoard {...board} />}>
+            <DeskBoard {...board} crews={assignments} calendarOf={calendarOf} proposed={proposed} openCrewId={shown && 'crew' in shown ? shown.crew.id : undefined} />
+          </Suspense>
+        ) : (
+          <ScheduleBoard {...board} />
+        )
       ) : (
-        <p className="empty">這兩週沒有施工中的工地。到案件的「工地 → 工班排程」安排進場日。</p>
+        <p className="empty">這{onDesk ? '四' : '兩'}週沒有施工中的工地。到案件的「工地 → 工班排程」安排進場日。</p>
       ))}
-      {choice && 'crew' in choice && (
-        <VisitSheet title={[choice.crew.trade, choice.crew.crewName].filter(Boolean).join('・')} opener={opener} onClose={close}>
+      {shown && 'crew' in shown && (
+        <VisitSheet key={choice?.opened} beside={onDesk} title={[shown.crew.trade, shown.crew.crewName].filter(Boolean).join('・')} opener={opener} onClose={close}>
           <CrewVisitDetails
-            crew={choice.crew}
-            calendar={sites?.find((site) => site.caseId === choice.crew.caseId)?.workCalendar}
-            clashes={clashes.filter((clash) => clash.crews.some((crew) => crew.id === choice.crew.id))}
+            crew={shown.crew}
+            calendar={calendarOf(shown.crew.caseId)}
+            clashes={clashes.filter((clash) => clash.crews.some((crew) => crew.id === shown.crew.id))}
             today={today}
-            onMoved={(saved) => moved(choice.crew, saved)}
+            onMoved={(saved) => moved(shown.crew, saved)}
             onShift={(target) => shift({ target })}
+            desk={onDesk ? { start: shown.change, onPropose: (dates) => setProposed(dates && { crew: shown.crew, dates }) } : undefined}
           />
         </VisitSheet>
       )}
-      {choice && 'appointment' in choice && (
-        <VisitSheet title={choice.appointment.intakeId ? '新客見面' : '業主到場'} opener={opener} onClose={close}>
-          <AppointmentList appointments={[choice.appointment]} />
+      {shown && 'appointment' in shown && (
+        <VisitSheet key={choice?.opened} beside={onDesk} title={shown.appointment.intakeId ? '新客見面' : '業主到場'} opener={opener} onClose={close}>
+          <AppointmentList appointments={[shown.appointment]} />
         </VisitSheet>
       )}
-      {choice && 'orders' in choice && (
-        <VisitSheet title="材料到貨" opener={opener} onClose={close}>
-          <p className="visit-sheet__dates">{formatDay(choice.orders[0].expectedOn)}</p>
-          <DeliveryList orders={choice.orders} today={today} />
+      {shown && 'orders' in shown && (
+        <VisitSheet key={choice?.opened} beside={onDesk} title="材料到貨" opener={opener} onClose={close}>
+          <p className="visit-sheet__dates">{formatDay(shown.orders[0].expectedOn)}</p>
+          <DeliveryList orders={shown.orders} today={today} />
         </VisitSheet>
       )}
       {shifting && (
         <Suspense fallback={null}>
-          <ShiftSheet start={shifting} today={today} opener={opener} onChanged={reload} onClose={stopShifting} />
+          <ShiftSheet start={shifting} today={today} opener={opener} onChanged={shifted} onClose={stopShifting} />
         </Suspense>
       )}
       <AppNav />

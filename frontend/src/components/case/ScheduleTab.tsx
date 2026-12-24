@@ -168,6 +168,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [adding, setAdding] = useState(false)
   const [addArrival, setAddArrival] = useState('')
   const [addingOn, setAddingOn] = useState('')
+  const [addingUntil, setAddingUntil] = useState('')
   const [dismissedStart, setDismissedStart] = useState('')
   const [booking, setBooking] = useState('')
   if (asksToBook && booking !== arrival) {
@@ -176,11 +177,12 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   if (asksToAdd && addArrival !== arrival) {
     setAddArrival(arrival)
     setAddingOn(params.get('on') ?? '')
+    setAddingUntil(params.get('until') ?? '')
     setAdding(true)
   }
   useEffect(() => {
     if (asksToBook || asksToAdd) {
-      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['visit', 'add', 'on'].includes(name))), { replace: true })
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['visit', 'add', 'on', 'until'].includes(name))), { replace: true })
     }
   }, [asksToBook, asksToAdd, setParams])
   const loaded = assignments !== null
@@ -237,6 +239,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   function startAdding() {
     setCreated(null)
     setAddingOn('')
+    setAddingUntil('')
     setAdding(true)
   }
 
@@ -268,10 +271,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       <ShiftPending notices={untold} onOpen={(notice, opener) => openShift({ notice }, opener)} />
       <ConstructionScope caseData={caseData} added={caseData.summary.addedAfterDone} run={run} />
       {showsForm && (
-        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : `add-${addingOn}`} label="排工班">
+        <OpenedForm key={startWith ? `order-${startWith.crewPhone}` : `add-${addingOn}-${addingUntil}`} label="排工班">
           {startWith && <p className="notice">先把{orderCrew}排進日期，存好就會接著做發包單。</p>}
           <AssignmentForm
-            startWith={startWith ?? (addingOn ? { startsOn: addingOn } : undefined)}
+            startWith={startWith ?? (addingOn ? { startsOn: addingOn, endsOn: addingUntil } : undefined)}
             caseId={caseData.id}
             calendar={caseData.workCalendar}
             crews={crews}
@@ -382,7 +385,7 @@ type FormProps = {
   needs: Needed[]
   editingId?: number
   initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
-  startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn'>>
+  startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn' | 'endsOn'>>
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   offersShift?: (input: CrewAssignmentInput) => boolean

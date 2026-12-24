@@ -186,3 +186,87 @@ test('designer shifts every later trade from the board, takes it back, and tells
   })
   await client.close()
 })
+
+test('designer drags a crew to other dates on the four-week board at the desk', async ({ page }) => {
+  const suffix = uniqueSuffix()
+  const crewName = `阿桌${suffix}`
+  const day = (count: number) => taipeiDaysFromToday(count)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await logIn(page)
+  const ids: number[] = []
+  for (const site of ['甲', '乙']) {
+    const { id } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `桌面${site}${suffix}`, ...worksEveryDay })
+    ids.push(id)
+  }
+  const visit = { trade: '木作', crewName, crewPhone: '', note: '', sundayWork: true, agreedPay: null, dayRate: null }
+  await apiCall(page, 'POST', `/cases/${ids[0]}/schedule`, { ...visit, startsOn: day(3), endsOn: day(4) })
+  await apiCall(page, 'POST', `/cases/${ids[1]}/schedule`, { ...visit, startsOn: day(12), endsOn: day(12) })
+
+  await page.goto('/schedule')
+  await expect(page.getByRole('list', { name: '各工地這四週的行程' })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  const bar = page.getByRole('button', { name: new RegExp(`^木作，${crewName}，.+，桌面甲`) })
+  const panel = page.getByRole('dialog', { name: `木作・${crewName}` })
+  const status = page.getByRole('status')
+  await bar.scrollIntoViewIfNeeded()
+
+  async function dragBy(days: number, from: 'middle' | 'end') {
+    const box = await bar.boundingBox()
+    if (!box) {
+      throw new Error('the visit is not on the board')
+    }
+    const dayWidth = box.width / 2
+    const x = from === 'middle' ? box.x + dayWidth * 0.8 : box.x + box.width - 5
+    await page.mouse.move(x, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + dayWidth * days, box.y + box.height / 2, { steps: 8 })
+  }
+
+  await test.step('Escape and dropping back leave the dates alone', async () => {
+    await dragBy(5, 'middle')
+    await expect(status.filter({ hasText: monthDay(day(8)) })).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(panel).toHaveCount(0)
+    await expect(bar).toHaveAccessibleName(new RegExp(monthDay(day(3))))
+  })
+
+  await test.step('dropping asks first, beside the board, and saves the new dates', async () => {
+    await dragBy(9, 'middle')
+    await expect(status.filter({ hasText: `撞期：也排在桌面乙${suffix}` })).toHaveCount(1)
+    await page.mouse.up()
+    await expect(panel.getByText(`桌面乙${suffix}`)).toBeVisible()
+    await expect(bar).toHaveAccessibleName(new RegExp(monthDay(day(3))))
+    const board = await page.locator('.board').boundingBox()
+    const side = await panel.boundingBox()
+    expect((board?.x ?? 0) + (board?.width ?? Infinity)).toBeLessThanOrEqual(side?.x ?? 0)
+    await panel.getByRole('button', { name: '提早一天' }).click()
+    await panel.getByRole('button', { name: '提早一天' }).click()
+    await panel.getByRole('button', { name: '提早一天' }).click()
+    await panel.getByRole('button', { name: '儲存新日期' }).click()
+    await expect(panel.getByText(/^✓ 已改到/)).toBeVisible()
+    await panel.getByRole('button', { name: '關閉' }).click()
+    await expect(bar).toBeFocused()
+  })
+
+  await test.step('the right edge changes only the last day', async () => {
+    await dragBy(1, 'end')
+    await page.mouse.up()
+    await panel.getByRole('button', { name: '儲存新日期' }).click()
+    await expect(panel.getByText(/^✓ 已改到/)).toBeVisible()
+    const saved: { startsOn: string; endsOn: string }[] = await (await page.request.get(`/api/cases/${ids[0]}/schedule`)).json()
+    expect(saved.map(({ startsOn, endsOn }) => [startsOn, endsOn])).toEqual([[day(9), day(11)]])
+    await panel.getByRole('button', { name: '關閉' }).click()
+  })
+
+  await test.step('dragging over empty days fills in both dates', async () => {
+    const empty = (count: number) => page.getByRole('link', { name: `桌面乙${suffix} ${monthDay(day(count))}`, exact: false })
+    await empty(2).hover()
+    await page.mouse.down()
+    await empty(5).hover()
+    await page.mouse.up()
+    const form = page.getByRole('group', { name: '排工班' })
+    await expect(form.getByLabel('進場日')).toHaveValue(day(2))
+    await expect(form.getByLabel('完成日（選填）')).toHaveValue(day(5))
+  })
+})

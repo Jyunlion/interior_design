@@ -11,7 +11,7 @@
 ## 範圍
 
 - 包含：兩週看板、撞期標示、點一筆看內容與改日期、點空白的日子排工班、看板與逐日清單切換。
-- 不包含：拖曳改期。材料到貨與「後面的一起順延」後來在 [shift-later-trades](2026-12-24-shift-later-trades.md) 補上。
+- 不包含：手機上拖曳改期。材料到貨與「後面的一起順延」後來在 [shift-later-trades](2026-12-24-shift-later-trades.md) 補上；電腦上的四週看板與拖曳在 [desk-crew-board](2026-12-24-desk-crew-board.md)。
 
 ## 規則
 
