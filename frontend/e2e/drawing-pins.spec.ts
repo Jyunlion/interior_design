@@ -98,8 +98,10 @@ test('designer pins outlets on the drawing, checks them after a new version, and
 
   const crew = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName: '阿明', crewPhone: '', startsOn: taipeiDaysFromToday(3), endsOn: taipeiDaysFromToday(5), note: '' })
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
-  await upload(page, caseId, file, { title: '水電配置圖', groupId: String(drawing.groupId) })
   const { clientPage } = await openClient(browser)
+  await clientPage.goto(`/s/${token}`)
+  await expect(clientPage.getByText('水電配置圖').first()).toBeVisible()
+  await upload(page, caseId, file, { title: '水電配置圖', groupId: String(drawing.groupId) })
   const seePins = clientPage.getByRole('button', { name: '看標示的位置（1）：水電配置圖' })
 
   await test.step('after a new version the crew waits for the designer to check the pins', async () => {
