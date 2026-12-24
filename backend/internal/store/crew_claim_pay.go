@@ -29,11 +29,14 @@ const crewChargedPay = crewChargedPayOf + `)`
 const crewOwnNames = `(ARRAY[a.crew_name] || COALESCE((SELECT ARRAY[k.name] || ` + crewAliasesOf + ` FROM crew_contacts k
 	WHERE a.crew_name = k.name OR a.crew_name = ANY(` + crewAliasesOf + `) LIMIT 1), '{}'))`
 
+const crewContactNames = `SELECT unnest(k.name || ` + crewAliasesOf + `) FROM crew_contacts k WHERE `
+
 const crewVisitsMaybePaidBy = `(SELECT json_agg(json_build_object('id', a.id, 'trade', a.trade)) FROM crew_assignments a
-	WHERE a.case_id = e.case_id AND (a.crew_name = '' OR a.crew_name = btrim(e.payee) OR EXISTS (SELECT 1 FROM crew_contacts k WHERE ` + crewPayeeMatch + ` AND ` + crewContactMatch + `)))`
+	WHERE a.case_id = e.case_id AND (a.crew_name = '' OR a.crew_name = btrim(e.payee) OR a.crew_name = ANY(ARRAY(` + crewContactNames + crewPayeeMatch + `))
+		OR a.crew_phone <> '' AND regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = ANY(ARRAY(SELECT NULLIF(regexp_replace(k.phone, '[^0-9]', '', 'g'), '') FROM crew_contacts k WHERE ` + crewPayeeMatch + `))))`
 
 const crewDirectExpenses = `COALESCE((SELECT CAST(json_agg(json_build_object('trade', e.trade, 'amount', e.amount, 'paid', e.paid = 1, 'visits', ` + crewVisitsMaybePaidBy + `)) AS TEXT)
-	FROM case_expenses e WHERE e.case_id = a.case_id AND NOT e.reimbursable AND a.crew_name <> '' AND btrim(e.payee) = ANY(` + crewOwnNames + `)
+	FROM case_expenses e WHERE e.case_id = a.case_id AND NOT e.reimbursable AND a.crew_name <> '' AND btrim(e.payee) = ANY(CAST((SELECT ` + crewOwnNames + `) AS TEXT[]))
 		AND NOT EXISTS (SELECT 1 FROM crew_claims linked WHERE linked.expense_id = e.id)
 		AND NOT EXISTS (SELECT 1 FROM material_orders bought WHERE bought.expense_id = e.id)
 		AND NOT EXISTS (SELECT 1 FROM case_deposits held WHERE held.expense_id = e.id)), '')`
@@ -81,7 +84,7 @@ func crewClaimPayColumns(claimID string) string {
 	(SELECT COALESCE(SUM(settled.amount), 0) FROM crew_claims asked JOIN case_expenses settled ON settled.id = asked.expense_id WHERE asked.crew_assignment_id = a.id AND settled.paid = 1),
 	COALESCE((SELECT CAST(json_agg(json_build_object('trade', e.trade, 'amount', e.amount)) AS TEXT) FROM case_expenses e
 		WHERE e.case_id = a.case_id AND NOT e.reimbursable AND a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_claims linked WHERE linked.expense_id = e.id)
-			AND (btrim(e.payee) = a.crew_name OR EXISTS (SELECT 1 FROM crew_contacts k WHERE ` + crewPayeeMatch + ` AND ` + crewContactMatch + `))), ''), ` + crewDirectExpenses + `,
+			AND (btrim(e.payee) = a.crew_name OR e.payee = ANY(ARRAY(` + crewContactNames + crewContactMatch + `)))), ''), ` + crewDirectExpenses + `,
 	COALESCE((SELECT CAST(json_agg(json_build_object('series', w.series, 'total', w.total, 'terms', w.terms) ORDER BY w.series, w.version) AS TEXT)
 		FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND w.confirmed_at IS NOT NULL), '[]')`
 }

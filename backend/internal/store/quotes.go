@@ -96,7 +96,7 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	}
 	var parts quoteParts
 	var installments quoteInstallmentParts
-	reads := append(s.quotePartReads(quote, &parts), history.readsWhileOpen(s.db, &installments)...)
+	reads := append(history.readsWhileOpen(s.db, &installments), s.quotePartReads(quote, &parts)...)
 	if err := s.togetherUnlessBesideOthers(ctx, reads...); err != nil {
 		return Quote{}, err
 	}
