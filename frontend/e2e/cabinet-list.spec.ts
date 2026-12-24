@@ -118,7 +118,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
 
   await test.step('the maker sees what changed once, and the draft quote is updated on request', async () => {
     await page.reload()
-    await page.getByRole('button', { name: '告訴師傅改了' }).click()
+    await page.getByRole('button', { name: /^LINE 告訴/ }).click()
     await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '櫃體：「玄關：鞋櫃」尺寸')
     await crewPage.reload()
     const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })

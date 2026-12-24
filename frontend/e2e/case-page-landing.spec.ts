@@ -187,6 +187,7 @@ test('the two-week schedule always starts at today, from home and on the way bac
   await link.scrollIntoViewIfNeeded()
   await atRest(page)
   await link.click()
+  await page.getByRole('button', { name: '逐日清單' }).click()
   await expect(today).toBeVisible()
   await atRest(page)
   await expect.poll(() => scrolled(page)).toBe(0)

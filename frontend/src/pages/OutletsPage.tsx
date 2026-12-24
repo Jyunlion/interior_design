@@ -30,7 +30,6 @@ function OutletsPage() {
   const [listed, setListed] = useState<OutletList | null>(null)
   const [params] = useSearchParams()
   const crewNews = useListCrews(caseId, 'outlets', listed)
-  const [waiting, ...others] = crewNews.crews
   const held = listed !== null && waitsForChange(listed)
   const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
   const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
@@ -86,16 +85,6 @@ function OutletsPage() {
         version={(lines) => <OutletVersion lines={lines} />}
         onListed={setListed}
         notice={<ListCrewNews {...crewNews} caseId={caseId} redo="封牆前要請他回來補做。" held={held} />}
-        extraAction={
-          !held &&
-          waiting &&
-          others.length === 0 &&
-          !crewNews.news && (
-            <button type="button" className="button button--primary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
-              告訴水電改了
-            </button>
-          )
-        }
       />
     </PlanSpots>
   )
