@@ -337,8 +337,8 @@ describe('ExpensesTab', () => {
     tab({ acceptedAt: '2026-12-10T00:00:00Z' })
     const figures = await screen.findByLabelText('收支')
     expect((await within(figures).findByText('實際毛利（80%）')).parentElement).toHaveClass('figure-list__total')
-    expect(await within(figures).findByText('預估毛利（50%）')).toBeInTheDocument()
-    expect(screen.getByText('報價還有 1 項沒填成本，預估毛利會偏高。')).toBeInTheDocument()
+    expect(await within(figures).findByText('報價毛利最多（50%）')).toBeInTheDocument()
+    expect(screen.getByText('報價還有 1 項沒填成本。')).toBeInTheDocument()
     expect(screen.getByText(/師傅請款待核對或談好還沒請款/)).toHaveTextContent('還有 NT$ 20,000')
   })
 

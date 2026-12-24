@@ -32,12 +32,16 @@ describe('estimateExplanation', () => {
     expect(explain([item('水電', 350000), item('木作', 450000), item('冷氣工程', 80000)])).toBe('概算時不包含的「冷氣工程」，這次有列進報價，共 NT$ 80,000（未稅）。')
   })
 
-  it('says how much lower the quote is, and that the design credit is not taken off', () => {
-    expect(explain([item('水電', 300000), item('木作', 400000)], 5, 0, true)).toBe('這份報價 NT$ 735,000（含稅、還沒扣設計費折抵），比先前概算的最低 NT$ 745,500 少 NT$ 10,500。')
+  it('says how much lower the quote is, and leaves out the pre-credit total', () => {
+    expect(explain([item('水電', 300000), item('木作', 400000)], 5, 0, true)).toBe('設計費折抵前，比先前概算的最低 NT$ 745,500 少 NT$ 10,500。')
   })
 
   it('compares without tax and says so when only one side has tax', () => {
     expect(explain([item('水電', 500000), item('木作', 550000)], 0)).toBe('這份報價 NT$ 1,050,000（兩邊都用未稅比），比先前概算的最高 NT$ 950,000 多 NT$ 100,000。主要是「水電」比概算高。')
+  })
+
+  it('says both sides are without tax when credited and only one side has tax', () => {
+    expect(explain([item('水電', 500000), item('木作', 550000)], 0, 0, true)).toBe('設計費折抵前、兩邊都用未稅比，比先前概算的最高 NT$ 950,000 多 NT$ 100,000。主要是「水電」比概算高。')
   })
 
   it('has nothing to explain inside the range', () => {

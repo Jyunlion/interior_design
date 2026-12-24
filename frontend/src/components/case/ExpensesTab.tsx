@@ -7,7 +7,7 @@ import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, TradeProfit } from '../../api/types.ts'
 import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedPayOnError, expensePayable, grossMargin, missingEstimateLabel, paidBatchOf, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, grossMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
@@ -214,12 +214,13 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
 
 function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: number; profit: Profit | null }) {
   const estimatedCost = (profit?.trades ?? []).reduce((sum, trade) => sum + trade.estimatedCost, 0)
-  const estimate = estimatedCost > 0 ? grossMargin(revenue, estimatedCost) : null
+  const missing = (profit?.trades ?? []).some((trade) => trade.missingCost > 0)
+  const estimate = expectedMargin(revenue, estimatedCost, missing)
   const actual = grossMargin(revenue, spent)
   return (
     <>
       <div>
-        <dt>{estimate ? withPercent('預估毛利', estimate) : '預估毛利'}</dt>
+        <dt>{estimate ? marginTitle(quotedMarginName, estimate) : quotedMarginName}</dt>
         <dd>{estimate ? <Money amount={estimate.amount} /> : <span className="muted">{missingEstimateLabel}</span>}</dd>
       </div>
       <div className="figure-list__total">
@@ -240,7 +241,7 @@ function UnrecordedCosts({ profit }: { profit: Profit }) {
   return (
     <>
       {materials && <p className="notice notice--warning">{materials}，實際毛利會再少一些。</p>}
-      {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本，預估毛利會偏高。</p>}
+      {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本。</p>}
       {unrecorded > 0 && (
         <p className="hint">
           還有 <Money amount={unrecorded} /> 是師傅請款待核對或談好還沒請款，沒記進支出，實際毛利會再少一些。

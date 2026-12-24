@@ -65,6 +65,16 @@ describe('quoteMessage with business tax', () => {
   })
 })
 
+describe('quoteMessage with a design fee credit', () => {
+  const credited = { version: 1, total: 976500, tax: 46500, designCredit: 50000, validUntil: '2026-12-31' }
+
+  it('states one total and explains the credit on its own line', () => {
+    expect(quoteMessage(wang, credited)).toBe(
+      '王先生您好，「王宅」第 1 版報價總計 NT$ 976,500（含 5% 營業稅 NT$ 46,500），報價有效至 12/31（四）。\n這個總計已扣掉設計費折抵 NT$ 50,000，不用再另外扣。\n請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+})
+
 describe('quoteMessage with a previous version', () => {
   const versionDiff = {
     previousVersion: 1,
