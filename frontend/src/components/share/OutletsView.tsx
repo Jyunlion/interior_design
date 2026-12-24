@@ -11,7 +11,7 @@ import type { UpdateProps } from './updateProps.ts'
 const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
   storage: 'outlet',
   name: '開關插座表',
-  intro: '每個空間要裝的開關和插座都在這裡，高度是從完成的地板往上量。請對照平常會用到的電器，看數量夠不夠、高度順不順手，沒問題就按最下面的確認；有要改的，先寫備註，再按「先不要做，請設計師修改」。',
+  intro: '每個空間要裝的開關和插座都在這裡，高度是從完成的地板往上量。請對照平常會用到的電器，看數量夠不夠、高度順不順手，沒問題就按最下面的確認；有要改的，先寫備註，再按「這份還要改，請設計師修改」。',
   hint: '確認後，水電師傅會照這張表配線；封牆以後要再加或移位，就要敲牆重做。這不是報價單，費用以報價單為準。',
   onHold: '改好之前，師傅不會照這份做。',
   title: outletTitle,

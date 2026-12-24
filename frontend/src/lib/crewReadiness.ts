@@ -188,6 +188,11 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return gap.sent ? `業主還沒簽變更單：${names[0]}` : `變更單還沒傳給業主簽：${names[0]}`
     case 'needs':
       return listGapText(listNames.needs, gap)
+    case 'proposal':
+      if (gap.asked) {
+        return `業主請你修改${names[0]}`
+      }
+      return gap.sent ? `業主還沒回覆${names[0]}` : `${names[0]}還沒傳給業主`
     case 'needs_review':
       return reviewText(listNames.needs, gap)
     case 'outlets_review':

@@ -66,6 +66,16 @@ describe('settledDesign', () => {
     expect(open.map(({ title, token }) => [title, token])).toEqual([['開關插座表', 'o'], ['櫃體表', 'k'], ['水電圖', 'w'], ['簽名確認圖面', 'e']])
   })
 
+  it('lists a proposal the client wants changed as open, chosen before or not', () => {
+    const asked = todo({ kind: 'proposal', title: '客廳風格 第 2 版', token: 'p', asked: true })
+    const chosen = { kind: 'proposal' as const, title: '設計提案 客廳風格', detail: '純白', version: 1, at, by: '林' }
+    expect(settledDesign(design({ documents: [chosen] }), { todos: [] }).agreed.documents).toEqual([chosen])
+    const reopened = settledDesign(design({ documents: [{ ...chosen, reopened: true, asked: true }] }), { todos: [asked] })
+    expect(reopened.agreed.documents).toEqual([])
+    expect(reopened.open).toMatchObject([{ title: '設計提案 客廳風格', names: '您已請設計師修改', token: 'p' }])
+    expect(settledDesign(design({}), { todos: [asked] }).open).toMatchObject([{ title: '已請設計師修改設計提案', names: '客廳風格 第 2 版', note: '改好會再請您確認。' }])
+  })
+
   it('leaves out what is not about the design, such as payments and visits', () => {
     expect(settledDesign(design({}), { todos: [todo({ kind: 'payment', token: 'p' }), todo({ kind: 'task', id: 1 })] }).open).toEqual([])
   })

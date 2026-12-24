@@ -110,6 +110,15 @@ func TestLeadStepsFollowTheClientFromIntakeToSignedQuote(t *testing.T) {
 	tc.wantLead("王宅", leadAgreementSigned, leadWaitsForDesigner, leadEditProposal)
 	proposal = tc.proposalAction(proposal.ID, "send", http.StatusOK)
 	tc.wantLead("王宅", leadProposalSent, leadWaitsForClient, leadOpenProposal)
+	tc.askNewProposal(proposal, "太深了")
+	if revise := tc.wantLead("王宅", leadProposalAsked, leadWaitsForDesigner, leadReviseProposal); revise.Action.TargetID != proposal.ID {
+		t.Fatalf("revise action = %+v", revise.Action)
+	}
+	proposal = tc.proposalAction(proposal.ID, "revise", http.StatusOK)
+	if edit := tc.wantLead("王宅", leadProposalAsked, leadWaitsForDesigner, leadEditProposal); edit.Action.TargetID != proposal.ID {
+		t.Fatalf("new version action = %+v", edit.Action)
+	}
+	proposal = tc.proposalAction(proposal.ID, "send", http.StatusOK)
 	tc.answerProposal(proposal, 0)
 	tc.wantLead("王宅", leadProposalChosen, leadWaitsForDesigner, leadStartQuote)
 

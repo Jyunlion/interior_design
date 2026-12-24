@@ -49,6 +49,7 @@ const (
 	ActivityNeedsChangeAsked      ActivityKind = "needs_change_asked"
 	ActivityOutletsChangeAsked    ActivityKind = "outlets_change_asked"
 	ActivityCabinetsChangeAsked   ActivityKind = "cabinets_change_asked"
+	ActivityProposalChangeAsked   ActivityKind = "proposal_change_asked"
 	ActivityItemSizesFilled       ActivityKind = "item_sizes_filled"
 	ActivityCrewClaimWithdrawn    ActivityKind = "crew_claim_withdrawn"
 )
@@ -76,7 +77,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
-	ActivityCabinetsConfirmed: true,
+	ActivityCabinetsConfirmed: true, ActivityProposalChangeAsked: true,
 }
 
 const (
@@ -231,6 +232,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
 		   WHERE dp.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, dp.title, dp.asked_by, dp.asked_at, dp.client_comment, dp.id
+		   FROM design_proposals dp JOIN cases c ON c.id = dp.case_id
+		   WHERE dp.asked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, '設計委託單第 ' || da.version || ' 版 NT$ ' || to_char(da.total, 'FM999,999,999,990'),
 		          da.confirmed_by, da.confirmed_at, '', da.id
 		   FROM design_agreements da JOIN cases c ON c.id = da.case_id
@@ -294,6 +299,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityHandoverSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		ActivityProposalReplied, since,
+		ActivityProposalChangeAsked, since,
 		ActivityDesignAgreementSigned, since,
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,

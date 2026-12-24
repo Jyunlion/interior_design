@@ -3,6 +3,7 @@ const labels: Record<string, string> = {
   sent: '等待業主確認',
   confirmed: '業主已確認',
   superseded: '已換新版',
+  asked: '業主請你修改',
   approved: '業主已同意',
   rejected: '業主已退回',
   pending: '未請款',

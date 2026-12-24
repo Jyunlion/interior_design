@@ -97,6 +97,8 @@ function gapStatus(gap: ReadinessGap): string {
       return '價差還沒做成變更單'
     case 'sizes':
       return '業主還沒填'
+    case 'proposal':
+      return gap.asked ? '業主請你修改' : gap.sent ? '業主還沒選方案' : '還沒傳給業主'
     case 'sizes_changed':
       return '業主改了尺寸'
     case 'needs_review':
@@ -126,8 +128,6 @@ function lineStatus(line: AgendaLine): string {
       return line.source ? `業主問${line.source === 'quote' ? '報價單' : '設計委託單'}` : '業主想調整'
     case 'need':
       return '「一定要」，還沒安排'
-    case 'proposal':
-      return '業主還沒選方案'
     case 'design_agreement':
       return '業主還沒簽'
     case 'intake':

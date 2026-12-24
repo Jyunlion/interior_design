@@ -122,6 +122,16 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 	return todos
 }
 
+func askedProposalTodos(proposals []store.ProposalBrief) []clientTodo {
+	todos := []clientTodo{}
+	for _, proposal := range proposals {
+		if proposal.Status == store.ProposalAsked {
+			todos = append(todos, clientTodo{Kind: todoProposal, Title: proposalLabel(proposal), Token: proposal.ShareToken, targetID: proposal.ID, Asked: true})
+		}
+	}
+	return todos
+}
+
 func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 	todos := []clientTodo{}
 	for _, quote := range quotes {
@@ -138,6 +148,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, listTodo(todoCabinets, "櫃體的尺寸和材質", sources.CabinetsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
+	todos = append(todos, askedProposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]

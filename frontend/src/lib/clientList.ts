@@ -41,7 +41,7 @@ export function changedNotes<L extends { id: number }>(lines: L[], notes: Record
   })
 }
 
-export const askChangeLabel = '先不要做，請設計師修改'
+export const askChangeLabel = '這份還要改，請設計師修改'
 
 export function confirmLabel(name: string, first: boolean, additions: number, notes: number): string {
   if (notes > 0) {

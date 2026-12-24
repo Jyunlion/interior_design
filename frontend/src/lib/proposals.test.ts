@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Proposal, ProposalOption } from '../api/types.ts'
 import {
+  previousReply,
   blankOption,
   copiedOption,
   emptyOption,
@@ -37,7 +38,7 @@ const option: ProposalOption = {
 function proposal(change: Partial<Proposal>): Proposal {
   return {
     id: 1, caseId: 1, groupId: 1, version: 1, title: '設計提案', status: 'draft', createdAt: '', updatedAt: '', sentAt: null,
-    confirmedAt: null, confirmedBy: '', comment: '', superseded: false, options: [option], ...change,
+    confirmedAt: null, confirmedBy: '', askedAt: null, askedBy: '', comment: '', superseded: false, options: [option], ...change,
   }
 }
 
@@ -97,8 +98,15 @@ describe('proposals', () => {
 
   it('writes the LINE text for one option, several options and a new version', () => {
     const caseData = { name: '王宅', clientName: '林小姐' }
-    expect(proposalMessage(caseData, proposal({}))).toBe('林小姐您好，「王宅」的設計提案整理好了，請點連結看看這個方向合不合您的喜好，照片也可以直接標喜歡或不要：')
+    expect(proposalMessage(caseData, proposal({}))).toBe('林小姐您好，「王宅」的設計提案整理好了，請點連結看看這個方向合不合您的喜好，照片也可以直接標喜歡或不要；都不合適，在連結裡選「還要再調整」就好：')
     expect(proposalMessage(caseData, proposal({ version: 2, options: [option, option] }))).toContain('更新好了，有 2 個方案，請點連結看看，選一個喜歡的方向')
+    expect(proposalMessage(caseData, proposal({ options: [option, option] }))).toContain('選「都不要，想再調整」就好：')
+  })
+
+  it('shows the newest reply on a draft, also when the client wanted none', () => {
+    const chosen = proposal({ id: 1, version: 1, confirmedAt: '2026-12-20T00:00:00Z' })
+    const asked = proposal({ id: 2, version: 2, status: 'asked', askedAt: '2026-12-21T00:00:00Z' })
+    expect(previousReply([chosen, asked, proposal({ id: 3, version: 3 })], { groupId: 1, version: 3 })?.id).toBe(2)
   })
 
   it('states the revision count in the LINE text only when there is one', () => {

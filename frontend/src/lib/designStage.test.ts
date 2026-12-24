@@ -14,6 +14,11 @@ describe('design stage', () => {
     expect(nextStepText(step('measure', { on: '2026-12-29' }))).toBe('12/29 丈量')
   })
 
+  it('asks for a new version when the client wanted none of the options', () => {
+    const asked = step('proposal', { state: 'asked', targetId: 4 })
+    expect([nextStepText(asked), designStepStatus(asked), designStepTarget(1, asked)]).toEqual(['照業主的意見改設計提案', '業主請你修改', { to: '/proposals/4' }])
+  })
+
   it('leads each step to the screen where it is done', () => {
     const targets = [
       step('meet'), step('meet', { on: '2026-12-28' }), step('meet', { state: 'done' }), step('estimate'), step('agreement'), step('agreement', { targetId: 5 }), step('measure'),

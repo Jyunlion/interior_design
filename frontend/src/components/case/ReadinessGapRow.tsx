@@ -118,6 +118,8 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
       return { label: 'LINE 傳給師傅', prepare: () => drawingUpdateShare(caseData, assignmentId, gap) }
     case 'quote':
       return { label: '看報價', to: screen }
+    case 'proposal':
+      return { label: gap.asked ? '去改' : '看提案', to: screen }
     case 'change_order':
       return { label: '看變更單', to: screen }
     case 'needs_review':

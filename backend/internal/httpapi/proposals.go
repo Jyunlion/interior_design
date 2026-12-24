@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -183,6 +184,15 @@ type shareAgreedProposal struct {
 	Title       string     `json:"title"`
 	ConfirmedAt *time.Time `json:"confirmedAt"`
 	Token       string     `json:"token"`
+}
+
+func lastProposalWith(proposals []store.ProposalBrief, status store.ProposalStatus) *store.ProposalBrief {
+	for i, proposal := range slices.Backward(proposals) {
+		if proposal.Status == status {
+			return &proposals[i]
+		}
+	}
+	return nil
 }
 
 func proposalLabel(proposal store.ProposalBrief) string {

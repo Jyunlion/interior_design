@@ -71,6 +71,9 @@ describe('todayTasks readiness before a crew starts', () => {
     const [asked] = todayTasks([makeCase(7, '林宅', { needsToReview: 1, listsAsked: ['cabinets'] })], [], '2026-12-21')
     expect(asked.to).toBe('/cases/7/cabinets')
     expect(focusReason(makeCase(7, '林宅', { needsToReview: 1, listsAsked: ['cabinets'] }), 'clientReplies')).toBe('業主請你修改 1 份清單、需求清單的補充 1 項')
+    const proposalAsked = makeCase(7, '林宅', { proposalsAsked: [4] })
+    expect(todayTasks([proposalAsked], [], '2026-12-21')[0].to).toBe('/proposals/4')
+    expect(focusReason(proposalAsked, 'clientReplies')).toBe('業主請你修改 1 份設計提案')
   })
 
   it('still lists a waiting drawing that no upcoming crew needs', () => {

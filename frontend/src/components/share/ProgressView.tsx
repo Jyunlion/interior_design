@@ -47,8 +47,8 @@ function repliedName(progress: Progress): string {
   return (progress.appointments ?? []).find((appointment) => appointment.reply)?.reply?.by ?? ''
 }
 
-function hasAgreedDesign({ outlets, cabinets, selections, documents }: Progress): boolean {
-  return Boolean(outlets || cabinets) || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
+function hasAgreedDesign({ outlets, cabinets, selections, documents, proposals = [] }: Progress): boolean {
+  return Boolean(outlets || cabinets) || proposals.length > 0 || selections.length > 0 || documents.some((document) => document.approval?.confirmedAt || document.previousApproval)
 }
 
 function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }: ProgressViewProps) {
@@ -125,7 +125,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
           <Link className="group__link measure-link" to={agreedDesignPath(token)}>
             <span className="group__main">
               <span className="group__title">定案內容</span>
-              <span className="muted">您確認過的選材、櫃體和插座，依空間排好，可以列印</span>
+              <span className="muted">您確認過的提案、選材、櫃體和插座，可以列印</span>
             </span>
             <span className="chevron" aria-hidden="true">
               ›

@@ -40,6 +40,7 @@ const (
 	GapQuote          ReadinessGapKind = "quote"
 	GapChangeOrder    ReadinessGapKind = "change_order"
 	GapNeeds          ReadinessGapKind = "needs"
+	GapProposal       ReadinessGapKind = "proposal"
 	GapSizes          ReadinessGapKind = "sizes"
 	GapSizesChanged   ReadinessGapKind = "sizes_changed"
 	GapSelectionPrice ReadinessGapKind = "selection_price"

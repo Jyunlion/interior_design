@@ -113,6 +113,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.OutletRemindsDue = 0
 	export.Case.Summary.CabinetsToReview = 0
 	export.Case.Summary.ListsAsked = nil
+	export.Case.Summary.ProposalsAsked = nil
 	export.Case.Summary.CabinetRemindsDue = 0
 	export.Case.Summary.SizesToReview = 0
 	export.Case.Summary.CrewPricesBack = 0
