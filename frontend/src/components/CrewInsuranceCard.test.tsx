@@ -42,7 +42,7 @@ describe('CrewInsuranceCard', () => {
 
   it('invites filling in when nothing is recorded', () => {
     render(<CrewInsuranceCard contact={{ ...contact, insurance: undefined }} onSaved={() => {}} />)
-    expect(screen.getByText(/還沒記意外險到期日/)).toBeInTheDocument()
+    expect(screen.getByText(/還沒填/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '填寫' })).toBeInTheDocument()
   })
 })

@@ -9,7 +9,7 @@
 
 ## 做法
 - `GET /api/crew-contacts/{id}` 多回 `lastPays`：用通訊錄師傅比對排程的同一規則（名字、別名、電話，`crewContactMatch`），只算有填議定工錢的排程，每個工種（去頭尾空白）取進場日最新的一筆；一次 `DISTINCT ON` 查詢，工種變多查詢數不變。依進場日新到舊排。
-- `CrewContactPage` 聯絡資料卡列「水電 上次議定 NT$ 65,000（王宅 11/1）」。
+- 師傅頁 聯絡資料卡列「水電 上次議定 NT$ 65,000（王宅 11/1）」。
 - 首頁「明天」師傅列：`agreedPay` 是 null 時顯示「還沒講好工錢」（`text-warning`）。只在畫面上，LINE 提醒文字不變。`day-reminders` 原本就帶 `agreedPay`，後端不用改。
 
 ## 假設（重大決策）

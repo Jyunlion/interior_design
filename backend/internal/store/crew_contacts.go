@@ -79,6 +79,9 @@ type CrewContactAssignment struct {
 	StartsOn string     `json:"startsOn"`
 	EndsOn   string     `json:"endsOn"`
 	DoneAt   *time.Time `json:"doneAt"`
+	Archived bool       `json:"archived"`
+
+	Confirmed bool `json:"confirmed"`
 }
 
 type CrewCasePayment struct {
@@ -97,6 +100,7 @@ type CrewContactDetail struct {
 	RecentPaid  []Payable               `json:"recentPaid"`
 	Claims      []CrewContactClaim      `json:"claims"`
 	LastPays    []CrewLastPay           `json:"lastPays"`
+	WorkPhotos  []CrewWorkPhoto         `json:"workPhotos"`
 
 	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
 
@@ -398,6 +402,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		readOf(&detail.Assignments, id, s.crewContactAssignments),
 		readOf(&detail.LastPays, id, s.crewContactLastPays),
 		readOf(&detail.Payments, id, s.crewContactPayments),
+		readOf(&detail.WorkPhotos, id, s.crewContactPhotos),
 		readOf(&detail.StatementToken, id, s.CrewStatementToken),
 		readOf(&detail.StatementOpens, id, s.crewStatementOpens),
 		readOf(&detail.LatestStatementReply, id, s.LatestCrewStatementReply),
@@ -424,7 +429,7 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 
 func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewContactAssignment, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at
+		`SELECT a.id, a.case_id, c.name, a.trade, CAST(`+crewEntryDayOf("a")+` AS TEXT), a.ends_on, a.done_at, c.archived_at IS NOT NULL, a.confirmed_at IS NOT NULL
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN `+realCases+` c ON c.id = a.case_id
 		 WHERE k.id = ?
 		 ORDER BY a.starts_on DESC, a.id DESC
@@ -437,7 +442,7 @@ func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewCon
 	for rows.Next() {
 		var assignment CrewContactAssignment
 		var doneAt sql.NullString
-		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, scanEntryDay(&assignment.StartsOn), &assignment.EndsOn, &doneAt); err != nil {
+		if err := rows.Scan(&assignment.ID, &assignment.CaseID, &assignment.CaseName, &assignment.Trade, scanEntryDay(&assignment.StartsOn), &assignment.EndsOn, &doneAt, &assignment.Archived, &assignment.Confirmed); err != nil {
 			return nil, fmt.Errorf("scan crew contact assignment: %w", err)
 		}
 		assignment.DoneAt = parseTime(doneAt)

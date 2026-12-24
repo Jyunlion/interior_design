@@ -9,6 +9,7 @@ import (
 func (a *api) registerCrewContacts(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/crew-contacts":               a.listCrewContacts,
+		"GET /api/crew-book":                   a.getCrewBook,
 		"POST /api/crew-contacts":              a.createCrewContact,
 		"POST /api/crew-contacts/import":       a.importCrewContacts,
 		"GET /api/crew-contacts/{id}":          a.getCrewContact,
@@ -29,6 +30,11 @@ func (a *api) registerCrewContacts(mux *http.ServeMux) {
 func (a *api) listCrewContacts(w http.ResponseWriter, r *http.Request) {
 	contacts, err := a.store.ListCrewContacts(r.Context())
 	respond(w, http.StatusOK, contacts, err)
+}
+
+func (a *api) getCrewBook(w http.ResponseWriter, r *http.Request) {
+	entries, err := a.store.CrewBook(r.Context())
+	respond(w, http.StatusOK, entries, err)
 }
 
 func (a *api) createCrewContact(w http.ResponseWriter, r *http.Request) {

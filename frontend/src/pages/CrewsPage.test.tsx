@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewContact, CrewContactDetail } from '../api/types.ts'
-import CrewContactPage from './CrewContactPage.tsx'
 import CrewsPage from './CrewsPage.tsx'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -34,10 +33,10 @@ describe('CrewsPage', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         requests.push(`${init?.method ?? 'GET'} ${String(input)}`)
         if (String(input).endsWith('/import')) {
-          contacts = [ming, chen]
+          contacts = [{ ...ming, lastWorkedOn: '2020-01-06' }, chen]
           return Promise.resolve(jsonResponse({ imported: 2, payeeCandidates: [] }))
         }
-        return Promise.resolve(jsonResponse(contacts))
+        return Promise.resolve(jsonResponse(String(input).endsWith('/crew-book') ? [] : contacts))
       }),
     )
     render(
@@ -50,15 +49,58 @@ describe('CrewsPage', () => {
     expect(await screen.findByText('已從排程匯入 2 位師傅')).toBeInTheDocument()
     expect(requests).toContain('POST /api/crew-contacts/import')
 
-    const plumbing = await screen.findByRole('region', { name: '水電' })
-    expect(within(plumbing).getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
-    expect(within(plumbing).getByRole('button', { name: '複製阿明的 LINE ID' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '冷氣' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '未分類' })).getByText('尚未排過工')).toBeInTheDocument()
+    const idle = await screen.findByRole('region', { name: '水電' })
+    expect(within(idle).getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(within(screen.getByRole('region', { name: '未分類' })).getByText('還沒排過工')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: '冷氣 1' }))
+    expect(within(screen.getByRole('region', { name: '冷氣' })).getByRole('link', { name: '阿明' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '未分類' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '全部 2' }))
     fireEvent.change(screen.getByLabelText('搜尋師傅'), { target: { value: '陳' } })
-    expect(screen.queryByRole('region', { name: '水電' })).toBeNull()
-    expect(screen.getByRole('region', { name: '未分類' })).toBeInTheDocument()
+    const found = screen.getByRole('region', { name: '找到的師傅' })
+    expect(within(found).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(found).getByRole('link', { name: '陳師傅' })).toHaveAttribute('href', '/crews/2')
+
+    fireEvent.click(screen.getByRole('button', { name: '更多：師傅通訊錄' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '匯入師傅' }))
+    await vi.waitFor(() => expect(requests.filter((request) => request.endsWith('/import'))).toHaveLength(2))
+  })
+
+  it('shows where each crew is, what is unpaid, and keeps the list when that cannot be read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T04:00:00Z') })
+    let bookWorks = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (!String(input).endsWith('/crew-book')) {
+          return Promise.resolve(jsonResponse([ming, chen]))
+        }
+        return Promise.resolve(
+          bookWorks
+            ? jsonResponse([{ contactId: 1, unpaid: 5700, lastCase: '林辦公室', visits: [{ id: 4, caseId: 7, caseName: '王宅', trade: '水電', startsOn: '2026-12-15', endsOn: '2026-12-18', confirmed: true }] }])
+            : jsonResponse({ message: '壞了' }, 500),
+        )
+      }),
+    )
+    const page = (
+      <MemoryRouter>
+        <CrewsPage />
+      </MemoryRouter>
+    )
+    try {
+      const { unmount } = render(page)
+      const recent = await screen.findByRole('region', { name: '最近合作' })
+      expect(await within(recent).findByText('在 王宅，到 12/18（五）')).toBeInTheDocument()
+      expect(within(recent).getByText('NT$ 5,700')).toBeInTheDocument()
+      unmount()
+      bookWorks = false
+      render(page)
+      expect(await screen.findByText('現在讀不到誰有空和未付的錢')).toBeInTheDocument()
+      expect(await screen.findByText('最近 12/11（五）')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('creates a crew with trades split from one field', async () => {
@@ -131,15 +173,15 @@ describe('CrewsPage', () => {
   })
 })
 
-describe('CrewContactPage', () => {
+describe('one crew member', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows past work and money paid to the crew', async () => {
     const detail: CrewContactDetail = {
       contact: ming,
       assignments: [
-        { id: 5, caseId: 8, caseName: '林辦公室', trade: '冷氣', startsOn: '2099-12-11', endsOn: '2099-12-11', doneAt: null },
-        { id: 4, caseId: 7, caseName: '王宅', trade: '水電', startsOn: '2026-11-01', endsOn: '2026-11-03', doneAt: '2026-11-03T09:00:00Z' },
+        { id: 5, caseId: 8, caseName: '林辦公室', trade: '冷氣', startsOn: '2099-12-11', endsOn: '2099-12-11', doneAt: null, archived: false, confirmed: false },
+        { id: 4, caseId: 7, caseName: '王宅', trade: '水電', startsOn: '2026-11-01', endsOn: '2026-11-03', doneAt: '2026-11-03T09:00:00Z', archived: false, confirmed: true },
       ],
       payments: [{ caseId: 7, caseName: '王宅', paid: 30000, unpaid: 5000 }],
       paidTotal: 30000,
@@ -149,6 +191,7 @@ describe('CrewContactPage', () => {
         { amount: 65000, trade: '水電', caseId: 7, caseName: '王宅', startsOn: '2026-11-01' },
         { amount: 30000, trade: '泥作', caseId: 9, caseName: '陳宅', startsOn: '2026-09-15' },
       ],
+      workPhotos: [{ photoId: 91, caseName: '王宅', trade: '水電', takenOn: '2026-11-02' }],
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
       claims: [
         { id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
@@ -165,7 +208,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -173,9 +216,11 @@ describe('CrewContactPage', () => {
     expect(screen.getByText('週日不接')).toBeInTheDocument()
     const lastPays = within(screen.getByRole('list', { name: '上次議定工錢' })).getAllByRole('listitem')
     expect(lastPays.map((item) => item.textContent)).toEqual(['水電 上次議定 NT$ 65,000（王宅 11/1）', '泥作 上次議定 NT$ 30,000（陳宅 9/15）'])
+    const ahead = screen.getByRole('region', { name: '接下來的行程' })
+    expect(within(ahead).getByRole('link', { name: /林辦公室/ })).toHaveTextContent('還沒確認')
+    expect(within(screen.getByRole('region', { name: '師傅的施工照片' })).getByRole('button', { name: '看大圖：王宅 水電 第 1 張' })).toBeInTheDocument()
     const history = screen.getByRole('region', { name: '合作過的案件' })
-    expect(within(history).getByText('排程中')).toBeInTheDocument()
-    expect(within(history).getByText('已完工')).toBeInTheDocument()
+    expect(within(history).getByText('合作過 1 案')).toBeInTheDocument()
     expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-4')
     const money = screen.getByRole('region', { name: '付給師傅的款項' })
     expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
@@ -190,7 +235,7 @@ describe('CrewContactPage', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cases/8', '/cases/7', '/cases/7'])
     expect(within(links[0]).getByText('待核對')).toBeInTheDocument()
     expect(within(links[0]).getByText('NT$ 12,000')).toBeInTheDocument()
-    expect(within(links[0]).getByText('冷氣・2026/12/12・室內機安裝')).toBeInTheDocument()
+    expect(within(links[0]).getByText('冷氣・12/12・室內機安裝')).toBeInTheDocument()
     expect(within(links[1]).getByText('退回原因：已含在第一期')).toBeInTheDocument()
     expect(within(links[1]).getByText('師傅已修改後重送')).toBeInTheDocument()
     expect(within(links[2]).getByText('已付款')).toBeInTheDocument()
@@ -207,6 +252,7 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       recentPaid: [],
       claims: [pendingClaim],
       statementToken: '',
@@ -233,7 +279,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -268,6 +314,7 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       recentPaid: [],
       claims: [...pendingClaims, { ...claim, id: 23, caseId: 7, caseName: '王宅', trade: '水電', amount: 9000, description: '超過的那筆', status: 'pending' as const, pay: { agreed: 8000, dayRate: null, workerDays: 0, charged: 9000, recorded: 0, paid: 0, elsewhere: 0 } }, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
@@ -293,7 +340,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -329,6 +376,7 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       recentPaid: [],
       claims: [
         { ...claim, id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝' },
@@ -355,7 +403,7 @@ describe('CrewContactPage', () => {
       render(
         <MemoryRouter initialEntries={['/crews/1']}>
           <Routes>
-            <Route path="/crews/:crewId" element={<CrewContactPage />} />
+            <Route path="/crews/:crewId?" element={<CrewsPage />} />
           </Routes>
         </MemoryRouter>,
       )
@@ -386,6 +434,7 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       recentPaid: [],
       claims: [{ id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' }],
       statementToken: '',
@@ -398,7 +447,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -420,6 +469,7 @@ describe('CrewContactPage', () => {
       claims: [],
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       statementToken: token,
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -445,7 +495,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -482,6 +532,7 @@ describe('CrewContactPage', () => {
       claims: [],
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -507,7 +558,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -532,6 +583,43 @@ describe('CrewContactPage', () => {
     expect(requests).toContain('DELETE /api/crew-contacts/1/schedule-link')
   })
 
+  it('calls or sends the schedule from the card, and keeps edit and delete in the menu', async () => {
+    const requests: string[] = []
+    const detail = { contact: ming, assignments: [], payments: [], paidTotal: 0, unpaidTotal: 0, recentPaid: [], claims: [], payeeSuggestions: [], lastPays: [], workPhotos: [], statementToken: '', statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 }, latestStatementReply: null, scheduleToken: 'sched1', scheduleLastOpenedAt: null }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(`${init?.method ?? 'GET'} ${String(input)}`)
+        if (init?.method === 'DELETE') {
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/crew-contacts/1') ? detail : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '聯絡資料' })
+    expect(within(card).getByRole('link', { name: '撥打 0912-345-678' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(decodeURIComponent(within(card).getByRole('link', { name: 'LINE 傳行程' }).getAttribute('href') ?? '')).toContain(`${window.location.origin}/s/sched1`)
+    expect(within(card).getByRole('button', { name: '複製阿明的 LINE ID' })).toBeInTheDocument()
+    expect(requests).toEqual(['GET /api/crew-contacts/1'])
+
+    fireEvent.click(within(card).getByRole('button', { name: '更多：阿明' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '編輯' }))
+    expect(screen.getByLabelText('師傅')).toHaveValue('阿明')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '更多：阿明' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '刪除' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByText(/通訊錄還是空的/)).toBeInTheDocument()
+    expect(requests).toContain('DELETE /api/crew-contacts/1')
+  })
+
   it('shows when the crew opened the statement and their latest reply', async () => {
     const detail: CrewContactDetail = {
       contact: ming,
@@ -543,6 +631,7 @@ describe('CrewContactPage', () => {
       claims: [],
       payeeSuggestions: [],
       lastPays: [],
+      workPhotos: [],
       statementToken: 'tok1',
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
       latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
@@ -553,7 +642,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -575,6 +664,7 @@ describe('CrewContactPage', () => {
       recentPaid: [],
       claims: [],
       lastPays: [],
+      workPhotos: [],
       payeeSuggestions: aliases.length > 0 ? [] : [{ payee: '水電阿明', count: 2, trades: ['水電'] }],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
@@ -596,7 +686,7 @@ describe('CrewContactPage', () => {
     render(
       <MemoryRouter initialEntries={['/crews/1']}>
         <Routes>
-          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          <Route path="/crews/:crewId?" element={<CrewsPage />} />
         </Routes>
       </MemoryRouter>,
     )
