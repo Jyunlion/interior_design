@@ -7,7 +7,7 @@ const today = '2026-12-22'
 
 const quiet: CaseSummary = {
   confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false, paidTotal: 0,
-  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null, changeWaitingDays: null,
+  overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
 }
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary> = {}, extra: Partial<Case> = {}): Case {
@@ -110,7 +110,7 @@ describe('every kind of reminder has a place on home', () => {
   })
 
   it('shows nothing for a case where nothing has to be done', () => {
-    expect(homeTasks({ cases: [lin({ clientTodos: 2, pendingSelections: 2, quoteWaitingDays: 1, quoteOpened: true }, { needsPermit: true, permitStage: 'reviewing' })] }, today)).toEqual([])
+    expect(homeTasks({ cases: [lin({ clientTodos: 2, pendingSelections: 2, quoteWaitingDays: 1 }, { needsPermit: true, permitStage: 'reviewing' })] }, today)).toEqual([])
     expect(homeTasks({ cases: [lin({}, { finishOn: '2026-12-13', acceptedAt: '2026-12-14T00:00:00Z' })] }, today)).toEqual([])
   })
 })

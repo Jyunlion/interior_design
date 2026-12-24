@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ClientRefund, Settlement, SettlementPayment } from '../api/types.ts'
+import { slashDate } from '../lib/dateText.ts'
 import { formatMoney } from '../lib/format.ts'
 import { refundedTotal, refundHowText } from '../lib/settlement.ts'
 
@@ -23,12 +24,8 @@ function Row({ label, note, amount, signed = false, tone }: RowProps) {
   )
 }
 
-function shortDate(date: string): string {
-  return date.replaceAll('-', '/')
-}
-
 function paidNote(payment: SettlementPayment): string {
-  return [payment.paidOn && `${shortDate(payment.paidOn)} 收款`, payment.receiptNo && `發票／收據 ${payment.receiptNo}`].filter(Boolean).join('・')
+  return [payment.paidOn && `${slashDate(payment.paidOn)} 收款`, payment.receiptNo && `發票／收據 ${payment.receiptNo}`].filter(Boolean).join('・')
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -64,7 +61,7 @@ function Advances({ settlement }: { settlement: Settlement }) {
   return (
     <Section title="代墊款（另計，不含在工程款）">
       {advances.map((advance, index) => (
-        <Row key={index} label={[advance.payee, advance.note].filter(Boolean).join(' ')} note={`${shortDate(advance.spentOn)} 代墊`} amount={advance.amount} />
+        <Row key={index} label={[advance.payee, advance.note].filter(Boolean).join(' ')} note={`${slashDate(advance.spentOn)} 代墊`} amount={advance.amount} />
       ))}
       <Row label="代墊款合計" amount={settlement.advanceTotal ?? 0} tone="total" />
       {(settlement.advancePayments ?? []).map((payment, index) => (
@@ -90,7 +87,7 @@ function DueRows({ settlement, refunds }: { settlement: Settlement; refunds: Cli
     <>
       {settlement.dueNow >= 0 ? <Row label="本次應付尾款" amount={settlement.dueNow} /> : <Row label="溢收金額" amount={-settlement.dueNow} />}
       {refunds.map((refund) => (
-        <Row key={refund.id} label="已退款" note={`${shortDate(refund.refundedOn)} ${refundHowText(refund)}`} amount={refund.amount} />
+        <Row key={refund.id} label="已退款" note={`${slashDate(refund.refundedOn)} ${refundHowText(refund)}`} amount={refund.amount} />
       ))}
       {after < 0 && <Row label="尚未退還" note={overpaidNote} amount={-after} tone="due" />}
       {after === 0 && <Row label="溢收已全數退還" amount={0} tone="due" />}
@@ -125,7 +122,7 @@ function SettlementStatement({ settlement, refunds = [] }: { settlement: Settlem
           <Row
             key={change.number}
             label={`變更單 #${change.number} ${change.title}`}
-            note={change.decidedOn && `${shortDate(change.decidedOn)} 簽認`}
+            note={change.decidedOn && `${slashDate(change.decidedOn)} 簽認`}
             amount={change.total}
             signed
           />

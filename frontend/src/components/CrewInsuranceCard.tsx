@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import type { CrewContact, CrewInsuranceInput } from '../api/types.ts'
-import { formatExpiry, insuranceSourceLine, insuranceStatus, insuranceStatusLabel } from '../lib/crewInsurance.ts'
+import { insuranceSourceLine, insuranceStatus, insuranceStatusLabel } from '../lib/crewInsurance.ts'
+import { fullDate } from '../lib/dateText.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import CrewInsuranceForm from './CrewInsuranceForm.tsx'
 
@@ -30,7 +31,7 @@ function CrewInsuranceCard({ contact, onSaved }: Props) {
         <>
           {insurance.expiresOn ? (
             <p>
-              {formatExpiry(insurance.expiresOn)} 到期 {label && <span className={`badge ${label.badge}`}>{label.text}</span>}
+              {fullDate(insurance.expiresOn)} 到期 {label && <span className={`badge ${label.badge}`}>{label.text}</span>}
             </p>
           ) : (
             <p className="muted">還沒記意外險到期日。也可以請師傅從「我的行程」連結自己填。</p>

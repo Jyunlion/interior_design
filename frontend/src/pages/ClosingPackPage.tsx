@@ -9,14 +9,11 @@ import PrintButton from '../components/share/PrintButton.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import DocumentList from '../components/share/DocumentList.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
+import { slashDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
 import { longestWarranty } from '../lib/warranty.ts'
 
 type Progress = NonNullable<ShareView['progress']>
-
-function slashDate(isoDate: string): string {
-  return isoDate.replaceAll('-', '/')
-}
 
 function Warranty({ progress, token, studioPhone }: { progress: Progress; token: string; studioPhone?: string }) {
   const warranty = progress.warranty

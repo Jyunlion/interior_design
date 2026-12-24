@@ -1,4 +1,5 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
+import { monthDay } from './dateText.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { countedPay, directText, payBalance } from './payBalance.ts'
@@ -56,11 +57,6 @@ function lastTerms(last: CrewLastPay): PayTerms {
 }
 
 export type LastPayHint = { text: string; prefill: number | null }
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
 
 export function contactLastPayLine(last: CrewLastPay): string {
   const terms = lastTerms(last)
@@ -121,10 +117,6 @@ export type SavedAgreedPay = CrewAgreedPaySaved
 
 export function hasAgreedPay(saved: CrewAgreedPaySaved | null): saved is SavedAgreedPay {
   return saved !== null && payTermsOf(saved) !== null
-}
-
-export function payTermsChanged(before: PayTerms | null, after: PayTerms | null): boolean {
-  return after !== null && (before === null || !sameTerms(before, after))
 }
 
 export type PayAckState = { kind: 'none' } | { kind: 'agreed'; ack: CrewPayAck } | { kind: 'changed'; ack: CrewPayAck }

@@ -148,7 +148,6 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       upcoming: [],
       schedule: [],
@@ -225,7 +224,6 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       upcoming: [],
       schedule: [],
@@ -301,7 +299,6 @@ describe('SharePage', () => {
         openPunchItems: 0,
         pendingSelections: 0,
         quoteWaitingDays: null,
-        changeWaitingDays: null,
       },
       money: {
         contractReady: true,
@@ -627,7 +624,6 @@ describe('SharePage', () => {
       openPunchItems: 0,
       pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
     }
     const view: ShareView = {
       kind: 'progress',

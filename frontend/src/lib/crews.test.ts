@@ -27,7 +27,6 @@ import {
   pastDay,
   pastDayRange,
   rescheduleConflictNotice,
-  telHref,
   unlistedCrews,
 } from './crews.ts'
 
@@ -98,7 +97,6 @@ describe('crews', () => {
     it('parses trades typed with any separator', () => {
       expect(parseTrades(' 水電、冷氣,木作，水電 / 油漆 ')).toEqual(['水電', '冷氣', '木作', '油漆'])
       expect(parseTrades('  ')).toEqual([])
-      expect(telHref('0912-345 678')).toBe('tel:0912345678')
     })
 
     it('groups contacts by trade with untagged ones last', () => {

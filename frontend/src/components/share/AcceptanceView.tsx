@@ -1,4 +1,5 @@
-import { sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
+import PhotoLinks from '../PhotoLinks.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -53,15 +54,7 @@ function AcceptanceView({ token, acceptance, progressToken, onUpdated }: Accepta
               </span>
             </div>
             <p className="pre-wrap punch-item__text">{item.description}</p>
-            {item.photoIds.length > 0 && (
-              <div className="photo-grid">
-                {item.photoIds.map((id) => (
-                  <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                    <img src={thumbUrl(sharePhotoUrl(token, id))} alt="缺失照片" loading="lazy" />
-                  </a>
-                ))}
-              </div>
-            )}
+            <PhotoLinks ids={item.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="缺失照片" />
           </li>
         ))}
       </ul>

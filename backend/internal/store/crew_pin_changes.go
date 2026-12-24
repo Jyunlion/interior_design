@@ -92,12 +92,14 @@ const (
 	crewPinMarks     = crewPinMarksStart + placingPins + crewPinMarksEnd
 	livePinMarks     = crewPinMarksStart + `FALSE` + crewPinMarksEnd
 	crewSeesPinsLive = crewContentUntilPins + livePinMarks + `)` + crewContentEnd
-
-	crewPinnables = `(SELECT COALESCE(jsonb_agg(listed.item), '[]') FROM (
-			SELECT jsonb_build_object('kind', 'punch', 'itemId', i.id, 'trade', i.trade) AS item FROM punch_items i WHERE i.case_id = a.case_id AND i.status = 'open'
-			UNION ALL SELECT jsonb_build_object('kind', 'selection', 'itemId', s.id, 'trade', settled.trade) FROM material_selections s CROSS JOIN LATERAL ` + settledSelection + ` settled WHERE s.case_id = a.case_id
-		) listed)`
 )
+
+func crewPinnablesOf(caseID string) string {
+	return `(SELECT COALESCE(jsonb_agg(listed.item), '[]') FROM (
+			SELECT jsonb_build_object('kind', 'punch', 'itemId', i.id, 'trade', i.trade) AS item FROM punch_items i WHERE i.case_id = ` + caseID + ` AND i.status = 'open'
+			UNION ALL SELECT jsonb_build_object('kind', 'selection', 'itemId', s.id, 'trade', settled.trade) FROM material_selections s CROSS JOIN LATERAL ` + settledSelection + ` settled WHERE s.case_id = ` + caseID + `
+		) listed)`
+}
 
 func (content CrewContent) itemNames(trade string) map[planItemKey]PlanItem {
 	names := map[planItemKey]PlanItem{}

@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewIssue } from '../../api/types.ts'
 import { crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabels, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText } from '../../lib/crewIssues.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
@@ -70,15 +71,7 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
       <span className="muted">
         {issue.reporter} 回報{open && issue.waiting && '・停下來等回覆'}
       </span>
-      {issue.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {issue.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="現場問題照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={issue.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="現場問題照片" />
       {hint && (
         <p className="group__title">
           {hint}

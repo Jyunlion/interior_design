@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingReadyMilestone, Receivable } from '../api/types.ts'
 import { foldCollectRows, moneyToCollect } from './moneyDue.ts'
-import { barPercent, monthName, trendPeak } from './monthTrend.ts'
+import { barPercent, trendPeak } from './monthTrend.ts'
 
 const receivable = (id: number, caseId: number, part: Partial<Receivable> = {}): Receivable => ({
   milestoneId: id, caseId, caseName: `案${caseId}`, name: `第 ${id} 期`, amount: 100, requestedAt: '2026-12-01T00:00:00Z', daysOutstanding: 5, status: 'requested', ...part,
@@ -46,6 +46,5 @@ describe('month trend', () => {
     expect(peak).toBe(4000)
     expect([4000, 1000, 10, 0, -500].map((amount) => barPercent(amount, peak))).toEqual([100, 25, 2, 0, 0])
     expect(barPercent(0, trendPeak([]))).toBe(0)
-    expect(monthName('2026-09')).toBe('9 月')
   })
 })

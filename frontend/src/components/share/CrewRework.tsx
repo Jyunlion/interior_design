@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { changesBeyondNote } from '../../lib/crewChanges.ts'
 import { crewReviewState, pastReworkRequest } from '../../lib/crewDoneReview.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import { ChangeList } from './CrewContentUpdate.tsx'
@@ -87,15 +88,7 @@ function CrewRework({ token, crew, onUpdated }: Props) {
       <h2>設計師請您補做</h2>
       <p className="muted">{formatDateTime(rework.requestedAt)}</p>
       <p className="pre-wrap">{rework.note}</p>
-      {rework.photoIds.length > 0 && (
-        <div className="photo-grid photo-grid--whole">
-          {rework.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="要補做的地方" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={rework.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="要補做的地方" className="photo-grid--whole" />
       {changes.length > 0 && (
         <div className="crew-rework__changes">
           <p>這些內容也改了，請照新的做：</p>

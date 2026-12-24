@@ -1,15 +1,12 @@
 import type { Case } from '../api/types.ts'
-import { taipeiDay } from './schedule.ts'
+import { fullDate, taipeiDay } from './dateText.ts'
 import { daysBetween } from './todos.ts'
 
 export type PlannedDates = Pick<Case, 'startOn' | 'finishOn'> & { acceptedAt?: string | null }
 
 export type PlanStatus = { text: string; late: boolean }
 
-export function formatPlanDay(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return `${year}/${month}/${day}`
-}
+export const formatPlanDay = fullDate
 
 export function finishOverdueDays(c: PlannedDates, today: string): number {
   if (!c.finishOn || c.acceptedAt || today <= c.finishOn) {

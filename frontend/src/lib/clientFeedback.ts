@@ -1,6 +1,7 @@
 import type { ClientFeedbackInput } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
-import { formatDay, taipeiDay } from './schedule.ts'
+import { taipeiDay } from './dateText.ts'
+import { formatDay } from './schedule.ts'
 
 export const clientFeedbackAnchor = 'client-feedback'
 export const caseFeedbackAnchor = 'case-feedback'

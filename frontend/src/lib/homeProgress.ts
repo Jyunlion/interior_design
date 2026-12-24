@@ -1,5 +1,6 @@
 import type { FinishChange, ProgressStage } from '../api/types.ts'
-import { addDays, formatDay, taipeiDay } from './schedule.ts'
+import { taipeiDay } from './dateText.ts'
+import { addDays, formatDay } from './schedule.ts'
 import { type ScheduleItem, scheduleBeyondFinish } from './scheduleChart.ts'
 import { daysBetween } from './todos.ts'
 

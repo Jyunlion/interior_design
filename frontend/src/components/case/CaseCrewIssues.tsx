@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewIssue } from '../../api/types.ts'
 import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
@@ -11,6 +11,7 @@ import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoreRows from '../MoreRows.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -137,15 +138,7 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
       </div>
       <p className="pre-wrap">{issue.description}</p>
       <span className="muted">{formatNearDateTime(issue.createdAt)} 回報</span>
-      {issue.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {issue.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt="師傅拍的現場問題" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={issue.photoIds} srcFor={photoUrl} alt="師傅拍的現場問題" />
       <IssueOutcome issue={issue} />
       <ErrorText message={error} />
       {token && (

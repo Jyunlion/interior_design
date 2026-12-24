@@ -1,6 +1,7 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
+import { fullDate } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { expectedLabel, fullDate } from '../../lib/moneyLineState.ts'
+import { expectedLabel } from '../../lib/moneyLineState.ts'
 import { installmentLabel } from '../../lib/payments.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import Money from '../Money.tsx'

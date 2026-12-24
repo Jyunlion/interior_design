@@ -122,6 +122,7 @@ test('signing out leaves nothing of the cases on the phone', async ({ page, cont
 
 test('a new build is used on the next open, a rollback without a worker still works, and the worker can be switched off', async ({ page, context, server }) => {
   await logIn(page)
+  await page.goto('/')
   await expect.poll(() => cacheNames(page), { timeout: 30_000 }).toContain('kept-answers')
   const [oldShell] = (await cacheNames(page)).filter((name) => name.startsWith('shell-'))
   const oldEntry = await entryOf(page)

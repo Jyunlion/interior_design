@@ -89,11 +89,6 @@ func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, er
 	return opens, nil
 }
 
-func openedExpr(kind ShareKind, table, alias string) string {
-	return fmt.Sprintf(`EXISTS (SELECT 1 FROM share_links l JOIN %s %s ON l.target_id = %s.id WHERE l.kind = '%s' AND l.first_opened_at IS NOT NULL AND l.revoked_at IS NULL AND %s.case_id = cases.id AND %s.status = ?)`,
-		table, alias, alias, kind, alias, alias)
-}
-
 func forgetOpens(ctx context.Context, tx *Tx, kind ShareKind, targetID int64) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE share_links SET first_opened_at = NULL, last_opened_at = NULL, open_count = 0 WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, kind, targetID); err != nil {
 		return fmt.Errorf("forget link opens: %w", err)

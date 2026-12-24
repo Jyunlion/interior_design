@@ -1,9 +1,9 @@
 import type { CrewAssignment, CrewDates } from '../api/types.ts'
 import { coverHoldLine } from './coverHolds.ts'
+import { monthDay } from './dateText.ts'
 import { formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
-import { monthDay } from './moneyLineState.ts'
 import { formatDayRange } from './schedule.ts'
 
 export function shortRange({ startsOn, endsOn }: CrewDates): string {

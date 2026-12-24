@@ -1,10 +1,11 @@
+import { slashDate } from './dateText.ts'
 import { addDays } from './schedule.ts'
 
 export const quoteValidDays = 30
 export const maxQuoteValidDaysAway = 365
 
 export function formatValidUntil(isoDate: string): string {
-  return isoDate.replaceAll('-', '/')
+  return slashDate(isoDate)
 }
 
 export function extendedValidUntil(validUntil: string, today: string): string {

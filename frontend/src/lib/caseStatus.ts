@@ -1,6 +1,7 @@
 import type { Case } from '../api/types.ts'
 import { caseStage } from './attention.ts'
 import { budgetGap } from './budgetGap.ts'
+import { slashDate } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { permitNotice, type PermitNotice } from './permit.ts'
 import { planStatus } from './plannedDates.ts'
@@ -20,8 +21,7 @@ export function warrantyText({ warranty }: Pick<Case, 'warranty'>): string {
   if (!warranty || warranty.status === 'expiring') {
     return ''
   }
-  const [from, to] = [warranty.startsOn, warranty.endsOn].map((day) => day.replaceAll('-', '/'))
-  return `保固 ${from} 起至 ${to}${warranty.status === 'expired' ? '，已到期' : ''}`
+  return `保固 ${slashDate(warranty.startsOn)} 起至 ${slashDate(warranty.endsOn)}${warranty.status === 'expired' ? '，已到期' : ''}`
 }
 
 export function quietPermit(caseData: Case): PermitNotice | null {

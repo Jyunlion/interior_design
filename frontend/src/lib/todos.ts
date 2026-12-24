@@ -1,3 +1,4 @@
+import { monthDay, taipeiDay } from './dateText.ts'
 import { formatDay } from './schedule.ts'
 
 export const caseTodosAnchor = 'case-todos'
@@ -33,16 +34,11 @@ export function dueLabel(dueOn: string, today: string): string {
   }
 }
 
-function monthDay(iso: string): string {
-  const [, month, day] = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }).split('-')
-  return `${Number(month)}/${Number(day)}`
-}
-
 export function ackLabel(todo: { designerAckAt: string | null; designerAckNote: string }): string {
   if (!todo.designerAckAt) {
     return ''
   }
-  const label = `已回覆收到 ${monthDay(todo.designerAckAt)}`
+  const label = `已回覆收到 ${monthDay(taipeiDay(todo.designerAckAt))}`
   return todo.designerAckNote ? `${label}：${todo.designerAckNote}` : label
 }
 

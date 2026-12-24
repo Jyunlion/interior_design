@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { MonthMoney } from '../../api/types.ts'
+import { monthName } from '../../lib/dateText.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { barPercent, monthName, trendPeak } from '../../lib/monthTrend.ts'
+import { barPercent, trendPeak } from '../../lib/monthTrend.ts'
 import Money from '../Money.tsx'
 
 function Trend({ months, picked, onPick }: { months: MonthMoney[]; picked: string; onPick: (month: string) => void }) {

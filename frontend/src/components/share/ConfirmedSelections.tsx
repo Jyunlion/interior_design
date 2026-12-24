@@ -1,5 +1,6 @@
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl } from '../../api/client.ts'
 import type { Selection } from '../../api/types.ts'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareFold from './ShareFold.tsx'
 
 function ConfirmedSelections({ token, selections }: { token: string; selections: Selection[] }) {
@@ -15,15 +16,7 @@ function ConfirmedSelections({ token, selections }: { token: string; selections:
             <li key={selection.id} className="group__item">
               <span className="group__title">{title}</span>
               <span>{selection.spec}</span>
-              {selection.photoIds.length > 0 && (
-                <div className="photo-grid">
-                  {selection.photoIds.map((id) => (
-                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <PhotoLinks ids={selection.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt={`${title} 樣品照片`} />
             </li>
           )
         })}

@@ -1,5 +1,5 @@
 import type { ShareCrewHandoff } from '../api/types.ts'
-import { monthDay } from './moneyLineState.ts'
+import { monthDay } from './dateText.ts'
 
 export function handoffTitle(handoff: Pick<ShareCrewHandoff, 'trade' | 'crewName' | 'doneOn'>): string {
   const who = handoff.crewName ? `${handoff.trade}（${handoff.crewName}）` : handoff.trade

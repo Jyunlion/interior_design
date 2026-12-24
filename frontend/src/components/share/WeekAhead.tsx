@@ -1,4 +1,4 @@
-import { addDays, formatDay, formatDayRange } from '../../lib/schedule.ts'
+import { formatDay, formatDayRange, namedDay } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
 
 export type WeekAheadDay = { date: string; trades: string[]; offReason?: string }
@@ -8,16 +8,6 @@ type ScheduleItem = { trade: string; startsOn: string; endsOn: string }
 type Props = { days: WeekAheadDay[]; upcoming: ScheduleItem[] }
 
 const extraOffDayReason = '不施工日'
-
-function dayName(date: string, today: string): string {
-  if (date === today) {
-    return `今天 ${formatDay(date)}`
-  }
-  if (date === addDays(today, 1)) {
-    return `明天 ${formatDay(date)}`
-  }
-  return formatDay(date)
-}
 
 function offText(reason: string): string {
   return reason === extraOffDayReason ? '不施工' : `不施工（${reason}）`
@@ -54,7 +44,7 @@ function WeekAhead({ days, upcoming }: Props) {
       <ul className="week-ahead__days">
         {days.map((day) => (
           <li key={day.date} className="week-ahead__day">
-            <span className="week-ahead__date">{dayName(day.date, today)}</span>
+            <span className="week-ahead__date">{namedDay(day.date, today)}</span>
             <DayPlan day={day} />
           </li>
         ))}

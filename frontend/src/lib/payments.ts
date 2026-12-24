@@ -1,5 +1,6 @@
 import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
+import { monthDay, taipeiDay } from './dateText.ts'
 import { formatDate, formatMoney, formatShortDateTime, todayInTaipei } from './format.ts'
 import { shareDueText } from './paymentDue.ts'
 import { formatDay } from './schedule.ts'
@@ -124,7 +125,7 @@ function reminderOverdue(milestone: Pick<PaymentMilestone, 'status' | 'dueOn' | 
   if (milestone.dueOn) {
     return milestone.dueOn < today
   }
-  return milestone.requestedAt !== null && daysBetween(new Date(milestone.requestedAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }), today) > FRESH_REQUEST_DAYS
+  return milestone.requestedAt !== null && daysBetween(taipeiDay(milestone.requestedAt), today) > FRESH_REQUEST_DAYS
 }
 
 function sortedByDeadline<T extends Pick<PaymentMilestone, 'dueOn'>>(milestones: T[]): T[] {
@@ -170,12 +171,6 @@ export function billingByCase<T extends { caseId: number }>(items: T[]): CaseBil
   return groups
 }
 
-export function monthDayInTaipei(iso: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).formatToParts(new Date(iso))
-  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? '')
-  return `${part('month')}/${part('day')}`
-}
-
 export function reportedTransferTotal(milestone: Pick<PaymentMilestone, 'transferReports'>): number {
   return (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
 }
@@ -206,9 +201,9 @@ export function remainingDueText(milestone: Pick<PaymentMilestone, 'status' | 'd
     : `${still}，請於 ${formatDay(milestone.dueOn)}前付款`
 }
 
-export function transferReportSummary(report: TransferReport, action = '回報已匯款'): string {
+export function transferReportSummary(report: TransferReport): string {
   const last5 = report.accountLast5 ? `（末五碼 ${report.accountLast5}）` : ''
-  return `${report.reportedBy} ${monthDayInTaipei(report.reportedAt)} ${action} ${formatMoney(report.amount)}${last5}`
+  return `${report.reportedBy} ${monthDay(taipeiDay(report.reportedAt))} 回報已匯款 ${formatMoney(report.amount)}${last5}`
 }
 
 export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
@@ -242,17 +237,17 @@ export const maxDismissReasonLength = 100
 
 export function dismissedReportNotice(report: DismissedTransferReport): string {
   const reason = report.reason ? `：${report.reason}` : ''
-  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}。如已匯款，請按「重新回報」並附上轉帳截圖`
+  return `設計師尚未確認您 ${monthDay(taipeiDay(report.reportedAt))} 回報的 ${formatMoney(report.amount)}${reason}。如已匯款，請按「重新回報」並附上轉帳截圖`
 }
 
 export function dismissedReportBrief(report: DismissedTransferReport): string {
   const reason = report.reason ? `：${report.reason}` : ''
-  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}`
+  return `設計師尚未確認您 ${monthDay(taipeiDay(report.reportedAt))} 回報的 ${formatMoney(report.amount)}${reason}`
 }
 
 export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: Pick<PaymentMilestone, 'name' | 'label'>, report: DismissedTransferReport): string {
   const reason = report.reason ? `：${report.reason}` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」${installmentLabel(milestone)}您 ${monthDayInTaipei(report.reportedAt)} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
+  return `${clientGreeting(caseData)}，「${caseData.name}」${installmentLabel(milestone)}您 ${monthDay(taipeiDay(report.reportedAt))} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
 }
 
 export const maxPaymentDeleteReasonLength = 100
@@ -285,11 +280,6 @@ export function remindedText(reminded: Reminded): string {
   }
   const count = (reminded.remindCount ?? 0) > 1 ? `，共 ${reminded.remindCount} 次` : ''
   return `上次提醒 ${formatShortDateTime(reminded.lastRemindedAt)}${count}`
-}
-
-export function overdueDaysText(receivable: Pick<Receivable, 'dueOn' | 'daysOverdue'>): string {
-  const due = receivable.dueOn ? `原訂 ${formatDay(receivable.dueOn)}付款，` : ''
-  return `${due}逾期 ${receivable.daysOverdue ?? 0} 天`
 }
 
 function bankLine(studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName'> | null): string {

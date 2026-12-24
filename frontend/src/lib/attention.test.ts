@@ -41,7 +41,6 @@ const base: Case = {
     openPunchItems: 0,
     pendingSelections: 0,
     quoteWaitingDays: null,
-    changeWaitingDays: null,
   },
 }
 
@@ -52,7 +51,7 @@ describe('caseCardPath', () => {
     expect(caseCardPath(base)).toBe('/cases/1?tab=design')
     expect(card({ clientTodos: 2, overdueClientTodos: 1 })).toBe('/cases/1?tab=design')
     expect(card({ overdueTodos: 2 })).toBe('/cases/1?tab=design')
-    expect(card({ quoteWaitingDays: 5, quoteOpened: true })).toBe('/cases/1?tab=design')
+    expect(card({ quoteWaitingDays: 5 })).toBe('/cases/1?tab=design')
     expect(card({ confirmedQuoteTotal: 500000 })).toBe('/cases/1?tab=quotes')
     expect(caseCardPath({ ...base, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('/cases/1?tab=quotes')
   })
@@ -81,7 +80,7 @@ describe('caseCardPath', () => {
     ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],
     ['retention ready to bill', { retentionDue: 1 }, 'payments'],
     ['a milestone ready to bill', { billingReady: 1 }, 'payments'],
-    ['a change order awaiting signature', { pendingChangeTotal: 12000, changeWaitingDays: 1 }, 'changes'],
+    ['a change order awaiting signature', { pendingChangeTotal: 12000 }, 'changes'],
     ['change orders past 20%', { changeOrderWarning: true }, 'changes'],
     ['open punch items', { openPunchItems: 3 }, 'punch'],
     ['pending selections', { pendingSelections: 2 }, 'selections'],

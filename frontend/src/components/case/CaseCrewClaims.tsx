@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewClaim } from '../../api/types.ts'
 import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
@@ -10,6 +10,7 @@ import { needsNetworkMessage } from '../../lib/network.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
 const CrewClaimActions = lazyPage(() => import('./CrewClaimActions.tsx'))
@@ -37,15 +38,7 @@ function ClaimItem({ claim: listed, before, resolved, onResolved, onChanged, onC
       {claim.status === 'withdrawn' && claim.resolvedAt && <span className="muted">師傅 {formatNearDateTime(claim.resolvedAt)} {claim.resubmitted ? '改好重送' : '撤回'}</span>}
       {claim.status === 'returned' && <span className="muted">退回原因：{claim.returnReason}</span>}
       {claim.status === 'returned' && claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
-      {claim.photoIds.length > 0 && (
-        <div className="photo-grid photo-grid--whole">
-          {claim.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt="師傅附的請款單據" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={claim.photoIds} srcFor={photoUrl} alt="師傅附的請款單據" className="photo-grid--whole" />
       {listed.status === 'pending' && (
         <Suspense fallback={<p className="muted">載入中…</p>}>
           <CrewClaimActions claim={listed} onResolved={onResolved} onChanged={onChanged} onConflict={onConflict} />

@@ -1,6 +1,7 @@
 import type { CrewAssignment, CrewPriceMode, CrewWorkOrder, CrewWorkOrderDraft, CrewWorkOrderInput, ShareWorkOrder, ShareWorkOrderTerms, CrewPayMoment, WorkOrderLine, WorkOrderPayment, WorkOrderStage } from '../api/types.ts'
 import { lineTitle, quantityText } from './crewPrices.ts'
-import { formatMoney, formatQuantity, formatShortDateTime, lineAmount, parseMoney, parseQuantity } from './format.ts'
+import { monthDay } from './dateText.ts'
+import { formatMoney, formatQuantity, formatShortDate, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { payMoments, stagesText } from './payStages.ts'
 
@@ -39,11 +40,6 @@ export function materialsText(withMaterials: boolean): string {
   return withMaterials ? '含料' : '不含料'
 }
 
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
-}
-
 export function orderDatesText({ startsOn, endsOn }: { startsOn: string; endsOn: string }): string {
   if (!startsOn) {
     return ''
@@ -65,7 +61,7 @@ export type OrderStatus = { text: string; tone: 'confirmed' | 'overdue' | 'muted
 
 export function orderStatus(order: Pick<CrewWorkOrder, 'confirmedAt' | 'confirmedBy' | 'objectedAt' | 'version' | 'asked'>): OrderStatus {
   if (order.confirmedAt) {
-    return { text: `✓ ${order.confirmedBy} ${shortDay(order.confirmedAt)} 確認`, tone: 'confirmed' }
+    return { text: `✓ ${order.confirmedBy} ${formatShortDate(order.confirmedAt)} 確認`, tone: 'confirmed' }
   }
   if (order.objectedAt) {
     return { text: '師傅說內容不對', tone: 'overdue' }
@@ -74,10 +70,6 @@ export function orderStatus(order: Pick<CrewWorkOrder, 'confirmedAt' | 'confirme
     return { text: '照師傅說的改了，等他確認', tone: 'muted' }
   }
   return { text: order.version > 1 ? '改過，等師傅再確認' : '師傅還沒確認', tone: 'muted' }
-}
-
-function shortDay(iso: string): string {
-  return formatShortDateTime(iso).split(' ')[0]
 }
 
 export type LineForm = { key: string; name: string; space: string; unit: string; quantity: string; price: string; deduction: boolean; sourceKey: string; changeOrderNumber: number }

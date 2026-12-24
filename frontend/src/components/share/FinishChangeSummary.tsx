@@ -1,4 +1,5 @@
 import type { FinishChange } from '../../api/types.ts'
+import { monthDay } from '../../lib/dateText.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { scheduleBeyondFinish, type ScheduleItem } from '../../lib/scheduleChart.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
@@ -10,8 +11,7 @@ function ScheduleNote({ schedule, finishOn, today }: { schedule: ScheduleItem[];
   if (!endsOn) {
     return null
   }
-  const [, month, day] = endsOn.split('-').map(Number)
-  return <p className="hint">{`目前排程到 ${month}/${day}，設計師會再確認完工日`}</p>
+  return <p className="hint">{`目前排程到 ${monthDay(endsOn)}，設計師會再確認完工日`}</p>
 }
 
 function FinishChangeSummary({ changes, finishOn, schedule = [], today = '' }: FinishChangeSummaryProps) {

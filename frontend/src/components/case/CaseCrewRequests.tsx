@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
 import { crewRequestAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { crewRequestReply, crewRequestsAnchor, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -176,15 +177,7 @@ function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onC
       </span>
       {request.reply && <span className="muted">已回覆：{request.reply}</span>}
       {sent && <span className="reminder-done">{sent}</span>}
-      {request.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {request.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt="師傅附的照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={request.photoIds} srcFor={photoUrl} alt="師傅附的照片" />
       <ErrorText message={error} />
       {handling ? (
         <HandleForm

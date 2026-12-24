@@ -6,7 +6,7 @@ import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import ProposalDelete from '../ProposalDelete.tsx'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingDueAnchor, milestoneSplitAnchor, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, installmentAnchor, metConditionText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
@@ -57,6 +57,7 @@ import DeletedPayments from './DeletedPayments.tsx'
 import TransferBatches from './TransferBatches.tsx'
 import BatchedReport from './BatchedReport.tsx'
 import LookupNote from '../LookupNote.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import '../../styles/billing-due.css'
 
 type Props = { caseData: Case; onChanged: () => void }
@@ -1663,13 +1664,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
                     匯款日 {formatDay(report.transferredOn)}
                     {report.note && `・${report.note}`}
                   </span>
-                  {report.photoId && (
-                    <div className="photo-grid">
-                      <a href={photoUrl(report.photoId)} target="_blank" rel="noreferrer">
-                        <img src={thumbUrl(photoUrl(report.photoId))} alt="業主附的轉帳截圖" loading="lazy" />
-                      </a>
-                    </div>
-                  )}
+                  {report.photoId && <PhotoLinks ids={[report.photoId]} srcFor={photoUrl} alt="業主附的轉帳截圖" />}
                   <div className="button-row">
                     <button type="button" className="button button--primary button--small" onClick={() => confirmReport(report)}>
                       確認收款

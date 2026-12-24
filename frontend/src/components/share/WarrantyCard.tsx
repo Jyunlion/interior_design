@@ -1,4 +1,6 @@
 import type { ShareView, Studio, Warranty } from '../../api/types.ts'
+import { telHref } from '../../lib/contactLinks.ts'
+import { slashDate } from '../../lib/dateText.ts'
 import { longestWarranty } from '../../lib/warranty.ts'
 
 type CardWarranty = NonNullable<NonNullable<ShareView['progress']>['warranty']>
@@ -16,10 +18,6 @@ const statusLabels: Record<CardWarranty['status'], { text: string; badge: string
   active: { text: '保固中', badge: 'confirmed' },
   expiring: { text: '即將到期', badge: 'warning' },
   expired: { text: '已過保固', badge: 'overdue' },
-}
-
-function slashDate(isoDate: string): string {
-  return isoDate.replaceAll('-', '/')
 }
 
 function remaining(warranty: CardWarranty): string {
@@ -133,7 +131,7 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
         <div className="warranty-card__contact">
           <span className="muted">報修聯絡{studio.name && `：${studio.name}`}</span>
           {studio.phone && (
-            <a className="button button--secondary" href={`tel:${studio.phone.replace(/[^\d+]/g, '')}`}>
+            <a className="button button--secondary" href={telHref(studio.phone)}>
               撥打 {studio.phone}
             </a>
           )}

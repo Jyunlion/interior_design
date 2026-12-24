@@ -19,7 +19,7 @@ function unseen(fields: Partial<UnseenDrawing> = {}): UnseenDrawing {
 }
 
 function caseWith(id: number, name: string, summary: Partial<CaseSummary>): Case {
-  return { id, name, summary: { pendingChangeTotal: 0, quoteWaitingDays: null, changeWaitingDays: null, confirmedQuoteTotal: 1, openPunchItems: 0, pendingSelections: 0, overduePaymentsCount: 0, ...summary } } as Case
+  return { id, name, summary: { pendingChangeTotal: 0, quoteWaitingDays: null, confirmedQuoteTotal: 1, openPunchItems: 0, pendingSelections: 0, overduePaymentsCount: 0, ...summary } } as Case
 }
 
 describe('revisionNote', () => {

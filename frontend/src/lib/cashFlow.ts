@@ -1,5 +1,6 @@
 import type { CashFlowItem, CashFlowKind, CashFlowWeek } from '../api/types.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
+import { monthDay } from './dateText.ts'
 import { parseMoney, unbrokenMoney } from './format.ts'
 import { materialOrdersAnchor } from './materialOrders.ts'
 
@@ -33,11 +34,6 @@ export function firstShortfall(rows: WeekBalance[]): WeekBalance | null {
 
 export function lowestBalance(rows: WeekBalance[]): number {
   return rows.reduce((lowest, row) => Math.min(lowest, row.balance), Number.POSITIVE_INFINITY)
-}
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
 }
 
 export function weekLabel(week: Pick<CashFlowWeek, 'start' | 'end'>): string {

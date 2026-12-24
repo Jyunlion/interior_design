@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { sharePhotoUrl } from '../../api/client.ts'
 import type { LineItemView, PaymentMilestone, PeerCase } from '../../api/types.ts'
 import { costExpenses, expectedMargin, grossMargin, quotedMarginName, withPercent } from '../../lib/expenses.ts'
 import { draftMargin, toDraftItems } from '../../lib/items.ts'
@@ -7,6 +7,7 @@ import { latestDocuments } from '../../lib/peer.ts'
 import { planRange } from '../../lib/plannedDates.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import DocumentList from './DocumentList.tsx'
 
@@ -27,18 +28,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
 }
 
 function Photos({ token, ids, alt }: { token: string; ids: number[]; alt: string }) {
-  if (ids.length === 0) {
-    return null
-  }
-  return (
-    <div className="photo-grid">
-      {ids.map((id) => (
-        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={alt} loading="lazy" />
-        </a>
-      ))}
-    </div>
-  )
+  return <PhotoLinks ids={ids} srcFor={(id) => sharePhotoUrl(token, id)} alt={alt} />
 }
 
 function CostLine({ name, items, deducted = 0 }: { name: string; items: LineItemView[]; deducted?: number }) {

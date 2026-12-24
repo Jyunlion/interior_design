@@ -1,9 +1,10 @@
 import { useContext, useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareFold from './ShareFold.tsx'
 
@@ -93,18 +94,7 @@ function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
 }
 
 function SharePhotos({ token, photoIds, alt }: { token: string; photoIds: number[]; alt: string }) {
-  if (photoIds.length === 0) {
-    return null
-  }
-  return (
-    <div className="photo-grid">
-      {photoIds.map((id) => (
-        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={alt} loading="lazy" />
-        </a>
-      ))}
-    </div>
-  )
+  return <PhotoLinks ids={photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt={alt} />
 }
 
 type FormProps = {

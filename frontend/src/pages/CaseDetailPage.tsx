@@ -39,6 +39,7 @@ import { spaceBackPath } from '../lib/spacePaths.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { slashDate } from '../lib/dateText.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import QuickCaptureButton from '../components/quick/QuickCaptureButton.tsx'
@@ -58,11 +59,10 @@ const sectionNames: Record<CaseSection, string> = {
 }
 
 function ExpiringWarranty({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
-  const [from, to] = [warranty.startsOn, warranty.endsOn].map((day) => day.replaceAll('-', '/'))
   return (
     <div className="notice notice--warning stack">
       <p>
-        保固 {from} 起至 {to}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
+        保固 {slashDate(warranty.startsOn)} 起至 {slashDate(warranty.endsOn)}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
       </p>
       <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
     </div>

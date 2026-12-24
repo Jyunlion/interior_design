@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { RepairRequest, ShareView } from '../../api/types.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate } from '../../lib/format.ts'
@@ -108,15 +109,7 @@ function RepairList({ token, repairs }: { token: string; repairs: RepairRequest[
             {repair.reporter} {formatDate(repair.createdAt)} 回報
             {repair.handledAt && `，${formatDate(repair.handledAt)} 處理完成`}
           </span>
-          {repair.photoIds.length > 0 && (
-            <div className="photo-grid">
-              {repair.photoIds.map((id) => (
-                <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                  <img src={thumbUrl(sharePhotoUrl(token, id))} alt="報修照片" loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
+          <PhotoLinks ids={repair.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="報修照片" />
         </li>
       ))}
     </ul>

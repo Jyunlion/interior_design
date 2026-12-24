@@ -5,13 +5,11 @@ import type { PayeeAnnual, PayeeAnnualRow } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
-import { annualYearOptions, defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
+import ReportYearSelect from '../components/ReportYearSelect.tsx'
+import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
-
-const numberFormat = new Intl.NumberFormat('zh-TW', {
-  maximumFractionDigits: 0,
-})
 
 function Totals({ payees }: { payees: PayeeAnnual }) {
   return (
@@ -67,7 +65,7 @@ function ExpenseTable({ row }: { row: PayeeAnnualRow }) {
                   ))}
               </td>
               <td className="num">
-                <span className="money">{numberFormat.format(expense.amount)}</span>
+                <ReportAmount value={expense.amount} />
               </td>
             </tr>
           ))}
@@ -149,11 +147,10 @@ function PayeeBody({ payees }: { payees: PayeeAnnual }) {
 }
 
 function PayeeAnnualPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const today = todayInTaipei()
   const requested = searchParams.get('year') ?? ''
   const year = isAnnualYear(requested, today) ? requested : defaultAnnualYear(today)
-  const options = annualYearOptions(today)
   const [payees, setPayees] = useState<PayeeAnnual | null>(null)
   const [error, setError] = useState('')
 
@@ -192,17 +189,7 @@ function PayeeAnnualPage() {
         }
       />
       <div className="stack no-print">
-        <label className="field">
-          <span>年度</span>
-          <select className="input" value={year} onChange={(e) => setSearchParams({ year: e.target.value }, { replace: true })}>
-            {!options.includes(year) && <option value={year}>{year} 年</option>}
-            {options.map((option) => (
-              <option key={option} value={option}>
-                {option} 年
-              </option>
-            ))}
-          </select>
-        </label>
+        <ReportYearSelect year={year} today={today} />
       </div>
       <ErrorText message={error} />
       {shown && <PayeeBody payees={shown} />}

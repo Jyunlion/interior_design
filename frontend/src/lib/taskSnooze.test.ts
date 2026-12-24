@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TaskSnooze } from '../api/types.ts'
 import type { HomeItem, HomeTask } from './homeTasks.ts'
 import type { TodayTask } from './todayTasks.ts'
-import { formatSnoozeDate, itemTarget, nextMonday, snoozeOptions, splitSnoozed } from './taskSnooze.ts'
+import { itemTarget, nextMonday, snoozeOptions, splitSnoozed } from './taskSnooze.ts'
 
 const billing: TodayTask = { key: 'billing', label: '可以請款 1 期', detail: '林宅', to: '/money' }
 const delay: TodayTask = { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅' }
@@ -90,11 +90,5 @@ describe('splitSnoozed', () => {
 
   it('keeps the stored text within what the server accepts', () => {
     expect([...itemTarget(billing, item(1, '忠'.repeat(600), '林宅')).fingerprint]).toHaveLength(500)
-  })
-})
-
-describe('formatSnoozeDate', () => {
-  it('drops the year and leading zeros', () => {
-    expect(formatSnoozeDate('2026-12-05')).toBe('12/5')
   })
 })

@@ -1,5 +1,6 @@
-import { api, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, photoUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
+import PhotoLinks from '../PhotoLinks.tsx'
 
 type Props = { assignment: CrewAssignment; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
@@ -16,15 +17,7 @@ function CrewHandoffReview({ assignment, run }: Props) {
         {hidden && <span className="badge badge--warning">已隱藏，師傅看不到</span>}
       </div>
       {handoff.note && <p className="pre-wrap">{handoff.note}</p>}
-      {handoff.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {handoff.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}交接照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={handoff.photoIds} srcFor={photoUrl} alt={`${assignment.trade}交接照片`} />
       <button
         type="button"
         className="button button--quiet button--small"

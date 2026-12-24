@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openAddItems, openWholeCase, skipStudioGateIfShown } from './designer.ts'
+import { logInOnScreen, openAddItems, openWholeCase, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
 const sitePhoto = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') })
@@ -9,7 +9,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   const caseName = `E2E 林宅 ${runId}`
   const catalogName = `E2E 插座迴路 ${runId}`
   const designerFailures = failedApiCalls(page)
-  await logIn(page)
+  await logInOnScreen(page)
 
   await test.step('add a catalog item', async () => {
     await page.getByRole('link', { name: '素材庫' }).click()

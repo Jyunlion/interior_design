@@ -33,10 +33,6 @@ export function hasMaterialContent(form: MaterialForm): boolean {
   return form.photoIds.length > 0 || [form.name, form.spec, form.price, form.leadDays ?? '', form.note].some((text) => text.trim() !== '')
 }
 
-export function materialTitle(material: Pick<Material, 'name' | 'spec'>): string {
-  return [material.name, material.spec].filter(Boolean).join(' ')
-}
-
 export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'> & { leadDays?: number }): string {
   const price = material.price > 0 ? [formatMoney(material.price), material.unit].filter(Boolean).join('／') : ''
   return [material.vendor, price, material.leadDays ? `交期 ${material.leadDays} 天` : ''].filter(Boolean).join('・')

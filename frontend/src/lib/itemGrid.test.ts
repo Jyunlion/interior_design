@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addRowTo, afterEnter, cellIssue, cellPatch, cellText, gridAction, groupedMoney, moveBeside, moveToTrade, renameSection, rowBeside, shiftRow, tidyCell, tidyMoney, tidyQuantity } from './itemGrid.ts'
+import { addRowTo, afterEnter, cellIssue, cellPatch, cellText, groupedMoney, moveBeside, moveToTrade, renameSection, rowBeside, shiftRow, tidyCell, tidyMoney, tidyQuantity } from './itemGrid.ts'
+import { gridAction } from './gridKeys.ts'
 import { blankItem, type DraftItem } from './items.ts'
 
 function named(trade: string, name: string, over: Partial<DraftItem> = {}): DraftItem {

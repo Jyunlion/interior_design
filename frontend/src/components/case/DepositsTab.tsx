@@ -81,7 +81,6 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
       {adding && (
         <OpenedForm label="記一筆押金">
           <DepositForm
-            submitLabel="儲存"
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
               const saved = await run(async () => savedRow.mark((await api.createDeposit(caseData.id, input)).id, '已記下'))
@@ -151,7 +150,6 @@ function DepositRow({ caseId, deposit, run, anchor, savedText }: RowProps) {
         <DepositForm
           initial={deposit}
           minAmount={deposit.refundedOn ? deposit.refundedAmount : 1}
-          submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
             const saved = await run(() => api.updateDeposit(deposit.id, input))
@@ -330,14 +328,13 @@ function RefundForm({ deposit, onCancel, onSubmit }: RefundProps) {
 type FormProps = {
   initial?: DepositInput
   minAmount?: number
-  submitLabel: string
   onCancel: () => void
   onSubmit: (input: DepositInput) => Promise<boolean>
 }
 
 const emptyDeposit = (): DepositInput => ({ payee: depositPayees[0], amount: 0, paidOn: todayInTaipei(), expectedRefundOn: '', note: '' })
 
-function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }: FormProps) {
+function DepositForm({ initial, minAmount = 1, onCancel, onSubmit }: FormProps) {
   const start = initial ?? emptyDeposit()
   const [input, setInput] = useState<DepositInput>({ payee: start.payee, amount: start.amount, paidOn: start.paidOn, expectedRefundOn: start.expectedRefundOn, note: start.note })
   const [other, setOther] = useState(!depositPayees.some((p) => p === start.payee))
@@ -425,7 +422,7 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
           取消
         </button>
         <button type="submit" className="button button--primary" disabled={busy || validAmount === null || !input.payee.trim() || !input.paidOn || refundBeforePaid}>
-          {submitLabel}
+          儲存
         </button>
       </div>
     </form>

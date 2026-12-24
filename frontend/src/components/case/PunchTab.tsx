@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
-import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, signatureUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { Case, CaseClientTodo, PunchDispatch, PunchItem } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
@@ -17,6 +17,7 @@ import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
+import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import PlanSpotLink from '../plan/PlanSpotLink.tsx'
@@ -278,29 +279,13 @@ function PunchRow({ caseId, item, run, onTick }: RowProps) {
         </span>
       </div>
       <p className="pre-wrap punch-item__text">{item.description}</p>
-      {item.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {item.photoIds.map((id) => (
-            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(photoUrl(id))} alt={`${item.location} 缺失照片`} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <PhotoLinks ids={item.photoIds} srcFor={photoUrl} alt={`${item.location} 缺失照片`} />
       {report && (
         <div className="stack">
           <p className="hint">
             {report.by} 於 {formatNearDateTime(report.at)} 回報已改善{report.note && `：${report.note}`}
           </p>
-          {report.photoIds.length > 0 && (
-            <div className="photo-grid">
-              {report.photoIds.map((id) => (
-                <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                  <img src={thumbUrl(photoUrl(id))} alt={`${item.location} 改善後照片`} loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
+          <PhotoLinks ids={report.photoIds} srcFor={photoUrl} alt={`${item.location} 改善後照片`} />
         </div>
       )}
       {fixed && item.fixedAt && <p className="hint">{formatNearDate(item.fixedAt)} 改善完成</p>}

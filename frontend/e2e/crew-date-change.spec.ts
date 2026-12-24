@@ -208,9 +208,9 @@ test('designer drags a crew to other dates on the four-week board at the desk', 
   const bar = page.getByRole('button', { name: new RegExp(`^木作，${crewName}，.+，桌面甲`) })
   const panel = page.getByRole('dialog', { name: `木作・${crewName}` })
   const status = page.getByRole('status')
-  await bar.scrollIntoViewIfNeeded()
 
   async function dragBy(days: number, from: 'middle' | 'end') {
+    await bar.scrollIntoViewIfNeeded()
     const box = await bar.boundingBox()
     if (!box) {
       throw new Error('the visit is not on the board')

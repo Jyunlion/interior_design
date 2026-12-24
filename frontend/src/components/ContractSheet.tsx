@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import type { ConstructionContract, ConstructionContractInput, ContractFacts, ContractParty } from '../api/types.ts'
 import { delayPenalty, installmentMoment, perMilleText, workDaysText } from '../lib/contracts.ts'
+import { fullDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
-import { fullDate } from '../lib/moneyLineState.ts'
 import Money from './Money.tsx'
 import '../styles/contract.css'
 

@@ -4,6 +4,7 @@ import { crewDrawingLine } from './crewDrawings.ts'
 import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
 import { payMessageLine } from './crewPay.ts'
+import { monthDay, taipeiDay } from './dateText.ts'
 import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
@@ -26,6 +27,13 @@ export function formatDayRange(startsOn: string, endsOn: string): string {
 export function addDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+export function namedDay(isoDate: string, today: string): string {
+  if (isoDate === today) {
+    return `今天 ${formatDay(isoDate)}`
+  }
+  return isoDate === addDays(today, 1) ? `明天 ${formatDay(isoDate)}` : formatDay(isoDate)
 }
 
 export function compareDue(a: string, b: string, today: string): number {
@@ -169,10 +177,6 @@ export function addTradeLine(summary: string, trade: string): string {
   return trimmed ? `${trimmed}\n${line}` : line
 }
 
-export function taipeiDay(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
-}
-
 export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
   return assignments.filter((a) => doneOnDay(a, isoDate))
 }
@@ -205,11 +209,6 @@ export function rescheduleReply(assignment: CrewAssignment, accepted: boolean, l
   const answer = accepted ? `好，改到 ${dates}` : `抱歉這次維持原日期 ${dates}，麻煩照原訂時間進場`
   const holdLine = coverHoldLine(assignment.coverHolds)
   return `${greeting}，${answer}，請再按連結確認：${link}\n${holdLine && `${holdLine}\n`}有問題再跟我說，謝謝！`
-}
-
-function monthDay(isoDate: string): string {
-  const [, month, day] = isoDate.split('-').map(Number)
-  return `${month}/${day}`
 }
 
 export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link: string, holds: CoverHold[] = []): string {

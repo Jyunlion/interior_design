@@ -118,7 +118,6 @@ describe('ProgressView warranty card', () => {
       openPunchItems: 0,
       pendingSelections: 0,
       quoteWaitingDays: null,
-      changeWaitingDays: null,
     },
     upcoming: [],
     schedule: [{ trade: '泥作', startsOn: '2026-10-01', endsOn: '2026-10-05' }],

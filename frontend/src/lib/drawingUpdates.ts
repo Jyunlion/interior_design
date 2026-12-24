@@ -1,8 +1,8 @@
 import type { Case, CaseSummary, CrewDrawingStatus, CrewDrawingView, DrawingChange, UnseenDrawing } from '../api/types.ts'
-import { taipeiDate } from './documents.ts'
 import { formatShortDate } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { contentSectionNames } from './crewSections.ts'
+import { fullDate, taipeiDay } from './dateText.ts'
 import { formatDay, scheduleAnchor } from './schedule.ts'
 
 export const revisionKinds = ['尺寸', '位置', '材質', '取消']
@@ -111,6 +111,5 @@ export function viewRecordText(view: CrewDrawingView): string {
 }
 
 export function previousApprovalText(previous: { version: number; confirmedAt: string; confirmedBy: string }): string {
-  const [year, month, day] = taipeiDate(previous.confirmedAt).split('-').map(Number)
-  return `上次確認的是第 ${previous.version} 版（${previous.confirmedBy}，${year}/${month}/${day}）`
+  return `上次確認的是第 ${previous.version} 版（${previous.confirmedBy}，${fullDate(taipeiDay(previous.confirmedAt))}）`
 }

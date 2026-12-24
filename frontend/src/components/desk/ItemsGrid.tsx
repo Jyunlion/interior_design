@@ -6,7 +6,6 @@ import {
   amountText,
   cellPatch,
   cellText,
-  gridAction,
   gridFieldNames,
   gridFields,
   moveBeside,
@@ -18,6 +17,7 @@ import {
   type GridField,
   type GridPlace,
 } from '../../lib/itemGrid.ts'
+import { gridAction } from '../../lib/gridKeys.ts'
 import type { ItemGroup } from '../../lib/itemGroups.ts'
 import { blankItem, draftAmount, insertInSiteOrder, sectionOf, type DraftItem, type ItemField } from '../../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../../lib/itemSpaces.ts'

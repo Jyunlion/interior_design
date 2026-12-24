@@ -1,16 +1,13 @@
 import type { WeeklyReport, WeeklyReportPhoto } from '../api/types.ts'
-import { addDays, formatDay, taipeiDay } from './schedule.ts'
+import { monthDay, taipeiDay } from './dateText.ts'
+import { addDays, formatDay } from './schedule.ts'
 
 const freshDays = 10
 
 type Week = Pick<WeeklyReport, 'weekNo' | 'from' | 'to'>
 
-export function shortDay(day: string): string {
-  return day.split('-').slice(1).map(Number).join('/')
-}
-
 export function weekHeading({ weekNo, from, to }: Week): { week: string; days: string } {
-  return { week: weekNo ? `第 ${weekNo} 週` : '本週', days: from === to ? shortDay(from) : `${shortDay(from)}～${shortDay(to)}` }
+  return { week: weekNo ? `第 ${weekNo} 週` : '本週', days: from === to ? monthDay(from) : `${monthDay(from)}～${monthDay(to)}` }
 }
 
 export function weekName(week: Week): string {

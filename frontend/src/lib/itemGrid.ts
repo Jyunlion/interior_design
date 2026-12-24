@@ -24,8 +24,6 @@ export function gridFields({ note, cost }: ShownColumns): GridField[] {
   return ['name', 'brandModel', ...(note ? (['note'] as const) : []), 'space', 'quantity', 'unit', 'unitPrice', ...(cost ? (['unitCost'] as const) : [])]
 }
 
-export { gridAction, type GridAction } from './gridKeys.ts'
-
 type Rows = Pick<ItemGroup, 'section'> & { rows: DraftItem[] }
 
 export function rowBeside(groups: Rows[], key: string, offset: 1 | -1): string | null {

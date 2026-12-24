@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { errorMessage, photoUrl } from '../../api/client.ts'
 import type { WeeklyPhotoChoice, WeeklyReport, WeeklyReportPhoto } from '../../api/types.ts'
-import { shortDay, weekHeading } from '../../lib/weekStory.ts'
+import { monthDay } from '../../lib/dateText.ts'
+import { weekHeading } from '../../lib/weekStory.ts'
 import { startingReport, type WeekDesk, weekFacts } from '../../lib/weekDesk.ts'
 import { maxCaptionLength, maxLinesLength, maxProgressLength, maxReportPhotos, maxWordsLength, photoFor, wordChoices } from '../../lib/weeklyDraft.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -52,7 +53,7 @@ function PhotoTools({ photo, index, count, choice, onChange, onMove, onSwap, onR
       </div>
       {choice?.beforePhotoId && (
         <button type="button" className={`chip-link${photo.beforePhotoId ? ' chip-link--active' : ''}`} aria-pressed={Boolean(photo.beforePhotoId)} onClick={() => onChange({ ...photoFor(choice, !photo.beforePhotoId), caption: photo.caption })}>
-          跟 {shortDay(choice.beforeTakenOn ?? '')} 對照
+          跟 {monthDay(choice.beforeTakenOn ?? '')} 對照
         </button>
       )}
     </div>

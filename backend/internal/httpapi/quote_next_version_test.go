@@ -104,7 +104,7 @@ func TestSentQuoteBecomesTheNextVersion(t *testing.T) {
 		t.Fatal("the client cannot ask while the quote is being changed")
 	}
 	tc.confirmQuoteLink(first.ShareToken, http.StatusConflict)
-	if summary := tc.listedCases()[caseID]; summary.ClientTodos != 0 || summary.QuoteOpened {
+	if summary := tc.listedCases()[caseID]; summary.ClientTodos != 0 {
 		t.Fatalf("still waiting for the client: %+v", summary)
 	}
 	if old := tc.quote(first.ID); old.Status != store.QuoteSuperseded || old.Newer == nil || old.Newer.ID != second.ID || old.Newer.Status != store.QuoteDraft {
@@ -117,7 +117,7 @@ func TestSentQuoteBecomesTheNextVersion(t *testing.T) {
 		t.Fatalf("the old link after sending = %+v, questions %+v", stale.QuoteRevision, stale.Questions)
 	}
 	client.ask(first.ShareToken, "還可以問嗎", http.StatusConflict)
-	if opens := tc.quoteOpens(caseID, second.ID); opens != 0 || tc.listedCases()[caseID].QuoteOpened {
+	if opens := tc.quoteOpens(caseID, second.ID); opens != 0 {
 		t.Fatalf("opening version 1 counts as reading version 2: %d", opens)
 	}
 
@@ -136,7 +136,7 @@ func TestSentQuoteBecomesTheNextVersion(t *testing.T) {
 	if shown.QuoteRevision != nil || shown.Quote.ReplacesVersion != 1 || len(shown.Questions.Items) != 1 || shown.Questions.Items[0].Reply != "可以" {
 		t.Fatalf("version 2 = %+v, questions %+v", shown.Quote, shown.Questions)
 	}
-	if opens := tc.quoteOpens(caseID, second.ID); opens != 1 || !tc.listedCases()[caseID].QuoteOpened {
+	if opens := tc.quoteOpens(caseID, second.ID); opens != 1 {
 		t.Fatalf("version 2 opens = %d", opens)
 	}
 	var requests []store.ClientRequest
@@ -234,7 +234,7 @@ func TestWithdrawnQuoteLinksNeverLeadToLaterVersions(t *testing.T) {
 	for _, token := range []string{wrongPerson, first.ShareToken, withdrawnToken} {
 		deadLink(token)
 	}
-	if opens := tc.quoteOpens(caseID, second.ID); opens != 0 || tc.listedCases()[caseID].QuoteOpened {
+	if opens := tc.quoteOpens(caseID, second.ID); opens != 0 {
 		t.Fatalf("opens of the withdrawn link count for the resent one: %d", opens)
 	}
 }
