@@ -16,7 +16,7 @@ const theParentHoldsTheValue: readonly string[] = [
   'components/weekly/WeekField.tsx',
 ]
 
-const addedToTheParentOnBlur: readonly string[] = ['components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
+const addedToTheParentOnBlur: readonly string[] = ['components/QuoteExclusions.tsx', 'components/case/PhotoListField.tsx', 'components/case/StandardsField.tsx', 'components/case/WorkCalendarFields.tsx']
 
 const savedWhileTypingOrKeptOnThePhone: readonly string[] = [
   'components/ContractEditor.tsx', 'components/DesignAgreementEditor.tsx', 'components/EstimateEditor.tsx', 'components/ProposalEditor.tsx', 'components/board/BoardEditor.tsx', 'components/QuoteEstimateNote.tsx', 'components/quick/QuickLogForm.tsx', 'pages/CashFlowPage.tsx', 'pages/QuotePage.tsx',
