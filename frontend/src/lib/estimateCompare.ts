@@ -46,12 +46,12 @@ function stateOf(amount: number, { low, high }: EstimateRange): ComparedState {
 
 export function estimateToCompare(estimates: Estimate[]): Estimate | null {
   const priced = estimates.filter((estimate) => estimate.total.high > 0)
-  return priced.find((estimate) => estimate.sentAt) ?? priced[0] ?? null
+  return priced.find((estimate) => estimate.givenAt) ?? priced[0] ?? null
 }
 
 export function estimateSeenBefore(estimates: Estimate[], quoteSentAt: string | null): Estimate | null {
   const limit = quoteSentAt ? Date.parse(quoteSentAt) : Infinity
-  return estimates.find((estimate) => estimate.sentAt && estimate.shareToken && Date.parse(estimate.sentAt) <= limit) ?? null
+  return estimates.find((estimate) => estimate.givenAt && estimate.shareToken && Date.parse(estimate.givenAt) <= limit) ?? null
 }
 
 export function compareWithEstimate(estimate: Estimate, quote: QuotedAmounts): EstimateComparison | null {
@@ -67,7 +67,7 @@ export function compareWithEstimate(estimate: Estimate, quote: QuotedAmounts): E
   const amountOf = (name: string) => quoted.get(tradeKey(name))?.amount ?? 0
   return {
     version: estimate.version,
-    seenByClient: estimate.sentAt !== null,
+    seenByClient: Boolean(estimate.givenAt),
     range,
     amount,
     taxIncluded: !taxDiffers && quote.taxRate > 0,

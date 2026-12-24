@@ -1694,3 +1694,6 @@ ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS asked_at TEXT;
 ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS asked_by TEXT NOT NULL DEFAULT '';
 ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS asked_ip TEXT NOT NULL DEFAULT '';
 ALTER TABLE design_proposals ADD COLUMN IF NOT EXISTS asked_user_agent TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_estimates ADD COLUMN IF NOT EXISTS given_at TEXT DEFAULT '';
+ALTER TABLE case_estimates ALTER COLUMN given_at DROP DEFAULT;
+UPDATE case_estimates SET given_at = sent_at WHERE given_at = '';

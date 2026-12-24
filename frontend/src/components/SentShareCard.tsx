@@ -10,28 +10,34 @@ type Props = {
   message: string
   needs?: Needed[]
   opened: string
+  status?: string
   statusLabel?: string
+  onShared?: () => void
 }
 
-function SentShareCard({ token, message, needs, opened, statusLabel }: Props) {
+function SentShareCard({ token, message, needs, opened, status = 'sent', statusLabel, onShared }: Props) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const url = shareUrl(token)
   const nothingUnsaved = useNothingUnsaved()
 
   async function handleCopy() {
     if (nothingUnsaved()) {
-      setCopied(await copyText(url))
+      const done = await copyText(url)
+      setCopied(done)
+      if (done) {
+        onShared?.()
+      }
     }
   }
 
   return (
     <section className="sent-card" aria-label="業主連結">
       <p className="sent-card__status">
-        <StatusBadge status="sent" label={statusLabel} />
+        <StatusBadge status={status} label={statusLabel} />
         <span className="muted">{opened}</span>
       </p>
       <div className="button-row button-row--split">
-        <LineShareLink className="button button--line button--small" message={messageWithLink(message, token)} needs={needs}>
+        <LineShareLink className="button button--line button--small" message={messageWithLink(message, token)} needs={needs} onShared={onShared}>
           傳到 LINE
         </LineShareLink>
         <button type="button" className="button button--secondary button--small" onClick={handleCopy}>

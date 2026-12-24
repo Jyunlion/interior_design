@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, estimatesApi } from '../../api/client.ts'
 import type { Case, CreateQuoteInput, Estimate, Measurement, Quote, QuoteSource } from '../../api/types.ts'
-import { estimatePath, rangeText } from '../../lib/estimates.ts'
+import { estimatePath, estimateStatus, rangeText } from '../../lib/estimates.ts'
 import { formatDateTime, wholeAmounts } from '../../lib/format.ts'
 import { formatTenths, matchesSaved, totalPingTenths } from '../../lib/measurements.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
@@ -70,9 +70,9 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       <ErrorText message={error} />
       <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
         <span className="group__main">
-          <span className="group__title">概算{estimate && <> <StatusBadge status={estimate.status} label={estimate.status === 'sent' ? '已傳給業主' : undefined} /></>}</span>
+          <span className="group__title">概算{estimate && <> <StatusBadge {...estimateStatus(estimate)} /></>}</span>
           <span className="muted">{estimate ? estimateSummary(estimate) : '第一次見面先給價格範圍，不是報價'}</span>
-          {estimate?.status === 'sent' && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
+          {estimate?.status === 'sent' && estimate.givenAt && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
         </span>
         <span aria-hidden="true">›</span>
       </Link>

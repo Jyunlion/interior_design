@@ -6,7 +6,7 @@ const line = (name: string, low: number, high: number, included = true) => ({ na
 
 const estimate = {
   version: 1,
-  sentAt: '2026-12-01T00:00:00Z',
+  givenAt: '2026-12-01T00:00:00Z',
   taxRate: 5,
   lines: [line('水電', 310000, 400000), line('木作', 400000, 550000), line('油漆', 50000, 80000), line('冷氣', 0, 0, false)],
   subtotal: { low: 760000, high: 1030000 },
@@ -42,18 +42,18 @@ describe('compareWithEstimate', () => {
 })
 
 describe('estimateSeenBefore', () => {
-  it('only counts an estimate that was sent before the quote and whose link still works', () => {
+  it('only counts an estimate the client was given before the quote and whose link still works', () => {
     const first = { ...estimate, shareToken: 'v1' }
-    const later = { ...first, version: 2, sentAt: '2026-12-20T00:00:00Z', shareToken: 'v2' }
+    const later = { ...first, version: 2, givenAt: '2026-12-20T00:00:00Z', shareToken: 'v2' }
     expect(estimateSeenBefore([later, first], '2026-12-10T00:00:00Z')).toBe(first)
     expect(estimateSeenBefore([later, first], null)).toBe(later)
-    expect(estimateSeenBefore([{ ...first, sentAt: null }, { ...first, shareToken: '' }], null)).toBeNull()
+    expect(estimateSeenBefore([{ ...first, givenAt: null }, { ...first, shareToken: '' }], null)).toBeNull()
   })
 })
 
 describe('estimateToCompare', () => {
   it('uses what the client saw, then a priced draft', () => {
-    const draft = { ...estimate, version: 2, sentAt: null }
+    const draft = { ...estimate, version: 2, givenAt: null }
     expect(estimateToCompare([draft, estimate])).toBe(estimate)
     expect(estimateToCompare([draft])).toBe(draft)
     expect(estimateToCompare([{ ...draft, total: { low: 0, high: 0 } }])).toBeNull()

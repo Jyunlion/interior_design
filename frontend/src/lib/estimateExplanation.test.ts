@@ -7,7 +7,7 @@ const line = (name: string, low: number, high: number, included = true) => ({ na
 
 const estimate = {
   version: 1,
-  sentAt: '2026-12-01T00:00:00Z',
+  givenAt: '2026-12-01T00:00:00Z',
   taxRate: 5,
   lines: [line('水電', 310000, 400000), line('木作', 400000, 550000), line('冷氣', 0, 0, false)],
   subtotal: { low: 710000, high: 950000 },
