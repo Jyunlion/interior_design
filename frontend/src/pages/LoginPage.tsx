@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { errorMessage, sessionApi } from '../api/request.ts'
 import ErrorText from '../components/ErrorText.tsx'
 
 function LoginPage() {
@@ -16,7 +16,7 @@ function LoginPage() {
     setBusy(true)
     setError('')
     try {
-      await api.login(password)
+      await sessionApi.login(password)
       navigate(from, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
