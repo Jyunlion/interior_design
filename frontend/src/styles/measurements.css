@@ -115,7 +115,7 @@
 }
 
 .measure-bar .measure-names {
-  max-width: 608px;
+  max-width: var(--content-width);
   margin: 0 auto 10px;
 }
 
