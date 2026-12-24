@@ -1820,3 +1820,5 @@ CREATE TABLE IF NOT EXISTS first_meeting_photos (
     PRIMARY KEY (case_id, inspiration_id)
 );
 CREATE INDEX IF NOT EXISTS first_meeting_photos_inspiration ON first_meeting_photos (inspiration_id);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS client_photo_id BIGINT;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS source_document_id BIGINT;

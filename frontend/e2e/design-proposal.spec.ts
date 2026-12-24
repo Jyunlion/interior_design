@@ -1,3 +1,4 @@
+import { accessibilityChecker } from './accessibility.ts'
 import { expect, test } from './fixtures.ts'
 import { logIn, openHomeFold } from './designer.ts'
 import { apiCall, drawnPhotos, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
@@ -214,6 +215,23 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await clientPage.getByText('確認過的文件').click()
     await expect(clientPage.getByText('設計提案 第 3 版')).toBeVisible()
     await expect(clientPage.getByText(/何小姐 .+ 選定/)).toBeVisible()
+    await clientPage.goto(`/s/${token}`)
+    const home = clientPage.getByRole('button', { name: '看大圖：您選的「方案 A」' })
+    await expect(home).toBeInViewport()
+    await expect.poll(() => home.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await home.click()
+    await expect(clientPage.getByRole('dialog', { name: '看大圖' })).toBeVisible()
+    await clientPage.goBack()
+    await expect(clientPage.getByRole('dialog')).toHaveCount(0)
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('button', { name: '業主進度連結' }).click()
+    await page.getByRole('button', { name: '換業主看到的照片' }).click()
+    await page.getByRole('button', { name: '不放照片' }).click()
+    await expect(page.getByRole('status').filter({ hasText: '已更新' })).toBeVisible()
+    await accessibilityChecker(page).check('業主看到的照片')
+    await clientPage.reload()
+    await expect(clientPage.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(home).toHaveCount(0)
   })
 
   await client.close()

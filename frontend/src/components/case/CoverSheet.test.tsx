@@ -46,6 +46,31 @@ describe('CoverSheet', () => {
   })
 })
 
+describe('what the client sees', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has its own choice, shows the result, and never touches the case cover', async () => {
+    const scheme = { id: 5, source: 'scheme', label: '純白' }
+    const choices = { mode: 'auto', shown: scheme, photos: [scheme, { id: 8, source: 'site', label: '2026-12-20' }], drawings: [{ documentId: 3, title: '客廳 3D', preview: 'original' }] }
+    const picked = { ...choices, mode: 'picked', shown: { id: 30, source: 'drawing', label: '客廳 3D' } }
+    const sent: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        sent.push({ url: String(input), body: JSON.parse(String(init.body)) })
+      }
+      return Promise.resolve(new Response(JSON.stringify(init?.method === 'PUT' ? picked : choices), { headers: { 'Content-Type': 'application/json' } }))
+    }))
+    const onSaved = vi.fn()
+    render(<CoverSheet caseId={7} start="client" onClose={() => undefined} onSaved={onSaved} />)
+    expect(await screen.findByRole('button', { name: '選定的方案 1：您選的「純白」', pressed: true })).toBeInTheDocument()
+    expect(screen.queryByText('只有你看得到，業主的連結不會出現。')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '客廳 3D' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ 已更新 客廳 3D'))
+    expect(sent).toEqual([{ url: '/api/cases/7/client-photo', body: { documentId: 3 } }])
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+})
+
 describe('CaseCover', () => {
   it('shows the stand-in instead of a broken picture', () => {
     const { container } = render(<CaseCover photoId={12} size={56}>林</CaseCover>)

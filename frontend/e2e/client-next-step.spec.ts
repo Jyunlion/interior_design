@@ -46,9 +46,10 @@ for (const width of [360, 390]) {
     await test.step('the list starts with a few, and the typed name travels along', async () => {
       await clientPage.goto(`/s/${progress}`)
       await clientPage.getByRole('button', { name: '字放大' }).click()
-      await expect(todos.getByRole('heading', { name: '先處理這 4 件，其他不急 共 7 件' })).toBeInViewport()
+      await expect(todos.getByRole('heading', { name: '先處理這 2 件，其他不急 共 7 件' })).toBeInViewport()
       await fitsScreen()
       await clientPage.getByLabel('您的姓名').fill('林美華')
+      await todos.getByRole('button', { name: /^還有 5 件/ }).click()
       await todos.getByRole('link', { name: /確認選材/ }).click()
       await expect(clientPage.getByLabel('您的姓名')).toHaveValue('林美華')
       await expect(clientPage.getByRole('heading', { level: 1 })).toBeFocused()
@@ -86,14 +87,16 @@ for (const width of [360, 390]) {
 
     await test.step('back lands on the updated list', async () => {
       await after.getByRole('link', { name: '回進度頁' }).click()
-      await expect(todos.getByRole('heading', { name: '待您處理 5' })).toBeFocused()
-      await expect(todos.getByRole('heading', { name: '待您處理 5' })).toBeInViewport()
+      const heading = todos.getByRole('heading', { name: '先處理這 2 件，其他不急 共 5 件' })
+      await expect(heading).toBeFocused()
+      await expect(heading).toBeInViewport()
       await expect(todos.getByRole('link', { name: /確認選材|確認需求清單/ })).toHaveCount(0)
       await expect(clientPage.getByText('署名 林美華')).toBeVisible()
       await expect(clientPage).toHaveTitle(/施工進度/)
     })
 
     await test.step('the browser back button returns to the row she left', async () => {
+      await todos.getByRole('button', { name: /^還有 3 件/ }).click()
       await todos.getByRole('link', { name: /確認開關插座表/ }).click()
       await expect(clientPage.getByRole('button', { name: /^確認這份開關插座表/ })).toBeVisible()
       await clientPage.reload()

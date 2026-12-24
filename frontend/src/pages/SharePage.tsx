@@ -262,6 +262,18 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             <ProposalView key={token} token={token} proposal={view.proposal} masthead={{ caseName: view.case.name, address: view.case.address, studioName: view.studio?.name, logo: view.logo, titleRef: title }} onUpdated={setView}>
               {notices}
             </ProposalView>
+          ) : view.kind === 'progress' && view.progress ? (
+            <ProgressView
+              token={token}
+              progress={view.progress}
+              studio={view.studio}
+              finishOn={view.case.finishOn}
+              calendar={view.case.workCalendar}
+              masthead={{ caseName: view.case.name, address: view.case.address, period, studioName: view.studio?.name, logo: view.logo, titleRef: title }}
+              onUpdated={setView}
+            >
+              {notices}
+            </ProgressView>
           ) : (
             <>
               <header className="doc-header">
@@ -274,7 +286,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
                   {view.case.name}
                 </h1>
                 {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
-                {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
+                {view.kind === 'quote' && period && <p className="muted">{period}</p>}
               </header>
               {notices}
             </>
@@ -284,7 +296,6 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />
           )}
           {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} installments={view.installments} otherDue={view.otherDue} invoice={{ enabled: view.invoiceInfoEnabled ?? false, info: view.invoiceInfo }} onUpdated={setView} />}
-          {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} studio={view.studio} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />}
           {view.kind === 'acceptance' && view.acceptance && (
             <AcceptanceView token={token} acceptance={view.acceptance} progressToken={view.progressToken} onUpdated={setView} />
           )}

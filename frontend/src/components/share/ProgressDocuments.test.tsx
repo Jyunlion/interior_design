@@ -92,7 +92,7 @@ describe('client documents on the progress link', () => {
   })
 
   it('opens the confirmed quote read-only with its signature from the progress link', () => {
-    render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={progress} onUpdated={() => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: /報價單（第 2 版）/ }))
 
@@ -105,7 +105,7 @@ describe('client documents on the progress link', () => {
   })
 
   it('shows an approved change order with contract impact and returns to progress', () => {
-    render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={progress} onUpdated={() => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: /#1 加做書櫃/ }))
 
@@ -120,7 +120,7 @@ describe('client documents on the progress link', () => {
 
   it('sends a pending change order to its own sign-off link instead of signing here', () => {
     window.history.replaceState(null, '', '/s/prog#doc-change-8')
-    render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={progress} onUpdated={() => {}} />)
 
     expect(screen.getByRole('heading', { name: '#2 改超耐磨地板' })).toBeInTheDocument()
     expect(screen.getByText(/請用設計師在 LINE 傳給您的「變更單簽認連結」/)).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('client documents on the progress link', () => {
       photoIds: [],
     })
     const reduced = { ...progress, changeOrders: [changeOrder({}), reduction], summary: { ...progress.summary, approvedChangeTotal: 4000, contractTotal: 504000 } }
-    render(<ProgressView token="prog" progress={reduced} onUpdated={() => {}} />)
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={reduced} onUpdated={() => {}} />)
 
     const entry = screen.getByRole('button', { name: /#3 取消客房地板/ })
     expect(entry).toHaveTextContent('減少 NT$ 26,000')
@@ -159,7 +159,7 @@ describe('client documents on the progress link', () => {
 
   it('says so when the opened document is no longer shared', () => {
     window.history.replaceState(null, '', '/s/prog#doc-change-99')
-    render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={progress} onUpdated={() => {}} />)
     expect(screen.getByText('找不到這份文件，可能已被設計師收回。')).toBeInTheDocument()
   })
 })

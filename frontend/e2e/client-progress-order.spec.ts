@@ -33,18 +33,18 @@ test('a busy client sees the most urgent things first and everything else folded
   const todos = clientPage.getByRole('region', { name: /待您處理/ })
   const shown = todos.locator('.client-todos__list > li:visible')
 
-  await test.step('the list is on the first screen, by date, four at a time', async () => {
+  await test.step('the list is on the first screen, by date, the two most urgent first', async () => {
     await clientPage.goto(`/s/${token}`)
-    await expect(todos.getByRole('heading', { name: '先處理這 4 件，其他不急 共 7 件' })).toBeInViewport()
-    await expect(shown).toHaveCount(4)
+    await expect(todos.getByRole('heading', { name: '先處理這 2 件 共 7 件' })).toBeInViewport()
+    await expect(shown).toHaveCount(2)
     await expect(shown.nth(0)).toContainText('丈量')
     await expect(shown.nth(0)).toBeInViewport()
     await expect(shown.nth(1)).toContainText('看磁磚')
+    await expect(clientPage.getByRole('heading', { level: 2 }).first()).toContainText('先處理這 2 件')
+    await todos.getByRole('button', { name: /^還有 5 件，3 件有期限：最近/ }).click()
+    await expect(shown).toHaveCount(7)
     await expect(shown.nth(2)).toContainText('給鑰匙')
     await expect(shown.nth(3)).toContainText('找大樓管委會蓋章')
-    await expect(clientPage.getByRole('heading', { level: 2 }).first()).toContainText('先處理這 4 件')
-    await todos.getByRole('button', { name: '還有 3 件' }).click()
-    await expect(shown).toHaveCount(7)
     await expect(shown.last()).toContainText('選門把')
   })
 
@@ -60,7 +60,7 @@ test('a busy client sees the most urgent things first and everything else folded
     await expect(shown.nth(1).getByRole('status')).toContainText('看磁磚，您可以到')
     await shown.filter({ hasText: '給鑰匙' }).getByRole('button', { name: '我完成了' }).click()
     await todos.getByRole('button', { name: '送出，我完成了' }).click()
-    await expect(todos.getByRole('heading', { name: '待您處理 4' })).toBeVisible()
+    await expect(todos.getByRole('heading', { name: '待您處理 共 4 件' })).toBeVisible()
     await todos.getByText('已完成 1 件').click()
     await expect(todos.getByText('給鑰匙', { exact: true })).toBeVisible()
   })

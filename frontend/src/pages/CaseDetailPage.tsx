@@ -175,7 +175,7 @@ function CaseDetailPage() {
           }
         />
       )}
-      {contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} />}
+      {contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
       <div ref={wholeCase} className="case-overview" hidden={contentFirst} tabIndex={-1}>
         {caseData.archivedAt && (
           <p className="notice notice--warning">
@@ -183,7 +183,7 @@ function CaseDetailPage() {
           </p>
         )}
         <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />
-        {!contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} />}
+        {!contentFirst && <CaseProgressLink caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />}
         {!contentFirst && <CaseAlerts alerts={shownAlerts} startUnfolded={opened === 'alerts'} openSection={section} onOpenSection={openSection} onCloseSection={closeSection} onShowTab={showTab} />}
         {!caseData.archivedAt && (
           <>

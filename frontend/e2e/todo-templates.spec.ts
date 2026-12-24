@@ -41,7 +41,8 @@ test('designer applies the 開工前準備 template to the client with due dates
   await test.step('client sees the four items under 待您處理', async () => {
     await clientPage.goto(`/s/${progress.token}`)
     const section = clientPage.getByRole('region', { name: /^待您處理/ })
-    await expect(section.getByRole('heading', { name: '待您處理 4' })).toBeVisible()
+    await expect(section.getByRole('heading', { name: /共 4 件$/ })).toBeVisible()
+    await section.getByRole('button', { name: /^還有 2 件，2 件有期限/ }).click()
     for (const title of kept) {
       await expect(section.getByText(title, { exact: true })).toBeVisible()
     }

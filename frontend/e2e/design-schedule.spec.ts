@@ -100,7 +100,7 @@ test('the client sees only unfinished design steps once the contract is signed, 
   await expect(clientPage.getByRole('region', { name: '設計進度' })).toBeHidden()
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '拆除', crewName: '阿明', crewPhone: '', startsOn: taipeiToday(), endsOn: taipeiToday(), note: '' })
   await clientPage.reload()
-  await expect(clientPage.getByText('施工進度與付款紀錄')).toBeVisible()
+  await expect(clientPage).toHaveTitle(/^施工進度與付款紀錄/)
   await expect(clientPage.getByRole('region', { name: '設計進度' })).toBeHidden()
   await expect(remaining).toContainText('施工圖')
   await expect(remaining).not.toContainText('報價與簽約')
