@@ -21,7 +21,7 @@ export type QuickCaptureSheetProps = {
 
 type Step = { draft: QuickDraft; files: File[] }
 
-const titles: Record<QuickKind, string> = { log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失' }
+const titles: Record<QuickKind, string> = { log: '記日誌', expense: '記支出', todo: '加待辦', punch: '記缺失', spot: '同角度照片' }
 
 function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureSheetProps) {
   const [today] = useState(todayInTaipei)
@@ -114,7 +114,7 @@ function QuickCaptureSheet({ opener, pageCase, onClose, onLeave }: QuickCaptureS
                 <QuickStep key={step.draft.id} draft={step.draft} files={step.files} target={target} onSaved={setRecord} />
               ) : (
                 <QuickMenu
-                  caseId={chosen?.id}
+                  chosen={chosen}
                   today={today}
                   onStart={start}
                   onContinue={(draft) => {

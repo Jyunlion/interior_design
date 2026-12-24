@@ -86,6 +86,7 @@ var tableLabels = map[string]string{
 	"client_supplied_items":      "業主自備品",
 	"material_orders":            "材料下訂",
 	"before_after_pairs":         "完工前後對照",
+	"photo_spots":                "同角度拍照",
 	"client_feedback":            "業主回饋",
 	"handover_items":             "交屋點交",
 	"materials":                  "材料庫",

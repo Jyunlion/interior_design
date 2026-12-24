@@ -49,7 +49,7 @@ const uploadedByDesignerOnly = `p.site_log_id IS NULL AND p.expense_id IS NULL A
 	AND p.crew_assignment_id IS NULL AND p.client_request_id IS NULL AND p.client_todo_id IS NULL AND p.client_item_id IS NULL AND p.transfer_milestone_id IS NULL
 	AND p.crew_request_assignment_id IS NULL AND p.crew_request_id IS NULL AND p.crew_claim_assignment_id IS NULL AND p.crew_claim_id IS NULL
 	AND p.crew_handoff_assignment_id IS NULL AND p.crew_rework_assignment_id IS NULL AND p.crew_issue_assignment_id IS NULL AND p.crew_issue_id IS NULL
-	AND p.crew_photo_item_id IS NULL AND p.inspiration_id IS NULL
+	AND p.crew_photo_item_id IS NULL AND p.inspiration_id IS NULL AND p.photo_spot_id IS NULL
 	AND NOT p.client_upload AND NOT p.link_upload AND NOT p.is_reference`
 
 const notDefectOrChange = viewablePhoto + ` AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL`

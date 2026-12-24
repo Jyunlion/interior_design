@@ -305,6 +305,9 @@
 .quick-notice__list {
   flex: 1;
   min-width: 0;
+}
+
+.quick-notice__list > ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -365,4 +368,37 @@
   .quick-notice {
     display: none;
   }
+}
+
+.quick-spots {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.quick-spots > .group__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-spots__names {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-spots__left {
+  flex: none;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
 }

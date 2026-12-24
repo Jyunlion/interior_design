@@ -15,6 +15,7 @@ type Props = {
   photoSrc: (id: number) => string
   marks?: Record<string, ProposalReaction>
   onMark?: (itemId: number, reaction: ProposalReaction) => void
+  action?: { label: string; run: (photoId: number) => void }
   onClose: () => void
 }
 
@@ -31,7 +32,7 @@ function keepFocusInside(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
-function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, onClose }: Props) {
+function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, action, onClose }: Props) {
   const [at, setAt] = useState(start)
   const zoomedIn = useZoomedIn()
   const closing = useRef(false)
@@ -84,6 +85,13 @@ function PhotoViewer({ photos, start, photoSrc, marks = {}, onMark, onClose }: P
           )
         }}
       </SwipeTrack>
+      {action && (
+        <div className="present__action">
+          <button type="button" className="button button--secondary button--block" onClick={() => action.run(photos[at].item.photoId)}>
+            {action.label}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, SiteLog } from '../../api/types.ts'
@@ -14,11 +14,16 @@ import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ConcealedPhotos from './ConcealedPhotos.tsx'
+import { SpotStrip } from './lazyTabs.ts'
 import { useConcealedPhotos } from './useConcealedPhotos.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
+import { lazyPage } from '../../lib/lazyPage.ts'
 import { useKeptPhotos } from '../../lib/useKeptPhotos.ts'
+import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
+
+const SiteLogViewer = lazyPage(() => import('./SiteLogViewer.tsx'))
 
 function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink: ProgressLink }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
@@ -31,6 +36,7 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
   const [recorded, setRecorded] = useState(0)
   useWhenRecorded(caseData.id, () => setRecorded((count) => count + 1))
   const kept = useKeptPhotos(caseData.id)
+  const viewing = usePhotoViewing()
 
   useEffect(() => {
     api
@@ -81,6 +87,9 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
           {`本週進度傳 LINE 給業主${clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}`}
         </LineShareLink>
       )}
+      <Suspense>
+        <SpotStrip caseData={caseData} />
+      </Suspense>
       <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
       {logs.length > 0 && (
@@ -107,9 +116,9 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
                 <div className="photo-grid">
                   {log.photoIds.map((id, index) => (
                     <span key={id} className="keep-photo-spot">
-                      <a href={photoUrl(id)} target="_blank" rel="noreferrer">
+                      <button type="button" onClick={() => viewing.open(id)}>
                         <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
-                      </a>
+                      </button>
                       <KeepPhoto kept={kept} photoId={id} label={`${log.logDate} 照片 ${index + 1}`} />
                     </span>
                   ))}
@@ -124,6 +133,11 @@ function SiteLogsTab({ caseData, progressLink }: { caseData: Case; progressLink:
         <a className="button button--quiet button--small" href={casePhotosUrl(caseData.id)} download>
           下載全部照片（zip）
         </a>
+      )}
+      {viewing.viewed > 0 && (
+        <Suspense>
+          <SiteLogViewer caseData={caseData} logs={logs} viewed={viewing.viewed} onClose={viewing.close} />
+        </Suspense>
       )}
       <ActionBar>
         <Link className="button button--primary" to={`/cases/${caseData.id}/site-logs/new`}>

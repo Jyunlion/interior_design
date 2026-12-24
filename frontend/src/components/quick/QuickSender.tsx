@@ -67,12 +67,14 @@ function QuickSender() {
   const earlier = notices.length - latestShown
   return (
     <aside className="quick-notice" aria-label="自動儲存結果">
-      <ul className="quick-notice__list" role="status">
-        {notices.slice(-latestShown).map((notice) => (
-          <NoticeRow key={notice.draftId} notice={notice} />
-        ))}
-        {earlier > 0 && <li>還有 {earlier} 筆也處理完了</li>}
-      </ul>
+      <div className="quick-notice__list" role="status">
+        <ul>
+          {notices.slice(-latestShown).map((notice) => (
+            <NoticeRow key={notice.draftId} notice={notice} />
+          ))}
+          {earlier > 0 && <li>還有 {earlier} 筆也處理完了</li>}
+        </ul>
+      </div>
       <button type="button" className="quick-notice__close" aria-label="關閉自動儲存結果" onClick={clearQuickNotices}>
         ✕
       </button>

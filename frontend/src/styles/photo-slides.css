@@ -154,6 +154,11 @@
   margin: 0;
 }
 
+.present__action {
+  flex: 0 0 auto;
+  padding: 12px 16px;
+}
+
 .present__caption {
   display: flex;
   flex-wrap: wrap;

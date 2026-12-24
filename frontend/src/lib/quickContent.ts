@@ -2,6 +2,7 @@ import type { ExpenseInput, PunchItemInput, QuickRecord, QuickRecordInput, TodoI
 import type { ExpenseDraft } from './expenseDraft.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { describedPunch } from './punch.ts'
+import type { SpotDraft } from './photoSpots.ts'
 import { photoCount, type QuickDraft } from './quickDrafts.ts'
 import type { QuickNote } from './quickLog.ts'
 import { parseInputInvoiceNo } from './receiptNo.ts'
@@ -31,6 +32,10 @@ export function contentToSend(draft: QuickDraft): QuickRecordInput | null {
   if (draft.kind === 'todo') {
     return { ...record, todo: draft.value as TodoInput }
   }
+  if (draft.kind === 'spot') {
+    const { spotId, name, photoIds } = draft.value as SpotDraft
+    return { ...record, spotPhoto: { spotId, name, photoId: photoIds[0], takenOn: draft.day } }
+  }
   return { ...record, punchItem: describedPunch(draft.value as PunchItemInput) }
 }
 
@@ -47,11 +52,14 @@ export function describeDraft(draft: QuickDraft, today: string, addedToLog = fal
   if (draft.kind === 'todo') {
     return `待辦：${(draft.value as TodoInput).title.trim()}`
   }
+  if (draft.kind === 'spot') {
+    return `${(draft.value as SpotDraft).name}的同角度照片`
+  }
   const { location, trade, description } = describedPunch(draft.value as PunchItemInput)
   return `缺失：${[location.trim(), trade.trim(), description].filter(Boolean).join('・')}`
 }
 
 export function recordPath(draft: QuickDraft, record: QuickRecord): string {
-  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch' }
+  const places = { log: `?tab=logs#${siteLogAnchor(record.id)}`, expense: '?tab=expenses', todo: `#${caseTodosAnchor}`, punch: '?tab=punch', spot: `/spots/${record.id}` }
   return `/cases/${draft.caseId}${places[draft.kind]}`
 }

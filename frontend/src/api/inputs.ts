@@ -334,7 +334,7 @@ export const proposalInPersonMarkInput = only<ProposalInPersonMarkInput>({ itemI
 export const proposalInPersonChoiceInput = only<ProposalInPersonChoiceInput>({ optionId: true })
 import type { QuickRecordInput, SiteLogInput } from './types.ts'
 export const siteLogInput = only<SiteLogInput>({ logDate: true, summary: true, concealedWork: true, photoIds: true, stopReason: true })
-export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true })
+export const quickRecordInput = only<QuickRecordInput>({ key: true, siteLog: true, expense: true, todo: true, punchItem: true, spotPhoto: true })
 import type { CrewShiftInput, CrewShiftUndoInput } from './types.ts'
 const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, visit: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
@@ -345,3 +345,8 @@ const firstMeetingPhotosFields = only<FirstMeetingPhotosInput>({ photos: true, r
 export const firstMeetingPhotosInput = (input: FirstMeetingPhotosInput) => firstMeetingPhotosFields({ ...input, photos: input.photos.map(firstMeetingPhotoInput), needs: input.needs.map(needInput) })
 import type { ClientPhotoInput } from './types.ts'
 export const clientPhotoInput = only<ClientPhotoInput>({ photoId: true, documentId: true })
+import type { PhotoSpotInput, PhotoSpotNameInput, PhotoSpotPhotoInput, SpotPhotoInput } from './types.ts'
+export const spotPhotoInput = only<SpotPhotoInput>({ spotId: true, name: true, photoId: true, takenOn: true })
+export const photoSpotInput = only<PhotoSpotInput>({ name: true, photoId: true })
+export const photoSpotNameInput = only<PhotoSpotNameInput>({ name: true })
+export const photoSpotPhotoInput = only<PhotoSpotPhotoInput>({ photoId: true })

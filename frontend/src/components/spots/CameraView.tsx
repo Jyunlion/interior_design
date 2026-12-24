@@ -1,0 +1,174 @@
+import { type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { thumbUrl } from '../../api/client.ts'
+import { centreCrop } from '../../lib/photoSpots.ts'
+import { screenUrl } from '../../lib/photoSizes.ts'
+import { type Camera, captureFrame, isHandheld } from '../../lib/useCamera.ts'
+import { useWakeLock } from '../../lib/useWakeLock.ts'
+import CameraBar from './CameraBar.tsx'
+
+export type Reference = { url: string; label: string; day: string }
+
+type Props = {
+  camera: Camera
+  title: string
+  place?: string
+  references: Reference[]
+  ratio: number | null
+  onShot: (file: File) => Promise<void>
+  onSkip?: () => void
+  onClose: () => void
+}
+
+type Size = { width: number; height: number }
+
+const holdKeys = [' ', 'Enter']
+
+function CameraView({ camera: { phase, stream, supported, restart }, title, place, references, ratio, onShot, onSkip, onClose }: Props) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [size, setSize] = useState<Size | null>(null)
+  const [chosen, setChosen] = useState(0)
+  const [ghost, setGhost] = useState(45)
+  const [holding, setHolding] = useState(false)
+  const [taking, setTaking] = useState(false)
+  const reference = references[Math.min(chosen, references.length - 1)]
+  const live = phase !== 'off'
+  const landscape = size !== null && size.width > size.height
+  const shown = ratio ?? (landscape ? 4 / 3 : 3 / 4)
+  const turned = live && ratio !== null && size !== null && ratio !== 1 && landscape !== ratio > 1
+  useWakeLock()
+
+  useEffect(() => {
+    const element = video.current
+    if (!element) {
+      return
+    }
+    element.srcObject = stream
+    const measure = () => element.videoWidth > 0 && setSize({ width: element.videoWidth, height: element.videoHeight })
+    element.addEventListener('loadedmetadata', measure)
+    element.addEventListener('resize', measure)
+    return () => {
+      element.removeEventListener('loadedmetadata', measure)
+      element.removeEventListener('resize', measure)
+      element.srcObject = null
+    }
+  }, [stream])
+
+  async function shoot() {
+    if (!video.current || !size || taking) {
+      return
+    }
+    setTaking(true)
+    const file = await captureFrame(video.current, centreCrop(size.width, size.height, shown))
+    if (file) {
+      await onShot(file)
+    }
+    setTaking(false)
+  }
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const [file] = event.target.files ?? []
+    event.target.value = ''
+    if (file) {
+      setTaking(true)
+      await onShot(file)
+      setTaking(false)
+    }
+  }
+
+  const hold = {
+    onPointerDown: (event: PointerEvent) => event.isPrimary && setHolding(true),
+    onPointerUp: () => setHolding(false),
+    onPointerCancel: () => setHolding(false),
+    onPointerLeave: () => setHolding(false),
+    onContextMenu: (event: { preventDefault: () => void }) => event.preventDefault(),
+  }
+  const holdByKey = {
+    onKeyDown: (event: KeyboardEvent) => holdKeys.includes(event.key) && setHolding(true),
+    onKeyUp: () => setHolding(false),
+    onBlur: () => setHolding(false),
+  }
+  const opacity = !live || holding ? 1 : ghost / 100
+
+  return (
+    <main className="spot-camera">
+      <CameraBar title={title} place={place} onClose={onClose} onSkip={onSkip} />
+      <div className="spot-camera__stage">
+        {live || reference ? (
+          <div className="spot-camera__frame" style={{ '--ratio': shown } as CSSProperties} {...(live && reference ? hold : {})}>
+            {live && <video ref={video} aria-label="相機畫面" autoPlay playsInline muted />}
+            {reference && <img src={screenUrl(reference.url)} alt={`${title}${reference.label}`} draggable={false} style={{ opacity, backgroundImage: `url("${thumbUrl(reference.url)}")` }} />}
+            {live && <span className="spot-camera__grid" aria-hidden="true" />}
+            {reference && (!live || holding) && (
+              <span className="spot-camera__tag">
+                {reference.label}　{reference.day}
+              </span>
+            )}
+            {phase === 'starting' && !taking && <p className="spot-camera__hint">開相機中…</p>}
+            {turned && <p className="spot-camera__hint">{ratio > 1 ? '手機轉橫拍' : '手機轉直拍'}</p>}
+          </div>
+        ) : (
+          <p className="spot-camera__blank">{supported ? '相機沒有打開' : '選這個角度的第一張照片'}</p>
+        )}
+        {taking && (
+          <p className="spot-camera__hint" role="status">
+            處理照片中…
+          </p>
+        )}
+      </div>
+      <div className="spot-camera__controls">
+        {references.length > 1 && (
+          <div className="spot-camera__references" role="group" aria-label="疊哪一張">
+            {references.map(({ url, label }, index) => (
+              <button key={url} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {live && reference && (
+          <label className="spot-camera__ghost">
+            <span>淡</span>
+            <input type="range" min="0" max="100" step="5" value={ghost} aria-label="疊圖深淺" aria-valuetext={`${ghost}%`} onChange={(event) => setGhost(Number(event.target.value))} />
+            <span>濃</span>
+          </label>
+        )}
+        {live ? (
+          <div className="spot-camera__shoot">
+            <label className="spot-camera__side">
+              選照片
+              <input className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event)} />
+            </label>
+            <button type="button" className="spot-camera__shutter" aria-label="拍照" disabled={size === null || phase !== 'live' || taking} onClick={() => void shoot()} />
+            {reference ? (
+              <button type="button" className="spot-camera__side" aria-pressed={holding} {...hold} {...holdByKey}>
+                按住對照
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+        ) : (
+          <div className="spot-camera__pick">
+            {isHandheld() && (
+              <label className="button button--primary button--block">
+                用手機相機拍
+                <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={(event) => void pick(event)} />
+              </label>
+            )}
+            <label className={`button button--block ${isHandheld() ? 'button--secondary' : 'button--primary'}`}>
+              選照片
+              <input className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event)} />
+            </label>
+            {supported && (
+              <button type="button" className="spot-camera__text-button" onClick={restart}>
+                再開一次相機
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}
+
+export default CameraView
