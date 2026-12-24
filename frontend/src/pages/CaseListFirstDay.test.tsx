@@ -171,7 +171,7 @@ describe('CaseListPage first day guide', () => {
   })
 
   it('still greets a new account that only has the sample case', async () => {
-    stubApi({ cases: [{ ...makeCase(9, { confirmedQuoteTotal: 1_000_000, changeWaitingDays: 1 }), sample: true }] })
+    stubApi({ cases: [{ ...makeCase(9, { confirmedQuoteTotal: 1_000_000 }), sample: true }] })
     renderHome()
     expect(await screen.findByRole('link', { name: '新增第一個案件' })).toBeInTheDocument()
     expect(stepRows()[1]).toHaveTextContent('還沒做')
